@@ -1,0 +1,15 @@
+{
+  "base": "main",
+  "remote": "origin",
+  "delivery": "merge",
+  "checks": {
+    "setup": null,
+    "typecheck": null,
+    "testFile": null,
+    "suite": null
+  },
+  "reReviews": 1,
+  "codex": null,
+  "docs": [],
+  "rules": []
+}
