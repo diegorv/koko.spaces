@@ -1,8 +1,8 @@
 #!/bin/sh
 # Prints the numbers that show the code base's complexity, to compare from one
-# MVP to the next: code and test size, the Engine, the reducer, the event and
-# effect enums, the largest files and the files the most commits changed. It
-# changes nothing and fails on nothing.
+# MVP to the next: code and test size, the Engine and its coordination state,
+# the reducer, the event and effect enums, the largest files and the files the
+# most commits changed. It changes nothing and fails on nothing.
 #
 # Usage: scripts/health.sh
 set -eu
@@ -42,6 +42,13 @@ echo
 echo "Code:    $(size Sources)"
 echo "Tests:   $(size Tests) ($(awk "BEGIN { printf \"%.2f\", $test_lines / $code_lines }") test lines per code line)"
 echo "Engine:  $(size Sources/KokoPlatform/Engine)"
+# Extensions cannot hold stored properties, so every var of the Engine is in
+# Engine.swift. The @ObservationIgnored ones are its coordination state
+# (tasks, timers, flags); the others are what the menu observes.
+engine_vars='^    (@[A-Za-z]+ )*((package|private|fileprivate|internal)(\([a-z]+\))? )*var '
+coordination=$(grep -cE "^    @ObservationIgnored .*var " Sources/KokoPlatform/Engine/Engine.swift || true)
+observed=$(grep -E "$engine_vars" Sources/KokoPlatform/Engine/Engine.swift | grep -vc "@ObservationIgnored" || true)
+echo "         $coordination coordination vars (tasks, timers, flags), $observed observed vars"
 echo "Reducer: $(size Sources/KokoCore -name 'WorkspaceState*') (WorkspaceState*.swift)"
 echo "Enums:   Event $(cases Event), PointerEvent $(cases PointerEvent), Effect $(cases Effect) cases"
 echo
