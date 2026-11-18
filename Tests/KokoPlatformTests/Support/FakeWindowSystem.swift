@@ -139,6 +139,12 @@ final class FakeWindowSystem: WindowSystem {
         heldCalls = []
     }
 
+    /// Lets the oldest held call finish; while `holdsCalls` is true, new calls are still held.
+    func releaseOldestCall() {
+        guard !heldCalls.isEmpty else { return }
+        heldCalls.removeFirst().resume()
+    }
+
     /// The frame the table holds for a window, nil when there is no such window.
     func frame(of windowID: UInt32) -> Frame? {
         for app in apps {

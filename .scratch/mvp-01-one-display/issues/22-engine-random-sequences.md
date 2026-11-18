@@ -6,7 +6,7 @@
 
 **Blocked by:** 12, 18, 20, 21
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -25,10 +25,20 @@
 
 **Rules:** SW-15, SW-22, SW-23, SW-47; ADR-0005.
 
-- [ ] An Engine random-sequence test runs at least 1,000 random steps for each of three seeds, and after every step all five checks in the notes hold.
-- [ ] A determinism test: running the same seed twice gives the same window-system call log and the same final state.
-- [ ] A guard test: for each seed, the generated sequence includes at least one grant, one revocation, one observation trigger, one activation, one menu switch, one pointer drag, one hung or failing call, one title-only change and one clock advance past the title-write debounce.
-- [ ] No production code changes, apart from test seams the test needs; each seam is named in the Issue's Comments.
-- [ ] The typecheck check and the full suite pass.
+- [x] An Engine random-sequence test runs at least 1,000 random steps for each of three seeds, and after every step all five checks in the notes hold.
+- [x] A determinism test: running the same seed twice gives the same window-system call log and the same final state.
+- [x] A guard test: for each seed, the generated sequence includes at least one grant, one revocation, one observation trigger, one activation, one menu switch, one pointer drag, one hung or failing call, one title-only change and one clock advance past the title-write debounce.
+- [x] No production code changes, apart from test seams the test needs; each seam is named in the Issue's Comments.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/22-engine-random-sequences`: `EngineRandomSequenceTests` with `Support/RandomEngineRun.swift` (1,000 steps per seed, seeds 1, 42 and 20 261 117, every run ending with quit; even seeds launch trusted).
+  - Test seams in production code: `Engine.queuedEventCount` (events sent and not yet handled, so a test sees the private loop go idle) and `Engine.didHandle` (each event with the effects the core returned, before the runtime-state write, for the ADR-0005 check). Test-side changes: `FakeDisplayProvider` is a class so displays can change mid-run; `FakeWindowSystem.releaseOldestCall()`.
+  - Findings, each fixed small and local with a hand-written regression test (`EngineObservingTests`, `EngineTests`); every one is a window-system read after a revocation:
+    - a scan requested in the same main-actor turn as a revocation still observed (seed 1, step 383, at the generator of commit `f777a8a`); the scan's task now checks cancellation before it reads;
+    - a window-id check tick in the same turn as a revocation still read the window ids (seed 1, step 5, commit `08d5678`); same fix;
+    - a check replaced by the next tick was never cancelled (SW-11), so a revocation missed it (seed 104, step 13); each tick now cancels the check it replaces;
+    - a launch whose grant was revoked before its task ran still observed (seed 126, step 13); it now stops after reading the runtime state, and the next grant launches.
+  - Defaults: "hung call" is a held call (`holdsCalls`), held across steps and released one at a time (released together, the lanes resume in an order that varies between runs); real hangs wait real seconds. The written state may lag the Engine's in titles only, for less than `titleWriteDelay`, as ADR-0005 writes title-only changes debounced. No finding is left as a known issue.
+- 2026-11-18, branch `issue/22-engine-random-sequences`, deliver: review round 1 APPROVED, fixes from it at `a460624` (stricter random-run checks); review round 2 APPROVED (one optional nit on call-key FIFO entries in `RandomEngineRun.swift`, left as is). Typecheck (`swift build --build-tests`, `scripts/lint.sh`) exit 0; `EngineRandomSequenceTests` exit 0; full suite `swift test` at `a460624` exit 0, 0 failures.

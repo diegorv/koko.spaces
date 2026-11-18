@@ -86,6 +86,25 @@ struct EngineTests {
         #expect(windowSystem.observationCount == 1)
     }
 
+    @Test func `a grant revoked before the launch's scan starts reads no window, and the next grant launches`() async {
+        let engine = makeEngine()
+        engine.watchTrustAndTiling()
+
+        trustSource.report(true)
+        let revokedLaunch = engine.launching
+        trustSource.report(false)
+        await revokedLaunch?.value
+        #expect(windowSystem.observationCount == 0)
+
+        trustSource.report(true)
+        await engine.launching?.value
+        engine.finish()
+        await engine.run()
+
+        #expect(windowSystem.observationCount == 1)
+        #expect(engine.state.windows.count == 2)
+    }
+
     @Test func `launching already trusted takes the first observation at once`() async {
         trustSource.initial = true
         let engine = makeEngine()

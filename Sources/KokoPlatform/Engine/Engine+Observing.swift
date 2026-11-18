@@ -19,6 +19,9 @@ extension Engine {
         scanning?.cancel()
         isScanInFlight = true
         scanning = Task {
+            // Cancelled before it started, by a revocation or a newer request:
+            // it reads no window.
+            guard !Task.isCancelled else { return }
             let observation = await observeNow()
             guard !Task.isCancelled else { return }
             isScanInFlight = false
@@ -72,7 +75,11 @@ extension Engine {
 
     private func checkWindowList() {
         scheduleWindowListCheck()
+        // SW-11: the check this tick replaces is cancelled, so only the newest one can ask for a scan.
+        windowListCheck?.cancel()
         windowListCheck = Task {
+            // Cancelled before it started, by a revocation or a newer tick: it reads nothing.
+            guard !Task.isCancelled else { return }
             let windowIDs = await windowSystem.windowIDs()
             // Before the launch's observation there is nothing to compare with.
             guard !Task.isCancelled, !isScanInFlight, let observedWindowIDs, windowIDs != observedWindowIDs else {

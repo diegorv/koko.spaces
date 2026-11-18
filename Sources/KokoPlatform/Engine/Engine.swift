@@ -5,6 +5,7 @@ import Observation
 // Code that needs the core's `Observation` lives in `Engine+Launch.swift`.
 import enum KokoCore.AccessibilityTrust
 import struct KokoCore.BootSessionID
+import enum KokoCore.Effect
 import enum KokoCore.Event
 import struct KokoCore.WindowKey
 import struct KokoCore.WorkspaceState
@@ -37,7 +38,8 @@ package final class Engine {
     /// False until the trust source's first reading, which is not a grant even when trusted.
     @ObservationIgnored var hasReadTrust = false
     /// The first observation taken while trusted and the `launched` it leads
-    /// to; nil until then. Started once, on the first trusted reading.
+    /// to; nil until then. Started on the first trusted reading; a launch
+    /// revoked before its scan sets it back to nil, and the next grant starts it again.
     @ObservationIgnored package internal(set) var launching: Task<Void, Never>?
     /// The scan in flight, or the last one; nil before the first request. A
     /// new request cancels and replaces it.
@@ -65,6 +67,13 @@ package final class Engine {
     @ObservationIgnored var terminationReply: (@MainActor () -> Void)?
     /// The termination timeout; nil once it fired or was cancelled.
     @ObservationIgnored var terminationTimeout: (any ScheduledCall)?
+    /// Events sent and not yet handled by the loop. A test seam: the loop
+    /// and its stream are private, so this is how a test sees the loop idle.
+    @ObservationIgnored package private(set) var queuedEventCount = 0
+    /// Told of each event and the effects the core returned for it, before
+    /// the runtime state is written; nil in the app. A test seam: it lets a
+    /// test check that each event's write lands before its effects (ADR-0005).
+    @ObservationIgnored package var didHandle: (@MainActor (Event, [Effect]) -> Void)?
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Event>
     @ObservationIgnored private let continuation: AsyncStream<Event>.Continuation
@@ -110,7 +119,7 @@ package final class Engine {
 
     /// Queues an event behind every event sent before it.
     package func send(_ event: Event) {
-        continuation.yield(event)
+        if case .enqueued = continuation.yield(event) { queuedEventCount += 1 }
     }
 
     /// Ends the stream; the loop returns once the queued events are handled.
@@ -133,6 +142,7 @@ package final class Engine {
     package func run() async {
         for await event in events {
             await process(event)
+            queuedEventCount -= 1
         }
         await waitForEffects()
     }
@@ -151,6 +161,7 @@ package final class Engine {
     package func process(_ event: Event) async {
         let before = state
         let effects = state.handle(event)
+        didHandle?(event, effects)
         if case .quit = event {
             effectDispatcher.dispatch(effects)
             await waitForEffects()

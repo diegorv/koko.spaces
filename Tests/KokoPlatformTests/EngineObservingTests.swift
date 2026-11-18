@@ -183,6 +183,46 @@ struct EngineObservingTests {
         #expect(trackedWindowIDs(engine) == [11])
     }
 
+    /// The trigger and the trust reading can land before the scan's task first runs.
+    @Test func `a scan requested just before a revocation reads no window`() async {
+        let engine = await launchedEngine()
+
+        engine.requestScan()
+        trustSource.report(false)
+        await engine.scanning?.value
+        engine.finish()
+
+        #expect(windowSystem.observationCount == 1)
+    }
+
+    @Test func `a window-id check tick just before a revocation reads no window ids`() async {
+        let engine = await launchedEngine()
+
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        let check = engine.windowListCheck
+        trustSource.report(false)
+        await check?.value
+        engine.finish()
+
+        #expect(windowSystem.windowIDReadCount == 0)
+    }
+
+    /// A tick whose check has not run yet is replaced by the next tick's.
+    @Test func `two window-id check ticks just before a revocation read no window ids`() async {
+        let engine = await launchedEngine()
+
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        let first = engine.windowListCheck
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        let second = engine.windowListCheck
+        trustSource.report(false)
+        await first?.value
+        await second?.value
+        engine.finish()
+
+        #expect(windowSystem.windowIDReadCount == 0)
+    }
+
     @Test func `the window-id set check stops on revocation and runs again after a new grant`() async {
         let engine = await launchedEngine()
 

@@ -7,7 +7,8 @@ extension Engine {
     ///
     /// The task is kept in `launching` and never cancelled: it ends on its own,
     /// and a revocation during the scan still yields an observation (with apps
-    /// not answering), which the core handles like any other.
+    /// not answering), which the core handles like any other. Revoked before
+    /// the scan starts, it reads no window and the next grant launches.
     func launchOnce() {
         guard launching == nil else { return }
         launching = Task { await self.launch() }
@@ -17,6 +18,10 @@ extension Engine {
     /// observation and the boot session.
     private func launch() async {
         let persisted = await readRuntimeState()
+        guard trust == .trusted else {
+            launching = nil
+            return
+        }
         let observation = await observeNow()
         willSend(observation)
         send(.launched(persisted: persisted, observation: observation, bootSession: bootSession))
