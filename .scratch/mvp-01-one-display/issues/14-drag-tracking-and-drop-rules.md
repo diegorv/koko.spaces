@@ -2,6 +2,8 @@
 
 **What to build:** the core learns what a drag means. Dragging a shown managed window arms it and then moves or resizes it, the zone under the cursor is highlighted, a drop on a zone snaps the window and records it in the live workspace, and ⇧ or a resize records a free placement instead. A drop with the cursor on another display takes the window out of its workspace. Everything here is pure and tested; Issue 15 connects the real mouse and draws the zones.
 
+**Files:** Sources/KokoCore/Events/, Sources/KokoCore/Workspace/, Sources/KokoCore/Zones/, Sources/KokoCore/Drag/, Tests/KokoCoreTests/Support/, Tests/KokoCoreTests/RandomSequenceTests.swift
+
 **Blocked by:** 10
 
 **Status:** ready-for-agent

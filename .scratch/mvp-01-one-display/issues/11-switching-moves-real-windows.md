@@ -2,6 +2,8 @@
 
 **What to build:** clicking a workspace in the menu switches the real desk: its windows come back to their places, every other managed window is parked, and its most recently focused window gets focus. "New workspace" in the menu gives an empty desk that the user fills by opening windows. This is the first build the user can try for real: Workspace 1 holds the desk, New workspace gives an empty one, and the menu flips between them.
 
+**Files:** Sources/KokoPlatform/, Sources/KokoSpaces/, Sources/KokoCore/StatusMenu/, Tests/KokoPlatformTests/, Tests/KokoCoreTests/StatusMenuModelTests.swift, THIRD_PARTY_NOTICES.md
+
 **Blocked by:** 07, 10
 
 **Status:** ready-for-agent
