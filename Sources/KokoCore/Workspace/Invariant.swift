@@ -1,0 +1,21 @@
+/// The rules about the state that must hold after every event (the spec's
+/// "Core rules"). Core tests check all of them after every step (SW-23).
+package enum Invariant: Equatable, Sendable, CaseIterable {
+    /// 1. `desk.active` (and `desk.previous`, when set) refer to existing workspaces.
+    case deskRefersToExistingWorkspaces
+    /// 2. Every tracked window is a member of exactly one workspace, and every member points at a tracked window.
+    case everyWindowInExactlyOneWorkspace
+    /// 3. Every member has a placement in its workspace's arrangement for the current display configuration.
+    case everyMemberPlaced
+    /// 4. In the normal and building views, the active workspace's members are shown and every other
+    ///    tracked window is parked; windows left alone are exempt.
+    case deskShowsTheActiveWorkspace
+    /// 5. In the showingAll view, no window is parked.
+    case showAllParksNothing
+    /// 6. Last shown frames and free placements have their centre on a known display.
+    case framesOnAKnownDisplay
+    /// 7. Workspace numbers are unique and between 1 and 9.
+    case numbersUniqueAndInRange
+    /// 8. Every tracked window's display is the main display.
+    case windowsOnTheMainDisplay
+}

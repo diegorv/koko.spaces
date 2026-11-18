@@ -1,0 +1,41 @@
+/// The whole workspace state: one value, changed only by `handle(_:)`
+/// (ADR-0002) and written to one file (ADR-0005).
+package struct WorkspaceState: Equatable, Sendable {
+    package var schemaVersion: Int
+    /// Bindings recorded in another boot session are invalid.
+    package var bootSession: BootSessionID
+    /// False while koko runs.
+    package var cleanShutdown: Bool
+    /// By number, then creation order.
+    package var workspaces: [Workspace]
+    package var desk: Desk
+    /// Managed windows on the main display (MVP 01).
+    package var windows: [WindowKey: TrackedWindow]
+    /// As last observed, main display first.
+    package var displays: [Display]
+    package var nextIDs: IDCounters
+    /// Transient, never part of the runtime state.
+    package var drag: DragState = .idle
+
+    /// The state before the first `launched` event: no workspace yet.
+    package init() {
+        schemaVersion = 1
+        bootSession = BootSessionID(rawValue: 0)
+        cleanShutdown = false
+        workspaces = []
+        desk = Desk(active: nil, previous: nil, view: .normal)
+        windows = [:]
+        displays = []
+        nextIDs = IDCounters()
+    }
+
+    package var mainDisplay: Display? { displays.first(where: \.isMain) }
+
+    package var currentConfiguration: DisplayConfigurationID {
+        DisplayConfigurationID(displays: displays.map(\.id))
+    }
+
+    package var activeWorkspace: Workspace? {
+        workspaces.first { $0.id == desk.active }
+    }
+}

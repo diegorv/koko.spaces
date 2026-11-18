@@ -1,0 +1,140 @@
+import KokoCore
+import Testing
+
+struct InvariantTests {
+    private let key = WindowKey(rawValue: 1)
+    private let member = MemberID(rawValue: 1)
+    private let frame = Frame(x: 100, y: 100, width: 800, height: 600)
+
+    /// Workspace 1 holding one shown Terminal window with a free placement: every invariant holds.
+    private var stateWithOneWindow: WorkspaceState {
+        var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        state.windows[key] = TrackedWindow(
+            key: key, binding: LiveBinding(pid: 501, processStart: 1_000, windowID: 42),
+            fingerprint: Fingerprint(app: terminal, title: "zsh"), display: Fixtures.mainDisplay.id,
+            visibility: .shown(frame: frame), isLeftAlone: false)
+        state.workspaces[0].members[member] = Member(id: member, app: terminal, window: key, fingerprint: nil)
+        state.workspaces[0].arrangements[state.currentConfiguration]?.placements[member] =
+            .free(frame: frame, display: Fixtures.mainDisplay.id)
+        return state
+    }
+
+    private let terminal = BundleID(rawValue: "com.apple.Terminal")
+
+    private func secondWorkspace(in state: WorkspaceState, number: Int?) -> Workspace {
+        Workspace(
+            id: WorkspaceID(rawValue: 2), number: number, name: "Workspace 2",
+            arrangements: [state.currentConfiguration: Arrangement(zoneLayouts: [:], placements: [:])])
+    }
+
+    @Test func `a workspace holding one shown window breaks no invariant`() {
+        #expect(stateWithOneWindow.invariantViolations() == [])
+    }
+
+    @Test func `a left-alone window breaks no invariant whether it is shown or parked`() {
+        var state = stateWithOneWindow
+        state.windows[key]?.isLeftAlone = true
+        #expect(state.invariantViolations() == [])
+        state.windows[key]?.visibility = .parked(lastShown: frame)
+        #expect(state.invariantViolations() == [])
+    }
+
+    @Test func `the checker reports an active workspace that does not exist`() {
+        var state = stateWithOneWindow
+        state.desk.active = WorkspaceID(rawValue: 99)
+        #expect(state.invariantViolations().map(\.invariant).contains(.deskRefersToExistingWorkspaces))
+
+        state = stateWithOneWindow
+        state.desk.previous = WorkspaceID(rawValue: 99)
+        #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
+    }
+
+    @Test func `the checker reports a window that is a member of two workspaces`() {
+        var state = stateWithOneWindow
+        var other = secondWorkspace(in: state, number: 2)
+        let otherMember = MemberID(rawValue: 2)
+        other.members[otherMember] = Member(id: otherMember, app: terminal, window: key, fingerprint: nil)
+        other.arrangements[state.currentConfiguration]?.placements[otherMember] =
+            .free(frame: frame, display: Fixtures.mainDisplay.id)
+        state.workspaces.append(other)
+
+        #expect(state.invariantViolations().map(\.invariant) == [.everyWindowInExactlyOneWorkspace])
+    }
+
+    @Test func `the checker reports a member whose window is not tracked`() {
+        var state = stateWithOneWindow
+        let stray = MemberID(rawValue: 2)
+        state.workspaces[0].members[stray] = Member(
+            id: stray, app: terminal, window: WindowKey(rawValue: 7), fingerprint: nil)
+        state.workspaces[0].arrangements[state.currentConfiguration]?.placements[stray] =
+            .free(frame: frame, display: Fixtures.mainDisplay.id)
+
+        #expect(state.invariantViolations().map(\.invariant) == [.everyWindowInExactlyOneWorkspace])
+    }
+
+    @Test func `the checker reports a member without a placement for the current display configuration`() {
+        var state = stateWithOneWindow
+        state.workspaces[0].arrangements[state.currentConfiguration]?.placements = [:]
+
+        #expect(state.invariantViolations().map(\.invariant) == [.everyMemberPlaced])
+    }
+
+    @Test func `the checker reports a parked member of the active workspace`() {
+        var state = stateWithOneWindow
+        state.windows[key]?.visibility = .parked(lastShown: frame)
+
+        #expect(state.invariantViolations().map(\.invariant) == [.deskShowsTheActiveWorkspace])
+    }
+
+    @Test func `the checker reports a shown window of another workspace`() {
+        var state = stateWithOneWindow
+        var other = secondWorkspace(in: state, number: 2)
+        other.members[member] = state.workspaces[0].members[member]
+        other.arrangements[state.currentConfiguration]?.placements[member] =
+            .free(frame: frame, display: Fixtures.mainDisplay.id)
+        state.workspaces[0].members = [:]
+        state.workspaces.append(other)
+
+        #expect(state.invariantViolations().map(\.invariant) == [.deskShowsTheActiveWorkspace])
+    }
+
+    @Test func `the checker reports a parked window during show all`() {
+        var state = stateWithOneWindow
+        state.desk.view = .showingAll
+        state.windows[key]?.visibility = .parked(lastShown: frame)
+
+        #expect(state.invariantViolations().map(\.invariant) == [.showAllParksNothing])
+    }
+
+    @Test func `the checker reports a free placement on no display`() {
+        var state = stateWithOneWindow
+        state.workspaces[0].arrangements[state.currentConfiguration]?.placements[member] =
+            .free(frame: Frame(x: 9_000, y: 9_000, width: 800, height: 600), display: Fixtures.mainDisplay.id)
+
+        #expect(state.invariantViolations().map(\.invariant) == [.framesOnAKnownDisplay])
+    }
+
+    @Test func `the checker reports a last shown frame on no display`() {
+        var state = stateWithOneWindow
+        state.windows[key]?.isLeftAlone = true
+        state.windows[key]?.visibility = .parked(lastShown: Frame(x: -5_000, y: 0, width: 800, height: 600))
+
+        #expect(state.invariantViolations().map(\.invariant) == [.framesOnAKnownDisplay])
+    }
+
+    @Test(arguments: [(1, 1), (2, 10), (2, 0)])
+    func `the checker reports a repeated or out-of-range workspace number`(first: Int, second: Int) {
+        var state = stateWithOneWindow
+        state.workspaces[0].number = first
+        state.workspaces.append(secondWorkspace(in: state, number: second))
+
+        #expect(state.invariantViolations().map(\.invariant) == [.numbersUniqueAndInRange])
+    }
+
+    @Test func `the checker reports a tracked window on another display`() {
+        var state = stateWithOneWindow
+        state.windows[key]?.display = Fixtures.sideDisplay.id
+
+        #expect(state.invariantViolations().map(\.invariant) == [.windowsOnTheMainDisplay])
+    }
+}

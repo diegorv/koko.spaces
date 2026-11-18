@@ -1,0 +1,95 @@
+extension WorkspaceState {
+    /// Every invariant the state breaks right now; empty when all hold.
+    package func invariantViolations() -> [InvariantViolation] {
+        var violations: [InvariantViolation] = []
+        func report(_ invariant: Invariant, _ detail: String) {
+            violations.append(InvariantViolation(invariant, detail))
+        }
+        let workspaceIDs = Set(workspaces.map(\.id))
+        let configuration = currentConfiguration
+
+        // 1
+        if let active = desk.active {
+            if !workspaceIDs.contains(active) { report(.deskRefersToExistingWorkspaces, "active \(active) is missing") }
+        } else {
+            report(.deskRefersToExistingWorkspaces, "no active workspace")
+        }
+        if let previous = desk.previous, !workspaceIDs.contains(previous) {
+            report(.deskRefersToExistingWorkspaces, "previous \(previous) is missing")
+        }
+
+        // 2
+        var memberships: [WindowKey: Int] = [:]
+        for workspace in workspaces {
+            for member in workspace.members.values {
+                guard let key = member.window else {
+                    report(.everyWindowInExactlyOneWorkspace, "member \(member.id) has no window")
+                    continue
+                }
+                memberships[key, default: 0] += 1
+                if windows[key] == nil {
+                    report(.everyWindowInExactlyOneWorkspace, "member \(member.id) points at untracked \(key)")
+                }
+            }
+        }
+        for key in windows.keys where memberships[key, default: 0] != 1 {
+            report(.everyWindowInExactlyOneWorkspace, "\(key) is in \(memberships[key, default: 0]) workspaces")
+        }
+
+        // 3
+        for workspace in workspaces {
+            let placements = workspace.arrangements[configuration]?.placements ?? [:]
+            for member in workspace.members.keys where placements[member] == nil {
+                report(.everyMemberPlaced, "member \(member) of \(workspace.id) has no placement")
+            }
+        }
+
+        // 4 and 5
+        let activeMembers = Set(activeWorkspace?.members.values.compactMap(\.window) ?? [])
+        for window in windows.values {
+            let isParked = if case .parked = window.visibility { true } else { false }
+            switch desk.view {
+            case .normal, .building:
+                guard !window.isLeftAlone else { continue }
+                if activeMembers.contains(window.key) == isParked {
+                    report(.deskShowsTheActiveWorkspace, "\(window.key) is \(isParked ? "parked" : "shown")")
+                }
+            case .showingAll:
+                if isParked { report(.showAllParksNothing, "\(window.key) is parked") }
+            }
+        }
+
+        // 6
+        func isOnAKnownDisplay(_ frame: Frame) -> Bool {
+            displays.contains { $0.frame.rect.contains(frame.center) }
+        }
+        for window in windows.values {
+            if case .parked(let lastShown) = window.visibility, !isOnAKnownDisplay(lastShown) {
+                report(.framesOnAKnownDisplay, "\(window.key) was last shown on no display")
+            }
+        }
+        for workspace in workspaces {
+            for (member, placement) in workspace.arrangements[configuration]?.placements ?? [:] {
+                if case .free(let frame, _) = placement, !isOnAKnownDisplay(frame) {
+                    report(.framesOnAKnownDisplay, "member \(member) is placed on no display")
+                }
+            }
+        }
+
+        // 7
+        let numbers = workspaces.compactMap(\.number)
+        if Set(numbers).count != numbers.count {
+            report(.numbersUniqueAndInRange, "numbers \(numbers) repeat")
+        }
+        for number in numbers where !(1...9).contains(number) {
+            report(.numbersUniqueAndInRange, "number \(number) is out of range")
+        }
+
+        // 8
+        for window in windows.values where window.display != mainDisplay?.id {
+            report(.windowsOnTheMainDisplay, "\(window.key) is on \(window.display.key)")
+        }
+
+        return violations
+    }
+}

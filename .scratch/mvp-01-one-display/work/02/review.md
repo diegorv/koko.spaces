@@ -1,0 +1,41 @@
+VERDICT: APPROVED
+
+## Acceptance criteria
+
+- [met] A reducer test shows that `launched` with no persisted state and an observation of one display creates exactly one workspace, numbered 1, named "Workspace 1" and active in the normal view. Its arrangement for the current display configuration holds a copy of the Halves template on the main display. — `Tests/KokoCoreTests/FirstLaunchTests.swift:74-95` checks the count is 1, number 1, the name, `Desk(active:, previous: nil, view: .normal)`, that the only arrangement key is the current configuration, that its only zone layout is on the main display, and that its rects equal Halves. Invariants are checked too. Passes (5 tests, exit 0).
+- [met] A test shows that changing the zone layout copied into a workspace leaves the built-in template unchanged. — `FirstLaunchTests.swift:124-140` edits and removes a copied zone, then checks that `BuiltInTemplates` Halves still equals its earlier value (`w == [0.5, 0.5]`) and that a relaunch copies the original again. `ZoneLayout(copying:ids:)` (`Sources/KokoCore/Zones/ZoneLayout.swift:11`) mints new zone ids. Passes.
+- [met] Display id tests: two displays that report the same UUID get different display ids, ordered by position; the display configuration id of a set of displays is the same whatever order they are listed in. — `Tests/KokoCoreTests/DisplayIDTests.swift:17-21` (same UUID, given as right then left, gets indices `[1, 0]`), `:35-41` (top to bottom at the same x), `:43-51` (four orders give one configuration id), and `:53-61` (different sets give different ids). Passes (5 tests, exit 0).
+- [met] Each of the eight invariants has a test that builds a state violating it and sees the checker report it. — `Tests/KokoCoreTests/InvariantTests.swift`: 1 at `:227`, 2 at `:237` and `:249`, 3 at `:260`, 4 at `:267` and `:274`, 5 at `:286`, 6 at `:294` and `:302`, 7 at `:310` (3 arguments), 8 at `:319`. All except the first assertion of invariant 1 check that exactly that invariant is reported, from a base state that breaks none (`:215`). The window-related checks are fully implemented in `Sources/KokoCore/Workspace/WorkspaceState+Invariants.swift`. Passes (13 tests, exit 0).
+- [met] A seeded random-sequence test feeds 1,000 events and checks the invariants after every step, and the same seed always produces the same final state. — `Tests/KokoCoreTests/RandomSequenceTests.swift:337-358` runs 3 seeds × 1,000 steps, checks `invariantViolations()` after each `handle`, records the seed and step on failure (SW-47), and compares two runs of the same seed. The generator is `Support/SplitMix64.swift` and `Support/RandomEvents.swift`. Passes (exit 0).
+- [met] Status menu model tests: the label shows the active name; a 30-character name shows as its first 11 characters followed by an ellipsis; rows are ordered by number with a checkmark on the active one and the "⌃⌥⌘n" text; an unnumbered workspace comes last with no shortcut text. — `Tests/KokoCoreTests/StatusMenuModelTests.swift:392` (label), `:399` (30 characters give `"Thirty char…"`), `:408` (12 characters shown whole), `:421` (order 1, 2, 3, then the unnumbered rows in creation order, the checkmark on the active row, Quit last), `:439` (`["⌃⌥⌘1", "⌃⌥⌘2", "⌃⌥⌘3", nil, nil]`). Passes (6 tests, exit 0).
+- [met] An Engine test with the fake display provider shows that events sent in order are handled in that order, and that the published state equals the reducer's result. — `Tests/KokoPlatformTests/EngineTests.swift:596-615` sends `launch()` (from `FakeDisplayProvider`) and then a second `launched` with other displays and another boot session. It checks that `engine.state` equals the reducer applied in that order, and the final state comes from the later event, so a reversed order fails. Passes (2 tests, exit 0).
+- [met] `KokoCore` has no `Date()`, `UUID()`, randomness or environment read, and the lint's import fence passes. — `grep -rnE 'Date\(|UUID\(|random|ProcessInfo|getenv|environment|Locale|Calendar' Sources/KokoCore` finds nothing (exit 1). The only import in KokoCore is `CoreGraphics`, which SW-14 allows. `scripts/lint.sh` exits 0.
+- [met] The typecheck check and the full suite pass. — `swift build --build-tests` exits 0 with 0 warnings, and `scripts/lint.sh` exits 0. Every targeted test file passes (listed below). The full suite (`swift test`) is deliver's to run.
+
+## Findings
+
+1. **minor**, `Sources/KokoSpaces/StatusMenu.swift:17`: the view builds the ⌃⌥⌘ key from `row.number` itself (`String($0).first`) instead of rendering the model's `shortcut` (`Sources/KokoCore/StatusMenu/StatusMenuModel.swift:20`). The tested text and the drawn shortcut can then drift apart, and the projection is no longer the only source of what the menu shows. An out-of-range number would be shown as its first digit without an error. Fix: have the model hand out the key as well (for example `shortcutKey: Character?` next to `shortcut`) and have the view use only the model's values.
+2. **minor**, `Sources/KokoPlatform/Engine/Engine.swift:34`: the loop `Task` is stored but never cancelled, and it captures `self` strongly. Only `finish()` ends it. SW-11 and SW-37 ask the owner to cancel it. This does no harm today, because the Engine lives as long as the app. Fix: cancel `loop` in `finish()` (or on teardown), or add a comment saying the Engine lives as long as the app.
+3. **nit**, `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:23`: `package enum Item` has no `///` doc comment (SW-29). Fix: add one line.
+4. **nit**, `Tests/KokoCoreTests/Support/RandomEvents.swift:24,38`: the displays are laid out from x = 0 and the main display is then picked at random, so the main display is often not at the origin. That breaks SW-41's coordinate space (origin at the main display's top-left). It does not matter for `launched`. Later Issues that add window and geometry events to this generator would test layouts that cannot happen. Fix: shift every frame so the main display starts at (0, 0).
+
+## Checks run by the reviewer
+
+- Typecheck: `swift build --build-tests` exits 0 (0 warnings), and `scripts/lint.sh` exits 0.
+- The test verdict rests on these files, each run with `scripts/test-file.sh` and each exiting 0: `Tests/KokoCoreTests/FirstLaunchTests.swift` (5 tests), `InvariantTests.swift` (13), `DisplayIDTests.swift` (5), `IdentifierCodingKeyTests.swift` (4), `RandomSequenceTests.swift` (1 test, 3 seeds), `StatusMenuModelTests.swift` (6), `BuiltInTemplatesTests.swift` (4), `ZoneLayoutTests.swift` (the Zones folder gained files), `Tests/KokoPlatformTests/EngineTests.swift` (2), and `CoordinateFlipTests.swift` (used by the live display provider). The full suite was not run, because that is deliver's job.
+- Probe: `NSScreen.screens` returns the display even when no `NSApplication` is running, so reading the displays in `KokoSpacesApp.init` gets real displays.
+- `LiveDisplayProvider.uuid(of:)` matches Plonk's `ScreenIdentity.uuid(forIndex:)` without the index fallbacks, and it carries the source comment. `THIRD_PARTY_NOTICES.md` already holds Plonk's licence, and that file names no individual files, so it needed no change.
+- Main is untouched (`3282db9`), the branch's merge base is main, and the worktree is clean.
+
+## Not verified (hand check, SW-24)
+
+- How the menu bar looks on screen: the glyph next to "Workspace 1", the checkmark row and the ⌃⌥⌘1 key equivalent in the `MenuBarExtra` menu. The app was not run.
+
+## Resolution
+
+1. Fixed: `StatusMenuModel.WorkspaceRow` hands out `shortcutKey: Character?`, `shortcut` is built from it, and `StatusMenu.swift` draws the key equivalent only from `row.shortcutKey`. `StatusMenuModelTests` checks the keys `["1", "2", "3", nil, nil]`.
+2. Fixed with a comment on `Engine.start()`: the Engine lives as long as the app and `finish()` ends the loop. Cancelling the loop in `finish()` was not done, because it would drop the events still queued, which `finish()` promises to handle (SW-7).
+3. Fixed: `Item` has a `///` doc comment.
+4. Fixed: `RandomEvents` shifts every frame so the main display starts at x = 0 (SW-41).
+
+Checks: `swift build --build-tests` (0 warnings) and `scripts/lint.sh` exit 0; `StatusMenuModelTests`, `RandomSequenceTests` and `EngineTests` pass.

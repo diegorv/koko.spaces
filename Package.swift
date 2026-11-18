@@ -36,7 +36,7 @@ let package = Package(
         ),
         .testTarget(
             name: "KokoPlatformTests",
-            dependencies: ["KokoPlatform"],
+            dependencies: ["KokoCore", "KokoPlatform"],
             swiftSettings: swiftSettings
         ),
     ],

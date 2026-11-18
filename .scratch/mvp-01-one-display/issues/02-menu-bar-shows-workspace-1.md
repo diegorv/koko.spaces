@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -35,14 +35,16 @@
 **Glossary:** workspace, workspace number, active workspace, desk, arrangement, zone, zone layout, template, display, main display, display configuration, event, effect, observation, invariant, status menu model, Engine.
 **Rules:** SW-2, SW-7, SW-12, SW-13, SW-15, SW-16, SW-18, SW-20, SW-23, SW-30, SW-36, SW-40, SW-41, SW-43, SW-44, SW-47; ADR-0002, ADR-0007.
 
-- [ ] A reducer test shows that `launched` with no persisted state and an observation of one display creates exactly one workspace, numbered 1, named "Workspace 1" and active in the normal view. Its arrangement for the current display configuration holds a copy of the Halves template on the main display.
-- [ ] A test shows that changing the zone layout copied into a workspace leaves the built-in template unchanged.
-- [ ] Display id tests: two displays that report the same UUID get different display ids, ordered by position; the display configuration id of a set of displays is the same whatever order they are listed in.
-- [ ] Each of the eight invariants has a test that builds a state violating it and sees the checker report it.
-- [ ] A seeded random-sequence test feeds 1,000 events and checks the invariants after every step, and the same seed always produces the same final state.
-- [ ] Status menu model tests: the label shows the active name; a 30-character name shows as its first 11 characters followed by an ellipsis; rows are ordered by number with a checkmark on the active one and the "⌃⌥⌘n" text; an unnumbered workspace comes last with no shortcut text.
-- [ ] An Engine test with the fake display provider shows that events sent in order are handled in that order, and that the published state equals the reducer's result.
-- [ ] `KokoCore` has no `Date()`, `UUID()`, randomness or environment read, and the lint's import fence passes.
-- [ ] The typecheck check and the full suite pass.
+- [x] A reducer test shows that `launched` with no persisted state and an observation of one display creates exactly one workspace, numbered 1, named "Workspace 1" and active in the normal view. Its arrangement for the current display configuration holds a copy of the Halves template on the main display.
+- [x] A test shows that changing the zone layout copied into a workspace leaves the built-in template unchanged.
+- [x] Display id tests: two displays that report the same UUID get different display ids, ordered by position; the display configuration id of a set of displays is the same whatever order they are listed in.
+- [x] Each of the eight invariants has a test that builds a state violating it and sees the checker report it.
+- [x] A seeded random-sequence test feeds 1,000 events and checks the invariants after every step, and the same seed always produces the same final state.
+- [x] Status menu model tests: the label shows the active name; a 30-character name shows as its first 11 characters followed by an ellipsis; rows are ordered by number with a checkmark on the active one and the "⌃⌥⌘n" text; an unnumbered workspace comes last with no shortcut text.
+- [x] An Engine test with the fake display provider shows that events sent in order are handled in that order, and that the published state equals the reducer's result.
+- [x] `KokoCore` has no `Date()`, `UUID()`, randomness or environment read, and the lint's import fence passes.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-17, branch `issue/02-menu-bar-shows-workspace-1`: workspace state with first launch creating "Workspace 1" on a copy of Halves, display ids told apart by position, the invariant checker with a seeded 1,000-event random sequence, the status menu model, and the Engine with the live display provider feeding the `MenuBarExtra` label and rows. Fix round after review 1: the menu draws the model's shortcut key, the generator puts the main display at the origin, the Engine's lifetime is documented, `Item` got a doc comment. Full suite (`swift test`) at 26ba68e: exit 0, 69 tests passed, 0 failed. Reviews: round 1 APPROVED (4 minor/nit findings, fixed), round 2 APPROVED (no findings).
