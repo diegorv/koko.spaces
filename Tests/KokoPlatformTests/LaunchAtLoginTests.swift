@@ -37,7 +37,7 @@ struct LaunchAtLoginTests {
         ).items
 
         let afterWorkspaces = Array(items.drop { if case .workspace = $0 { true } else { false } })
-        #expect(afterWorkspaces == [.newWorkspace] + rows + [.quit])
+        #expect(afterWorkspaces == [.newWorkspace, .arrangeWorkspace] + rows + [.quit])
     }
 
     @Test(arguments: [LoginItemStatus.enabled, .requiresApproval])

@@ -15,6 +15,7 @@ struct KokoSpacesApp: App {
     private let probes: DebugProbes
     private let hotkeys: HotkeyService
     private let setupWindow: SetupWindowController
+    private let buildModePanel: BuildModePanelController
     private let launchAtLogin = LaunchAtLogin(service: LiveLoginItemService())
     private let systemCenter = LiveSystemNotificationCenter()
     /// Kept for the app's lifetime: a second copy's request to show koko.
@@ -28,7 +29,8 @@ struct KokoSpacesApp: App {
         // One registry for the service and the probes: each registry numbers its
         // ids from 1 and dispatches a press by id alone, so two would collide.
         let hotkeyRegistry = CarbonHotkeyRegistry()
-        hotkeys = HotkeyService(registry: hotkeyRegistry, bindings: HotkeyBinding.table)
+        hotkeys = HotkeyService(
+            registry: hotkeyRegistry, bindings: HotkeyBinding.table, buildModeBindings: HotkeyBinding.buildMode)
         let pointer = PointerService(
             mouseTap: LiveMouseTap(), windowSystem: windowSystem, scheduler: scheduler,
             isShiftDown: LiveMouseTap.isShiftDown)
@@ -51,6 +53,7 @@ struct KokoSpacesApp: App {
         setupWindow = SetupWindowController(
             engine: engine,
             resetter: TCCAccessibilityEntryResetter(bundleID: bundleID))
+        buildModePanel = BuildModePanelController(engine: engine)
         // Story 89: a second copy hands over to this one; it shows the setup window while untrusted.
         showRequests = systemCenter.addObserver(forName: LiveInstanceDetector.showRequest) {
             [engine, setupWindow, logger] in
@@ -59,6 +62,7 @@ struct KokoSpacesApp: App {
         }
         engine.start()
         setupWindow.watchTrust()
+        buildModePanel.watchBuildMode()
         logger.info("launched")
     }
 

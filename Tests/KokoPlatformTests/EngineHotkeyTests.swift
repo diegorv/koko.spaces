@@ -19,9 +19,14 @@ struct EngineHotkeyTests {
     private let digitKeyCodes: [UInt32] = [0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19]
     /// `kVK_ANSI_N`.
     private let nKeyCode: UInt32 = 0x2D
+    /// `kVK_ANSI_M`.
+    private let mKeyCode: UInt32 = 0x2E
+    /// `kVK_Return`.
+    private let returnKeyCode: UInt32 = 0x24
 
     init() {
-        hotkeys = HotkeyService(registry: registry, bindings: HotkeyBinding.table)
+        hotkeys = HotkeyService(
+            registry: registry, bindings: HotkeyBinding.table, buildModeBindings: HotkeyBinding.buildMode)
     }
 
     /// An Engine whose services are the hotkey service and the effect dispatcher.
@@ -40,7 +45,10 @@ struct EngineHotkeyTests {
     private var everyHotkey: Set<Hotkey> {
         let switches = digitKeyCodes.map { Hotkey(keyCode: $0, modifiers: hyper) }
         let sends = digitKeyCodes.map { Hotkey(keyCode: $0, modifiers: hyper.union(.shift)) }
-        return Set(switches + sends + [Hotkey(keyCode: nKeyCode, modifiers: hyper)])
+        return Set(
+            switches + sends + [
+                Hotkey(keyCode: nKeyCode, modifiers: hyper), Hotkey(keyCode: mKeyCode, modifiers: hyper),
+            ])
     }
 
     @Test func `the hotkeys register on the grant edge and unregister on revocation`() {
@@ -49,11 +57,11 @@ struct EngineHotkeyTests {
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
-        #expect(registry.calls.count == 19)
+        #expect(registry.calls.count == 20)
 
         trustSource.report(false)
         #expect(registry.registered == [])
-        #expect(registry.calls.count == 38)
+        #expect(registry.calls.count == 40)
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
@@ -81,10 +89,66 @@ struct EngineHotkeyTests {
 
         trustSource.report(true)
         #expect(hotkeys.unavailable == [KeyCombination("1", modifiers: [.control, .option, .command])])
-        #expect(registry.registered.count == 18)
+        #expect(registry.registered.count == 19)
 
         trustSource.report(false)
         #expect(hotkeys.unavailable == [])
         #expect(engine.trust == .revoked)
+    }
+
+    /// Lets the main actor run other tasks until `condition` holds.
+    private func waitUntil(_ condition: () -> Bool) async {
+        while !condition() { await Task.yield() }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Esc is registered while building, pressing it leaves build mode, and Return is never registered`() async {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        await waitUntil { !engine.state.workspaces.isEmpty }
+        #expect(!registry.registered.contains(.escape))
+
+        registry.press(Hotkey(keyCode: mKeyCode, modifiers: hyper))
+        await waitUntil { registry.registered.contains(.escape) }
+        #expect(engine.state.desk.view == .building)
+
+        registry.press(.escape)
+        await waitUntil { !registry.registered.contains(.escape) }
+        #expect(engine.state.desk.view == .normal)
+
+        engine.choose(.arrangeWorkspace)
+        await waitUntil { registry.registered.contains(.escape) }
+        engine.send(.setBuildMode(false))
+        await waitUntil { !registry.registered.contains(.escape) }
+
+        engine.finish()
+        await loop.value
+        #expect(registry.calls.filter { $0 == .register(.escape) }.count == 2)
+        #expect(
+            !registry.calls.contains {
+                if case .register(let hotkey) = $0 { hotkey.keyCode == returnKeyCode } else { false }
+            })
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a revocation while building unregisters Esc and the next grant registers it again`() async {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        engine.send(.setBuildMode(true))
+        await waitUntil { registry.registered.contains(.escape) }
+
+        trustSource.report(false)
+        #expect(registry.registered == [])
+
+        trustSource.report(true)
+        await waitUntil { registry.registered.contains(.escape) }
+        #expect(registry.registered == everyHotkey.union([.escape]))
+
+        engine.finish()
+        await loop.value
     }
 }

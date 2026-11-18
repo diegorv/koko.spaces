@@ -68,7 +68,9 @@ package final class ZoneOverlay: Service {
         }
         if model.zones != builtZones {
             builtZones = model.zones
-            rebuild(model.zones.map { CoordinateFlip.flip($0.rect, mainDisplayHeight: mainDisplayHeight) })
+            rebuild(
+                model.zones.map { CoordinateFlip.flip($0.rect, mainDisplayHeight: mainDisplayHeight) },
+                labels: model.numbers)
         }
         for (index, view) in zoneViews.enumerated() {
             let isHighlighted = index == model.highlighted
@@ -116,15 +118,15 @@ package final class ZoneOverlay: Service {
         }
     }
 
-    /// Covers the zones' union with the panel and builds one view per zone.
-    /// `rects` are in AppKit's global space.
-    private func rebuild(_ rects: [CGRect]) {
+    /// Covers the zones' union with the panel and builds one view per zone,
+    /// labelled with its number. `rects` are in AppKit's global space.
+    private func rebuild(_ rects: [CGRect], labels: [Int]) {
         for view in zoneViews { view.removeFromSuperview() }
         zoneViews = []
         numbers = []
         let union = rects.dropFirst().reduce(rects.first ?? .zero) { $0.union($1) }
         panel.setFrame(union, display: false)
-        for (index, rect) in rects.enumerated() {
+        for (rect, number) in zip(rects, labels) {
             let frame = rect.offsetBy(dx: -union.minX, dy: -union.minY)
             let view = NSView(frame: frame)
             view.wantsLayer = true
@@ -132,7 +134,7 @@ package final class ZoneOverlay: Service {
             panel.contentView?.addSubview(view)
             zoneViews.append(view)
 
-            let label = NSTextField(labelWithString: "\(index + 1)")
+            let label = NSTextField(labelWithString: "\(number)")
             label.font = .systemFont(ofSize: Self.numberSize(in: frame), weight: .bold)
             label.alignment = .center
             label.sizeToFit()

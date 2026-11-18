@@ -9,8 +9,9 @@ package struct HotkeyBinding: Equatable, Sendable {
     }
 
     /// The bindings table, fixed in MVP 01: ⌃⌥⌘1–9 switch to workspace n,
-    /// ⌃⌥⌘⇧1–9 send the front window to it, ⌃⌥⌘N creates a workspace. It
-    /// is data, so that MVP 05 can make the hotkeys configurable.
+    /// ⌃⌥⌘⇧1–9 send the front window to it, ⌃⌥⌘N creates a workspace and
+    /// ⌃⌥⌘M toggles build mode. It is data, so that MVP 05 can make the
+    /// hotkeys configurable.
     package static let table: [HotkeyBinding] = {
         let hyper: KeyCombination.Modifiers = [.control, .option, .command]
         let digits = (1...9).map { number in (number, Character(String(number))) }
@@ -21,6 +22,14 @@ package struct HotkeyBinding: Equatable, Sendable {
             HotkeyBinding(
                 keys: KeyCombination(digit, modifiers: hyper.union(.shift)), event: .sendFrontWindow(toNumber: number))
         }
-        return switches + sends + [HotkeyBinding(keys: KeyCombination("N", modifiers: hyper), event: .newWorkspace)]
+        return switches + sends + [
+            HotkeyBinding(keys: KeyCombination("N", modifiers: hyper), event: .newWorkspace),
+            HotkeyBinding(keys: KeyCombination("M", modifiers: hyper), event: .toggleBuildMode),
+        ]
     }()
+
+    /// The bindings that exist only while build mode is on: Esc leaves it,
+    /// whatever app is focused. Return is never bound, so Spotlight can still
+    /// open an app while the user builds (OQ-13).
+    package static let buildMode = [HotkeyBinding(keys: .escape, event: .setBuildMode(false))]
 }

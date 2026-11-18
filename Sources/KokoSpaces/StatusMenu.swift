@@ -45,6 +45,12 @@ struct StatusMenu: View {
                         KeyEquivalent(StatusMenuModel.newWorkspaceShortcutKey), modifiers: shortcutModifiers
                     )
                     .disabled(!model.canSwitch)
+            case .arrangeWorkspace:
+                Button(StatusMenuModel.arrangeWorkspaceTitle) { engine.choose(item) }
+                    .keyboardShortcut(
+                        KeyEquivalent(StatusMenuModel.arrangeWorkspaceShortcutKey), modifiers: shortcutModifiers
+                    )
+                    .disabled(!model.canSwitch)
             case .unavailableHotkey(let keys):
                 // A disabled row, like the Accessibility row's second line.
                 Text(StatusMenuModel.unavailableHotkeyTitle(keys))

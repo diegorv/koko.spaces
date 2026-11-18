@@ -31,11 +31,13 @@ struct RandomSequenceTests {
     /// swapped a tab, got focus, was parked and restored by a switch, was
     /// sent to another workspace, escaped and was parked again, survived a
     /// crash, a quit or a reboot, or was dragged, snapped, placed freely or
-    /// dropped on another display, or in which no digit switched or found no
-    /// workspace, would keep the invariants without testing them.
+    /// dropped on another display, or moved by a new template, in which no
+    /// digit switched or found no workspace, or in which build mode was never
+    /// entered and left or no workspace renamed, would keep the invariants
+    /// without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
-        `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot and drop where they are dragged`(
+        `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot, drop where they are dragged and follow a new template`(
             seed: UInt64
         ) throws
     {
@@ -56,6 +58,10 @@ struct RandomSequenceTests {
         var missingNumbers = 0
         var sends = 0
         var newWorkspaces = 0
+        var buildModeEntries = 0
+        var buildModeExits = 0
+        var templateMoves = 0
+        var renames = 0
         var parks = 0
         var restores = 0
         var arms = 0
@@ -118,6 +124,13 @@ struct RandomSequenceTests {
                 if effects.contains(where: { if case .park = $0 { true } else { false } }) { sends += 1 }
             case .newWorkspace:
                 newWorkspaces += 1
+            case .setBuildMode, .toggleBuildMode:
+                if before.desk.view != .building, state.desk.view == .building { buildModeEntries += 1 }
+                if before.desk.view == .building, state.desk.view == .normal { buildModeExits += 1 }
+            case .chooseTemplate:
+                if !effects.isEmpty { templateMoves += 1 }
+            case .rename:
+                if state.workspaces.map(\.name) != before.workspaces.map(\.name) { renames += 1 }
             case .pointer(.down):
                 if state.drag != .idle { arms += 1 }
             case .pointer(.up):
@@ -148,6 +161,10 @@ struct RandomSequenceTests {
         #expect(missingNumbers > 0, "seed \(seed)")
         #expect(sends > 0, "seed \(seed)")
         #expect(newWorkspaces > 0, "seed \(seed)")
+        #expect(buildModeEntries > 0, "seed \(seed)")
+        #expect(buildModeExits > 0, "seed \(seed)")
+        #expect(templateMoves > 0, "seed \(seed)")
+        #expect(renames > 0, "seed \(seed)")
         #expect(parks > 0, "seed \(seed)")
         #expect(restores > 0, "seed \(seed)")
         #expect(arms > 0, "seed \(seed)")

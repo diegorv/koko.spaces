@@ -21,6 +21,14 @@ extension WorkspaceState {
             return sendFrontWindow(toNumber: number)
         case .newWorkspace:
             return newWorkspace()
+        case .setBuildMode(let isOn):
+            return setBuildMode(isOn)
+        case .toggleBuildMode:
+            return setBuildMode(desk.view != .building)
+        case .chooseTemplate(let template, let display):
+            return chooseTemplate(template, on: display)
+        case .rename(let workspace, let name):
+            return rename(workspace, to: name)
         case .pointer(let pointer):
             return track(pointer)
         case .quit:

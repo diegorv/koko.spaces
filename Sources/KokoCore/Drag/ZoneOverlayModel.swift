@@ -1,7 +1,8 @@
 /// What the zone overlay draws: a projection of the state and its drag,
-/// never an effect. While a shown window moves on the main display without
-/// ⇧ and outside show all (OQ-4), the active workspace's zones on the main
-/// display, with the one a drop would snap to highlighted; otherwise nothing.
+/// never an effect. The active workspace's zones on the main display show
+/// all through build mode, and otherwise while a shown window moves on the
+/// main display without ⇧. Such a move highlights the zone a drop would
+/// snap to. Show all shows nothing (OQ-4).
 package struct ZoneOverlayModel: Equatable, Sendable {
     /// Global frames (SW-41), in zone layout order.
     package var zones: [Frame]
@@ -14,14 +15,30 @@ package struct ZoneOverlayModel: Equatable, Sendable {
     }
 
     package init(_ state: WorkspaceState) {
-        guard case .moving(let grab, let highlighted) = state.drag, !grab.isShiftDown,
-            state.desk.view != .showingAll, case .shown = state.windows[grab.window]?.visibility,
+        var isSnapping = false
+        var highlighted: ZoneID?
+        if case .moving(let grab, let zone) = state.drag, !grab.isShiftDown,
+            case .shown = state.windows[grab.window]?.visibility,
             state.mainDisplay?.frame.rect.contains(grab.cursor) == true
-        else {
+        {
+            isSnapping = true
+            highlighted = zone
+        }
+        let isShowing =
+            switch state.desk.view {
+            case .building: true
+            case .normal: isSnapping
+            case .showingAll: false
+            }
+        guard isShowing else {
             self.init(zones: [], highlighted: nil)
             return
         }
         let zones = state.mainDisplayZones()
-        self.init(zones: zones.map(\.frame), highlighted: zones.firstIndex { $0.id == highlighted })
+        self.init(
+            zones: zones.map(\.frame), highlighted: highlighted.flatMap { id in zones.firstIndex { $0.id == id } })
     }
+
+    /// The number drawn on each zone, in `zones` order: its place in the zone layout, from 1.
+    package var numbers: [Int] { zones.indices.map { $0 + 1 } }
 }

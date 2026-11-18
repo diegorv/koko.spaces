@@ -59,7 +59,7 @@ struct StatusMenuModelTests {
 
         #expect(
             model.items == [
-                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace,
+                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .arrangeWorkspace,
                 .launchAtLogin(isChecked: false), .quit,
             ])
     }
@@ -77,7 +77,7 @@ struct StatusMenuModelTests {
                 row(2, "Music · 0 windows", number: 3),
                 row(3, "Scratch · 0 windows", number: nil),
                 row(5, "Later · 0 windows", number: nil),
-                .newWorkspace, .launchAtLogin(isChecked: false), .quit,
+                .newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: false), .quit,
             ])
         #expect(model.label == "Code")
     }
@@ -102,7 +102,7 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, .launchAtLogin(isChecked: false), .quit,
+                .newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: false), .quit,
             ])
         #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility permission needed")
     }
@@ -145,18 +145,26 @@ struct StatusMenuModelTests {
             model.items == [
                 .accessibilityNeeded(detail: nil), .nativeTilingOn,
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, .launchAtLogin(isChecked: false), .quit,
+                .newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: false), .quit,
             ])
     }
 
     @Test(arguments: [
-        (LoginItemStatus.enabled, [StatusMenuModel.Item.newWorkspace, .launchAtLogin(isChecked: true), .quit]),
-        (.notRegistered, [.newWorkspace, .launchAtLogin(isChecked: false), .quit]),
-        (.requiresApproval, [.newWorkspace, .launchAtLogin(isChecked: false), .loginItemApproval, .quit]),
+        (
+            LoginItemStatus.enabled,
+            [StatusMenuModel.Item.newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: true), .quit]
+        ),
+        (.notRegistered, [.newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: false), .quit]),
+        (
+            .requiresApproval,
+            [.newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: false), .loginItemApproval, .quit]
+        ),
     ])
-    func `after New workspace the checkbox mirrors the login item and only a pending approval adds the approval row`(
-        status: LoginItemStatus, tail: [StatusMenuModel.Item]
-    ) {
+    func
+        `after New workspace and Arrange this workspace the checkbox mirrors the login item and only a pending approval adds the approval row`(
+            status: LoginItemStatus, tail: [StatusMenuModel.Item]
+        )
+    {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: status)
 
@@ -189,6 +197,17 @@ struct StatusMenuModelTests {
         #expect(StatusMenuModel.shortcutModifiers == [.control, .option, .command])
     }
 
+    @Test func `the Arrange this workspace item enters build mode and shows ⌃⌥⌘M`() {
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+
+        #expect(model.items.contains(.arrangeWorkspace))
+        #expect(StatusMenuModel.Item.arrangeWorkspace.action == .setBuildMode(true))
+        #expect(StatusMenuModel.arrangeWorkspaceTitle == "Arrange this workspace")
+        #expect(StatusMenuModel.arrangeWorkspaceShortcut == "⌃⌥⌘M")
+        #expect(StatusMenuModel.arrangeWorkspaceShortcutKey == "m")
+    }
+
     @Test(arguments: [
         (AccessibilityTrust.untrusted, false), (.revoked, false), (.trusted, true),
     ])
@@ -217,7 +236,7 @@ struct StatusMenuModelTests {
 
         #expect(
             model.items == [
-                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace,
+                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .arrangeWorkspace,
                 .unavailableHotkey(refused), .launchAtLogin(isChecked: false), .quit,
             ])
         #expect(StatusMenuModel.unavailableHotkeyTitle(refused) == "⌃⌥⌘⇧3 is unavailable")

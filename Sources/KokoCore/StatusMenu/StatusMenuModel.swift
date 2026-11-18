@@ -52,6 +52,9 @@ package struct StatusMenuModel: Equatable, Sendable {
         case workspace(WorkspaceRow)
         /// "New workspace" with ⌃⌥⌘N, which gives an empty desk (story 22).
         case newWorkspace
+        /// "Arrange this workspace" with ⌃⌥⌘M, which enters build mode for
+        /// the active workspace (story 38).
+        case arrangeWorkspace
         /// A disabled row naming a hotkey that failed to register, most
         /// likely because another app holds it.
         case unavailableHotkey(KeyCombination)
@@ -69,6 +72,7 @@ package struct StatusMenuModel: Equatable, Sendable {
             switch self {
             case .workspace(let row): .switchTo(row.id)
             case .newWorkspace: .newWorkspace
+            case .arrangeWorkspace: .setBuildMode(true)
             case .accessibilityNeeded, .nativeTilingOn, .unavailableHotkey, .launchAtLogin, .loginItemApproval, .quit:
                 nil
             }
@@ -86,6 +90,11 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// The key pressed with the shortcut modifiers for a new workspace.
     package static let newWorkspaceShortcutKey: Character = "n"
     package static let newWorkspaceShortcut = shortcutSymbols + newWorkspaceShortcutKey.uppercased()
+    package static let arrangeWorkspaceTitle = "Arrange this workspace"
+    /// The key pressed with the shortcut modifiers to toggle build mode;
+    /// the menu row only enters it.
+    package static let arrangeWorkspaceShortcutKey: Character = "m"
+    package static let arrangeWorkspaceShortcut = shortcutSymbols + arrangeWorkspaceShortcutKey.uppercased()
     package static let launchAtLoginTitle = "Launch at login"
     package static let loginItemApprovalTitle = "Waiting for approval in System Settings…"
 
@@ -97,15 +106,16 @@ package struct StatusMenuModel: Equatable, Sendable {
     package let label: String
     /// The label carries a warning glyph while koko is not trusted (story 19).
     package let showsWarning: Bool
-    /// The workspace rows and New workspace are enabled only while trusted: with
-    /// the effect dispatcher stopped, a switch would record parks and restores
-    /// that never happen, and the state would disagree with the desk (story 10).
+    /// The workspace rows, New workspace and Arrange this workspace are
+    /// enabled only while trusted: with the effect dispatcher stopped, a
+    /// switch would record parks and restores that never happen, and the
+    /// state would disagree with the desk (story 10).
     package let canSwitch: Bool
     /// The Accessibility row while not trusted, the tiling row while tiling is
     /// on; then the workspaces by number, then creation, unnumbered ones last;
-    /// then New workspace and a row for each unavailable hotkey; then the
-    /// Launch at login checkbox and, while approval is pending, the approval
-    /// row; then Quit.
+    /// then New workspace, Arrange this workspace and a row for each
+    /// unavailable hotkey; then the Launch at login checkbox and, while
+    /// approval is pending, the approval row; then Quit.
     package let items: [Item]
 
     /// The title of the row for a hotkey that failed to register.
@@ -140,7 +150,7 @@ package struct StatusMenuModel: Equatable, Sendable {
                     id: $0.id, title: "\($0.name) · \(count) \(count == 1 ? "window" : "windows")",
                     isChecked: $0.id == state.desk.active, number: $0.number))
         }
-        items.append(.newWorkspace)
+        items += [.newWorkspace, .arrangeWorkspace]
         items += unavailableHotkeys.map(Item.unavailableHotkey)
         switch loginItem {
         case .enabled: items.append(.launchAtLogin(isChecked: true))

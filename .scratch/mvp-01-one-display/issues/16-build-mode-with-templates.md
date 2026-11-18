@@ -4,7 +4,7 @@
 
 **Blocked by:** 07, 13, 15
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -23,13 +23,15 @@
 **Glossary:** build mode, build-mode panel, zone, zone layout, template, snap, arrangement, active workspace, bindings table, zone overlay.
 **Rules:** SW-8, SW-17, SW-18, SW-20, SW-23, SW-40; ADR-0002.
 
-- [ ] Reducer tests: `setBuildMode(true)` sets the building view and returns no effects; `setBuildMode(false)` returns to normal; a switch while building ends build mode.
-- [ ] Reducer tests for `chooseTemplate`: going from Halves to Thirds moves a window in the right half to the zone with the largest overlap (the right third) and returns one restore to that zone's frame; a free-placed window does not move; another workspace's zone layout and the built-in template are unchanged.
-- [ ] Reducer tests for `rename`: the number is kept, surrounding whitespace is trimmed, and an empty or blank name is refused.
-- [ ] Zone overlay model tests: in the building view the zones show with their numbers with no drag, and dragging still highlights the zone under the cursor.
-- [ ] Build-mode panel model tests: it shows the name, the number and the seven templates in order, and marks the current one only when the zone layout equals that template.
-- [ ] A bindings-table test: ⌃⌥⌘M toggles build mode. An Engine test with a fake hotkey service: Esc is registered on entering build mode and unregistered on leaving it, pressing it leaves build mode, and Return is never registered.
-- [ ] The random-sequence generator includes `setBuildMode`, `chooseTemplate` and `rename`, and the invariants hold.
-- [ ] The typecheck check and the full suite pass.
+- [x] Reducer tests: `setBuildMode(true)` sets the building view and returns no effects; `setBuildMode(false)` returns to normal; a switch while building ends build mode.
+- [x] Reducer tests for `chooseTemplate`: going from Halves to Thirds moves a window in the right half to the zone with the largest overlap (the right third) and returns one restore to that zone's frame; a free-placed window does not move; another workspace's zone layout and the built-in template are unchanged.
+- [x] Reducer tests for `rename`: the number is kept, surrounding whitespace is trimmed, and an empty or blank name is refused.
+- [x] Zone overlay model tests: in the building view the zones show with their numbers with no drag, and dragging still highlights the zone under the cursor.
+- [x] Build-mode panel model tests: it shows the name, the number and the seven templates in order, and marks the current one only when the zone layout equals that template.
+- [x] A bindings-table test: ⌃⌥⌘M toggles build mode. An Engine test with a fake hotkey service: Esc is registered on entering build mode and unregistered on leaving it, pressing it leaves build mode, and Return is never registered.
+- [x] The random-sequence generator includes `setBuildMode`, `chooseTemplate` and `rename`, and the invariants hold.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/16-build-mode-with-templates`: build mode (⌃⌥⌘M, Esc to leave), build-mode panel with the seven templates and workspace rename, zones shown in the building view, `chooseTemplate` re-snapping windows by largest overlap. Review round 1: APPROVED (fixes: exact-tie test for overlap, panel commits typed name on Return/focus loss/close, invariant checks added to tests, release gate item 3 extended). Review round 2: APPROVED (one nit on the panel doc comment, not fixed: ship only). Full suite at d71b275 passed (exit 0, none failed); typecheck and lint passed.

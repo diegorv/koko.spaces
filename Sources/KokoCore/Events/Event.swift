@@ -17,6 +17,14 @@ package enum Event: Equatable, Sendable {
     case sendFrontWindow(toNumber: Int)
     /// Create the next numbered, empty workspace and start building it.
     case newWorkspace
+    /// Enter (true) or leave (false) build mode for the active workspace.
+    case setBuildMode(Bool)
+    /// ⌃⌥⌘M: leave build mode while building, otherwise enter it.
+    case toggleBuildMode
+    /// Copy `template` into the active workspace's zone layout for `display`.
+    case chooseTemplate(Template, on: DisplayID)
+    /// Give a workspace a new name; its number never changes.
+    case rename(WorkspaceID, to: String)
     /// A mouse event from the listen-only tap, or a ⇧ change during a drag.
     case pointer(PointerEvent)
     /// The user chose Quit: the last event before koko writes the runtime state and terminates.

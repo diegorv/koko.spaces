@@ -7,7 +7,8 @@ import KokoCore
 /// quit, hide and stop answering; displays are plugged, unplugged and made
 /// main; the session locks; koko quits, and relaunches from its runtime state
 /// in the same boot session or after a reboot; the user switches workspaces,
-/// creates new ones, presses the switch and send hotkeys, and drags windows
+/// creates new ones, presses the switch and send hotkeys, enters and leaves
+/// build mode, picks templates, renames workspaces, and drags windows
 /// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
 /// escapes back onto the main display. A new event case gets a branch here,
@@ -144,7 +145,7 @@ struct RandomEvents {
             guard target.map({ keepsLeftAloneWindowsInPlace(state, showing: $0) }) ?? true else { return nil }
             return .switchToNumber(number)
         }
-        guard roll < 0.04 else { return nil }
+        guard roll < 0.04 else { return roll < 0.07 ? buildModeEvent(state) : nil }
         let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != state.desk.active })
         let members = Set(state.activeWorkspace?.members.values.compactMap(\.window) ?? [])
         let shown = state.windows.values.filter { window in
@@ -158,6 +159,31 @@ struct RandomEvents {
         else { return .sendFrontWindow(toNumber: number) }
         pendingSend = number
         return .activated(pid: front.binding.pid, focusedWindow: front.binding.windowID)
+    }
+
+    /// ⌃⌥⌘M, Done or Esc, a template from the panel, mostly for the main
+    /// display, or a rename, sometimes blank or of a workspace that is gone.
+    private mutating func buildModeEvent(_ state: WorkspaceState) -> Event {
+        switch Int.random(in: 0..<4, using: &hotkeys) {
+        case 0:
+            return .toggleBuildMode
+        case 1:
+            return .setBuildMode(Bool.random(using: &hotkeys))
+        case 2:
+            let template = BuiltInTemplates.all[Int.random(in: BuiltInTemplates.all.indices, using: &hotkeys)]
+            let display =
+                Double.random(in: 0..<1, using: &hotkeys) < 0.8
+                ? state.mainDisplay : state.displays.randomElement(using: &hotkeys)
+            guard let display else { return .toggleBuildMode }
+            return .chooseTemplate(template, on: display.id)
+        default:
+            let names = ["Code", "  Mail ", "Music\n", "", "   "]
+            let name = names[Int.random(in: names.indices, using: &hotkeys)]
+            let workspace =
+                state.workspaces.randomElement(using: &hotkeys)?.id
+                ?? WorkspaceID(rawValue: Int.random(in: 1...20, using: &hotkeys))
+            return .rename(workspace, to: name)
+        }
     }
 
     /// Mostly the number of one of `workspaces`, else any digit.

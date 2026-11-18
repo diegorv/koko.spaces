@@ -26,10 +26,11 @@ package struct Hotkey: Hashable, Sendable {
         self.modifiers = modifiers
     }
 
-    /// The Carbon key codes (`kVK_ANSI_…` in Events.h) of the keys the
-    /// bindings table uses.
+    /// The Carbon key codes (`kVK_ANSI_…` and `kVK_Escape` in Events.h) of
+    /// the keys the bindings use.
     private static let keyCodes: [Character: UInt32] = [
         "1": 0x12, "2": 0x13, "3": 0x14, "4": 0x15, "5": 0x17, "6": 0x16, "7": 0x1A, "8": 0x1C, "9": 0x19, "N": 0x2D,
+        "M": 0x2E, "⎋": 0x35,
     ]
 
     /// The hotkey for `keys`; nil for a key with no known key code.

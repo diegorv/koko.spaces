@@ -392,7 +392,7 @@ MVP 01 is released when the human has installed a build with the install script,
 
 1. Fresh install: koko appears in the Accessibility list. Grant it, and zones work without a restart. Reinstall twice: the grant survives, and the install script warned only if the identity changed.
 2. First launch with five windows open: Workspace 1 holds them all and nothing moves. Dialogs and a mini player stay visible everywhere. Each menu row shows its window count.
-3. ⌃⌥⌘N: everything parks, the name prompt appears, and Return gives build mode. Pick 60 / 40, drag two windows into zones, open a new app through Spotlight with Return (Spotlight opens it and build mode stays on), then press Esc.
+3. ⌃⌥⌘N: everything parks, the name prompt appears, and Return gives build mode. Pick 60 / 40, drag two windows into zones, open a new app through Spotlight with Return (Spotlight opens it and build mode stays on), then press Esc. Press ⌃⌥⌘M: build mode comes back. Click the build-mode panel's name field and type a new name (the keys reach the field, not the app behind), then click Done without Return: the menu shows the new name. ⌃⌥⌘M again enters build mode, and ⌃⌥⌘M once more leaves it.
 4. Switch 1, 2, 1, 2 quickly: the final desk is workspace 2, with no window left on screen that should be parked. The digit never reaches the focused app.
 5. With an external display to the right and to the bottom-right of the MacBook, note where parked windows show (the known MVP 01 limitation [OQ-1]) and that nothing is stranded. Drag one of the visible parked windows: koko does not pull it from your hand.
 6. Chrome in workspace 1 and workspace 2. On 2, ⌘Tab to Chrome: it stays on 2. Close Chrome on 2, then ⌘Tab: koko switches to 1.

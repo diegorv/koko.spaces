@@ -1,0 +1,265 @@
+import CoreGraphics
+import KokoCore
+import Testing
+
+struct BuildModeTests {
+    private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+    private let vimFrame = Frame(x: 600, y: 200, width: 800, height: 500)
+    private let main = Fixtures.mainDisplay.id
+    private let workspace1 = WorkspaceID(rawValue: 1)
+    private let workspace2 = WorkspaceID(rawValue: 2)
+    private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
+
+    private func key(_ rawValue: Int) -> WindowKey { WindowKey(rawValue: rawValue) }
+
+    /// Workspace 1 with Terminal's windows 11 and 12 (keys 1 and 2, members
+    /// 1 and 2), both at free placements, in the normal view.
+    private func launched() -> WorkspaceState {
+        let state = Fixtures.launchedState(apps: [
+            Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame), Fixtures.window(12, vimFrame)])
+        ])
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test func `entering build mode sets the building view and moves nothing`() {
+        var state = launched()
+        var expected = state
+
+        let effects = state.handle(.setBuildMode(true))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        expected.desk.view = .building
+        #expect(state == expected)
+    }
+
+    @Test func `leaving build mode returns to the normal view and moves nothing`() {
+        var state = launched()
+        let before = state
+        _ = state.handle(.setBuildMode(true))
+
+        let effects = state.handle(.setBuildMode(false))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state == before)
+    }
+
+    @Test func `the build-mode toggle enters build mode, then leaves it`() {
+        var state = launched()
+
+        #expect(state.handle(.toggleBuildMode) == [])
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .building)
+
+        #expect(state.handle(.toggleBuildMode) == [])
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .normal)
+    }
+
+    @Test func `a switch while building ends build mode`() {
+        var state = launched()
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.switchTo(workspace1))
+        _ = state.handle(.setBuildMode(true))
+        expectInvariantsHold(state)
+
+        _ = state.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .normal))
+    }
+
+    @Test func `a switch to the active workspace while building ends build mode too`() {
+        var state = launched()
+        _ = state.handle(.setBuildMode(true))
+
+        let effects = state.handle(.switchTo(workspace1))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk.view == .normal)
+    }
+
+    @Test func `entering build mode during show all parks every window of other workspaces again`() {
+        var state = launched()
+        _ = state.handle(.newWorkspace)
+        // As show all (Issue 20) leaves the desk: workspace 1's windows back on screen.
+        state.desk.view = .showingAll
+        state.windows[key(1)]?.visibility = .shown(frame: terminalFrame)
+        state.windows[key(2)]?.visibility = .shown(frame: vimFrame)
+        expectInvariantsHold(state)
+
+        let effects = state.handle(.setBuildMode(true))
+
+        expectInvariantsHold(state)
+        let parkPoint = CGPoint(x: 1511, y: 981)
+        #expect(
+            effects == [
+                .park(window: key(1), binding: terminal11, position: parkPoint),
+                .park(window: key(2), binding: terminal12, position: parkPoint),
+            ])
+        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .building))
+    }
+
+    /// The main display's visible frame split in halves and thirds.
+    private let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+    private let leftThird = Frame(x: 0, y: 33, width: 504, height: 949)
+    private let rightThird = Frame(x: 1_008, y: 33, width: 504, height: 949)
+
+    private func template(_ name: String) throws -> Template {
+        try #require(BuiltInTemplates.all.first { $0.name == name })
+    }
+
+    /// `launched()` plus an empty workspace 2, back on workspace 1, with
+    /// window 11 snapped to the right half of workspace 1's Halves (zones 1
+    /// and 2) and window 12 at its free placement.
+    private func rightHalfSnapped() throws -> WorkspaceState {
+        var state = launched()
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.switchTo(workspace1))
+        let configuration = state.currentConfiguration
+        state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)] = .zone(
+            id: ZoneID(rawValue: 2), display: main)
+        state.windows[key(1)]?.visibility = .shown(frame: rightHalf)
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test
+    func
+        `choosing Thirds over Halves moves a right-half window to the right third and leaves a free window where it is`()
+        throws
+    {
+        var state = try rightHalfSnapped()
+        let thirds = try template("Thirds")
+        let workspace2Before = state.workspaces[1]
+        let configuration = state.currentConfiguration
+
+        let effects = state.handle(.chooseTemplate(thirds, on: main))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.restore(window: key(1), binding: terminal11, frame: rightThird)])
+        #expect(
+            state.workspaces[0].arrangements[configuration]
+                == Arrangement(
+                    zoneLayouts: [
+                        main: ZoneLayout(zones: [
+                            Zone(id: ZoneID(rawValue: 5), rect: ZoneRect(0, 0, 1.0 / 3, 1)),
+                            Zone(id: ZoneID(rawValue: 6), rect: ZoneRect(1.0 / 3, 0, 1.0 / 3, 1)),
+                            Zone(id: ZoneID(rawValue: 7), rect: ZoneRect(2.0 / 3, 0, 1.0 / 3, 1)),
+                        ])
+                    ],
+                    placements: [
+                        MemberID(rawValue: 1): .zone(id: ZoneID(rawValue: 7), display: main),
+                        MemberID(rawValue: 2): .free(frame: vimFrame, display: main),
+                    ]))
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: rightThird))
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: vimFrame))
+        #expect(state.workspaces[1] == workspace2Before)
+        #expect(try template("Thirds") == thirds)
+        #expect(
+            thirds.zones == [
+                ZoneRect(0, 0, 1.0 / 3, 1), ZoneRect(1.0 / 3, 0, 1.0 / 3, 1), ZoneRect(2.0 / 3, 0, 1.0 / 3, 1),
+            ])
+    }
+
+    @Test func `a zone that overlaps two new zones equally moves to the first of them`() throws {
+        // Full's one zone overlaps each half by exactly half the display.
+        var state = try rightHalfSnapped()
+        _ = state.handle(.chooseTemplate(try template("Full"), on: main))
+        expectInvariantsHold(state)
+        let configuration = state.currentConfiguration
+        #expect(
+            state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)]
+                == .zone(id: ZoneID(rawValue: 5), display: main))
+
+        _ = state.handle(.chooseTemplate(try template("Halves"), on: main))
+
+        expectInvariantsHold(state)
+        #expect(
+            state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)]
+                == .zone(id: ZoneID(rawValue: 6), display: main))
+    }
+
+    @Test func `a minimized window in a zone gets the new zone and is not restored`() throws {
+        var state = try rightHalfSnapped()
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    Fixtures.app(
+                        pid: 501,
+                        windows: [
+                            Fixtures.window(11, rightHalf, isMinimized: true), Fixtures.window(12, vimFrame),
+                        ])
+                ])))
+        expectInvariantsHold(state)
+        let configuration = state.currentConfiguration
+
+        let effects = state.handle(.chooseTemplate(try template("Thirds"), on: main))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(
+            state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)]
+                == .zone(id: ZoneID(rawValue: 7), display: main))
+    }
+
+    @Test func `a template with no zones or a display koko has not seen changes nothing`() throws {
+        var state = try rightHalfSnapped()
+        let before = state
+        let unknown = DisplayID(uuid: "00000000-0000-0000-0000-000000000000", index: 0)
+
+        #expect(state.handle(.chooseTemplate(Template(name: "None", zones: []), on: main)) == [])
+        expectInvariantsHold(state)
+        #expect(state.handle(.chooseTemplate(try template("Thirds"), on: unknown)) == [])
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
+    @Test func `renaming trims surrounding whitespace and keeps the number`() {
+        var state = launched()
+        _ = state.handle(.newWorkspace)
+
+        let effects = state.handle(.rename(workspace2, to: "  Code \n"))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.workspaces.map(\.name) == ["Workspace 1", "Code"])
+        #expect(state.workspaces.map(\.number) == [1, 2])
+    }
+
+    @Test(arguments: ["", "   ", "\n\t "])
+    func `an empty or blank name is refused`(name: String) {
+        var state = launched()
+        let before = state
+
+        #expect(state.handle(.rename(workspace1, to: name)) == [])
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
+    @Test func `renaming a workspace that does not exist changes nothing`() {
+        var state = launched()
+        let before = state
+
+        #expect(state.handle(.rename(workspace2, to: "Code")) == [])
+        #expect(state == before)
+    }
+
+    @Test func `build-mode events before the first launch change nothing`() {
+        let template = BuiltInTemplates.all[2]
+        let events: [Event] = [
+            .setBuildMode(true), .setBuildMode(false), .toggleBuildMode, .chooseTemplate(template, on: main),
+            .rename(workspace1, to: "Code"),
+        ]
+        for event in events {
+            var state = WorkspaceState()
+
+            #expect(state.handle(event) == [])
+            #expect(state == WorkspaceState())
+        }
+    }
+}

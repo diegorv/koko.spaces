@@ -15,7 +15,7 @@ package struct KeyCombination: Hashable, Sendable {
         package static let shift = Modifiers(rawValue: 1 << 3)
     }
 
-    /// The character printed on the key: a digit or an uppercase letter.
+    /// The character printed on the key: a digit, an uppercase letter, or ⎋ for Esc.
     package let key: Character
     package let modifiers: Modifiers
 
@@ -23,6 +23,9 @@ package struct KeyCombination: Hashable, Sendable {
         self.key = key
         self.modifiers = modifiers
     }
+
+    /// Esc with no modifier.
+    package static let escape = KeyCombination("⎋", modifiers: [])
 
     /// The modifier symbols in ⌃⌥⌘⇧ order, then the key, as "⌃⌥⌘⇧3".
     package var name: String {

@@ -1,0 +1,78 @@
+import Foundation
+
+extension WorkspaceState {
+    /// The `setBuildMode` rule: entering sets the building view and leaving
+    /// it sets the normal one, and neither moves a window. Entering from show
+    /// all ends it, so the windows of other workspaces are parked again;
+    /// leaving when not building changes nothing, so show all goes on.
+    /// Before the first launch nothing changes.
+    mutating func setBuildMode(_ isOn: Bool) -> [Effect] {
+        guard desk.active != nil else { return [] }
+        guard isOn else {
+            if desk.view == .building { desk.view = .normal }
+            return []
+        }
+        let wasShowingAll = desk.view == .showingAll
+        desk.view = .building
+        return wasShowingAll ? assertDesk() : []
+    }
+
+    /// The `chooseTemplate` rule: a copy of `template` with new zone ids
+    /// replaces the active workspace's zone layout on `display`, for the
+    /// current display configuration only (UX-8). Each member in a zone on
+    /// that display moves to the new zone that overlaps its old one most (the
+    /// first of them on a tie), and a shown window that is not left alone is
+    /// restored there, in window-key order. Free placements stay. A template
+    /// with no zones, or a display not observed, changes nothing.
+    mutating func chooseTemplate(_ template: Template, on display: DisplayID) -> [Effect] {
+        guard !template.zones.isEmpty, let target = displays.first(where: { $0.id == display }),
+            let workspace = workspaces.firstIndex(where: { $0.id == desk.active })
+        else { return [] }
+        let configuration = currentConfiguration
+        let empty = Arrangement(zoneLayouts: [:], placements: [:])
+        var arrangement = workspaces[workspace].arrangements[configuration] ?? empty
+        let old = arrangement.zoneLayouts[display]?.zones ?? []
+        let layout = ZoneLayout(copying: template, ids: &nextIDs)
+        arrangement.zoneLayouts[display] = layout
+
+        var moved: [WindowKey: Frame] = [:]
+        for (member, placement) in arrangement.placements {
+            // `max(by:)` keeps the first of equal elements.
+            guard case .zone(let id, display) = placement, let from = old.first(where: { $0.id == id }),
+                let to = layout.zones.max(by: { overlap($0.rect, from.rect) < overlap($1.rect, from.rect) })
+            else { continue }
+            arrangement.placements[member] = .zone(id: to.id, display: display)
+            if let key = workspaces[workspace].members[member]?.window {
+                moved[key] = Frame(ZoneGeometry.frame(for: to.rect.fraction, in: target.visibleFrame.rect))
+            }
+        }
+        workspaces[workspace].arrangements[configuration] = arrangement
+
+        var restores: [Effect] = []
+        for key in moved.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let window = windows[key], let frame = moved[key], !window.isLeftAlone,
+                case .shown = window.visibility
+            else { continue }
+            windows[key]?.visibility = .shown(frame: frame)
+            restores.append(.restore(window: key, binding: window.binding, frame: frame))
+        }
+        return restores
+    }
+
+    /// The area two zones share, in fractions of the display.
+    private func overlap(_ a: ZoneRect, _ b: ZoneRect) -> Double {
+        let width = min(a.x + a.w, b.x + b.w) - max(a.x, b.x)
+        let height = min(a.y + a.h, b.y + b.h) - max(a.y, b.y)
+        return max(width, 0) * max(height, 0)
+    }
+
+    /// The `rename` rule: the name loses its surrounding whitespace and
+    /// newlines and the number stays (UX-6). A name left empty, or a
+    /// workspace that does not exist, changes nothing. Nothing moves.
+    mutating func rename(_ workspace: WorkspaceID, to name: String) -> [Effect] {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = workspaces.firstIndex(where: { $0.id == workspace }) else { return [] }
+        workspaces[index].name = trimmed
+        return []
+    }
+}

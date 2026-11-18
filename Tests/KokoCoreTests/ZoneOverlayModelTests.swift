@@ -108,6 +108,8 @@ struct ZoneOverlayModelTests {
         var switchedAway = grabbedTerminal()
         drag(&switchedAway, to: CGPoint(x: 1_000, y: 300))
         _ = switchedAway.handle(.newWorkspace)
+        // Build mode shows the zones without a drag; outside it, only a drag does.
+        _ = switchedAway.handle(.setBuildMode(false))
 
         expectInvariantsHold(showingAll)
         expectInvariantsHold(switchedAway)
@@ -145,5 +147,34 @@ struct ZoneOverlayModelTests {
         #expect(ZoneOverlayModel(armed) == hidden)
         #expect(ZoneOverlayModel(resizing) == hidden)
         #expect(ZoneOverlayModel(onTheSideDisplay) == hidden)
+    }
+
+    @Test func `in build mode the zones show with their numbers without a drag`() {
+        var state = Fixtures.launchedState(
+            apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame)])])
+        _ = state.handle(.setBuildMode(true))
+        expectInvariantsHold(state)
+
+        let model = ZoneOverlayModel(state)
+
+        #expect(model == ZoneOverlayModel(zones: [leftHalf, rightHalf], highlighted: nil))
+        #expect(model.numbers == [1, 2])
+    }
+
+    @Test
+    func `in build mode a drag still highlights the zone under the cursor, and leaving build mode hides the zones`() {
+        var state = grabbedTerminal()
+        _ = state.handle(.setBuildMode(true))
+        drag(&state, to: CGPoint(x: 1_000, y: 300))
+
+        #expect(ZoneOverlayModel(state) == ZoneOverlayModel(zones: [leftHalf, rightHalf], highlighted: 1))
+
+        _ = state.handle(.pointer(.shiftChanged(isShiftDown: true)))
+        #expect(ZoneOverlayModel(state) == ZoneOverlayModel(zones: [leftHalf, rightHalf], highlighted: nil))
+
+        _ = state.handle(.pointer(.up(location: CGPoint(x: 1_000, y: 300), frame: terminalFrame)))
+        _ = state.handle(.setBuildMode(false))
+        expectInvariantsHold(state)
+        #expect(ZoneOverlayModel(state) == hidden)
     }
 }
