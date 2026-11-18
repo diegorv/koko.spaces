@@ -2,8 +2,30 @@
 /// to the core as part of an event.
 package struct Observation: Equatable, Sendable {
     package var displays: [Display]
+    /// Every on-screen and off-screen window CoreGraphics lists, of every app.
+    package var windowList: [WindowListEntry]
+    /// Each running app's Accessibility answer.
+    package var apps: [ObservedApp]
+    package var runningPIDs: Set<Int32>
+    /// The CoreGraphics window id of the frontmost window, nil when there is none.
+    package var frontmostWindow: UInt32?
+    package var isSessionLocked: Bool
+    package var isLeftMouseDown: Bool
+    /// Monotonic time passed in by the Engine, so the core reads no clock (SW-43).
+    package var time: Duration
 
-    package init(displays: [Display]) {
+    package init(
+        displays: [Display], windowList: [WindowListEntry] = [], apps: [ObservedApp] = [],
+        runningPIDs: Set<Int32> = [], frontmostWindow: UInt32? = nil, isSessionLocked: Bool = false,
+        isLeftMouseDown: Bool = false, time: Duration = .zero
+    ) {
         self.displays = displays
+        self.windowList = windowList
+        self.apps = apps
+        self.runningPIDs = runningPIDs
+        self.frontmostWindow = frontmostWindow
+        self.isSessionLocked = isSessionLocked
+        self.isLeftMouseDown = isLeftMouseDown
+        self.time = time
     }
 }

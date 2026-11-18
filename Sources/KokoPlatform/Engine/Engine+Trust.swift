@@ -9,6 +9,8 @@ extension Engine {
 
     /// Handles one trust reading: services start on the untrusted-to-trusted
     /// edge and stop on the reverse edge; the same reading twice does nothing.
+    /// The first trusted reading also starts the launch, so no window is read
+    /// before the grant.
     func trustRead(_ isTrusted: Bool) {
         let isFirstReading = !hasReadTrust
         hasReadTrust = true
@@ -19,6 +21,7 @@ extension Engine {
             for service in services { service.start() }
             // Launching already trusted is not a grant, so it shows no tip.
             if !isFirstReading { hud.announce(Self.grantTip) }
+            launchOnce()
         } else {
             trust = .revoked
             Self.trustLogger.info("Accessibility revoked; services stop")

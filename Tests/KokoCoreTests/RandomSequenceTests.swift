@@ -11,6 +11,20 @@ struct RandomSequenceTests {
         #expect(first == second, "seed \(seed)")
     }
 
+    @Test(arguments: [1, 42, 20_261_117] as [UInt64])
+    func `random first launches track windows, some of them left alone`(seed: UInt64) {
+        var events = RandomEvents(seed: seed)
+        var tracked: [TrackedWindow] = []
+        for _ in 1...1_000 {
+            var state = WorkspaceState()
+            _ = state.handle(events.next())
+            tracked += state.windows.values
+        }
+
+        #expect(tracked.contains { !$0.isLeftAlone }, "seed \(seed)")
+        #expect(tracked.contains { $0.isLeftAlone }, "seed \(seed)")
+    }
+
     private func run(seed: UInt64) -> WorkspaceState {
         var events = RandomEvents(seed: seed)
         var state = WorkspaceState()

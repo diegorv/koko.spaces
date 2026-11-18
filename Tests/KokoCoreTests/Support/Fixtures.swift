@@ -17,14 +17,34 @@ enum Fixtures {
 
     static let bootSession = BootSessionID(rawValue: 1_763_337_600_000_000)
 
-    static func firstLaunch(displays: [Display] = [mainDisplay]) -> Event {
-        .launched(persisted: nil, observation: Observation(displays: displays), bootSession: bootSession)
+    /// A running app with the given windows in its Accessibility answer.
+    static func app(
+        pid: Int32, bundleID: String = "com.apple.Terminal", activationPolicy: ActivationPolicy = .regular,
+        isKoko: Bool = false, windows: [WindowCandidate] = []
+    ) -> ObservedApp {
+        ObservedApp(
+            bundleID: BundleID(rawValue: bundleID), pid: pid, processStart: Double(pid) * 10,
+            activationPolicy: activationPolicy, isKoko: isKoko, answer: .answered(windows))
     }
 
-    /// The state right after a first launch on the given displays.
-    static func launchedState(displays: [Display] = [mainDisplay]) -> WorkspaceState {
+    /// A standard, movable window at layer 0, the kind koko manages.
+    static func window(
+        _ windowID: UInt32, _ frame: Frame, title: String? = nil, isMinimized: Bool = false,
+        isAppHidden: Bool = false, isFullscreen: Bool = false
+    ) -> WindowCandidate {
+        WindowCandidate(
+            role: "AXWindow", subrole: "AXStandardWindow", windowID: windowID, frame: frame, isMinimized: isMinimized,
+            isAppHidden: isAppHidden, isFullscreen: isFullscreen, title: title)
+    }
+
+    static func firstLaunch(displays: [Display] = [mainDisplay], apps: [ObservedApp] = []) -> Event {
+        .launched(persisted: nil, observation: Observation(displays: displays, apps: apps), bootSession: bootSession)
+    }
+
+    /// The state right after a first launch on the given displays, with the given apps' windows.
+    static func launchedState(displays: [Display] = [mainDisplay], apps: [ObservedApp] = []) -> WorkspaceState {
         var state = WorkspaceState()
-        _ = state.handle(firstLaunch(displays: displays))
+        _ = state.handle(firstLaunch(displays: displays, apps: apps))
         return state
     }
 }

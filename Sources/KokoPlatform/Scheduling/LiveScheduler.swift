@@ -8,7 +8,11 @@ package struct LiveScheduler: Scheduler {
         }
     }
 
+    private let origin = ContinuousClock.now
+
     package init() {}
+
+    package var now: Duration { origin.duration(to: .now) }
 
     package func schedule(after delay: Duration, _ action: @escaping @MainActor () -> Void) -> any ScheduledCall {
         let call = SleepingCall()

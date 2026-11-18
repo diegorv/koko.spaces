@@ -15,11 +15,11 @@ struct KokoSpacesApp: App {
     init() {
         let scheduler = LiveScheduler()
         engine = Engine(
-            displayProvider: LiveDisplayProvider(), bootSession: BootSessionReader.current(),
-            trustSource: LiveTrustSource(scheduler: scheduler),
+            displayProvider: LiveDisplayProvider(), windowSystem: LiveWindowSystem(),
+            bootSession: BootSessionReader.current(), trustSource: LiveTrustSource(scheduler: scheduler),
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),
             // Later Issues register the observers, effect dispatch, hotkeys and the event tap here.
-            services: [], hud: LiveHUD(scheduler: scheduler))
+            services: [], hud: LiveHUD(scheduler: scheduler), scheduler: scheduler)
         setupWindow = SetupWindowController(
             engine: engine,
             resetter: TCCAccessibilityEntryResetter(bundleID: Bundle.main.bundleIdentifier ?? "dev.diegorv.koko-spaces")

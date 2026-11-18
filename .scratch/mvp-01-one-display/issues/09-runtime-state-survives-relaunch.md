@@ -38,3 +38,5 @@
 - [ ] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-17, from Issue 04's review: `eligibility` is part of `WorkspaceState`'s `==`. The Engine's "persisted part changed" check must compare only the persisted part, not whole states, or eligibility-only changes will trigger writes.

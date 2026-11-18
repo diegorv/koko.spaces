@@ -44,6 +44,7 @@ https://github.com/nikitabobko/AeroSpace
 Copied into koko.spaces:
 
 - The private `_AXUIElementGetWindow` declaration: `Sources/CKokoPrivate/include/CKokoPrivate.h`.
+- Window attributes transcribed as test data from its AX dumps (`axDumps/`): `Tests/KokoCoreTests/EligibilityTests.swift`.
 
 ```
 MIT License

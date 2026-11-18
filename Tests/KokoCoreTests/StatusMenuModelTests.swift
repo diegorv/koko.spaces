@@ -50,7 +50,7 @@ struct StatusMenuModelTests {
     @Test func `the menu lists Workspace 1 checked with its shortcut, then Quit`() {
         let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
 
-        #expect(model.items == [row(1, "Workspace 1", number: 1, isChecked: true), .quit])
+        #expect(model.items == [row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .quit])
     }
 
     @Test func `rows are ordered by number with a checkmark on the active one and unnumbered workspaces last`() {
@@ -61,11 +61,11 @@ struct StatusMenuModelTests {
 
         #expect(
             model.items == [
-                row(1, "Workspace 1", number: 1),
-                row(4, "Code", number: 2, isChecked: true),
-                row(2, "Music", number: 3),
-                row(3, "Scratch", number: nil),
-                row(5, "Later", number: nil),
+                row(1, "Workspace 1 · 0 windows", number: 1),
+                row(4, "Code · 0 windows", number: 2, isChecked: true),
+                row(2, "Music · 0 windows", number: 3),
+                row(3, "Scratch · 0 windows", number: nil),
+                row(5, "Later · 0 windows", number: nil),
                 .quit,
             ])
         #expect(model.label == "Code")
@@ -87,7 +87,7 @@ struct StatusMenuModelTests {
         #expect(model.showsWarning)
         #expect(
             model.items == [
-                .accessibilityNeeded(detail: nil), row(1, "Workspace 1", number: 1, isChecked: true), .quit,
+                .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .quit,
             ])
         #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility permission needed")
     }
@@ -123,8 +123,43 @@ struct StatusMenuModelTests {
 
         #expect(
             model.items == [
-                .accessibilityNeeded(detail: nil), .nativeTilingOn, row(1, "Workspace 1", number: 1, isChecked: true),
+                .accessibilityNeeded(detail: nil), .nativeTilingOn,
+                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
                 .quit,
             ])
+    }
+
+    private func workspaceRows(_ model: StatusMenuModel) -> [StatusMenuModel.WorkspaceRow] {
+        model.items.compactMap { item in
+            if case .workspace(let row) = item { row } else { nil }
+        }
+    }
+
+    /// The state after a first launch with `count` managed windows on the main display.
+    private func launchedState(windows count: Int) -> WorkspaceState {
+        let windows = (0..<count).map { index in
+            Fixtures.window(UInt32(index + 1), Frame(x: 40 + Double(index) * 20, y: 60, width: 800, height: 500))
+        }
+        return Fixtures.launchedState(apps: [Fixtures.app(pid: 501, windows: windows)])
+    }
+
+    @Test func `a workspace with three members reads "Workspace 1 · 3 windows"`() {
+        let state = launchedState(windows: 3)
+        expectInvariantsHold(state)
+        #expect(state.workspaces.first?.members.count == 3)
+
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+
+        #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · 3 windows"])
+        #expect(model.label == "Workspace 1")
+    }
+
+    @Test func `a workspace with one member reads "1 window"`() {
+        let state = launchedState(windows: 1)
+        expectInvariantsHold(state)
+
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+
+        #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · 1 window"])
     }
 }

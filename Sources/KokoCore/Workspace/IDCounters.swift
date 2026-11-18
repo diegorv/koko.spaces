@@ -13,6 +13,16 @@ package struct IDCounters: Equatable, Sendable {
         return WorkspaceID(rawValue: nextWorkspace)
     }
 
+    package mutating func mintMemberID() -> MemberID {
+        defer { nextMember += 1 }
+        return MemberID(rawValue: nextMember)
+    }
+
+    package mutating func mintWindowKey() -> WindowKey {
+        defer { nextWindowKey += 1 }
+        return WindowKey(rawValue: nextWindowKey)
+    }
+
     package mutating func mintZoneID() -> ZoneID {
         defer { nextZone += 1 }
         return ZoneID(rawValue: nextZone)

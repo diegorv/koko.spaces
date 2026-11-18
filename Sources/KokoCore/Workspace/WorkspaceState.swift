@@ -16,6 +16,8 @@ package struct WorkspaceState: Equatable, Sendable {
     package var nextIDs: IDCounters
     /// Transient, never part of the runtime state.
     package var drag: DragState = .idle
+    /// The eligibility decisions made so far. Transient, never part of the runtime state.
+    package var eligibility = Eligibility()
 
     /// The state before the first `launched` event: no workspace yet.
     package init() {

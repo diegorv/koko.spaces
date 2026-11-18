@@ -15,43 +15,105 @@ struct EngineTests {
         visibleFrame: Frame(x: 0, y: 25, width: 2560, height: 1415),
         isMain: true)
     private let bootSession = BootSessionID(rawValue: 1_763_337_600_000_000)
+    private let trustSource = FakeTrustSource(initial: false)
+    private let scheduler = FakeScheduler()
+    /// Two managed Terminal windows on the laptop's display.
+    private let windowSystem = FakeWindowSystem(apps: [
+        ObservedApp(
+            bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+            activationPolicy: .regular,
+            isKoko: false,
+            answer: .answered([
+                WindowCandidate(
+                    role: "AXWindow", subrole: "AXStandardWindow", windowID: 11,
+                    frame: Frame(x: 40, y: 60, width: 800, height: 500), title: "~"),
+                WindowCandidate(
+                    role: "AXWindow", subrole: "AXStandardWindow", windowID: 12,
+                    frame: Frame(x: 600, y: 200, width: 800, height: 500)),
+            ]))
+    ])
 
     private func makeEngine() -> Engine {
         Engine(
-            displayProvider: FakeDisplayProvider(displays: [laptop]), bootSession: bootSession,
-            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
-            services: [], hud: FakeHUD())
+            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            bootSession: bootSession, trustSource: trustSource,
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: scheduler)
     }
 
-    @Test func `launching sends a first launch with the displays and the boot session`() async {
+    @Test func `no observation is requested before the grant, and after it one observation leads to one launch`()
+        async
+    {
         let engine = makeEngine()
+        scheduler.advance(by: .seconds(3))
+        engine.watchTrustAndTiling()
+        trustSource.report(false)
 
-        engine.launch()
+        #expect(windowSystem.observationCount == 0)
+        #expect(engine.launching == nil)
+
+        trustSource.report(true)
+        await engine.launching?.value
+        trustSource.report(false)
+        trustSource.report(true)
+        await engine.launching?.value
         engine.finish()
         await engine.run()
 
+        #expect(windowSystem.observationTimes == [.seconds(3)])
+        let observation = await FakeWindowSystem(apps: windowSystem.apps).observe(
+            displays: [laptop], time: .seconds(3))
         var expected = WorkspaceState()
-        _ = expected.handle(
-            .launched(persisted: nil, observation: Observation(displays: [laptop]), bootSession: bootSession))
+        _ = expected.handle(.launched(persisted: nil, observation: observation, bootSession: bootSession))
         #expect(engine.state == expected)
+        #expect(engine.state.windows.count == 2)
         #expect(engine.state.invariantViolations() == [])
+    }
+
+    @Test func `start takes no observation while untrusted, and the grant takes one`() async {
+        let engine = makeEngine()
+        engine.start()
+        trustSource.report(false)
+
+        #expect(windowSystem.observationCount == 0)
+        #expect(engine.launching == nil)
+
+        trustSource.report(true)
+        await engine.launching?.value
+        engine.finish()
+
+        #expect(windowSystem.observationCount == 1)
+    }
+
+    @Test func `launching already trusted takes the first observation at once`() async {
+        trustSource.initial = true
+        let engine = makeEngine()
+
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        engine.finish()
+        await engine.run()
+
+        #expect(windowSystem.observationCount == 1)
+        #expect(engine.state.workspaces.first?.members.count == 2)
     }
 
     @Test func `events sent in order are handled in that order and the published state is the reducer's result`()
         async
     {
         let engine = makeEngine()
+        let first = Event.launched(
+            persisted: nil, observation: Observation(displays: [laptop]), bootSession: bootSession)
         let later = Event.launched(
             persisted: nil, observation: Observation(displays: [monitor]), bootSession: BootSessionID(rawValue: 2))
 
-        engine.launch()
+        engine.send(first)
         engine.send(later)
         engine.finish()
         await engine.run()
 
         var expected = WorkspaceState()
-        _ = expected.handle(
-            .launched(persisted: nil, observation: Observation(displays: [laptop]), bootSession: bootSession))
+        _ = expected.handle(first)
         _ = expected.handle(later)
         #expect(engine.state == expected)
         #expect(engine.state.displays == [monitor])

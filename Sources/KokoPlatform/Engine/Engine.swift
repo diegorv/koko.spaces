@@ -21,41 +21,49 @@ package final class Engine {
     package private(set) var isNativeTilingOn = false
 
     @ObservationIgnored let displayProvider: any DisplayProvider
+    @ObservationIgnored let windowSystem: any WindowSystem
     @ObservationIgnored let bootSession: BootSessionID
     @ObservationIgnored let trustSource: any TrustSource
     @ObservationIgnored let nativeTilingDetector: any NativeTilingDetector
     /// Started on the grant and stopped on revocation; none exists before the first grant.
     @ObservationIgnored let services: [any Service]
     @ObservationIgnored let hud: any HUD
+    /// The clock observation times are read from.
+    @ObservationIgnored let scheduler: any Scheduler
     /// False until the trust source's first reading, which is not a grant even when trusted.
     @ObservationIgnored var hasReadTrust = false
+    /// The first observation taken while trusted and the `launched` it leads
+    /// to; nil until then. Started once, on the first trusted reading.
+    @ObservationIgnored package internal(set) var launching: Task<Void, Never>?
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Event>
     @ObservationIgnored private let continuation: AsyncStream<Event>.Continuation
     @ObservationIgnored private var loop: Task<Void, Never>?
 
     package init(
-        displayProvider: any DisplayProvider, bootSession: BootSessionID, trustSource: any TrustSource,
-        nativeTilingDetector: any NativeTilingDetector, services: [any Service], hud: any HUD
+        displayProvider: any DisplayProvider, windowSystem: any WindowSystem, bootSession: BootSessionID,
+        trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector, services: [any Service],
+        hud: any HUD, scheduler: any Scheduler
     ) {
         self.displayProvider = displayProvider
+        self.windowSystem = windowSystem
         self.bootSession = bootSession
         self.trustSource = trustSource
         self.nativeTilingDetector = nativeTilingDetector
         self.services = services
         self.hud = hud
+        self.scheduler = scheduler
         (events, continuation) = AsyncStream.makeStream(of: Event.self)
     }
 
-    /// Starts the event loop, sends the launch and starts reading trust and
-    /// native tiling.
+    /// Starts the event loop and starts reading trust and native tiling. The
+    /// launch follows the first trusted reading.
     ///
     /// The loop holds `self` strongly and is never cancelled: the Engine lives as
     /// long as the app, and `finish()` is what ends the loop, after the queued
     /// events are handled. Cancelling it instead would drop those events (SW-7).
     package func start() {
         loop = Task { await self.run() }
-        launch()
         watchTrustAndTiling()
     }
 

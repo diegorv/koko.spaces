@@ -45,3 +45,5 @@
 - [ ] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-17, from Issue 04's review: `Eligibility` (`Sources/KokoCore/Eligibility/Eligibility.swift`) keeps `managed` and `firstSeen` for every window ever sighted and never prunes them. The `observed` rule here should drop the entries of gone windows (window id missing from the CoreGraphics window list, or app terminated).

@@ -70,4 +70,120 @@ struct FirstLaunchTests {
             relaunched.workspaces[0].arrangements[configuration]?.zoneLayouts[main]?.zones.map(\.rect)
                 == halvesBefore.zones)
     }
+
+    @Test func `a first launch makes exactly the managed main-display windows members of Workspace 1, moving nothing`()
+        throws
+    {
+        let terminal = Frame(x: 40, y: 60, width: 800, height: 500)
+        let notes = Frame(x: 700, y: 300, width: 600, height: 400)
+        let browser = Frame(x: 0, y: 33, width: 1512, height: 949)
+        let onSideDisplay = Frame(x: 1800, y: 100, width: 900, height: 700)
+        let dialog = WindowCandidate(
+            role: "AXWindow", subrole: "AXDialog", windowID: 14, frame: Frame(x: 500, y: 400, width: 300, height: 200))
+        let apps = [
+            Fixtures.app(
+                pid: 501, bundleID: "com.apple.Terminal",
+                windows: [Fixtures.window(11, terminal, title: "~"), Fixtures.window(12, onSideDisplay), dialog]),
+            Fixtures.app(pid: 502, bundleID: "com.apple.Notes", windows: [Fixtures.window(21, notes, title: "")]),
+            Fixtures.app(pid: 503, bundleID: "com.google.Chrome", windows: [Fixtures.window(31, browser)]),
+        ]
+
+        var state = WorkspaceState()
+        let effects = state.handle(
+            Fixtures.firstLaunch(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay], apps: apps))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        let main = Fixtures.mainDisplay.id
+        func tracked(_ key: Int, pid: Int32, _ windowID: UInt32, _ app: String, _ title: String?, _ frame: Frame)
+            -> TrackedWindow
+        {
+            TrackedWindow(
+                key: WindowKey(rawValue: key),
+                binding: LiveBinding(pid: pid, processStart: Double(pid) * 10, windowID: windowID),
+                fingerprint: Fingerprint(app: BundleID(rawValue: app), title: title), display: main,
+                visibility: .shown(frame: frame), isLeftAlone: false)
+        }
+        #expect(
+            state.windows == [
+                WindowKey(rawValue: 1): tracked(1, pid: 501, 11, "com.apple.Terminal", "~", terminal),
+                WindowKey(rawValue: 2): tracked(2, pid: 502, 21, "com.apple.Notes", nil, notes),
+                WindowKey(rawValue: 3): tracked(3, pid: 503, 31, "com.google.Chrome", nil, browser),
+            ])
+
+        let workspace = try #require(state.workspaces.first)
+        #expect(state.workspaces.count == 1)
+        func member(_ id: Int, _ app: String) -> Member {
+            Member(
+                id: MemberID(rawValue: id), app: BundleID(rawValue: app), window: WindowKey(rawValue: id),
+                fingerprint: nil)
+        }
+        #expect(
+            workspace.members == [
+                MemberID(rawValue: 1): member(1, "com.apple.Terminal"),
+                MemberID(rawValue: 2): member(2, "com.apple.Notes"),
+                MemberID(rawValue: 3): member(3, "com.google.Chrome"),
+            ])
+        #expect(
+            workspace.arrangements[state.currentConfiguration]?.placements == [
+                MemberID(rawValue: 1): .free(frame: terminal, display: main),
+                MemberID(rawValue: 2): .free(frame: notes, display: main),
+                MemberID(rawValue: 3): .free(frame: browser, display: main),
+            ])
+    }
+
+    @Test func `at first launch windows of a hidden app and fullscreen windows are members left alone`() throws {
+        let hidden = Frame(x: 40, y: 60, width: 800, height: 500)
+        let fullscreen = Frame(x: 0, y: 0, width: 1512, height: 982)
+        let apps = [
+            Fixtures.app(pid: 501, windows: [Fixtures.window(11, hidden, isAppHidden: true)]),
+            Fixtures.app(pid: 502, windows: [Fixtures.window(21, fullscreen, isFullscreen: true)]),
+        ]
+
+        let state = Fixtures.launchedState(apps: apps)
+
+        expectInvariantsHold(state)
+        let first = WindowKey(rawValue: 1)
+        let second = WindowKey(rawValue: 2)
+        #expect(state.windows[first]?.binding.windowID == 11)
+        #expect(state.windows[first]?.isLeftAlone == true)
+        #expect(state.windows[second]?.binding.windowID == 21)
+        #expect(state.windows[second]?.isLeftAlone == true)
+        let workspace = try #require(state.workspaces.first)
+        #expect(workspace.members.mapValues(\.window) == [MemberID(rawValue: 1): first, MemberID(rawValue: 2): second])
+        let main = Fixtures.mainDisplay.id
+        #expect(
+            workspace.arrangements[state.currentConfiguration]?.placements == [
+                MemberID(rawValue: 1): .free(frame: hidden, display: main),
+                MemberID(rawValue: 2): .free(frame: fullscreen, display: main),
+            ])
+    }
+
+    @Test func `at first launch a minimized window is not tracked`() {
+        let apps = [
+            Fixtures.app(
+                pid: 501,
+                windows: [
+                    Fixtures.window(11, Frame(x: 40, y: 60, width: 800, height: 500), isMinimized: true),
+                    Fixtures.window(12, Frame(x: 200, y: 100, width: 800, height: 500)),
+                ])
+        ]
+
+        let state = Fixtures.launchedState(apps: apps)
+
+        expectInvariantsHold(state)
+        #expect(state.windows.values.map(\.binding.windowID) == [12])
+        #expect(state.workspaces.first?.members.count == 1)
+    }
+
+    @Test func `at first launch an app that is not answering adds no member`() {
+        var notAnswering = Fixtures.app(pid: 501)
+        notAnswering.answer = .notAnswering
+
+        let state = Fixtures.launchedState(apps: [notAnswering])
+
+        expectInvariantsHold(state)
+        #expect(state.windows.isEmpty)
+        #expect(state.workspaces.first?.members.isEmpty == true)
+    }
 }

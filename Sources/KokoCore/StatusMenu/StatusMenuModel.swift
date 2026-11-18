@@ -5,6 +5,7 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// One workspace in the menu.
     package struct WorkspaceRow: Hashable, Sendable {
         package let id: WorkspaceID
+        /// The name and the window count, as "Workspace 1 · 3 windows" (story 16).
         package let title: String
         /// The active workspace has a checkmark.
         package let isChecked: Bool
@@ -72,8 +73,11 @@ package struct StatusMenuModel: Equatable, Sendable {
             ($0.number ?? Int.max, $0.id.rawValue) < ($1.number ?? Int.max, $1.id.rawValue)
         }
         items += ordered.map {
-            .workspace(
-                WorkspaceRow(id: $0.id, title: $0.name, isChecked: $0.id == state.desk.active, number: $0.number))
+            let count = $0.members.count
+            return .workspace(
+                WorkspaceRow(
+                    id: $0.id, title: "\($0.name) · \(count) \(count == 1 ? "window" : "windows")",
+                    isChecked: $0.id == state.desk.active, number: $0.number))
         }
         self.items = items + [.quit]
     }
