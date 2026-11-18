@@ -12,6 +12,9 @@ package final class LiveWindowSystem: WindowSystem {
     /// One per regular app, kept across observations; an app's worker is
     /// released, which stops its thread, once the app is no longer scanned.
     private var workers: [Int32: AccessibilityWorker] = [:]
+    /// Where each scanned app's window notifications go, with the app's pid;
+    /// nil while nobody watches.
+    private var notificationHandler: (@Sendable (Int32, AccessibilityNotification) -> Void)?
 
     package init() {}
 
@@ -30,7 +33,7 @@ package final class LiveWindowSystem: WindowSystem {
         var scanned: [Int32: AccessibilityWorker] = [:]
         let reads = apps.map { app -> WindowScan.Read in
             let pid = app.processIdentifier
-            let worker = workers[pid] ?? AccessibilityWorker(pid: pid)
+            let worker = workers[pid] ?? makeWorker(pid: pid)
             scanned[pid] = worker
             let isHidden = app.isHidden
             let appLayers = layers[pid] ?? [:]
@@ -56,10 +59,38 @@ package final class LiveWindowSystem: WindowSystem {
             isSessionLocked: Self.isSessionLocked, isLeftMouseDown: NSEvent.pressedMouseButtons & 1 != 0, time: time)
     }
 
+    package func windowIDs() async -> Set<UInt32> {
+        Set(await WindowListReader.entries().map(\.windowID))
+    }
+
     package func setPosition(of window: LiveBinding, to position: CGPoint) async throws {
-        let worker = workers[window.pid] ?? AccessibilityWorker(pid: window.pid)
+        let worker = workers[window.pid] ?? makeWorker(pid: window.pid)
         workers[window.pid] = worker
         try await worker.setPosition(position, ofWindow: window.windowID)
+    }
+
+    /// Sends the window notifications of every app scanned from now on, and
+    /// of those scanned already, to `handler`, on each app's worker thread.
+    package func startWatching(_ handler: @escaping @Sendable (Int32, AccessibilityNotification) -> Void) {
+        notificationHandler = handler
+        for (pid, worker) in workers {
+            worker.startWatching { handler(pid, $0) }
+        }
+    }
+
+    package func stopWatching() {
+        notificationHandler = nil
+        for worker in workers.values {
+            worker.stopWatching()
+        }
+    }
+
+    private func makeWorker(pid: Int32) -> AccessibilityWorker {
+        let worker = AccessibilityWorker(pid: pid)
+        if let notificationHandler {
+            worker.startWatching { notificationHandler(pid, $0) }
+        }
+        return worker
     }
 
     /// The focused window of the frontmost app; nil when it has none or the

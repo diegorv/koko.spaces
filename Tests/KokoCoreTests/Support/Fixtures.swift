@@ -41,6 +41,29 @@ enum Fixtures {
         .launched(persisted: nil, observation: Observation(displays: displays, apps: apps), bootSession: bootSession)
     }
 
+    /// An observation of `apps` on `displays`. The CoreGraphics window list holds
+    /// every window the apps answered with plus `alsoListed`, and exactly these apps are running.
+    static func observation(
+        displays: [Display] = [mainDisplay], apps: [ObservedApp], alsoListed: [WindowListEntry] = [],
+        isSessionLocked: Bool = false, time: Duration = .zero
+    ) -> Observation {
+        var windowList: [WindowListEntry] = []
+        for app in apps {
+            guard case .answered(let windows) = app.answer else { continue }
+            windowList += windows.map { listed($0.windowID, pid: app.pid, bounds: $0.frame) }
+        }
+        return Observation(
+            displays: displays, windowList: windowList + alsoListed, apps: apps, runningPIDs: Set(apps.map(\.pid)),
+            isSessionLocked: isSessionLocked, time: time)
+    }
+
+    /// A layer-0 entry of the CoreGraphics window list.
+    static func listed(
+        _ windowID: UInt32, pid: Int32, bounds: Frame = Frame(x: 40, y: 60, width: 800, height: 500)
+    ) -> WindowListEntry {
+        WindowListEntry(windowID: windowID, pid: pid, layer: 0, bounds: bounds)
+    }
+
     /// The state right after a first launch on the given displays, with the given apps' windows.
     static func launchedState(displays: [Display] = [mainDisplay], apps: [ObservedApp] = []) -> WorkspaceState {
         var state = WorkspaceState()

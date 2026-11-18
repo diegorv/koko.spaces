@@ -15,7 +15,7 @@
   - free frames are mapped proportionally between the two visible frames.
 
   "Most recently used" is tracked with a counter in the state, not a clock (SW-43).
-- **Re-assert, then remap, on a change**: an observation whose configuration differs from the last one keeps every membership (Issue 08 already skips the "other display ⇒ leave" rule for it). In this order:
+- **Re-assert, then remap, on a change**: an observation whose configuration differs from the last one keeps every membership (Issue 08 already skips the "other display ⇒ leave" rule for it). So does one in which a known display's frame changed alone, with the same configuration id and main display (a resolution or "More Space" change): Issue 08 treats it like a configuration change and keeps the state's old displays, so it needs the same remap. In this order:
   1. every last shown frame and free placement whose centre is not on the new main display is remapped proportionally onto it (invariant 6);
   2. the active workspace's members are restored to their placements on the main display;
   3. every other tracked window is re-parked at the new main display's park point.

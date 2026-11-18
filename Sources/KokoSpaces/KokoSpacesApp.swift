@@ -15,12 +15,15 @@ struct KokoSpacesApp: App {
 
     init() {
         let scheduler = LiveScheduler()
+        let windowSystem = LiveWindowSystem()
+        let triggers = LiveObservationTriggers(windowSystem: windowSystem)
         engine = Engine(
-            displayProvider: LiveDisplayProvider(), windowSystem: LiveWindowSystem(),
+            displayProvider: LiveDisplayProvider(), windowSystem: windowSystem,
             bootSession: BootSessionReader.current(), trustSource: LiveTrustSource(scheduler: scheduler),
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),
-            // Later Issues register the observers, effect dispatch, hotkeys and the event tap here.
-            services: [], hud: LiveHUD(scheduler: scheduler), scheduler: scheduler)
+            // Later Issues register effect dispatch, hotkeys and the event tap here.
+            services: [triggers], hud: LiveHUD(scheduler: scheduler), scheduler: scheduler)
+        triggers.engine = engine
         probes = DebugProbes(
             engine: engine, hotkeys: CarbonHotkeyRegistry(), mouseTap: LiveMouseTap(),
             isShiftDown: LiveMouseTap.isShiftDown)

@@ -1,0 +1,459 @@
+import KokoCore
+import Testing
+
+struct ObservedTests {
+    private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+    private let notesFrame = Frame(x: 700, y: 300, width: 600, height: 400)
+    private let main = Fixtures.mainDisplay.id
+
+    private func terminal(_ windows: [WindowCandidate]) -> ObservedApp {
+        Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: windows)
+    }
+
+    private func notes(_ windows: [WindowCandidate]) -> ObservedApp {
+        Fixtures.app(pid: 502, bundleID: "com.apple.Notes", windows: windows)
+    }
+
+    /// Workspace 1 holding Terminal's windows 11 and 12 (keys 1 and 2, members 1 and 2).
+    private func twoTerminalWindows(displays: [Display] = [Fixtures.mainDisplay]) -> WorkspaceState {
+        Fixtures.launchedState(
+            displays: displays,
+            apps: [
+                terminal([
+                    Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim"),
+                ])
+            ])
+    }
+
+    private func placements(_ state: WorkspaceState) -> [MemberID: Placement]? {
+        state.workspaces.first?.arrangements[state.currentConfiguration]?.placements
+    }
+
+    private func memberWindows(_ state: WorkspaceState) -> [MemberID: WindowKey?]? {
+        state.workspaces.first?.members.mapValues(\.window)
+    }
+
+    // MARK: Opening and closing
+
+    @Test
+    func
+        `a new managed main-display window joins the active workspace with a free placement at its frame and no effects`()
+        throws
+    {
+        var state = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame, title: "~")])])
+
+        let effects = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(11, terminalFrame, title: "~")]),
+                    notes([Fixtures.window(21, notesFrame, title: "Groceries")]),
+                ])))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        let key = WindowKey(rawValue: 2)
+        #expect(
+            state.windows[key]
+                == TrackedWindow(
+                    key: key, binding: LiveBinding(pid: 502, processStart: 5_020, windowID: 21),
+                    fingerprint: Fingerprint(app: BundleID(rawValue: "com.apple.Notes"), title: "Groceries"),
+                    display: main, visibility: .shown(frame: notesFrame), isLeftAlone: false))
+        let member = MemberID(rawValue: 2)
+        #expect(
+            state.workspaces.first?.members[member]
+                == Member(id: member, app: BundleID(rawValue: "com.apple.Notes"), window: key, fingerprint: nil))
+        #expect(placements(state)?[member] == .free(frame: notesFrame, display: main))
+        #expect(state.workspaces.first?.members.count == 2)
+    }
+
+    @Test func `a new window on another display or an unmanaged one does not join`() {
+        let side = Frame(x: 1800, y: 100, width: 900, height: 700)
+        let dialog = WindowCandidate(
+            role: "AXWindow", subrole: "AXDialog", windowID: 22, frame: Frame(x: 500, y: 400, width: 300, height: 200))
+        var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: [Fixtures.mainDisplay, Fixtures.sideDisplay],
+                    apps: [notes([Fixtures.window(21, side), dialog])])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.isEmpty)
+        #expect(state.workspaces.first?.members.isEmpty == true)
+    }
+
+    @Test
+    func `a window whose id is gone from the CoreGraphics window list leaves its workspace and is no longer tracked`() {
+        var state = twoTerminalWindows()
+
+        _ = state.handle(.observed(Fixtures.observation(apps: [terminal([Fixtures.window(11, terminalFrame)])])))
+
+        expectInvariantsHold(state)
+        #expect(Array(state.windows.keys) == [WindowKey(rawValue: 1)])
+        #expect(memberWindows(state) == [MemberID(rawValue: 1): WindowKey(rawValue: 1)])
+        #expect(placements(state) == [MemberID(rawValue: 1): .free(frame: terminalFrame, display: main)])
+    }
+
+    @Test func `a window whose app terminated leaves its workspace even while CoreGraphics still lists it`() {
+        var state = Fixtures.launchedState(apps: [
+            terminal([Fixtures.window(11, terminalFrame)]), notes([Fixtures.window(21, notesFrame)]),
+        ])
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    apps: [terminal([Fixtures.window(11, terminalFrame)])],
+                    alsoListed: [Fixtures.listed(21, pid: 502, bounds: notesFrame)])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.values.map(\.binding.windowID) == [11])
+        #expect(memberWindows(state) == [MemberID(rawValue: 1): WindowKey(rawValue: 1)])
+        #expect(placements(state)?.keys.map(\.self) == [MemberID(rawValue: 1)])
+    }
+
+    @Test func `a window gone from the window list stops being an eligibility sighting`() {
+        var state = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame)])])
+
+        _ = state.handle(.observed(Fixtures.observation(apps: [terminal([])])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.isEmpty)
+        #expect(state.eligibility == Eligibility())
+    }
+
+    @Test func `a gone window that was the most recently focused member is no longer remembered as focused`() {
+        var state = twoTerminalWindows()
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+
+        _ = state.handle(.observed(Fixtures.observation(apps: [terminal([Fixtures.window(11, terminalFrame)])])))
+
+        expectInvariantsHold(state)
+        #expect(state.workspaces.first?.lastFocused == nil)
+    }
+
+    // MARK: Displays
+
+    @Test
+    func `a window now centred on another display, with the display configuration unchanged, leaves its workspace`() {
+        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        var state = twoTerminalWindows(displays: displays)
+        let onSide = Frame(x: 2000, y: 200, width: 800, height: 500)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: displays,
+                    apps: [terminal([Fixtures.window(11, terminalFrame), Fixtures.window(12, onSide)])])))
+
+        expectInvariantsHold(state)
+        #expect(Array(state.windows.keys) == [WindowKey(rawValue: 1)])
+        #expect(memberWindows(state) == [MemberID(rawValue: 1): WindowKey(rawValue: 1)])
+        #expect(placements(state)?.keys.map(\.self) == [MemberID(rawValue: 1)])
+    }
+
+    @Test
+    func `a window moved on the main display stays a member, shown at its new frame, with its placement unchanged`() {
+        var state = twoTerminalWindows()
+        let moved = Frame(x: 300, y: 200, width: 800, height: 500)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(11, moved, title: "~"), Fixtures.window(12, notesFrame, title: "vim")])
+                ])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: moved))
+        #expect(placements(state)?[MemberID(rawValue: 1)] == .free(frame: terminalFrame, display: main))
+    }
+
+    @Test
+    func
+        `an observation in which the lid closed and the external display became the main display removes no window from any workspace`()
+    {
+        var state = twoTerminalWindows(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        let before = state
+        let external = Display(
+            id: Fixtures.sideDisplay.id, frame: Frame(x: 0, y: 0, width: 2560, height: 1440),
+            visibleFrame: Frame(x: 0, y: 25, width: 2560, height: 1415), isMain: true)
+        // macOS brought both windows onto the external display, one past the laptop's width.
+        let pastTheLaptop = Frame(x: 1700, y: 300, width: 800, height: 500)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: [external],
+                    apps: [terminal([Fixtures.window(11, terminalFrame), Fixtures.window(12, pastTheLaptop)])])))
+
+        expectInvariantsHold(state)
+        #expect(
+            state.windows.keys.sorted { $0.rawValue < $1.rawValue } == [WindowKey(rawValue: 1), WindowKey(rawValue: 2)])
+        #expect(state.workspaces == before.workspaces)
+    }
+
+    @Test
+    func `another display made the main display, with both still connected, removes no window from any workspace`() {
+        var state = twoTerminalWindows(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        let before = state
+        let external = Display(
+            id: Fixtures.sideDisplay.id, frame: Frame(x: 0, y: 0, width: 2560, height: 1440),
+            visibleFrame: Frame(x: 0, y: 25, width: 2560, height: 1415), isMain: true)
+        let laptop = Display(
+            id: Fixtures.mainDisplay.id, frame: Frame(x: -1512, y: 0, width: 1512, height: 982),
+            visibleFrame: Frame(x: -1512, y: 0, width: 1512, height: 949), isMain: false)
+        // The windows stayed on the laptop, which is now left of the new main display.
+        let onLaptop = Frame(x: -1472, y: 60, width: 800, height: 500)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: [external, laptop],
+                    apps: [terminal([Fixtures.window(11, onLaptop), Fixtures.window(12, onLaptop)])])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.count == 2)
+        #expect(state.workspaces == before.workspaces)
+    }
+
+    @Test
+    func `a known display's frame changing alone keeps every placement on a known display and removes no window`() {
+        let pastSmallerWidth = Frame(x: 1000, y: 300, width: 400, height: 300)
+        var state = Fixtures.launchedState(apps: [
+            terminal([Fixtures.window(11, terminalFrame), Fixtures.window(12, pastSmallerWidth)])
+        ])
+        let before = state
+        // A resolution change: the same display, still main, now 1024×768.
+        let smaller = Display(
+            id: Fixtures.mainDisplay.id, frame: Frame(x: 0, y: 0, width: 1024, height: 768),
+            visibleFrame: Frame(x: 0, y: 33, width: 1024, height: 735), isMain: true)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: [smaller],
+                    apps: [terminal([Fixtures.window(11, terminalFrame), Fixtures.window(12, pastSmallerWidth)])])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.count == 2)
+        #expect(state.workspaces == before.workspaces)
+    }
+
+    // MARK: Apps that do not answer
+
+    @Test func `every window of an app reported as not answering keeps its membership and placement`() {
+        var state = twoTerminalWindows()
+        let before = state
+        var hung = terminal([])
+        hung.answer = .notAnswering
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    apps: [hung],
+                    alsoListed: [
+                        Fixtures.listed(11, pid: 501, bounds: terminalFrame),
+                        Fixtures.listed(12, pid: 501, bounds: notesFrame),
+                    ])))
+
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
+    @Test
+    func
+        `a window missing from an app's answer but still in the CoreGraphics window list keeps its membership and placement`()
+    {
+        var state = twoTerminalWindows()
+        let before = state
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    apps: [terminal([Fixtures.window(11, terminalFrame, title: "~")])],
+                    alsoListed: [Fixtures.listed(12, pid: 501, bounds: notesFrame)])))
+
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
+    // MARK: Locks and wake glitches
+
+    @Test
+    func
+        `while the session is locked a window missing from the observation keeps its membership and a new window does not join`()
+    {
+        var state = twoTerminalWindows()
+        let before = state
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    apps: [terminal([Fixtures.window(13, terminalFrame)])], isSessionLocked: true)))
+
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
+    @Test
+    func
+        `in an observation with zero displays a window missing from it keeps its membership and a new window does not join`()
+    {
+        var state = twoTerminalWindows()
+        let before = state
+
+        _ = state.handle(
+            .observed(Fixtures.observation(displays: [], apps: [terminal([Fixtures.window(13, terminalFrame)])])))
+
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
+    @Test func `an observation before the first launch changes nothing`() {
+        var state = WorkspaceState()
+
+        let effects = state.handle(
+            .observed(Fixtures.observation(apps: [terminal([Fixtures.window(11, terminalFrame)])])))
+
+        #expect(effects == [])
+        #expect(state == WorkspaceState())
+    }
+
+    // MARK: Native tabs
+
+    @Test
+    func
+        `one window id gone and one new for the same pid keep the same window key, membership and placement, with the new binding`()
+    {
+        var state = twoTerminalWindows()
+        let before = state
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([
+                        Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(13, notesFrame, title: "vim"),
+                    ])
+                ])))
+
+        expectInvariantsHold(state)
+        let key = WindowKey(rawValue: 2)
+        var expected = before.windows[key]
+        expected?.binding.windowID = 13
+        #expect(state.windows[key] == expected)
+        #expect(state.windows.count == 2)
+        #expect(state.workspaces == before.workspaces)
+    }
+
+    @Test func `two window ids gone and two new for one pid count as two closes and two opens`() {
+        var state = twoTerminalWindows()
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(13, terminalFrame), Fixtures.window(14, notesFrame)])
+                ])))
+
+        expectInvariantsHold(state)
+        #expect(
+            state.windows.mapValues(\.binding.windowID) == [WindowKey(rawValue: 3): 13, WindowKey(rawValue: 4): 14])
+        #expect(
+            memberWindows(state) == [
+                MemberID(rawValue: 3): WindowKey(rawValue: 3), MemberID(rawValue: 4): WindowKey(rawValue: 4),
+            ])
+    }
+
+    @Test func `one id gone in one app and one new in another app are a close and an open`() {
+        var state = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame)])])
+
+        _ = state.handle(
+            .observed(Fixtures.observation(apps: [terminal([]), notes([Fixtures.window(21, notesFrame)])])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.mapValues(\.binding.windowID) == [WindowKey(rawValue: 2): 21])
+    }
+
+    // MARK: Titles and left alone
+
+    @Test func `an empty title leaves the fingerprint's title unchanged and a non-empty one replaces it`() {
+        var state = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame, title: "~")])])
+        let key = WindowKey(rawValue: 1)
+
+        _ = state.handle(
+            .observed(Fixtures.observation(apps: [terminal([Fixtures.window(11, terminalFrame, title: "")])])))
+        expectInvariantsHold(state)
+        #expect(state.windows[key]?.fingerprint.title == "~")
+
+        _ = state.handle(.observed(Fixtures.observation(apps: [terminal([Fixtures.window(11, terminalFrame)])])))
+        expectInvariantsHold(state)
+        #expect(state.windows[key]?.fingerprint.title == "~")
+
+        _ = state.handle(
+            .observed(Fixtures.observation(apps: [terminal([Fixtures.window(11, terminalFrame, title: "vim")])])))
+        expectInvariantsHold(state)
+        #expect(state.windows[key]?.fingerprint.title == "vim")
+    }
+
+    @Test func `minimizing marks the window left alone and restoring clears it, membership unchanged`() {
+        var state = twoTerminalWindows()
+        let before = state
+        let key = WindowKey(rawValue: 1)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([
+                        Fixtures.window(11, terminalFrame, title: "~", isMinimized: true),
+                        Fixtures.window(12, notesFrame, title: "vim"),
+                    ])
+                ])))
+        expectInvariantsHold(state)
+        #expect(state.windows[key]?.isLeftAlone == true)
+        #expect(state.workspaces == before.workspaces)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([
+                        Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim"),
+                    ])
+                ])))
+        expectInvariantsHold(state)
+        #expect(state.windows[key]?.isLeftAlone == false)
+        #expect(state == before)
+    }
+
+    @Test func `hiding the app or entering native fullscreen marks the window left alone`() {
+        var state = twoTerminalWindows()
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([
+                        Fixtures.window(11, terminalFrame, isAppHidden: true),
+                        Fixtures.window(12, Frame(x: 0, y: 0, width: 1512, height: 982), isFullscreen: true),
+                    ])
+                ])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.values.allSatisfy { $0.isLeftAlone })
+        #expect(state.workspaces.first?.members.count == 2)
+    }
+
+    @Test func `a window first seen minimized joins once it is observed restored`() {
+        var state = Fixtures.launchedState()
+
+        _ = state.handle(
+            .observed(Fixtures.observation(apps: [notes([Fixtures.window(21, notesFrame, isMinimized: true)])])))
+        expectInvariantsHold(state)
+        #expect(state.windows.isEmpty)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [notes([Fixtures.window(21, notesFrame)])], time: .seconds(60))))
+        expectInvariantsHold(state)
+        #expect(state.windows.values.map(\.binding.windowID) == [21])
+        #expect(state.workspaces.first?.members.count == 1)
+        #expect(state.windows.values.first?.isLeftAlone == false)
+    }
+}

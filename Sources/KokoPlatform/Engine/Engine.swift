@@ -35,6 +35,21 @@ package final class Engine {
     /// The first observation taken while trusted and the `launched` it leads
     /// to; nil until then. Started once, on the first trusted reading.
     @ObservationIgnored package internal(set) var launching: Task<Void, Never>?
+    /// The scan in flight, or the last one; nil before the first request. A
+    /// new request cancels and replaces it.
+    @ObservationIgnored package internal(set) var scanning: Task<Void, Never>?
+    /// True from a scan request until its observation is sent; the window-id
+    /// check waits while it is true.
+    @ObservationIgnored var isScanInFlight = false
+    /// The app whose `activated` follows the next observation sent; nil when none is asked.
+    @ObservationIgnored var activationAfterScan: Int32?
+    /// The next tick of the window-id check; nil while the check is stopped.
+    @ObservationIgnored var windowListTimer: (any ScheduledCall)?
+    /// The window-id check the last tick started.
+    @ObservationIgnored package internal(set) var windowListCheck: Task<Void, Never>?
+    /// The CoreGraphics window ids of the last observation sent to the core;
+    /// nil before the first one.
+    @ObservationIgnored var observedWindowIDs: Set<UInt32>?
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Event>
     @ObservationIgnored private let continuation: AsyncStream<Event>.Continuation

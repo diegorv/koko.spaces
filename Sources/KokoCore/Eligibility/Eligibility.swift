@@ -42,6 +42,16 @@ package struct Eligibility: Equatable, Sendable {
         return true
     }
 
+    /// Drops every decision about a window that is gone: its CoreGraphics id
+    /// is not in `listed`, or its app is not in `running`.
+    package mutating func forgetWindows(notListedIn listed: Set<UInt32>, running: Set<Int32>) {
+        func isGone(_ sighting: Sighting) -> Bool {
+            !listed.contains(sighting.windowID) || !running.contains(sighting.pid)
+        }
+        managed = managed.filter { !isGone($0) }
+        firstSeen = firstSeen.filter { !isGone($0.key) }
+    }
+
     private static func passesRule(_ candidate: WindowCandidate, of app: ObservedApp) -> Bool {
         app.activationPolicy == .regular && !app.isKoko
             && candidate.role == "AXWindow" && candidate.subrole == "AXStandardWindow"

@@ -20,6 +20,8 @@ package final class AccessibilityWorker: Sendable {
     // after; the only use from other threads is `perform(_:on:with:waitUntilDone:)`,
     // which Foundation allows from any thread.
     private nonisolated(unsafe) let thread: Thread
+    /// The app's observer while it is watched.
+    let watching = WatcherSlot()
 
     package init(pid: Int32) {
         self.pid = pid
@@ -34,7 +36,28 @@ package final class AccessibilityWorker: Sendable {
     }
 
     deinit {
-        perform { CFRunLoopStop(CFRunLoopGetCurrent()) }
+        perform { [watching] in
+            watching.watcher?.stop()
+            watching.watcher = nil
+            CFRunLoopStop(CFRunLoopGetCurrent())
+        }
+    }
+
+    /// Starts sending the app's window notifications to `handler`, which is
+    /// called on the worker's thread. Does nothing while already watching.
+    package func startWatching(_ handler: @escaping @Sendable (AccessibilityNotification) -> Void) {
+        perform { [pid, watching] in
+            guard watching.watcher == nil else { return }
+            watching.watcher = AccessibilityWatcher(pid: pid, handler: handler)
+        }
+    }
+
+    /// Stops the notifications; none arrives after the calls queued before this.
+    package func stopWatching() {
+        perform { [watching] in
+            watching.watcher?.stop()
+            watching.watcher = nil
+        }
     }
 
     /// Runs `body` on the app's thread with the app's element, after the calls
@@ -64,6 +87,13 @@ package final class AccessibilityWorker: Sendable {
         let call = ThreadCall(work)
         call.perform(#selector(ThreadCall.run), on: thread, with: nil, waitUntilDone: false)
     }
+}
+
+/// Where a worker keeps its app's observer.
+// Safety: `watcher` is read and written only on the worker's thread, from
+// closures the worker runs there, so it is never touched from two threads.
+final class WatcherSlot: @unchecked Sendable {
+    var watcher: AccessibilityWatcher?
 }
 
 /// A closure the worker's thread runs from its run loop.

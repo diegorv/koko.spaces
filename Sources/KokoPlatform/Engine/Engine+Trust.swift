@@ -19,6 +19,7 @@ extension Engine {
             trust = .trusted
             Self.trustLogger.info("Accessibility granted; services start")
             for service in services { service.start() }
+            startWindowListCheck()
             // Launching already trusted is not a grant, so it shows no tip.
             if !isFirstReading { hud.announce(Self.grantTip) }
             launchOnce()
@@ -26,6 +27,7 @@ extension Engine {
             trust = .revoked
             Self.trustLogger.info("Accessibility revoked; services stop")
             for service in services { service.stop() }
+            stopWindowListCheck()
         }
     }
 }

@@ -16,7 +16,8 @@ extension Engine {
     /// Sends `launched` with an observation and the boot session. No runtime
     /// state is read yet, so there is no persisted state.
     private func launch() async {
-        let observation = await windowSystem.observe(displays: displayProvider.currentDisplays(), time: scheduler.now)
+        let observation = await observeNow()
+        willSend(observation)
         send(.launched(persisted: nil, observation: observation, bootSession: bootSession))
     }
 }

@@ -50,6 +50,7 @@ Copied into koko.spaces:
 - The private `_AXUIElementGetWindow` declaration: `Sources/CKokoPrivate/include/CKokoPrivate.h`.
 - Window attributes transcribed as test data from its AX dumps (`axDumps/`): `Tests/KokoCoreTests/EligibilityTests.swift`.
 - The per-app Accessibility thread with its own run loop and its cancellable async bridge, adapted: `Sources/KokoPlatform/Accessibility/AccessibilityWorker.swift`.
+- The Accessibility observer subscription, with its split of notifications between the app element and each window element, adapted: `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift`.
 
 ```
 MIT License

@@ -34,3 +34,8 @@ package struct WindowCandidate: Equatable, Sendable {
         self.title = title
     }
 }
+
+extension WindowCandidate {
+    /// Minimized, its app hidden, or in native fullscreen: switching neither parks nor restores it.
+    package var isLeftAlone: Bool { isMinimized || isAppHidden || isFullscreen }
+}

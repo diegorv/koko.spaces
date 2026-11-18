@@ -6,6 +6,10 @@ extension WorkspaceState {
         case .launched(persisted: _, let observation, let bootSession):
             // The runtime state is not read yet, so every launch is a first launch.
             return firstLaunch(observation: observation, bootSession: bootSession)
+        case .observed(let observation):
+            return observe(observation)
+        case .activated(let pid, let focusedWindow):
+            return activate(pid: pid, focusedWindow: focusedWindow)
         }
     }
 
@@ -19,38 +23,28 @@ extension WorkspaceState {
         displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
 
         var zoneLayouts: [DisplayID: ZoneLayout] = [:]
-        var members: [MemberID: Member] = [:]
-        var placements: [MemberID: Placement] = [:]
+        if let main = mainDisplay,
+            let template = BuiltInTemplates.all.first(where: { $0.name == BuiltInTemplates.defaultName })
+        {
+            zoneLayouts[main.id] = ZoneLayout(copying: template, ids: &nextIDs)
+        }
+        let workspace = Workspace(
+            id: nextIDs.mintWorkspaceID(), number: 1, name: "Workspace 1",
+            arrangements: [currentConfiguration: Arrangement(zoneLayouts: zoneLayouts, placements: [:])])
+        workspaces = [workspace]
+        desk = Desk(active: workspace.id, previous: nil, view: .normal)
+
         if let main = mainDisplay {
-            if let template = BuiltInTemplates.all.first(where: { $0.name == BuiltInTemplates.defaultName }) {
-                zoneLayouts[main.id] = ZoneLayout(copying: template, ids: &nextIDs)
-            }
             for app in observation.apps {
                 guard case .answered(let candidates) = app.answer else { continue }
                 for candidate in candidates
                 where eligibility.isManaged(candidate, of: app, at: observation.time)
                     && main.frame.rect.contains(candidate.frame.center)
                 {
-                    let key = nextIDs.mintWindowKey()
-                    windows[key] = TrackedWindow(
-                        key: key,
-                        binding: LiveBinding(
-                            pid: app.pid, processStart: app.processStart, windowID: candidate.windowID),
-                        fingerprint: Fingerprint(
-                            app: app.bundleID, title: candidate.title.flatMap { $0.isEmpty ? nil : $0 }),
-                        display: main.id, visibility: .shown(frame: candidate.frame),
-                        isLeftAlone: candidate.isMinimized || candidate.isAppHidden || candidate.isFullscreen)
-                    let member = Member(id: nextIDs.mintMemberID(), app: app.bundleID, window: key, fingerprint: nil)
-                    members[member.id] = member
-                    placements[member.id] = .free(frame: candidate.frame, display: main.id)
+                    joinActiveWorkspace(candidate, of: app, on: main)
                 }
             }
         }
-        let workspace = Workspace(
-            id: nextIDs.mintWorkspaceID(), number: 1, name: "Workspace 1", members: members,
-            arrangements: [currentConfiguration: Arrangement(zoneLayouts: zoneLayouts, placements: placements)])
-        workspaces = [workspace]
-        desk = Desk(active: workspace.id, previous: nil, view: .normal)
         return []
     }
 }

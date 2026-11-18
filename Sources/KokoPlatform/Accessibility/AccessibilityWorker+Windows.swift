@@ -2,13 +2,17 @@ import CoreGraphics
 import KokoCore
 
 extension AccessibilityWorker {
-    /// The app's window candidates, read on its thread.
+    /// The app's window candidates, read on its thread. While the app is
+    /// watched, its windows not watched yet are registered on the way.
     ///
     /// - Parameter layers: the CoreGraphics layer of each of the app's listed
     ///   windows, by window id.
     package func windowCandidates(isAppHidden: Bool, layers: [UInt32: Int]) async throws -> [WindowCandidate] {
-        try await run { app in
-            try AccessibilityElement.windowCandidates(ofApp: app, isAppHidden: isAppHidden, layers: layers)
+        try await run { [watching] app in
+            let candidates = try AccessibilityElement.windowCandidates(
+                ofApp: app, isAppHidden: isAppHidden, layers: layers)
+            watching.watcher?.watchWindows()
+            return candidates
         }
     }
 

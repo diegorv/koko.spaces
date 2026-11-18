@@ -11,6 +11,10 @@ package protocol WindowSystem: AnyObject {
     /// observation unchanged, so the core reads no clock (SW-43).
     func observe(displays: [Display], time: Duration) async -> Observation
 
+    /// The CoreGraphics id of every window, read without asking any app: the
+    /// cheap check that tells whether a full observation is worth taking.
+    func windowIDs() async -> Set<UInt32>
+
     /// Moves one window's top-left corner to `position`, in the core's
     /// coordinate space (SW-41), without touching its size. Throws the
     /// `AccessibilityError` the app answered with.

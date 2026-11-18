@@ -1,0 +1,39 @@
+VERDICT: APPROVED
+
+## Previous findings
+
+| # | Severity | Status | Evidence |
+|---|---|---|---|
+| 1 | blocker | resolved | `Engine+Observing.swift`: `requestScan` sets `isScanInFlight` and clears it only after the scan passes its cancellation check, just before `send(.observed)`. `checkWindowList` reads the flag after its `await windowSystem.windowIDs()`, on the main actor, right before it would call `requestScan`, so a tick that comes during a hung 3 s scan returns. The flag can't stay set: only `requestScan` (which sets it again) and `stopWindowListCheck` (which clears it) cancel `scanning`. The new EngineObservingTests case "the window-id set check leaves a scan in flight to finish, even one waiting on a hung app" fires a second tick during the hung scan, then checks that the observation count stays at 2, that `scan.isCancelled == false`, and that ids `[11, 21]` end up tracked. Without the guard, that second tick would see differing ids and start a third scan, so the test targets the defect. It passes. |
+| 2 | major | resolved | `WorkspaceState+Observed.swift:17-23`: `isSameConfiguration` now also requires every observed display's frame to equal the frame stored for its id. Otherwise the state keeps its old displays, and the "other display ⇒ leave" rule is skipped. `DisplayID` includes an index, so same-UUID twins don't compare one twin's frame against the other's. The new ObservedTests case "a known display's frame changing alone…" checks the invariants, the window count and the workspaces. `RandomEvents.setups` gained `laptopMoreSpace` (same UUID, 1728×1117). RandomSequenceTests' coverage checks (`joins/leaves/tabSwaps/focuses > 0`) were not changed. Issue 21's note now covers frames-only changes. |
+| 3 | minor | resolved | `requestScan(thenActivate:)` stores the pid in `activationAfterScan`. Whichever scan sends the next observation also sends `activated(pid, observation.frontmostWindow)` and clears the pid, so a newer scan that replaces an older one carries the activation forward. The focus trigger still sends `activated` at once as well. The new test holds two scans, releases the newer one first, and checks that window 21 becomes `lastFocused`. It passes. |
+| 4 | minor | resolved | `LiveObservationTriggers.handle` is now synchronous, so the trigger loop awaits nothing. `LiveWindowSystem.frontmostWindow(answers:)` reads the focused window only from a frontmost app that answered the scan. `focusedWindow(ofApp:)` is removed, and nothing else referenced it (grep). See new nit 1 for the trade-off. |
+| 5 | nit | resolved | `refresh(_:from:main:observation:isSameConfiguration:)` takes a labelled parameter, and both call sites pass the computed value. |
+| 6 | nit | resolved | `stopWindowListCheck` cancels `scanning` and clears `isScanInFlight` and `activationAfterScan`. The new test "revocation cancels the scan in flight…" checks `scan.isCancelled` and that only `[11]` is tracked. It passes. |
+
+## Acceptance criteria re-checked
+
+- [met] Reducer tests: a new managed main-display window joins the active workspace with a free placement at its frame and no effects; a window whose id is gone from the CoreGraphics window list leaves its workspace and is no longer tracked; so does a window whose app terminated; a window now centred on another display, with the display configuration unchanged, leaves its workspace. — Finding 2's fix changed what "configuration unchanged" means (frames now count too). The ObservedTests cases for joining, a gone id, a terminated app and "a window now centred on another display, with the display configuration unchanged, leaves its workspace" all still pass (23/23), so the stricter check doesn't block the leave in the same-frames case.
+- [met] A reducer test: an observation in which the lid closed and the external display became the main display removes no window from any workspace. — The lid-closed case and the "another display made the main display" case still pass in ObservedTests. The frames-only case is a new sibling test that also passes.
+- [met] A reducer test: `activated` for a shown member makes it its workspace's most recently focused member. — The reducer rule (`WorkspaceState+Activated.swift`) is unchanged, and ActivatedTests passes (3/3). The Engine now also sends `activated` after a scan. That path is covered by the new EngineObservingTests case, which passes.
+- [met] Engine tests with `FakeWindowSystem` and a controllable scan: a second scan request while one is in flight cancels the first, and only the newer observation reaches the core; the window-id set check asks for a scan only when the set changed. — The existing cancel-and-replace test and the set-change check test are unchanged and pass. The new hung-app, post-scan activation and revocation cases also pass (EngineObservingTests 6/6).
+- [met] The random-sequence generator includes opens, closes, apps that stop answering, tab swaps, display moves, display configuration changes, locks and activations, and the invariants hold. — `RandomEvents.setups` now includes a frames-only change. RandomSequenceTests (3/3) passes with its coverage checks unchanged.
+- [met] The typecheck check and the full suite pass. — `swift build --build-tests` exits 0 with no warnings, and `scripts/lint.sh` exits 0. Every targeted test file below exits 0. Deliver runs the full suite.
+
+## Findings
+
+1. **nit** — `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:93-96`: after finding 4's fix, an app activation (⌘Tab, Dock) reaches the core only after a whole scan. That can be up to `WindowScan.answerTimeout` while another app hangs, and longer when triggers keep replacing the scan. `activationAfterScan` holds one pid, so a second activation before the scan finishes replaces the first one. Nothing in this Issue reads `lastFocused` within that window, so the effect stays hidden until Issue 10/18 uses it. If it matters then, send `activated(pid, nil)` at once for tracked windows, or keep the trigger's window id for focus triggers rather than relying only on `observation.frontmostWindow`. No change needed for this Issue.
+2. **nit** — `Sources/KokoPlatform/Engine/Engine+Observing.swift:17-31`: the risk the fix step noted still holds. Accessibility and NSWorkspace triggers call `requestScan()` directly, and each call cancels the scan in flight. While an app hangs, triggers that keep coming less than 3 s apart (a long window drag sends moved/resized notifications) delay every observation until a 3 s quiet gap. It recovers on its own, and the Issue asks for "a new scan cancels and replaces one in flight". This is a follow-up to consider (for example, coalescing triggers while `isScanInFlight` is set), not a blocker.
+
+## Checks run by this review
+
+- Typecheck: `swift build --build-tests` exit 0 with 0 warnings; `scripts/lint.sh` exit 0.
+- `scripts/test-file.sh`, each exit 0: ObservedTests (23), RandomSequenceTests (3), ActivatedTests (3), InvariantTests (13), EngineObservingTests (6), EngineTests (5), EngineTrustTests (6), DebugProbesTests (10).
+- No test was deleted or weakened. The fix commits only add tests. `RandomSequenceTests.swift` and `Tests/KokoPlatformTests/Support/` are unchanged.
+- Scope: the fixes touch only the observed rule, the Engine scan and check, the live triggers and `LiveWindowSystem`, plus the Issue 21 note the previous review asked for.
+- Not verified: the live triggers and `frontmostWindow(answers:)` on a real Mac.
+
+## Resolution
+
+- Finding 1 (nit): no change in Issue 08, as the review says. Nothing reads `lastFocused` yet; Issue 10/18 decides whether to send `activated` at once for tracked windows or keep the trigger's window id.
+- Finding 2 (nit): no change in Issue 08. The behaviour matches the Issue's cancel-and-replace rule and recovers by itself; coalescing triggers while `isScanInFlight` is set stays a follow-up.

@@ -1,0 +1,202 @@
+import KokoCore
+import KokoPlatform
+import Testing
+
+@MainActor
+struct EngineObservingTests {
+    private let laptop = Display(
+        id: DisplayID(uuid: "37D8832A-2D66-02CA-B9F7-8F30A301B230", index: 0),
+        frame: Frame(x: 0, y: 0, width: 1512, height: 982),
+        visibleFrame: Frame(x: 0, y: 33, width: 1512, height: 949),
+        isMain: true)
+    private let trustSource = FakeTrustSource(initial: true)
+    private let scheduler = FakeScheduler()
+    /// Terminal with window 11 on the laptop's display.
+    private let windowSystem = FakeWindowSystem(apps: [app(pid: 501, "com.apple.Terminal", windowID: 11)])
+
+    private static func app(pid: Int32, _ bundleID: String, windowID: UInt32) -> ObservedApp {
+        ObservedApp(
+            bundleID: BundleID(rawValue: bundleID), pid: pid, processStart: Double(pid) * 10,
+            activationPolicy: .regular, isKoko: false,
+            answer: .answered([
+                WindowCandidate(
+                    role: "AXWindow", subrole: "AXStandardWindow", windowID: windowID,
+                    frame: Frame(x: 40, y: 60, width: 800, height: 500))
+            ]))
+    }
+
+    /// An Engine trusted from the start, after its launch observation.
+    private func launchedEngine() async -> Engine {
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            bootSession: BootSessionID(rawValue: 1), trustSource: trustSource,
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: scheduler)
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        return engine
+    }
+
+    /// Lets the main actor run other tasks until `condition` holds.
+    private func waitUntil(_ condition: () -> Bool) async {
+        while !condition() { await Task.yield() }
+    }
+
+    private func trackedWindowIDs(_ engine: Engine) -> Set<UInt32> {
+        Set(engine.state.windows.values.map(\.binding.windowID))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func
+        `a second scan request while one is in flight cancels the first, and only the newer observation reaches the core`()
+        async
+    {
+        let engine = await launchedEngine()
+        windowSystem.holdsObservations = true
+
+        // The first scan sees Notes open a window; the newer one sees Notes gone and Chrome open one.
+        windowSystem.apps.append(Self.app(pid: 502, "com.apple.Notes", windowID: 21))
+        engine.requestScan()
+        let first = engine.scanning
+        await waitUntil { windowSystem.heldCount == 1 }
+        windowSystem.apps[1] = Self.app(pid: 503, "com.google.Chrome", windowID: 31)
+        engine.requestScan()
+        let second = engine.scanning
+        await waitUntil { windowSystem.heldCount == 2 }
+
+        // The older scan finishes last, so it would win if it reached the core.
+        windowSystem.releaseObservation(1)
+        await second?.value
+        windowSystem.releaseObservation(0)
+        await first?.value
+        engine.finish()
+        await engine.run()
+
+        #expect(first?.isCancelled == true)
+        #expect(windowSystem.observationCount == 3)
+        #expect(trackedWindowIDs(engine) == [11, 31])
+        #expect(engine.state.invariantViolations() == [])
+    }
+
+    /// A just-opened window is focused before any scan tracks it, so an
+    /// `activated` sent at once finds no member.
+    @Test(.timeLimit(.minutes(1)))
+    func
+        `an activation asked with a scan reaches the core after the observation, even when a newer scan replaces it`()
+        async
+    {
+        let engine = await launchedEngine()
+        windowSystem.holdsObservations = true
+        windowSystem.apps.append(Self.app(pid: 502, "com.apple.Notes", windowID: 21))
+        windowSystem.frontmostWindow = 21
+
+        engine.requestScan(thenActivate: 502)
+        let first = engine.scanning
+        await waitUntil { windowSystem.heldCount == 1 }
+        engine.requestScan()
+        let second = engine.scanning
+        await waitUntil { windowSystem.heldCount == 2 }
+        windowSystem.releaseObservation(1)
+        await second?.value
+        windowSystem.releaseObservation(0)
+        await first?.value
+        engine.finish()
+        await engine.run()
+
+        let workspace = engine.state.workspaces.first
+        let focused = workspace?.lastFocused.flatMap { workspace?.members[$0]?.window }
+        #expect(focused.flatMap { engine.state.windows[$0]?.binding.windowID } == 21)
+    }
+
+    @Test func `the window-id set check asks for a scan only when the set changed`() async {
+        let engine = await launchedEngine()
+        #expect(windowSystem.observationCount == 1)
+
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await engine.windowListCheck?.value
+        #expect(windowSystem.windowIDReadCount == 1)
+        #expect(windowSystem.observationCount == 1)
+        #expect(engine.scanning == nil)
+
+        windowSystem.apps.append(Self.app(pid: 502, "com.apple.Notes", windowID: 21))
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await engine.windowListCheck?.value
+        await engine.scanning?.value
+        #expect(windowSystem.windowIDReadCount == 2)
+        #expect(windowSystem.observationCount == 2)
+
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await engine.windowListCheck?.value
+        await engine.scanning?.value
+        #expect(windowSystem.windowIDReadCount == 3)
+        #expect(windowSystem.observationCount == 2)
+
+        engine.finish()
+        await engine.run()
+        #expect(trackedWindowIDs(engine) == [11, 21])
+    }
+
+    /// A scan with a hung app lasts the scan's timeout, longer than the check's
+    /// interval; a tick that cancelled it would keep every window out for as
+    /// long as the app hangs.
+    @Test(.timeLimit(.minutes(1)))
+    func `the window-id set check leaves a scan in flight to finish, even one waiting on a hung app`() async {
+        let engine = await launchedEngine()
+        windowSystem.hungPIDs = [503]
+        windowSystem.apps += [
+            Self.app(pid: 502, "com.apple.Notes", windowID: 21), Self.app(pid: 503, "com.google.Chrome", windowID: 31),
+        ]
+
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await engine.windowListCheck?.value
+        let scan = engine.scanning
+        #expect(windowSystem.observationCount == 2)
+
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await engine.windowListCheck?.value
+        #expect(windowSystem.observationCount == 2)
+        #expect(scan?.isCancelled == false)
+
+        await scan?.value
+        engine.finish()
+        await engine.run()
+        #expect(trackedWindowIDs(engine) == [11, 21])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `revocation cancels the scan in flight, so its observation never reaches the core`() async {
+        let engine = await launchedEngine()
+        windowSystem.holdsObservations = true
+        windowSystem.apps.append(Self.app(pid: 502, "com.apple.Notes", windowID: 21))
+        engine.requestScan()
+        let scan = engine.scanning
+        await waitUntil { windowSystem.heldCount == 1 }
+
+        trustSource.report(false)
+        windowSystem.releaseObservation(0)
+        await scan?.value
+        engine.finish()
+        await engine.run()
+
+        #expect(scan?.isCancelled == true)
+        #expect(trackedWindowIDs(engine) == [11])
+    }
+
+    @Test func `the window-id set check stops on revocation and runs again after a new grant`() async {
+        let engine = await launchedEngine()
+
+        trustSource.report(false)
+        windowSystem.apps.append(Self.app(pid: 502, "com.apple.Notes", windowID: 21))
+        scheduler.advance(by: Engine.windowListCheckInterval * 3)
+        #expect(windowSystem.windowIDReadCount == 0)
+        #expect(windowSystem.observationCount == 1)
+
+        trustSource.report(true)
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await engine.windowListCheck?.value
+        await engine.scanning?.value
+        #expect(windowSystem.windowIDReadCount == 1)
+        #expect(windowSystem.observationCount == 2)
+        engine.finish()
+    }
+}

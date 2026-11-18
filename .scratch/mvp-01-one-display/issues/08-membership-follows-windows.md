@@ -4,7 +4,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -33,17 +33,18 @@
 **Glossary:** member, managed window, tracked window, left alone, window key, live binding, fingerprint, observation, display configuration, most recently focused member, active workspace.
 **Rules:** SW-4, SW-5, SW-7, SW-11, SW-12, SW-22, SW-23, SW-37, SW-40; ADR-0004.
 
-- [ ] Reducer tests: a new managed main-display window joins the active workspace with a free placement at its frame and no effects; a window whose id is gone from the CoreGraphics window list leaves its workspace and is no longer tracked; so does a window whose app terminated; a window now centred on another display, with the display configuration unchanged, leaves its workspace.
-- [ ] Reducer tests: every window of an app reported as `notAnswering` keeps its membership and placement; a window missing from an app's answer but still in the CoreGraphics window list keeps them too.
-- [ ] A reducer test: an observation in which the lid closed and the external display became the main display removes no window from any workspace.
-- [ ] Reducer tests: one window id gone and one new for the same pid in one observation keep the same window key, membership and placement, with the new binding; two gone and two new for one pid count as two closes and two opens.
-- [ ] Reducer tests: while the session is locked, and in an observation with zero displays, a window missing from the observation keeps its membership and a new window does not join.
-- [ ] Reducer tests: an empty title leaves the fingerprint's title unchanged and a non-empty one replaces it; minimizing marks the window left alone and restoring clears it, membership unchanged; a window first seen minimized joins once it is observed restored.
-- [ ] A reducer test: `activated` for a shown member makes it its workspace's most recently focused member.
-- [ ] Engine tests with `FakeWindowSystem` and a controllable scan: a second scan request while one is in flight cancels the first, and only the newer observation reaches the core; the window-id set check asks for a scan only when the set changed.
-- [ ] The random-sequence generator includes opens, closes, apps that stop answering, tab swaps, display moves, display configuration changes, locks and activations, and the invariants hold.
-- [ ] The typecheck check and the full suite pass.
+- [x] Reducer tests: a new managed main-display window joins the active workspace with a free placement at its frame and no effects; a window whose id is gone from the CoreGraphics window list leaves its workspace and is no longer tracked; so does a window whose app terminated; a window now centred on another display, with the display configuration unchanged, leaves its workspace.
+- [x] Reducer tests: every window of an app reported as `notAnswering` keeps its membership and placement; a window missing from an app's answer but still in the CoreGraphics window list keeps them too.
+- [x] A reducer test: an observation in which the lid closed and the external display became the main display removes no window from any workspace.
+- [x] Reducer tests: one window id gone and one new for the same pid in one observation keep the same window key, membership and placement, with the new binding; two gone and two new for one pid count as two closes and two opens.
+- [x] Reducer tests: while the session is locked, and in an observation with zero displays, a window missing from the observation keeps its membership and a new window does not join.
+- [x] Reducer tests: an empty title leaves the fingerprint's title unchanged and a non-empty one replaces it; minimizing marks the window left alone and restoring clears it, membership unchanged; a window first seen minimized joins once it is observed restored.
+- [x] A reducer test: `activated` for a shown member makes it its workspace's most recently focused member.
+- [x] Engine tests with `FakeWindowSystem` and a controllable scan: a second scan request while one is in flight cancels the first, and only the newer observation reaches the core; the window-id set check asks for a scan only when the set changed.
+- [x] The random-sequence generator includes opens, closes, apps that stop answering, tab swaps, display moves, display configuration changes, locks and activations, and the invariants hold.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-17, from Issue 04's review: `Eligibility` (`Sources/KokoCore/Eligibility/Eligibility.swift`) keeps `managed` and `firstSeen` for every window ever sighted and never prunes them. The `observed` rule here should drop the entries of gone windows (window id missing from the CoreGraphics window list, or app terminated).
+- 2026-11-18, branch `issue/08-membership-follows-windows`: the `observed` rule makes windows join and leave the active workspace as they open, close and move (renumbering kept, gone windows pruned from `Eligibility`, frames-only display changes keep memberships); `activated` focuses a shown member; the Engine runs AX, NSWorkspace, display and window-id-set triggers with cancel-and-replace scans, leaves a scan in flight alone on the id-set check, and sends activations after the scan that tracks the window. Full suite passed (114 tests in 16 suites plus 59 in 14, exit 0). Reviews: round 1 CHANGES_REQUESTED, fixed; round 2 APPROVED with two nits deferred (see `work/08/review-2.md`).

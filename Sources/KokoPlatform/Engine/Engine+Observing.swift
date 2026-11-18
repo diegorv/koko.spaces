@@ -1,0 +1,84 @@
+import KokoCore
+
+extension Engine {
+    /// How often the window-id check runs. A tuning value: the spec asks for
+    /// about every 2 s.
+    package static let windowListCheckInterval = Duration.seconds(2)
+
+    /// Takes a fresh observation and sends it as `observed`. A scan still in
+    /// flight is cancelled and never reaches the core, so only the newer
+    /// observation does, even when the older one finishes last.
+    ///
+    /// With `pid`, an `activated` for that app and the observation's
+    /// frontmost window follows the observation, from whichever scan sends
+    /// one next. A window focused as it opens is tracked only by that
+    /// observation, and the frontmost window is read only from an app that
+    /// answered the scan, so a hung app delays no other trigger.
+    package func requestScan(thenActivate pid: Int32? = nil) {
+        if let pid { activationAfterScan = pid }
+        scanning?.cancel()
+        isScanInFlight = true
+        scanning = Task {
+            let observation = await observeNow()
+            guard !Task.isCancelled else { return }
+            isScanInFlight = false
+            willSend(observation)
+            send(.observed(observation))
+            if let pid = activationAfterScan {
+                activationAfterScan = nil
+                send(.activated(pid: pid, focusedWindow: observation.frontmostWindow))
+            }
+        }
+    }
+
+    /// One observation of the current displays at the scheduler's time.
+    func observeNow() async -> Observation {
+        await windowSystem.observe(displays: displayProvider.currentDisplays(), time: scheduler.now)
+    }
+
+    /// Remembers the windows the core is about to be told about, for the window-id check.
+    func willSend(_ observation: Observation) {
+        observedWindowIDs = Set(observation.windowList.map(\.windowID))
+    }
+
+    /// Starts the window-id check: every `windowListCheckInterval`, the
+    /// CoreGraphics window ids are compared with those of the last
+    /// observation sent, and a scan is requested only when they differ and
+    /// no scan is in flight. A scan waiting on a hung app outlasts the
+    /// interval, and a tick that replaced it would keep every window out
+    /// for as long as the app hangs.
+    func startWindowListCheck() {
+        guard windowListTimer == nil else { return }
+        scheduleWindowListCheck()
+    }
+
+    /// Stops the window-id check and cancels the scan in flight, so no
+    /// `observed` reaches the core after services stop.
+    func stopWindowListCheck() {
+        windowListTimer?.cancel()
+        windowListTimer = nil
+        windowListCheck?.cancel()
+        windowListCheck = nil
+        scanning?.cancel()
+        isScanInFlight = false
+        activationAfterScan = nil
+    }
+
+    private func scheduleWindowListCheck() {
+        windowListTimer = scheduler.schedule(after: Self.windowListCheckInterval) { [weak self] in
+            self?.checkWindowList()
+        }
+    }
+
+    private func checkWindowList() {
+        scheduleWindowListCheck()
+        windowListCheck = Task {
+            let windowIDs = await windowSystem.windowIDs()
+            // Before the launch's observation there is nothing to compare with.
+            guard !Task.isCancelled, !isScanInFlight, let observedWindowIDs, windowIDs != observedWindowIDs else {
+                return
+            }
+            requestScan()
+        }
+    }
+}
