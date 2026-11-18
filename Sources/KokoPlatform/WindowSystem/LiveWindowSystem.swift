@@ -63,6 +63,10 @@ package final class LiveWindowSystem: WindowSystem {
         Set(await WindowListReader.entries().map(\.windowID))
     }
 
+    package func onScreenWindowList() async -> [WindowListEntry] {
+        await WindowListReader.onScreenEntries()
+    }
+
     package func setPosition(of window: LiveBinding, to position: CGPoint) async throws {
         try await worker(for: window).setPosition(position, ofWindow: window.windowID)
     }

@@ -4,7 +4,7 @@
 
 **Blocked by:** 07, 11, 14
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -20,12 +20,14 @@
 **Glossary:** zone overlay, drag tracker, snap, free placement, service.
 **Rules:** SW-8, SW-10, SW-11, SW-17, SW-22, SW-37, SW-44.
 
-- [ ] An Engine test with a fake mouse tap, a fake flags source and an injected clock: while a drag is moving, the flags are read every 1/30 s and a ⇧ change becomes exactly one pointer event; nothing is read before the drag moves or after mouse-up.
-- [ ] An Engine test: a mouse-down resolves the grabbed window through `windowUnderCursor` over the fake CoreGraphics window list, and a mouse-up requests exactly one observation.
-- [ ] An Engine test with a fake trust source: the mouse tap starts on the grant edge and stops on revocation.
-- [ ] Overlay timing tests: the appearance struct fades in over 0.12 s and out over 0.09 s, and both are zero under Reduce Motion.
-- [ ] The copied files start with source comments; the notices file is updated.
-- [ ] A test with a fake defaults reader and a fake menu-open notification: turning tiling on or off while koko runs shows or hides the "macOS window tiling is on…" row the next time the menu opens, without koko becoming active.
-- [ ] The typecheck check and the full suite pass.
+- [x] An Engine test with a fake mouse tap, a fake flags source and an injected clock: while a drag is moving, the flags are read every 1/30 s and a ⇧ change becomes exactly one pointer event; nothing is read before the drag moves or after mouse-up.
+- [x] An Engine test: a mouse-down resolves the grabbed window through `windowUnderCursor` over the fake CoreGraphics window list, and a mouse-up requests exactly one observation.
+- [x] An Engine test with a fake trust source: the mouse tap starts on the grant edge and stops on revocation.
+- [x] Overlay timing tests: the appearance struct fades in over 0.12 s and out over 0.09 s, and both are zero under Reduce Motion.
+- [x] The copied files start with source comments; the notices file is updated.
+- [x] A test with a fake defaults reader and a fake menu-open notification: turning tiling on or off while koko runs shows or hides the "macOS window tiling is on…" row the next time the menu opens, without koko becoming active.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/15-zones-on-every-drag`: pointer input through the Engine (mouse tap on the trust edge, `windowUnderCursor` over the CoreGraphics list, one observation per mouse-up, 30 Hz ⇧ reads while dragging), zone overlay panels with Plonk's fades and Reduce Motion, notices entry, and the tiling row re-read on menu open. Fix round after review 1: Engine-driven ⇧ tests, and the fake's CoreGraphics list split from Accessibility; findings 4-6 rejected, 1 recorded as a known limit. Tests: typecheck and lint exit 0; full suite `swift test` at ca81f6c exit 0 (KokoPlatformTests 116, KokoCoreTests 203, all pass). Reviews: round 1 APPROVED, round 2 APPROVED.

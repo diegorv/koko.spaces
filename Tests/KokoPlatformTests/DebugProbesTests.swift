@@ -90,11 +90,11 @@ struct DebugProbesTests {
         let probes = await makeProbes()
 
         probes.listenToTheMouse()
-        mouseTap.send(.down, .dragged)
+        mouseTap.send(.down(at: .zero), .dragged(to: .zero))
         shiftKey.isDown = true
-        mouseTap.send(.dragged, .up)
+        mouseTap.send(.dragged(to: .zero), .up(at: .zero))
         shiftKey.isDown = false
-        mouseTap.send(.down, .up)
+        mouseTap.send(.down(at: .zero), .up(at: .zero))
         scheduler.advance(by: .seconds(10) - .milliseconds(1))
         #expect(mouseTap.isListening)
         #expect(hud.announcements == [])
@@ -109,9 +109,9 @@ struct DebugProbesTests {
 
         probes.listenToTheMouse()
         shiftKey.isDown = true
-        mouseTap.send(.down)
+        mouseTap.send(.down(at: .zero))
         shiftKey.isDown = false
-        mouseTap.send(.dragged, .up)
+        mouseTap.send(.dragged(to: .zero), .up(at: .zero))
         scheduler.advance(by: .seconds(10))
 
         #expect(hud.announcements == ["Mouse: 1 downs, 1 drags, ⇧ not seen"])

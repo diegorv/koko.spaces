@@ -95,6 +95,16 @@ final class FakeWindowSystem: WindowSystem {
         return Set(windowList.map(\.windowID))
     }
 
+    /// What `onScreenWindowList()` returns instead of the table's windows,
+    /// so a test can make CoreGraphics and Accessibility disagree, as they
+    /// do for a hung app whose windows are still on screen.
+    var onScreenWindowListOverride: [WindowListEntry]?
+
+    /// The table's windows, front to back in table order, unless overridden.
+    func onScreenWindowList() async -> [WindowListEntry] {
+        onScreenWindowListOverride ?? windowList
+    }
+
     func setPosition(of window: LiveBinding, to position: CGPoint) async throws {
         positionWrites.append(PositionWrite(window: window, position: position))
         if let positionError { throw positionError }

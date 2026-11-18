@@ -1,0 +1,178 @@
+import CoreGraphics
+import KokoCore
+import os
+
+/// Pointer input for the drag tracker (SW-8). A service, so the mouse tap
+/// listens only while koko is trusted.
+///
+/// Window frames come from the CoreGraphics window list, never from
+/// Accessibility, so a hung app costs nothing: at mouse-down the list gives
+/// the window under the cursor, and during the drag that window's bounds.
+/// ⇧ comes from the combined session state, read on a 30 Hz timer from the
+/// first drag after a mouse-down until mouse-up, because a keyboard tap may
+/// trigger the Input Monitoring prompt.
+@MainActor
+package final class PointerService: Service {
+    /// How often ⇧ is read while a drag moves.
+    package static let flagsInterval: Duration = .seconds(1) / 30
+
+    private enum Input {
+        case mouse(MouseEvent)
+        case shift(isDown: Bool)
+    }
+
+    private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "pointer")
+
+    /// Gets every pointer event, in the order the mouse tap and the flags
+    /// timer produced them.
+    package var onPointer: (@MainActor (PointerEvent) -> Void)?
+    /// Called once per mouse-up, after its pointer event.
+    package var onMouseUp: (@MainActor () -> Void)?
+    /// The handling of the last input queued. Each waits for the one before
+    /// it, so the core sees the inputs in order (SW-7); `stop()` turns the
+    /// ones still waiting into no-ops.
+    package private(set) var handling: Task<Void, Never>?
+
+    private let mouseTap: any MouseTap
+    private let windowSystem: any WindowSystem
+    private let scheduler: any Scheduler
+    private let isShiftDown: @MainActor () -> Bool
+    /// Bumped by `stop()`, so an input queued before it is dropped.
+    private var session = 0
+    /// Mouse events queued and not yet handled. A drag with a newer mouse
+    /// event behind it is skipped: that one carries a newer location.
+    private var queuedMouseEvents = 0
+    private var isButtonDown = false
+    /// The flags timer's next read; nil while it is stopped.
+    private var flagsTimer: (any ScheduledCall)?
+    /// The last ⇧ reading sent, or up at the start of a drag: a grab starts with ⇧ up.
+    private var lastShift = false
+    /// The window the mouse-down grabbed, with its bounds as last read.
+    private var grabbed: WindowListEntry?
+
+    /// - Parameter isShiftDown: reads ⇧ from the combined session state.
+    package init(
+        mouseTap: any MouseTap, windowSystem: any WindowSystem, scheduler: any Scheduler,
+        isShiftDown: @escaping @MainActor () -> Bool
+    ) {
+        self.mouseTap = mouseTap
+        self.windowSystem = windowSystem
+        self.scheduler = scheduler
+        self.isShiftDown = isShiftDown
+    }
+
+    /// Sends the pointer events to the Engine and asks it for an observation
+    /// on each mouse-up, which is when the joins deferred during a drag
+    /// happen. The Engine owns this service, so both are held weakly (SW-37).
+    package func connect(to engine: Engine) {
+        onPointer = { [weak engine] in engine?.send(.pointer($0)) }
+        onMouseUp = { [weak engine] in engine?.requestScan() }
+    }
+
+    package func start() {
+        do {
+            try mouseTap.start { [weak self] in self?.received($0) }
+        } catch {
+            Self.logger.error("The mouse tap did not start; drags show no zones")
+        }
+    }
+
+    package func stop() {
+        mouseTap.stop()
+        stopReadingFlags()
+        session += 1
+        queuedMouseEvents = 0
+        isButtonDown = false
+        grabbed = nil
+    }
+
+    /// Runs in the tap's callback, so it only starts or stops the flags
+    /// timer and queues the event (SW-8).
+    private func received(_ event: MouseEvent) {
+        switch event {
+        case .down:
+            isButtonDown = true
+            stopReadingFlags()
+        case .dragged:
+            if isButtonDown, flagsTimer == nil {
+                lastShift = false
+                readFlags()
+            }
+        case .up:
+            isButtonDown = false
+            stopReadingFlags()
+        }
+        queuedMouseEvents += 1
+        enqueue(.mouse(event))
+    }
+
+    /// Reads ⇧ now and again every `flagsInterval`; a reading that differs
+    /// from the last one is queued as one pointer event.
+    private func readFlags() {
+        let isDown = isShiftDown()
+        if isDown != lastShift {
+            lastShift = isDown
+            enqueue(.shift(isDown: isDown))
+        }
+        flagsTimer = scheduler.schedule(after: Self.flagsInterval) { [weak self] in
+            self?.readFlags()
+        }
+    }
+
+    private func stopReadingFlags() {
+        flagsTimer?.cancel()
+        flagsTimer = nil
+    }
+
+    private func enqueue(_ input: Input) {
+        let previous = handling
+        let session = session
+        handling = Task { [weak self] in
+            await previous?.value
+            await self?.handle(input, in: session)
+        }
+    }
+
+    private func handle(_ input: Input, in session: Int) async {
+        guard session == self.session else { return }
+        switch input {
+        case .shift(let isDown):
+            onPointer?(.shiftChanged(isShiftDown: isDown))
+        case .mouse(let event):
+            queuedMouseEvents -= 1
+            await handle(event, in: session)
+        }
+    }
+
+    private func handle(_ event: MouseEvent, in session: Int) async {
+        switch event {
+        case .down(let location):
+            let windowList = await windowSystem.onScreenWindowList()
+            guard session == self.session else { return }
+            grabbed = windowUnderCursor(location, in: windowList)
+            onPointer?(.down(location: location, window: grabbed))
+        case .dragged(let location):
+            guard queuedMouseEvents == 0, let frame = await grabbedFrame(in: session) else { return }
+            onPointer?(.dragged(location: location, frame: frame))
+        case .up(let location):
+            let frame = await grabbedFrame(in: session)
+            guard session == self.session else { return }
+            if let frame { onPointer?(.up(location: location, frame: frame)) }
+            grabbed = nil
+            onMouseUp?()
+        }
+    }
+
+    /// The grabbed window's bounds in the window list now, or as last read
+    /// when it is no longer listed; nil when the mouse-down grabbed nothing
+    /// or the service stopped meanwhile.
+    private func grabbedFrame(in session: Int) async -> Frame? {
+        guard let window = grabbed else { return nil }
+        let windowList = await windowSystem.onScreenWindowList()
+        guard session == self.session else { return nil }
+        if let entry = windowList.first(where: { $0.windowID == window.windowID && $0.pid == window.pid }) {
+            grabbed = entry
+        }
+        return grabbed?.bounds
+    }
+}

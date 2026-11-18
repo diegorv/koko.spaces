@@ -47,7 +47,8 @@ package final class LiveMouseTap: MouseTap {
                     if let context {
                         // SW-8: the tap's source is on the main run loop, so this runs on the main thread.
                         MainActor.assumeIsolated {
-                            Unmanaged<LiveMouseTap>.fromOpaque(context).takeUnretainedValue().handle(type)
+                            Unmanaged<LiveMouseTap>.fromOpaque(context).takeUnretainedValue().handle(
+                                type, at: event.location)
                         }
                     }
                     return Unmanaged.passUnretained(event)
@@ -77,14 +78,15 @@ package final class LiveMouseTap: MouseTap {
     }
 
     /// Decides in O(1) (SW-8): a listen-only tap's return value is ignored, so
-    /// nothing here can hold an event back.
-    private func handle(_ type: CGEventType) {
+    /// nothing here can hold an event back. `location` is in CoreGraphics'
+    /// global space, origin at the main display's top-left (SW-41).
+    private func handle(_ type: CGEventType, at location: CGPoint) {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-        case .leftMouseDown: onEvent?(.down)
-        case .leftMouseDragged: onEvent?(.dragged)
-        case .leftMouseUp: onEvent?(.up)
+        case .leftMouseDown: onEvent?(.down(at: location))
+        case .leftMouseDragged: onEvent?(.dragged(to: location))
+        case .leftMouseUp: onEvent?(.up(at: location))
         default: break
         }
     }

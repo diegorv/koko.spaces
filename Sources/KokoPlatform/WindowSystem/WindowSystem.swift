@@ -15,6 +15,11 @@ package protocol WindowSystem: AnyObject {
     /// cheap check that tells whether a full observation is worth taking.
     func windowIDs() async -> Set<UInt32>
 
+    /// The windows on screen, front to back, read from the CoreGraphics
+    /// window list without asking any app, so a hung app costs nothing: the
+    /// window a mouse-down grabs and its frames during a drag.
+    func onScreenWindowList() async -> [WindowListEntry]
+
     /// Moves one window's top-left corner to `position`, in the core's
     /// coordinate space (SW-41), without touching its size. Throws the
     /// `AccessibilityError` the app answered with.

@@ -29,15 +29,21 @@ struct KokoSpacesApp: App {
         // ids from 1 and dispatches a press by id alone, so two would collide.
         let hotkeyRegistry = CarbonHotkeyRegistry()
         hotkeys = HotkeyService(registry: hotkeyRegistry, bindings: HotkeyBinding.table)
+        let pointer = PointerService(
+            mouseTap: LiveMouseTap(), windowSystem: windowSystem, scheduler: scheduler,
+            isShiftDown: LiveMouseTap.isShiftDown)
+        let zoneOverlay = ZoneOverlay()
         engine = Engine(
             displayProvider: LiveDisplayProvider(), windowSystem: windowSystem,
             runtimeStateFile: LiveRuntimeStateFile(bundleID: bundleID), bootSession: BootSessionReader.current(),
             trustSource: LiveTrustSource(scheduler: scheduler),
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),
-            // Later Issues add the event tap here.
-            services: [triggers, hotkeys], hud: LiveHUD(scheduler: scheduler), scheduler: scheduler)
+            services: [triggers, hotkeys, pointer, zoneOverlay], hud: LiveHUD(scheduler: scheduler),
+            scheduler: scheduler)
         triggers.engine = engine
         hotkeys.engine = engine
+        pointer.connect(to: engine)
+        zoneOverlay.engine = engine
         AppDelegate.engine = engine
         probes = DebugProbes(
             engine: engine, hotkeys: hotkeyRegistry, mouseTap: LiveMouseTap(),

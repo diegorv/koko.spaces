@@ -1,4 +1,5 @@
 import AppKit
+import KokoCore
 import KokoPlatform
 import Testing
 
@@ -55,5 +56,26 @@ struct LiveNativeTilingDetectorTests {
         appCenter.post(name: NSApplication.didBecomeActiveNotification, object: nil)
 
         #expect(reported == [true, false])
+    }
+
+    @Test func `turning tiling on or off while koko runs shows or hides the menu row the next time the menu opens`() {
+        let defaults = FakeDefaultsReader(values: Self.allOff)
+        let detector = LiveNativeTilingDetector(defaults: defaults, appCenter: appCenter)
+        var isOn = false
+        detector.start { isOn = $0 }
+        func showsRow() -> Bool {
+            StatusMenuModel(state: WorkspaceState(), trust: .trusted, isNativeTilingOn: isOn, loginItem: .notRegistered)
+                .items.contains(.nativeTilingOn)
+        }
+        #expect(!showsRow())
+
+        defaults.values["EnableTilingByEdgeDrag"] = true
+        #expect(!showsRow())
+        appCenter.post(name: NSMenu.didBeginTrackingNotification, object: nil)
+        #expect(showsRow())
+
+        defaults.values = Self.allOff
+        appCenter.post(name: NSMenu.didBeginTrackingNotification, object: nil)
+        #expect(!showsRow())
     }
 }

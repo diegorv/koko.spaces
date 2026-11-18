@@ -13,6 +13,13 @@ package enum WindowListReader {
         return entries(from: info)
     }
 
+    /// The windows on screen, front to back: the order the window server
+    /// lists them in with `optionOnScreenOnly`.
+    @concurrent package static func onScreenEntries() async -> [WindowListEntry] {
+        let info = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+        return entries(from: info)
+    }
+
     /// The entries of a `CGWindowListCopyWindowInfo` answer; one missing its
     /// id, owner, layer or bounds is skipped.
     package static func entries(from info: [[String: Any]]) -> [WindowListEntry] {
