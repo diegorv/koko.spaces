@@ -1,6 +1,6 @@
 /// What the menu bar label and the menu show: a pure projection of the state,
-/// the accessibility trust and the native-tiling state, tested like the
-/// reducer and rendered by the app.
+/// the accessibility trust, the native-tiling state and the login item status,
+/// tested like the reducer and rendered by the app.
 package struct StatusMenuModel: Equatable, Sendable {
     /// One workspace in the menu.
     package struct WorkspaceRow: Hashable, Sendable {
@@ -35,6 +35,12 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// tiling section (story 13).
         case nativeTilingOn
         case workspace(WorkspaceRow)
+        /// The "Launch at login" checkbox, ticked only while the login item is
+        /// enabled (story 88).
+        case launchAtLogin(isChecked: Bool)
+        /// "Waiting for approval in System Settings…", which opens the Login
+        /// Items pane; shown only while the login item requires approval.
+        case loginItemApproval
         case quit
     }
 
@@ -42,6 +48,8 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// The Accessibility row's second line once the permission was revoked (story 10).
     package static let revokedDetail = "Windows stay parked until the permission is granted again."
     package static let nativeTilingTitle = "macOS window tiling is on…"
+    package static let launchAtLoginTitle = "Launch at login"
+    package static let loginItemApprovalTitle = "Waiting for approval in System Settings…"
 
     /// The longest label the menu bar shows before shortening it, so the notch
     /// never hides the icon (story 15).
@@ -53,10 +61,11 @@ package struct StatusMenuModel: Equatable, Sendable {
     package let showsWarning: Bool
     /// The Accessibility row while not trusted, the tiling row while tiling is
     /// on; then the workspaces by number, then creation, unnumbered ones last;
-    /// then Quit.
+    /// then the Launch at login checkbox and, while approval is pending, the
+    /// approval row; then Quit.
     package let items: [Item]
 
-    package init(state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool) {
+    package init(state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool, loginItem: LoginItemStatus) {
         let name = state.activeWorkspace?.name ?? ""
         label = name.count > Self.labelLimit ? name.prefix(Self.labelLimit - 1) + "…" : name
         showsWarning = trust != .trusted
@@ -78,6 +87,11 @@ package struct StatusMenuModel: Equatable, Sendable {
                 WorkspaceRow(
                     id: $0.id, title: "\($0.name) · \(count) \(count == 1 ? "window" : "windows")",
                     isChecked: $0.id == state.desk.active, number: $0.number))
+        }
+        switch loginItem {
+        case .enabled: items.append(.launchAtLogin(isChecked: true))
+        case .notRegistered: items.append(.launchAtLogin(isChecked: false))
+        case .requiresApproval: items += [.launchAtLogin(isChecked: false), .loginItemApproval]
         }
         self.items = items + [.quit]
     }

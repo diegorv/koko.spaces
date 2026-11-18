@@ -28,7 +28,9 @@ struct StatusMenuModelTests {
         let state = Fixtures.launchedState()
         expectInvariantsHold(state)
 
-        #expect(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false).label == "Workspace 1")
+        #expect(
+            StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered).label
+                == "Workspace 1")
     }
 
     @Test func `a 30-character name shows as its first 11 characters and an ellipsis`() {
@@ -37,27 +39,35 @@ struct StatusMenuModelTests {
         #expect(state.workspaces[0].name.count == 30)
         expectInvariantsHold(state)
 
-        #expect(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false).label == "Thirty char…")
+        #expect(
+            StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered).label
+                == "Thirty char…")
     }
 
     @Test func `a 12-character name shows whole`() {
         var state = Fixtures.launchedState()
         state.workspaces[0].name = "Twelve chars"
 
-        #expect(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false).label == "Twelve chars")
+        #expect(
+            StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered).label
+                == "Twelve chars")
     }
 
-    @Test func `the menu lists Workspace 1 checked with its shortcut, then Quit`() {
-        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
+    @Test func `the menu lists Workspace 1 checked with its shortcut, then Launch at login and Quit`() {
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
 
-        #expect(model.items == [row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .quit])
+        #expect(
+            model.items == [
+                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .launchAtLogin(isChecked: false), .quit,
+            ])
     }
 
     @Test func `rows are ordered by number with a checkmark on the active one and unnumbered workspaces last`() {
         let state = stateWithFiveWorkspaces
         expectInvariantsHold(state)
 
-        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
 
         #expect(
             model.items == [
@@ -66,13 +76,15 @@ struct StatusMenuModelTests {
                 row(2, "Music · 0 windows", number: 3),
                 row(3, "Scratch · 0 windows", number: nil),
                 row(5, "Later · 0 windows", number: nil),
-                .quit,
+                .launchAtLogin(isChecked: false), .quit,
             ])
         #expect(model.label == "Code")
     }
 
     @Test func `numbered rows show the shortcut text and unnumbered rows show none`() {
-        let rows = StatusMenuModel(state: stateWithFiveWorkspaces, trust: .trusted, isNativeTilingOn: false).items
+        let rows = StatusMenuModel(
+            state: stateWithFiveWorkspaces, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered
+        ).items
             .compactMap { item in
                 if case .workspace(let row) = item { row } else { nil }
             }
@@ -82,18 +94,21 @@ struct StatusMenuModelTests {
     }
 
     @Test func `untrusted shows the warning glyph and the Accessibility row first`() {
-        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .untrusted, isNativeTilingOn: false)
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .untrusted, isNativeTilingOn: false, loginItem: .notRegistered)
 
         #expect(model.showsWarning)
         #expect(
             model.items == [
-                .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .quit,
+                .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
+                .launchAtLogin(isChecked: false), .quit,
             ])
         #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility permission needed")
     }
 
     @Test func `after a revocation the Accessibility row also says windows stay parked until it is granted`() {
-        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .revoked, isNativeTilingOn: false)
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .revoked, isNativeTilingOn: false, loginItem: .notRegistered)
 
         #expect(model.showsWarning)
         #expect(
@@ -102,7 +117,8 @@ struct StatusMenuModelTests {
     }
 
     @Test func `trusted shows neither the warning glyph nor the Accessibility row`() {
-        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
 
         #expect(!model.showsWarning)
         #expect(!model.items.contains { if case .accessibilityNeeded = $0 { true } else { false } })
@@ -110,8 +126,10 @@ struct StatusMenuModelTests {
 
     @Test(arguments: [AccessibilityTrust.untrusted, .revoked, .trusted])
     func `the tiling row shows only while native tiling is on`(trust: AccessibilityTrust) {
-        let on = StatusMenuModel(state: Fixtures.launchedState(), trust: trust, isNativeTilingOn: true)
-        let off = StatusMenuModel(state: Fixtures.launchedState(), trust: trust, isNativeTilingOn: false)
+        let on = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: trust, isNativeTilingOn: true, loginItem: .notRegistered)
+        let off = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: trust, isNativeTilingOn: false, loginItem: .notRegistered)
 
         #expect(on.items.filter { $0 == .nativeTilingOn }.count == 1)
         #expect(!off.items.contains(.nativeTilingOn))
@@ -119,14 +137,31 @@ struct StatusMenuModelTests {
     }
 
     @Test func `untrusted with tiling on lists the Accessibility row, then the tiling row, then the workspaces`() {
-        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .untrusted, isNativeTilingOn: true)
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .untrusted, isNativeTilingOn: true, loginItem: .notRegistered)
 
         #expect(
             model.items == [
                 .accessibilityNeeded(detail: nil), .nativeTilingOn,
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .quit,
+                .launchAtLogin(isChecked: false), .quit,
             ])
+    }
+
+    @Test(arguments: [
+        (LoginItemStatus.enabled, [StatusMenuModel.Item.launchAtLogin(isChecked: true), .quit]),
+        (.notRegistered, [.launchAtLogin(isChecked: false), .quit]),
+        (.requiresApproval, [.launchAtLogin(isChecked: false), .loginItemApproval, .quit]),
+    ])
+    func `after the workspaces the checkbox mirrors the login item and only a pending approval adds the approval row`(
+        status: LoginItemStatus, tail: [StatusMenuModel.Item]
+    ) {
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: status)
+
+        #expect(Array(model.items.drop { if case .workspace = $0 { true } else { false } }) == tail)
+        #expect(StatusMenuModel.launchAtLoginTitle == "Launch at login")
+        #expect(StatusMenuModel.loginItemApprovalTitle == "Waiting for approval in System Settings…")
     }
 
     private func workspaceRows(_ model: StatusMenuModel) -> [StatusMenuModel.WorkspaceRow] {
@@ -148,7 +183,7 @@ struct StatusMenuModelTests {
         expectInvariantsHold(state)
         #expect(state.workspaces.first?.members.count == 3)
 
-        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
 
         #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · 3 windows"])
         #expect(model.label == "Workspace 1")
@@ -158,7 +193,7 @@ struct StatusMenuModelTests {
         let state = launchedState(windows: 1)
         expectInvariantsHold(state)
 
-        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
 
         #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · 1 window"])
     }

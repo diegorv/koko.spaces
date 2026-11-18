@@ -6,11 +6,14 @@ import SwiftUI
 struct StatusMenu: View {
     let engine: Engine
     let probes: DebugProbes
+    let launchAtLogin: LaunchAtLogin
     let openSetup: () -> Void
     let quit: () -> Void
 
     var body: some View {
-        let model = StatusMenuModel(state: engine.state, trust: engine.trust, isNativeTilingOn: engine.isNativeTilingOn)
+        let model = StatusMenuModel(
+            state: engine.state, trust: engine.trust, isNativeTilingOn: engine.isNativeTilingOn,
+            loginItem: launchAtLogin.status)
         ForEach(model.items, id: \.self) { item in
             switch item {
             case .accessibilityNeeded(let detail):
@@ -29,6 +32,13 @@ struct StatusMenu: View {
                 } else {
                     toggle
                 }
+            case .launchAtLogin(let isChecked):
+                Divider()
+                Toggle(
+                    StatusMenuModel.launchAtLoginTitle,
+                    isOn: Binding(get: { isChecked }, set: { launchAtLogin.setEnabled($0) }))
+            case .loginItemApproval:
+                Button(StatusMenuModel.loginItemApprovalTitle) { launchAtLogin.openLoginItemsSettings() }
             case .quit:
                 Divider()
                 // In every MVP 01 build, for the platform check.

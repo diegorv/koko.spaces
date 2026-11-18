@@ -12,6 +12,7 @@ struct KokoSpacesApp: App {
     private let engine: Engine
     private let probes: DebugProbes
     private let setupWindow: SetupWindowController
+    private let launchAtLogin = LaunchAtLogin(service: LiveLoginItemService())
 
     init() {
         let scheduler = LiveScheduler()
@@ -38,12 +39,15 @@ struct KokoSpacesApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenu(engine: engine, probes: probes, openSetup: { [setupWindow] in setupWindow.show() }) {
+            StatusMenu(
+                engine: engine, probes: probes, launchAtLogin: launchAtLogin,
+                openSetup: { [setupWindow] in setupWindow.show() }
+            ) {
                 logger.info("quit from the menu")
                 NSApplication.shared.terminate(nil)
             }
         } label: {
-            StatusMenuLabel(engine: engine)
+            StatusMenuLabel(engine: engine, launchAtLogin: launchAtLogin)
         }
         .menuBarExtraStyle(.menu)
     }

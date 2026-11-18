@@ -337,7 +337,7 @@ A window is managed only if all of these hold: its app's activation policy is re
 
 ### Menu, hotkeys, HUD
 
-- `MenuBarExtra` with `.menu` style (SW-17). The label is a template glyph plus the active workspace name, truncated to 12 characters with an ellipsis; it reads "All windows" during show all and shows a warning glyph when untrusted. Each workspace row shows the number of windows it holds. The menu is rendered from a pure `StatusMenuModel(state, trust, tiling)`.
+- `MenuBarExtra` with `.menu` style (SW-17). The label is a template glyph plus the active workspace name, truncated to 12 characters with an ellipsis; it reads "All windows" during show all and shows a warning glyph when untrusted. Each workspace row shows the number of windows it holds. The menu is rendered from a pure `StatusMenuModel(state, trust, tiling, login item status)`.
 - Hotkeys are fixed in MVP 01: ⌃⌥⌘1–9 switch, ⌃⌥⌘⇧1–9 send, ⌃⌥⌘N new workspace, ⌃⌥⌘M build mode, ⌃⌥⌘0 show all. All go through Carbon `RegisterEventHotKey`, which needs no permission and swallows the key. A hotkey that fails to register appears as a disabled menu row naming the conflict. The bindings are data, so MVP 05 can make them configurable.
 - The HUD is a small fading panel (trimmed from Plonk's). It is used for "No workspace n", the first-run tip, and errors worth showing once.
 - **Native tiling** [OQ-14]: macOS 15 and later can tile a window dragged to a screen edge, or ⌥-dragged, which races koko's zones. The platform reads the Desktop & Dock tiling settings at launch and on activation (the exact defaults keys are confirmed by the platform check) and hands the core one value. While tiling is on, the setup window has a section and the menu a row that say where to turn it off in System Settings > Desktop & Dock. koko never changes the setting.
@@ -405,7 +405,7 @@ MVP 01 is released when the human has installed a build with the install script,
 13. Lock the screen for a minute and unlock: all workspaces still hold their windows.
 14. Unplug the external display while windows are parked: no parked window appears. Close the lid with the external display connected, then open it: every workspace keeps its windows.
 15. Delete a non-active workspace: its windows appear and join the current one.
-16. Launch at login: tick the box, log out and in, and koko starts and resumes.
+16. Launch at login: tick the box, log out and in, and koko starts and resumes. Then toggle koko in System Settings > General > Login Items and open koko's menu: the box shows the new value without a click.
 17. Revoke the permission while running: the menu shows the warning. Grant it again: koko recovers without a restart. Then, with another app in front so koko stays in the background, revoke it again: within about a second, `log stream --level info --predicate 'subsystem == "dev.diegorv.koko-spaces"'` shows the revocation and the menu shows the warning when opened.
 18. No Input Monitoring prompt appears at any point.
 19. With macOS window tiling on, the setup window and the menu say where to turn it off. With it off, a drop near a screen edge snaps only to koko's zones.
