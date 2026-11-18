@@ -21,7 +21,7 @@
 - [ ] 5. No Input Monitoring prompt appears, and koko is not listed under Privacy & Security > Input Monitoring.
 - [ ] 6. "Register hotkeys": ⌃⌥⌘1 and bare Esc each show their HUD text, neither reaches the focused app, and both stop working after 10 s.
 - [ ] 7. During "Listen to the mouse", hold ⇧ while dragging a window: the HUD reports ⇧ seen.
-- [ ] 8. macOS window tiling: note the Desktop & Dock tiling options that are on, and the defaults keys that change when each one is toggled (compare `defaults read com.apple.WindowManager` before and after). With tiling on, drag a window to a screen edge and ⌥-drag one, and note what macOS does.
+- [ ] 8. macOS window tiling: note the Desktop & Dock tiling options that are on, and the defaults keys that change when each one is toggled (compare `defaults read com.apple.WindowManager` before and after). With tiling on, drag a window to a screen edge and ⌥-drag one, and note what macOS does. Then, with koko's menu showing the "macOS window tiling is on" row, turn tiling off in System Settings and open koko's menu without clicking any koko window: note whether the row is gone (if it stays, koko becomes active only later, and the menu must re-read tiling when it opens).
 - [ ] 9. Every fact above that failed is written under Comments before any blocked Issue starts.
 
 ## Comments

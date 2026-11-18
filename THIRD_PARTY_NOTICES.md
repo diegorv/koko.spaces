@@ -6,6 +6,13 @@ koko.spaces contains code copied from the projects below (ADR-0008). Each copied
 
 https://github.com/ostapondo/Plonk
 
+Copied into koko.spaces:
+
+- Zone geometry and built-in templates: `Sources/KokoCore/Zones/` (`BuiltInTemplates`, `Clamped`, `FractionRect`, `ZoneGeometry`, `ZoneGeometry+Fraction`, `ZoneRect`), with the tests ported into `Tests/KokoCoreTests/` (`BuiltInTemplatesTests`, `ZoneGapTests`, `ZoneGeometryTests`, `ZoneLayoutTests`, `ZoneRectTests`).
+- The coordinate flip: `Sources/KokoPlatform/Coordinates/CoordinateFlip.swift`.
+- Display identity by UUID: `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift`.
+- The HUD, trimmed to text only: `Sources/KokoPlatform/HUD/LiveHUD.swift`.
+
 ```
 MIT License
 
@@ -33,6 +40,10 @@ SOFTWARE.
 ## AeroSpace
 
 https://github.com/nikitabobko/AeroSpace
+
+Copied into koko.spaces:
+
+- The private `_AXUIElementGetWindow` declaration: `Sources/CKokoPrivate/include/CKokoPrivate.h`.
 
 ```
 MIT License

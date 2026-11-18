@@ -1,5 +1,6 @@
 /// What the menu bar label and the menu show: a pure projection of the state,
-/// tested like the reducer and rendered by the app.
+/// the accessibility trust and the native-tiling state, tested like the
+/// reducer and rendered by the app.
 package struct StatusMenuModel: Equatable, Sendable {
     /// One workspace in the menu.
     package struct WorkspaceRow: Hashable, Sendable {
@@ -26,9 +27,20 @@ package struct StatusMenuModel: Equatable, Sendable {
 
     /// One entry in the menu, in the order it is drawn.
     package enum Item: Hashable, Sendable {
+        /// "Accessibility permission needed", which opens the setup window
+        /// (stories 9, 19). `detail` is a second line, set after a revocation.
+        case accessibilityNeeded(detail: String?)
+        /// "macOS window tiling is on…", which opens the setup window at its
+        /// tiling section (story 13).
+        case nativeTilingOn
         case workspace(WorkspaceRow)
         case quit
     }
+
+    package static let accessibilityNeededTitle = "Accessibility permission needed"
+    /// The Accessibility row's second line once the permission was revoked (story 10).
+    package static let revokedDetail = "Windows stay parked until the permission is granted again."
+    package static let nativeTilingTitle = "macOS window tiling is on…"
 
     /// The longest label the menu bar shows before shortening it, so the notch
     /// never hides the icon (story 15).
@@ -36,20 +48,33 @@ package struct StatusMenuModel: Equatable, Sendable {
 
     /// The active workspace's name, shortened past `labelLimit` characters.
     package let label: String
-    /// The workspaces by number, then creation, unnumbered ones last; then Quit.
+    /// The label carries a warning glyph while koko is not trusted (story 19).
+    package let showsWarning: Bool
+    /// The Accessibility row while not trusted, the tiling row while tiling is
+    /// on; then the workspaces by number, then creation, unnumbered ones last;
+    /// then Quit.
     package let items: [Item]
 
-    package init(state: WorkspaceState) {
+    package init(state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool) {
         let name = state.activeWorkspace?.name ?? ""
         label = name.count > Self.labelLimit ? name.prefix(Self.labelLimit - 1) + "…" : name
+        showsWarning = trust != .trusted
+
+        var items: [Item] = []
+        switch trust {
+        case .untrusted: items.append(.accessibilityNeeded(detail: nil))
+        case .revoked: items.append(.accessibilityNeeded(detail: Self.revokedDetail))
+        case .trusted: break
+        }
+        if isNativeTilingOn { items.append(.nativeTilingOn) }
 
         let ordered = state.workspaces.sorted {
             ($0.number ?? Int.max, $0.id.rawValue) < ($1.number ?? Int.max, $1.id.rawValue)
         }
-        items =
-            ordered.map {
-                .workspace(
-                    WorkspaceRow(id: $0.id, title: $0.name, isChecked: $0.id == state.desk.active, number: $0.number))
-            } + [.quit]
+        items += ordered.map {
+            .workspace(
+                WorkspaceRow(id: $0.id, title: $0.name, isChecked: $0.id == state.desk.active, number: $0.number))
+        }
+        self.items = items + [.quit]
     }
 }

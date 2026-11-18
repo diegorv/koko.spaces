@@ -16,8 +16,15 @@ struct EngineTests {
         isMain: true)
     private let bootSession = BootSessionID(rawValue: 1_763_337_600_000_000)
 
+    private func makeEngine() -> Engine {
+        Engine(
+            displayProvider: FakeDisplayProvider(displays: [laptop]), bootSession: bootSession,
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD())
+    }
+
     @Test func `launching sends a first launch with the displays and the boot session`() async {
-        let engine = Engine(displayProvider: FakeDisplayProvider(displays: [laptop]), bootSession: bootSession)
+        let engine = makeEngine()
 
         engine.launch()
         engine.finish()
@@ -33,7 +40,7 @@ struct EngineTests {
     @Test func `events sent in order are handled in that order and the published state is the reducer's result`()
         async
     {
-        let engine = Engine(displayProvider: FakeDisplayProvider(displays: [laptop]), bootSession: bootSession)
+        let engine = makeEngine()
         let later = Event.launched(
             persisted: nil, observation: Observation(displays: [monitor]), bootSession: BootSessionID(rawValue: 2))
 

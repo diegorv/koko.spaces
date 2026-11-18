@@ -406,7 +406,7 @@ MVP 01 is released when the human has installed a build with the install script,
 14. Unplug the external display while windows are parked: no parked window appears. Close the lid with the external display connected, then open it: every workspace keeps its windows.
 15. Delete a non-active workspace: its windows appear and join the current one.
 16. Launch at login: tick the box, log out and in, and koko starts and resumes.
-17. Revoke the permission while running: the menu shows the warning. Grant it again: koko recovers without a restart.
+17. Revoke the permission while running: the menu shows the warning. Grant it again: koko recovers without a restart. Then, with another app in front so koko stays in the background, revoke it again: within about a second, `log stream --level info --predicate 'subsystem == "dev.diegorv.koko-spaces"'` shows the revocation and the menu shows the warning when opened.
 18. No Input Monitoring prompt appears at any point.
 19. With macOS window tiling on, the setup window and the menu say where to turn it off. With it off, a drop near a screen edge snaps only to koko's zones.
 20. The unverified platform facts that the platform check did not cover (see Further Notes) hold on this Mac; note any that do not.

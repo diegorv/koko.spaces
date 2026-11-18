@@ -5,11 +5,21 @@ import SwiftUI
 /// The menu's rows, drawn from the status menu model.
 struct StatusMenu: View {
     let engine: Engine
+    let openSetup: () -> Void
     let quit: () -> Void
 
     var body: some View {
-        ForEach(StatusMenuModel(state: engine.state).items, id: \.self) { item in
+        let model = StatusMenuModel(state: engine.state, trust: engine.trust, isNativeTilingOn: engine.isNativeTilingOn)
+        ForEach(model.items, id: \.self) { item in
             switch item {
+            case .accessibilityNeeded(let detail):
+                Button(StatusMenuModel.accessibilityNeededTitle, action: openSetup)
+                if let detail {
+                    // A disabled row: the second line of the Accessibility row.
+                    Text(detail)
+                }
+            case .nativeTilingOn:
+                Button(StatusMenuModel.nativeTilingTitle, action: openSetup)
             case .workspace(let row):
                 // Display-only: the constant binding draws the checkmark and ignores clicks.
                 let toggle = Toggle(row.title, isOn: .constant(row.isChecked))

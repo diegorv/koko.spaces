@@ -10,16 +10,28 @@ struct KokoSpacesApp: App {
     /// SW-28: one subsystem for every log, one category per area.
     private let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "app")
     private let engine: Engine
+    private let setupWindow: SetupWindowController
 
     init() {
-        engine = Engine(displayProvider: LiveDisplayProvider(), bootSession: BootSessionReader.current())
+        let scheduler = LiveScheduler()
+        engine = Engine(
+            displayProvider: LiveDisplayProvider(), bootSession: BootSessionReader.current(),
+            trustSource: LiveTrustSource(scheduler: scheduler),
+            nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),
+            // Later Issues register the observers, effect dispatch, hotkeys and the event tap here.
+            services: [], hud: LiveHUD(scheduler: scheduler))
+        setupWindow = SetupWindowController(
+            engine: engine,
+            resetter: TCCAccessibilityEntryResetter(bundleID: Bundle.main.bundleIdentifier ?? "dev.diegorv.koko-spaces")
+        )
         engine.start()
+        setupWindow.watchTrust()
         logger.info("launched")
     }
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenu(engine: engine) {
+            StatusMenu(engine: engine, openSetup: { [setupWindow] in setupWindow.show() }) {
                 logger.info("quit from the menu")
                 NSApplication.shared.terminate(nil)
             }

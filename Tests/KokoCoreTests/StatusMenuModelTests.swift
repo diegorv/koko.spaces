@@ -28,7 +28,7 @@ struct StatusMenuModelTests {
         let state = Fixtures.launchedState()
         expectInvariantsHold(state)
 
-        #expect(StatusMenuModel(state: state).label == "Workspace 1")
+        #expect(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false).label == "Workspace 1")
     }
 
     @Test func `a 30-character name shows as its first 11 characters and an ellipsis`() {
@@ -37,18 +37,18 @@ struct StatusMenuModelTests {
         #expect(state.workspaces[0].name.count == 30)
         expectInvariantsHold(state)
 
-        #expect(StatusMenuModel(state: state).label == "Thirty char…")
+        #expect(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false).label == "Thirty char…")
     }
 
     @Test func `a 12-character name shows whole`() {
         var state = Fixtures.launchedState()
         state.workspaces[0].name = "Twelve chars"
 
-        #expect(StatusMenuModel(state: state).label == "Twelve chars")
+        #expect(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false).label == "Twelve chars")
     }
 
     @Test func `the menu lists Workspace 1 checked with its shortcut, then Quit`() {
-        let model = StatusMenuModel(state: Fixtures.launchedState())
+        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
 
         #expect(model.items == [row(1, "Workspace 1", number: 1, isChecked: true), .quit])
     }
@@ -57,7 +57,7 @@ struct StatusMenuModelTests {
         let state = stateWithFiveWorkspaces
         expectInvariantsHold(state)
 
-        let model = StatusMenuModel(state: state)
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
 
         #expect(
             model.items == [
@@ -72,11 +72,59 @@ struct StatusMenuModelTests {
     }
 
     @Test func `numbered rows show the shortcut text and unnumbered rows show none`() {
-        let rows = StatusMenuModel(state: stateWithFiveWorkspaces).items.compactMap { item in
-            if case .workspace(let row) = item { row } else { nil }
-        }
+        let rows = StatusMenuModel(state: stateWithFiveWorkspaces, trust: .trusted, isNativeTilingOn: false).items
+            .compactMap { item in
+                if case .workspace(let row) = item { row } else { nil }
+            }
 
         #expect(rows.map(\.shortcut) == ["⌃⌥⌘1", "⌃⌥⌘2", "⌃⌥⌘3", nil, nil])
         #expect(rows.map(\.shortcutKey) == ["1", "2", "3", nil, nil])
+    }
+
+    @Test func `untrusted shows the warning glyph and the Accessibility row first`() {
+        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .untrusted, isNativeTilingOn: false)
+
+        #expect(model.showsWarning)
+        #expect(
+            model.items == [
+                .accessibilityNeeded(detail: nil), row(1, "Workspace 1", number: 1, isChecked: true), .quit,
+            ])
+        #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility permission needed")
+    }
+
+    @Test func `after a revocation the Accessibility row also says windows stay parked until it is granted`() {
+        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .revoked, isNativeTilingOn: false)
+
+        #expect(model.showsWarning)
+        #expect(
+            model.items.first
+                == .accessibilityNeeded(detail: "Windows stay parked until the permission is granted again."))
+    }
+
+    @Test func `trusted shows neither the warning glyph nor the Accessibility row`() {
+        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
+
+        #expect(!model.showsWarning)
+        #expect(!model.items.contains { if case .accessibilityNeeded = $0 { true } else { false } })
+    }
+
+    @Test(arguments: [AccessibilityTrust.untrusted, .revoked, .trusted])
+    func `the tiling row shows only while native tiling is on`(trust: AccessibilityTrust) {
+        let on = StatusMenuModel(state: Fixtures.launchedState(), trust: trust, isNativeTilingOn: true)
+        let off = StatusMenuModel(state: Fixtures.launchedState(), trust: trust, isNativeTilingOn: false)
+
+        #expect(on.items.filter { $0 == .nativeTilingOn }.count == 1)
+        #expect(!off.items.contains(.nativeTilingOn))
+        #expect(StatusMenuModel.nativeTilingTitle == "macOS window tiling is on…")
+    }
+
+    @Test func `untrusted with tiling on lists the Accessibility row, then the tiling row, then the workspaces`() {
+        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .untrusted, isNativeTilingOn: true)
+
+        #expect(
+            model.items == [
+                .accessibilityNeeded(detail: nil), .nativeTilingOn, row(1, "Workspace 1", number: 1, isChecked: true),
+                .quit,
+            ])
     }
 }

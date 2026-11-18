@@ -2,13 +2,15 @@ import KokoCore
 import KokoPlatform
 import SwiftUI
 
-/// The menu bar item: koko's glyph next to the active workspace's name.
+/// The menu bar item: koko's glyph, or a warning glyph while untrusted, next
+/// to the active workspace's name.
 struct StatusMenuLabel: View {
     let engine: Engine
 
     var body: some View {
+        let model = StatusMenuModel(state: engine.state, trust: engine.trust, isNativeTilingOn: engine.isNativeTilingOn)
         // SF Symbols render as template images, so the glyph follows the menu bar's appearance.
-        Image(systemName: "square.split.2x1")
-        Text(StatusMenuModel(state: engine.state).label)
+        Image(systemName: model.showsWarning ? "exclamationmark.triangle" : "square.split.2x1")
+        Text(model.label)
     }
 }

@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -33,14 +33,16 @@
 **Glossary:** setup window, trust source, service, native tiling, HUD, status menu model, Engine.
 **Rules:** SW-3, SW-9, SW-11, SW-15, SW-16, SW-17, SW-18, SW-22, SW-24, SW-28, SW-37, SW-44.
 
-- [ ] Engine tests with a fake trust source and fake services: no service starts while untrusted; services start exactly once on the grant edge; they stop on revocation and start again on a second grant.
-- [ ] Trust source tests with an injected clock: the poll runs every 1 s only while untrusted and stops once trusted; a system notification leads to exactly one re-read 250 ms later.
-- [ ] Status menu model tests: untrusted shows the warning glyph and the "Accessibility permission needed" row first; after a revocation that row also says windows stay parked until it is granted; trusted shows neither; the tiling row shows only while the fake detector reports tiling on.
-- [ ] Setup window model tests: the tiling section is present only while tiling is on, and the Accessibility section only while untrusted.
-- [ ] Native-tiling detector tests over a fake defaults reader: all three options off reads as off; any one on, or an absent key, reads as on.
-- [ ] A test with a fake resetter: the reset runs only after the confirmation is answered yes, and cancelling calls nothing. A search of the sources finds exactly one call site of the resetter, behind that confirmation.
-- [ ] An Engine test with a fake HUD shows the grant edge produces exactly one announcement with the tip's exact text.
-- [ ] The HUD copy starts with its source comment and the notices file is updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] Engine tests with a fake trust source and fake services: no service starts while untrusted; services start exactly once on the grant edge; they stop on revocation and start again on a second grant.
+- [x] Trust source tests with an injected clock: the poll runs every 1 s only while untrusted and stops once trusted; a system notification leads to exactly one re-read 250 ms later.
+- [x] Status menu model tests: untrusted shows the warning glyph and the "Accessibility permission needed" row first; after a revocation that row also says windows stay parked until it is granted; trusted shows neither; the tiling row shows only while the fake detector reports tiling on.
+- [x] Setup window model tests: the tiling section is present only while tiling is on, and the Accessibility section only while untrusted.
+- [x] Native-tiling detector tests over a fake defaults reader: all three options off reads as off; any one on, or an absent key, reads as on.
+- [x] A test with a fake resetter: the reset runs only after the confirmation is answered yes, and cancelling calls nothing. A search of the sources finds exactly one call site of the resetter, behind that confirmation.
+- [x] An Engine test with a fake HUD shows the grant edge produces exactly one announcement with the tip's exact text.
+- [x] The HUD copy starts with its source comment and the notices file is updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-17, branch `issue/03-accessibility-onboarding`: trust source (1 s poll while untrusted, 250 ms re-read on the system notification, delivered immediately), Engine starts services on the grant edge and stops them on revocation, grant tip on the HUD, status menu and setup window show the Accessibility and native-tiling states, confirmed permission reset. Fix round after review 1: notification observer uses `.deliverImmediately`, HUD assertions on revoke and re-grant, `ScheduledCall` in its own file, notices list every ported test, trust edges logged, Issue 07 tiling check. Deliver fix: release-gate step 17 uses `log stream --level info`. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; full `swift test` passed (96 tests in 19 suites, exit 0). Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED.

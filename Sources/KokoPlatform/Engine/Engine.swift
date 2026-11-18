@@ -3,6 +3,7 @@ import Observation
 // Scoped imports: a plain `import KokoCore` brings in the core's `Observation`
 // type, which shadows the Observation module that `@Observable` expands into.
 // Code that needs the core's `Observation` lives in `Engine+Launch.swift`.
+import enum KokoCore.AccessibilityTrust
 import struct KokoCore.BootSessionID
 import enum KokoCore.Event
 import struct KokoCore.WorkspaceState
@@ -15,21 +16,39 @@ import struct KokoCore.WorkspaceState
 package final class Engine {
     /// The state after the last event handled; the menu is drawn from it (SW-18).
     package private(set) var state = WorkspaceState()
+    /// The last trust reading; the menu and the setup window are drawn from it.
+    package internal(set) var trust = AccessibilityTrust.untrusted
+    package private(set) var isNativeTilingOn = false
 
     @ObservationIgnored let displayProvider: any DisplayProvider
     @ObservationIgnored let bootSession: BootSessionID
+    @ObservationIgnored let trustSource: any TrustSource
+    @ObservationIgnored let nativeTilingDetector: any NativeTilingDetector
+    /// Started on the grant and stopped on revocation; none exists before the first grant.
+    @ObservationIgnored let services: [any Service]
+    @ObservationIgnored let hud: any HUD
+    /// False until the trust source's first reading, which is not a grant even when trusted.
+    @ObservationIgnored var hasReadTrust = false
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Event>
     @ObservationIgnored private let continuation: AsyncStream<Event>.Continuation
     @ObservationIgnored private var loop: Task<Void, Never>?
 
-    package init(displayProvider: any DisplayProvider, bootSession: BootSessionID) {
+    package init(
+        displayProvider: any DisplayProvider, bootSession: BootSessionID, trustSource: any TrustSource,
+        nativeTilingDetector: any NativeTilingDetector, services: [any Service], hud: any HUD
+    ) {
         self.displayProvider = displayProvider
         self.bootSession = bootSession
+        self.trustSource = trustSource
+        self.nativeTilingDetector = nativeTilingDetector
+        self.services = services
+        self.hud = hud
         (events, continuation) = AsyncStream.makeStream(of: Event.self)
     }
 
-    /// Starts the event loop and sends the launch.
+    /// Starts the event loop, sends the launch and starts reading trust and
+    /// native tiling.
     ///
     /// The loop holds `self` strongly and is never cancelled: the Engine lives as
     /// long as the app, and `finish()` is what ends the loop, after the queued
@@ -37,6 +56,14 @@ package final class Engine {
     package func start() {
         loop = Task { await self.run() }
         launch()
+        watchTrustAndTiling()
+    }
+
+    /// Starts the trust source and the native-tiling detector; their readings
+    /// update `trust` and `isNativeTilingOn` from then on.
+    package func watchTrustAndTiling() {
+        trustSource.start { [weak self] in self?.trustRead($0) }
+        nativeTilingDetector.start { [weak self] in self?.isNativeTilingOn = $0 }
     }
 
     /// Queues an event behind every event sent before it.
