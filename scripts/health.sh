@@ -1,7 +1,8 @@
 #!/bin/sh
 # Prints the numbers that show the code base's complexity, to compare from one
 # MVP to the next: code and test size, the Engine, the reducer, the event and
-# effect enums, and the largest files. It changes nothing and fails on nothing.
+# effect enums, the largest files and the files the most commits changed. It
+# changes nothing and fails on nothing.
 #
 # Usage: scripts/health.sh
 set -eu
@@ -9,6 +10,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 long_file_limit=200
+most_changed_count=10
 
 # Prints "<files> files, <lines> lines" for the Swift files the arguments find.
 size() {
@@ -49,3 +51,14 @@ echo
 echo "Files over $long_file_limit lines:"
 long=$(find Sources -name '*.swift' -exec wc -l {} + | grep -v ' total$' | awk -v limit="$long_file_limit" '$1 > limit { printf "  %5d %s\n", $1, $2 }')
 echo "${long:-  none}"
+echo
+# Each Issue lands on main as one squash commit, so a file's commit count is
+# close to the number of Issues that changed it: a file most Issues touch
+# carries too many responsibilities.
+source_commits=$(git log --format=%h -- Sources | wc -l | tr -d ' ')
+echo "Most changed files (commits that touched each, of $source_commits that touched Sources):"
+git log --format= --name-only -- Sources | grep '\.swift$' | sort | uniq -c | sort -rn |
+    while read -r count path; do
+        # Files renamed or deleted since keep their old path in the history.
+        [ -f "$path" ] && printf "  %5d %s\n" "$count" "$path"
+    done | head -n "$most_changed_count"
