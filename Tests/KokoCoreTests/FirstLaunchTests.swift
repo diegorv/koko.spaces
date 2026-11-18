@@ -186,4 +186,35 @@ struct FirstLaunchTests {
         #expect(state.windows.isEmpty)
         #expect(state.workspaces.first?.members.isEmpty == true)
     }
+
+    // MARK: Rescue
+
+    @Test
+    func `at first launch a managed window centred on no display is centred on the main display and joins Workspace 1`()
+        throws
+    {
+        let terminal = Frame(x: 40, y: 60, width: 800, height: 500)
+        let atParkPoint = Frame(x: 1511, y: 981, width: 600, height: 400)
+        let centred = Frame(x: 456, y: 307.5, width: 600, height: 400)
+        let apps = [
+            Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: [Fixtures.window(11, terminal)]),
+            Fixtures.app(pid: 502, bundleID: "com.apple.Notes", windows: [Fixtures.window(21, atParkPoint)]),
+        ]
+
+        var state = WorkspaceState()
+        let effects = state.handle(Fixtures.firstLaunch(apps: apps))
+
+        expectInvariantsHold(state)
+        let rescued = WindowKey(rawValue: 2)
+        #expect(
+            effects == [
+                .restore(
+                    window: rescued, binding: LiveBinding(pid: 502, processStart: 5_020, windowID: 21), frame: centred)
+            ])
+        #expect(state.windows[rescued]?.visibility == .shown(frame: centred))
+        let workspace = try #require(state.workspaces.first)
+        #expect(
+            workspace.arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: 2)]
+                == .free(frame: centred, display: Fixtures.mainDisplay.id))
+    }
 }

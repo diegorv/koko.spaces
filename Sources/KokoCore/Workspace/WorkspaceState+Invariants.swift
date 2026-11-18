@@ -44,13 +44,14 @@ extension WorkspaceState {
             }
         }
 
-        // 4 and 5
+        // 4 and 5. Invariant 4 holds while koko runs: after `quit` every
+        // window is shown on purpose.
         let activeMembers = Set(activeWorkspace?.members.values.compactMap(\.window) ?? [])
         for window in windows.values {
             let isParked = if case .parked = window.visibility { true } else { false }
             switch desk.view {
             case .normal, .building:
-                guard !window.isLeftAlone else { continue }
+                guard !window.isLeftAlone, !cleanShutdown else { continue }
                 if activeMembers.contains(window.key) == isParked {
                     report(.deskShowsTheActiveWorkspace, "\(window.key) is \(isParked ? "parked" : "shown")")
                 }

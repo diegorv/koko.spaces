@@ -5,8 +5,9 @@ import KokoPlatform
 /// An in-memory window table (SW-22): each app with the Accessibility answer it
 /// gives when it answers. It records the observation time of each observation it
 /// is asked for, the last observation it returned, every window-id read, every
-/// position write and every restore, park and focus in order, and can hold
-/// observations until a test releases them.
+/// position write and every restore, park and focus in order, moves its windows
+/// on restores and parks, and can hold observations and calls until a test
+/// releases them.
 @MainActor
 final class FakeWindowSystem: WindowSystem {
     var apps: [ObservedApp]
@@ -15,8 +16,8 @@ final class FakeWindowSystem: WindowSystem {
     /// the test instead of stalling the suite.
     static let hangTime = Duration.seconds(10)
 
-    /// Apps whose read, like an app stuck in a hung Accessibility call, ends
-    /// only after `hangTime` or when it is cancelled.
+    /// Apps whose reads and calls, like an app stuck in a hung Accessibility
+    /// call, end only after `hangTime` or when they are cancelled.
     var hungPIDs: Set<Int32> = []
     private(set) var observationTimes: [Duration] = []
     private(set) var lastObservation: Observation?
@@ -100,21 +101,62 @@ final class FakeWindowSystem: WindowSystem {
     }
 
     func restore(_ window: LiveBinding, to frame: Frame) async throws {
-        try record(.restore(window, frame))
+        try await carryOut(.restore(window, frame), on: window) { $0 = frame }
     }
 
     func park(_ window: LiveBinding, at position: CGPoint) async throws {
-        try record(.park(window, position))
+        try await carryOut(.park(window, position), on: window) {
+            $0.x = position.x
+            $0.y = position.y
+        }
     }
 
     func focus(_ window: LiveBinding) async throws {
-        try record(.focus(window))
+        try await carryOut(.focus(window), on: window) { _ in }
     }
 
-    private func record(_ call: Call) throws {
+    /// While true, each restore, park or focus is recorded, then waits until
+    /// `releaseCalls()`.
+    var holdsCalls = false
+    private var heldCalls: [CheckedContinuation<Void, Never>] = []
+    /// How many calls are waiting to be released right now.
+    var heldCallCount: Int { heldCalls.count }
+
+    /// Lets every held call finish, and stops holding new ones.
+    func releaseCalls() {
+        holdsCalls = false
+        for call in heldCalls { call.resume() }
+        heldCalls = []
+    }
+
+    /// The frame the table holds for a window, nil when there is no such window.
+    func frame(of windowID: UInt32) -> Frame? {
+        for app in apps {
+            guard case .answered(let windows) = app.answer else { continue }
+            if let window = windows.first(where: { $0.windowID == windowID }) { return window.frame }
+        }
+        return nil
+    }
+
+    /// Moves a window of the table, as the user or the app would.
+    func move(_ window: LiveBinding, _ change: (inout Frame) -> Void) {
+        guard let app = apps.firstIndex(where: { $0.pid == window.pid }),
+            case .answered(var windows) = apps[app].answer,
+            let index = windows.firstIndex(where: { $0.windowID == window.windowID })
+        else { return }
+        change(&windows[index].frame)
+        apps[app].answer = .answered(windows)
+    }
+
+    /// Records the call, waits while calls are held or the app hangs, then
+    /// fails it or moves the window.
+    private func carryOut(_ call: Call, on window: LiveBinding, _ change: (inout Frame) -> Void) async throws {
         willCall?(call)
         calls.append(call)
+        if holdsCalls { await withCheckedContinuation { heldCalls.append($0) } }
+        if hungPIDs.contains(window.pid) { try await Task.sleep(for: Self.hangTime) }
         if failingCalls.contains(call) { throw AccessibilityError.cannotComplete }
+        move(window, change)
     }
 
     /// The table's windows as CoreGraphics lists them; a not-answering app

@@ -84,7 +84,7 @@ struct EngineMenuTests {
 
     @Test(.timeLimit(.minutes(1)))
     func
-        `choosing a workspace row sends its switch, and the effects reach the window system as restores, parks, focus`()
+        `choosing a workspace row sends its switch, and each app's effects reach the window system as restores, parks, focus`()
         async throws
     {
         let engine = await launchedEngine()
@@ -108,8 +108,9 @@ struct EngineMenuTests {
                 .park(terminal12, parkPoint),
                 .restore(terminal11, terminalFrame),
                 .restore(terminal12, vimFrame),
-                .park(notes21, parkPoint),
+                // Each app has its own lane: Notes' park is not held behind Terminal's focus.
                 .focus(terminal11),
+                .park(notes21, parkPoint),
             ])
         #expect(engine.state.desk.active == WorkspaceID(rawValue: 1))
     }

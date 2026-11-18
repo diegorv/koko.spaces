@@ -2,52 +2,195 @@ import Foundation
 import KokoCore
 import os
 
-/// Carries out the core's effects through the window system, one after
-/// another in the order the core returned them (restores, parks, focus). A
-/// service: it runs only while koko is trusted, so after a revocation no
-/// window is touched, even in the middle of a batch.
+/// Carries out the core's effects through the window system. A service: it
+/// runs only while koko is trusted, so after a revocation no window is
+/// touched, even in the middle of a batch.
+///
+/// Each app has its own lane (SW-4, SW-6): its effects run one after another
+/// in the order the core returned them (restores, parks, focus), while other
+/// apps' lanes run on, so a hung app delays only itself. A lane keeps at most
+/// one pending move per window key (SW-12): a newer restore or park replaces
+/// the pending older effects of that window, its focus included, and runs in
+/// their place, so rapid switches end on the latest desk without replaying
+/// every step. Across all lanes at most one focus is pending: the latest.
 @MainActor
 final class EffectDispatcher: Service {
+    /// How many re-parks of one window may be dispatched within `reparkPeriod`.
+    /// Starting values to tune (the spec asks for about 3 per minute).
+    static let reparkLimit = 3
+    static let reparkPeriod = Duration.seconds(60)
+
     private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "effects")
 
-    private let windowSystem: any WindowSystem
-    private var isRunning = false
+    /// One app's effects: the one being carried out, and the ones waiting.
+    private final class Lane {
+        var current: Effect?
+        var pending: [Effect] = []
+        /// Carries out the pending effects until none is left; nil while idle.
+        var draining: Task<Void, Never>?
 
-    init(windowSystem: any WindowSystem) {
+        func hasMove(of window: WindowKey) -> Bool {
+            current?.movedWindow == window || pending.contains { $0.movedWindow == window }
+        }
+    }
+
+    private let windowSystem: any WindowSystem
+    /// The clock move landings are timed with, the one observations are timed with.
+    private let scheduler: any Scheduler
+    private var isRunning = false
+    /// By pid; a lane is dropped once it is idle.
+    private var lanes: [Int32: Lane] = [:]
+    /// When each window's recent re-parks were dispatched.
+    private var reparkTimes: [WindowKey: [Duration]] = [:]
+    /// When each window's last restore or park was carried out.
+    private var landings: [WindowKey: Duration] = [:]
+    /// Told of each window that escaped past the re-park cap.
+    private let reparkCapped: @MainActor (WindowKey) -> Void
+
+    /// `reparkCapped` defaults to a log line.
+    init(
+        windowSystem: any WindowSystem, scheduler: any Scheduler,
+        reparkCapped: (@MainActor (WindowKey) -> Void)? = nil
+    ) {
         self.windowSystem = windowSystem
+        self.scheduler = scheduler
+        self.reparkCapped =
+            reparkCapped ?? { window in
+                Self.logger.notice(
+                    "window \(window.rawValue, privacy: .public) escaped again past the re-park cap; left alone")
+            }
     }
 
     func start() {
         isRunning = true
     }
 
+    /// Drops every pending effect and cancels the calls under way.
     func stop() {
         isRunning = false
+        for lane in lanes.values {
+            lane.pending = []
+            lane.draining?.cancel()
+        }
     }
 
-    /// Carries out `effects` while the service runs. A failed effect is
-    /// logged and the next one still runs.
-    func dispatch(_ effects: [Effect]) async {
+    /// Queues `effects` on their apps' lanes while the service runs, and
+    /// returns without waiting for them.
+    func dispatch(_ effects: [Effect]) {
+        guard isRunning else { return }
+        for effect in effects { enqueue(effect) }
+    }
+
+    /// Queues the re-parks of escaped windows seen by an observation taken
+    /// at `observed`, at most `reparkLimit` per window within `reparkPeriod`;
+    /// past that the window is reported and left alone.
+    ///
+    /// A re-park of a window whose move is pending or under way, or landed
+    /// after the observation was taken, adds nothing and is not counted: the
+    /// observation saw the window before that move put it where the state says.
+    func dispatchReparks(_ effects: [Effect], observedAt observed: Duration) {
+        guard isRunning else { return }
+        let now = scheduler.now
+        reparkTimes = reparkTimes.compactMapValues { times in
+            let recent = times.filter { now - $0 < Self.reparkPeriod }
+            return recent.isEmpty ? nil : recent
+        }
+        // An observation is never that old, so older landings tell nothing.
+        landings = landings.filter { now - $0.value < Self.reparkPeriod }
         for effect in effects {
-            guard isRunning else { return }
-            do {
-                // SW-40: every effect case is carried out here.
-                switch effect {
-                case .restore(_, let binding, let frame):
-                    try await windowSystem.restore(binding, to: frame)
-                case .park(_, let binding, let position):
-                    try await windowSystem.park(binding, at: position)
-                case .focus(_, let binding):
-                    try await windowSystem.focus(binding)
-                }
-            } catch {
-                // SW-28: only the error's type and code are public.
-                let type = String(describing: Swift.type(of: error))
-                let code = (error as NSError).code
-                Self.logger.error(
-                    "effect not carried out: \(type, privacy: .public) \(code, privacy: .public) \(error, privacy: .private)"
-                )
+            guard let window = effect.movedWindow else {
+                enqueue(effect)
+                continue
             }
+            if lanes[effect.binding.pid]?.hasMove(of: window) == true { continue }
+            if let landing = landings[window], landing >= observed { continue }
+            let times = reparkTimes[window, default: []]
+            guard times.count < Self.reparkLimit else {
+                reparkCapped(window)
+                continue
+            }
+            reparkTimes[window] = times + [now]
+            enqueue(effect)
+        }
+    }
+
+    /// Returns once every lane is idle.
+    func finished() async {
+        while let draining = lanes.values.lazy.compactMap(\.draining).first {
+            await draining.value
+        }
+    }
+
+    private func enqueue(_ effect: Effect) {
+        let pid = effect.binding.pid
+        let lane = lanes[pid] ?? Lane()
+        lanes[pid] = lane
+        if let window = effect.movedWindow {
+            lane.pending.removeAll { $0.window == window }
+        } else {
+            for lane in lanes.values { lane.pending.removeAll { $0.movedWindow == nil } }
+        }
+        lane.pending.append(effect)
+        if lane.draining == nil {
+            lane.draining = Task { await self.drain(lane, of: pid) }
+        }
+    }
+
+    private func drain(_ lane: Lane, of pid: Int32) async {
+        while isRunning, !lane.pending.isEmpty {
+            let effect = lane.pending.removeFirst()
+            lane.current = effect
+            await carryOut(effect)
+            lane.current = nil
+            if let window = effect.movedWindow { landings[window] = scheduler.now }
+        }
+        lane.draining = nil
+        if lanes[pid] === lane, lane.pending.isEmpty { lanes[pid] = nil }
+    }
+
+    /// Carries out one effect; a failed one is logged.
+    private func carryOut(_ effect: Effect) async {
+        do {
+            // SW-40: every effect case is carried out here.
+            switch effect {
+            case .restore(_, let binding, let frame):
+                try await windowSystem.restore(binding, to: frame)
+            case .park(_, let binding, let position):
+                try await windowSystem.park(binding, at: position)
+            case .focus(_, let binding):
+                try await windowSystem.focus(binding)
+            }
+        } catch {
+            // SW-28: only the error's type and code are public.
+            let type = String(describing: Swift.type(of: error))
+            let code = (error as NSError).code
+            Self.logger.error(
+                "effect not carried out: \(type, privacy: .public) \(code, privacy: .public) \(error, privacy: .private)"
+            )
+        }
+    }
+}
+
+extension Effect {
+    /// The live binding the effect acts on.
+    fileprivate var binding: LiveBinding {
+        switch self {
+        case .restore(_, let binding, _), .park(_, let binding, _), .focus(_, let binding): binding
+        }
+    }
+
+    /// The window the effect acts on.
+    fileprivate var window: WindowKey {
+        switch self {
+        case .restore(let window, _, _), .park(let window, _, _), .focus(let window, _): window
+        }
+    }
+
+    /// The window a restore or park moves; nil for a focus.
+    fileprivate var movedWindow: WindowKey? {
+        switch self {
+        case .restore(let window, _, _), .park(let window, _, _): window
+        case .focus: nil
         }
     }
 }

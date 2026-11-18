@@ -8,8 +8,10 @@ import KokoCore
 /// main; the session locks; koko quits, and relaunches from its runtime state
 /// in the same boot session or after a reboot; the user switches workspaces,
 /// creates new ones, and drags windows (moving, resizing, toggling ⇧ and
-/// dropping, other events arriving mid-drag). A new event case gets a branch
-/// here, so the random sequence covers it.
+/// dropping, other events arriving mid-drag). The desk carries out the
+/// effects it is handed, so parked windows sit at the park point until one
+/// escapes back onto the main display. A new event case gets a branch here,
+/// so the random sequence covers it.
 struct RandomEvents {
     /// One running app of the simulated desk with every window it has.
     private struct App {
@@ -49,6 +51,8 @@ struct RandomEvents {
     /// The left button is down from a mouse-down until its mouse-up.
     private var isButtonDown = false
     private var bootSession: BootSessionID
+    /// The CoreGraphics ids of the windows the last park moved and no restore has moved since.
+    private var parked: Set<UInt32> = []
 
     private let subroles: [String?] = [
         "AXStandardWindow", "AXStandardWindow", "AXStandardWindow", "AXDialog", "AXFloatingWindow", "AXUnknown", nil,
@@ -112,6 +116,7 @@ struct RandomEvents {
         }
         if roll < 0.335, keepsLeftAloneWindowsInPlace(state, showing: nil) { return .newWorkspace }
         if roll < 0.45, !isButtonDown { return mouseDown(state) }
+        if roll < 0.6 { escape(seenBy: state) }
         return .observed(observation())
     }
 
@@ -129,6 +134,33 @@ struct RandomEvents {
             let isParked = if case .parked = window.visibility { true } else { false }
             return members.contains(window.key) != isParked
         }
+    }
+
+    /// Carries out the core's effects on the desk, as the Engine would:
+    /// a restore moves a window to its frame, a park moves its top-left corner.
+    mutating func apply(_ effects: [Effect]) {
+        for effect in effects {
+            switch effect {
+            case .restore(_, let binding, let frame):
+                parked.remove(binding.windowID)
+                moveWindow(binding) { $0 = frame }
+            case .park(_, let binding, let position):
+                parked.insert(binding.windowID)
+                moveWindow(binding) {
+                    $0.x = position.x
+                    $0.y = position.y
+                }
+            case .focus:
+                break
+            }
+        }
+    }
+
+    private mutating func moveWindow(_ binding: LiveBinding, _ move: (inout Frame) -> Void) {
+        guard let app = apps.firstIndex(where: { $0.pid == binding.pid }),
+            let window = apps[app].windows.firstIndex(where: { $0.windowID == binding.windowID })
+        else { return }
+        move(&apps[app].windows[window].frame)
     }
 
     /// A launch, after a few random changes to the desk.
@@ -179,9 +211,9 @@ struct RandomEvents {
 
     /// A mouse-down, mostly on the title bar of a window the core shows, else
     /// on any window or anywhere around the displays; the core is told the
-    /// window under the cursor, as the Engine would. The simulated desk
-    /// never moves a window koko parks, so the windows the core shows are
-    /// listed in front, as they would be once the others are out of the way.
+    /// window under the cursor, as the Engine would. The windows the core
+    /// shows are listed in front, as they would be once the others are out
+    /// of the way.
     private mutating func mouseDown(_ state: WorkspaceState) -> Event {
         let shown = Set(
             state.windows.values.filter { if case .shown = $0.visibility { true } else { false } }.map(
@@ -332,6 +364,25 @@ struct RandomEvents {
     private mutating func closeWindow() {
         guard let (app, window) = randomWindow() else { return }
         apps[app].windows.remove(at: window)
+    }
+
+    /// A parked window that moves back onto the main display by itself. Only
+    /// while the displays are the ones `state` knows: after a configuration
+    /// change the core leaves parked windows to the desk re-assert.
+    private mutating func escape(seenBy state: WorkspaceState) {
+        guard state.displays.allSatisfy(displays.contains), displays.allSatisfy(state.displays.contains) else { return }
+        let escapable = apps.indices.flatMap { app in
+            apps[app].windows.indices.filter { parked.contains(apps[app].windows[$0].windowID) }.map { (app, $0) }
+        }
+        guard let (app, window) = escapable.randomElement(using: &generator),
+            let main = displays.first(where: \.isMain)?.frame.rect
+        else { return }
+        let centre = CGPoint(
+            x: Double.random(in: main.minX..<main.maxX, using: &generator),
+            y: Double.random(in: main.minY..<main.maxY, using: &generator))
+        apps[app].windows[window].frame.x = centre.x - apps[app].windows[window].frame.width / 2
+        apps[app].windows[window].frame.y = centre.y - apps[app].windows[window].frame.height / 2
+        parked.remove(apps[app].windows[window].windowID)
     }
 
     /// A native-tab switch: one window keeps everything but its CoreGraphics id.

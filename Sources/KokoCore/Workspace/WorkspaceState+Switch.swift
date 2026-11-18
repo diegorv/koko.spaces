@@ -1,3 +1,5 @@
+import CoreGraphics
+
 extension WorkspaceState {
     /// The `switchTo` rule (the spec's "Core rules"): `target` becomes the
     /// active workspace and the previous one `previous`, in the normal view.
@@ -64,13 +66,12 @@ extension WorkspaceState {
     /// A shown member stays where it is, wherever the user moved it, and
     /// windows left alone are neither parked nor restored. Returns every
     /// restore, then every park, each in window-key order.
-    private mutating func assertDesk() -> [Effect] {
+    mutating func assertDesk() -> [Effect] {
         guard let main = mainDisplay, let workspace = activeWorkspace else { return [] }
         let arrangement = workspace.arrangements[currentConfiguration]
         let members = Dictionary(
             workspace.members.values.compactMap { member in member.window.map { ($0, member.id) } },
             uniquingKeysWith: { first, _ in first })
-        let corner = ParkingGeometry.corner(for: main.frame, among: displays.map(\.frame))
 
         var restores: [Effect] = []
         var parks: [Effect] = []
@@ -84,14 +85,18 @@ extension WorkspaceState {
                 restores.append(.restore(window: key, binding: window.binding, frame: frame))
             case (nil, .shown(let frame)):
                 windows[key]?.visibility = .parked(lastShown: frame)
-                let position = ParkingGeometry.parkPoint(
-                    in: main.visibleFrame, corner: corner, app: window.fingerprint.app)
-                parks.append(.park(window: key, binding: window.binding, position: position))
+                parks.append(.park(window: key, binding: window.binding, position: parkPosition(of: window, on: main)))
             case (.some, .shown), (nil, .parked):
                 break
             }
         }
         return restores + parks
+    }
+
+    /// Where `window` is parked on `main` (ADR-0003).
+    func parkPosition(of window: TrackedWindow, on main: Display) -> CGPoint {
+        let corner = ParkingGeometry.corner(for: main.frame, among: displays.map(\.frame))
+        return ParkingGeometry.parkPoint(in: main.visibleFrame, corner: corner, app: window.fingerprint.app)
     }
 
     /// Where a placement puts a window in MVP 01: a zone becomes the zone's

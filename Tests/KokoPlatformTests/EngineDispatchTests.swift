@@ -1,0 +1,287 @@
+import CoreGraphics
+import KokoCore
+import KokoPlatform
+import Testing
+
+/// How the Engine carries out effects when apps are slow, windows escape, and
+/// koko quits or the user logs out.
+@MainActor
+struct EngineDispatchTests {
+    private let laptop = Display(
+        id: DisplayID(uuid: "37D8832A-2D66-02CA-B9F7-8F30A301B230", index: 0),
+        frame: Frame(x: 0, y: 0, width: 1512, height: 982),
+        visibleFrame: Frame(x: 0, y: 33, width: 1512, height: 949),
+        isMain: true)
+    private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+    private let vimFrame = Frame(x: 600, y: 200, width: 800, height: 500)
+    private let notesFrame = Frame(x: 100, y: 100, width: 600, height: 400)
+    private let parkPoint = CGPoint(x: 1511, y: 981)
+    private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
+    private let notes21 = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+    private let scheduler = FakeScheduler()
+    private let file = FakeRuntimeStateFile()
+    private let windowSystem: FakeWindowSystem
+    private let cappedReparks = CappedReparks()
+
+    /// The windows the dispatcher reported as escaped past the re-park cap, in order.
+    @MainActor private final class CappedReparks {
+        var windows: [WindowKey] = []
+    }
+
+    init() {
+        windowSystem = FakeWindowSystem(apps: [
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 11, frame: terminalFrame),
+                    WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 12, frame: vimFrame),
+                ]))
+        ])
+    }
+
+    private func notes() -> ObservedApp {
+        ObservedApp(
+            bundleID: BundleID(rawValue: "com.apple.Notes"), pid: 502, processStart: 5_020,
+            activationPolicy: .regular, isKoko: false,
+            answer: .answered([
+                WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 21, frame: notesFrame)
+            ]))
+    }
+
+    /// A trusted Engine whose launch has been sent but not handled.
+    private func trustedEngine() async -> Engine {
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: scheduler,
+            reparkCapped: { [cappedReparks] in cappedReparks.windows.append($0) })
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        return engine
+    }
+
+    /// A trusted Engine that has handled its launch: Terminal's windows 11
+    /// and 12 are workspace 1.
+    private func launchedEngine() async -> Engine {
+        let engine = await trustedEngine()
+        await engine.process(
+            .launched(persisted: nil, observation: await observation(), bootSession: BootSessionID(rawValue: 1)))
+        return engine
+    }
+
+    private func observation() async -> Observation {
+        await windowSystem.observe(displays: [laptop], time: scheduler.now)
+    }
+
+    /// The calls made for one app, in order.
+    private func calls(of pid: Int32) -> [FakeWindowSystem.Call] {
+        windowSystem.calls.filter {
+            switch $0 {
+            case .restore(let binding, _), .park(let binding, _), .focus(let binding): binding.pid == pid
+            }
+        }
+    }
+
+    /// Yields until `condition` holds, a bounded number of times.
+    private func yield(until condition: () -> Bool) async {
+        for _ in 0..<10_000 where !condition() {
+            await Task.yield()
+        }
+    }
+
+    // MARK: Rapid switches
+
+    @Test(.timeLimit(.minutes(1)))
+    func
+        `switches 1, 2, 1, 2 back to back end on workspace 2's desk, only each window's latest pending move runs, and the last focus is workspace 2's`()
+        async
+    {
+        let engine = await launchedEngine()
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        windowSystem.apps.append(notes())
+        windowSystem.holdsCalls = true
+        await engine.process(.newWorkspace)
+        await engine.process(.observed(await observation()))
+        await engine.process(.activated(pid: 502, focusedWindow: 21))
+        for workspace in [1, 2, 1, 2] {
+            await engine.process(.switchTo(WorkspaceID(rawValue: workspace)))
+        }
+
+        await yield { windowSystem.heldCallCount == 2 }
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+
+        #expect(engine.state.desk.active == WorkspaceID(rawValue: 2))
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 981, width: 800, height: 500))
+        #expect(windowSystem.frame(of: 12) == Frame(x: 1511, y: 981, width: 800, height: 500))
+        #expect(windowSystem.frame(of: 21) == notesFrame)
+        // The first move of each app was under way; every later one replaced the
+        // pending one, and Terminal 11's stale focus went with its newer park.
+        #expect(
+            calls(of: 501) == [
+                .park(terminal11, parkPoint), .park(terminal11, parkPoint), .park(terminal12, parkPoint),
+            ])
+        #expect(calls(of: 502) == [.park(notes21, parkPoint), .restore(notes21, notesFrame), .focus(notes21)])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a newer focus in one app drops the pending focus of another app`() async {
+        let engine = await launchedEngine()
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        windowSystem.apps.append(notes())
+        await engine.process(.newWorkspace)
+        await engine.process(.observed(await observation()))
+        await engine.process(.activated(pid: 502, focusedWindow: 21))
+        await engine.waitForEffects()
+        windowSystem.holdsCalls = true
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await yield { windowSystem.heldCallCount == 2 }
+        // Minimised, Terminal 11 is left alone, so the next switch does not park it.
+        guard case .answered(var windows) = windowSystem.apps[0].answer else {
+            Issue.record("Terminal's fixture answer is not .answered")
+            return
+        }
+        windows[0].isMinimized = true
+        windowSystem.apps[0].answer = .answered(windows)
+        await engine.process(.observed(await observation()))
+
+        await engine.process(.switchTo(WorkspaceID(rawValue: 2)))
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+
+        #expect(!calls(of: 501).contains(.focus(terminal11)))
+        #expect(calls(of: 502).last == .focus(notes21))
+    }
+
+    // MARK: Hung apps
+
+    @Test(.timeLimit(.minutes(1)))
+    func `with one app hung, the effects for the other apps complete without waiting for it`() async {
+        windowSystem.apps.append(notes())
+        let engine = await trustedEngine()
+        windowSystem.hungPIDs = [501]
+        engine.send(.newWorkspace)
+        engine.start()
+
+        await yield { windowSystem.frame(of: 21) != notesFrame }
+
+        #expect(windowSystem.frame(of: 21) == Frame(x: 1511, y: 981, width: 600, height: 400))
+        #expect(windowSystem.frame(of: 11) == terminalFrame)
+        #expect(calls(of: 501) == [.park(terminal11, parkPoint)])
+    }
+
+    // MARK: Escaped windows
+
+    @Test
+    func
+        `after 3 re-parks of one window within a minute the next one is not dispatched but reported, until the minute has passed`()
+        async
+    {
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        func escape() async {
+            windowSystem.move(terminal11) { $0 = terminalFrame }
+            await engine.process(.observed(await observation()))
+            await engine.waitForEffects()
+        }
+        func parks() -> Int {
+            windowSystem.calls.count { $0 == .park(terminal11, parkPoint) }
+        }
+
+        for second in 1...3 {
+            scheduler.advance(by: .seconds(second))
+            await escape()
+        }
+        #expect(parks() == 4)
+
+        #expect(cappedReparks.windows.isEmpty)
+
+        scheduler.advance(by: .seconds(1))
+        await escape()
+        #expect(parks() == 4)
+        #expect(windowSystem.frame(of: 11) == terminalFrame)
+        let terminal11Key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
+        #expect(cappedReparks.windows == [terminal11Key])
+
+        scheduler.advance(by: .seconds(55))
+        await escape()
+        #expect(parks() == 5)
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 981, width: 800, height: 500))
+        #expect(cappedReparks.windows.count == 1)
+    }
+
+    @Test func `a re-park seen by an observation taken before the window's park landed is not dispatched`() async {
+        let engine = await launchedEngine()
+        let beforeTheParks = await observation()
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+
+        await engine.process(.observed(beforeTheParks))
+        await engine.waitForEffects()
+
+        #expect(windowSystem.calls == [.park(terminal11, parkPoint), .park(terminal12, parkPoint)])
+    }
+
+    // MARK: Quit and logout
+
+    @Test func `on quit every restore reaches the window system before the clean-shutdown write`() async throws {
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        var flagsAtRestore: [Bool?] = []
+        windowSystem.willCall = { [file] _ in flagsAtRestore.append(try? file.writtenState()?.cleanShutdown) }
+
+        await engine.process(.quit)
+
+        #expect(windowSystem.calls.suffix(2) == [.restore(terminal11, terminalFrame), .restore(terminal12, vimFrame)])
+        #expect(flagsAtRestore == [false, false])
+        #expect(try file.writtenState()?.cleanShutdown == true)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `at logout termination is answered only once the quit restores have completed`() async throws {
+        let engine = await trustedEngine()
+        engine.start()
+        engine.send(.newWorkspace)
+        windowSystem.holdsCalls = true
+        var replies = 0
+
+        engine.terminate { replies += 1 }
+        await yield { windowSystem.heldCallCount > 0 }
+        scheduler.advance(by: .seconds(1))
+        #expect(replies == 0)
+
+        windowSystem.releaseCalls()
+        await engine.terminating?.value
+
+        #expect(replies == 1)
+        #expect(windowSystem.frame(of: 11) == terminalFrame)
+        #expect(windowSystem.frame(of: 12) == vimFrame)
+        #expect(try file.writtenState()?.cleanShutdown == true)
+        scheduler.advance(by: Engine.terminationTimeout)
+        #expect(replies == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `at logout with one app hung, termination is answered at the timeout`() async throws {
+        let engine = await trustedEngine()
+        engine.start()
+        windowSystem.hungPIDs = [501]
+        engine.send(.newWorkspace)
+        var replies = 0
+
+        engine.terminate { replies += 1 }
+        await yield { !windowSystem.calls.isEmpty }
+        scheduler.advance(by: Engine.terminationTimeout - .milliseconds(1))
+        #expect(replies == 0)
+
+        scheduler.advance(by: .milliseconds(1))
+        #expect(replies == 1)
+        #expect(try file.writtenState()?.cleanShutdown == false)
+    }
+}

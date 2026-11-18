@@ -1,8 +1,12 @@
 extension WorkspaceState {
     /// Tracks `candidate` as a shown window on `main` and makes it a member of
-    /// the active workspace with a free placement where it is now; nothing moves.
-    mutating func joinActiveWorkspace(_ candidate: WindowCandidate, of app: ObservedApp, on main: Display) {
-        guard let index = workspaces.firstIndex(where: { $0.id == desk.active }) else { return }
+    /// the active workspace with a free placement where it is now; nothing
+    /// moves. Returns its new window key, nil without an active workspace.
+    @discardableResult
+    mutating func joinActiveWorkspace(_ candidate: WindowCandidate, of app: ObservedApp, on main: Display)
+        -> WindowKey?
+    {
+        guard let index = workspaces.firstIndex(where: { $0.id == desk.active }) else { return nil }
         let key = nextIDs.mintWindowKey()
         windows[key] = TrackedWindow(
             key: key,
@@ -13,6 +17,7 @@ extension WorkspaceState {
         workspaces[index].members[member.id] = member
         workspaces[index].arrangements[currentConfiguration, default: Arrangement(zoneLayouts: [:], placements: [:])]
             .placements[member.id] = .free(frame: candidate.frame, display: main.id)
+        return key
     }
 
     /// Stops tracking the window: it leaves every workspace, with its

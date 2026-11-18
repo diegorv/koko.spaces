@@ -6,6 +6,7 @@ import Observation
 import enum KokoCore.AccessibilityTrust
 import struct KokoCore.BootSessionID
 import enum KokoCore.Event
+import struct KokoCore.WindowKey
 import struct KokoCore.WorkspaceState
 
 /// The imperative shell around the core (SW-13): it owns the workspace state,
@@ -58,6 +59,12 @@ package final class Engine {
     @ObservationIgnored package internal(set) var writing: Task<Void, Never>?
     /// The pending write of a title-only change; nil when none is pending.
     @ObservationIgnored var titleWrite: (any ScheduledCall)?
+    /// The quit `terminate(reply:)` started; nil before it is called.
+    @ObservationIgnored package internal(set) var terminating: Task<Void, Never>?
+    /// The termination reply not yet given; nil once it has been.
+    @ObservationIgnored var terminationReply: (@MainActor () -> Void)?
+    /// The termination timeout; nil once it fired or was cancelled.
+    @ObservationIgnored var terminationTimeout: (any ScheduledCall)?
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Event>
     @ObservationIgnored private let continuation: AsyncStream<Event>.Continuation
@@ -66,7 +73,8 @@ package final class Engine {
     package init(
         displayProvider: any DisplayProvider, windowSystem: any WindowSystem, runtimeStateFile: any RuntimeStateFile,
         bootSession: BootSessionID, trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector,
-        services: [any Service], hud: any HUD, scheduler: any Scheduler
+        services: [any Service], hud: any HUD, scheduler: any Scheduler,
+        reparkCapped: (@MainActor (WindowKey) -> Void)? = nil
     ) {
         self.displayProvider = displayProvider
         self.windowSystem = windowSystem
@@ -74,7 +82,8 @@ package final class Engine {
         self.bootSession = bootSession
         self.trustSource = trustSource
         self.nativeTilingDetector = nativeTilingDetector
-        effectDispatcher = EffectDispatcher(windowSystem: windowSystem)
+        effectDispatcher = EffectDispatcher(
+            windowSystem: windowSystem, scheduler: scheduler, reparkCapped: reparkCapped)
         self.services = services + [effectDispatcher]
         self.hud = hud
         self.scheduler = scheduler
@@ -110,8 +119,8 @@ package final class Engine {
     }
 
     /// Sends `quit` and ends the stream, then returns once every queued
-    /// event, `quit` last, is handled and the runtime state is written with
-    /// the clean-shutdown flag set. The app terminates after it.
+    /// event, `quit` last, is handled, its restores are carried out, and the
+    /// runtime state is written with the clean-shutdown flag set.
     package func quit() async {
         send(.quit)
         finish()
@@ -119,15 +128,44 @@ package final class Engine {
         await writing?.value
     }
 
-    /// The serial event loop. It runs until `finish()`. After each event the
-    /// runtime state is written, and only once the write has finished are the
-    /// effects carried out (ADR-0005, SW-34).
+    /// The serial event loop. It runs until `finish()`, then returns once
+    /// every effect is carried out.
     package func run() async {
         for await event in events {
-            let before = state
-            let effects = state.handle(event)
-            await persist(after: event, from: before)
-            await effectDispatcher.dispatch(effects)
+            await process(event)
         }
+        await waitForEffects()
+    }
+
+    /// One step of the loop. After the event the runtime state is written,
+    /// and only once the write has finished are the effects dispatched
+    /// (ADR-0005, SW-34); the loop does not wait for them, so a newer effect
+    /// can replace a pending one and a hung app holds up no event.
+    ///
+    /// `quit` goes the other way round: its restores are carried out first
+    /// and the clean-shutdown flag is written after them, so a quit cut short
+    /// leaves a state that still records every parked window. The parks of
+    /// an `observed` event are re-parks of escaped windows, which the
+    /// dispatcher caps.
+    package func process(_ event: Event) async {
+        let before = state
+        let effects = state.handle(event)
+        if case .quit = event {
+            effectDispatcher.dispatch(effects)
+            await waitForEffects()
+            await persist(after: event, from: before)
+            return
+        }
+        await persist(after: event, from: before)
+        if case .observed(let observation) = event {
+            effectDispatcher.dispatchReparks(effects, observedAt: observation.time)
+        } else {
+            effectDispatcher.dispatch(effects)
+        }
+    }
+
+    /// Returns once every effect dispatched so far has been carried out.
+    package func waitForEffects() async {
+        await effectDispatcher.finished()
     }
 }

@@ -8,7 +8,8 @@ package enum Invariant: Equatable, Sendable, CaseIterable {
     /// 3. Every member has a placement in its workspace's arrangement for the current display configuration.
     case everyMemberPlaced
     /// 4. In the normal and building views, the active workspace's members are shown and every other
-    ///    tracked window is parked; windows left alone are exempt.
+    ///    tracked window is parked; windows left alone are exempt. It holds while koko runs: after `quit`
+    ///    (the clean-shutdown flag set) every window is shown.
     case deskShowsTheActiveWorkspace
     /// 5. In the showingAll view, no window is parked.
     case showAllParksNothing

@@ -27,7 +27,8 @@ extension WorkspaceState {
     /// Workspace 1, active in the normal view, with a copy of the default
     /// template on the main display (OQ-6). Every managed window whose centre
     /// is on the main display (invariant 8) becomes a tracked, shown member
-    /// with a free placement at its observed frame, and nothing moves.
+    /// with a free placement at its observed frame, and nothing on screen
+    /// moves; managed windows centred on no display are rescued.
     private mutating func firstLaunch(observation: Observation, bootSession: BootSessionID) -> [Effect] {
         self = WorkspaceState()
         self.bootSession = bootSession
@@ -51,6 +52,6 @@ extension WorkspaceState {
                 }
             }
         }
-        return []
+        return rescue(observation)
     }
 }

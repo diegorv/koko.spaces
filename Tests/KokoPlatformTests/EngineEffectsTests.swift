@@ -62,7 +62,7 @@ struct EngineEffectsTests {
 
     @Test
     func
-        `every window-system call comes after the write that records it, and a batch arrives as restores, then parks, then focus`()
+        `every window-system call comes after the write that records it, and each app's part of a batch arrives as restores, then parks, then focus`()
         async
     {
         let engine = await launchedEngine()
@@ -97,8 +97,9 @@ struct EngineEffectsTests {
                 .park(terminal12, parkPoint),
                 .restore(terminal11, terminalFrame),
                 .restore(terminal12, vimFrame),
-                .park(notes21, parkPoint),
+                // Each app has its own lane: Notes' park is not held behind Terminal's focus.
                 .focus(terminal11),
+                .park(notes21, parkPoint),
             ])
     }
 

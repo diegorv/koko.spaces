@@ -1,3 +1,4 @@
+import CoreGraphics
 import KokoCore
 import Testing
 
@@ -170,6 +171,158 @@ struct RelaunchTests {
         #expect(state.bootSession == Fixtures.bootSession)
     }
 
+    // MARK: Resuming the desk
+
+    private let chatFrame = Frame(x: 200, y: 150, width: 600, height: 400)
+
+    private func chat(_ windows: [WindowCandidate]) -> ObservedApp {
+        Fixtures.app(pid: 503, bundleID: "com.example.Chat", windows: windows)
+    }
+
+    /// `frame` moved to the park point, as a parked window sits.
+    private func atParkPoint(_ frame: Frame) -> Frame {
+        Frame(x: 1511, y: 981, width: frame.width, height: frame.height)
+    }
+
+    /// `persisted()` after a switch to workspace 2, which holds Chat's
+    /// window 31 (key 3) and any `alsoInChat`: Terminal's windows 11 and 12 are parked.
+    private func onWorkspace2(alsoInChat: [WindowCandidate] = []) throws -> WorkspaceState {
+        var state = try persisted()
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([
+                        Fixtures.window(11, atParkPoint(terminalFrame), title: "~"),
+                        Fixtures.window(12, atParkPoint(notesFrame), title: "vim"),
+                    ]),
+                    chat([Fixtures.window(31, chatFrame, title: "General")] + alsoInChat),
+                ])))
+        _ = state.handle(.switchTo(WorkspaceID(rawValue: 2)))
+        try #require(state.windows[WindowKey(rawValue: 3)] != nil)
+        return state
+    }
+
+    @Test
+    func
+        `in the same boot after a crash only out-of-place windows move: active members are restored, others parked`()
+        throws
+    {
+        let randomFrame = Frame(x: 900, y: 200, width: 500, height: 400)
+        let before = try onWorkspace2(alsoInChat: [Fixtures.window(32, randomFrame, title: "Random")])
+        try #require(before.windows[WindowKey(rawValue: 4)]?.binding.windowID == 32)
+
+        let (state, effects) = relaunch(
+            before,
+            apps: [
+                terminal([
+                    Fixtures.window(11, atParkPoint(terminalFrame), title: "~"),
+                    Fixtures.window(12, notesFrame, title: "vim"),
+                ]),
+                chat([
+                    Fixtures.window(31, atParkPoint(chatFrame), title: "General"),
+                    Fixtures.window(32, randomFrame, title: "Random"),
+                ]),
+            ])
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(
+                    window: WindowKey(rawValue: 3), binding: LiveBinding(pid: 503, processStart: 5_030, windowID: 31),
+                    frame: chatFrame),
+                .park(
+                    window: WindowKey(rawValue: 2), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 12),
+                    position: CGPoint(x: 1511, y: 981)),
+            ])
+        #expect(state.desk.active == WorkspaceID(rawValue: 2))
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .parked(lastShown: terminalFrame))
+        #expect(state.windows[WindowKey(rawValue: 2)]?.visibility == .parked(lastShown: notesFrame))
+        // Chat's window 32, an active member already in place, gets nothing.
+        #expect(state.windows[WindowKey(rawValue: 4)]?.visibility == .shown(frame: randomFrame))
+    }
+
+    @Test func `a launch after a clean quit resumes the same active workspace and parks every non-member`() throws {
+        var before = try onWorkspace2()
+        _ = before.handle(.quit)
+
+        let (state, effects) = relaunch(
+            before,
+            apps: [
+                terminal([
+                    Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim"),
+                ]),
+                chat([Fixtures.window(31, chatFrame, title: "General")]),
+            ])
+
+        expectInvariantsHold(state)
+        #expect(state.desk == before.desk)
+        #expect(
+            effects == [
+                .park(
+                    window: WindowKey(rawValue: 1), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 11),
+                    position: CGPoint(x: 1511, y: 981)),
+                .park(
+                    window: WindowKey(rawValue: 2), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 12),
+                    position: CGPoint(x: 1511, y: 981)),
+            ])
+    }
+
+    // MARK: Rescue
+
+    /// A window of `size` centred on the main display's visible frame.
+    private func centred(_ size: Frame) -> Frame {
+        Frame(x: 756 - size.width / 2, y: 507.5 - size.height / 2, width: size.width, height: size.height)
+    }
+
+    @Test func `in the same boot an unknown managed window centred on no display is rescued and nothing else moves`()
+        throws
+    {
+        let before = try onWorkspace2()
+
+        let (state, effects) = relaunch(
+            before,
+            apps: [
+                terminal([
+                    Fixtures.window(11, atParkPoint(terminalFrame), title: "~"),
+                    Fixtures.window(12, atParkPoint(notesFrame), title: "vim"),
+                ]),
+                chat([Fixtures.window(31, chatFrame, title: "General")]),
+                notes([Fixtures.window(21, atParkPoint(notesFrame), title: "Groceries")]),
+            ])
+
+        expectInvariantsHold(state)
+        let rescued = WindowKey(rawValue: 4)
+        #expect(
+            effects == [
+                .restore(
+                    window: rescued, binding: LiveBinding(pid: 502, processStart: 5_020, windowID: 21),
+                    frame: centred(notesFrame))
+            ])
+        #expect(state.workspaces[1].members.values.compactMap(\.window).contains(rescued))
+    }
+
+    @Test func `after a reboot a managed window centred on no display is rescued and nothing on screen moves`() throws {
+        let before = try onWorkspace2()
+
+        let (state, effects) = relaunch(
+            before,
+            apps: [
+                terminal([
+                    Fixtures.window(11, atParkPoint(terminalFrame), title: "~"),
+                    Fixtures.window(12, notesFrame, title: "vim"),
+                ]),
+                chat([Fixtures.window(31, chatFrame, title: "General")]),
+            ],
+            bootSession: otherBoot)
+
+        expectInvariantsHold(state)
+        let rescued = try #require(state.windows.values.first { $0.binding.windowID == 11 })
+        #expect(
+            effects == [.restore(window: rescued.key, binding: rescued.binding, frame: centred(terminalFrame))])
+        #expect(state.windows.values.allSatisfy { if case .shown = $0.visibility { true } else { false } })
+    }
+
     // MARK: Another boot session
 
     @Test
@@ -249,6 +402,34 @@ struct RelaunchTests {
         #expect(state.cleanShutdown)
         state.cleanShutdown = false
         #expect(state == before)
+    }
+
+    @Test
+    func `quit restores every parked window to its last shown frame, sets the clean-shutdown flag and keeps the desk`()
+        throws
+    {
+        var state = try persisted()
+        _ = state.handle(.newWorkspace)
+        let desk = state.desk
+
+        let effects = state.handle(.quit)
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(
+                    window: WindowKey(rawValue: 1), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 11),
+                    frame: terminalFrame),
+                .restore(
+                    window: WindowKey(rawValue: 2), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 12),
+                    frame: notesFrame),
+            ])
+        #expect(state.cleanShutdown)
+        #expect(state.desk == desk)
+        #expect(
+            state.windows.mapValues(\.visibility) == [
+                WindowKey(rawValue: 1): .shown(frame: terminalFrame), WindowKey(rawValue: 2): .shown(frame: notesFrame),
+            ])
     }
 
     @Test func `quit before the first launch changes nothing`() {

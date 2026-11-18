@@ -1,3 +1,4 @@
+import CoreGraphics
 import KokoCore
 import Testing
 
@@ -493,5 +494,77 @@ struct ObservedTests {
         #expect(state.windows.values.map(\.binding.windowID) == [21])
         #expect(state.workspaces.first?.members.count == 1)
         #expect(state.windows.values.first?.isLeftAlone == false)
+    }
+
+    // MARK: Escaped parked windows
+
+    /// Terminal's window 11 parked by a new workspace: key 1, parked from `terminalFrame`.
+    private func parkedTerminalWindow(displays: [Display] = [Fixtures.mainDisplay]) -> WorkspaceState {
+        var state = Fixtures.launchedState(
+            displays: displays, apps: [terminal([Fixtures.window(11, terminalFrame, title: "~")])])
+        _ = state.handle(.newWorkspace)
+        return state
+    }
+
+    private let parkPoint = CGPoint(x: 1511, y: 981)
+
+    @Test func `a parked window observed back on screen is parked again with exactly one park effect`() {
+        var state = parkedTerminalWindow()
+        let before = state
+
+        let effects = state.handle(
+            .observed(Fixtures.observation(apps: [terminal([Fixtures.window(11, notesFrame, title: "~")])])))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .park(
+                    window: WindowKey(rawValue: 1), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 11),
+                    position: parkPoint)
+            ])
+        #expect(state.windows == before.windows)
+    }
+
+    @Test func `a parked window observed back on screen while the left button is down is not parked again`() {
+        var state = parkedTerminalWindow()
+        var observation = Fixtures.observation(apps: [terminal([Fixtures.window(11, notesFrame, title: "~")])])
+        observation.isLeftMouseDown = true
+
+        let effects = state.handle(.observed(observation))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+    }
+
+    @Test func `a parked window observed at the park point, or showing on another display, is left where it is`() {
+        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        var state = parkedTerminalWindow(displays: displays)
+        let atParkPoint = Frame(x: 1511, y: 981, width: 800, height: 500)
+        let onTheSideDisplay = Frame(x: 2000, y: 200, width: 800, height: 500)
+
+        let parked = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: displays, apps: [terminal([Fixtures.window(11, atParkPoint, title: "~")])])))
+        let elsewhere = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: displays, apps: [terminal([Fixtures.window(11, onTheSideDisplay, title: "~")])])))
+
+        expectInvariantsHold(state)
+        #expect(parked == [])
+        #expect(elsewhere == [])
+    }
+
+    @Test func `a parked window that is minimized is not parked again`() {
+        var state = parkedTerminalWindow()
+
+        let effects = state.handle(
+            .observed(
+                Fixtures.observation(apps: [terminal([Fixtures.window(11, notesFrame, title: "~", isMinimized: true)])])
+            ))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
     }
 }

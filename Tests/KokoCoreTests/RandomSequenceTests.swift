@@ -29,11 +29,12 @@ struct RandomSequenceTests {
 
     /// Guards the generator: a sequence in which no window ever joined, left,
     /// swapped a tab, got focus, was parked and restored by a switch,
-    /// survived a relaunch, or was dragged, snapped, placed freely or dropped
-    /// on another display would keep the invariants without testing them.
+    /// escaped and was parked again, survived a crash, a quit or a reboot,
+    /// or was dragged, snapped, placed freely or dropped on another display
+    /// would keep the invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
-        `random events make windows join, leave, swap tabs, get focus, switch workspaces, come back after a relaunch and drop where they are dragged`(
+        `random events make windows join, leave, swap tabs, get focus, switch workspaces, escape, come back after a crash, a quit or a reboot and drop where they are dragged`(
             seed: UInt64
         ) throws
     {
@@ -45,7 +46,10 @@ struct RandomSequenceTests {
         var focuses = 0
         var quits = 0
         var rematched = 0
+        var crashRelaunches = 0
+        var quitRelaunches = 0
         var rebootRelaunches = 0
+        var reparks = 0
         var switches = 0
         var newWorkspaces = 0
         var parks = 0
@@ -61,6 +65,7 @@ struct RandomSequenceTests {
             let event = try events.next(after: state)
             let before = state
             let effects = state.handle(event)
+            events.apply(effects)
             let violations = state.invariantViolations()
             if !violations.isEmpty {
                 Issue.record("seed \(seed), step \(step), \(event): \(violations)")
@@ -77,6 +82,7 @@ struct RandomSequenceTests {
             }
             switch event {
             case .observed:
+                reparks += effects.count { if case .park = $0 { true } else { false } }
                 joins += state.windows.keys.count { before.windows[$0] == nil }
                 leaves += before.windows.keys.count { state.windows[$0] == nil }
                 tabSwaps += state.windows.values.count {
@@ -89,6 +95,7 @@ struct RandomSequenceTests {
                 let kept = state.windows.keys.count { before.windows[$0] != nil }
                 if bootSession == before.bootSession {
                     rematched += kept
+                    if before.cleanShutdown { quitRelaunches += 1 } else { crashRelaunches += 1 }
                 } else {
                     rebootRelaunches += 1
                     #expect(kept == 0, "seed \(seed): a window record survived a reboot")
@@ -120,6 +127,9 @@ struct RandomSequenceTests {
         #expect(focuses > 0, "seed \(seed)")
         #expect(quits > 0, "seed \(seed)")
         #expect(rematched > 0, "seed \(seed)")
+        #expect(crashRelaunches > 0, "seed \(seed)")
+        #expect(quitRelaunches > 0, "seed \(seed)")
+        #expect(reparks > 0, "seed \(seed)")
         #expect(rebootRelaunches > 0, "seed \(seed)")
         #expect(switches > 0, "seed \(seed)")
         #expect(newWorkspaces > 0, "seed \(seed)")
@@ -136,7 +146,7 @@ struct RandomSequenceTests {
         var state = WorkspaceState()
         for step in 1...1_000 {
             let event = try events.next(after: state)
-            _ = state.handle(event)
+            events.apply(state.handle(event))
             let violations = state.invariantViolations()
             if !violations.isEmpty {
                 Issue.record("seed \(seed), step \(step), \(event): \(violations)")

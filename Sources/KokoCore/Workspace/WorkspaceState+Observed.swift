@@ -3,8 +3,9 @@ extension WorkspaceState {
     /// against the state. New managed main-display windows join the active
     /// workspace once the left mouse button is up, gone windows and windows
     /// moved to another display leave, a native-tab swap re-binds its window
-    /// key (ADR-0004), and titles and left-alone states refresh. It never
-    /// returns an effect.
+    /// key (ADR-0004), and titles and left-alone states refresh. A parked
+    /// window seen back on the main display is parked again once the left
+    /// mouse button is up; those parks are the only effects it returns.
     ///
     /// A locked session, an observation with no display (sleep and wake
     /// glitches) or one before the first launch is ignored entirely.
@@ -41,17 +42,24 @@ extension WorkspaceState {
             uniquingKeysWith: { first, _ in first })
 
         var joining: [(app: ObservedApp, candidate: WindowCandidate)] = []
+        var escaped: Set<WindowKey> = []
+        func record(_ outcome: Refresh, of key: WindowKey) {
+            switch outcome {
+            case .stays: break
+            case .leaves: leaving.insert(key)
+            case .escaped: escaped.insert(key)
+            }
+        }
         for app in observation.apps {
             guard case .answered(let candidates) = app.answer else { continue }
             for candidate in candidates {
                 if let key = tracked[Sighting(pid: app.pid, windowID: candidate.windowID)] {
                     guard !leaving.contains(key) else { continue }
-                    if !refresh(
-                        key, from: candidate, main: main, observation: observation,
-                        isSameConfiguration: isSameConfiguration)
-                    {
-                        leaving.insert(key)
-                    }
+                    record(
+                        refresh(
+                            key, from: candidate, main: main, observation: observation,
+                            isSameConfiguration: isSameConfiguration),
+                        of: key)
                 } else if eligibility.isManaged(candidate, of: app, at: observation.time),
                     main.frame.rect.contains(candidate.frame.center)
                 {
@@ -74,9 +82,10 @@ extension WorkspaceState {
             windows[goneWindow.key]?.binding.windowID = joining[index].candidate.windowID
             leaving.remove(goneWindow.key)
             swapped.insert(index)
-            _ = refresh(
+            let outcome = refresh(
                 goneWindow.key, from: joining[index].candidate, main: main, observation: observation,
                 isSameConfiguration: isSameConfiguration)
+            if outcome == .escaped { escaped.insert(goneWindow.key) }
         }
 
         for key in leaving.sorted(by: { $0.rawValue < $1.rawValue }) {
@@ -84,11 +93,23 @@ extension WorkspaceState {
         }
         // A tab torn out of a browser is a new window while the button is
         // still down; it joins on the first observation after the drop (story 68).
+        // Story 55: nothing is pulled from the user's hand.
         guard !observation.isLeftMouseDown else { return [] }
         for (index, entry) in joining.enumerated() where !swapped.contains(index) {
             joinActiveWorkspace(entry.candidate, of: entry.app, on: main)
         }
-        return []
+        return escaped.sorted(by: { $0.rawValue < $1.rawValue }).compactMap { key in
+            windows[key].map { .park(window: key, binding: $0.binding, position: parkPosition(of: $0, on: main)) }
+        }
+    }
+
+    /// What an observation means for one tracked window.
+    private enum Refresh {
+        case stays
+        /// It is now centred on another display, with the configuration unchanged.
+        case leaves
+        /// It is parked, yet centred on the main display again.
+        case escaped
     }
 
     /// A window as macOS identifies it now: its app and its CoreGraphics id.
@@ -97,29 +118,36 @@ extension WorkspaceState {
         let windowID: UInt32
     }
 
-    /// Refreshes a tracked window from its app's answer. Returns false when
-    /// the window has to leave: it is now centred on another display and the
-    /// display configuration is unchanged.
+    /// Refreshes a tracked window from its app's answer and says whether it
+    /// stays, leaves, or escaped its parked position.
     ///
-    /// A parked window keeps its visibility; re-parking one that escaped is
-    /// Issue 12's. A shown window's frame follows the answer only while its
-    /// centre is on the main display, so a frame on no display is never kept.
+    /// A parked window keeps its visibility and last shown frame. It escaped
+    /// when its centre is on the main display again while it is not left
+    /// alone and the configuration is unchanged; one that shows on another
+    /// display (the OQ-1 limitation) is not on the main display, so it causes
+    /// no re-park loop, and after a configuration change only the desk
+    /// re-assert moves windows. A shown window's frame follows the answer only
+    /// while its centre is on the main display, so a frame on no display is
+    /// never kept.
     private mutating func refresh(
         _ key: WindowKey, from candidate: WindowCandidate, main: Display, observation: Observation,
         isSameConfiguration: Bool
-    ) -> Bool {
-        guard var window = windows[key] else { return true }
+    ) -> Refresh {
+        guard var window = windows[key] else { return .stays }
         defer { windows[key] = window }
         window.isLeftAlone = candidate.isLeftAlone
         if let title = candidate.title, !title.isEmpty { window.fingerprint.title = title }
-        guard case .shown = window.visibility else { return true }
 
         let centre = candidate.frame.center
+        guard case .shown = window.visibility else {
+            let isBackOnScreen = isSameConfiguration && !window.isLeftAlone && main.frame.rect.contains(centre)
+            return isBackOnScreen ? .escaped : .stays
+        }
         if main.frame.rect.contains(centre) {
             window.visibility = .shown(frame: candidate.frame)
-            return true
+            return .stays
         }
         let isOnAnotherDisplay = observation.displays.contains { !$0.isMain && $0.frame.rect.contains(centre) }
-        return !(isSameConfiguration && isOnAnotherDisplay)
+        return isSameConfiguration && isOnAnotherDisplay ? .leaves : .stays
     }
 }

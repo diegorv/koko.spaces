@@ -7,6 +7,7 @@ import SwiftUI
 /// builds the live dependencies and hands them to the Engine. It starts
 /// from `KokoSpacesMain`, after the single-instance check.
 struct KokoSpacesApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     /// SW-28: one subsystem for every log, one category per area.
     private let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "app")
     private let engine: Engine
@@ -30,6 +31,7 @@ struct KokoSpacesApp: App {
             // Later Issues register hotkeys and the event tap here.
             services: [triggers], hud: LiveHUD(scheduler: scheduler), scheduler: scheduler)
         triggers.engine = engine
+        AppDelegate.engine = engine
         probes = DebugProbes(
             engine: engine, hotkeys: CarbonHotkeyRegistry(), mouseTap: LiveMouseTap(),
             isShiftDown: LiveMouseTap.isShiftDown)
@@ -52,13 +54,10 @@ struct KokoSpacesApp: App {
             StatusMenu(
                 engine: engine, probes: probes, launchAtLogin: launchAtLogin,
                 openSetup: { [setupWindow] in setupWindow.show() }
-            ) { [engine, logger] in
+            ) { [logger] in
                 logger.info("quit from the menu")
-                // The runtime state is written, clean-shutdown flag set, before koko terminates.
-                Task {
-                    await engine.quit()
-                    NSApplication.shared.terminate(nil)
-                }
+                // AppDelegate holds termination back until every window is unparked.
+                NSApplication.shared.terminate(nil)
             }
         } label: {
             StatusMenuLabel(engine: engine, launchAtLogin: launchAtLogin)

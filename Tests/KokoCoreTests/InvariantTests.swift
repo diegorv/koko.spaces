@@ -98,6 +98,19 @@ struct InvariantTests {
         #expect(state.invariantViolations().map(\.invariant) == [.deskShowsTheActiveWorkspace])
     }
 
+    @Test func `after a quit a shown window of another workspace breaks no invariant`() {
+        var state = stateWithOneWindow
+        var other = secondWorkspace(in: state, number: 2)
+        other.members[member] = state.workspaces[0].members[member]
+        other.arrangements[state.currentConfiguration]?.placements[member] =
+            .free(frame: frame, display: Fixtures.mainDisplay.id)
+        state.workspaces[0].members = [:]
+        state.workspaces.append(other)
+        state.cleanShutdown = true
+
+        #expect(state.invariantViolations() == [])
+    }
+
     @Test func `the checker reports a parked window during show all`() {
         var state = stateWithOneWindow
         state.desk.view = .showingAll
