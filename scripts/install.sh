@@ -1,0 +1,63 @@
+#!/bin/sh
+# Builds, signs and installs koko.spaces into ~/Applications, then relaunches it.
+# Run by a human only: it touches the keychain and the Applications folder.
+#
+# The signing identity is KOKO_SIGN_IDENTITY when set, otherwise the first valid
+# "Apple Development" identity in the keychain. A stable identity keeps the
+# Accessibility grant across rebuilds, so ad-hoc signing is never used.
+set -eu
+
+cd "$(dirname "$0")/.."
+
+bundle_id="dev.diegorv.koko-spaces"
+target_dir="$HOME/Applications"
+installed="$target_dir/koko.spaces.app"
+
+app=$(scripts/bundle.sh)
+
+identity="${KOKO_SIGN_IDENTITY:-}"
+if [ -z "$identity" ]; then
+    identity=$(security find-identity -v -p codesigning | awk '/"Apple Development/ { print $2; exit }')
+fi
+if [ -z "$identity" ]; then
+    echo "error: no signing identity. Set KOKO_SIGN_IDENTITY or add an Apple Development certificate to the keychain." >&2
+    exit 1
+fi
+if [ "$identity" = "-" ]; then
+    echo "error: refusing to sign ad hoc; macOS would drop the Accessibility grant on every build." >&2
+    exit 1
+fi
+
+codesign --force --sign "$identity" "$app"
+codesign --verify --strict "$app"
+
+# The designated requirement is what macOS ties the Accessibility grant to.
+if [ -d "$installed" ]; then
+    new_requirement=$(codesign -d -r- "$app" 2>/dev/null | sed -n 's/^designated => //p')
+    old_requirement=$(codesign -d -r- "$installed" 2>/dev/null | sed -n 's/^designated => //p' || true)
+    if [ "$new_requirement" != "$old_requirement" ]; then
+        echo "warning: signing identity changed; macOS will ask for Accessibility again" >&2
+    fi
+fi
+
+# Match only the installed copy: a `swift run` or .build binary has the same
+# process name but is not the app being replaced.
+running="^$installed/Contents/MacOS/KokoSpaces"
+if pgrep -f "$running" >/dev/null; then
+    osascript -e "tell application id \"$bundle_id\" to quit" || true
+    attempts=0
+    while pgrep -f "$running" >/dev/null && [ "$attempts" -lt 50 ]; do
+        sleep 0.1
+        attempts=$((attempts + 1))
+    done
+    if pgrep -f "$running" >/dev/null; then
+        echo "error: $installed did not quit; still running as pid $(pgrep -f "$running" | paste -sd ' ' -)" >&2
+        exit 1
+    fi
+fi
+
+mkdir -p "$target_dir"
+rm -rf "$installed"
+ditto "$app" "$installed"
+open "$installed"
+echo "installed $installed"

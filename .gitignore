@@ -1,0 +1,20 @@
+# Build folders
+.build/
+build/
+.swiftpm/
+
+# The assembled app
+*.app
+
+# macOS
+.DS_Store
+
+# Signing keys and certificates
+*.p12
+*.pfx
+*.cer
+*.certSigningRequest
+*.key
+*.pem
+*.mobileprovision
+*.provisionprofile

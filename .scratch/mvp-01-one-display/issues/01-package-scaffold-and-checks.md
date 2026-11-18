@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -54,22 +54,23 @@
 **Glossary:** zone, zone layout, template, display, main display.
 **Rules:** SW-1, SW-2, SW-14, SW-17, SW-19, SW-20, SW-25, SW-28, SW-31, SW-38, SW-41, SW-42, SW-44; ADR-0004, ADR-0006, ADR-0008.
 
-- [ ] `swift build --build-tests` succeeds with zero warnings. The manifest sets Swift 6 mode and `NonisolatedNonsendingByDefault` on every target, default main-actor isolation on the app target only, and has no dependencies.
-- [ ] `swift test` runs the ported Plonk suites and the coordinate-flip suite with Swift Testing only, all passing. The build report gives the case count and names every Plonk test left out of the listed suites, each of which must involve zone names, a removed parser or zone layout editing.
-- [ ] The built-in templates are an ordered list starting Full, Halves, Thirds, 60 / 40, 40 / 60, Quarters, Priority, and the tiling test runs once per template.
-- [ ] No zone-name field or name helper is left in the ported code or tests, and no force unwrap remains in the copied geometry.
-- [ ] Every test file declares exactly one top-level type named after the file and ending in `Tests`. Every copied source file starts with a source comment.
-- [ ] `LICENSE` at the root holds the MIT licence text with the repository owner's copyright line. The third-party notices file has Plonk's and AeroSpace's copyright lines and MIT texts.
-- [ ] The one-file test script, run on one ported test file, runs only that suite (its case count is in the build report). Run on a temporary copy whose file name does not match its type, it exits non-zero without running tests. The copy is deleted afterwards.
-- [ ] The lint script passes on the tree. Temporarily adding `import AppKit` to a `KokoCore` file makes it fail with a message naming that file (shown in the build report, then reverted).
-- [ ] The bundle script produces an unsigned app whose Info.plist, read with `plutil`, has bundle id `dev.diegorv.koko-spaces`, executable `KokoSpaces`, `LSUIElement` true and minimum system 26.0. `sh -n` passes on every script. The install script is not run.
-- [ ] Reading the install script shows: the identity comes from `KOKO_SIGN_IDENTITY` or the first Apple Development identity; it exits with an error when none is found, with no ad-hoc fallback; it compares the designated requirement and warns; no identity name, team id or hash is committed.
-- [ ] Reading the app target shows a `MenuBarExtra` in `.menu` style with a template glyph, a "koko.spaces" row and Quit, and nothing else. Every `Logger` uses the subsystem `dev.diegorv.koko-spaces`, and a search of the sources finds no `print(` or `NSLog`.
-- [ ] After the bundle script runs, `git status --porcelain` lists nothing: the ignore file covers the build folders and the assembled app, and it also lists `.DS_Store` and signing key files.
-- [ ] `.agent-relay-lite/config.json` has exactly the four `checks` values above and the four `docs` paths, and each check command succeeds when run once from the worktree root.
-- [ ] The typecheck check and the full suite pass.
+- [x] `swift build --build-tests` succeeds with zero warnings. The manifest sets Swift 6 mode and `NonisolatedNonsendingByDefault` on every target, default main-actor isolation on the app target only, and has no dependencies.
+- [x] `swift test` runs the ported Plonk suites and the coordinate-flip suite with Swift Testing only, all passing. The build report gives the case count and names every Plonk test left out of the listed suites, each of which must involve zone names, a removed parser or zone layout editing.
+- [x] The built-in templates are an ordered list starting Full, Halves, Thirds, 60 / 40, 40 / 60, Quarters, Priority, and the tiling test runs once per template.
+- [x] No zone-name field or name helper is left in the ported code or tests, and no force unwrap remains in the copied geometry.
+- [x] Every test file declares exactly one top-level type named after the file and ending in `Tests`. Every copied source file starts with a source comment.
+- [x] `LICENSE` at the root holds the MIT licence text with the repository owner's copyright line. The third-party notices file has Plonk's and AeroSpace's copyright lines and MIT texts.
+- [x] The one-file test script, run on one ported test file, runs only that suite (its case count is in the build report). Run on a temporary copy whose file name does not match its type, it exits non-zero without running tests. The copy is deleted afterwards.
+- [x] The lint script passes on the tree. Temporarily adding `import AppKit` to a `KokoCore` file makes it fail with a message naming that file (shown in the build report, then reverted).
+- [x] The bundle script produces an unsigned app whose Info.plist, read with `plutil`, has bundle id `dev.diegorv.koko-spaces`, executable `KokoSpaces`, `LSUIElement` true and minimum system 26.0. `sh -n` passes on every script. The install script is not run.
+- [x] Reading the install script shows: the identity comes from `KOKO_SIGN_IDENTITY` or the first Apple Development identity; it exits with an error when none is found, with no ad-hoc fallback; it compares the designated requirement and warns; no identity name, team id or hash is committed.
+- [x] Reading the app target shows a `MenuBarExtra` in `.menu` style with a template glyph, a "koko.spaces" row and Quit, and nothing else. Every `Logger` uses the subsystem `dev.diegorv.koko-spaces`, and a search of the sources finds no `print(` or `NSLog`.
+- [x] After the bundle script runs, `git status --porcelain` lists nothing: the ignore file covers the build folders and the assembled app, and it also lists `.DS_Store` and signing key files.
+- [x] `.agent-relay-lite/config.json` has exactly the four `checks` values above and the four `docs` paths, and each check command succeeds when run once from the worktree root.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - Licence: koko.spaces is MIT, with the repository owner's copyright line.
 - Bootstrap: relay-lite refuses to launch any Issue while `checks.suite` is empty, so the main session commits the four `checks` values to `base` before launching this Issue. They only work once this Issue lands, which is expected. The main session also publishes the open-questions decision record at `docs/decisions/open-questions.md` with the other docs.
+- 2026-11-17, branch `issue/01-package-scaffold-and-checks`: Swift package scaffold (KokoCore, KokoPlatform, app target), ported Plonk zone geometry and tests, coordinate-flip suite, lint/test-file/bundle/install scripts, LICENSE and third-party notices. Review fixes: bundle.sh strips the linker ad-hoc signature, install.sh finds the running copy by installed path, test-file.sh requires the `Tests` suffix, the template-order test is renamed. Full suite (`swift test`) at 0b8ba39 passed: 30 tests in 5 suites (KokoCoreTests) and 3 tests in 1 suite (KokoPlatformTests). Reviews: round 1 APPROVED (with nits, fixed), round 2 APPROVED.
