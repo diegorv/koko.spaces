@@ -25,13 +25,25 @@ struct StatusMenu: View {
             case .nativeTilingOn:
                 Button(StatusMenuModel.nativeTilingTitle, action: openSetup)
             case .workspace(let row):
-                // Display-only: the constant binding draws the checkmark and ignores clicks.
-                let toggle = Toggle(row.title, isOn: .constant(row.isChecked))
-                if let key = row.shortcutKey {
-                    toggle.keyboardShortcut(KeyEquivalent(key), modifiers: [.control, .option, .command])
-                } else {
-                    toggle
+                // The checkmark follows the state; a click on any row, the checked
+                // one too, switches to it (on the active one it re-asserts the desk).
+                let toggle = Toggle(
+                    row.title, isOn: Binding(get: { row.isChecked }, set: { _ in engine.choose(item) }))
+                Group {
+                    if let key = row.shortcutKey {
+                        toggle.keyboardShortcut(KeyEquivalent(key), modifiers: shortcutModifiers)
+                    } else {
+                        toggle
+                    }
                 }
+                .disabled(!model.canSwitch)
+            case .newWorkspace:
+                Divider()
+                Button(StatusMenuModel.newWorkspaceTitle) { engine.choose(item) }
+                    .keyboardShortcut(
+                        KeyEquivalent(StatusMenuModel.newWorkspaceShortcutKey), modifiers: shortcutModifiers
+                    )
+                    .disabled(!model.canSwitch)
             case .launchAtLogin(let isChecked):
                 Divider()
                 Toggle(
@@ -45,6 +57,16 @@ struct StatusMenu: View {
                 DebugMenu(engine: engine, probes: probes)
                 Button("Quit", action: quit)
                     .keyboardShortcut("q")
+            }
+        }
+    }
+
+    private var shortcutModifiers: EventModifiers {
+        StatusMenuModel.shortcutModifiers.reduce(into: []) { modifiers, modifier in
+            switch modifier {
+            case .control: modifiers.insert(.control)
+            case .option: modifiers.insert(.option)
+            case .command: modifiers.insert(.command)
             }
         }
     }

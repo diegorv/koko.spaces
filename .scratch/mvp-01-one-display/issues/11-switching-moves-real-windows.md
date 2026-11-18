@@ -6,7 +6,7 @@
 
 **Blocked by:** 07, 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -23,10 +23,12 @@
 **Glossary:** switch, park / parked, effect, window system, status menu model.
 **Rules:** SW-4, SW-5, SW-6, SW-15, SW-22, SW-40, SW-44; ADR-0003, ADR-0005.
 
-- [ ] Restore-plan tests: a restore is, in order, turn the enhanced-user-interface flag off, set the size, set the position, set the size, put the flag back to its previous value; when the flag was already off, it is not touched. A park is one position step. A focus is a raise, then an app activation.
-- [ ] Status menu model tests: each workspace row carries a `switchTo` action for its workspace; the "New workspace" item carries `newWorkspace` and shows "⌃⌥⌘N".
-- [ ] An Engine test with `FakeWindowSystem`: choosing a menu row sends its event into the stream, and the resulting effects reach the window system in the order of Issue 10.
-- [ ] The AeroSpace copy starts with its source comment and the notices file is updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] Restore-plan tests: a restore is, in order, turn the enhanced-user-interface flag off, set the size, set the position, set the size, put the flag back to its previous value; when the flag was already off, it is not touched. A park is one position step. A focus is a raise, then an app activation.
+- [x] Status menu model tests: each workspace row carries a `switchTo` action for its workspace; the "New workspace" item carries `newWorkspace` and shows "⌃⌥⌘N".
+- [x] An Engine test with `FakeWindowSystem`: choosing a menu row sends its event into the stream, and the resulting effects reach the window system in the order of Issue 10.
+- [x] The AeroSpace copy starts with its source comment and the notices file is updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/11-switching-moves-real-windows`: effects run through pure AX plans (restore, park, focus) executed by the accessibility worker; the Engine dispatches them through the live window system once trusted; menu rows switch and "New workspace" (⌃⌥⌘N) sends `newWorkspace`. Fix round: shortcut modifiers come from `StatusMenuModel.shortcutModifiers`, switching is disabled while untrusted (`canSwitch`), `AccessibilityStep` moved to its own file. Tests: `swift test` at 087c1d5 exit 0 (92 tests and 153 tests in 21 suites, no failures). Reviews: round 1 APPROVED, round 2 APPROVED.

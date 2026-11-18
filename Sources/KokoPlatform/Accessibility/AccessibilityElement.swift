@@ -1,10 +1,11 @@
 // Copied from Plonk (MIT, Copyright (c) 2026 ostapondo), App/Sources/plonk/WindowAccess.swift.
+import AppKit
 import ApplicationServices
 import CKokoPrivate
 import KokoCore
 
-/// The Accessibility calls koko makes to read an app's windows and to move
-/// one, and nothing else: no state, no policy. Each call is synchronous IPC into the app, so
+/// The Accessibility calls koko makes to read an app's windows and to move,
+/// raise and focus one, and nothing else: no state, no policy. Each call is synchronous IPC into the app, so
 /// they run only on that app's worker thread (SW-4, SW-5), and every element
 /// carries the messaging timeout (SW-6).
 enum AccessibilityElement {
@@ -34,12 +35,16 @@ enum AccessibilityElement {
         }
     }
 
-    /// Moves the window of `app` whose CoreGraphics id is `windowID` so its
-    /// top-left corner is at `position`; its size is left alone.
+    /// Carries out `steps`, in order, on the window of `app` (whose process is
+    /// `pid`) with the CoreGraphics id `windowID`.
     ///
-    /// Throws the `AXError` of the failed call, or `invalidUIElement` when the
-    /// app lists no window with that id.
-    static func setPosition(_ position: CGPoint, ofWindow windowID: UInt32, inApp app: AXUIElement) throws {
+    /// Every step runs even after one fails, so a flag turned off is always put
+    /// back; the first failure is thrown after the last step. Throws the
+    /// `AXError` of the failed call, or `invalidUIElement`, before any step,
+    /// when the app lists no window with that id.
+    static func perform(
+        _ steps: [AccessibilityStep], onWindow windowID: UInt32, inApp app: AXUIElement, pid: Int32
+    ) throws {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
         guard error == .success else { throw AccessibilityError(error) }
@@ -48,9 +53,47 @@ enum AccessibilityElement {
             throw AccessibilityError(.invalidUIElement)
         }
         AXUIElementSetMessagingTimeout(window, AccessibilityWorker.messagingTimeout)
-        var point = position
-        guard let positionValue = AXValueCreate(.cgPoint, &point) else { throw AccessibilityError(.failure) }
-        let result = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, positionValue)
+        var firstFailure: AccessibilityError?
+        for step in steps {
+            do {
+                try perform(step, onWindow: window, inApp: app, pid: pid)
+            } catch {
+                firstFailure = firstFailure ?? error
+            }
+        }
+        if let firstFailure { throw firstFailure }
+    }
+
+    /// Whether the app's enhanced-user-interface flag is on; an app without
+    /// the attribute reads as off. Throws only when the app did not answer in time.
+    static func isEnhancedUserInterfaceOn(ofApp app: AXUIElement) throws -> Bool {
+        try bool(app, enhancedUserInterface)
+    }
+
+    private static let enhancedUserInterface = "AXEnhancedUserInterface"
+
+    private static func perform(
+        _ step: AccessibilityStep, onWindow window: AXUIElement, inApp app: AXUIElement, pid: Int32
+    ) throws(AccessibilityError) {
+        let result: AXError
+        switch step {
+        case .setEnhancedUserInterface(let isOn):
+            result = AXUIElementSetAttributeValue(app, enhancedUserInterface as CFString, isOn as CFBoolean)
+        case .setSize(var size):
+            guard let sizeValue = AXValueCreate(.cgSize, &size) else { throw AccessibilityError(.failure) }
+            result = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, sizeValue)
+        case .setPosition(var point):
+            guard let positionValue = AXValueCreate(.cgPoint, &point) else { throw AccessibilityError(.failure) }
+            result = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, positionValue)
+        case .raise:
+            result = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        case .activateApp:
+            // Called on the app's worker thread, as AeroSpace does.
+            guard let running = NSRunningApplication(processIdentifier: pid), running.activate() else {
+                throw AccessibilityError(.failure)
+            }
+            result = .success
+        }
         guard result == .success else { throw AccessibilityError(result) }
     }
 

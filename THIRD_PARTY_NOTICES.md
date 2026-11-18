@@ -52,6 +52,7 @@ Copied into koko.spaces:
 - The per-app Accessibility thread with its own run loop and its cancellable async bridge, adapted: `Sources/KokoPlatform/Accessibility/AccessibilityWorker.swift`.
 - The Accessibility observer subscription, with its split of notifications between the app element and each window element, adapted: `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift`.
 - The park-point offsets, with the Zoom exception: `Sources/KokoCore/Parking/ParkingGeometry.swift`.
+- The frame-setting order (size, position, size), the enhanced-user-interface toggle around it, and the raise-then-activate focus, as pure step lists: `Sources/KokoPlatform/Accessibility/AccessibilityPlan.swift`.
 
 ```
 MIT License

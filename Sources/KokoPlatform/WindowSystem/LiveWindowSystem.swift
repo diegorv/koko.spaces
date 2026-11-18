@@ -64,21 +64,20 @@ package final class LiveWindowSystem: WindowSystem {
     }
 
     package func setPosition(of window: LiveBinding, to position: CGPoint) async throws {
-        let worker = workers[window.pid] ?? makeWorker(pid: window.pid)
-        workers[window.pid] = worker
-        try await worker.setPosition(position, ofWindow: window.windowID)
+        try await worker(for: window).setPosition(position, ofWindow: window.windowID)
     }
 
-    /// Not carried out yet: the restore plan (size, position, size, with the
-    /// enhanced-user-interface flag off) is Issue 11's.
-    package func restore(_ window: LiveBinding, to frame: Frame) async throws {}
+    package func restore(_ window: LiveBinding, to frame: Frame) async throws {
+        try await worker(for: window).restore(window: window.windowID, to: frame)
+    }
 
-    /// Not carried out yet: Issue 11 makes restore, park and focus live
-    /// together, so no window is parked that could not come back.
-    package func park(_ window: LiveBinding, at position: CGPoint) async throws {}
+    package func park(_ window: LiveBinding, at position: CGPoint) async throws {
+        try await worker(for: window).setPosition(position, ofWindow: window.windowID)
+    }
 
-    /// Not carried out yet: raising the window and activating its app is Issue 11's.
-    package func focus(_ window: LiveBinding) async throws {}
+    package func focus(_ window: LiveBinding) async throws {
+        try await worker(for: window).focus(window: window.windowID)
+    }
 
     /// Sends the window notifications of every app scanned from now on, and
     /// of those scanned already, to `handler`, on each app's worker thread.
@@ -94,6 +93,13 @@ package final class LiveWindowSystem: WindowSystem {
         for worker in workers.values {
             worker.stopWatching()
         }
+    }
+
+    /// The worker of the window's app, made when the app has none yet.
+    private func worker(for window: LiveBinding) -> AccessibilityWorker {
+        let worker = workers[window.pid] ?? makeWorker(pid: window.pid)
+        workers[window.pid] = worker
+        return worker
     }
 
     private func makeWorker(pid: Int32) -> AccessibilityWorker {

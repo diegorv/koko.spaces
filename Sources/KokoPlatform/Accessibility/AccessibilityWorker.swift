@@ -15,7 +15,7 @@ package final class AccessibilityWorker: Sendable {
     /// with "cannot complete" (SW-6).
     package static let messagingTimeout: Float = 1
 
-    private let pid: Int32
+    let pid: Int32
     // Safety: the thread is configured and started in `init` and never changed
     // after; the only use from other threads is `perform(_:on:with:waitUntilDone:)`,
     // which Foundation allows from any thread.

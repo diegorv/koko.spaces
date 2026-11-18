@@ -27,7 +27,7 @@ struct KokoSpacesApp: App {
             runtimeStateFile: LiveRuntimeStateFile(bundleID: bundleID), bootSession: BootSessionReader.current(),
             trustSource: LiveTrustSource(scheduler: scheduler),
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),
-            // Later Issues register effect dispatch, hotkeys and the event tap here.
+            // Later Issues register hotkeys and the event tap here.
             services: [triggers], hud: LiveHUD(scheduler: scheduler), scheduler: scheduler)
         triggers.engine = engine
         probes = DebugProbes(

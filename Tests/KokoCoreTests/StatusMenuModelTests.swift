@@ -53,13 +53,14 @@ struct StatusMenuModelTests {
                 == "Twelve chars")
     }
 
-    @Test func `the menu lists Workspace 1 checked with its shortcut, then Launch at login and Quit`() {
+    @Test func `the menu lists Workspace 1 checked with its shortcut, then New workspace, Launch at login and Quit`() {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
 
         #expect(
             model.items == [
-                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .launchAtLogin(isChecked: false), .quit,
+                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace,
+                .launchAtLogin(isChecked: false), .quit,
             ])
     }
 
@@ -76,7 +77,7 @@ struct StatusMenuModelTests {
                 row(2, "Music · 0 windows", number: 3),
                 row(3, "Scratch · 0 windows", number: nil),
                 row(5, "Later · 0 windows", number: nil),
-                .launchAtLogin(isChecked: false), .quit,
+                .newWorkspace, .launchAtLogin(isChecked: false), .quit,
             ])
         #expect(model.label == "Code")
     }
@@ -101,7 +102,7 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .launchAtLogin(isChecked: false), .quit,
+                .newWorkspace, .launchAtLogin(isChecked: false), .quit,
             ])
         #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility permission needed")
     }
@@ -144,16 +145,16 @@ struct StatusMenuModelTests {
             model.items == [
                 .accessibilityNeeded(detail: nil), .nativeTilingOn,
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .launchAtLogin(isChecked: false), .quit,
+                .newWorkspace, .launchAtLogin(isChecked: false), .quit,
             ])
     }
 
     @Test(arguments: [
-        (LoginItemStatus.enabled, [StatusMenuModel.Item.launchAtLogin(isChecked: true), .quit]),
-        (.notRegistered, [.launchAtLogin(isChecked: false), .quit]),
-        (.requiresApproval, [.launchAtLogin(isChecked: false), .loginItemApproval, .quit]),
+        (LoginItemStatus.enabled, [StatusMenuModel.Item.newWorkspace, .launchAtLogin(isChecked: true), .quit]),
+        (.notRegistered, [.newWorkspace, .launchAtLogin(isChecked: false), .quit]),
+        (.requiresApproval, [.newWorkspace, .launchAtLogin(isChecked: false), .loginItemApproval, .quit]),
     ])
-    func `after the workspaces the checkbox mirrors the login item and only a pending approval adds the approval row`(
+    func `after New workspace the checkbox mirrors the login item and only a pending approval adds the approval row`(
         status: LoginItemStatus, tail: [StatusMenuModel.Item]
     ) {
         let model = StatusMenuModel(
@@ -162,6 +163,49 @@ struct StatusMenuModelTests {
         #expect(Array(model.items.drop { if case .workspace = $0 { true } else { false } }) == tail)
         #expect(StatusMenuModel.launchAtLoginTitle == "Launch at login")
         #expect(StatusMenuModel.loginItemApprovalTitle == "Waiting for approval in System Settings…")
+    }
+
+    @Test func `each workspace row carries a switch to its workspace`() {
+        let model = StatusMenuModel(
+            state: stateWithFiveWorkspaces, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+
+        #expect(
+            model.items.filter { if case .workspace = $0 { true } else { false } }.map(\.action) == [
+                .switchTo(WorkspaceID(rawValue: 1)), .switchTo(WorkspaceID(rawValue: 4)),
+                .switchTo(WorkspaceID(rawValue: 2)), .switchTo(WorkspaceID(rawValue: 3)),
+                .switchTo(WorkspaceID(rawValue: 5)),
+            ])
+    }
+
+    @Test func `the New workspace item carries newWorkspace and shows ⌃⌥⌘N`() {
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+
+        #expect(model.items.contains(.newWorkspace))
+        #expect(StatusMenuModel.Item.newWorkspace.action == .newWorkspace)
+        #expect(StatusMenuModel.newWorkspaceTitle == "New workspace")
+        #expect(StatusMenuModel.newWorkspaceShortcut == "⌃⌥⌘N")
+        #expect(StatusMenuModel.newWorkspaceShortcutKey == "n")
+        #expect(StatusMenuModel.shortcutModifiers == [.control, .option, .command])
+    }
+
+    @Test(arguments: [
+        (AccessibilityTrust.untrusted, false), (.revoked, false), (.trusted, true),
+    ])
+    func `the workspace rows and New workspace switch only while trusted`(trust: AccessibilityTrust, canSwitch: Bool) {
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: trust, isNativeTilingOn: false, loginItem: .notRegistered)
+
+        #expect(model.canSwitch == canSwitch)
+    }
+
+    @Test func `the other items carry no event`() {
+        let items: [StatusMenuModel.Item] = [
+            .accessibilityNeeded(detail: nil), .nativeTilingOn, .launchAtLogin(isChecked: false), .loginItemApproval,
+            .quit,
+        ]
+
+        #expect(items.map(\.action) == [nil, nil, nil, nil, nil])
     }
 
     private func workspaceRows(_ model: StatusMenuModel) -> [StatusMenuModel.WorkspaceRow] {

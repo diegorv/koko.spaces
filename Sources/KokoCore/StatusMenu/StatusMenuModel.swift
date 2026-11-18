@@ -23,7 +23,20 @@ package struct StatusMenuModel: Equatable, Sendable {
         package var shortcutKey: Character? { number.flatMap { String($0).first } }
 
         /// The hotkey that switches to this workspace, or nil for an unnumbered one.
-        package var shortcut: String? { shortcutKey.map { "⌃⌥⌘\($0)" } }
+        package var shortcut: String? { shortcutKey.map { StatusMenuModel.shortcutSymbols + String($0) } }
+    }
+
+    /// A modifier key held with a menu shortcut.
+    package enum ShortcutModifier: Sendable {
+        case control, option, command
+
+        var symbol: String {
+            switch self {
+            case .control: "⌃"
+            case .option: "⌥"
+            case .command: "⌘"
+            }
+        }
     }
 
     /// One entry in the menu, in the order it is drawn.
@@ -34,7 +47,10 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// "macOS window tiling is on…", which opens the setup window at its
         /// tiling section (story 13).
         case nativeTilingOn
+        /// Switches to the row's workspace on click (story 50).
         case workspace(WorkspaceRow)
+        /// "New workspace" with ⌃⌥⌘N, which gives an empty desk (story 22).
+        case newWorkspace
         /// The "Launch at login" checkbox, ticked only while the login item is
         /// enabled (story 88).
         case launchAtLogin(isChecked: Bool)
@@ -42,12 +58,29 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// Items pane; shown only while the login item requires approval.
         case loginItemApproval
         case quit
+
+        /// The event choosing the item sends to the core; nil for an item the
+        /// app handles itself.
+        package var action: Event? {
+            switch self {
+            case .workspace(let row): .switchTo(row.id)
+            case .newWorkspace: .newWorkspace
+            case .accessibilityNeeded, .nativeTilingOn, .launchAtLogin, .loginItemApproval, .quit: nil
+            }
+        }
     }
 
     package static let accessibilityNeededTitle = "Accessibility permission needed"
     /// The Accessibility row's second line once the permission was revoked (story 10).
     package static let revokedDetail = "Windows stay parked until the permission is granted again."
     package static let nativeTilingTitle = "macOS window tiling is on…"
+    package static let newWorkspaceTitle = "New workspace"
+    /// The modifiers held with every workspace shortcut, which the menu draws.
+    package static let shortcutModifiers: [ShortcutModifier] = [.control, .option, .command]
+    private static let shortcutSymbols = shortcutModifiers.map(\.symbol).joined()
+    /// The key pressed with the shortcut modifiers for a new workspace.
+    package static let newWorkspaceShortcutKey: Character = "n"
+    package static let newWorkspaceShortcut = shortcutSymbols + newWorkspaceShortcutKey.uppercased()
     package static let launchAtLoginTitle = "Launch at login"
     package static let loginItemApprovalTitle = "Waiting for approval in System Settings…"
 
@@ -59,16 +92,21 @@ package struct StatusMenuModel: Equatable, Sendable {
     package let label: String
     /// The label carries a warning glyph while koko is not trusted (story 19).
     package let showsWarning: Bool
+    /// The workspace rows and New workspace are enabled only while trusted: with
+    /// the effect dispatcher stopped, a switch would record parks and restores
+    /// that never happen, and the state would disagree with the desk (story 10).
+    package let canSwitch: Bool
     /// The Accessibility row while not trusted, the tiling row while tiling is
     /// on; then the workspaces by number, then creation, unnumbered ones last;
-    /// then the Launch at login checkbox and, while approval is pending, the
-    /// approval row; then Quit.
+    /// then New workspace; then the Launch at login checkbox and, while
+    /// approval is pending, the approval row; then Quit.
     package let items: [Item]
 
     package init(state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool, loginItem: LoginItemStatus) {
         let name = state.activeWorkspace?.name ?? ""
         label = name.count > Self.labelLimit ? name.prefix(Self.labelLimit - 1) + "…" : name
         showsWarning = trust != .trusted
+        canSwitch = trust == .trusted
 
         var items: [Item] = []
         switch trust {
@@ -88,6 +126,7 @@ package struct StatusMenuModel: Equatable, Sendable {
                     id: $0.id, title: "\($0.name) · \(count) \(count == 1 ? "window" : "windows")",
                     isChecked: $0.id == state.desk.active, number: $0.number))
         }
+        items.append(.newWorkspace)
         switch loginItem {
         case .enabled: items.append(.launchAtLogin(isChecked: true))
         case .notRegistered: items.append(.launchAtLogin(isChecked: false))

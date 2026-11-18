@@ -16,11 +16,31 @@ extension AccessibilityWorker {
         }
     }
 
-    /// Moves one of the app's windows, by CoreGraphics id, on its thread: the
-    /// position write that restore and park build on.
+    /// Moves one of the app's windows, by CoreGraphics id, on its thread, with
+    /// the park plan: its size is left alone.
     package func setPosition(_ position: CGPoint, ofWindow windowID: UInt32) async throws {
-        try await run { app in
-            try AccessibilityElement.setPosition(position, ofWindow: windowID, inApp: app)
+        try await perform(AccessibilityPlan.park(at: position), onWindow: windowID)
+    }
+
+    /// Brings one of the app's windows to `frame` with the restore plan, read
+    /// and carried out in one call on its thread.
+    package func restore(window windowID: UInt32, to frame: Frame) async throws {
+        try await run { [pid] app in
+            let isOn = try AccessibilityElement.isEnhancedUserInterfaceOn(ofApp: app)
+            try AccessibilityElement.perform(
+                AccessibilityPlan.restore(to: frame, isEnhancedUserInterfaceOn: isOn), onWindow: windowID, inApp: app,
+                pid: pid)
+        }
+    }
+
+    /// Raises one of the app's windows and activates the app.
+    package func focus(window windowID: UInt32) async throws {
+        try await perform(AccessibilityPlan.focus, onWindow: windowID)
+    }
+
+    private func perform(_ steps: [AccessibilityStep], onWindow windowID: UInt32) async throws {
+        try await run { [pid] app in
+            try AccessibilityElement.perform(steps, onWindow: windowID, inApp: app, pid: pid)
         }
     }
 
