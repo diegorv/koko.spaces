@@ -3,13 +3,21 @@
   "remote": "origin",
   "delivery": "merge",
   "checks": {
-    "setup": null,
-    "typecheck": null,
-    "testFile": null,
-    "suite": null
+    "setup": "swift package resolve",
+    "typecheck": "swift build --build-tests && scripts/lint.sh",
+    "testFile": "scripts/test-file.sh <file>",
+    "suite": "swift test"
   },
   "reReviews": 1,
   "codex": null,
-  "docs": [],
-  "rules": []
+  "docs": [
+    "GLOSSARY.md",
+    "docs/adr/",
+    "docs/swift.md",
+    "docs/decisions/open-questions.md",
+    "docs/decisions/ux-decisions.md"
+  ],
+  "rules": [
+    "Code to copy (MIT, keep attribution) lives outside the repo: Plonk (original, with its tests) at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/Plonk and AeroSpace at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/AeroSpace. Read them there; never add them to this repo."
+  ]
 }
