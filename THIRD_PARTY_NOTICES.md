@@ -12,6 +12,8 @@ Copied into koko.spaces:
 - The coordinate flip: `Sources/KokoPlatform/Coordinates/CoordinateFlip.swift`.
 - Display identity by UUID: `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift`.
 - The HUD, trimmed to text only: `Sources/KokoPlatform/HUD/LiveHUD.swift`.
+- The Accessibility wrapper, trimmed to reading windows and extended with the CoreGraphics window id: `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift`.
+- The CoreGraphics window-list reader and its frame match: `Sources/KokoPlatform/WindowSystem/WindowListReader.swift`, with the frame-match test ported into `Tests/KokoPlatformTests/WindowListReaderTests.swift`.
 
 ```
 MIT License
@@ -45,6 +47,7 @@ Copied into koko.spaces:
 
 - The private `_AXUIElementGetWindow` declaration: `Sources/CKokoPrivate/include/CKokoPrivate.h`.
 - Window attributes transcribed as test data from its AX dumps (`axDumps/`): `Tests/KokoCoreTests/EligibilityTests.swift`.
+- The per-app Accessibility thread with its own run loop and its cancellable async bridge, adapted: `Sources/KokoPlatform/Accessibility/AccessibilityWorker.swift`.
 
 ```
 MIT License

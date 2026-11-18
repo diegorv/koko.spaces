@@ -98,6 +98,38 @@ struct EngineTests {
         #expect(engine.state.workspaces.first?.members.count == 2)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func `an app that hangs past the timeout is not answering, the others answer, and the scan does not wait for it`()
+        async throws
+    {
+        let terminal = try #require(windowSystem.apps.first)
+        let hung = ObservedApp(
+            bundleID: BundleID(rawValue: "com.example.Hung"), pid: 777, processStart: 7_770, activationPolicy: .regular,
+            isKoko: false,
+            answer: .answered([
+                WindowCandidate(
+                    role: "AXWindow", subrole: "AXStandardWindow", windowID: 21,
+                    frame: Frame(x: 100, y: 100, width: 600, height: 400))
+            ]))
+        windowSystem.apps.append(hung)
+        windowSystem.hungPIDs = [hung.pid]
+        trustSource.initial = true
+        let engine = makeEngine()
+
+        let started = ContinuousClock.now
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        let scanTime = started.duration(to: .now)
+        engine.finish()
+        await engine.run()
+
+        let observation = try #require(windowSystem.lastObservation)
+        #expect(observation.apps.map(\.answer) == [terminal.answer, .notAnswering])
+        #expect(scanTime < FakeWindowSystem.hangTime / 2)
+        #expect(engine.state.windows.count == 2)
+        #expect(engine.state.invariantViolations() == [])
+    }
+
     @Test func `events sent in order are handled in that order and the published state is the reducer's result`()
         async
     {
