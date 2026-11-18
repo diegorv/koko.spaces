@@ -208,6 +208,22 @@ struct StatusMenuModelTests {
         #expect(items.map(\.action) == [nil, nil, nil, nil, nil])
     }
 
+    @Test func `a hotkey that failed to register shows as a disabled row naming its key combination`() {
+        let refused = KeyCombination("3", modifiers: [.control, .option, .command, .shift])
+
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered,
+            unavailableHotkeys: [refused])
+
+        #expect(
+            model.items == [
+                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace,
+                .unavailableHotkey(refused), .launchAtLogin(isChecked: false), .quit,
+            ])
+        #expect(StatusMenuModel.unavailableHotkeyTitle(refused) == "⌃⌥⌘⇧3 is unavailable")
+        #expect(StatusMenuModel.Item.unavailableHotkey(refused).action == nil)
+    }
+
     private func workspaceRows(_ model: StatusMenuModel) -> [StatusMenuModel.WorkspaceRow] {
         model.items.compactMap { item in
             if case .workspace(let row) = item { row } else { nil }

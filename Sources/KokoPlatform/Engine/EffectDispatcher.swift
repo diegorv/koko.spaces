@@ -13,6 +13,7 @@ import os
 /// the pending older effects of that window, its focus included, and runs in
 /// their place, so rapid switches end on the latest desk without replaying
 /// every step. Across all lanes at most one focus is pending: the latest.
+/// An announcement goes to the HUD at once, on no lane.
 @MainActor
 final class EffectDispatcher: Service {
     /// How many re-parks of one window may be dispatched within `reparkPeriod`.
@@ -35,6 +36,7 @@ final class EffectDispatcher: Service {
     }
 
     private let windowSystem: any WindowSystem
+    private let hud: any HUD
     /// The clock move landings are timed with, the one observations are timed with.
     private let scheduler: any Scheduler
     private var isRunning = false
@@ -49,10 +51,11 @@ final class EffectDispatcher: Service {
 
     /// `reparkCapped` defaults to a log line.
     init(
-        windowSystem: any WindowSystem, scheduler: any Scheduler,
+        windowSystem: any WindowSystem, hud: any HUD, scheduler: any Scheduler,
         reparkCapped: (@MainActor (WindowKey) -> Void)? = nil
     ) {
         self.windowSystem = windowSystem
+        self.hud = hud
         self.scheduler = scheduler
         self.reparkCapped =
             reparkCapped ?? { window in
@@ -102,7 +105,7 @@ final class EffectDispatcher: Service {
                 enqueue(effect)
                 continue
             }
-            if lanes[effect.binding.pid]?.hasMove(of: window) == true { continue }
+            if let binding = effect.binding, lanes[binding.pid]?.hasMove(of: window) == true { continue }
             if let landing = landings[window], landing >= observed { continue }
             let times = reparkTimes[window, default: []]
             guard times.count < Self.reparkLimit else {
@@ -122,7 +125,10 @@ final class EffectDispatcher: Service {
     }
 
     private func enqueue(_ effect: Effect) {
-        let pid = effect.binding.pid
+        guard let pid = effect.binding?.pid else {
+            if case .announce(let text) = effect { hud.announce(text) }
+            return
+        }
         let lane = lanes[pid] ?? Lane()
         lanes[pid] = lane
         if let window = effect.movedWindow {
@@ -159,6 +165,9 @@ final class EffectDispatcher: Service {
                 try await windowSystem.park(binding, at: position)
             case .focus(_, let binding):
                 try await windowSystem.focus(binding)
+            case .announce:
+                // Shown by `enqueue`; it never reaches a lane.
+                break
             }
         } catch {
             // SW-28: only the error's type and code are public.
@@ -172,25 +181,27 @@ final class EffectDispatcher: Service {
 }
 
 extension Effect {
-    /// The live binding the effect acts on.
-    fileprivate var binding: LiveBinding {
+    /// The live binding the effect acts on; nil for an announcement.
+    fileprivate var binding: LiveBinding? {
         switch self {
         case .restore(_, let binding, _), .park(_, let binding, _), .focus(_, let binding): binding
+        case .announce: nil
         }
     }
 
-    /// The window the effect acts on.
-    fileprivate var window: WindowKey {
+    /// The window the effect acts on; nil for an announcement.
+    fileprivate var window: WindowKey? {
         switch self {
         case .restore(let window, _, _), .park(let window, _, _), .focus(let window, _): window
+        case .announce: nil
         }
     }
 
-    /// The window a restore or park moves; nil for a focus.
+    /// The window a restore or park moves; nil for a focus or an announcement.
     fileprivate var movedWindow: WindowKey? {
         switch self {
         case .restore(let window, _, _), .park(let window, _, _): window
-        case .focus: nil
+        case .focus, .announce: nil
         }
     }
 }

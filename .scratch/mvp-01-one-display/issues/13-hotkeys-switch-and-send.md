@@ -4,7 +4,7 @@
 
 **Blocked by:** 07, 11
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -24,13 +24,15 @@
 **Glossary:** send, switch, workspace number, member, most recently focused member, bindings table, HUD.
 **Rules:** SW-8, SW-10, SW-11, SW-22, SW-23, SW-37, SW-40; ADR-0002.
 
-- [ ] Reducer tests: `switchToNumber(3)` with no workspace 3 returns exactly one announcement, "No workspace 3", and changes nothing; with a workspace 3 it returns the same state and effects as `switchTo` it.
-- [ ] Reducer tests for sending: the front window moves to workspace 2 with a free placement at its current frame, is parked, and focus goes to the active workspace's next most recently focused member. Sending to the active workspace changes nothing. Sending to a missing number announces it. With no tracked front window, nothing changes.
-- [ ] A reducer test: two windows of the same app sent to different workspaces stay apart after switching back and forth, and each comes back at its own frame.
-- [ ] A bindings-table test: every binding maps to the expected event (⌃⌥⌘1–9, ⌃⌥⌘⇧1–9, ⌃⌥⌘N), and no two bindings share a key combination.
-- [ ] A status menu model test: a binding that failed to register appears as a disabled row naming its key combination.
-- [ ] An Engine test with a fake trust source and a fake hotkey service: hotkeys register on the grant edge, unregister on revocation, and a fired hotkey becomes its event in the stream.
-- [ ] The random-sequence generator includes `switchToNumber` and `sendFrontWindow`, and the invariants hold.
-- [ ] The typecheck check and the full suite pass.
+- [x] Reducer tests: `switchToNumber(3)` with no workspace 3 returns exactly one announcement, "No workspace 3", and changes nothing; with a workspace 3 it returns the same state and effects as `switchTo` it.
+- [x] Reducer tests for sending: the front window moves to workspace 2 with a free placement at its current frame, is parked, and focus goes to the active workspace's next most recently focused member. Sending to the active workspace changes nothing. Sending to a missing number announces it. With no tracked front window, nothing changes.
+- [x] A reducer test: two windows of the same app sent to different workspaces stay apart after switching back and forth, and each comes back at its own frame.
+- [x] A bindings-table test: every binding maps to the expected event (⌃⌥⌘1–9, ⌃⌥⌘⇧1–9, ⌃⌥⌘N), and no two bindings share a key combination.
+- [x] A status menu model test: a binding that failed to register appears as a disabled row naming its key combination.
+- [x] An Engine test with a fake trust source and a fake hotkey service: hotkeys register on the grant edge, unregister on revocation, and a fired hotkey becomes its event in the stream.
+- [x] The random-sequence generator includes `switchToNumber` and `sendFrontWindow`, and the invariants hold.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/13-hotkeys-switch-and-send`: hotkeys ⌃⌥⌘1–9 switch, ⌃⌥⌘⇧1–9 send the front window, ⌃⌥⌘N creates a workspace; failed registrations show as disabled menu rows. Fix round: the hotkey service and the debug probes share one `CarbonHotkeyRegistry` (no id collisions); the spec's `sendFrontWindow(n)` row names the *next* most recently focused member. Typecheck and lint pass; full suite on b4a395f: 203 tests in 27 suites passed. Reviews: round 1 APPROVED (review.md), round 2 APPROVED (review-2.md).

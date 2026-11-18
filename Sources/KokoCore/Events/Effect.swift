@@ -2,7 +2,8 @@ import CoreGraphics
 
 /// An instruction the core returns for the Engine to carry out. Each window
 /// effect names the window key and the live binding to act on. In one batch
-/// every restore comes first, then every park, then the focus.
+/// every restore comes first, then every park, then the focus. An
+/// announcement stands alone.
 package enum Effect: Equatable, Sendable {
     /// Bring the window back on screen at `frame`.
     case restore(window: WindowKey, binding: LiveBinding, frame: Frame)
@@ -10,4 +11,6 @@ package enum Effect: Equatable, Sendable {
     case park(window: WindowKey, binding: LiveBinding, position: CGPoint)
     /// Raise the window and activate its app.
     case focus(window: WindowKey, binding: LiveBinding)
+    /// Show `text` on the HUD.
+    case announce(String)
 }

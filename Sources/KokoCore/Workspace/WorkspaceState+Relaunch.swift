@@ -28,6 +28,7 @@ extension WorkspaceState {
         cleanShutdown = false
         drag = .idle
         eligibility = Eligibility()
+        focusHistory = []
 
         func isLive(_ binding: LiveBinding) -> Bool {
             guard let app = observation.apps.first(where: { $0.pid == binding.pid }),

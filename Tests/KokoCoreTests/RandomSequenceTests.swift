@@ -28,13 +28,14 @@ struct RandomSequenceTests {
     }
 
     /// Guards the generator: a sequence in which no window ever joined, left,
-    /// swapped a tab, got focus, was parked and restored by a switch,
-    /// escaped and was parked again, survived a crash, a quit or a reboot,
-    /// or was dragged, snapped, placed freely or dropped on another display
-    /// would keep the invariants without testing them.
+    /// swapped a tab, got focus, was parked and restored by a switch, was
+    /// sent to another workspace, escaped and was parked again, survived a
+    /// crash, a quit or a reboot, or was dragged, snapped, placed freely or
+    /// dropped on another display, or in which no digit switched or found no
+    /// workspace, would keep the invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
-        `random events make windows join, leave, swap tabs, get focus, switch workspaces, escape, come back after a crash, a quit or a reboot and drop where they are dragged`(
+        `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot and drop where they are dragged`(
             seed: UInt64
         ) throws
     {
@@ -51,6 +52,9 @@ struct RandomSequenceTests {
         var rebootRelaunches = 0
         var reparks = 0
         var switches = 0
+        var numberSwitches = 0
+        var missingNumbers = 0
+        var sends = 0
         var newWorkspaces = 0
         var parks = 0
         var restores = 0
@@ -77,7 +81,7 @@ struct RandomSequenceTests {
                 switch effect {
                 case .park: parks += 1
                 case .restore: restores += 1
-                case .focus: break
+                case .focus, .announce: break
                 }
             }
             switch event {
@@ -104,6 +108,14 @@ struct RandomSequenceTests {
                 quits += 1
             case .switchTo:
                 if state.desk.active != before.desk.active { switches += 1 }
+            case .switchToNumber:
+                if effects.contains(where: { if case .announce = $0 { true } else { false } }) {
+                    missingNumbers += 1
+                } else if state.desk.active != before.desk.active {
+                    numberSwitches += 1
+                }
+            case .sendFrontWindow:
+                if effects.contains(where: { if case .park = $0 { true } else { false } }) { sends += 1 }
             case .newWorkspace:
                 newWorkspaces += 1
             case .pointer(.down):
@@ -132,6 +144,9 @@ struct RandomSequenceTests {
         #expect(reparks > 0, "seed \(seed)")
         #expect(rebootRelaunches > 0, "seed \(seed)")
         #expect(switches > 0, "seed \(seed)")
+        #expect(numberSwitches > 0, "seed \(seed)")
+        #expect(missingNumbers > 0, "seed \(seed)")
+        #expect(sends > 0, "seed \(seed)")
         #expect(newWorkspaces > 0, "seed \(seed)")
         #expect(parks > 0, "seed \(seed)")
         #expect(restores > 0, "seed \(seed)")

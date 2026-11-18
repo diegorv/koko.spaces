@@ -5,6 +5,7 @@ import SwiftUI
 /// The menu's rows, drawn from the status menu model.
 struct StatusMenu: View {
     let engine: Engine
+    let hotkeys: HotkeyService
     let probes: DebugProbes
     let launchAtLogin: LaunchAtLogin
     let openSetup: () -> Void
@@ -13,7 +14,7 @@ struct StatusMenu: View {
     var body: some View {
         let model = StatusMenuModel(
             state: engine.state, trust: engine.trust, isNativeTilingOn: engine.isNativeTilingOn,
-            loginItem: launchAtLogin.status)
+            loginItem: launchAtLogin.status, unavailableHotkeys: hotkeys.unavailable)
         ForEach(model.items, id: \.self) { item in
             switch item {
             case .accessibilityNeeded(let detail):
@@ -44,6 +45,9 @@ struct StatusMenu: View {
                         KeyEquivalent(StatusMenuModel.newWorkspaceShortcutKey), modifiers: shortcutModifiers
                     )
                     .disabled(!model.canSwitch)
+            case .unavailableHotkey(let keys):
+                // A disabled row, like the Accessibility row's second line.
+                Text(StatusMenuModel.unavailableHotkeyTitle(keys))
             case .launchAtLogin(let isChecked):
                 Divider()
                 Toggle(

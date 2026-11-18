@@ -7,8 +7,8 @@ import KokoCore
 /// quit, hide and stop answering; displays are plugged, unplugged and made
 /// main; the session locks; koko quits, and relaunches from its runtime state
 /// in the same boot session or after a reboot; the user switches workspaces,
-/// creates new ones, and drags windows (moving, resizing, toggling ⇧ and
-/// dropping, other events arriving mid-drag). The desk carries out the
+/// creates new ones, presses the switch and send hotkeys, and drags windows
+/// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
 /// escapes back onto the main display. A new event case gets a branch here,
 /// so the random sequence covers it.
@@ -33,6 +33,11 @@ struct RandomEvents {
     }
 
     private var generator: SplitMix64
+    /// Draws the hotkey presses apart from `generator`, so that adding a kind
+    /// of press barely changes which other events a seed draws.
+    private var hotkeys: SplitMix64
+    /// The number to send the front window to next, after focusing it.
+    private var pendingSend: Int?
     /// CoreGraphics window ids and pids are handed out once, as macOS does.
     private var nextWindowID: UInt32 = 1
     private var nextPID: Int32 = 500
@@ -90,6 +95,7 @@ struct RandomEvents {
 
     init(seed: UInt64) {
         generator = SplitMix64(seed: seed)
+        hotkeys = SplitMix64(seed: ~seed)
         setup = Int.random(in: 0..<Self.setups.count, using: &generator)
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
     }
@@ -98,6 +104,11 @@ struct RandomEvents {
     /// a launch. A relaunch hands the core `state` as read back from its
     /// runtime state, so the codec is part of every cycle.
     mutating func next(after state: WorkspaceState) throws -> Event {
+        if let number = pendingSend {
+            pendingSend = nil
+            return .sendFrontWindow(toNumber: number)
+        }
+        if hasLaunched, !hasQuit, let press = hotkeyPress(state) { return press }
         changeTheDesk()
         let roll = Double.random(in: 0..<1, using: &generator)
         if !hasLaunched { return launched() }
@@ -118,6 +129,43 @@ struct RandomEvents {
         if roll < 0.45, !isButtonDown { return mouseDown(state) }
         if roll < 0.6 { escape(seenBy: state) }
         return .observed(observation())
+    }
+
+    /// Now and then a hotkey press: ⌃⌥⌘ and a digit, which may have no
+    /// workspace behind it, or ⌃⌥⌘⇧ and a digit, mostly another workspace's.
+    /// A send mostly comes right after the user focuses a shown member of the
+    /// active workspace, so that there is a front window to send.
+    private mutating func hotkeyPress(_ state: WorkspaceState) -> Event? {
+        let roll = Double.random(in: 0..<1, using: &hotkeys)
+        if roll < 0.02 {
+            let number = digit(
+                mostlyOneOf: state.workspaces.filter { keepsLeftAloneWindowsInPlace(state, showing: $0) })
+            let target = state.workspaces.first { $0.number == number }
+            guard target.map({ keepsLeftAloneWindowsInPlace(state, showing: $0) }) ?? true else { return nil }
+            return .switchToNumber(number)
+        }
+        guard roll < 0.04 else { return nil }
+        let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != state.desk.active })
+        let members = Set(state.activeWorkspace?.members.values.compactMap(\.window) ?? [])
+        let shown = state.windows.values.filter { window in
+            guard members.contains(window.key), !window.isLeftAlone, case .shown = window.visibility else {
+                return false
+            }
+            return true
+        }
+        guard Double.random(in: 0..<1, using: &hotkeys) < 0.8,
+            let front = shown.sorted(by: { $0.key.rawValue < $1.key.rawValue }).randomElement(using: &hotkeys)
+        else { return .sendFrontWindow(toNumber: number) }
+        pendingSend = number
+        return .activated(pid: front.binding.pid, focusedWindow: front.binding.windowID)
+    }
+
+    /// Mostly the number of one of `workspaces`, else any digit.
+    private mutating func digit(mostlyOneOf workspaces: [Workspace]) -> Int {
+        let numbers = workspaces.compactMap(\.number)
+        guard Double.random(in: 0..<1, using: &hotkeys) < 0.7, let number = numbers.randomElement(using: &hotkeys)
+        else { return Int.random(in: 1...9, using: &hotkeys) }
+        return number
     }
 
     /// Whether every window left alone is in place once `workspace` (nil: a
@@ -150,7 +198,7 @@ struct RandomEvents {
                     $0.x = position.x
                     $0.y = position.y
                 }
-            case .focus:
+            case .focus, .announce:
                 break
             }
         }

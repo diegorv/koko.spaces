@@ -1,0 +1,90 @@
+import KokoCore
+import KokoPlatform
+import Testing
+
+@MainActor
+struct EngineHotkeyTests {
+    private let laptop = Display(
+        id: DisplayID(uuid: "37D8832A-2D66-02CA-B9F7-8F30A301B230", index: 0),
+        frame: Frame(x: 0, y: 0, width: 1512, height: 982),
+        visibleFrame: Frame(x: 0, y: 33, width: 1512, height: 949),
+        isMain: true)
+    private let trustSource = FakeTrustSource(initial: false)
+    private let registry = FakeHotkeyRegistry()
+    private let hud = FakeHUD()
+    private let hotkeys: HotkeyService
+
+    private let hyper: Hotkey.Modifiers = [.control, .option, .command]
+    /// `kVK_ANSI_1` to `kVK_ANSI_9`, from Carbon's Events.h.
+    private let digitKeyCodes: [UInt32] = [0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19]
+    /// `kVK_ANSI_N`.
+    private let nKeyCode: UInt32 = 0x2D
+
+    init() {
+        hotkeys = HotkeyService(registry: registry, bindings: HotkeyBinding.table)
+    }
+
+    /// An Engine whose services are the hotkey service and the effect dispatcher.
+    private func makeEngine() -> Engine {
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: FakeWindowSystem(),
+            runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
+            trustSource: trustSource, nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [hotkeys], hud: hud, scheduler: FakeScheduler())
+        hotkeys.engine = engine
+        engine.watchTrustAndTiling()
+        return engine
+    }
+
+    /// Every hotkey of the bindings table, in Carbon's terms.
+    private var everyHotkey: Set<Hotkey> {
+        let switches = digitKeyCodes.map { Hotkey(keyCode: $0, modifiers: hyper) }
+        let sends = digitKeyCodes.map { Hotkey(keyCode: $0, modifiers: hyper.union(.shift)) }
+        return Set(switches + sends + [Hotkey(keyCode: nKeyCode, modifiers: hyper)])
+    }
+
+    @Test func `the hotkeys register on the grant edge and unregister on revocation`() {
+        let engine = makeEngine()
+        #expect(registry.calls == [])
+
+        trustSource.report(true)
+        #expect(registry.registered == everyHotkey)
+        #expect(registry.calls.count == 19)
+
+        trustSource.report(false)
+        #expect(registry.registered == [])
+        #expect(registry.calls.count == 38)
+
+        trustSource.report(true)
+        #expect(registry.registered == everyHotkey)
+        #expect(engine.trust == .trusted)
+    }
+
+    @Test func `a pressed hotkey becomes its event in the stream`() async {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+
+        registry.press(Hotkey(keyCode: digitKeyCodes[4], modifiers: hyper))
+        registry.press(Hotkey(keyCode: nKeyCode, modifiers: hyper))
+        engine.finish()
+        await engine.run()
+
+        #expect(hud.announcements == [Engine.grantTip, "No workspace 5"])
+        #expect(engine.state.workspaces.map(\.name) == ["Workspace 1", "Workspace 2"])
+        #expect(engine.state.desk.active == WorkspaceID(rawValue: 2))
+    }
+
+    @Test func `a hotkey that fails to register is listed as unavailable until the service stops`() {
+        registry.refusals[Hotkey(keyCode: digitKeyCodes[0], modifiers: hyper)] = -9878
+        let engine = makeEngine()
+
+        trustSource.report(true)
+        #expect(hotkeys.unavailable == [KeyCombination("1", modifiers: [.control, .option, .command])])
+        #expect(registry.registered.count == 18)
+
+        trustSource.report(false)
+        #expect(hotkeys.unavailable == [])
+        #expect(engine.trust == .revoked)
+    }
+}

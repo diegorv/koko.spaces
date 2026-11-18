@@ -1,3 +1,5 @@
+import struct KokoCore.KeyCombination
+
 /// A key with its modifiers, in Carbon's terms, as `RegisterEventHotKey` takes it.
 package struct Hotkey: Hashable, Sendable {
     /// The modifier keys held with the key. The raw values are Carbon's
@@ -22,6 +24,23 @@ package struct Hotkey: Hashable, Sendable {
     package init(keyCode: UInt32, modifiers: Modifiers) {
         self.keyCode = keyCode
         self.modifiers = modifiers
+    }
+
+    /// The Carbon key codes (`kVK_ANSI_…` in Events.h) of the keys the
+    /// bindings table uses.
+    private static let keyCodes: [Character: UInt32] = [
+        "1": 0x12, "2": 0x13, "3": 0x14, "4": 0x15, "5": 0x17, "6": 0x16, "7": 0x1A, "8": 0x1C, "9": 0x19, "N": 0x2D,
+    ]
+
+    /// The hotkey for `keys`; nil for a key with no known key code.
+    package init?(_ keys: KeyCombination) {
+        guard let keyCode = Self.keyCodes[keys.key] else { return nil }
+        let pairs: [(KeyCombination.Modifiers, Modifiers)] = [
+            (.control, .control), (.option, .option), (.command, .command), (.shift, .shift),
+        ]
+        self.init(
+            keyCode: keyCode,
+            modifiers: Modifiers(pairs.filter { keys.modifiers.contains($0.0) }.map(\.1)))
     }
 
     /// ⌃⌥⌘1; `kVK_ANSI_1` is 0x12.

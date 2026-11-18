@@ -15,6 +15,10 @@ extension WorkspaceState {
             return activate(pid: pid, focusedWindow: focusedWindow)
         case .switchTo(let workspace):
             return switchTo(workspace)
+        case .switchToNumber(let number):
+            return switchTo(number: number)
+        case .sendFrontWindow(let number):
+            return sendFrontWindow(toNumber: number)
         case .newWorkspace:
             return newWorkspace()
         case .pointer(let pointer):

@@ -1,4 +1,5 @@
 import AppKit
+import KokoCore
 import KokoPlatform
 import OSLog
 import SwiftUI
@@ -12,6 +13,7 @@ struct KokoSpacesApp: App {
     private let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "app")
     private let engine: Engine
     private let probes: DebugProbes
+    private let hotkeys: HotkeyService
     private let setupWindow: SetupWindowController
     private let launchAtLogin = LaunchAtLogin(service: LiveLoginItemService())
     private let systemCenter = LiveSystemNotificationCenter()
@@ -23,17 +25,22 @@ struct KokoSpacesApp: App {
         let scheduler = LiveScheduler()
         let windowSystem = LiveWindowSystem()
         let triggers = LiveObservationTriggers(windowSystem: windowSystem)
+        // One registry for the service and the probes: each registry numbers its
+        // ids from 1 and dispatches a press by id alone, so two would collide.
+        let hotkeyRegistry = CarbonHotkeyRegistry()
+        hotkeys = HotkeyService(registry: hotkeyRegistry, bindings: HotkeyBinding.table)
         engine = Engine(
             displayProvider: LiveDisplayProvider(), windowSystem: windowSystem,
             runtimeStateFile: LiveRuntimeStateFile(bundleID: bundleID), bootSession: BootSessionReader.current(),
             trustSource: LiveTrustSource(scheduler: scheduler),
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),
-            // Later Issues register hotkeys and the event tap here.
-            services: [triggers], hud: LiveHUD(scheduler: scheduler), scheduler: scheduler)
+            // Later Issues add the event tap here.
+            services: [triggers, hotkeys], hud: LiveHUD(scheduler: scheduler), scheduler: scheduler)
         triggers.engine = engine
+        hotkeys.engine = engine
         AppDelegate.engine = engine
         probes = DebugProbes(
-            engine: engine, hotkeys: CarbonHotkeyRegistry(), mouseTap: LiveMouseTap(),
+            engine: engine, hotkeys: hotkeyRegistry, mouseTap: LiveMouseTap(),
             isShiftDown: LiveMouseTap.isShiftDown)
         setupWindow = SetupWindowController(
             engine: engine,
@@ -52,7 +59,7 @@ struct KokoSpacesApp: App {
     var body: some Scene {
         MenuBarExtra {
             StatusMenu(
-                engine: engine, probes: probes, launchAtLogin: launchAtLogin,
+                engine: engine, hotkeys: hotkeys, probes: probes, launchAtLogin: launchAtLogin,
                 openSetup: { [setupWindow] in setupWindow.show() }
             ) { [logger] in
                 logger.info("quit from the menu")

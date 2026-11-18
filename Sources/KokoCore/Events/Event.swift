@@ -10,6 +10,11 @@ package enum Event: Equatable, Sendable {
     case activated(pid: Int32, focusedWindow: UInt32?)
     /// Make a workspace the active one; for the active one, re-assert the desk.
     case switchTo(WorkspaceID)
+    /// ⌃⌥⌘ and a digit: switch to the workspace with that number, or
+    /// announce that there is none.
+    case switchToNumber(Int)
+    /// ⌃⌥⌘⇧ and a digit: move the front window to the workspace with that number.
+    case sendFrontWindow(toNumber: Int)
     /// Create the next numbered, empty workspace and start building it.
     case newWorkspace
     /// A mouse event from the listen-only tap, or a ⇧ change during a drag.

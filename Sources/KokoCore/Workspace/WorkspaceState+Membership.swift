@@ -21,7 +21,8 @@ extension WorkspaceState {
     }
 
     /// Stops tracking the window: it leaves every workspace, with its
-    /// placements, and is no longer anyone's most recently focused member.
+    /// placements, and is no longer anyone's most recently focused member
+    /// nor in the focus history.
     /// MVP 01 always forgets a closed window (`ClosedAppPolicy` is not read yet).
     mutating func forgetWindow(_ key: WindowKey) {
         windows[key] = nil
@@ -32,6 +33,7 @@ extension WorkspaceState {
                     workspaces[index].arrangements[configuration]?.placements[member.id] = nil
                 }
                 if workspaces[index].lastFocused == member.id { workspaces[index].lastFocused = nil }
+                focusHistory.removeAll { $0 == member.id }
             }
         }
     }

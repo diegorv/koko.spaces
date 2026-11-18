@@ -83,7 +83,7 @@ package final class Engine {
         self.trustSource = trustSource
         self.nativeTilingDetector = nativeTilingDetector
         effectDispatcher = EffectDispatcher(
-            windowSystem: windowSystem, scheduler: scheduler, reparkCapped: reparkCapped)
+            windowSystem: windowSystem, hud: hud, scheduler: scheduler, reparkCapped: reparkCapped)
         self.services = services + [effectDispatcher]
         self.hud = hud
         self.scheduler = scheduler

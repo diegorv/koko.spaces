@@ -1,6 +1,7 @@
 /// What the menu bar label and the menu show: a pure projection of the state,
-/// the accessibility trust, the native-tiling state and the login item status,
-/// tested like the reducer and rendered by the app.
+/// the accessibility trust, the native-tiling state, the login item status
+/// and the hotkeys that failed to register, tested like the reducer and
+/// rendered by the app.
 package struct StatusMenuModel: Equatable, Sendable {
     /// One workspace in the menu.
     package struct WorkspaceRow: Hashable, Sendable {
@@ -51,6 +52,9 @@ package struct StatusMenuModel: Equatable, Sendable {
         case workspace(WorkspaceRow)
         /// "New workspace" with ⌃⌥⌘N, which gives an empty desk (story 22).
         case newWorkspace
+        /// A disabled row naming a hotkey that failed to register, most
+        /// likely because another app holds it.
+        case unavailableHotkey(KeyCombination)
         /// The "Launch at login" checkbox, ticked only while the login item is
         /// enabled (story 88).
         case launchAtLogin(isChecked: Bool)
@@ -65,7 +69,8 @@ package struct StatusMenuModel: Equatable, Sendable {
             switch self {
             case .workspace(let row): .switchTo(row.id)
             case .newWorkspace: .newWorkspace
-            case .accessibilityNeeded, .nativeTilingOn, .launchAtLogin, .loginItemApproval, .quit: nil
+            case .accessibilityNeeded, .nativeTilingOn, .unavailableHotkey, .launchAtLogin, .loginItemApproval, .quit:
+                nil
             }
         }
     }
@@ -98,11 +103,20 @@ package struct StatusMenuModel: Equatable, Sendable {
     package let canSwitch: Bool
     /// The Accessibility row while not trusted, the tiling row while tiling is
     /// on; then the workspaces by number, then creation, unnumbered ones last;
-    /// then New workspace; then the Launch at login checkbox and, while
-    /// approval is pending, the approval row; then Quit.
+    /// then New workspace and a row for each unavailable hotkey; then the
+    /// Launch at login checkbox and, while approval is pending, the approval
+    /// row; then Quit.
     package let items: [Item]
 
-    package init(state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool, loginItem: LoginItemStatus) {
+    /// The title of the row for a hotkey that failed to register.
+    package static func unavailableHotkeyTitle(_ keys: KeyCombination) -> String {
+        "\(keys.name) is unavailable"
+    }
+
+    package init(
+        state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool, loginItem: LoginItemStatus,
+        unavailableHotkeys: [KeyCombination] = []
+    ) {
         let name = state.activeWorkspace?.name ?? ""
         label = name.count > Self.labelLimit ? name.prefix(Self.labelLimit - 1) + "…" : name
         showsWarning = trust != .trusted
@@ -127,6 +141,7 @@ package struct StatusMenuModel: Equatable, Sendable {
                     isChecked: $0.id == state.desk.active, number: $0.number))
         }
         items.append(.newWorkspace)
+        items += unavailableHotkeys.map(Item.unavailableHotkey)
         switch loginItem {
         case .enabled: items.append(.launchAtLogin(isChecked: true))
         case .notRegistered: items.append(.launchAtLogin(isChecked: false))
