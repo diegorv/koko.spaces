@@ -1,0 +1,51 @@
+#!/bin/sh
+# Prints the numbers that show the code base's complexity, to compare from one
+# MVP to the next: code and test size, the Engine, the reducer, the event and
+# effect enums, and the largest files. It changes nothing and fails on nothing.
+#
+# Usage: scripts/health.sh
+set -eu
+
+cd "$(dirname "$0")/.."
+
+long_file_limit=200
+
+# Prints "<files> files, <lines> lines" for the Swift files the arguments find.
+size() {
+    files=$(find "$@" -name '*.swift' | wc -l | tr -d ' ')
+    lines=$(find "$@" -name '*.swift' -exec cat {} + | wc -l | tr -d ' ')
+    echo "$files files, $lines lines"
+}
+
+# Counts the cases an enum declares: `case` lines at the declaration's indent
+# (4 spaces), with each comma-separated name counted.
+cases() {
+    file=$(find Sources -name "$1.swift" | head -n 1)
+    if [ -z "$file" ]; then
+        echo "-"
+        return
+    fi
+    awk '/^    case / {
+        line = $0
+        while (gsub(/\([^()]*\)/, "", line)) {}
+        n += gsub(/,/, ",", line) + 1
+    } END { print n + 0 }' "$file"
+}
+
+code_lines=$(find Sources -name '*.swift' -exec cat {} + | wc -l | tr -d ' ')
+test_lines=$(find Tests -name '*.swift' -exec cat {} + | wc -l | tr -d ' ')
+
+echo "koko health at $(git rev-parse --short HEAD)"
+echo
+echo "Code:    $(size Sources)"
+echo "Tests:   $(size Tests) ($(awk "BEGIN { printf \"%.2f\", $test_lines / $code_lines }") test lines per code line)"
+echo "Engine:  $(size Sources/KokoPlatform/Engine)"
+echo "Reducer: $(size Sources/KokoCore -name 'WorkspaceState*') (WorkspaceState*.swift)"
+echo "Enums:   Event $(cases Event), PointerEvent $(cases PointerEvent), Effect $(cases Effect) cases"
+echo
+echo "Largest files:"
+find Sources -name '*.swift' -exec wc -l {} + | grep -v ' total$' | sort -rn | head -n 5 | awk '{ printf "  %5d %s\n", $1, $2 }'
+echo
+echo "Files over $long_file_limit lines:"
+long=$(find Sources -name '*.swift' -exec wc -l {} + | grep -v ' total$' | awk -v limit="$long_file_limit" '$1 > limit { printf "  %5d %s\n", $1, $2 }')
+echo "${long:-  none}"
