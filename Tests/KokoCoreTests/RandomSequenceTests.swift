@@ -28,11 +28,13 @@ struct RandomSequenceTests {
     }
 
     /// Guards the generator: a sequence in which no window ever joined, left,
-    /// swapped a tab, got focus or survived a relaunch would keep the
-    /// invariants without testing them.
+    /// swapped a tab, got focus, was parked and restored by a switch, or
+    /// survived a relaunch would keep the invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
-    func `random events make windows join, leave, swap tabs, get focus and come back after a relaunch`(seed: UInt64)
-        throws
+    func
+        `random events make windows join, leave, swap tabs, get focus, switch workspaces and come back after a relaunch`(
+            seed: UInt64
+        ) throws
     {
         var events = RandomEvents(seed: seed)
         var state = WorkspaceState()
@@ -43,10 +45,21 @@ struct RandomSequenceTests {
         var quits = 0
         var rematched = 0
         var rebootRelaunches = 0
+        var switches = 0
+        var newWorkspaces = 0
+        var parks = 0
+        var restores = 0
         for _ in 1...1_000 {
             let event = try events.next(after: state)
             let before = state
-            _ = state.handle(event)
+            let effects = state.handle(event)
+            for effect in effects {
+                switch effect {
+                case .park: parks += 1
+                case .restore: restores += 1
+                case .focus: break
+                }
+            }
             switch event {
             case .observed:
                 joins += state.windows.keys.count { before.windows[$0] == nil }
@@ -67,6 +80,10 @@ struct RandomSequenceTests {
                 }
             case .quit:
                 quits += 1
+            case .switchTo:
+                if state.desk.active != before.desk.active { switches += 1 }
+            case .newWorkspace:
+                newWorkspaces += 1
             }
         }
 
@@ -77,6 +94,10 @@ struct RandomSequenceTests {
         #expect(quits > 0, "seed \(seed)")
         #expect(rematched > 0, "seed \(seed)")
         #expect(rebootRelaunches > 0, "seed \(seed)")
+        #expect(switches > 0, "seed \(seed)")
+        #expect(newWorkspaces > 0, "seed \(seed)")
+        #expect(parks > 0, "seed \(seed)")
+        #expect(restores > 0, "seed \(seed)")
     }
 
     private func run(seed: UInt64) throws -> WorkspaceState {

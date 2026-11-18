@@ -4,7 +4,7 @@
 
 **Blocked by:** 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -28,14 +28,16 @@
 **Glossary:** switch, park / parked, park point, parking corner, last shown frame, placement, free placement, zone, arrangement, active workspace, left alone, effect.
 **Rules:** SW-12, SW-13, SW-15, SW-22, SW-23, SW-34, SW-40, SW-41, SW-44; ADR-0003, ADR-0005, ADR-0007.
 
-- [ ] A reducer test: switching from workspace 1 to 2 restores 2's members (zone-placed ones at the zone's frame within the main display's visible frame, free-placed ones at their frame), parks every other tracked window at the park point with its shown frame kept as last shown frame, and focuses 2's most recently focused member. The effects come as restores, then parks, then focus, and each names the window key and its current binding.
-- [ ] Reducer tests: switching to the active workspace with everything in place returns no effects; with one member wrongly parked, it returns exactly one restore.
-- [ ] A reducer test: minimized, hidden-app and fullscreen windows are neither parked nor restored by a switch and keep their membership.
-- [ ] Park-point table tests: one point inside the bottom-right corner of the visible frame; Zoom without the offset. The corner function answers bottom-right for a single display, a display to the right and a display below, and the test names say this is the MVP 01 limitation.
-- [ ] Reducer tests for `newWorkspace`: with 1, 2 and 4 taken the new one is number 3, named "Workspace 3"; with 1 to 9 taken it has no number and is named "Workspace 10"; it is active and empty, with Halves on the main display, and every tracked window is parked.
-- [ ] An Engine test with `FakeWindowSystem` and the in-memory runtime-state file: the write that records a park finishes before the first window-system call, and within a batch the calls arrive as restores, parks, focus.
-- [ ] An Engine test: after a revocation, no window-system call is made.
-- [ ] The random-sequence generator includes `switchTo` and `newWorkspace`, and the invariants hold, in particular 4 and 6.
-- [ ] The typecheck check and the full suite pass.
+- [x] A reducer test: switching from workspace 1 to 2 restores 2's members (zone-placed ones at the zone's frame within the main display's visible frame, free-placed ones at their frame), parks every other tracked window at the park point with its shown frame kept as last shown frame, and focuses 2's most recently focused member. The effects come as restores, then parks, then focus, and each names the window key and its current binding.
+- [x] Reducer tests: switching to the active workspace with everything in place returns no effects; with one member wrongly parked, it returns exactly one restore.
+- [x] A reducer test: minimized, hidden-app and fullscreen windows are neither parked nor restored by a switch and keep their membership.
+- [x] Park-point table tests: one point inside the bottom-right corner of the visible frame; Zoom without the offset. The corner function answers bottom-right for a single display, a display to the right and a display below, and the test names say this is the MVP 01 limitation.
+- [x] Reducer tests for `newWorkspace`: with 1, 2 and 4 taken the new one is number 3, named "Workspace 3"; with 1 to 9 taken it has no number and is named "Workspace 10"; it is active and empty, with Halves on the main display, and every tracked window is parked.
+- [x] An Engine test with `FakeWindowSystem` and the in-memory runtime-state file: the write that records a park finishes before the first window-system call, and within a batch the calls arrive as restores, parks, focus.
+- [x] An Engine test: after a revocation, no window-system call is made.
+- [x] The random-sequence generator includes `switchTo` and `newWorkspace`, and the invariants hold, in particular 4 and 6.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/10-switching-in-the-core-with-parking`: switch, new workspace, park point and parking corner in the core; restore/park/focus effects dispatched by the Engine after the runtime-state write. Fix round after review 1: Issue 18 notes the left-alone restore case, a switch test for a zone missing from the arrangement and one for a left-alone focus target, a failed-effect batch test, live `park` stubbed until Issue 11, invariants checked in the switch fixture. Tests: `swift build --build-tests` 0 warnings, `scripts/lint.sh` exit 0, full suite at 75330c1 exit=0 (86 + 149 tests, 0 failures). Reviews: round 1 APPROVED, round 2 APPROVED.

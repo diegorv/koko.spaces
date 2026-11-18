@@ -1,0 +1,119 @@
+extension WorkspaceState {
+    /// The `switchTo` rule (the spec's "Core rules"): `target` becomes the
+    /// active workspace and the previous one `previous`, in the normal view.
+    /// Its members come back to their placements, every other tracked window
+    /// is parked, and then its most recently focused member is focused.
+    ///
+    /// Switching to the active workspace re-asserts the desk: it keeps
+    /// `previous`, returns effects only for windows out of place, and focuses
+    /// nothing. A workspace that does not exist, or a switch before the first
+    /// launch, changes nothing.
+    mutating func switchTo(_ target: WorkspaceID) -> [Effect] {
+        guard let active = desk.active, workspaces.contains(where: { $0.id == target }) else { return [] }
+        desk.view = .normal
+        guard target != active else { return assertDesk() }
+        desk.previous = active
+        desk.active = target
+        return assertDesk() + focusEffect()
+    }
+
+    /// The `newWorkspace` rule: a workspace with the lowest free number from
+    /// 1 to 9 (none when all nine are taken), named after it, with a copy of
+    /// the default template on the main display and no members. It becomes
+    /// active, every tracked window is parked, and the view becomes building.
+    mutating func newWorkspace() -> [Effect] {
+        guard let active = desk.active else { return [] }
+        let taken = Set(workspaces.compactMap(\.number))
+        let number = (1...9).first { !taken.contains($0) }
+        let arrangement = mintDefaultArrangement()
+        let workspace = Workspace(
+            id: nextIDs.mintWorkspaceID(), number: number, name: newWorkspaceName(number: number),
+            arrangements: [currentConfiguration: arrangement])
+        // By number, then creation order: unnumbered ones go last.
+        let index =
+            number.flatMap { number in workspaces.firstIndex { ($0.number ?? .max) > number } } ?? workspaces.endIndex
+        workspaces.insert(workspace, at: index)
+        desk = Desk(active: workspace.id, previous: active, view: .building)
+        return assertDesk()
+    }
+
+    /// An arrangement with a copy of the default template on the main
+    /// display (OQ-6) and no placements; without a main display, no zones.
+    mutating func mintDefaultArrangement() -> Arrangement {
+        var zoneLayouts: [DisplayID: ZoneLayout] = [:]
+        if let main = mainDisplay,
+            let template = BuiltInTemplates.all.first(where: { $0.name == BuiltInTemplates.defaultName })
+        {
+            zoneLayouts[main.id] = ZoneLayout(copying: template, ids: &nextIDs)
+        }
+        return Arrangement(zoneLayouts: zoneLayouts, placements: [:])
+    }
+
+    /// "Workspace n" for a numbered workspace; an unnumbered one takes the
+    /// lowest "Workspace n" from 10 up that no workspace is named yet.
+    private func newWorkspaceName(number: Int?) -> String {
+        if let number { return "Workspace \(number)" }
+        var next = 10
+        while workspaces.contains(where: { $0.name == "Workspace \(next)" }) { next += 1 }
+        return "Workspace \(next)"
+    }
+
+    /// Puts every tracked window in place: a parked member of the active
+    /// workspace is restored to its placement, and any other shown window is
+    /// parked, keeping the frame it was shown at as its last shown frame.
+    /// A shown member stays where it is, wherever the user moved it, and
+    /// windows left alone are neither parked nor restored. Returns every
+    /// restore, then every park, each in window-key order.
+    private mutating func assertDesk() -> [Effect] {
+        guard let main = mainDisplay, let workspace = activeWorkspace else { return [] }
+        let arrangement = workspace.arrangements[currentConfiguration]
+        let members = Dictionary(
+            workspace.members.values.compactMap { member in member.window.map { ($0, member.id) } },
+            uniquingKeysWith: { first, _ in first })
+        let corner = ParkingGeometry.corner(for: main.frame, among: displays.map(\.frame))
+
+        var restores: [Effect] = []
+        var parks: [Effect] = []
+        for key in windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let window = windows[key], !window.isLeftAlone else { continue }
+            switch (members[key], window.visibility) {
+            case (let member?, .parked(let lastShown)):
+                let placement = arrangement?.placements[member]
+                let frame = placement.flatMap { frame(of: $0, in: arrangement, on: main) } ?? lastShown
+                windows[key]?.visibility = .shown(frame: frame)
+                restores.append(.restore(window: key, binding: window.binding, frame: frame))
+            case (nil, .shown(let frame)):
+                windows[key]?.visibility = .parked(lastShown: frame)
+                let position = ParkingGeometry.parkPoint(
+                    in: main.visibleFrame, corner: corner, app: window.fingerprint.app)
+                parks.append(.park(window: key, binding: window.binding, position: position))
+            case (.some, .shown), (nil, .parked):
+                break
+            }
+        }
+        return restores + parks
+    }
+
+    /// Where a placement puts a window in MVP 01: a zone becomes the zone's
+    /// frame within the main display's visible frame, and a free placement
+    /// keeps its frame. Nil when the zone is not in the arrangement.
+    private func frame(of placement: Placement, in arrangement: Arrangement?, on main: Display) -> Frame? {
+        switch placement {
+        case .zone(let id, let display):
+            guard let zone = arrangement?.zoneLayouts[display]?.zones.first(where: { $0.id == id }) else { return nil }
+            return Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: main.visibleFrame.rect))
+        case .free(let frame, _):
+            return frame
+        }
+    }
+
+    /// Focus on the active workspace's most recently focused member, when
+    /// it is shown and not left alone; otherwise none.
+    private func focusEffect() -> [Effect] {
+        guard let member = activeWorkspace?.lastFocused,
+            let key = activeWorkspace?.members[member]?.window,
+            let window = windows[key], !window.isLeftAlone, case .shown = window.visibility
+        else { return [] }
+        return [.focus(window: key, binding: window.binding)]
+    }
+}

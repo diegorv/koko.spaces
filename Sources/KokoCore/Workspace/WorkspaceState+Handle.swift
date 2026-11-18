@@ -13,6 +13,10 @@ extension WorkspaceState {
             return observe(observation)
         case .activated(let pid, let focusedWindow):
             return activate(pid: pid, focusedWindow: focusedWindow)
+        case .switchTo(let workspace):
+            return switchTo(workspace)
+        case .newWorkspace:
+            return newWorkspace()
         case .quit:
             return quit()
         }
@@ -27,15 +31,10 @@ extension WorkspaceState {
         self.bootSession = bootSession
         displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
 
-        var zoneLayouts: [DisplayID: ZoneLayout] = [:]
-        if let main = mainDisplay,
-            let template = BuiltInTemplates.all.first(where: { $0.name == BuiltInTemplates.defaultName })
-        {
-            zoneLayouts[main.id] = ZoneLayout(copying: template, ids: &nextIDs)
-        }
+        let arrangement = mintDefaultArrangement()
         let workspace = Workspace(
             id: nextIDs.mintWorkspaceID(), number: 1, name: "Workspace 1",
-            arrangements: [currentConfiguration: Arrangement(zoneLayouts: zoneLayouts, placements: [:])])
+            arrangements: [currentConfiguration: arrangement])
         workspaces = [workspace]
         desk = Desk(active: workspace.id, previous: nil, view: .normal)
 

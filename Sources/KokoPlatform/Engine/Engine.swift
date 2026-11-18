@@ -26,8 +26,10 @@ package final class Engine {
     @ObservationIgnored let bootSession: BootSessionID
     @ObservationIgnored let trustSource: any TrustSource
     @ObservationIgnored let nativeTilingDetector: any NativeTilingDetector
-    /// Started on the grant and stopped on revocation; none exists before the first grant.
+    /// Started on the grant and stopped on revocation; none exists before the
+    /// first grant. The effect dispatcher is one of them.
     @ObservationIgnored let services: [any Service]
+    @ObservationIgnored let effectDispatcher: EffectDispatcher
     @ObservationIgnored let hud: any HUD
     /// The clock observation times are read from.
     @ObservationIgnored let scheduler: any Scheduler
@@ -72,7 +74,8 @@ package final class Engine {
         self.bootSession = bootSession
         self.trustSource = trustSource
         self.nativeTilingDetector = nativeTilingDetector
-        self.services = services
+        effectDispatcher = EffectDispatcher(windowSystem: windowSystem)
+        self.services = services + [effectDispatcher]
         self.hud = hud
         self.scheduler = scheduler
         (events, continuation) = AsyncStream.makeStream(of: Event.self)
@@ -117,16 +120,14 @@ package final class Engine {
     }
 
     /// The serial event loop. It runs until `finish()`. After each event the
-    /// runtime state is written before any effect is carried out (ADR-0005).
+    /// runtime state is written, and only once the write has finished are the
+    /// effects carried out (ADR-0005, SW-34).
     package func run() async {
         for await event in events {
             let before = state
             let effects = state.handle(event)
             await persist(after: event, from: before)
-            for effect in effects {
-                // SW-40: every effect case is carried out here.
-                switch effect {}
-            }
+            await effectDispatcher.dispatch(effects)
         }
     }
 }

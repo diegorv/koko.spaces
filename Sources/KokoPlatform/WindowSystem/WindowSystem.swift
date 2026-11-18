@@ -19,4 +19,14 @@ package protocol WindowSystem: AnyObject {
     /// coordinate space (SW-41), without touching its size. Throws the
     /// `AccessibilityError` the app answered with.
     func setPosition(of window: LiveBinding, to position: CGPoint) async throws
+
+    /// Brings a window back on screen at `frame`, in the core's coordinate space.
+    func restore(_ window: LiveBinding, to frame: Frame) async throws
+
+    /// Moves a window's top-left corner to the park point `position`
+    /// without touching its size (ADR-0003).
+    func park(_ window: LiveBinding, at position: CGPoint) async throws
+
+    /// Raises a window and activates its app.
+    func focus(_ window: LiveBinding) async throws
 }

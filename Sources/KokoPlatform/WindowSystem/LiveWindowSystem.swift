@@ -69,6 +69,17 @@ package final class LiveWindowSystem: WindowSystem {
         try await worker.setPosition(position, ofWindow: window.windowID)
     }
 
+    /// Not carried out yet: the restore plan (size, position, size, with the
+    /// enhanced-user-interface flag off) is Issue 11's.
+    package func restore(_ window: LiveBinding, to frame: Frame) async throws {}
+
+    /// Not carried out yet: Issue 11 makes restore, park and focus live
+    /// together, so no window is parked that could not come back.
+    package func park(_ window: LiveBinding, at position: CGPoint) async throws {}
+
+    /// Not carried out yet: raising the window and activating its app is Issue 11's.
+    package func focus(_ window: LiveBinding) async throws {}
+
     /// Sends the window notifications of every app scanned from now on, and
     /// of those scanned already, to `handler`, on each app's worker thread.
     package func startWatching(_ handler: @escaping @Sendable (Int32, AccessibilityNotification) -> Void) {

@@ -1,0 +1,200 @@
+import CoreGraphics
+import KokoCore
+import Testing
+
+struct SwitchTests {
+    private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+    private let vimFrame = Frame(x: 600, y: 200, width: 800, height: 500)
+    private let groceriesFrame = Frame(x: 100, y: 100, width: 600, height: 400)
+    private let recipesFrame = Frame(x: 700, y: 300, width: 600, height: 400)
+    /// The right half of the main display's visible frame.
+    private let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+    /// One point inside the bottom-right corner of the main display's visible frame.
+    private let parkPoint = CGPoint(x: 1511, y: 981)
+    private let main = Fixtures.mainDisplay.id
+    private let workspace1 = WorkspaceID(rawValue: 1)
+    private let workspace2 = WorkspaceID(rawValue: 2)
+
+    private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
+    private let notes21 = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+    private let notes22 = LiveBinding(pid: 502, processStart: 5_020, windowID: 22)
+
+    private func key(_ rawValue: Int) -> WindowKey { WindowKey(rawValue: rawValue) }
+
+    private func terminal(_ windows: [WindowCandidate]) -> ObservedApp {
+        Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: windows)
+    }
+
+    private func notes(_ windows: [WindowCandidate]) -> ObservedApp {
+        Fixtures.app(pid: 502, bundleID: "com.apple.Notes", windows: windows)
+    }
+
+    /// Workspace 1 active with Terminal's windows 11 and 12 (keys 1 and 2,
+    /// window 11 focused last), and workspace 2 parked with Notes' windows 21
+    /// in the right-half zone and 22 at its free frame (keys 3 and 4, window
+    /// 22 focused last).
+    private func twoWorkspaces() throws -> WorkspaceState {
+        let terminalWindows = [Fixtures.window(11, terminalFrame), Fixtures.window(12, vimFrame)]
+        var state = Fixtures.launchedState(apps: [terminal(terminalWindows)])
+        expectInvariantsHold(state)
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        expectInvariantsHold(state)
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal(terminalWindows),
+                    notes([Fixtures.window(21, groceriesFrame), Fixtures.window(22, recipesFrame)]),
+                ])))
+        expectInvariantsHold(state)
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        let rightZone = try #require(
+            state.workspaces[index].arrangements[state.currentConfiguration]?.zoneLayouts[main]
+        )
+        .zones[1].id
+        state.workspaces[index].arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: 3)] =
+            .zone(id: rightZone, display: main)
+        expectInvariantsHold(state)
+        _ = state.handle(.activated(pid: 502, focusedWindow: 22))
+        expectInvariantsHold(state)
+        _ = state.handle(.switchTo(workspace1))
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test
+    func
+        `switching restores the target's members to their placements, parks every other window, then focuses the target's last focused member`()
+        throws
+    {
+        var state = try twoWorkspaces()
+
+        let effects = state.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(window: key(3), binding: notes21, frame: rightHalf),
+                .restore(window: key(4), binding: notes22, frame: recipesFrame),
+                .park(window: key(1), binding: terminal11, position: parkPoint),
+                .park(window: key(2), binding: terminal12, position: parkPoint),
+                .focus(window: key(4), binding: notes22),
+            ])
+        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .normal))
+        #expect(
+            state.windows.mapValues(\.visibility) == [
+                key(1): .parked(lastShown: terminalFrame),
+                key(2): .parked(lastShown: vimFrame),
+                key(3): .shown(frame: rightHalf),
+                key(4): .shown(frame: recipesFrame),
+            ])
+    }
+
+    @Test func `switching to the active workspace with everything in place returns no effects`() throws {
+        var state = try twoWorkspaces()
+        let before = state
+
+        let effects = state.handle(.switchTo(workspace1))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state == before)
+    }
+
+    @Test func `switching to the active workspace with one member wrongly parked returns exactly one restore`() throws {
+        var state = try twoWorkspaces()
+        state.windows[key(1)]?.visibility = .parked(lastShown: terminalFrame)
+
+        let effects = state.handle(.switchTo(workspace1))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.restore(window: key(1), binding: terminal11, frame: terminalFrame)])
+        #expect(state.desk == Desk(active: workspace1, previous: workspace2, view: .normal))
+    }
+
+    enum LeftAlone: CaseIterable {
+        case minimized
+        case appHidden
+        case fullscreen
+
+        func window(_ windowID: UInt32, _ frame: Frame) -> WindowCandidate {
+            Fixtures.window(
+                windowID, frame, isMinimized: self == .minimized, isAppHidden: self == .appHidden,
+                isFullscreen: self == .fullscreen)
+        }
+    }
+
+    @Test(arguments: LeftAlone.allCases)
+    func `a window left alone is neither parked nor restored by a switch and keeps its membership`(
+        leftAlone: LeftAlone
+    ) throws {
+        var state = try twoWorkspaces()
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([leftAlone.window(11, terminalFrame), Fixtures.window(12, vimFrame)]),
+                    notes([leftAlone.window(21, groceriesFrame), Fixtures.window(22, recipesFrame)]),
+                ])))
+        let members = state.workspaces.map { Set($0.members.values.compactMap(\.window)) }
+
+        let effects = state.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(window: key(4), binding: notes22, frame: recipesFrame),
+                .park(window: key(2), binding: terminal12, position: parkPoint),
+                .focus(window: key(4), binding: notes22),
+            ])
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: terminalFrame))
+        #expect(state.windows[key(3)]?.visibility == .parked(lastShown: groceriesFrame))
+        #expect(state.workspaces.map { Set($0.members.values.compactMap(\.window)) } == members)
+    }
+
+    @Test func `a member whose zone is not in the arrangement is restored at its last shown frame`() throws {
+        var state = try twoWorkspaces()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        state.workspaces[index].arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: 3)] =
+            .zone(id: ZoneID(rawValue: 99), display: main)
+
+        let effects = state.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(effects.first == .restore(window: key(3), binding: notes21, frame: groceriesFrame))
+    }
+
+    @Test func `a switch focuses nothing when the target's last focused member is left alone`() throws {
+        var state = try twoWorkspaces()
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(11, terminalFrame), Fixtures.window(12, vimFrame)]),
+                    notes([
+                        Fixtures.window(21, groceriesFrame), Fixtures.window(22, recipesFrame, isMinimized: true),
+                    ]),
+                ])))
+
+        let effects = state.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(window: key(3), binding: notes21, frame: rightHalf),
+                .park(window: key(1), binding: terminal11, position: parkPoint),
+                .park(window: key(2), binding: terminal12, position: parkPoint),
+            ])
+    }
+
+    @Test func `a switch before the first launch or to an unknown workspace changes nothing`() throws {
+        var unlaunched = WorkspaceState()
+        #expect(unlaunched.handle(.switchTo(workspace1)) == [])
+        #expect(unlaunched == WorkspaceState())
+
+        var state = try twoWorkspaces()
+        let before = state
+        #expect(state.handle(.switchTo(WorkspaceID(rawValue: 99))) == [])
+        #expect(state == before)
+    }
+}

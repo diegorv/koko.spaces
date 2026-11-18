@@ -6,8 +6,9 @@ import KokoCore
 /// close, move, swap native tabs, minimize and get retitled; apps launch,
 /// quit, hide and stop answering; displays are plugged, unplugged and made
 /// main; the session locks; koko quits, and relaunches from its runtime state
-/// in the same boot session or after a reboot. A new event case gets a branch
-/// here, so the random sequence covers it.
+/// in the same boot session or after a reboot; the user switches workspaces
+/// and creates new ones. A new event case gets a branch here, so the random
+/// sequence covers it.
 struct RandomEvents {
     /// One running app of the simulated desk with every window it has.
     private struct App {
@@ -88,7 +89,30 @@ struct RandomEvents {
             return .quit
         }
         if roll < 0.18 { return activated() }
+        if roll < 0.32,
+            let target = state.workspaces.filter({ keepsLeftAloneWindowsInPlace(state, showing: $0) })
+                .randomElement(using: &generator)
+        {
+            return .switchTo(target.id)
+        }
+        if roll < 0.335, keepsLeftAloneWindowsInPlace(state, showing: nil) { return .newWorkspace }
         return .observed(observation())
+    }
+
+    /// Whether every window left alone is in place once `workspace` (nil: a
+    /// new, empty one) is shown: shown when it is a member, parked otherwise.
+    /// A switch never moves such a window, and the core does not yet act when
+    /// one comes back out of place, which would break invariant 4: a member of
+    /// another workspace left shown, or a member of the active one left parked.
+    /// Issue 18 handles both and removes this filter; until then such switches
+    /// are not generated.
+    private func keepsLeftAloneWindowsInPlace(_ state: WorkspaceState, showing workspace: Workspace?) -> Bool {
+        let members = Set(workspace?.members.values.compactMap(\.window) ?? [])
+        return state.windows.values.allSatisfy { window in
+            guard window.isLeftAlone else { return true }
+            let isParked = if case .parked = window.visibility { true } else { false }
+            return members.contains(window.key) != isParked
+        }
     }
 
     /// A launch, after a few random changes to the desk.
