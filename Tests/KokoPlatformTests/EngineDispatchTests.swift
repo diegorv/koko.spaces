@@ -227,6 +227,96 @@ struct EngineDispatchTests {
         #expect(windowSystem.calls == [.park(terminal11, parkPoint), .park(terminal12, parkPoint)])
     }
 
+    // MARK: ⌘Tab and the Dock
+
+    /// Minimizes Terminal's window 11 in the window table, or restores it.
+    private func setTerminal11Minimized(_ isMinimized: Bool) {
+        guard case .answered(var windows) = windowSystem.apps[0].answer else {
+            Issue.record("Terminal's fixture answer is not .answered")
+            return
+        }
+        windows[0].isMinimized = isMinimized
+        windowSystem.apps[0].answer = .answered(windows)
+    }
+
+    @Test func `after a switch, the activation that koko's own focus causes starts no further switch`() async {
+        let engine = await launchedEngine()
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        windowSystem.apps.append(notes())
+        await engine.process(.newWorkspace)
+        await engine.process(.observed(await observation()))
+        await engine.process(.setBuildMode(false))
+        await engine.process(.activated(pid: 502, focusedWindow: 21))
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.waitForEffects()
+        #expect(windowSystem.calls.contains(.focus(terminal11)))
+        let calls = windowSystem.calls
+
+        // macOS reports the activation: NSWorkspace's, through a scan, and the app's focus change.
+        windowSystem.frontmostWindow = terminal11.windowID
+        await engine.process(.observed(await observation()))
+        await engine.process(.activated(pid: 501, focusedWindow: windowSystem.lastObservation?.frontmostWindow))
+        await engine.process(.activated(pid: 501, focusedWindow: terminal11.windowID))
+        await engine.waitForEffects()
+
+        #expect(windowSystem.calls == calls)
+        #expect(engine.state.desk.active == WorkspaceID(rawValue: 1))
+    }
+
+    @Test
+    func `a window restored from the Dock takes the desk to its workspace even when the parks before it landed late`()
+        async
+    {
+        let engine = await launchedEngine()
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        setTerminal11Minimized(true)
+        await engine.process(.observed(await observation()))
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        #expect(windowSystem.calls == [.park(terminal12, parkPoint)])
+
+        // The scheduler's time stands still, so window 12's park landed no
+        // earlier than the next observation was taken.
+        setTerminal11Minimized(false)
+        await engine.process(.observed(await observation()))
+        await engine.waitForEffects()
+
+        #expect(engine.state.desk.active == WorkspaceID(rawValue: 1))
+        #expect(
+            windowSystem.calls == [
+                .park(terminal12, parkPoint), .restore(terminal12, vimFrame), .focus(terminal11),
+            ])
+    }
+
+    @Test
+    func `a window restored from the Dock parks the workspace it leaves even when that workspace's moves landed late`()
+        async
+    {
+        let engine = await launchedEngine()
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        setTerminal11Minimized(true)
+        await engine.process(.observed(await observation()))
+        await engine.process(.newWorkspace)
+        windowSystem.apps.append(notes())
+        await engine.process(.observed(await observation()))
+        await engine.process(.setBuildMode(false))
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.process(.switchTo(WorkspaceID(rawValue: 2)))
+        await engine.waitForEffects()
+        #expect(windowSystem.frame(of: 21) == notesFrame)
+
+        // The scheduler's time stands still, so window 21's moves landed no
+        // earlier than the next observation was taken.
+        setTerminal11Minimized(false)
+        await engine.process(.observed(await observation()))
+        await engine.waitForEffects()
+
+        #expect(engine.state.desk.active == WorkspaceID(rawValue: 1))
+        #expect(calls(of: 502).last.map { if case .park = $0 { true } else { false } } == true)
+        #expect(windowSystem.frame(of: 21) != notesFrame)
+        #expect(cappedReparks.windows.isEmpty)
+    }
+
     // MARK: Quit and logout
 
     @Test func `on quit every restore reaches the window system before the clean-shutdown write`() async throws {

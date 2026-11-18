@@ -1,25 +1,85 @@
+import CoreGraphics
 import KokoCore
 import Testing
 
 struct ActivatedTests {
-    private let terminal = Fixtures.app(
-        pid: 501,
-        windows: [
-            Fixtures.window(11, Frame(x: 40, y: 60, width: 800, height: 500)),
-            Fixtures.window(12, Frame(x: 700, y: 300, width: 600, height: 400)),
-        ])
+    private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+    private let vimFrame = Frame(x: 700, y: 300, width: 600, height: 400)
+    private let mailFrame = Frame(x: 100, y: 100, width: 600, height: 400)
+    /// One point inside the bottom-right corner of the main display's visible frame.
+    private let parkPoint = CGPoint(x: 1511, y: 981)
+    private let main = Fixtures.mainDisplay.id
+    private let workspace1 = WorkspaceID(rawValue: 1)
+    private let workspace2 = WorkspaceID(rawValue: 2)
 
-    @Test func `activated for a shown member makes it its workspace's most recently focused member`() {
-        var state = Fixtures.launchedState(apps: [terminal])
+    private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
+    private let mail31 = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
+
+    private func key(_ rawValue: Int) -> WindowKey { WindowKey(rawValue: rawValue) }
+    private func member(_ rawValue: Int) -> MemberID { MemberID(rawValue: rawValue) }
+
+    private func terminal(_ windows: [WindowCandidate]) -> ObservedApp {
+        Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: windows)
+    }
+
+    private func mail(_ windows: [WindowCandidate]) -> ObservedApp {
+        Fixtures.app(pid: 503, bundleID: "com.apple.mail", windows: windows)
+    }
+
+    /// Where a window of `frame`'s size sits once parked.
+    private func parked(_ frame: Frame) -> Frame {
+        Frame(x: parkPoint.x, y: parkPoint.y, width: frame.width, height: frame.height)
+    }
+
+    /// Workspace 1 with Terminal's windows 11 and 12 (keys 1 and 2, members 1 and 2).
+    private func oneWorkspace() -> WorkspaceState {
+        Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame), Fixtures.window(12, vimFrame)])])
+    }
+
+    /// Workspace 1 parked with Terminal's window 11 and Mail's window 31
+    /// (keys 1 and 2, members 1 and 2, window 11 focused last), and
+    /// workspace 2 active in the normal view with Terminal's window 12
+    /// (key 3, member 3, focused last).
+    private func twoWorkspaces() -> WorkspaceState {
+        var state = Fixtures.launchedState(
+            apps: [terminal([Fixtures.window(11, terminalFrame)]), mail([Fixtures.window(31, mailFrame)])])
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(11, parked(terminalFrame)), Fixtures.window(12, vimFrame)]),
+                    mail([Fixtures.window(31, parked(mailFrame))]),
+                ])))
+        _ = state.handle(.setBuildMode(false))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        expectInvariantsHold(state)
+        return state
+    }
+
+    private func memberWindows(of workspace: WorkspaceID, in state: WorkspaceState) -> Set<WindowKey> {
+        Set(state.workspaces.first { $0.id == workspace }?.members.values.compactMap(\.window) ?? [])
+    }
+
+    // MARK: Shown and untracked windows
+
+    @Test func `activated for a shown member only makes it its workspace's most recently focused member`() {
+        var state = oneWorkspace()
 
         let effects = state.handle(.activated(pid: 501, focusedWindow: 12))
 
         expectInvariantsHold(state)
         #expect(effects == [])
-        #expect(state.workspaces.first?.lastFocused == MemberID(rawValue: 2))
+        #expect(state.workspaces.first?.lastFocused == member(2))
 
-        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
-        #expect(state.workspaces.first?.lastFocused == MemberID(rawValue: 1))
+        let before = state
+        let again = state.handle(.activated(pid: 501, focusedWindow: 11))
+        var expected = before
+        expected.workspaces[0].lastFocused = member(1)
+        expected.focusHistory = [member(1), member(2)]
+        #expect(again == [])
+        #expect(state == expected)
     }
 
     @Test(arguments: [
@@ -28,7 +88,7 @@ struct ActivatedTests {
         (pid: Int32(777), focusedWindow: UInt32?.some(11)),
     ])
     func `activated for a window koko does not track changes nothing`(pid: Int32, focusedWindow: UInt32?) {
-        var state = Fixtures.launchedState(apps: [terminal])
+        var state = oneWorkspace()
         _ = state.handle(.activated(pid: 501, focusedWindow: 12))
         let before = state
 
@@ -39,14 +99,103 @@ struct ActivatedTests {
         #expect(state == before)
     }
 
-    @Test func `activated for a parked member changes nothing`() {
-        var state = Fixtures.launchedState(apps: [terminal])
-        let key = WindowKey(rawValue: 2)
-        state.windows[key]?.visibility = .parked(lastShown: Frame(x: 700, y: 300, width: 600, height: 400))
+    // MARK: Parked windows
+
+    @Test(arguments: [false, true])
+    func `activating a parked window whose app has a shown member here focuses that one and moves nothing`(
+        isBuilding: Bool
+    ) {
+        var state = twoWorkspaces()
+        _ = state.handle(.setBuildMode(isBuilding))
+        state.workspaces[1].lastFocused = nil
+        let membership = state.workspaces.map(\.members)
+
+        let effects = state.handle(.activated(pid: 501, focusedWindow: 11))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.focus(window: key(3), binding: terminal12)])
+        #expect(state.desk.active == workspace2)
+        #expect(state.desk.view == (isBuilding ? .building : .normal))
+        #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
+        #expect(state.workspaces.map(\.members) == membership)
+        #expect(state.activeWorkspace?.lastFocused == member(3))
+    }
+
+    @Test
+    func
+        `activating a parked window whose app has no shown window here switches to its workspace, then focuses that window`()
+    {
+        var state = twoWorkspaces()
+        var switched = state
+        let switching = switched.handle(.switchTo(workspace1))
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(window: key(1), binding: terminal11, frame: terminalFrame),
+                .restore(window: key(2), binding: mail31, frame: mailFrame),
+                .park(window: key(3), binding: terminal12, position: parkPoint),
+                .focus(window: key(2), binding: mail31),
+            ])
+        #expect(Array(effects.dropLast()) == switching.filter { if case .focus = $0 { false } else { true } })
+        #expect(state.desk == Desk(active: workspace1, previous: workspace2, view: .normal))
+        #expect(state.activeWorkspace?.lastFocused == member(2))
+    }
+
+    @Test
+    func
+        `in the building view, activating a parked window of another workspace brings it into the active one at its last shown frame`()
+    {
+        var state = twoWorkspaces()
+        _ = state.handle(.setBuildMode(true))
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.restore(window: key(2), binding: mail31, frame: mailFrame)])
+        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .building))
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: mailFrame))
+        #expect(memberWindows(of: workspace2, in: state) == [key(2), key(3)])
+        #expect(memberWindows(of: workspace1, in: state) == [key(1)])
+        #expect(
+            state.activeWorkspace?.arrangements[state.currentConfiguration]?.placements[member(2)]
+                == .free(frame: mailFrame, display: main))
+        let placementsLeft = state.workspaces[0].arrangements.values.map(\.placements)
+        #expect(placementsLeft.allSatisfy { $0[member(2)] == nil })
+        #expect(state.activeWorkspace?.lastFocused == member(2))
+    }
+
+    @Test
+    func `a window brought into the building view is no longer its old workspace's most recently focused member`() {
+        var state = twoWorkspaces()
+        state.workspaces[0].lastFocused = member(2)
+        _ = state.handle(.setBuildMode(true))
+
+        _ = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        expectInvariantsHold(state)
+        #expect(state.workspaces[0].lastFocused == nil)
+    }
+
+    @Test
+    func `activating a parked member of the active workspace, left alone while its app is hidden, changes nothing`() {
+        var state = twoWorkspaces()
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(11, parked(terminalFrame)), Fixtures.window(12, vimFrame)]),
+                    mail([Fixtures.window(31, parked(mailFrame), isAppHidden: true)]),
+                ])))
+        _ = state.handle(.switchTo(workspace1))
+        #expect(state.windows[key(2)]?.visibility == .parked(lastShown: mailFrame))
         let before = state
 
-        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
 
+        expectInvariantsHold(state)
+        #expect(effects == [])
         #expect(state == before)
     }
 }

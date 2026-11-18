@@ -11,13 +11,20 @@ extension WorkspaceState {
     /// nothing. Either way the name prompt closes. A workspace that does not
     /// exist, or a switch before the first launch, changes nothing.
     mutating func switchTo(_ target: WorkspaceID) -> [Effect] {
-        guard let active = desk.active, workspaces.contains(where: { $0.id == target }) else { return [] }
+        let (moves, focus) = switchDesk(to: target)
+        return moves + focus
+    }
+
+    /// `switchTo`, with its restores and parks apart from its focus, so a
+    /// caller can add parks of its own before the focus.
+    mutating func switchDesk(to target: WorkspaceID) -> (moves: [Effect], focus: [Effect]) {
+        guard let active = desk.active, workspaces.contains(where: { $0.id == target }) else { return ([], []) }
         desk.view = .normal
         namePrompt = nil
-        guard target != active else { return assertDesk() }
+        guard target != active else { return (assertDesk(), []) }
         desk.previous = active
         desk.active = target
-        return assertDesk() + focusEffect()
+        return (assertDesk(), focusEffect())
     }
 
     /// The `newWorkspace` rule: a workspace with the lowest free number from

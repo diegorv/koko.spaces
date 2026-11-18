@@ -6,7 +6,8 @@ import KokoCore
 /// close, move, swap native tabs, minimize and get retitled; apps launch,
 /// quit, hide and stop answering; displays are plugged, unplugged and made
 /// main; the session locks; koko quits, and relaunches from its runtime state
-/// in the same boot session or after a reboot; the user switches workspaces,
+/// in the same boot session or after a reboot; the user activates apps
+/// (⌘Tab, the Dock), switches workspaces,
 /// creates new ones and confirms or cancels their name prompt, presses the
 /// switch and send hotkeys, enters and leaves build mode, picks templates,
 /// renames workspaces, and drags windows
@@ -23,6 +24,12 @@ struct RandomEvents {
         var isKoko: Bool
         var isAnswering: Bool
         var windows: [WindowCandidate]
+    }
+
+    /// A window as the core knows it: its app and its CoreGraphics id.
+    private struct Sighting: Hashable {
+        var pid: Int32
+        var windowID: UInt32
     }
 
     /// The drag in progress: the grabbed window, where it is and where the cursor is.
@@ -120,16 +127,13 @@ struct RandomEvents {
             return .quit
         }
         if isButtonDown, chance(0.93) { return continuedDrag() }
-        if roll < 0.18 { return activated() }
-        if roll < 0.32,
-            let target = state.workspaces.filter({ keepsLeftAloneWindowsInPlace(state, showing: $0) })
-                .randomElement(using: &generator)
-        {
+        if roll < 0.18 { return activated(state) }
+        if roll < 0.32, let target = state.workspaces.randomElement(using: &generator) {
             return .switchTo(target.id)
         }
-        if roll < 0.335, keepsLeftAloneWindowsInPlace(state, showing: nil) { return .newWorkspace }
+        if roll < 0.335 { return .newWorkspace }
         if roll < 0.45, !isButtonDown { return mouseDown(state) }
-        if roll < 0.6 { escape(seenBy: state) }
+        if roll < 0.6 { escape(seenBy: state) } else if roll < 0.7 { bringBackOneLeftAloneWindow(seenBy: state) }
         return .observed(observation())
     }
 
@@ -141,11 +145,7 @@ struct RandomEvents {
         if let prompt = promptAnswer(state) { return prompt }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
         if roll < 0.02 {
-            let number = digit(
-                mostlyOneOf: state.workspaces.filter { keepsLeftAloneWindowsInPlace(state, showing: $0) })
-            let target = state.workspaces.first { $0.number == number }
-            guard target.map({ keepsLeftAloneWindowsInPlace(state, showing: $0) }) ?? true else { return nil }
-            return .switchToNumber(number)
+            return .switchToNumber(digit(mostlyOneOf: state.workspaces))
         }
         guard roll < 0.04 else { return roll < 0.07 ? buildModeEvent(state) : nil }
         let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != state.desk.active })
@@ -164,17 +164,11 @@ struct RandomEvents {
     }
 
     /// While the name prompt is open, now and then Esc, which cancels the
-    /// new workspace, or Return, which confirms the typed name. A cancel that
-    /// would bring back a workspace with a window left alone out of place is
-    /// not generated (see `keepsLeftAloneWindowsInPlace`).
+    /// new workspace, or Return, which confirms the typed name.
     private mutating func promptAnswer(_ state: WorkspaceState) -> Event? {
         guard let prompt = state.namePrompt else { return nil }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
-        if roll < 0.25 {
-            let previous = state.workspaces.first { $0.id == state.desk.previous }
-            guard let previous, keepsLeftAloneWindowsInPlace(state, showing: previous) else { return nil }
-            return .cancelNewWorkspace
-        }
+        if roll < 0.25 { return .cancelNewWorkspace }
         guard roll < 0.4 else { return nil }
         let names = ["Code", "Workspace 2", "  "]
         return .rename(prompt, to: names[Int.random(in: names.indices, using: &hotkeys)])
@@ -211,22 +205,6 @@ struct RandomEvents {
         guard Double.random(in: 0..<1, using: &hotkeys) < 0.7, let number = numbers.randomElement(using: &hotkeys)
         else { return Int.random(in: 1...9, using: &hotkeys) }
         return number
-    }
-
-    /// Whether every window left alone is in place once `workspace` (nil: a
-    /// new, empty one) is shown: shown when it is a member, parked otherwise.
-    /// A switch never moves such a window, and the core does not yet act when
-    /// one comes back out of place, which would break invariant 4: a member of
-    /// another workspace left shown, or a member of the active one left parked.
-    /// Issue 18 handles both and removes this filter; until then such switches
-    /// are not generated.
-    private func keepsLeftAloneWindowsInPlace(_ state: WorkspaceState, showing workspace: Workspace?) -> Bool {
-        let members = Set(workspace?.members.values.compactMap(\.window) ?? [])
-        return state.windows.values.allSatisfy { window in
-            guard window.isLeftAlone else { return true }
-            let isParked = if case .parked = window.visibility { true } else { false }
-            return members.contains(window.key) != isParked
-        }
     }
 
     /// Carries out the core's effects on the desk, as the Engine would:
@@ -285,8 +263,26 @@ struct RandomEvents {
         return .launched(persisted: persisted, observation: observation(), bootSession: bootSession)
     }
 
-    /// An app activated with its focused window, sometimes none, sometimes an app koko never saw.
-    private mutating func activated() -> Event {
+    /// An app activated with its focused window: often a window the core
+    /// has parked, some of them of an app with a window shown in the active
+    /// workspace, else any window of a running app (shown, untracked or
+    /// none), sometimes an app koko never saw.
+    private mutating func activated(_ state: WorkspaceState) -> Event {
+        let active = Set(state.activeWorkspace?.members.values.compactMap(\.window) ?? [])
+        let shownHere = Set(
+            state.windows.values.filter { window in
+                guard active.contains(window.key), !window.isLeftAlone, case .shown = window.visibility else {
+                    return false
+                }
+                return true
+            }.map(\.binding.pid))
+        let parked = state.windows.values.filter { if case .parked = $0.visibility { true } else { false } }
+            .sorted { $0.key.rawValue < $1.key.rawValue }
+        let roll = Double.random(in: 0..<1, using: &generator)
+        let candidates = roll < 0.3 ? parked.filter { shownHere.contains($0.binding.pid) } : roll < 0.5 ? parked : []
+        if let window = candidates.randomElement(using: &generator) {
+            return .activated(pid: window.binding.pid, focusedWindow: window.binding.windowID)
+        }
         guard let app = apps.randomElement(using: &generator), !chance(0.1) else {
             return .activated(pid: 9_999, focusedWindow: chance(0.5) ? nil : nextWindowID)
         }
@@ -476,6 +472,28 @@ struct RandomEvents {
         apps[app].windows[window].frame.x = centre.x - apps[app].windows[window].frame.width / 2
         apps[app].windows[window].frame.y = centre.y - apps[app].windows[window].frame.height / 2
         parked.remove(apps[app].windows[window].windowID)
+    }
+
+    /// A window left alone comes back: restored from the Dock, out of native
+    /// fullscreen, or its app unhidden, which unhides every window of the
+    /// app. Mostly one that `state` tracks, since many left-alone windows
+    /// are ones koko never manages.
+    private mutating func bringBackOneLeftAloneWindow(seenBy state: WorkspaceState) {
+        let tracked = Set(state.windows.values.map { Sighting(pid: $0.binding.pid, windowID: $0.binding.windowID) })
+        let onlyTracked = chance(0.8)
+        let leftAlone = apps.indices.flatMap { app in
+            apps[app].windows.indices.filter {
+                let window = apps[app].windows[$0]
+                guard !onlyTracked || tracked.contains(Sighting(pid: apps[app].pid, windowID: window.windowID)) else {
+                    return false
+                }
+                return window.isMinimized || window.isAppHidden || window.isFullscreen
+            }.map { (app, $0) }
+        }
+        guard let (app, window) = leftAlone.randomElement(using: &generator) else { return }
+        apps[app].windows[window].isMinimized = false
+        apps[app].windows[window].isFullscreen = false
+        for index in apps[app].windows.indices { apps[app].windows[index].isAppHidden = false }
     }
 
     /// A native-tab switch: one window keeps everything but its CoreGraphics id.

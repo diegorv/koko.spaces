@@ -4,7 +4,7 @@
 
 **Blocked by:** 11
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -22,14 +22,16 @@
 **Glossary:** switch, active workspace, member, most recently focused member, park / parked, last shown frame, build mode, left alone.
 **Rules:** SW-12, SW-23, SW-40; ADR-0002.
 
-- [ ] A reducer test: activating an app whose reported window is parked, while the active workspace has a shown member window of that app, focuses the shown one and returns no restore or park.
-- [ ] A reducer test: activating a parked window when the app has no shown window here returns the same effects as switching to its workspace, followed by focus on that window.
-- [ ] A reducer test: in the building view, activating a parked window of another workspace makes it a member of the active workspace with a free placement at its last shown frame, restores it, and removes it from the other workspace.
-- [ ] Reducer tests: a minimized member of a non-active workspace observed restored switches the desk to its workspace (the same effects as switching there, then focus on it) and is not parked; a minimized member of the active workspace observed restored clears its left-alone state and, when it is shown, returns no effect; a parked member of the active workspace whose app is unhidden is restored to its placement, so invariant 4 holds.
-- [ ] The random-sequence generator no longer filters out switches that leave a left-alone window out of place (`keepsLeftAloneWindowsInPlace` in `Tests/KokoCoreTests/Support/RandomEvents.swift`, Issue 10).
-- [ ] Reducer tests: activating an untracked window changes nothing; activating a shown member only updates the most recently focused member.
-- [ ] An Engine test: after a switch, the activation caused by koko's own focus effect produces no further switch.
-- [ ] The random-sequence generator includes activations of shown, parked and untracked windows in both views, and left-alone windows coming back, and the invariants hold.
-- [ ] The typecheck check and the full suite pass.
+- [x] A reducer test: activating an app whose reported window is parked, while the active workspace has a shown member window of that app, focuses the shown one and returns no restore or park.
+- [x] A reducer test: activating a parked window when the app has no shown window here returns the same effects as switching to its workspace, followed by focus on that window.
+- [x] A reducer test: in the building view, activating a parked window of another workspace makes it a member of the active workspace with a free placement at its last shown frame, restores it, and removes it from the other workspace.
+- [x] Reducer tests: a minimized member of a non-active workspace observed restored switches the desk to its workspace (the same effects as switching there, then focus on it) and is not parked; a minimized member of the active workspace observed restored clears its left-alone state and, when it is shown, returns no effect; a parked member of the active workspace whose app is unhidden is restored to its placement, so invariant 4 holds.
+- [x] The random-sequence generator no longer filters out switches that leave a left-alone window out of place (`keepsLeftAloneWindowsInPlace` in `Tests/KokoCoreTests/Support/RandomEvents.swift`, Issue 10).
+- [x] Reducer tests: activating an untracked window changes nothing; activating a shown member only updates the most recently focused member.
+- [x] An Engine test: after a switch, the activation caused by koko's own focus effect produces no further switch.
+- [x] The random-sequence generator includes activations of shown, parked and untracked windows in both views, and left-alone windows coming back, and the invariants hold.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/18-cmd-tab-and-dock-follow-the-window`: activating a parked window (⌘Tab, Dock) focuses a shown window of the app here or switches to its workspace (or brings it in, in the building view); left-alone windows coming back switch or restore. Fixes from review round 1: re-park rules apply only to windows parked before the observation (new EngineDispatchTests test), exhaustive `switch event` in RandomSequenceTests, discovery.md updated. Known limitation: a stale post-scan activation (⌘Tab plus a workspace switch within one scan) is not dropped. Exception to Story 55 per review round 1, finding 4. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; full suite `swift test` at c8feaa2 exit 0 (122 tests in 25 suites, 247 tests in 31 suites, no failures). Reviews: round 1 APPROVED (findings fixed), round 2 APPROVED (no findings).

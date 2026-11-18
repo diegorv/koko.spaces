@@ -3,9 +3,11 @@ extension WorkspaceState {
     /// against the state. New managed main-display windows join the active
     /// workspace once the left mouse button is up, gone windows and windows
     /// moved to another display leave, a native-tab swap re-binds its window
-    /// key (ADR-0004), and titles and left-alone states refresh. A parked
-    /// window seen back on the main display is parked again once the left
-    /// mouse button is up; those parks are the only effects it returns.
+    /// key (ADR-0004), and titles and left-alone states refresh. A window
+    /// whose left-alone state ends out of place takes the desk with it (see
+    /// `followComebacks`). A parked window seen back on the main display is
+    /// parked again once the left mouse button is up. Returns the comeback's
+    /// restores and parks, then those re-parks, then the comeback's focus.
     ///
     /// A locked session, an observation with no display (sleep and wake
     /// glitches) or one before the first launch is ignored entirely.
@@ -28,6 +30,7 @@ extension WorkspaceState {
         }
         guard let main = mainDisplay else { return [] }
 
+        let wasLeftAlone = windows.values.filter(\.isLeftAlone).map(\.key)
         let listed = Set(observation.windowList.map(\.windowID))
         eligibility.forgetWindows(notListedIn: listed, running: observation.runningPIDs)
 
@@ -91,16 +94,47 @@ extension WorkspaceState {
         for key in leaving.sorted(by: { $0.rawValue < $1.rawValue }) {
             forgetWindow(key)
         }
+        // Followed whatever the button, since the left-alone states are
+        // already refreshed, and before new windows join, so that they join
+        // the workspace the desk switches to.
+        let comeback = followComebacks(wasLeftAlone.filter { windows[$0]?.isLeftAlone == false })
         // A tab torn out of a browser is a new window while the button is
         // still down; it joins on the first observation after the drop (story 68).
         // Story 55: nothing is pulled from the user's hand.
-        guard !observation.isLeftMouseDown else { return [] }
+        guard !observation.isLeftMouseDown else { return comeback.moves + comeback.focus }
         for (index, entry) in joining.enumerated() where !swapped.contains(index) {
             joinActiveWorkspace(entry.candidate, of: entry.app, on: main)
         }
-        return escaped.sorted(by: { $0.rawValue < $1.rawValue }).compactMap { key in
-            windows[key].map { .park(window: key, binding: $0.binding, position: parkPosition(of: $0, on: main)) }
+        // A comeback's switch may have restored an escaped window already.
+        let reparks = escaped.sorted(by: { $0.rawValue < $1.rawValue }).compactMap { key -> Effect? in
+            guard let window = windows[key], case .parked = window.visibility else { return nil }
+            return .park(window: key, binding: window.binding, position: parkPosition(of: window, on: main))
         }
+        return comeback.moves + reparks + comeback.focus
+    }
+
+    /// The desk follows windows whose left-alone state just ended (restored
+    /// from the Dock, their app unhidden), so that none stays out of place
+    /// (invariant 4). A shown member of another workspace, which a switch
+    /// left in place while it was left alone, switches the desk to its
+    /// workspace and is focused, as ⌘Tab would; with several, the lowest
+    /// window key wins and the switch parks the others. Otherwise a parked
+    /// member of the active workspace is restored to its placement. Windows
+    /// already in place change nothing.
+    private mutating func followComebacks(_ keys: [WindowKey]) -> (moves: [Effect], focus: [Effect]) {
+        let active = Set(activeWorkspace?.members.values.compactMap(\.window) ?? [])
+        let outOfPlace = keys.sorted(by: { $0.rawValue < $1.rawValue }).filter { key in
+            guard let window = windows[key] else { return false }
+            let isParked = if case .parked = window.visibility { true } else { false }
+            return active.contains(key) == isParked
+        }
+        if let key = outOfPlace.first(where: { !active.contains($0) }),
+            let owner = workspaces.first(where: { $0.members.values.contains { $0.window == key } })
+        {
+            markFocused(key)
+            return switchDesk(to: owner.id)
+        }
+        return (outOfPlace.isEmpty ? [] : assertDesk(), [])
     }
 
     /// What an observation means for one tracked window.

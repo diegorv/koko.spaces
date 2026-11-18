@@ -145,8 +145,9 @@ package final class Engine {
     /// `quit` goes the other way round: its restores are carried out first
     /// and the clean-shutdown flag is written after them, so a quit cut short
     /// leaves a state that still records every parked window. The parks of
-    /// an `observed` event are re-parks of escaped windows, which the
-    /// dispatcher caps.
+    /// an `observed` event of windows already parked before it are re-parks
+    /// of escaped windows, which the dispatcher caps; a window back from
+    /// being left alone can add a switch, whose effects are not capped.
     package func process(_ event: Event) async {
         let before = state
         let effects = state.handle(event)
@@ -158,7 +159,11 @@ package final class Engine {
         }
         await persist(after: event, from: before)
         if case .observed(let observation) = event {
-            effectDispatcher.dispatchReparks(effects, observedAt: observation.time)
+            let wereParked = before.windows.values.filter {
+                if case .parked = $0.visibility { true } else { false }
+            }
+            effectDispatcher.dispatchReparks(
+                effects, observedAt: observation.time, wereParked: Set(wereParked.map(\.key)))
         } else {
             effectDispatcher.dispatch(effects)
         }

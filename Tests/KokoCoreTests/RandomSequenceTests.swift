@@ -177,6 +177,92 @@ struct RandomSequenceTests {
         #expect(dropsOnAnotherDisplay > 0, "seed \(seed)")
     }
 
+    /// What an `activated` or `observed` event did, as the guard below counts it.
+    private enum Outcome: Hashable {
+        /// An activation of a window the core does not track, of a shown one
+        /// or of a parked one, in the view the desk was in.
+        case activatedUntracked(DeskView)
+        case activatedShown(DeskView)
+        case activatedParked(DeskView)
+        /// A parked window whose app has a shown member here: that one is focused.
+        case focusedShownWindowOfTheApp
+        case broughtIntoBuild
+        case activationSwitch
+        /// A left-alone window back out of place in another workspace switched the desk.
+        case comebackSwitch
+        /// A left-alone parked member of the active workspace back: restored.
+        case comebackRestore
+    }
+
+    /// Guards the generator for the ⌘Tab and Dock rules: a sequence in which
+    /// shown, parked or untracked windows were never activated in the normal
+    /// and building views, an activation branch never ran, or no left-alone
+    /// window came back out of place, would keep the invariants without
+    /// testing those rules.
+    @Test(arguments: [1, 42, 20_261_117] as [UInt64])
+    func `random events activate shown, parked and untracked windows in both views and bring left-alone windows back`(
+        seed: UInt64
+    ) throws {
+        var events = RandomEvents(seed: seed)
+        var state = WorkspaceState()
+        var outcomes: [Outcome: Int] = [:]
+        // Building views are short and few windows are parked while left
+        // alone, so this takes longer than the other sequences.
+        for step in 1...8_000 {
+            let event = try events.next(after: state)
+            let before = state
+            let effects = state.handle(event)
+            events.apply(effects)
+            let violations = state.invariantViolations()
+            if !violations.isEmpty {
+                Issue.record("seed \(seed), step \(step), \(event): \(violations)")
+                break
+            }
+            let view = before.desk.view
+            let switched = state.desk.active != before.desk.active
+            switch event {
+            case .activated(let pid, let focusedWindow):
+                let window = before.windows.values.first {
+                    $0.binding.pid == pid && $0.binding.windowID == focusedWindow
+                }
+                guard let window else {
+                    outcomes[.activatedUntracked(view), default: 0] += 1
+                    break
+                }
+                guard case .parked = window.visibility else {
+                    outcomes[.activatedShown(view), default: 0] += 1
+                    break
+                }
+                outcomes[.activatedParked(view), default: 0] += 1
+                if switched {
+                    outcomes[.activationSwitch, default: 0] += 1
+                } else if effects.count == 1, case .focus = effects[0] {
+                    outcomes[.focusedShownWindowOfTheApp, default: 0] += 1
+                } else if effects.count == 1, case .restore = effects[0] {
+                    outcomes[.broughtIntoBuild, default: 0] += 1
+                }
+            case .observed:
+                if switched {
+                    outcomes[.comebackSwitch, default: 0] += 1
+                } else if effects.contains(where: { if case .restore = $0 { true } else { false } }) {
+                    outcomes[.comebackRestore, default: 0] += 1
+                }
+            case .launched, .switchTo, .switchToNumber, .sendFrontWindow, .newWorkspace, .cancelNewWorkspace,
+                .setBuildMode, .toggleBuildMode, .chooseTemplate, .rename, .pointer, .quit:
+                break
+            }
+        }
+
+        let expected: [Outcome] = [
+            .activatedUntracked(.normal), .activatedUntracked(.building), .activatedShown(.normal),
+            .activatedShown(.building), .activatedParked(.normal), .activatedParked(.building),
+            .focusedShownWindowOfTheApp, .broughtIntoBuild, .activationSwitch, .comebackSwitch, .comebackRestore,
+        ]
+        for outcome in expected {
+            #expect(outcomes[outcome, default: 0] > 0, "seed \(seed): no \(outcome)")
+        }
+    }
+
     private func run(seed: UInt64) throws -> WorkspaceState {
         var events = RandomEvents(seed: seed)
         var state = WorkspaceState()

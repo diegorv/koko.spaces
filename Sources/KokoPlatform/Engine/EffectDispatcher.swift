@@ -91,7 +91,12 @@ final class EffectDispatcher: Service {
     /// A re-park of a window whose move is pending or under way, or landed
     /// after the observation was taken, adds nothing and is not counted: the
     /// observation saw the window before that move put it where the state says.
-    func dispatchReparks(_ effects: [Effect], observedAt observed: Duration) {
+    ///
+    /// Only parks of windows in `wereParked`, the ones parked before the
+    /// observation, are re-parks. The other effects, such as the switch of a
+    /// window coming back from being left alone, are queued as `dispatch`
+    /// queues them, so the desk always follows it.
+    func dispatchReparks(_ effects: [Effect], observedAt observed: Duration, wereParked: Set<WindowKey>) {
         guard isRunning else { return }
         let now = scheduler.now
         reparkTimes = reparkTimes.compactMapValues { times in
@@ -101,7 +106,7 @@ final class EffectDispatcher: Service {
         // An observation is never that old, so older landings tell nothing.
         landings = landings.filter { now - $0.value < Self.reparkPeriod }
         for effect in effects {
-            guard let window = effect.movedWindow else {
+            guard case .park(let window, _, _) = effect, wereParked.contains(window) else {
                 enqueue(effect)
                 continue
             }
