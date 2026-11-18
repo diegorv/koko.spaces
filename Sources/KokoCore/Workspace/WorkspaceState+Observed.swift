@@ -1,9 +1,10 @@
 extension WorkspaceState {
     /// The `observed` rule (the spec's "Core rules"): diffs the observation
     /// against the state. New managed main-display windows join the active
-    /// workspace, gone windows and windows moved to another display leave, a
-    /// native-tab swap re-binds its window key (ADR-0004), and titles and
-    /// left-alone states refresh. It never returns an effect.
+    /// workspace once the left mouse button is up, gone windows and windows
+    /// moved to another display leave, a native-tab swap re-binds its window
+    /// key (ADR-0004), and titles and left-alone states refresh. It never
+    /// returns an effect.
     ///
     /// A locked session, an observation with no display (sleep and wake
     /// glitches) or one before the first launch is ignored entirely.
@@ -81,6 +82,9 @@ extension WorkspaceState {
         for key in leaving.sorted(by: { $0.rawValue < $1.rawValue }) {
             forgetWindow(key)
         }
+        // A tab torn out of a browser is a new window while the button is
+        // still down; it joins on the first observation after the drop (story 68).
+        guard !observation.isLeftMouseDown else { return [] }
         for (index, entry) in joining.enumerated() where !swapped.contains(index) {
             joinActiveWorkspace(entry.candidate, of: entry.app, on: main)
         }

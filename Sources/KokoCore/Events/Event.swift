@@ -12,6 +12,8 @@ package enum Event: Equatable, Sendable {
     case switchTo(WorkspaceID)
     /// Create the next numbered, empty workspace and start building it.
     case newWorkspace
+    /// A mouse event from the listen-only tap, or a ⇧ change during a drag.
+    case pointer(PointerEvent)
     /// The user chose Quit: the last event before koko writes the runtime state and terminates.
     case quit
 }

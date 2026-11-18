@@ -6,7 +6,7 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -29,13 +29,15 @@
 **Glossary:** zone, zone layout, snap, free placement, placement, managed window, drag tracker, zone overlay.
 **Rules:** SW-20, SW-23, SW-36, SW-40, SW-41, SW-43; ADR-0002.
 
-- [ ] Window-under-cursor table tests: it picks the topmost layer-0 window containing the point; it skips a higher-layer window above it; it returns nothing over the bare desktop; it picks a background window when that window is the one under the point.
-- [ ] Drag-tracker reducer tests: a mouse-down over a shown member arms; over a parked window it does not; a 3 pt move stays armed, a 4 pt move with the same size becomes moving; a size change becomes resizing; mouse-up returns to idle.
-- [ ] Zone overlay model tests: while moving without ⇧, the active workspace's main-display zones show and the smallest zone under the cursor is highlighted; the highlight switches only once the cursor is 6 pt inside the next zone; a ⇧ change with no pointer move hides the zones, and releasing ⇧ shows them again.
-- [ ] Drop tests: a drop on a zone sets that zone as placement and returns one restore to the zone's frame; a ⇧-drop sets a free placement at the dropped frame with no effect; a resize sets a free placement with the new frame and the zones never show; a drop with the cursor on another display takes the window out of its workspace; two windows dropped on one zone both keep it.
-- [ ] A test: a new window observed while the left button is down is registered only once an observation shows it up.
-- [ ] The tuning numbers live in one struct.
-- [ ] The random-sequence generator includes pointer sequences, and the invariants hold.
-- [ ] The typecheck check and the full suite pass.
+- [x] Window-under-cursor table tests: it picks the topmost layer-0 window containing the point; it skips a higher-layer window above it; it returns nothing over the bare desktop; it picks a background window when that window is the one under the point.
+- [x] Drag-tracker reducer tests: a mouse-down over a shown member arms; over a parked window it does not; a 3 pt move stays armed, a 4 pt move with the same size becomes moving; a size change becomes resizing; mouse-up returns to idle.
+- [x] Zone overlay model tests: while moving without ⇧, the active workspace's main-display zones show and the smallest zone under the cursor is highlighted; the highlight switches only once the cursor is 6 pt inside the next zone; a ⇧ change with no pointer move hides the zones, and releasing ⇧ shows them again.
+- [x] Drop tests: a drop on a zone sets that zone as placement and returns one restore to the zone's frame; a ⇧-drop sets a free placement at the dropped frame with no effect; a resize sets a free placement with the new frame and the zones never show; a drop with the cursor on another display takes the window out of its workspace; two windows dropped on one zone both keep it.
+- [x] A test: a new window observed while the left button is down is registered only once an observation shows it up.
+- [x] The tuning numbers live in one struct.
+- [x] The random-sequence generator includes pointer sequences, and the invariants hold.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/14-drag-tracking-and-drop-rules`: delivered. Drag tracker, zone overlay model, drop rules, window-under-cursor and pointer events in the core, with tuning numbers in one struct and pointer sequences in the random generator. Full suite: 176 tests in 25 suites passed (exit 0). Reviews: round 1 CHANGES_REQUESTED (review.md), fix round ran, round 2 APPROVED (review-2.md).

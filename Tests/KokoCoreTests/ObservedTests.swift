@@ -84,6 +84,44 @@ struct ObservedTests {
     }
 
     @Test
+    func `a new window observed while the left button is down joins only once an observation shows the button up`() {
+        var state = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame)])])
+        let apps = [
+            terminal([Fixtures.window(11, terminalFrame)]),
+            notes([Fixtures.window(21, notesFrame, title: "Groceries")]),
+        ]
+        var buttonDown = Fixtures.observation(apps: apps)
+        buttonDown.isLeftMouseDown = true
+
+        _ = state.handle(.observed(buttonDown))
+        expectInvariantsHold(state)
+        _ = state.handle(.observed(buttonDown))
+        expectInvariantsHold(state)
+        #expect(Array(state.windows.keys) == [WindowKey(rawValue: 1)])
+
+        _ = state.handle(.observed(Fixtures.observation(apps: apps)))
+
+        expectInvariantsHold(state)
+        #expect(state.windows[WindowKey(rawValue: 2)]?.binding.windowID == 21)
+        #expect(placements(state)?[MemberID(rawValue: 2)] == .free(frame: notesFrame, display: main))
+    }
+
+    @Test
+    func `a native-tab swap observed while the left button is down still re-binds the window`() {
+        var state = twoTerminalWindows()
+        var swapped = Fixtures.observation(apps: [
+            terminal([Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(13, notesFrame, title: "vim")])
+        ])
+        swapped.isLeftMouseDown = true
+
+        _ = state.handle(.observed(swapped))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.count == 2)
+        #expect(state.windows[WindowKey(rawValue: 2)]?.binding.windowID == 13)
+    }
+
+    @Test
     func `a window whose id is gone from the CoreGraphics window list leaves its workspace and is no longer tracked`() {
         var state = twoTerminalWindows()
 

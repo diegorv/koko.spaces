@@ -1,0 +1,194 @@
+import CoreGraphics
+import KokoCore
+import Testing
+
+struct DropTests {
+    private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+    private let vimFrame = Frame(x: 600, y: 200, width: 800, height: 500)
+    /// Terminal's and vim's title bars.
+    private let terminalTitleBar = CGPoint(x: 400, y: 70)
+    private let vimTitleBar = CGPoint(x: 900, y: 210)
+    /// The right half of the main display's visible frame.
+    private let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+    private let main = Fixtures.mainDisplay.id
+    private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private let hidden = ZoneOverlayModel(zones: [], highlighted: nil)
+
+    /// Workspace 1 with Terminal's windows 11 (key 1, member 1) and 12 (key 2, member 2).
+    private func twoTerminalWindows(displays: [Display] = [Fixtures.mainDisplay]) -> WorkspaceState {
+        Fixtures.launchedState(
+            displays: displays,
+            apps: [
+                Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame), Fixtures.window(12, vimFrame)])
+            ]
+        )
+    }
+
+    private func placement(_ state: WorkspaceState, _ member: Int) -> Placement? {
+        state.activeWorkspace?.arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: member)]
+    }
+
+    private func rightZone(_ state: WorkspaceState) throws -> ZoneID {
+        try #require(state.activeWorkspace?.arrangements[state.currentConfiguration]?.zoneLayouts[main]).zones[1].id
+    }
+
+    /// Grabs window `windowID` (at `frame`) by `titleBar`, moves it by its
+    /// title bar until the cursor is at `cursor`, and drops it there. Returns
+    /// the drop's effects and the dropped frame.
+    private func dragAndDrop(
+        _ state: inout WorkspaceState, window windowID: UInt32, at frame: Frame, by titleBar: CGPoint,
+        to cursor: CGPoint, shift: Bool = false
+    ) -> (effects: [Effect], frame: Frame) {
+        _ = state.handle(
+            .pointer(.down(location: titleBar, window: Fixtures.listed(windowID, pid: 501, bounds: frame))))
+        expectInvariantsHold(state)
+        let dropped = Frame(
+            x: frame.x + cursor.x - titleBar.x, y: frame.y + cursor.y - titleBar.y, width: frame.width,
+            height: frame.height)
+        _ = state.handle(.pointer(.dragged(location: cursor, frame: dropped)))
+        expectInvariantsHold(state)
+        if shift {
+            _ = state.handle(.pointer(.shiftChanged(isShiftDown: true)))
+            expectInvariantsHold(state)
+        }
+        let effects = state.handle(.pointer(.up(location: cursor, frame: dropped)))
+        expectInvariantsHold(state)
+        return (effects, dropped)
+    }
+
+    @Test
+    func `a drop on a zone makes it the placement and restores the window to the zone's frame`() throws {
+        var state = twoTerminalWindows()
+
+        let drop = dragAndDrop(
+            &state, window: 11, at: terminalFrame, by: terminalTitleBar, to: CGPoint(x: 1_000, y: 300))
+
+        #expect(drop.effects == [.restore(window: WindowKey(rawValue: 1), binding: terminal11, frame: rightHalf)])
+        #expect(placement(state, 1) == .zone(id: try rightZone(state), display: main))
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: rightHalf))
+        #expect(state.drag == .idle)
+    }
+
+    @Test
+    func `a drop with shift held makes a free placement at the dropped frame with no effect`() {
+        var state = twoTerminalWindows()
+
+        let drop = dragAndDrop(
+            &state, window: 11, at: terminalFrame, by: terminalTitleBar, to: CGPoint(x: 1_000, y: 300), shift: true)
+
+        #expect(drop.effects == [])
+        #expect(placement(state, 1) == .free(frame: drop.frame, display: main))
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: drop.frame))
+    }
+
+    @Test
+    func `a drop outside every zone makes a free placement at the dropped frame`() {
+        var state = twoTerminalWindows()
+
+        // In the menu bar, above the visible frame.
+        let drop = dragAndDrop(
+            &state, window: 11, at: terminalFrame, by: terminalTitleBar, to: CGPoint(x: 1_000, y: 10))
+
+        #expect(drop.effects == [])
+        #expect(placement(state, 1) == .free(frame: drop.frame, display: main))
+    }
+
+    @Test
+    func `a resize makes a free placement at the new frame and never shows the zones`() {
+        var state = twoTerminalWindows()
+        let corner = CGPoint(x: 840, y: 560)
+        _ = state.handle(
+            .pointer(.down(location: corner, window: Fixtures.listed(11, pid: 501, bounds: terminalFrame))))
+        var overlays: [ZoneOverlayModel] = []
+        for step in 1...3 {
+            let grown = Double(step) * 40
+            _ = state.handle(
+                .pointer(
+                    .dragged(
+                        location: CGPoint(x: corner.x + grown, y: corner.y + grown),
+                        frame: Frame(x: 40, y: 60, width: 800 + grown, height: 500 + grown))))
+            expectInvariantsHold(state)
+            overlays.append(ZoneOverlayModel(state))
+        }
+        let resized = Frame(x: 40, y: 60, width: 920, height: 620)
+
+        let effects = state.handle(.pointer(.up(location: CGPoint(x: 960, y: 680), frame: resized)))
+
+        expectInvariantsHold(state)
+        #expect(overlays == [hidden, hidden, hidden])
+        #expect(effects == [])
+        #expect(placement(state, 1) == .free(frame: resized, display: main))
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: resized))
+    }
+
+    @Test
+    func `a drop with the cursor on another display takes the window out of its workspace`() {
+        var state = twoTerminalWindows(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+
+        let drop = dragAndDrop(
+            &state, window: 11, at: terminalFrame, by: terminalTitleBar, to: CGPoint(x: 2_000, y: 300))
+
+        #expect(drop.effects == [])
+        #expect(state.windows[WindowKey(rawValue: 1)] == nil)
+        #expect(state.activeWorkspace?.members[MemberID(rawValue: 1)] == nil)
+        #expect(placement(state, 1) == nil)
+        #expect(state.windows[WindowKey(rawValue: 2)] != nil)
+    }
+
+    @Test
+    func `two windows dropped on one zone both keep it`() throws {
+        var state = twoTerminalWindows()
+
+        let first = dragAndDrop(
+            &state, window: 11, at: terminalFrame, by: terminalTitleBar, to: CGPoint(x: 1_000, y: 300))
+        let second = dragAndDrop(&state, window: 12, at: vimFrame, by: vimTitleBar, to: CGPoint(x: 1_100, y: 400))
+
+        let zone = Placement.zone(id: try rightZone(state), display: main)
+        #expect(first.effects.count == 1)
+        #expect(
+            second.effects == [
+                .restore(
+                    window: WindowKey(rawValue: 2), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 12),
+                    frame: rightHalf)
+            ])
+        #expect(placement(state, 1) == zone)
+        #expect(placement(state, 2) == zone)
+    }
+
+    @Test
+    func `a free drop that leaves the window's centre off the main display records nothing`() {
+        var state = twoTerminalWindows()
+        let before = state
+
+        // Grabbed near its left edge, the window hangs mostly past the right edge of the only display.
+        let drop = dragAndDrop(
+            &state, window: 11, at: terminalFrame, by: CGPoint(x: 60, y: 70), to: CGPoint(x: 1_450, y: 10))
+
+        #expect(drop.effects == [])
+        #expect(state == before)
+    }
+
+    @Test
+    func `a drop after a switch parked the grabbed window changes nothing`() {
+        var state = twoTerminalWindows()
+        _ = state.handle(
+            .pointer(
+                .down(location: terminalTitleBar, window: Fixtures.listed(11, pid: 501, bounds: terminalFrame))))
+        _ = state.handle(
+            .pointer(
+                .dragged(location: CGPoint(x: 1_000, y: 300), frame: Frame(x: 640, y: 290, width: 800, height: 500))))
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+        let before = state
+
+        let effects = state.handle(
+            .pointer(.up(location: CGPoint(x: 1_000, y: 300), frame: Frame(x: 640, y: 290, width: 800, height: 500))))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.drag == .idle)
+        var expected = before
+        expected.drag = .idle
+        #expect(state == expected)
+    }
+}

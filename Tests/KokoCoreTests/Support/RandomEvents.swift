@@ -6,9 +6,10 @@ import KokoCore
 /// close, move, swap native tabs, minimize and get retitled; apps launch,
 /// quit, hide and stop answering; displays are plugged, unplugged and made
 /// main; the session locks; koko quits, and relaunches from its runtime state
-/// in the same boot session or after a reboot; the user switches workspaces
-/// and creates new ones. A new event case gets a branch here, so the random
-/// sequence covers it.
+/// in the same boot session or after a reboot; the user switches workspaces,
+/// creates new ones, and drags windows (moving, resizing, toggling ⇧ and
+/// dropping, other events arriving mid-drag). A new event case gets a branch
+/// here, so the random sequence covers it.
 struct RandomEvents {
     /// One running app of the simulated desk with every window it has.
     private struct App {
@@ -18,6 +19,15 @@ struct RandomEvents {
         var isKoko: Bool
         var isAnswering: Bool
         var windows: [WindowCandidate]
+    }
+
+    /// The drag in progress: the grabbed window, where it is and where the cursor is.
+    private struct Drag {
+        var pid: Int32
+        var windowID: UInt32
+        var frame: Frame
+        var cursor: CGPoint
+        var isShiftDown = false
     }
 
     private var generator: SplitMix64
@@ -34,6 +44,10 @@ struct RandomEvents {
     private var hasLaunched = false
     /// After a quit the next event is a relaunch.
     private var hasQuit = false
+    /// Nil when no drag is in progress or the button went down over no window.
+    private var drag: Drag?
+    /// The left button is down from a mouse-down until its mouse-up.
+    private var isButtonDown = false
     private var bootSession: BootSessionID
 
     private let subroles: [String?] = [
@@ -88,6 +102,7 @@ struct RandomEvents {
             hasQuit = true
             return .quit
         }
+        if isButtonDown, chance(0.93) { return continuedDrag() }
         if roll < 0.18 { return activated() }
         if roll < 0.32,
             let target = state.workspaces.filter({ keepsLeftAloneWindowsInPlace(state, showing: $0) })
@@ -96,6 +111,7 @@ struct RandomEvents {
             return .switchTo(target.id)
         }
         if roll < 0.335, keepsLeftAloneWindowsInPlace(state, showing: nil) { return .newWorkspace }
+        if roll < 0.45, !isButtonDown { return mouseDown(state) }
         return .observed(observation())
     }
 
@@ -125,6 +141,7 @@ struct RandomEvents {
 
     private mutating func launched() -> Event {
         hasLaunched = true
+        endDrag()
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
         return .launched(persisted: nil, observation: observation(), bootSession: bootSession)
     }
@@ -135,6 +152,7 @@ struct RandomEvents {
     private mutating func relaunched(from state: WorkspaceState) throws -> Event {
         hasQuit = false
         isSessionLocked = false
+        endDrag()
         let roll = Double.random(in: 0..<1, using: &generator)
         if roll < 0.15 { return launched() }
         if roll < 0.45 { bootSession = BootSessionID(rawValue: bootSession.rawValue + 1) }
@@ -156,6 +174,109 @@ struct RandomEvents {
     }
 
     private var displays: [Display] { Self.setups[setup] }
+
+    // MARK: Dragging
+
+    /// A mouse-down, mostly on the title bar of a window the core shows, else
+    /// on any window or anywhere around the displays; the core is told the
+    /// window under the cursor, as the Engine would. The simulated desk
+    /// never moves a window koko parks, so the windows the core shows are
+    /// listed in front, as they would be once the others are out of the way.
+    private mutating func mouseDown(_ state: WorkspaceState) -> Event {
+        let shown = Set(
+            state.windows.values.filter { if case .shown = $0.visibility { true } else { false } }.map(
+                \.binding.windowID))
+        let listed = apps.flatMap(entries)
+        let windowList = listed.filter { shown.contains($0.windowID) } + listed.filter { !shown.contains($0.windowID) }
+        let targets = chance(0.8) ? windowList.filter { shown.contains($0.windowID) } : windowList
+        let point: CGPoint
+        if chance(0.9), let entry = targets.filter({ $0.layer == 0 }).randomElement(using: &generator) {
+            let bounds = entry.bounds
+            point = CGPoint(
+                x: bounds.x + Double.random(in: 0..<max(bounds.width, 1), using: &generator),
+                y: bounds.y + min(10, bounds.height / 2))
+        } else {
+            point = randomPoint(on: .anywhere)
+        }
+        let window = windowUnderCursor(point, in: windowList)
+        isButtonDown = true
+        drag = window.map { Drag(pid: $0.pid, windowID: $0.windowID, frame: $0.bounds, cursor: point) }
+        return .pointer(.down(location: point, window: window))
+    }
+
+    /// The next step of the drag: a move (sometimes a nudge under the move
+    /// threshold), a resize, a ⇧ change, or the drop. The grabbed window
+    /// follows on the simulated desk; once it closed, the drop comes next.
+    private mutating func continuedDrag() -> Event {
+        guard var drag, let (app, window) = grabbedWindow(drag) else {
+            let cursor = drag?.cursor ?? randomPoint(on: .anywhere)
+            let frame = drag?.frame ?? Frame(x: cursor.x, y: cursor.y, width: 100, height: 100)
+            endDrag()
+            return .pointer(.up(location: cursor, frame: frame))
+        }
+        let roll = Double.random(in: 0..<1, using: &generator)
+        if roll < 0.15 {
+            drag.isShiftDown.toggle()
+            self.drag = drag
+            return .pointer(.shiftChanged(isShiftDown: drag.isShiftDown))
+        }
+        if roll < 0.35 {
+            endDrag()
+            return .pointer(.up(location: drag.cursor, frame: drag.frame))
+        }
+        if roll < 0.85 {
+            let target =
+                chance(0.2)
+                ? CGPoint(
+                    x: drag.cursor.x + Double.random(in: -3...3, using: &generator),
+                    y: drag.cursor.y + Double.random(in: -3...3, using: &generator))
+                : randomPoint(on: chance(0.6) ? .main : chance(0.75) ? .another : .anywhere)
+            drag.frame.x += target.x - drag.cursor.x
+            drag.frame.y += target.y - drag.cursor.y
+            drag.cursor = target
+        } else {
+            let dw = Double(Int.random(in: -300...300, using: &generator))
+            let dh = Double(Int.random(in: -300...300, using: &generator))
+            drag.frame.width = max(drag.frame.width + dw, 20)
+            drag.frame.height = max(drag.frame.height + dh, 20)
+            drag.cursor = CGPoint(x: drag.frame.x + drag.frame.width, y: drag.frame.y + drag.frame.height)
+        }
+        apps[app].windows[window].frame = drag.frame
+        self.drag = drag
+        return .pointer(.dragged(location: drag.cursor, frame: drag.frame))
+    }
+
+    private func grabbedWindow(_ drag: Drag) -> (app: Int, window: Int)? {
+        guard let app = apps.firstIndex(where: { $0.pid == drag.pid }),
+            let window = apps[app].windows.firstIndex(where: { $0.windowID == drag.windowID })
+        else { return nil }
+        return (app, window)
+    }
+
+    private mutating func endDrag() {
+        drag = nil
+        isButtonDown = false
+    }
+
+    private enum Area {
+        case main, another, anywhere
+    }
+
+    /// A point on the main display, on another one (the main one when there
+    /// is no other), or anywhere within 200 points of the displays.
+    private mutating func randomPoint(on area: Area) -> CGPoint {
+        let everywhere = displays.map(\.frame.rect).reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -200, dy: -200)
+        let main = displays.first(where: \.isMain)?.frame.rect ?? everywhere
+        let rect =
+            switch area {
+            case .main: main
+            case .another: displays.filter { !$0.isMain }.randomElement(using: &generator)?.frame.rect ?? main
+            case .anywhere: everywhere
+            }
+        return CGPoint(
+            x: Double.random(in: rect.minX..<rect.maxX, using: &generator),
+            y: Double.random(in: rect.minY..<rect.maxY, using: &generator))
+    }
 
     // MARK: The desk
 
@@ -296,6 +417,6 @@ struct RandomEvents {
         return Observation(
             displays: chance(0.03) ? [] : displays, windowList: windowList, apps: observed,
             runningPIDs: Set(apps.map(\.pid)), frontmostWindow: windowList.randomElement(using: &generator)?.windowID,
-            isSessionLocked: isSessionLocked, isLeftMouseDown: chance(0.1), time: time)
+            isSessionLocked: isSessionLocked, isLeftMouseDown: isButtonDown || chance(0.1), time: time)
     }
 }

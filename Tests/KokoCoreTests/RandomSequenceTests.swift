@@ -28,11 +28,12 @@ struct RandomSequenceTests {
     }
 
     /// Guards the generator: a sequence in which no window ever joined, left,
-    /// swapped a tab, got focus, was parked and restored by a switch, or
-    /// survived a relaunch would keep the invariants without testing them.
+    /// swapped a tab, got focus, was parked and restored by a switch,
+    /// survived a relaunch, or was dragged, snapped, placed freely or dropped
+    /// on another display would keep the invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
-        `random events make windows join, leave, swap tabs, get focus, switch workspaces and come back after a relaunch`(
+        `random events make windows join, leave, swap tabs, get focus, switch workspaces, come back after a relaunch and drop where they are dragged`(
             seed: UInt64
         ) throws
     {
@@ -49,11 +50,25 @@ struct RandomSequenceTests {
         var newWorkspaces = 0
         var parks = 0
         var restores = 0
-        for _ in 1...1_000 {
+        var arms = 0
+        var snaps = 0
+        var freeDrops = 0
+        var dropsOnAnotherDisplay = 0
+        // Three times the other tests' length: drops on another display need
+        // a second display and a drag that ends there, which a thousand
+        // events do not reach for every seed.
+        for step in 1...3_000 {
             let event = try events.next(after: state)
             let before = state
             let effects = state.handle(event)
-            for effect in effects {
+            let violations = state.invariantViolations()
+            if !violations.isEmpty {
+                Issue.record("seed \(seed), step \(step), \(event): \(violations)")
+                break
+            }
+            // A snap's restore is counted as a snap, not as a switch's restore.
+            let switchEffects = if case .pointer = event { [Effect]() } else { effects }
+            for effect in switchEffects {
                 switch effect {
                 case .park: parks += 1
                 case .restore: restores += 1
@@ -84,6 +99,18 @@ struct RandomSequenceTests {
                 if state.desk.active != before.desk.active { switches += 1 }
             case .newWorkspace:
                 newWorkspaces += 1
+            case .pointer(.down):
+                if state.drag != .idle { arms += 1 }
+            case .pointer(.up):
+                if !effects.isEmpty {
+                    snaps += 1
+                } else if state.windows.count < before.windows.count {
+                    dropsOnAnotherDisplay += 1
+                } else if state.workspaces != before.workspaces {
+                    freeDrops += 1
+                }
+            case .pointer(.dragged), .pointer(.shiftChanged):
+                break
             }
         }
 
@@ -98,6 +125,10 @@ struct RandomSequenceTests {
         #expect(newWorkspaces > 0, "seed \(seed)")
         #expect(parks > 0, "seed \(seed)")
         #expect(restores > 0, "seed \(seed)")
+        #expect(arms > 0, "seed \(seed)")
+        #expect(snaps > 0, "seed \(seed)")
+        #expect(freeDrops > 0, "seed \(seed)")
+        #expect(dropsOnAnotherDisplay > 0, "seed \(seed)")
     }
 
     private func run(seed: UInt64) throws -> WorkspaceState {

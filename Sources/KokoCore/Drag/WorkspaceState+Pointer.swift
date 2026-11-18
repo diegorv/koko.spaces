@@ -1,0 +1,156 @@
+import CoreGraphics
+
+extension WorkspaceState {
+    /// The drag tracker: follows a drag from mouse-down to drop (idle, armed,
+    /// moving, resizing). A mouse-down arms only over a shown member of the
+    /// active workspace, never during show all (OQ-4); a parked window is
+    /// never armed. Mouse-up always returns to idle.
+    mutating func track(_ pointer: PointerEvent) -> [Effect] {
+        switch pointer {
+        case .down(let location, let window):
+            drag = window.flatMap { grab(at: location, over: $0) }.map(DragState.armed) ?? .idle
+            return []
+        case .dragged(let location, let frame):
+            follow(to: location, frame: frame)
+            return []
+        case .shiftChanged(let isShiftDown):
+            switch drag {
+            case .idle: break
+            case .armed(var grab):
+                grab.isShiftDown = isShiftDown
+                drag = .armed(grab)
+            case .moving(var grab, let highlighted):
+                grab.isShiftDown = isShiftDown
+                drag = .moving(grab, highlighted: highlighted)
+            case .resizing(var grab):
+                grab.isShiftDown = isShiftDown
+                drag = .resizing(grab)
+            }
+            return []
+        case .up(let location, let frame):
+            follow(to: location, frame: frame)
+            defer { drag = .idle }
+            return drop()
+        }
+    }
+
+    /// The `pointer` drop rule (the spec's "Core rules"). A move onto a
+    /// highlighted zone without ⇧ snaps: the placement becomes the zone and
+    /// the window is restored to its frame. A move with ⇧ or outside every
+    /// zone, or a resize, records a free placement at the dropped frame. A
+    /// drop with the cursor on another display takes the window out of every
+    /// workspace. A click that never moved changes nothing.
+    ///
+    /// A free frame whose centre is not on the main display is not recorded
+    /// (invariant 6); the next observation decides where the window belongs.
+    private mutating func drop() -> [Effect] {
+        switch drag {
+        case .idle, .armed: return []
+        case .moving, .resizing: break
+        }
+        guard let grab = drag.grab, desk.view != .showingAll, let main = mainDisplay,
+            let window = windows[grab.window], case .shown = window.visibility,
+            let workspace = workspaces.firstIndex(where: { $0.id == desk.active }),
+            let member = workspaces[workspace].members.values.first(where: { $0.window == grab.window })?.id
+        else { return [] }
+
+        if displays.contains(where: { !$0.isMain && $0.frame.rect.contains(grab.cursor) }) {
+            forgetWindow(grab.window)
+            return []
+        }
+        let configuration = currentConfiguration
+        if !grab.isShiftDown, case .moving(_, let highlighted?) = drag,
+            let zone = mainDisplayZones().first(where: { $0.id == highlighted })
+        {
+            workspaces[workspace].arrangements[configuration]?.placements[member] = .zone(
+                id: zone.id, display: main.id)
+            windows[grab.window]?.visibility = .shown(frame: zone.frame)
+            return [.restore(window: grab.window, binding: window.binding, frame: zone.frame)]
+        }
+        guard main.frame.rect.contains(grab.frame.center) else { return [] }
+        workspaces[workspace].arrangements[configuration]?.placements[member] = .free(
+            frame: grab.frame, display: main.id)
+        windows[grab.window]?.visibility = .shown(frame: grab.frame)
+        return []
+    }
+
+    /// The zones of the active workspace on the main display, as global frames.
+    func mainDisplayZones() -> [(id: ZoneID, frame: Frame)] {
+        guard let main = mainDisplay,
+            let layout = activeWorkspace?.arrangements[currentConfiguration]?.zoneLayouts[main.id]
+        else { return [] }
+        return layout.zones.map {
+            ($0.id, Frame(ZoneGeometry.frame(for: $0.rect.fraction, in: main.visibleFrame.rect)))
+        }
+    }
+
+    /// The grab a mouse-down over `entry` starts, or nil when it arms nothing.
+    private func grab(at location: CGPoint, over entry: WindowListEntry) -> Grab? {
+        guard desk.view != .showingAll,
+            let window = windows.values.first(where: {
+                $0.binding.pid == entry.pid && $0.binding.windowID == entry.windowID
+            }),
+            !window.isLeftAlone, case .shown = window.visibility,
+            activeWorkspace?.members.values.contains(where: { $0.window == window.key }) == true
+        else { return nil }
+        return Grab(
+            window: window.key, startFrame: entry.bounds, frame: entry.bounds, cursor: location, isShiftDown: false)
+    }
+
+    /// Moves the drag on: an armed drag becomes a resize once the size
+    /// changes, or a move once the origin has moved far enough at the same
+    /// size; a move keeps its highlight up to date.
+    private mutating func follow(to location: CGPoint, frame: Frame) {
+        let tuning = DragTuning.standard
+        switch drag {
+        case .idle:
+            break
+        case .armed(var grab):
+            grab.cursor = location
+            grab.frame = frame
+            let start = grab.startFrame
+            if abs(frame.width - start.width) > tuning.sizeTolerance
+                || abs(frame.height - start.height) > tuning.sizeTolerance
+            {
+                drag = .resizing(grab)
+            } else if abs(frame.x - start.x) >= tuning.moveThreshold || abs(frame.y - start.y) >= tuning.moveThreshold {
+                drag = .moving(grab, highlighted: highlight(at: location, replacing: nil))
+            } else {
+                drag = .armed(grab)
+            }
+        case .moving(var grab, let highlighted):
+            grab.cursor = location
+            grab.frame = frame
+            drag = .moving(grab, highlighted: highlight(at: location, replacing: highlighted))
+        case .resizing(var grab):
+            grab.cursor = location
+            grab.frame = frame
+            drag = .resizing(grab)
+        }
+    }
+
+    /// The zone to highlight with the cursor at `location`: the smallest zone
+    /// under it. Once the cursor has left `current`, the highlight stays
+    /// there until the cursor is the highlight inset outside it; inside
+    /// `current`, it moves to a smaller zone within once the cursor is the
+    /// inset inside that zone. Under no zone there is none.
+    private func highlight(at location: CGPoint, replacing current: ZoneID?) -> ZoneID? {
+        let inset = DragTuning.standard.highlightInset
+        let zones = mainDisplayZones()
+        guard let index = ZoneGeometry.smallestZone(at: location, in: zones.map(\.frame.rect)) else { return nil }
+        let candidate = zones[index]
+        guard let current, current != candidate.id,
+            let currentRect = zones.first(where: { $0.id == current })?.frame.rect
+        else { return candidate.id }
+        // Measured from the zone the cursor left, not into the candidate, so
+        // a candidate edge on the menu bar, the Dock or a screen edge never
+        // holds the highlight back. Positive outside `current`.
+        let outside = max(
+            currentRect.minX - location.x, location.x - currentRect.maxX,
+            currentRect.minY - location.y, location.y - currentRect.maxY)
+        if outside > 0 { return outside < inset ? current : candidate.id }
+        let zone = candidate.frame.rect
+        let depth = min(location.x - zone.minX, zone.maxX - location.x, location.y - zone.minY, zone.maxY - location.y)
+        return depth >= inset ? candidate.id : current
+    }
+}

@@ -17,6 +17,8 @@ extension WorkspaceState {
             return switchTo(workspace)
         case .newWorkspace:
             return newWorkspace()
+        case .pointer(let pointer):
+            return track(pointer)
         case .quit:
             return quit()
         }
