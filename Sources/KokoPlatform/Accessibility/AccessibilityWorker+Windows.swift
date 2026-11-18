@@ -1,3 +1,4 @@
+import CoreGraphics
 import KokoCore
 
 extension AccessibilityWorker {
@@ -9,5 +10,18 @@ extension AccessibilityWorker {
         try await run { app in
             try AccessibilityElement.windowCandidates(ofApp: app, isAppHidden: isAppHidden, layers: layers)
         }
+    }
+
+    /// Moves one of the app's windows, by CoreGraphics id, on its thread: the
+    /// position write that restore and park build on.
+    package func setPosition(_ position: CGPoint, ofWindow windowID: UInt32) async throws {
+        try await run { app in
+            try AccessibilityElement.setPosition(position, ofWindow: windowID, inApp: app)
+        }
+    }
+
+    /// The CoreGraphics id of the app's focused window, read on its thread.
+    package func focusedWindowID() async throws -> UInt32? {
+        try await run { app in try AccessibilityElement.focusedWindowID(ofApp: app) }
     }
 }

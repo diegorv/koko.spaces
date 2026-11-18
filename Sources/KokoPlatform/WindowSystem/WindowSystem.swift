@@ -1,12 +1,18 @@
+import CoreGraphics
 import KokoCore
 
-/// The seam through which the Engine reads observations (SW-15). The live
-/// implementation reads Accessibility and the CoreGraphics window list; a fake
-/// keeps an in-memory window table.
+/// The seam through which the Engine reads observations and moves windows
+/// (SW-15). The live implementation reads and writes Accessibility and reads
+/// the CoreGraphics window list; a fake keeps an in-memory window table.
 @MainActor
 package protocol WindowSystem: AnyObject {
     /// Takes one observation of every window. The Engine passes in the
     /// displays and the observation time, and they come back in the
     /// observation unchanged, so the core reads no clock (SW-43).
     func observe(displays: [Display], time: Duration) async -> Observation
+
+    /// Moves one window's top-left corner to `position`, in the core's
+    /// coordinate space (SW-41), without touching its size. Throws the
+    /// `AccessibilityError` the app answered with.
+    func setPosition(of window: LiveBinding, to position: CGPoint) async throws
 }

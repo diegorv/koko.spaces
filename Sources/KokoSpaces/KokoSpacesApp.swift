@@ -10,6 +10,7 @@ struct KokoSpacesApp: App {
     /// SW-28: one subsystem for every log, one category per area.
     private let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "app")
     private let engine: Engine
+    private let probes: DebugProbes
     private let setupWindow: SetupWindowController
 
     init() {
@@ -20,6 +21,9 @@ struct KokoSpacesApp: App {
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),
             // Later Issues register the observers, effect dispatch, hotkeys and the event tap here.
             services: [], hud: LiveHUD(scheduler: scheduler), scheduler: scheduler)
+        probes = DebugProbes(
+            engine: engine, hotkeys: CarbonHotkeyRegistry(), mouseTap: LiveMouseTap(),
+            isShiftDown: LiveMouseTap.isShiftDown)
         setupWindow = SetupWindowController(
             engine: engine,
             resetter: TCCAccessibilityEntryResetter(bundleID: Bundle.main.bundleIdentifier ?? "dev.diegorv.koko-spaces")
@@ -31,7 +35,7 @@ struct KokoSpacesApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenu(engine: engine, openSetup: { [setupWindow] in setupWindow.show() }) {
+            StatusMenu(engine: engine, probes: probes, openSetup: { [setupWindow] in setupWindow.show() }) {
                 logger.info("quit from the menu")
                 NSApplication.shared.terminate(nil)
             }

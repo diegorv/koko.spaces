@@ -4,7 +4,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -22,12 +22,14 @@
 **Glossary:** tracked window, live binding, HUD, service, platform check.
 **Rules:** SW-8, SW-10, SW-11, SW-15, SW-16, SW-22, SW-28, SW-37, SW-44.
 
-- [ ] Debug window list model tests: one row per tracked window with app, title, CoreGraphics window id and workspace name, ordered by workspace number, then app.
-- [ ] Probe text tests: the exact HUD texts above for each outcome, including a failed hotkey registration with its status code and a refused window move.
-- [ ] Probe tests with a fake hotkey service, a fake mouse tap, a fake window system and an injected clock: the hotkey probe registers ⌃⌥⌘1 and Esc and unregisters both after exactly 10 s; a fired hotkey produces its HUD text; the mouse probe stops after 10 s and reports its counts; the move probe makes exactly two position writes, out and back.
-- [ ] A test with a fake trust source: no probe starts while untrusted.
-- [ ] The mouse tap's event mask holds mouse event types only (no key-down, key-up or flags-changed type), checked by a test on the mask value.
-- [ ] The copied files start with source comments; the notices file is updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] Debug window list model tests: one row per tracked window with app, title, CoreGraphics window id and workspace name, ordered by workspace number, then app.
+- [x] Probe text tests: the exact HUD texts above for each outcome, including a failed hotkey registration with its status code and a refused window move.
+- [x] Probe tests with a fake hotkey service, a fake mouse tap, a fake window system and an injected clock: the hotkey probe registers ⌃⌥⌘1 and Esc and unregisters both after exactly 10 s; a fired hotkey produces its HUD text; the mouse probe stops after 10 s and reports its counts; the move probe makes exactly two position writes, out and back.
+- [x] A test with a fake trust source: no probe starts while untrusted.
+- [x] The mouse tap's event mask holds mouse event types only (no key-down, key-up or flags-changed type), checked by a test on the mask value.
+- [x] The copied files start with source comments; the notices file is updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/06-debug-submenu-with-platform-probes`: Debug submenu with the window list and the hotkey, mouse and move platform probes delivered. Review round 1 CHANGES_REQUESTED, fix round ran, round 2 APPROVED with no findings. Full suite: 87 tests in 14 suites passed (exit=0).

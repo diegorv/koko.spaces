@@ -12,8 +12,10 @@ Copied into koko.spaces:
 - The coordinate flip: `Sources/KokoPlatform/Coordinates/CoordinateFlip.swift`.
 - Display identity by UUID: `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift`.
 - The HUD, trimmed to text only: `Sources/KokoPlatform/HUD/LiveHUD.swift`.
-- The Accessibility wrapper, trimmed to reading windows and extended with the CoreGraphics window id: `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift`.
+- The Accessibility wrapper, trimmed to reading windows and extended with the CoreGraphics window id, the focused window and a position write: `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift`.
 - The CoreGraphics window-list reader and its frame match: `Sources/KokoPlatform/WindowSystem/WindowListReader.swift`, with the frame-match test ported into `Tests/KokoPlatformTests/WindowListReaderTests.swift`.
+- The event tap, made main-actor, listen-only and mouse-only, with its port invalidated on teardown: `Sources/KokoPlatform/MouseTap/LiveMouseTap.swift`.
+- The Carbon hotkey pattern, trimmed to one hotkey per registration, with a signature check: `Sources/KokoPlatform/Hotkeys/CarbonHotkeyRegistry.swift`.
 
 ```
 MIT License

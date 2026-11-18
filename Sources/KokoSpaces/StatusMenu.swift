@@ -5,6 +5,7 @@ import SwiftUI
 /// The menu's rows, drawn from the status menu model.
 struct StatusMenu: View {
     let engine: Engine
+    let probes: DebugProbes
     let openSetup: () -> Void
     let quit: () -> Void
 
@@ -30,6 +31,8 @@ struct StatusMenu: View {
                 }
             case .quit:
                 Divider()
+                // In every MVP 01 build, for the platform check.
+                DebugMenu(engine: engine, probes: probes)
                 Button("Quit", action: quit)
                     .keyboardShortcut("q")
             }

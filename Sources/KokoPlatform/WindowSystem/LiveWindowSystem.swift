@@ -48,12 +48,33 @@ package final class LiveWindowSystem: WindowSystem {
                 processStart: Self.processStart(of: app.processIdentifier), activationPolicy: .regular, isKoko: false,
                 answer: answer)
         }
-        // The frontmost window is not read yet and stays nil: whatever needs
-        // it first (the "Move the front window" probe) reads it.
+        let answersByPID = Dictionary(zip(apps.map(\.processIdentifier), answers)) { first, _ in first }
+        let frontmost = await frontmostWindow(answers: answersByPID)
         return Observation(
             displays: displays, windowList: windowList, apps: observedApps,
-            runningPIDs: Set(running.map(\.processIdentifier)), isSessionLocked: Self.isSessionLocked,
-            isLeftMouseDown: NSEvent.pressedMouseButtons & 1 != 0, time: time)
+            runningPIDs: Set(running.map(\.processIdentifier)), frontmostWindow: frontmost,
+            isSessionLocked: Self.isSessionLocked, isLeftMouseDown: NSEvent.pressedMouseButtons & 1 != 0, time: time)
+    }
+
+    package func setPosition(of window: LiveBinding, to position: CGPoint) async throws {
+        let worker = workers[window.pid] ?? AccessibilityWorker(pid: window.pid)
+        workers[window.pid] = worker
+        try await worker.setPosition(position, ofWindow: window.windowID)
+    }
+
+    /// The focused window of the frontmost app; nil when it has none or the
+    /// read fails, which the core treats alike. It is read only when that app
+    /// answered this scan, so the read never queues behind a hung one on the
+    /// app's thread. It runs after the scan, outside its deadline: an app that
+    /// answered and then stops answering adds up to the messaging timeout
+    /// (SW-6) to that observation, which is accepted over a second deadline
+    /// for one call. The CoreGraphics list is not used instead: it is read
+    /// with `optionAll`, whose order Apple does not document as front to back.
+    private func frontmostWindow(answers: [Int32: AppAnswer]) async -> UInt32? {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+            case .answered = answers[pid], let worker = workers[pid]
+        else { return nil }
+        return try? await worker.focusedWindowID()
     }
 
     private static var isSessionLocked: Bool {
