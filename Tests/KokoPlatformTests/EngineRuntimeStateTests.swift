@@ -1,0 +1,247 @@
+import Foundation
+import KokoCore
+import KokoPlatform
+import Testing
+
+@MainActor
+struct EngineRuntimeStateTests {
+    private let laptop = Display(
+        id: DisplayID(uuid: "37D8832A-2D66-02CA-B9F7-8F30A301B230", index: 0),
+        frame: Frame(x: 0, y: 0, width: 1512, height: 982),
+        visibleFrame: Frame(x: 0, y: 33, width: 1512, height: 949),
+        isMain: true)
+    private let bootSession = BootSessionID(rawValue: 1_763_337_600_000_000)
+    private let scheduler = FakeScheduler()
+    private let file = FakeRuntimeStateFile()
+    /// Terminal with windows 11 and 12 on the laptop's display.
+    private let windowSystem = FakeWindowSystem(apps: [terminal(title: "~")])
+
+    private static func terminal(title: String) -> ObservedApp {
+        ObservedApp(
+            bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+            activationPolicy: .regular, isKoko: false,
+            answer: .answered([
+                WindowCandidate(
+                    role: "AXWindow", subrole: "AXStandardWindow", windowID: 11,
+                    frame: Frame(x: 40, y: 60, width: 800, height: 500), title: title),
+                WindowCandidate(
+                    role: "AXWindow", subrole: "AXStandardWindow", windowID: 12,
+                    frame: Frame(x: 600, y: 200, width: 800, height: 500)),
+            ]))
+    }
+
+    private func makeEngine(file: FakeRuntimeStateFile, trustSource: FakeTrustSource = FakeTrustSource(initial: true))
+        -> Engine
+    {
+        Engine(
+            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            runtimeStateFile: file, bootSession: bootSession, trustSource: trustSource,
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: scheduler)
+    }
+
+    /// An Engine trusted from the start, run until its launch is handled.
+    private func launch(with file: FakeRuntimeStateFile) async -> Engine {
+        let engine = makeEngine(file: file)
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        engine.finish()
+        await engine.run()
+        return engine
+    }
+
+    private func observation(isSessionLocked: Bool = false) async -> Observation {
+        var observation = await windowSystem.observe(displays: [laptop], time: scheduler.now)
+        observation.isSessionLocked = isSessionLocked
+        return observation
+    }
+
+    /// Sends a first launch with `launched`, then `observations` and `last`,
+    /// and runs the Engine until all are handled.
+    private func run(
+        _ engine: Engine, launched: Observation, after observations: [Observation] = [], then last: [Event] = []
+    ) async {
+        engine.send(.launched(persisted: nil, observation: launched, bootSession: bootSession))
+        for observation in observations { engine.send(.observed(observation)) }
+        for event in last { engine.send(event) }
+        engine.finish()
+        await engine.run()
+    }
+
+    // MARK: Reading at launch
+
+    @Test
+    func
+        `a relaunch in the same boot reads the runtime state, keeps every window's key and membership, and the menu shows the same counts`()
+        async throws
+    {
+        let first = await launch(with: file)
+        let second = await launch(with: file)
+
+        #expect(file.readCount == 2)
+        #expect(first.state.windows.count == 2)
+        #expect(second.state.windows == first.state.windows)
+        #expect(second.state.workspaces == first.state.workspaces)
+        #expect(second.state.invariantViolations() == [])
+        func menu(_ engine: Engine) -> StatusMenuModel {
+            StatusMenuModel(state: engine.state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+        }
+        #expect(menu(second) == menu(first))
+    }
+
+    /// A complete runtime state from a newer koko: only its schema version makes it undecodable.
+    private nonisolated static let newerSchemaVersion: Data = {
+        let current = (try? RuntimeStateCodec.encode(WorkspaceState())) ?? Data()
+        let text = String(decoding: current, as: UTF8.self)
+        return Data(text.replacingOccurrences(of: "\"schemaVersion\" : 1", with: "\"schemaVersion\" : 2").utf8)
+    }()
+
+    @Test(arguments: [Data("not a runtime state".utf8), newerSchemaVersion])
+    func `a runtime state that cannot be decoded is set aside under the bad name and koko launches as on first launch`(
+        bytes: Data
+    ) async throws {
+        let file = FakeRuntimeStateFile(contents: bytes)
+
+        let engine = await launch(with: file)
+
+        #expect(file.badContents == bytes)
+        var expected = WorkspaceState()
+        _ = expected.handle(
+            .launched(persisted: nil, observation: try #require(windowSystem.lastObservation), bootSession: bootSession)
+        )
+        #expect(engine.state == expected)
+        #expect(try file.writtenState()?.workspaces == expected.workspaces)
+    }
+
+    // MARK: Writing after each event
+
+    @Test func `a membership change is written once per event`() async throws {
+        let engine = makeEngine(file: file)
+        let launched = await observation()
+        windowSystem.apps.append(
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Notes"), pid: 502, processStart: 5_020,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 21,
+                        frame: Frame(x: 100, y: 100, width: 600, height: 400))
+                ])))
+        let notesOpened = await observation()
+        windowSystem.apps.removeFirst()
+        let terminalQuit = await observation()
+
+        await run(engine, launched: launched, after: [notesOpened, notesOpened, terminalQuit])
+
+        #expect(file.writeCount == 3)
+        #expect(try file.writtenState()?.windows.values.map(\.binding.windowID) == [21])
+    }
+
+    /// The eligibility decisions are part of the state's `==` but not of the
+    /// runtime state, so they alone never cause a write.
+    @Test func `an observation that changes only the eligibility decisions is not written`() async throws {
+        let engine = makeEngine(file: file)
+        let launched = await observation()
+        windowSystem.apps.append(
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.example.Palette"), pid: 503, processStart: 5_030,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 31,
+                        frame: Frame(x: 100, y: 100, width: 40, height: 30))
+                ])))
+        let paletteSeen = await observation()
+
+        await run(engine, launched: launched, after: [paletteSeen, paletteSeen])
+
+        #expect(file.writeCount == 1)
+        #expect(engine.state.eligibility != Eligibility())
+    }
+
+    // MARK: Title-only changes
+
+    @Test func `a title-only change is written once, after the debounce`() async throws {
+        let engine = makeEngine(file: file)
+        let launched = await observation()
+        windowSystem.apps = [Self.terminal(title: "make")]
+        let retitled = await observation()
+        windowSystem.apps = [Self.terminal(title: "make test")]
+        let retitledAgain = await observation()
+
+        await run(engine, launched: launched, after: [retitled, retitledAgain])
+        #expect(file.writeCount == 1)
+        #expect(try file.writtenState()?.windows.values.compactMap(\.fingerprint.title) == ["~"])
+
+        scheduler.advance(by: Engine.titleWriteDelay - .milliseconds(1))
+        await engine.writing?.value
+        #expect(file.writeCount == 1)
+
+        scheduler.advance(by: .milliseconds(1))
+        await engine.writing?.value
+        #expect(file.writeCount == 2)
+        #expect(try file.writtenState()?.windows.values.compactMap(\.fingerprint.title) == ["make test"])
+
+        scheduler.advance(by: Engine.titleWriteDelay * 2)
+        await engine.writing?.value
+        #expect(file.writeCount == 2)
+    }
+
+    @Test func `a pending title change is written at once on quit, with the clean-shutdown flag set`() async throws {
+        let engine = makeEngine(file: file)
+        let launched = await observation()
+        windowSystem.apps = [Self.terminal(title: "make")]
+        let retitled = await observation()
+
+        await run(engine, launched: launched, after: [retitled], then: [.quit])
+
+        #expect(file.writeCount == 2)
+        let written = try #require(try file.writtenState())
+        #expect(written.cleanShutdown)
+        #expect(written.windows.values.compactMap(\.fingerprint.title) == ["make"])
+
+        scheduler.advance(by: Engine.titleWriteDelay)
+        await engine.writing?.value
+        #expect(file.writeCount == 2)
+    }
+
+    @Test func `a pending title change is written at once when the session locks`() async throws {
+        let engine = makeEngine(file: file)
+        let launched = await observation()
+        windowSystem.apps = [Self.terminal(title: "make")]
+        let retitled = await observation()
+        let locked = await observation(isSessionLocked: true)
+
+        await run(engine, launched: launched, after: [retitled, locked])
+
+        #expect(file.writeCount == 2)
+        #expect(try file.writtenState()?.windows.values.compactMap(\.fingerprint.title) == ["make"])
+        #expect(try file.writtenState()?.cleanShutdown == false)
+    }
+
+    @Test func `a locked session with nothing pending writes nothing`() async {
+        let engine = makeEngine(file: file)
+        let launched = await observation()
+        let locked = await observation(isSessionLocked: true)
+
+        await run(engine, launched: launched, after: [locked])
+
+        #expect(file.writeCount == 1)
+    }
+
+    // MARK: Quit
+
+    @Test func `quit handles every queued event, then writes the clean-shutdown flag as true`() async throws {
+        let engine = makeEngine(file: file)
+        engine.start()
+        await engine.launching?.value
+
+        await engine.quit()
+
+        #expect(file.writeCount == 2)
+        let written = try #require(try file.writtenState())
+        #expect(written.cleanShutdown)
+        #expect(written.windows.count == 2)
+        #expect(engine.state.cleanShutdown)
+    }
+}

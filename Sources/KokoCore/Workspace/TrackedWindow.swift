@@ -1,6 +1,6 @@
 /// A managed window koko currently knows. A window without a live binding is
 /// not tracked, so the binding is never optional.
-package struct TrackedWindow: Equatable, Sendable {
+package struct TrackedWindow: Codable, Equatable, Sendable {
     package let key: WindowKey
     package var binding: LiveBinding
     package var fingerprint: Fingerprint

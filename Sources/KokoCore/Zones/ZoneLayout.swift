@@ -1,5 +1,5 @@
 /// The zones a workspace uses on one display. Each workspace owns its own copy.
-package struct ZoneLayout: Equatable, Sendable {
+package struct ZoneLayout: Codable, Equatable, Sendable {
     package var zones: [Zone]
 
     package init(zones: [Zone]) {

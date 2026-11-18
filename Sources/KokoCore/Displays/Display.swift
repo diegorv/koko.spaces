@@ -1,5 +1,5 @@
 /// One connected display as last observed, in the core's top-left space (SW-41).
-package struct Display: Equatable, Sendable {
+package struct Display: Codable, Equatable, Sendable {
     package let id: DisplayID
     package var frame: Frame
     /// The frame less the menu bar and the Dock.

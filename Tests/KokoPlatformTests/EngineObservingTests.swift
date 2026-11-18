@@ -29,6 +29,7 @@ struct EngineObservingTests {
     private func launchedEngine() async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            runtimeStateFile: FakeRuntimeStateFile(),
             bootSession: BootSessionID(rawValue: 1), trustSource: trustSource,
             nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
             scheduler: scheduler)

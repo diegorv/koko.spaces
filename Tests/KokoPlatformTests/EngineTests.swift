@@ -36,6 +36,7 @@ struct EngineTests {
     private func makeEngine() -> Engine {
         Engine(
             displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            runtimeStateFile: FakeRuntimeStateFile(),
             bootSession: bootSession, trustSource: trustSource,
             nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
             scheduler: scheduler)

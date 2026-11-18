@@ -13,6 +13,7 @@ struct EngineTrustTests {
     private func makeEngine() -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: []), windowSystem: FakeWindowSystem(),
+            runtimeStateFile: FakeRuntimeStateFile(),
             bootSession: BootSessionID(rawValue: 1), trustSource: trustSource, nativeTilingDetector: tilingDetector,
             services: [observers, hotkeys], hud: hud, scheduler: FakeScheduler())
         engine.watchTrustAndTiling()

@@ -22,6 +22,7 @@ package final class Engine {
 
     @ObservationIgnored let displayProvider: any DisplayProvider
     @ObservationIgnored let windowSystem: any WindowSystem
+    @ObservationIgnored let runtimeStateFile: any RuntimeStateFile
     @ObservationIgnored let bootSession: BootSessionID
     @ObservationIgnored let trustSource: any TrustSource
     @ObservationIgnored let nativeTilingDetector: any NativeTilingDetector
@@ -50,18 +51,24 @@ package final class Engine {
     /// The CoreGraphics window ids of the last observation sent to the core;
     /// nil before the first one.
     @ObservationIgnored var observedWindowIDs: Set<UInt32>?
+    /// The last runtime-state write started; each waits for the one before
+    /// it. Never cancelled: a write that has started is let finish.
+    @ObservationIgnored package internal(set) var writing: Task<Void, Never>?
+    /// The pending write of a title-only change; nil when none is pending.
+    @ObservationIgnored var titleWrite: (any ScheduledCall)?
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Event>
     @ObservationIgnored private let continuation: AsyncStream<Event>.Continuation
     @ObservationIgnored private var loop: Task<Void, Never>?
 
     package init(
-        displayProvider: any DisplayProvider, windowSystem: any WindowSystem, bootSession: BootSessionID,
-        trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector, services: [any Service],
-        hud: any HUD, scheduler: any Scheduler
+        displayProvider: any DisplayProvider, windowSystem: any WindowSystem, runtimeStateFile: any RuntimeStateFile,
+        bootSession: BootSessionID, trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector,
+        services: [any Service], hud: any HUD, scheduler: any Scheduler
     ) {
         self.displayProvider = displayProvider
         self.windowSystem = windowSystem
+        self.runtimeStateFile = runtimeStateFile
         self.bootSession = bootSession
         self.trustSource = trustSource
         self.nativeTilingDetector = nativeTilingDetector
@@ -99,10 +106,24 @@ package final class Engine {
         continuation.finish()
     }
 
-    /// The serial event loop. It runs until `finish()`.
+    /// Sends `quit` and ends the stream, then returns once every queued
+    /// event, `quit` last, is handled and the runtime state is written with
+    /// the clean-shutdown flag set. The app terminates after it.
+    package func quit() async {
+        send(.quit)
+        finish()
+        await loop?.value
+        await writing?.value
+    }
+
+    /// The serial event loop. It runs until `finish()`. After each event the
+    /// runtime state is written before any effect is carried out (ADR-0005).
     package func run() async {
         for await event in events {
-            for effect in state.handle(event) {
+            let before = state
+            let effects = state.handle(event)
+            await persist(after: event, from: before)
+            for effect in effects {
                 // SW-40: every effect case is carried out here.
                 switch effect {}
             }

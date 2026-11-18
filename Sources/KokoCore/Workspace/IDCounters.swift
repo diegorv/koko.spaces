@@ -1,6 +1,6 @@
 /// The counters every id and window key is minted from, so the core stays
 /// deterministic (SW-43).
-package struct IDCounters: Equatable, Sendable {
+package struct IDCounters: Codable, Equatable, Sendable {
     package var nextWorkspace = 1
     package var nextMember = 1
     package var nextWindowKey = 1

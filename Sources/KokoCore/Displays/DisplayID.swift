@@ -1,7 +1,7 @@
 /// A display's identity: its CoreGraphics UUID, which survives replugs, plus
 /// its index among the connected displays that report the same UUID, ordered
 /// by position, so two identical monitors stay apart.
-package struct DisplayID: Hashable, Sendable {
+package struct DisplayID: Codable, Hashable, Sendable {
     package let uuid: String
     package let index: Int
 

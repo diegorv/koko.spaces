@@ -1,6 +1,6 @@
 /// The link between a window key and the window as macOS sees it now. Valid
 /// only within the boot session that recorded it.
-package struct LiveBinding: Equatable, Sendable {
+package struct LiveBinding: Codable, Equatable, Sendable {
     package var pid: Int32
     /// The app process's start time, in seconds; a re-match allows 0.5 s of drift.
     package var processStart: Double

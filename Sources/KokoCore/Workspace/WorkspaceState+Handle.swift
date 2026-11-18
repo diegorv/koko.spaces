@@ -3,13 +3,18 @@ extension WorkspaceState {
     /// effects the Engine must carry out. Pure and deterministic (SW-43).
     package mutating func handle(_ event: Event) -> [Effect] {
         switch event {
-        case .launched(persisted: _, let observation, let bootSession):
-            // The runtime state is not read yet, so every launch is a first launch.
-            return firstLaunch(observation: observation, bootSession: bootSession)
+        case .launched(let persisted, let observation, let bootSession):
+            // A damaged state without its active workspace is no state to resume.
+            guard let persisted, persisted.activeWorkspace != nil else {
+                return firstLaunch(observation: observation, bootSession: bootSession)
+            }
+            return relaunch(from: persisted, observation: observation, bootSession: bootSession)
         case .observed(let observation):
             return observe(observation)
         case .activated(let pid, let focusedWindow):
             return activate(pid: pid, focusedWindow: focusedWindow)
+        case .quit:
+            return quit()
         }
     }
 

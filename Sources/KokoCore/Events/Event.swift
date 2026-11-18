@@ -8,4 +8,6 @@ package enum Event: Equatable, Sendable {
     /// An app was activated (⌘Tab, the Dock, a click) or its focused window changed. `focusedWindow`
     /// is the CoreGraphics id of the app's focused window, nil when it has none.
     case activated(pid: Int32, focusedWindow: UInt32?)
+    /// The user chose Quit: the last event before koko writes the runtime state and terminates.
+    case quit
 }

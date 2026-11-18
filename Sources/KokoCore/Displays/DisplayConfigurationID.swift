@@ -19,3 +19,15 @@ extension DisplayConfigurationID: CodingKeyRepresentable {
         self.init(rawValue: codingKey.stringValue)
     }
 }
+
+/// Encoded as the raw value alone, so the runtime state reads `1`, not `{"rawValue": 1}`.
+extension DisplayConfigurationID: Codable {
+    package init(from decoder: any Decoder) throws {
+        try self.init(rawValue: decoder.singleValueContainer().decode(String.self))
+    }
+
+    package func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}

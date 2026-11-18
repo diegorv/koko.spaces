@@ -1,5 +1,5 @@
 /// The one desk across every display (ADR-0007).
-package struct Desk: Equatable, Sendable {
+package struct Desk: Codable, Equatable, Sendable {
     /// Nil only before the first `launched` event; after it there is always one.
     package var active: WorkspaceID?
     package var previous: WorkspaceID?

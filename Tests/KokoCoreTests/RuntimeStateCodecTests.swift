@@ -1,0 +1,250 @@
+import Foundation
+import KokoCore
+import Testing
+
+struct RuntimeStateCodecTests {
+    private let main = Fixtures.mainDisplay
+    private let side = Fixtures.sideDisplay
+
+    /// Two workspaces with a member each, both placement kinds, two display
+    /// configurations, and one parked window.
+    private var state: WorkspaceState {
+        var state = WorkspaceState()
+        state.bootSession = Fixtures.bootSession
+        state.displays = [main, side]
+        let laptopOnly = DisplayConfigurationID(displays: [main.id])
+        let withSide = DisplayConfigurationID(displays: [main.id, side.id])
+        let halves = ZoneLayout(zones: [
+            Zone(id: ZoneID(rawValue: 1), rect: ZoneRect(0, 0, 0.5, 1)),
+            Zone(id: ZoneID(rawValue: 2), rect: ZoneRect(0.5, 0, 0.5, 1)),
+        ])
+        let terminal = BundleID(rawValue: "com.apple.Terminal")
+        let shownFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+        let parkedFrame = Frame(x: 600, y: 200, width: 700, height: 400)
+        state.windows = [
+            WindowKey(rawValue: 1): TrackedWindow(
+                key: WindowKey(rawValue: 1), binding: LiveBinding(pid: 501, processStart: 5_010.25, windowID: 11),
+                fingerprint: Fingerprint(app: terminal, title: "~"), display: main.id,
+                visibility: .shown(frame: shownFrame), isLeftAlone: false),
+            WindowKey(rawValue: 2): TrackedWindow(
+                key: WindowKey(rawValue: 2), binding: LiveBinding(pid: 501, processStart: 5_010.25, windowID: 12),
+                fingerprint: Fingerprint(app: terminal, title: nil), display: main.id,
+                visibility: .parked(lastShown: parkedFrame), isLeftAlone: true),
+        ]
+        state.workspaces = [
+            Workspace(
+                id: WorkspaceID(rawValue: 1), number: 1, name: "Workspace 1",
+                members: [
+                    MemberID(rawValue: 1): Member(
+                        id: MemberID(rawValue: 1), app: terminal, window: WindowKey(rawValue: 1), fingerprint: nil)
+                ],
+                arrangements: [
+                    laptopOnly: Arrangement(
+                        zoneLayouts: [main.id: halves],
+                        placements: [MemberID(rawValue: 1): .zone(id: ZoneID(rawValue: 2), display: main.id)]),
+                    withSide: Arrangement(
+                        zoneLayouts: [main.id: halves],
+                        placements: [MemberID(rawValue: 1): .free(frame: shownFrame, display: main.id)]),
+                ],
+                closedAppPolicy: .forget, lastFocused: MemberID(rawValue: 1)),
+            Workspace(
+                id: WorkspaceID(rawValue: 2), number: 2, name: "Music",
+                members: [
+                    MemberID(rawValue: 2): Member(
+                        id: MemberID(rawValue: 2), app: terminal, window: WindowKey(rawValue: 2),
+                        fingerprint: Fingerprint(app: terminal, title: "Radio"))
+                ],
+                arrangements: [
+                    withSide: Arrangement(
+                        zoneLayouts: [main.id: halves],
+                        placements: [MemberID(rawValue: 2): .free(frame: parkedFrame, display: main.id)])
+                ]),
+        ]
+        state.desk = Desk(active: WorkspaceID(rawValue: 1), previous: WorkspaceID(rawValue: 2), view: .building)
+        state.nextIDs.nextWorkspace = 3
+        state.nextIDs.nextMember = 3
+        state.nextIDs.nextWindowKey = 3
+        state.nextIDs.nextZone = 3
+        return state
+    }
+
+    private func object(_ data: Data) throws -> [String: Any] {
+        try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    private func data(_ object: [String: Any]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: object)
+    }
+
+    @Test func `a state with two workspaces, both placement kinds, two configurations and a parked window round-trips`()
+        throws
+    {
+        let decoded = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
+
+        #expect(decoded == state)
+    }
+
+    @Test func `the JSON has a top-level schema version, sorted keys and pretty printing`() throws {
+        let data = try RuntimeStateCodec.encode(state)
+        let text = try #require(String(data: data, encoding: .utf8))
+
+        #expect(try object(data)["schemaVersion"] as? Int == 1)
+        let keys = [
+            "bootSession", "cleanShutdown", "desk", "displays", "nextIDs", "schemaVersion", "windows", "workspaces",
+        ]
+        let positions = try keys.map { key in
+            try #require(text.range(of: "\n  \"\(key)\" : ")).lowerBound
+        }
+        #expect(positions == positions.sorted())
+    }
+
+    @Test func `every dictionary is a JSON object with string keys, and no _0 key appears`() throws {
+        let data = try RuntimeStateCodec.encode(state)
+        let text = try #require(String(data: data, encoding: .utf8))
+
+        /// The name of every key whose value is a JSON array: a dictionary
+        /// encoded as `[key, value, …]` would add its own name here.
+        func arrayKeys(in value: Any, under key: String) -> Set<String> {
+            if let array = value as? [Any] {
+                return array.reduce([key]) { $0.union(arrayKeys(in: $1, under: key)) }
+            }
+            if let object = value as? [String: Any] {
+                return object.reduce([]) { $0.union(arrayKeys(in: $1.value, under: $1.key)) }
+            }
+            return []
+        }
+        #expect(arrayKeys(in: try object(data), under: "") == ["workspaces", "displays", "zones"])
+        #expect(!text.contains("\"_0\""))
+
+        let root = try object(data)
+        let windows = try #require(root["windows"] as? [String: Any])
+        #expect(Set(windows.keys) == ["1", "2"])
+        let workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        let arrangements = try #require(workspaces.first?["arrangements"] as? [String: Any])
+        #expect(Set(arrangements.keys) == ["\(main.id.key)", "\(main.id.key),\(side.id.key)"])
+        let laptopOnly = try #require(arrangements[main.id.key] as? [String: Any])
+        let zoneLayouts = try #require(laptopOnly["zoneLayouts"] as? [String: Any])
+        #expect(Set(zoneLayouts.keys) == [main.id.key])
+        let placements = try #require(laptopOnly["placements"] as? [String: Any])
+        let placement = try #require(placements["1"] as? [String: Any])
+        let zone = try #require(placement["zone"] as? [String: Any])
+        #expect(zone["id"] as? Int == 2)
+    }
+
+    @Test func `ids encode as plain values and enum cases with their labels`() throws {
+        let root = try object(RuntimeStateCodec.encode(state))
+
+        let windows = try #require(root["windows"] as? [String: Any])
+        let parked = try #require(windows["2"] as? [String: Any])
+        #expect(parked["key"] as? Int == 2)
+        let visibility = try #require(parked["visibility"] as? [String: Any])
+        let lastShown = try #require((visibility["parked"] as? [String: Any])?["lastShown"] as? [String: Any])
+        #expect(lastShown["x"] as? Double == 600)
+        let fingerprint = try #require(parked["fingerprint"] as? [String: Any])
+        #expect(fingerprint["app"] as? String == "com.apple.Terminal")
+        #expect(root["bootSession"] as? Int64 == Fixtures.bootSession.rawValue)
+        let desk = try #require(root["desk"] as? [String: Any])
+        #expect(desk["active"] as? Int == 1)
+        #expect(desk["view"] as? String == "building")
+        let workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        #expect(workspaces.first?["closedAppPolicy"] as? String == "forget")
+    }
+
+    @Test func `the drag state and the eligibility decisions are not in the JSON`() throws {
+        let root = try object(RuntimeStateCodec.encode(state))
+
+        #expect(root["drag"] == nil)
+        #expect(root["eligibility"] == nil)
+    }
+
+    @Test func `an unknown extra field is ignored`() throws {
+        var root = try object(RuntimeStateCodec.encode(state))
+        root["comesInALaterMVP"] = ["anything": true]
+        var workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        workspaces[0]["colour"] = "teal"
+        root["workspaces"] = workspaces
+
+        #expect(try RuntimeStateCodec.decode(data(root)) == state)
+    }
+
+    @Test func `a missing optional field decodes to its default`() throws {
+        var root = try object(RuntimeStateCodec.encode(state))
+        var desk = try #require(root["desk"] as? [String: Any])
+        desk["previous"] = nil
+        root["desk"] = desk
+        var workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        workspaces[0]["lastFocused"] = nil
+        root["workspaces"] = workspaces
+
+        let decoded = try RuntimeStateCodec.decode(data(root))
+
+        #expect(decoded.desk.previous == nil)
+        #expect(decoded.workspaces.first?.lastFocused == nil)
+        #expect(decoded.workspaces.first?.name == "Workspace 1")
+    }
+
+    @Test(arguments: [0, 2, 99])
+    func `a schema version other than the current one, with no migration to it, is undecodable`(version: Int) throws {
+        var root = try object(RuntimeStateCodec.encode(state))
+        root["schemaVersion"] = version
+
+        #expect(throws: RuntimeStateError.unsupportedSchemaVersion(version)) {
+            try RuntimeStateCodec.decode(data(root))
+        }
+    }
+
+    @Test func `content that is not a runtime state is undecodable`() {
+        #expect(throws: (any Error).self) { try RuntimeStateCodec.decode(Data("not json".utf8)) }
+        #expect(throws: (any Error).self) { try RuntimeStateCodec.decode(Data("{\"schemaVersion\": 1}".utf8)) }
+    }
+
+    /// Version 1 calls a workspace's name `title`; version 2 renames it to
+    /// `name`; version 3 adds the clean-shutdown flag, set only when every
+    /// workspace has a `name`, so it depends on the step before it.
+    private let migrations: [RuntimeStateCodec.Migration] = [
+        { object in
+            var object = object
+            let workspaces = object["workspaces"] as? [[String: Any]] ?? []
+            object["workspaces"] = workspaces.map { workspace in
+                var workspace = workspace
+                workspace["name"] = workspace["title"]
+                workspace["title"] = nil
+                return workspace
+            }
+            return object
+        },
+        { object in
+            var object = object
+            let workspaces = object["workspaces"] as? [[String: Any]] ?? []
+            object["cleanShutdown"] = workspaces.allSatisfy { $0["name"] is String }
+            return object
+        },
+    ]
+
+    @Test func `an older file goes through each migration step in order before it is decoded`() throws {
+        var root = try object(RuntimeStateCodec.encode(state))
+        var workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        for index in workspaces.indices {
+            workspaces[index]["title"] = workspaces[index]["name"]
+            workspaces[index]["name"] = nil
+        }
+        root["workspaces"] = workspaces
+
+        let decoded = try RuntimeStateCodec.decode(data(root), migrations: migrations)
+
+        #expect(decoded.workspaces.map(\.name) == ["Workspace 1", "Music"])
+        #expect(decoded.cleanShutdown)
+        #expect(decoded.schemaVersion == 3)
+    }
+
+    @Test func `a file at a later version goes only through the steps after it`() throws {
+        var root = try object(RuntimeStateCodec.encode(state))
+        root["schemaVersion"] = 2
+
+        let decoded = try RuntimeStateCodec.decode(data(root), migrations: migrations)
+
+        #expect(decoded.workspaces.map(\.name) == ["Workspace 1", "Music"])
+        #expect(decoded.cleanShutdown)
+        #expect(decoded.schemaVersion == 3)
+    }
+}

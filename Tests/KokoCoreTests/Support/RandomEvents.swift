@@ -5,8 +5,9 @@ import KokoCore
 /// simulated desk that changes a little before each event: windows open,
 /// close, move, swap native tabs, minimize and get retitled; apps launch,
 /// quit, hide and stop answering; displays are plugged, unplugged and made
-/// main; the session locks. A new event case gets a branch here, so the
-/// random sequence covers it.
+/// main; the session locks; koko quits, and relaunches from its runtime state
+/// in the same boot session or after a reboot. A new event case gets a branch
+/// here, so the random sequence covers it.
 struct RandomEvents {
     /// One running app of the simulated desk with every window it has.
     private struct App {
@@ -30,6 +31,9 @@ struct RandomEvents {
     private var isSessionLocked = false
     /// The invariants hold from the first launch on, so a sequence starts with one.
     private var hasLaunched = false
+    /// After a quit the next event is a relaunch.
+    private var hasQuit = false
+    private var bootSession: BootSessionID
 
     private let subroles: [String?] = [
         "AXStandardWindow", "AXStandardWindow", "AXStandardWindow", "AXDialog", "AXFloatingWindow", "AXUnknown", nil,
@@ -68,13 +72,21 @@ struct RandomEvents {
     init(seed: UInt64) {
         generator = SplitMix64(seed: seed)
         setup = Int.random(in: 0..<Self.setups.count, using: &generator)
+        bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
     }
 
-    /// The next event, after one random change to the desk; the first one is a launch.
-    mutating func next() -> Event {
+    /// The next event, after one random change to the desk; the first one is
+    /// a launch. A relaunch hands the core `state` as read back from its
+    /// runtime state, so the codec is part of every cycle.
+    mutating func next(after state: WorkspaceState) throws -> Event {
         changeTheDesk()
         let roll = Double.random(in: 0..<1, using: &generator)
-        if roll < 0.03 || !hasLaunched { return launched() }
+        if !hasLaunched { return launched() }
+        if roll < 0.03 || hasQuit { return try relaunched(from: state) }
+        if roll < 0.04 {
+            hasQuit = true
+            return .quit
+        }
         if roll < 0.18 { return activated() }
         return .observed(observation())
     }
@@ -89,8 +101,21 @@ struct RandomEvents {
 
     private mutating func launched() -> Event {
         hasLaunched = true
-        let bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
+        bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
         return .launched(persisted: nil, observation: observation(), bootSession: bootSession)
+    }
+
+    /// A relaunch after koko stopped: mostly in the same boot session, often
+    /// after a reboot, and now and then with no runtime state to read. The
+    /// user who starts koko, or logs in after a reboot, is at an unlocked desk.
+    private mutating func relaunched(from state: WorkspaceState) throws -> Event {
+        hasQuit = false
+        isSessionLocked = false
+        let roll = Double.random(in: 0..<1, using: &generator)
+        if roll < 0.15 { return launched() }
+        if roll < 0.45 { bootSession = BootSessionID(rawValue: bootSession.rawValue + 1) }
+        let persisted = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
+        return .launched(persisted: persisted, observation: observation(), bootSession: bootSession)
     }
 
     /// An app activated with its focused window, sometimes none, sometimes an app koko never saw.

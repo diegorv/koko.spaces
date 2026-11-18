@@ -1,0 +1,49 @@
+import Foundation
+
+/// The runtime state as JSON (SW-32, SW-35): pretty-printed with sorted keys,
+/// with a top-level `schemaVersion` that is read first and migrated step by
+/// step up to the current version.
+package enum RuntimeStateCodec {
+    /// One migration step: turns the JSON object of one schema version into
+    /// that of the next. Pure, so it is tested like the reducer.
+    package typealias Migration = @Sendable ([String: Any]) throws -> [String: Any]
+
+    /// Step `n` turns version `n + 1` into version `n + 2`. Version 1 has no
+    /// step before it.
+    package static let migrations: [Migration] = []
+
+    /// The version this build writes: one more than the number of steps.
+    package static var currentSchemaVersion: Int { migrations.count + 1 }
+
+    package static func encode(_ state: WorkspaceState) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(state)
+    }
+
+    /// Decodes a runtime state. A version older than the current one goes
+    /// through every step after it first; a version below 1 or newer than
+    /// the last step reaches is undecodable. Unknown fields are ignored, and
+    /// a missing optional field decodes to nil.
+    package static func decode(_ data: Data, migrations: [Migration] = migrations) throws -> WorkspaceState {
+        struct Header: Decodable {
+            let schemaVersion: Int
+        }
+        let version = try JSONDecoder().decode(Header.self, from: data).schemaVersion
+        let current = migrations.count + 1
+        guard (1...current).contains(version) else { throw RuntimeStateError.unsupportedSchemaVersion(version) }
+
+        var data = data
+        if version < current {
+            guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw RuntimeStateError.notAnObject
+            }
+            for migrate in migrations[(version - 1)...] {
+                object = try migrate(object)
+            }
+            object["schemaVersion"] = current
+            data = try JSONSerialization.data(withJSONObject: object)
+        }
+        return try JSONDecoder().decode(WorkspaceState.self, from: data)
+    }
+}

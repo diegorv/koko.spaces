@@ -2,7 +2,8 @@ import AppKit
 
 /// The signals that ask the Engine for a fresh observation: each scanned app's
 /// Accessibility notifications, NSWorkspace's app launch, terminate,
-/// activate, hide, unhide and wake, and display reconfiguration. Activations
+/// activate, hide, unhide and wake, display reconfiguration, and the screen
+/// locking, whose observation flushes a pending runtime-state write. Activations
 /// and focus changes also become `activated` events. A service, so it exists
 /// only while koko is trusted.
 ///
@@ -21,6 +22,8 @@ package final class LiveObservationTriggers: Service {
     package weak var engine: Engine?
     private let windowSystem: LiveWindowSystem
     private var observers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
+    private let systemCenter = LiveSystemNotificationCenter()
+    private var lockObserver: AnyObject?
     private var continuation: AsyncStream<Trigger>.Continuation?
     private var loop: Task<Void, Never>?
 
@@ -55,6 +58,7 @@ package final class LiveObservationTriggers: Service {
         observe(NSApplication.didChangeScreenParametersNotification, on: .default) { _ in
             continuation.yield(.scan)
         }
+        lockObserver = systemCenter.addObserver(forName: Self.screenLocked) { continuation.yield(.scan) }
         windowSystem.startWatching { pid, notification in
             switch notification {
             case .windowsChanged: continuation.yield(.scan)
@@ -68,12 +72,17 @@ package final class LiveObservationTriggers: Service {
             observer.center.removeObserver(observer.token)
         }
         observers = []
+        if let lockObserver { systemCenter.removeObserver(lockObserver) }
+        lockObserver = nil
         windowSystem.stopWatching()
         continuation?.finish()
         continuation = nil
         loop?.cancel()
         loop = nil
     }
+
+    /// Posted by the system when the screen locks.
+    private static let screenLocked = Notification.Name("com.apple.screenIsLocked")
 
     private func observe(
         _ name: Notification.Name, on center: NotificationCenter, _ action: @escaping @Sendable (Notification) -> Void

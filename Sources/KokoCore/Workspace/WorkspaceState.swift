@@ -21,7 +21,7 @@ package struct WorkspaceState: Equatable, Sendable {
 
     /// The state before the first `launched` event: no workspace yet.
     package init() {
-        schemaVersion = 1
+        schemaVersion = RuntimeStateCodec.currentSchemaVersion
         bootSession = BootSessionID(rawValue: 0)
         cleanShutdown = false
         workspaces = []
@@ -39,5 +39,13 @@ package struct WorkspaceState: Equatable, Sendable {
 
     package var activeWorkspace: Workspace? {
         workspaces.first { $0.id == desk.active }
+    }
+}
+
+/// The runtime state's JSON shape (ADR-0005): every stored property but the
+/// transient `drag` and `eligibility`, which a decoded state starts afresh.
+extension WorkspaceState: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs
     }
 }

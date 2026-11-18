@@ -13,11 +13,12 @@ extension Engine {
         launching = Task { await self.launch() }
     }
 
-    /// Sends `launched` with an observation and the boot session. No runtime
-    /// state is read yet, so there is no persisted state.
+    /// Reads the runtime state, then sends `launched` with it, an
+    /// observation and the boot session.
     private func launch() async {
+        let persisted = await readRuntimeState()
         let observation = await observeNow()
         willSend(observation)
-        send(.launched(persisted: nil, observation: observation, bootSession: bootSession))
+        send(.launched(persisted: persisted, observation: observation, bootSession: bootSession))
     }
 }
