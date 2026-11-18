@@ -1,0 +1,259 @@
+# koko.spaces
+
+koko.spaces is a macOS menu-bar app that groups windows into named workspaces and switches between them by parking the windows that are not in use just off-screen. This glossary fixes the words used in specs, tickets, code and tests.
+
+## Workspaces and windows
+
+**Workspace**:
+A named, numbered group of windows together with how they are arranged on each display. A workspace is live state: whatever the user does in it is saved immediately, and there is no save step. It is not a snapshot and not a macOS Space.
+_Avoid_: space, desktop, profile, preset, snapshot, variant
+
+**Workspace number**:
+The digit (1 to 9) a workspace gets when it is created: the lowest number that is free at that moment. It never changes because of a rename and decides which ⌃⌥⌘ digit switches to it. A workspace created when 1 to 9 are all taken has no number and is reached from the menu.
+_Avoid_: index, position, slot
+
+**Window**:
+One top-level window of an app that koko manages. koko tracks windows one by one, never apps as a whole, so two windows of the same app can live in different workspaces.
+_Avoid_: app (when one window is meant), item
+
+**Managed window**:
+A window that passes koko's eligibility rule (a regular app's standard, movable, normal-level window). A managed window that is minimized, hidden or in native fullscreen stays managed and is left alone. Only managed windows can be members, be parked or snap. Everything else is left alone and stays visible in every workspace.
+_Avoid_: valid window, real window
+
+**Tracked window**:
+A managed window koko currently knows, with its window key, live binding, fingerprint, display and visibility. In MVP 01 every tracked window is on the main display and is a member of exactly one workspace.
+_Avoid_: known window, registered window
+
+**Most recently focused member**:
+The member of a workspace that last had focus while that workspace was active. A switch focuses it, and sending the front window away moves focus to the next one.
+_Avoid_: last window, current window
+
+**Left alone**:
+The state of a managed window that is minimized, in native fullscreen, or whose app is hidden (⌘H). It keeps its membership, but switching neither parks nor restores it until the state ends.
+_Avoid_: frozen, skipped, ignored (ignored windows are not managed at all)
+
+**Member**:
+A workspace's entry for one window: "this window belongs here, and here is where it goes". A member keeps the app it came from, so that from MVP 02 on it can outlive its window as a missing app.
+_Avoid_: item, entry, slot
+
+**Shared window**:
+A window that is a member of more than one workspace, with its own placement in each. Switching takes it along and fits it into the target workspace's placement. Allowed by the model from day one; offered to the user from MVP 04. Until then every window is a member of exactly one workspace.
+_Avoid_: pinned window, global window, sticky window
+
+**Send**:
+Moving a window's membership to another workspace (⌃⌥⌘⇧ + digit sends the front window). The window leaves its current workspace and is parked, because the target is not the active workspace.
+_Avoid_: assign, move to (when membership is meant), throw
+
+## Zones and placement
+
+**Zone**:
+One rectangle of a zone layout, stored as fractions of a display's visible frame, with a stable id inside its layout. A zone may hold several windows that overlap; the front one shows.
+_Avoid_: slot, cell, tile, area
+
+**Zone layout**:
+The set of zones a workspace uses on one display. Each workspace owns its own copy per display, so editing it changes only that workspace on that display.
+_Avoid_: zone set, preset, grid, bare "layout"
+
+**Template**:
+A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template" (MVP 04) adds the user's own.
+_Avoid_: preset, library layout, shared layout
+
+**Placement**:
+Where a member goes when its workspace is shown: either in a zone (snapped) or at a free frame. Each member has one placement per display configuration.
+_Avoid_: saved frame, position, home
+
+**Snap**:
+Dropping a dragged window on a zone. The window's frame becomes the zone's rectangle and its placement becomes that zone.
+_Avoid_: tile, dock, apply
+
+**Free placement**:
+A placement at an exact frame instead of a zone. It comes from dragging with ⇧ held, from resizing a window by its edges, or from a window that joined the workspace where macOS opened it. The frame is remembered like a zone.
+_Avoid_: floating, unsnapped, custom frame
+
+**Zone overlay**:
+The zones drawn on screen while a window is dragged (and persistently in build mode), with the zone under the cursor highlighted. It is a projection of the state drawn on click-through panels, not an effect.
+_Avoid_: grid, highlight window
+
+**Drag tracker**:
+The pure part of the core that follows a drag from mouse-down to drop (idle, armed, moving, resizing) and decides the snap or free placement.
+_Avoid_: drag manager
+
+**Arrangement**:
+Everything a workspace remembers for one display configuration: the zone layout of each display and the placement of each member.
+_Avoid_: layout (alone), setup, scene
+
+## Displays and the desk
+
+**Display**:
+A physical screen, identified by its display id: the CoreGraphics display UUID, which stays the same across replugs, plus an index among connected displays that report the same UUID (ordered by position), so two identical monitors stay apart. Its visible frame excludes the menu bar and the Dock.
+_Avoid_: screen index, monitor (in code)
+
+**Main display**:
+The display that carries the menu bar. In MVP 01 it is the only display koko manages; windows on any other display are ignored entirely.
+_Avoid_: primary screen, built-in display (they are not always the same)
+
+**Display configuration**:
+The set of displays connected at one moment, for example "MacBook alone" or "MacBook + ultrawide", identified by a canonical string of the sorted display ids. A workspace keeps one arrangement per display configuration and picks it automatically when displays are plugged or unplugged.
+_Avoid_: display profile, monitor setup, desk
+
+**Desk**:
+Everything on all displays at once. There is one desk: switching changes every display together, and the desk always shows exactly one active workspace (or, briefly, show all).
+_Avoid_: screen, mode, per-display workspace
+
+**Active workspace**:
+The workspace the desk shows. After launch there is always one. During show all it is the workspace the desk returns to.
+_Avoid_: current space, focused workspace, visible workspace
+
+## Switching
+
+**Switch**:
+Making another workspace the active one: its members come back to their placements, every other managed window is parked, and its zone layouts take effect.
+_Avoid_: launch, load, restore (for the whole operation), apply
+
+**Park / parked**:
+Moving a window so that only a one-point sliver stays inside a corner of its display, which keeps it out of sight without minimizing or hiding it (AeroSpace's technique). A parked window remembers its last shown frame. "Unpark" means putting it back.
+_Avoid_: hide (that is ⌘H), minimize, stash, off-screen (as a verb)
+
+**Parking corner**:
+The bottom corner of a display (left or right) chosen so that parked windows do not spill onto a neighbouring display. In MVP 01 it is always the bottom-right corner of the main display, a known limitation: a display to the right of or below the main one can show parked windows. MVP 03 chooses the corner per display with AeroSpace's six-probe rule, through the same pure function.
+_Avoid_: hide corner
+
+**Park point**:
+The point where a parked window's top-left corner goes: one point inside the parking corner of the display's visible frame (Zoom gets no one-point offset).
+_Avoid_: hide point, off-screen position
+
+**Last shown frame**:
+The frame a parked window had the last time it was on screen. Unparking, show all and quitting put the window back there.
+_Avoid_: saved frame, original frame
+
+**Show all**:
+A temporary view in which every parked window comes back to the frame it last had on screen. Memberships do not change, and switching to any workspace ends it. It is the escape hatch when something looks lost.
+_Avoid_: reset, unpark all, overview
+
+## Building
+
+**Build mode**:
+The state in which the active workspace is being arranged on the real desktop: its zones are drawn on screen and the build-mode panel holds the name, the zone layout picker and Done. Everything done in build mode is saved as it happens; leaving it (Done, Esc or ⌃⌥⌘M) only hides the panel and the zones.
+_Avoid_: edit mode, settings, editor (the editor is the MVP 04 zone layout editor), "modo montagem" in English text
+
+**Build-mode panel**:
+The small floating panel shown in build mode: the workspace name, the template picker per display, Done and "Delete workspace…".
+_Avoid_: settings window, inspector
+
+**Name prompt**:
+The small panel that asks for a new workspace's name right after ⌃⌥⌘N (and for a new name on Rename…), with the current name pre-filled and selected.
+_Avoid_: dialog, alert
+
+**Zone layout editor**:
+The full-screen tool (MVP 04) for drawing a zone layout by hand: split, drag dividers, delete. Not the same as build mode, which only picks templates and places windows.
+_Avoid_: build mode, designer
+
+## Apps that come back (MVP 02 on)
+
+**Missing app**:
+A member whose window is gone because its app was quit or closed the window, kept so the workspace still knows "the Chrome goes here". It has one encoding: a member with no window and a fingerprint snapshot. It shows in the missing-apps HUD and is filled by the next matching window.
+_Avoid_: ghost, dormant slot, placeholder
+
+**Closed-app policy**:
+A per-workspace setting for what happens to a member whose app closes: show as missing (default), reopen automatically, or forget. In MVP 01 every workspace behaves as "forget".
+_Avoid_: quit behaviour, app rule
+
+**Fingerprint**:
+What koko remembers about a window to recognise it after the window's live identity is gone (after the app or the Mac restarts): bundle id and last non-empty title, plus more fields from MVP 02. It is never used while the live binding still works.
+_Avoid_: key, signature, window id
+
+**Claim**:
+A pending link between a member and an app koko is launching for it (MVP 02), so the app's next window fills that member even without a title match.
+_Avoid_: reservation, lock
+
+**Guessed**:
+A re-match made only by frame or creation order (MVP 02). It is marked so the user can tell it from a sure match.
+_Avoid_: fuzzy, approximate
+
+**Re-match**:
+Pairing remembered windows with the windows that exist now: by live binding after koko itself restarts (MVP 01), by fingerprint after an app or the Mac restarts (MVP 02).
+_Avoid_: restore (for the matching step), reconcile
+
+## Identity and runtime
+
+**Window key**:
+koko's own id for a window, the only window id the core knows. It survives a native-tab swap that changes the window's CoreGraphics id.
+_Avoid_: window id (ambiguous), handle
+
+**Live binding**:
+The link between a window key and the window as macOS sees it right now: app process id, process start time and CoreGraphics window id (read with the private `_AXUIElementGetWindow`). Valid only within one boot session.
+_Avoid_: AX element (never stored), handle
+
+**Boot session**:
+One run of macOS from boot to shutdown, identified by the kernel boot time. Live bindings are valid only within the boot session that recorded them.
+_Avoid_: session (alone), uptime
+
+**Runtime state**:
+The file in Application Support that holds the whole workspace state (workspaces, members, placements, parked windows, the desk). It is written before koko moves any window, so a crash never strands a window off-screen.
+_Avoid_: config, settings, cache
+
+**Crash recovery**:
+What koko does at launch when the last run did not quit cleanly: re-match windows, resume the desk, and pull any stray off-screen window back onto a display.
+_Avoid_: restore, repair
+
+**Rescue**:
+Moving a managed window that sits off-screen but is not known to be parked back onto the main display (centred). This happens, for example, when an app reopens a window at the coordinates where koko had parked it.
+_Avoid_: recover (for one window), fix
+
+## Architecture
+
+**Event**:
+An input to the core: something the user asked for (switch, send, new workspace) or something macOS reported (an observation, an app activation, a pointer event).
+_Avoid_: action, command, message
+
+**Observation**:
+A snapshot of what macOS shows right now (displays, the CoreGraphics window list, each app's window candidates or the fact that it is not answering, the frontmost window, whether the session is locked and the mouse button is down), taken off the main thread and handed to the core as an event.
+_Avoid_: scan result, refresh
+
+**Effect**:
+An instruction the core returns for the shell to carry out: restore a window to a frame, park it, focus it, or show a HUD message. Window effects name the window key and the live binding. The zone overlay and the menu are projections of the state, not effects.
+_Avoid_: side effect (in prose), command
+
+**Invariant**:
+A rule about the state that must hold after every event (for example "every tracked window is a member of exactly one workspace" in MVP 01). Core tests check every invariant after every step.
+_Avoid_: assertion (in prose), constraint
+
+**Status menu model**:
+The pure projection of the state that the menu bar label and the menu are drawn from. The zone overlay model, the build-mode panel model and the setup window model are its siblings.
+_Avoid_: view state, menu controller
+
+**Window system**:
+The protocol through which the Engine reads observations and carries out window effects. The live implementation talks to Accessibility and the CoreGraphics window list; a fake keeps an in-memory window table for tests.
+_Avoid_: AX layer, window manager
+
+**Trust source**:
+What tells the Engine whether koko holds the Accessibility permission, re-read on the system notification, on activation and by a poll while untrusted.
+_Avoid_: permission manager
+
+**Service**:
+A part of the shell that exists only while koko is trusted (AX observers, the mouse tap, hotkeys, effect dispatch). Services start on the grant and stop on revocation.
+_Avoid_: daemon, worker (a worker is the per-app AX thread)
+
+**Bindings table**:
+The data that maps each hotkey (⌃⌥⌘1–9, ⌃⌥⌘⇧1–9, ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0) to the event it sends. Fixed in MVP 01, configurable in MVP 05.
+_Avoid_: keymap, shortcuts config
+
+**Engine**:
+The imperative shell around the core: it feeds events in one at a time, writes the runtime state, then carries out the effects through the window system.
+_Avoid_: manager, controller, daemon
+
+**Setup window**:
+The small window that explains the Accessibility permission and, when macOS's own window tiling is on, where to turn it off. It is shown at launch while koko is untrusted and from the menu.
+_Avoid_: onboarding wizard, settings window
+
+**Native tiling**:
+macOS's own window tiling (macOS 15 and later): dragging a window to a screen edge, or holding ⌥ while dragging, tiles it. It races koko's zones, so koko detects it and tells the user where to turn it off; koko never changes the setting.
+_Avoid_: snapping (that is koko's), macOS zones
+
+**Platform check**:
+The early hand check, on the user's Mac, of the macOS facts later tickets rely on, done with the Debug submenu's probes. It is a `ready-for-human` Issue; the end-of-MVP hand check is the spec's release gate.
+_Avoid_: smoke test, spike
+
+**HUD**:
+A small, transient on-screen message that fades by itself ("No workspace 4", "Chrome and Slack missing — Open").
+_Avoid_: toast, notification (that is macOS Notification Center), alert
