@@ -55,6 +55,14 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// "Arrange this workspace" with ⌃⌥⌘M, which enters build mode for
         /// the active workspace (story 38).
         case arrangeWorkspace
+        /// "Show all windows" with ⌃⌥⌘0, which brings every parked window
+        /// back until the next switch (story 61).
+        case showAll
+        /// "Rename…", which opens the name prompt for the active workspace (story 73).
+        case rename
+        /// "Delete workspace…", which asks to confirm deleting the active
+        /// workspace (story 74); disabled while it is the only one (OQ-5).
+        case deleteWorkspace(isEnabled: Bool)
         /// A disabled row naming a hotkey that failed to register, most
         /// likely because another app holds it.
         case unavailableHotkey(KeyCombination)
@@ -64,6 +72,8 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// "Waiting for approval in System Settings…", which opens the Login
         /// Items pane; shown only while the login item requires approval.
         case loginItemApproval
+        /// The Debug submenu, in every MVP 01 build, for the platform check.
+        case debug
         case quit
 
         /// The event choosing the item sends to the core; nil for an item the
@@ -73,7 +83,9 @@ package struct StatusMenuModel: Equatable, Sendable {
             case .workspace(let row): .switchTo(row.id)
             case .newWorkspace: .newWorkspace
             case .arrangeWorkspace: .setBuildMode(true)
-            case .accessibilityNeeded, .nativeTilingOn, .unavailableHotkey, .launchAtLogin, .loginItemApproval, .quit:
+            case .showAll: .showAll
+            case .accessibilityNeeded, .nativeTilingOn, .rename, .deleteWorkspace, .unavailableHotkey, .launchAtLogin,
+                .loginItemApproval, .debug, .quit:
                 nil
             }
         }
@@ -95,6 +107,14 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// the menu row only enters it.
     package static let arrangeWorkspaceShortcutKey: Character = "m"
     package static let arrangeWorkspaceShortcut = shortcutSymbols + arrangeWorkspaceShortcutKey.uppercased()
+    package static let showAllTitle = "Show all windows"
+    /// The key pressed with the shortcut modifiers to show all.
+    package static let showAllShortcutKey: Character = "0"
+    package static let showAllShortcut = shortcutSymbols + String(showAllShortcutKey)
+    package static let renameTitle = "Rename…"
+    package static let deleteWorkspaceTitle = "Delete workspace…"
+    /// The label during show all, a temporary view (story 18).
+    package static let showAllLabel = "All windows"
     package static let launchAtLoginTitle = "Launch at login"
     package static let loginItemApprovalTitle = "Waiting for approval in System Settings…"
 
@@ -102,20 +122,22 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// never hides the icon (story 15).
     package static let labelLimit = 12
 
-    /// The active workspace's name, shortened past `labelLimit` characters.
+    /// The active workspace's name, shortened past `labelLimit` characters;
+    /// "All windows" during show all.
     package let label: String
     /// The label carries a warning glyph while koko is not trusted (story 19).
     package let showsWarning: Bool
-    /// The workspace rows, New workspace and Arrange this workspace are
-    /// enabled only while trusted: with the effect dispatcher stopped, a
-    /// switch would record parks and restores that never happen, and the
-    /// state would disagree with the desk (story 10).
+    /// The workspace rows, New workspace, Arrange this workspace, Show all
+    /// windows and Delete workspace are enabled only while trusted: with the
+    /// effect dispatcher stopped, a switch would record parks and restores
+    /// that never happen, and the state would disagree with the desk (story 10).
     package let canSwitch: Bool
     /// The Accessibility row while not trusted, the tiling row while tiling is
     /// on; then the workspaces by number, then creation, unnumbered ones last;
-    /// then New workspace, Arrange this workspace and a row for each
-    /// unavailable hotkey; then the Launch at login checkbox and, while
-    /// approval is pending, the approval row; then Quit.
+    /// then New workspace, Arrange this workspace, Show all windows, Rename
+    /// and Delete workspace, and a row for each unavailable hotkey; then the
+    /// Launch at login checkbox and, while approval is pending, the approval
+    /// row; then Debug and Quit (story 17).
     package let items: [Item]
 
     /// The title of the row for a hotkey that failed to register.
@@ -128,7 +150,9 @@ package struct StatusMenuModel: Equatable, Sendable {
         unavailableHotkeys: [KeyCombination] = []
     ) {
         let name = state.activeWorkspace?.name ?? ""
-        label = name.count > Self.labelLimit ? name.prefix(Self.labelLimit - 1) + "…" : name
+        label =
+            state.desk.view == .showingAll
+            ? Self.showAllLabel : name.count > Self.labelLimit ? name.prefix(Self.labelLimit - 1) + "…" : name
         showsWarning = trust != .trusted
         canSwitch = trust == .trusted
 
@@ -150,13 +174,16 @@ package struct StatusMenuModel: Equatable, Sendable {
                     id: $0.id, title: "\($0.name) · \(count) \(count == 1 ? "window" : "windows")",
                     isChecked: $0.id == state.desk.active, number: $0.number))
         }
-        items += [.newWorkspace, .arrangeWorkspace]
+        items += [
+            .newWorkspace, .arrangeWorkspace, .showAll, .rename,
+            .deleteWorkspace(isEnabled: state.workspaces.count > 1),
+        ]
         items += unavailableHotkeys.map(Item.unavailableHotkey)
         switch loginItem {
         case .enabled: items.append(.launchAtLogin(isChecked: true))
         case .notRegistered: items.append(.launchAtLogin(isChecked: false))
         case .requiresApproval: items += [.launchAtLogin(isChecked: false), .loginItemApproval]
         }
-        self.items = items + [.quit]
+        self.items = items + [.debug, .quit]
     }
 }

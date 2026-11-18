@@ -34,7 +34,9 @@ struct RandomSequenceTests {
     /// dropped on another display, or moved by a new template, in which no
     /// digit switched or found no workspace, or in which build mode was never
     /// entered and left, no workspace renamed or no new workspace cancelled,
-    /// would keep the invariants without testing them.
+    /// or in which show all never restored a window and never ended, or no
+    /// workspace, active or not, was deleted and no last one refused, would
+    /// keep the invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
         `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot, drop where they are dragged and follow a new template`(
@@ -63,6 +65,11 @@ struct RandomSequenceTests {
         var buildModeExits = 0
         var templateMoves = 0
         var renames = 0
+        var showAlls = 0
+        var showAllEnds = 0
+        var deletes = 0
+        var activeDeletes = 0
+        var refusedLastDeletes = 0
         var parks = 0
         var restores = 0
         var arms = 0
@@ -144,9 +151,19 @@ struct RandomSequenceTests {
                 } else if state.workspaces != before.workspaces {
                     freeDrops += 1
                 }
+            case .showAll:
+                if !effects.isEmpty { showAlls += 1 }
+            case .delete(let workspace):
+                if state.workspaces.count < before.workspaces.count {
+                    deletes += 1
+                    if workspace == before.desk.active { activeDeletes += 1 }
+                } else if before.workspaces.count == 1, workspace == before.desk.active {
+                    refusedLastDeletes += 1
+                }
             case .pointer(.dragged), .pointer(.shiftChanged):
                 break
             }
+            if before.desk.view == .showingAll, state.desk.view != .showingAll { showAllEnds += 1 }
         }
 
         #expect(joins > 0, "seed \(seed)")
@@ -169,6 +186,11 @@ struct RandomSequenceTests {
         #expect(buildModeExits > 0, "seed \(seed)")
         #expect(templateMoves > 0, "seed \(seed)")
         #expect(renames > 0, "seed \(seed)")
+        #expect(showAlls > 0, "seed \(seed)")
+        #expect(showAllEnds > 0, "seed \(seed)")
+        #expect(deletes > 0, "seed \(seed)")
+        #expect(activeDeletes > 0, "seed \(seed)")
+        #expect(refusedLastDeletes > 0, "seed \(seed)")
         #expect(parks > 0, "seed \(seed)")
         #expect(restores > 0, "seed \(seed)")
         #expect(arms > 0, "seed \(seed)")
@@ -248,7 +270,7 @@ struct RandomSequenceTests {
                     outcomes[.comebackRestore, default: 0] += 1
                 }
             case .launched, .switchTo, .switchToNumber, .sendFrontWindow, .newWorkspace, .cancelNewWorkspace,
-                .setBuildMode, .toggleBuildMode, .chooseTemplate, .rename, .pointer, .quit:
+                .setBuildMode, .toggleBuildMode, .chooseTemplate, .rename, .showAll, .delete, .pointer, .quit:
                 break
             }
         }

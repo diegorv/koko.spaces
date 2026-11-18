@@ -31,6 +31,10 @@ extension WorkspaceState {
             return chooseTemplate(template, on: display)
         case .rename(let workspace, let name):
             return rename(workspace, to: name)
+        case .showAll:
+            return showAll()
+        case .delete(let workspace):
+            return delete(workspace)
         case .pointer(let pointer):
             return track(pointer)
         case .quit:

@@ -27,6 +27,12 @@ package enum Event: Equatable, Sendable {
     case chooseTemplate(Template, on: DisplayID)
     /// Give a workspace a new name; its number never changes.
     case rename(WorkspaceID, to: String)
+    /// ⌃⌥⌘0: show every window, parked ones back at their last shown frame,
+    /// until the next switch or build mode.
+    case showAll
+    /// Delete a workspace; its windows join the active one, or the one the
+    /// desk switches to when it is the active one.
+    case delete(WorkspaceID)
     /// A mouse event from the listen-only tap, or a ⇧ change during a drag.
     case pointer(PointerEvent)
     /// The user chose Quit: the last event before koko writes the runtime state and terminates.

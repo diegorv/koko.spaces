@@ -9,8 +9,8 @@ import KokoCore
 /// in the same boot session or after a reboot; the user activates apps
 /// (⌘Tab, the Dock), switches workspaces,
 /// creates new ones and confirms or cancels their name prompt, presses the
-/// switch and send hotkeys, enters and leaves build mode, picks templates,
-/// renames workspaces, and drags windows
+/// switch, send and show-all hotkeys, enters and leaves build mode, picks
+/// templates, renames and deletes workspaces, and drags windows
 /// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
 /// escapes back onto the main display. A new event case gets a branch here,
@@ -138,7 +138,8 @@ struct RandomEvents {
     }
 
     /// Now and then a hotkey press: ⌃⌥⌘ and a digit, which may have no
-    /// workspace behind it, or ⌃⌥⌘⇧ and a digit, mostly another workspace's.
+    /// workspace behind it, ⌃⌥⌘⇧ and a digit, mostly another workspace's,
+    /// ⌃⌥⌘0, or a workspace deleted from the menu or the build-mode panel.
     /// A send mostly comes right after the user focuses a shown member of the
     /// active workspace, so that there is a front window to send.
     private mutating func hotkeyPress(_ state: WorkspaceState) -> Event? {
@@ -147,7 +148,11 @@ struct RandomEvents {
         if roll < 0.02 {
             return .switchToNumber(digit(mostlyOneOf: state.workspaces))
         }
-        guard roll < 0.04 else { return roll < 0.07 ? buildModeEvent(state) : nil }
+        guard roll < 0.04 else {
+            if roll < 0.07 { return buildModeEvent(state) }
+            if roll < 0.075 { return .showAll }
+            return roll < 0.08 ? deletion(state) : nil
+        }
         let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != state.desk.active })
         let members = Set(state.activeWorkspace?.members.values.compactMap(\.window) ?? [])
         let shown = state.windows.values.filter { window in
@@ -197,6 +202,15 @@ struct RandomEvents {
                 ?? WorkspaceID(rawValue: Int.random(in: 1...20, using: &hotkeys))
             return .rename(workspace, to: name)
         }
+    }
+
+    /// A delete, mostly of the active workspace, as the menu and the panel
+    /// send it, else of any workspace or of one that is gone.
+    private mutating func deletion(_ state: WorkspaceState) -> Event {
+        let roll = Double.random(in: 0..<1, using: &hotkeys)
+        if roll < 0.6, let active = state.desk.active { return .delete(active) }
+        if roll < 0.9, let workspace = state.workspaces.randomElement(using: &hotkeys) { return .delete(workspace.id) }
+        return .delete(WorkspaceID(rawValue: Int.random(in: 1...20, using: &hotkeys)))
     }
 
     /// Mostly the number of one of `workspaces`, else any digit.

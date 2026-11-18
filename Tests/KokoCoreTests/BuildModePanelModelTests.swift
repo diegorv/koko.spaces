@@ -26,6 +26,17 @@ struct BuildModePanelModelTests {
         #expect(model.current == 1)
     }
 
+    @Test func `Delete workspace is offered only while another workspace is left`() throws {
+        var state = building()
+        #expect(try #require(BuildModePanelModel(state)).canDelete == false)
+
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.rename(WorkspaceID(rawValue: 2), to: "Mail"))
+        expectInvariantsHold(state)
+
+        #expect(try #require(BuildModePanelModel(state)).canDelete)
+    }
+
     @Test func `choosing Thirds marks Thirds`() throws {
         var state = building()
         _ = state.handle(.chooseTemplate(BuiltInTemplates.all[2], on: main))

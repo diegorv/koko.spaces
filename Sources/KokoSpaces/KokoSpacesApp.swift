@@ -73,7 +73,10 @@ struct KokoSpacesApp: App {
         MenuBarExtra {
             StatusMenu(
                 engine: engine, hotkeys: hotkeys, probes: probes, launchAtLogin: launchAtLogin,
-                openSetup: { [setupWindow] in setupWindow.show() }
+                openSetup: { [setupWindow] in setupWindow.show() },
+                rename: { [engine, namePrompt] in
+                    if let active = engine.state.desk.active { namePrompt.rename(active) }
+                }
             ) { [logger] in
                 logger.info("quit from the menu")
                 // AppDelegate holds termination back until every window is unparked.

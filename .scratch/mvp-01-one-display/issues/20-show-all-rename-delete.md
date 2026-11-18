@@ -4,7 +4,7 @@
 
 **Blocked by:** 17, 19
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -26,12 +26,14 @@
 **Glossary:** show all, active workspace, member, free placement, park / parked, last shown frame, build mode, name prompt, bindings table.
 **Rules:** SW-17, SW-22, SW-23, SW-40; ADR-0002.
 
-- [ ] Reducer tests: `showAll` restores every parked window to its last shown frame, leaves memberships unchanged and sets the showing-all view with no window parked; a later `switchTo` parks again according to the target; entering build mode also ends it.
-- [ ] Reducer tests: during show all, a mouse-down over a window arms nothing, and a new window joins the active workspace.
-- [ ] Reducer tests for `delete`: deleting a non-active workspace makes its members members of the active one, with free placements at their last shown frames, and restores them; deleting the active one switches to `previous` first and takes its windows along; deleting the only workspace is refused; `previous` never refers to a deleted workspace.
-- [ ] Status menu model tests: the label reads "All windows" during show all; the items appear in the order above with their shortcut texts; Delete is disabled with one workspace.
-- [ ] A bindings-table test: ⌃⌥⌘0 maps to `showAll`.
-- [ ] The random-sequence generator includes `showAll` and `delete`, and the invariants hold, invariant 5 included.
-- [ ] The typecheck check and the full suite pass.
+- [x] Reducer tests: `showAll` restores every parked window to its last shown frame, leaves memberships unchanged and sets the showing-all view with no window parked; a later `switchTo` parks again according to the target; entering build mode also ends it.
+- [x] Reducer tests: during show all, a mouse-down over a window arms nothing, and a new window joins the active workspace.
+- [x] Reducer tests for `delete`: deleting a non-active workspace makes its members members of the active one, with free placements at their last shown frames, and restores them; deleting the active one switches to `previous` first and takes its windows along; deleting the only workspace is refused; `previous` never refers to a deleted workspace.
+- [x] Status menu model tests: the label reads "All windows" during show all; the items appear in the order above with their shortcut texts; Delete is disabled with one workspace.
+- [x] A bindings-table test: ⌃⌥⌘0 maps to `showAll`.
+- [x] The random-sequence generator includes `showAll` and `delete`, and the invariants hold, invariant 5 included.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/20-show-all-rename-delete`: show all (⌃⌥⌘0), rename and delete workspace, and the complete status menu and build-mode Delete button. Fix round after review 1: delete guarded against a stale alert, an open name prompt and missing trust; launch-at-login menu tests updated for the complete menu. Full suite on 51e9fa8: exit 0, 122 + 273 tests passed. Reviews: round 1 APPROVED, round 2 APPROVED (nit on the post-alert destination guard, a per-workspace Delete submenu decision for a human, and the SW-24 hand check carried).

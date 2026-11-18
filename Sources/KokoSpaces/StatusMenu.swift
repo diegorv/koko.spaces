@@ -9,6 +9,8 @@ struct StatusMenu: View {
     let probes: DebugProbes
     let launchAtLogin: LaunchAtLogin
     let openSetup: () -> Void
+    /// Rename…: opens the name prompt for the active workspace.
+    let rename: () -> Void
     let quit: () -> Void
 
     var body: some View {
@@ -51,6 +53,17 @@ struct StatusMenu: View {
                         KeyEquivalent(StatusMenuModel.arrangeWorkspaceShortcutKey), modifiers: shortcutModifiers
                     )
                     .disabled(!model.canSwitch)
+            case .showAll:
+                Button(StatusMenuModel.showAllTitle) { engine.choose(item) }
+                    .keyboardShortcut(
+                        KeyEquivalent(StatusMenuModel.showAllShortcutKey), modifiers: shortcutModifiers
+                    )
+                    .disabled(!model.canSwitch)
+            case .rename:
+                Button(StatusMenuModel.renameTitle, action: rename)
+            case .deleteWorkspace(let isEnabled):
+                Button(StatusMenuModel.deleteWorkspaceTitle) { DeleteConfirmation.ask(engine: engine) }
+                    .disabled(!isEnabled || !model.canSwitch)
             case .unavailableHotkey(let keys):
                 // A disabled row, like the Accessibility row's second line.
                 Text(StatusMenuModel.unavailableHotkeyTitle(keys))
@@ -61,10 +74,10 @@ struct StatusMenu: View {
                     isOn: Binding(get: { isChecked }, set: { launchAtLogin.setEnabled($0) }))
             case .loginItemApproval:
                 Button(StatusMenuModel.loginItemApprovalTitle) { launchAtLogin.openLoginItemsSettings() }
-            case .quit:
+            case .debug:
                 Divider()
-                // In every MVP 01 build, for the platform check.
                 DebugMenu(engine: engine, probes: probes)
+            case .quit:
                 Button("Quit", action: quit)
                     .keyboardShortcut("q")
             }

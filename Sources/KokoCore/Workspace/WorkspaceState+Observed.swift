@@ -120,8 +120,9 @@ extension WorkspaceState {
     /// workspace and is focused, as ⌘Tab would; with several, the lowest
     /// window key wins and the switch parks the others. Otherwise a parked
     /// member of the active workspace is restored to its placement. Windows
-    /// already in place change nothing.
+    /// already in place change nothing, and during show all every window is.
     private mutating func followComebacks(_ keys: [WindowKey]) -> (moves: [Effect], focus: [Effect]) {
+        guard desk.view != .showingAll else { return ([], []) }
         let active = Set(activeWorkspace?.members.values.compactMap(\.window) ?? [])
         let outOfPlace = keys.sorted(by: { $0.rawValue < $1.rawValue }).filter { key in
             guard let window = windows[key] else { return false }

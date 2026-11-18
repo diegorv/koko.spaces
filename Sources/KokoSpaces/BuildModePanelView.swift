@@ -3,8 +3,9 @@ import KokoPlatform
 import SwiftUI
 
 /// The build-mode panel's content, drawn from the build-mode panel model:
-/// the workspace number and name, the template picker for the main display
-/// and Done. Every control sends its event at once; there is nothing to save.
+/// the workspace number and name, the template picker for the main display,
+/// "Delete workspace…" and Done. Every control sends its event at once;
+/// there is nothing to save.
 struct BuildModePanelView: View {
     let engine: Engine
     /// The name being typed; it follows the workspace's name until it is
@@ -43,6 +44,9 @@ struct BuildModePanelView: View {
                 }
             }
             HStack {
+                Button(StatusMenuModel.deleteWorkspaceTitle) { DeleteConfirmation.ask(engine: engine) }
+                    // As in the menu: a delete waits for trust (`StatusMenuModel.canSwitch`).
+                    .disabled(!model.canDelete || engine.trust != .trusted)
                 Spacer()
                 Button("Done") { engine.send(.setBuildMode(false)) }
             }

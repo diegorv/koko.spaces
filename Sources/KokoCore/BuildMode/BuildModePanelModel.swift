@@ -14,6 +14,8 @@ package struct BuildModePanelModel: Equatable, Sendable {
     /// The index in `templates` of the one the zone layout on `display`
     /// equals, zone for zone; nil when it equals none.
     package let current: Int?
+    /// "Delete workspace…" is enabled only while another workspace is left (OQ-5).
+    package let canDelete: Bool
 
     package init?(_ state: WorkspaceState) {
         guard state.desk.view == .building, state.namePrompt == nil, let workspace = state.activeWorkspace,
@@ -26,5 +28,6 @@ package struct BuildModePanelModel: Equatable, Sendable {
         display = main.id
         templates = BuiltInTemplates.all
         current = templates.firstIndex { $0.zones == rects }
+        canDelete = state.workspaces.count > 1
     }
 }

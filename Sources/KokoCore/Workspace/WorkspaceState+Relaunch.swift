@@ -30,6 +30,8 @@ extension WorkspaceState {
         eligibility = Eligibility()
         focusHistory = []
         namePrompt = nil
+        // Show all is temporary: a relaunch resumes the active workspace.
+        if desk.view == .showingAll { desk.view = .normal }
 
         func isLive(_ binding: LiveBinding) -> Bool {
             guard let app = observation.apps.first(where: { $0.pid == binding.pid }),
@@ -118,12 +120,6 @@ extension WorkspaceState {
     mutating func quit() -> [Effect] {
         guard desk.active != nil else { return [] }
         cleanShutdown = true
-        var restores: [Effect] = []
-        for key in windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
-            guard let window = windows[key], case .parked(let lastShown) = window.visibility else { continue }
-            windows[key]?.visibility = .shown(frame: lastShown)
-            restores.append(.restore(window: key, binding: window.binding, frame: lastShown))
-        }
-        return restores
+        return restoreEveryParkedWindow()
     }
 }

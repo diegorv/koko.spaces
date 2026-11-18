@@ -16,6 +16,8 @@ extension WorkspaceState {
     /// free placement at its current frame, the window is parked, and the
     /// next most recently focused member of the active workspace is focused.
     /// The membership is per window, so another window of the same app stays.
+    /// During show all nothing is parked (invariant 5) and nothing is
+    /// focused: the window stays shown until show all ends.
     mutating func sendFrontWindow(toNumber number: Int) -> [Effect] {
         guard let main = mainDisplay,
             let source = workspaces.firstIndex(where: { $0.id == desk.active }),
@@ -37,6 +39,7 @@ extension WorkspaceState {
         workspaces[target].members[memberID] = member
         workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayouts: [:], placements: [:])]
             .placements[memberID] = .free(frame: frame, display: main.id)
+        guard desk.view != .showingAll else { return [] }
         windows[key]?.visibility = .parked(lastShown: frame)
         let park = Effect.park(window: key, binding: window.binding, position: parkPosition(of: window, on: main))
         return [park] + focusNextMember(ofWorkspaceAt: source)

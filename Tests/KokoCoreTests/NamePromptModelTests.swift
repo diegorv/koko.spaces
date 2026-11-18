@@ -21,6 +21,30 @@ struct NamePromptModelTests {
         let model = try #require(NamePromptModel(state))
         #expect(model.workspace == WorkspaceID(rawValue: 3))
         #expect(model.text == "Workspace 3")
+        #expect(model.isNewWorkspace)
+    }
+
+    @Test func `Rename asks for a new name, pre-filled with the workspace's current name`() throws {
+        let state = launched()
+
+        let model = try #require(NamePromptModel(state, renaming: WorkspaceID(rawValue: 2)))
+
+        #expect(model.workspace == WorkspaceID(rawValue: 2))
+        #expect(model.text == "Mail")
+        #expect(!model.isNewWorkspace)
+    }
+
+    @Test func `a new workspace's prompt wins over a rename, and a workspace that is gone has no rename prompt`() throws
+    {
+        var state = launched()
+        #expect(NamePromptModel(state, renaming: WorkspaceID(rawValue: 9)) == nil)
+
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+
+        let model = try #require(NamePromptModel(state, renaming: WorkspaceID(rawValue: 1)))
+        #expect(model.workspace == WorkspaceID(rawValue: 3))
+        #expect(model.isNewWorkspace)
     }
 
     @Test func `there is no prompt once the name is confirmed or cancelled, nor before a new workspace`() {

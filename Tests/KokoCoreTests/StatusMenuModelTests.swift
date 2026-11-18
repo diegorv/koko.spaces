@@ -60,7 +60,7 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .arrangeWorkspace,
-                .launchAtLogin(isChecked: false), .quit,
+                .showAll, .rename, .deleteWorkspace(isEnabled: false), .launchAtLogin(isChecked: false), .debug, .quit,
             ])
     }
 
@@ -77,7 +77,8 @@ struct StatusMenuModelTests {
                 row(2, "Music · 0 windows", number: 3),
                 row(3, "Scratch · 0 windows", number: nil),
                 row(5, "Later · 0 windows", number: nil),
-                .newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: false), .quit,
+                .newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteWorkspace(isEnabled: true),
+                .launchAtLogin(isChecked: false), .debug, .quit,
             ])
         #expect(model.label == "Code")
     }
@@ -102,7 +103,8 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: false), .quit,
+                .newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteWorkspace(isEnabled: false),
+                .launchAtLogin(isChecked: false), .debug, .quit,
             ])
         #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility permission needed")
     }
@@ -145,30 +147,25 @@ struct StatusMenuModelTests {
             model.items == [
                 .accessibilityNeeded(detail: nil), .nativeTilingOn,
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: false), .quit,
+                .newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteWorkspace(isEnabled: false),
+                .launchAtLogin(isChecked: false), .debug, .quit,
             ])
     }
 
     @Test(arguments: [
-        (
-            LoginItemStatus.enabled,
-            [StatusMenuModel.Item.newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: true), .quit]
-        ),
-        (.notRegistered, [.newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: false), .quit]),
-        (
-            .requiresApproval,
-            [.newWorkspace, .arrangeWorkspace, .launchAtLogin(isChecked: false), .loginItemApproval, .quit]
-        ),
+        (LoginItemStatus.enabled, [StatusMenuModel.Item.launchAtLogin(isChecked: true), .debug, .quit]),
+        (.notRegistered, [.launchAtLogin(isChecked: false), .debug, .quit]),
+        (.requiresApproval, [.launchAtLogin(isChecked: false), .loginItemApproval, .debug, .quit]),
     ])
     func
-        `after New workspace and Arrange this workspace the checkbox mirrors the login item and only a pending approval adds the approval row`(
+        `after Delete workspace the checkbox mirrors the login item and only a pending approval adds the approval row`(
             status: LoginItemStatus, tail: [StatusMenuModel.Item]
         )
     {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: status)
 
-        #expect(Array(model.items.drop { if case .workspace = $0 { true } else { false } }) == tail)
+        #expect(Array(model.items.drop { $0 != .deleteWorkspace(isEnabled: false) }.dropFirst()) == tail)
         #expect(StatusMenuModel.launchAtLoginTitle == "Launch at login")
         #expect(StatusMenuModel.loginItemApprovalTitle == "Waiting for approval in System Settings…")
     }
@@ -208,6 +205,37 @@ struct StatusMenuModelTests {
         #expect(StatusMenuModel.arrangeWorkspaceShortcutKey == "m")
     }
 
+    @Test func `Show all windows shows all with ⌃⌥⌘0, and Rename and Delete workspace are named with an ellipsis`() {
+        #expect(StatusMenuModel.Item.showAll.action == .showAll)
+        #expect(StatusMenuModel.showAllTitle == "Show all windows")
+        #expect(StatusMenuModel.showAllShortcut == "⌃⌥⌘0")
+        #expect(StatusMenuModel.showAllShortcutKey == "0")
+        #expect(StatusMenuModel.renameTitle == "Rename…")
+        #expect(StatusMenuModel.deleteWorkspaceTitle == "Delete workspace…")
+    }
+
+    @Test func `Delete workspace is enabled only while more than one workspace is left`() {
+        var state = Fixtures.launchedState()
+        let one = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+        let two = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+
+        #expect(one.items.contains(.deleteWorkspace(isEnabled: false)))
+        #expect(two.items.contains(.deleteWorkspace(isEnabled: true)))
+    }
+
+    @Test func `during show all the label reads "All windows" and the active workspace keeps its checkmark`() {
+        var state = Fixtures.launchedState()
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+
+        #expect(model.label == "All windows")
+        #expect(model.items.first == row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true))
+    }
+
     @Test(arguments: [
         (AccessibilityTrust.untrusted, false), (.revoked, false), (.trusted, true),
     ])
@@ -220,11 +248,11 @@ struct StatusMenuModelTests {
 
     @Test func `the other items carry no event`() {
         let items: [StatusMenuModel.Item] = [
-            .accessibilityNeeded(detail: nil), .nativeTilingOn, .launchAtLogin(isChecked: false), .loginItemApproval,
-            .quit,
+            .accessibilityNeeded(detail: nil), .nativeTilingOn, .rename, .deleteWorkspace(isEnabled: true),
+            .launchAtLogin(isChecked: false), .loginItemApproval, .debug, .quit,
         ]
 
-        #expect(items.map(\.action) == [nil, nil, nil, nil, nil])
+        #expect(items.map(\.action) == [nil, nil, nil, nil, nil, nil, nil, nil])
     }
 
     @Test func `a hotkey that failed to register shows as a disabled row naming its key combination`() {
@@ -237,7 +265,8 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .arrangeWorkspace,
-                .unavailableHotkey(refused), .launchAtLogin(isChecked: false), .quit,
+                .showAll, .rename, .deleteWorkspace(isEnabled: false), .unavailableHotkey(refused),
+                .launchAtLogin(isChecked: false), .debug, .quit,
             ])
         #expect(StatusMenuModel.unavailableHotkeyTitle(refused) == "⌃⌥⌘⇧3 is unavailable")
         #expect(StatusMenuModel.Item.unavailableHotkey(refused).action == nil)
