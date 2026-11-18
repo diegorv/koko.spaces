@@ -53,4 +53,16 @@ struct BuildModePanelModelTests {
         #expect(BuildModePanelModel(state) == nil)
         #expect(BuildModePanelModel(WorkspaceState()) == nil)
     }
+
+    @Test func `the panel waits for the name prompt and shows once the name is confirmed`() {
+        var state = Fixtures.launchedState()
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+        #expect(BuildModePanelModel(state) == nil)
+
+        _ = state.handle(.rename(WorkspaceID(rawValue: 2), to: "Code"))
+
+        expectInvariantsHold(state)
+        #expect(BuildModePanelModel(state)?.name == "Code")
+    }
 }

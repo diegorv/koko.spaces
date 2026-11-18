@@ -8,11 +8,12 @@ extension WorkspaceState {
     ///
     /// Switching to the active workspace re-asserts the desk: it keeps
     /// `previous`, returns effects only for windows out of place, and focuses
-    /// nothing. A workspace that does not exist, or a switch before the first
-    /// launch, changes nothing.
+    /// nothing. Either way the name prompt closes. A workspace that does not
+    /// exist, or a switch before the first launch, changes nothing.
     mutating func switchTo(_ target: WorkspaceID) -> [Effect] {
         guard let active = desk.active, workspaces.contains(where: { $0.id == target }) else { return [] }
         desk.view = .normal
+        namePrompt = nil
         guard target != active else { return assertDesk() }
         desk.previous = active
         desk.active = target
@@ -22,9 +23,11 @@ extension WorkspaceState {
     /// The `newWorkspace` rule: a workspace with the lowest free number from
     /// 1 to 9 (none when all nine are taken), named after it, with a copy of
     /// the default template on the main display and no members. It becomes
-    /// active, every tracked window is parked, and the view becomes building.
+    /// active, every tracked window is parked, the view becomes building, and
+    /// the name prompt opens for it. While the prompt is open nothing changes,
+    /// so a double press still cancels back to the workspace before it.
     mutating func newWorkspace() -> [Effect] {
-        guard let active = desk.active else { return [] }
+        guard let active = desk.active, namePrompt == nil else { return [] }
         let taken = Set(workspaces.compactMap(\.number))
         let number = (1...9).first { !taken.contains($0) }
         let arrangement = mintDefaultArrangement()
@@ -36,7 +39,38 @@ extension WorkspaceState {
             number.flatMap { number in workspaces.firstIndex { ($0.number ?? .max) > number } } ?? workspaces.endIndex
         workspaces.insert(workspace, at: index)
         desk = Desk(active: workspace.id, previous: active, view: .building)
+        namePrompt = workspace.id
         return assertDesk()
+    }
+
+    /// The `cancelNewWorkspace` rule: while the name prompt is open, the new
+    /// workspace is deleted, which frees its number, and the desk switches to
+    /// `previous` in the normal view, with the effects of a switch. A window
+    /// that joined the new workspace meanwhile becomes a member of `previous`
+    /// with a free placement at its frame, so it stays shown (UX-20).
+    /// `previous` is then nil: the workspace before it is not remembered.
+    /// With no prompt open, or no `previous`, nothing changes.
+    mutating func cancelNewWorkspace() -> [Effect] {
+        guard let main = mainDisplay, let created = namePrompt, created == desk.active,
+            let index = workspaces.firstIndex(where: { $0.id == created }),
+            let target = workspaces.firstIndex(where: { $0.id == desk.previous })
+        else { return [] }
+        let empty = Arrangement(zoneLayouts: [:], placements: [:])
+        for member in workspaces[index].members.values {
+            guard let key = member.window, let window = windows[key] else { continue }
+            let frame =
+                switch window.visibility {
+                case .shown(let frame): frame
+                case .parked(let lastShown): lastShown
+                }
+            workspaces[target].members[member.id] = member
+            workspaces[target].arrangements[currentConfiguration, default: empty].placements[member.id] =
+                .free(frame: frame, display: main.id)
+        }
+        desk = Desk(active: workspaces[target].id, previous: nil, view: .normal)
+        workspaces.remove(at: index)
+        namePrompt = nil
+        return assertDesk() + focusEffect()
     }
 
     /// An arrangement with a copy of the default template on the main

@@ -16,6 +16,7 @@ struct KokoSpacesApp: App {
     private let hotkeys: HotkeyService
     private let setupWindow: SetupWindowController
     private let buildModePanel: BuildModePanelController
+    private let namePrompt: NamePromptController
     private let launchAtLogin = LaunchAtLogin(service: LiveLoginItemService())
     private let systemCenter = LiveSystemNotificationCenter()
     /// Kept for the app's lifetime: a second copy's request to show koko.
@@ -54,6 +55,7 @@ struct KokoSpacesApp: App {
             engine: engine,
             resetter: TCCAccessibilityEntryResetter(bundleID: bundleID))
         buildModePanel = BuildModePanelController(engine: engine)
+        namePrompt = NamePromptController(engine: engine)
         // Story 89: a second copy hands over to this one; it shows the setup window while untrusted.
         showRequests = systemCenter.addObserver(forName: LiveInstanceDetector.showRequest) {
             [engine, setupWindow, logger] in
@@ -63,6 +65,7 @@ struct KokoSpacesApp: App {
         engine.start()
         setupWindow.watchTrust()
         buildModePanel.watchBuildMode()
+        namePrompt.watchPrompt()
         logger.info("launched")
     }
 

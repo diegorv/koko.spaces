@@ -21,6 +21,8 @@ extension WorkspaceState {
             return sendFrontWindow(toNumber: number)
         case .newWorkspace:
             return newWorkspace()
+        case .cancelNewWorkspace:
+            return cancelNewWorkspace()
         case .setBuildMode(let isOn):
             return setBuildMode(isOn)
         case .toggleBuildMode:

@@ -29,6 +29,7 @@ extension WorkspaceState {
         drag = .idle
         eligibility = Eligibility()
         focusHistory = []
+        namePrompt = nil
 
         func isLive(_ binding: LiveBinding) -> Bool {
             guard let app = observation.apps.first(where: { $0.pid == binding.pid }),

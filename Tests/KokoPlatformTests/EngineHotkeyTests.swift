@@ -151,4 +151,28 @@ struct EngineHotkeyTests {
         engine.finish()
         await loop.value
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Esc is not registered while the name prompt is open and is registered once the name is confirmed`() async {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        engine.send(.setBuildMode(true))
+        await waitUntil { registry.registered.contains(.escape) }
+
+        registry.press(Hotkey(keyCode: nKeyCode, modifiers: hyper))
+        await waitUntil { !registry.registered.contains(.escape) }
+        #expect(engine.state.desk.view == .building)
+        let prompt = NamePromptModel(engine.state)
+        #expect(prompt?.text == "Workspace 2")
+
+        engine.send(.rename(WorkspaceID(rawValue: 2), to: "Code"))
+        await waitUntil { registry.registered.contains(.escape) }
+        #expect(NamePromptModel(engine.state) == nil)
+        #expect(engine.state.desk.view == .building)
+
+        engine.finish()
+        await loop.value
+    }
 }

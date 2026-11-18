@@ -17,6 +17,8 @@ package enum Event: Equatable, Sendable {
     case sendFrontWindow(toNumber: Int)
     /// Create the next numbered, empty workspace and start building it.
     case newWorkspace
+    /// Cancel or Esc at the name prompt: discard the new workspace and switch back.
+    case cancelNewWorkspace
     /// Enter (true) or leave (false) build mode for the active workspace.
     case setBuildMode(Bool)
     /// ⌃⌥⌘M: leave build mode while building, otherwise enter it.

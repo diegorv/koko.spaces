@@ -5,11 +5,13 @@ extension WorkspaceState {
     /// it sets the normal one, and neither moves a window. Entering from show
     /// all ends it, so the windows of other workspaces are parked again;
     /// leaving when not building changes nothing, so show all goes on.
+    /// Leaving closes the name prompt and keeps the new workspace.
     /// Before the first launch nothing changes.
     mutating func setBuildMode(_ isOn: Bool) -> [Effect] {
         guard desk.active != nil else { return [] }
         guard isOn else {
             if desk.view == .building { desk.view = .normal }
+            namePrompt = nil
             return []
         }
         let wasShowingAll = desk.view == .showingAll
@@ -69,7 +71,10 @@ extension WorkspaceState {
     /// The `rename` rule: the name loses its surrounding whitespace and
     /// newlines and the number stays (UX-6). A name left empty, or a
     /// workspace that does not exist, changes nothing. Nothing moves.
+    /// Renaming the workspace the name prompt asks about confirms it and
+    /// closes the prompt, even with a blank name, which keeps "Workspace n".
     mutating func rename(_ workspace: WorkspaceID, to name: String) -> [Effect] {
+        if namePrompt == workspace { namePrompt = nil }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = workspaces.firstIndex(where: { $0.id == workspace }) else { return [] }
         workspaces[index].name = trimmed

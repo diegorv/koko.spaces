@@ -1,6 +1,7 @@
 /// What the build-mode panel shows: a projection of the state, tested like
-/// the reducer and rendered by the app. Nil outside build mode, so the panel
-/// shows exactly while the desk is being built.
+/// the reducer and rendered by the app. Nil outside build mode and while the
+/// name prompt is open, so the panel shows while the desk is being built,
+/// once the new workspace has its name.
 package struct BuildModePanelModel: Equatable, Sendable {
     /// The workspace being built, which the name field renames.
     package let workspace: WorkspaceID
@@ -15,7 +16,8 @@ package struct BuildModePanelModel: Equatable, Sendable {
     package let current: Int?
 
     package init?(_ state: WorkspaceState) {
-        guard state.desk.view == .building, let workspace = state.activeWorkspace, let main = state.mainDisplay
+        guard state.desk.view == .building, state.namePrompt == nil, let workspace = state.activeWorkspace,
+            let main = state.mainDisplay
         else { return nil }
         let rects = workspace.arrangements[state.currentConfiguration]?.zoneLayouts[main.id]?.zones.map(\.rect)
         self.workspace = workspace.id

@@ -4,7 +4,7 @@
 
 **Blocked by:** 16
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -19,11 +19,13 @@
 **Glossary:** workspace, workspace number, name prompt, build mode, active workspace, switch.
 **Rules:** SW-17, SW-23, SW-25, SW-40; ADR-0002.
 
-- [ ] Reducer tests: `newWorkspace` followed by `rename` to "Code" keeps its number and the building view; `newWorkspace` followed by `cancelNewWorkspace` removes it, returns the same effects as switching to `previous`, and the next `newWorkspace` gets the same number again.
-- [ ] A reducer test: a window that joined the new workspace before the cancel ends up a member of the previous workspace, shown.
-- [ ] A projection test: the prompt's pre-filled text is "Workspace 3" when 3 is the new workspace's number.
-- [ ] An Engine test with a fake hotkey service: while the name prompt is open the build-mode Esc hotkey is not registered, and it is registered once the name is confirmed.
-- [ ] The random-sequence generator includes `cancelNewWorkspace`, and the invariants hold.
-- [ ] The typecheck check and the full suite pass.
+- [x] Reducer tests: `newWorkspace` followed by `rename` to "Code" keeps its number and the building view; `newWorkspace` followed by `cancelNewWorkspace` removes it, returns the same effects as switching to `previous`, and the next `newWorkspace` gets the same number again.
+- [x] A reducer test: a window that joined the new workspace before the cancel ends up a member of the previous workspace, shown.
+- [x] A projection test: the prompt's pre-filled text is "Workspace 3" when 3 is the new workspace's number.
+- [x] An Engine test with a fake hotkey service: while the name prompt is open the build-mode Esc hotkey is not registered, and it is registered once the name is confirmed.
+- [x] The random-sequence generator includes `cancelNewWorkspace`, and the invariants hold.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/17-new-workspace-name-prompt`: new workspace opens a name prompt pre-filled with "Workspace N", then build mode; cancel removes it and returns to the previous workspace. Fix round: `newWorkspace` is a no-op while the prompt is open; `NamePromptController.show()` returns early when already visible; RandomEvents doc comment reflowed. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; full `swift test` at d105284 exit=0, 0 failures. Reviews: round 1 APPROVED, round 2 APPROVED.

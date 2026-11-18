@@ -22,6 +22,11 @@ package struct WorkspaceState: Equatable, Sendable {
     /// the front window away focuses the next one. Transient, never part of
     /// the runtime state.
     package var focusHistory: [MemberID] = []
+    /// The new workspace the name prompt asks a name for, while the prompt
+    /// is open: from `newWorkspace` until its name is confirmed, it is
+    /// cancelled, a switch or build mode ends. Transient, never part of the
+    /// runtime state.
+    package var namePrompt: WorkspaceID?
 
     /// The state before the first `launched` event: no workspace yet.
     package init() {

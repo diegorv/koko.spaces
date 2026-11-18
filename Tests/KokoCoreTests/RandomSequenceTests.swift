@@ -33,8 +33,8 @@ struct RandomSequenceTests {
     /// crash, a quit or a reboot, or was dragged, snapped, placed freely or
     /// dropped on another display, or moved by a new template, in which no
     /// digit switched or found no workspace, or in which build mode was never
-    /// entered and left or no workspace renamed, would keep the invariants
-    /// without testing them.
+    /// entered and left, no workspace renamed or no new workspace cancelled,
+    /// would keep the invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
         `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot, drop where they are dragged and follow a new template`(
@@ -58,6 +58,7 @@ struct RandomSequenceTests {
         var missingNumbers = 0
         var sends = 0
         var newWorkspaces = 0
+        var cancels = 0
         var buildModeEntries = 0
         var buildModeExits = 0
         var templateMoves = 0
@@ -124,6 +125,8 @@ struct RandomSequenceTests {
                 if effects.contains(where: { if case .park = $0 { true } else { false } }) { sends += 1 }
             case .newWorkspace:
                 newWorkspaces += 1
+            case .cancelNewWorkspace:
+                if state.workspaces.count < before.workspaces.count { cancels += 1 }
             case .setBuildMode, .toggleBuildMode:
                 if before.desk.view != .building, state.desk.view == .building { buildModeEntries += 1 }
                 if before.desk.view == .building, state.desk.view == .normal { buildModeExits += 1 }
@@ -161,6 +164,7 @@ struct RandomSequenceTests {
         #expect(missingNumbers > 0, "seed \(seed)")
         #expect(sends > 0, "seed \(seed)")
         #expect(newWorkspaces > 0, "seed \(seed)")
+        #expect(cancels > 0, "seed \(seed)")
         #expect(buildModeEntries > 0, "seed \(seed)")
         #expect(buildModeExits > 0, "seed \(seed)")
         #expect(templateMoves > 0, "seed \(seed)")

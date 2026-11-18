@@ -34,6 +34,7 @@ struct SendTests {
         ])
         for _ in 0..<extraWorkspaces {
             _ = state.handle(.newWorkspace)
+            if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
             expectInvariantsHold(state)
         }
         _ = state.handle(.switchTo(workspace1))

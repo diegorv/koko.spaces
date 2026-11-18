@@ -7,8 +7,9 @@ import KokoCore
 /// quit, hide and stop answering; displays are plugged, unplugged and made
 /// main; the session locks; koko quits, and relaunches from its runtime state
 /// in the same boot session or after a reboot; the user switches workspaces,
-/// creates new ones, presses the switch and send hotkeys, enters and leaves
-/// build mode, picks templates, renames workspaces, and drags windows
+/// creates new ones and confirms or cancels their name prompt, presses the
+/// switch and send hotkeys, enters and leaves build mode, picks templates,
+/// renames workspaces, and drags windows
 /// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
 /// escapes back onto the main display. A new event case gets a branch here,
@@ -137,6 +138,7 @@ struct RandomEvents {
     /// A send mostly comes right after the user focuses a shown member of the
     /// active workspace, so that there is a front window to send.
     private mutating func hotkeyPress(_ state: WorkspaceState) -> Event? {
+        if let prompt = promptAnswer(state) { return prompt }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
         if roll < 0.02 {
             let number = digit(
@@ -159,6 +161,23 @@ struct RandomEvents {
         else { return .sendFrontWindow(toNumber: number) }
         pendingSend = number
         return .activated(pid: front.binding.pid, focusedWindow: front.binding.windowID)
+    }
+
+    /// While the name prompt is open, now and then Esc, which cancels the
+    /// new workspace, or Return, which confirms the typed name. A cancel that
+    /// would bring back a workspace with a window left alone out of place is
+    /// not generated (see `keepsLeftAloneWindowsInPlace`).
+    private mutating func promptAnswer(_ state: WorkspaceState) -> Event? {
+        guard let prompt = state.namePrompt else { return nil }
+        let roll = Double.random(in: 0..<1, using: &hotkeys)
+        if roll < 0.25 {
+            let previous = state.workspaces.first { $0.id == state.desk.previous }
+            guard let previous, keepsLeftAloneWindowsInPlace(state, showing: previous) else { return nil }
+            return .cancelNewWorkspace
+        }
+        guard roll < 0.4 else { return nil }
+        let names = ["Code", "Workspace 2", "  "]
+        return .rename(prompt, to: names[Int.random(in: names.indices, using: &hotkeys)])
     }
 
     /// ⌃⌥⌘M, Done or Esc, a template from the panel, mostly for the main
