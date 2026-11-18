@@ -35,8 +35,10 @@ struct RandomSequenceTests {
     /// digit switched or found no workspace, or in which build mode was never
     /// entered and left, no workspace renamed or no new workspace cancelled,
     /// or in which show all never restored a window and never ended, or no
-    /// workspace, active or not, was deleted and no last one refused, would
-    /// keep the invariants without testing them.
+    /// workspace, active or not, was deleted and no last one refused, or in
+    /// which no display was plugged in or unplugged, no lid closed and no
+    /// other display made main while windows were tracked, would keep the
+    /// invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
         `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot, drop where they are dragged and follow a new template`(
@@ -76,6 +78,10 @@ struct RandomSequenceTests {
         var snaps = 0
         var freeDrops = 0
         var dropsOnAnotherDisplay = 0
+        var plugs = 0
+        var unplugs = 0
+        var lidCloses = 0
+        var mainDisplayChanges = 0
         // Three times the other tests' length: drops on another display need
         // a second display and a drag that ends there, which a thousand
         // events do not reach for every seed.
@@ -105,6 +111,18 @@ struct RandomSequenceTests {
                 leaves += before.windows.keys.count { state.windows[$0] == nil }
                 tabSwaps += state.windows.values.count {
                     before.windows[$0.key].map(\.binding.windowID) ?? $0.binding.windowID != $0.binding.windowID
+                }
+                // Display changes that met tracked windows.
+                if !before.windows.isEmpty, let oldMain = before.mainDisplay, let main = state.mainDisplay {
+                    if state.displays.count > before.displays.count { plugs += 1 }
+                    if state.displays.count < before.displays.count { unplugs += 1 }
+                    if oldMain.id != main.id {
+                        if state.displays.contains(where: { $0.id == oldMain.id }) {
+                            mainDisplayChanges += 1
+                        } else {
+                            lidCloses += 1
+                        }
+                    }
                 }
             case .activated:
                 if state.workspaces.map(\.lastFocused) != before.workspaces.map(\.lastFocused) { focuses += 1 }
@@ -197,6 +215,10 @@ struct RandomSequenceTests {
         #expect(snaps > 0, "seed \(seed)")
         #expect(freeDrops > 0, "seed \(seed)")
         #expect(dropsOnAnotherDisplay > 0, "seed \(seed)")
+        #expect(plugs > 0, "seed \(seed)")
+        #expect(unplugs > 0, "seed \(seed)")
+        #expect(lidCloses > 0, "seed \(seed)")
+        #expect(mainDisplayChanges > 0, "seed \(seed)")
     }
 
     /// What an `activated` or `observed` event did, as the guard below counts it.

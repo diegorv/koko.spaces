@@ -1,0 +1,153 @@
+extension WorkspaceState {
+    /// Makes `observed`, which differ from the state's displays (a plug, an
+    /// unplug, a closed lid, another main display, or a frame changing
+    /// alone), the state's displays, so that every frame the state keeps
+    /// ends up centred on the new main display (invariant 6) and every
+    /// tracked window is on it (invariant 8). No membership changes.
+    ///
+    /// Each workspace's arrangement for the new display configuration is the
+    /// one it stored there, or, for a configuration it has not seen, one
+    /// seeded from its arrangement for the outgoing configuration, the most
+    /// recently used one [OQ-3]: the old main display's zone layout is copied
+    /// onto the new main display, zone placements keep their zone ids, and
+    /// free frames are mapped proportionally between the two main displays'
+    /// visible frames. A member a stored arrangement does not place yet (it
+    /// joined elsewhere) gets a free placement at its window's frame. With
+    /// the configuration unchanged and another display made main, the zone
+    /// layouts follow the main display.
+    ///
+    /// Observed displays with no main display are not adopted.
+    mutating func adoptDisplays(_ observed: [Display]) {
+        guard let main = observed.first(where: \.isMain) else { return }
+        let old = displays
+        let oldMain = mainDisplay
+        let outgoing = currentConfiguration
+        displays = observed.filter(\.isMain) + observed.filter { !$0.isMain }
+        let configuration = currentConfiguration
+
+        /// A frame whose centre is on no part of the new main display is
+        /// centred on its visible frame.
+        func ontoMain(_ frame: Frame) -> Frame {
+            guard !main.frame.rect.contains(frame.center) else { return frame }
+            let visible = main.visibleFrame
+            return Frame(
+                x: visible.x + (visible.width - frame.width) / 2, y: visible.y + (visible.height - frame.height) / 2,
+                width: frame.width, height: frame.height)
+        }
+        /// A frame measured against the old displays, mapped proportionally
+        /// from the visible frame of the old display its centre was on (the
+        /// old main display when none) onto the new main display's. A frame
+        /// still on the display that was and is main stays where it is.
+        func fromOldDisplays(_ frame: Frame) -> Frame {
+            guard let source = old.first(where: { $0.frame.rect.contains(frame.center) }) ?? oldMain else {
+                return ontoMain(frame)
+            }
+            if source.isMain, source.id == main.id, main.frame.rect.contains(frame.center) { return frame }
+            let from = source.visibleFrame
+            let to = main.visibleFrame
+            return ontoMain(
+                Frame(
+                    x: to.x + (frame.x - from.x) * to.width / from.width,
+                    y: to.y + (frame.y - from.y) * to.height / from.height,
+                    width: frame.width * to.width / from.width, height: frame.height * to.height / from.height))
+        }
+
+        for key in windows.keys {
+            guard let window = windows[key] else { continue }
+            windows[key]?.display = main.id
+            switch window.visibility {
+            case .shown(let frame): windows[key]?.visibility = .shown(frame: fromOldDisplays(frame))
+            case .parked(let lastShown): windows[key]?.visibility = .parked(lastShown: fromOldDisplays(lastShown))
+            }
+        }
+
+        for index in workspaces.indices {
+            let arrangements = workspaces[index].arrangements
+            var arrangement: Arrangement
+            if configuration == outgoing, let current = arrangements[configuration] {
+                // Another display made main among the same displays: the old
+                // main display's zone layout and the zone placements on it
+                // swap displays with the new main display's, so snapping and
+                // the zone overlay find them on the new main display.
+                func swapped(_ display: DisplayID) -> DisplayID {
+                    guard let oldMain, oldMain.id != main.id else { return display }
+                    return display == oldMain.id ? main.id : display == main.id ? oldMain.id : display
+                }
+                arrangement = current
+                arrangement.zoneLayouts = Dictionary(
+                    uniqueKeysWithValues: current.zoneLayouts.map { (swapped($0.key), $0.value) })
+                arrangement.placements = arrangement.placements.mapValues { placement in
+                    switch placement {
+                    case .zone(let id, let display): .zone(id: id, display: swapped(display))
+                    case .free(let frame, _): .free(frame: fromOldDisplays(frame), display: main.id)
+                    }
+                }
+            } else if let stored = arrangements[configuration] {
+                arrangement = stored
+                arrangement.placements = arrangement.placements.mapValues { placement in
+                    guard case .free(let frame, let display) = placement else { return placement }
+                    return .free(frame: ontoMain(frame), display: display)
+                }
+            } else if let last = arrangements[outgoing] {
+                let layout = oldMain.flatMap { last.zoneLayouts[$0.id] }
+                arrangement = Arrangement(
+                    zoneLayouts: layout.map { [main.id: $0] } ?? [:],
+                    placements: last.placements.mapValues { placement in
+                        switch placement {
+                        case .zone(let id, _): .zone(id: id, display: main.id)
+                        case .free(let frame, _): .free(frame: fromOldDisplays(frame), display: main.id)
+                        }
+                    })
+            } else {
+                continue
+            }
+            for member in workspaces[index].members.values where arrangement.placements[member.id] == nil {
+                guard let key = member.window, let window = windows[key] else { continue }
+                let frame =
+                    switch window.visibility {
+                    case .shown(let frame): frame
+                    case .parked(let lastShown): lastShown
+                    }
+                arrangement.placements[member.id] = .free(frame: frame, display: main.id)
+            }
+            workspaces[index].arrangements[configuration] = arrangement
+        }
+    }
+
+    /// The desk re-assert after a display change: every member of the active
+    /// workspace is restored to its placement on the new main display, shown
+    /// or not, and every other tracked window is parked at its park point
+    /// there, parked already or not, so that nothing stays where the old
+    /// displays put it. Windows left alone are neither restored nor parked.
+    /// Show all ends, since it parks nothing. Returns every restore, then
+    /// every park, each in window-key order.
+    mutating func reassertDeskOnNewDisplays() -> [Effect] {
+        guard let main = mainDisplay, let workspace = activeWorkspace else { return [] }
+        if desk.view == .showingAll { desk.view = .normal }
+        let arrangement = workspace.arrangements[currentConfiguration]
+        let members = Dictionary(
+            workspace.members.values.compactMap { member in member.window.map { ($0, member.id) } },
+            uniquingKeysWith: { first, _ in first })
+
+        var restores: [Effect] = []
+        var parks: [Effect] = []
+        for key in windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let window = windows[key], !window.isLeftAlone else { continue }
+            let current =
+                switch window.visibility {
+                case .shown(let frame): frame
+                case .parked(let lastShown): lastShown
+                }
+            if let member = members[key] {
+                let placement = arrangement?.placements[member]
+                let frame = placement.flatMap { frame(of: $0, in: arrangement, on: main) } ?? current
+                windows[key]?.visibility = .shown(frame: frame)
+                restores.append(.restore(window: key, binding: window.binding, frame: frame))
+            } else {
+                windows[key]?.visibility = .parked(lastShown: current)
+                parks.append(.park(window: key, binding: window.binding, position: parkPosition(of: window, on: main)))
+            }
+        }
+        return restores + parks
+    }
+}

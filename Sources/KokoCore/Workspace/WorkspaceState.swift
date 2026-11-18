@@ -27,6 +27,10 @@ package struct WorkspaceState: Equatable, Sendable {
     /// cancelled, a switch or build mode ends. Transient, never part of the
     /// runtime state.
     package var namePrompt: WorkspaceID?
+    /// True from a display change seen while the left mouse button was down
+    /// until the desk re-assert runs on the first observation with the
+    /// button up (story 55). Transient, never part of the runtime state.
+    package var isDeskReassertPending = false
 
     /// The state before the first `launched` event: no workspace yet.
     package init() {

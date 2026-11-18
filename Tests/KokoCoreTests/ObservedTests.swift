@@ -228,7 +228,7 @@ struct ObservedTests {
         expectInvariantsHold(state)
         #expect(
             state.windows.keys.sorted { $0.rawValue < $1.rawValue } == [WindowKey(rawValue: 1), WindowKey(rawValue: 2)])
-        #expect(state.workspaces == before.workspaces)
+        #expect(state.workspaces.map(\.members) == before.workspaces.map(\.members))
     }
 
     @Test
@@ -252,7 +252,7 @@ struct ObservedTests {
 
         expectInvariantsHold(state)
         #expect(state.windows.count == 2)
-        #expect(state.workspaces == before.workspaces)
+        #expect(state.workspaces.map(\.members) == before.workspaces.map(\.members))
     }
 
     @Test
@@ -275,7 +275,18 @@ struct ObservedTests {
 
         expectInvariantsHold(state)
         #expect(state.windows.count == 2)
-        #expect(state.workspaces == before.workspaces)
+        #expect(state.workspaces.map(\.members) == before.workspaces.map(\.members))
+        // The placement still on the display stays; the one now past it is
+        // mapped proportionally between the two visible frames.
+        #expect(
+            placements(state) == [
+                MemberID(rawValue: 1): .free(frame: terminalFrame, display: main),
+                MemberID(rawValue: 2): .free(
+                    frame: Frame(
+                        x: 1000 * 1024 / 1512, y: 33 + (300 - 33) * 735 / 949, width: 400 * 1024 / 1512,
+                        height: 300 * 735 / 949),
+                    display: main),
+            ])
     }
 
     // MARK: Apps that do not answer

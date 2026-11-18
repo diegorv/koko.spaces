@@ -150,8 +150,8 @@ struct RandomEvents {
         }
         guard roll < 0.04 else {
             if roll < 0.07 { return buildModeEvent(state) }
-            if roll < 0.075 { return .showAll }
-            return roll < 0.08 ? deletion(state) : nil
+            if roll < 0.08 { return .showAll }
+            return roll < 0.085 ? deletion(state) : nil
         }
         let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != state.desk.active })
         let members = Set(state.activeWorkspace?.members.values.compactMap(\.window) ?? [])

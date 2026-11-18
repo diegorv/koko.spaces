@@ -8,6 +8,10 @@ extension WorkspaceState {
     /// `followComebacks`). A parked window seen back on the main display is
     /// parked again once the left mouse button is up. Returns the comeback's
     /// restores and parks, then those re-parks, then the comeback's focus.
+    /// After a display change the state takes the new displays
+    /// (`adoptDisplays`), and once the left mouse button is up the desk
+    /// re-assert's restores and parks (`reassertDeskOnNewDisplays`) take the
+    /// place of the comeback's.
     ///
     /// A locked session, an observation with no display (sleep and wake
     /// glitches) or one before the first launch is ignored entirely.
@@ -15,10 +19,10 @@ extension WorkspaceState {
         guard desk.active != nil, !observation.isSessionLocked, !observation.displays.isEmpty else { return [] }
 
         // A plug, an unplug, a closed lid, another main display, or a known
-        // display's frame changing alone (a resolution change). The state
-        // keeps the displays it knows, so every frame stays measured against
-        // them (invariant 6), and no window leaves for being on another
-        // display; remapping onto the new displays is Issue 21's.
+        // display's frame changing alone (a resolution change): every frame
+        // the state keeps follows the new displays first, no window leaves
+        // for being on another display, and the desk is re-asserted on the
+        // new main display below.
         let isSameConfiguration =
             DisplayConfigurationID(displays: observation.displays.map(\.id)) == currentConfiguration
             && observation.displays.first(where: \.isMain)?.id == mainDisplay?.id
@@ -27,8 +31,13 @@ extension WorkspaceState {
             }
         if isSameConfiguration {
             displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
+        } else {
+            adoptDisplays(observation.displays)
         }
         guard let main = mainDisplay else { return [] }
+        // Until a display change's re-assert has run, the observation counts
+        // as one after a change: no window leaves or escapes.
+        let isSettled = isSameConfiguration && !isDeskReassertPending
 
         let wasLeftAlone = windows.values.filter(\.isLeftAlone).map(\.key)
         let listed = Set(observation.windowList.map(\.windowID))
@@ -61,7 +70,7 @@ extension WorkspaceState {
                     record(
                         refresh(
                             key, from: candidate, main: main, observation: observation,
-                            isSameConfiguration: isSameConfiguration),
+                            isSettled: isSettled),
                         of: key)
                 } else if eligibility.isManaged(candidate, of: app, at: observation.time),
                     main.frame.rect.contains(candidate.frame.center)
@@ -87,7 +96,7 @@ extension WorkspaceState {
             swapped.insert(index)
             let outcome = refresh(
                 goneWindow.key, from: joining[index].candidate, main: main, observation: observation,
-                isSameConfiguration: isSameConfiguration)
+                isSettled: isSettled)
             if outcome == .escaped { escaped.insert(goneWindow.key) }
         }
 
@@ -98,10 +107,15 @@ extension WorkspaceState {
         // already refreshed, and before new windows join, so that they join
         // the workspace the desk switches to.
         let comeback = followComebacks(wasLeftAlone.filter { windows[$0]?.isLeftAlone == false })
+        // After a display change the re-assert puts every window in place,
+        // the comeback's included, once the button is up (story 55); until
+        // then it is pending and the comeback's moves stand.
+        isDeskReassertPending = !isSettled && observation.isLeftMouseDown
+        let moves = isSettled || isDeskReassertPending ? comeback.moves : reassertDeskOnNewDisplays()
         // A tab torn out of a browser is a new window while the button is
         // still down; it joins on the first observation after the drop (story 68).
         // Story 55: nothing is pulled from the user's hand.
-        guard !observation.isLeftMouseDown else { return comeback.moves + comeback.focus }
+        guard !observation.isLeftMouseDown else { return moves + comeback.focus }
         for (index, entry) in joining.enumerated() where !swapped.contains(index) {
             joinActiveWorkspace(entry.candidate, of: entry.app, on: main)
         }
@@ -110,7 +124,7 @@ extension WorkspaceState {
             guard let window = windows[key], case .parked = window.visibility else { return nil }
             return .park(window: key, binding: window.binding, position: parkPosition(of: window, on: main))
         }
-        return comeback.moves + reparks + comeback.focus
+        return moves + reparks + comeback.focus
     }
 
     /// The desk follows windows whose left-alone state just ended (restored
@@ -141,7 +155,7 @@ extension WorkspaceState {
     /// What an observation means for one tracked window.
     private enum Refresh {
         case stays
-        /// It is now centred on another display, with the configuration unchanged.
+        /// It is now centred on another display, with the displays settled.
         case leaves
         /// It is parked, yet centred on the main display again.
         case escaped
@@ -158,15 +172,15 @@ extension WorkspaceState {
     ///
     /// A parked window keeps its visibility and last shown frame. It escaped
     /// when its centre is on the main display again while it is not left
-    /// alone and the configuration is unchanged; one that shows on another
-    /// display (the OQ-1 limitation) is not on the main display, so it causes
-    /// no re-park loop, and after a configuration change only the desk
-    /// re-assert moves windows. A shown window's frame follows the answer only
-    /// while its centre is on the main display, so a frame on no display is
-    /// never kept.
+    /// alone and the displays are settled (unchanged, with no re-assert
+    /// pending); one that shows on another display (the OQ-1 limitation) is
+    /// not on the main display, so it causes no re-park loop, and after a
+    /// display change only the desk re-assert moves windows. A shown window's
+    /// frame follows the answer only while its centre is on the main display,
+    /// so a frame on no display is never kept.
     private mutating func refresh(
         _ key: WindowKey, from candidate: WindowCandidate, main: Display, observation: Observation,
-        isSameConfiguration: Bool
+        isSettled: Bool
     ) -> Refresh {
         guard var window = windows[key] else { return .stays }
         defer { windows[key] = window }
@@ -175,7 +189,7 @@ extension WorkspaceState {
 
         let centre = candidate.frame.center
         guard case .shown = window.visibility else {
-            let isBackOnScreen = isSameConfiguration && !window.isLeftAlone && main.frame.rect.contains(centre)
+            let isBackOnScreen = isSettled && !window.isLeftAlone && main.frame.rect.contains(centre)
             return isBackOnScreen ? .escaped : .stays
         }
         if main.frame.rect.contains(centre) {
@@ -183,6 +197,6 @@ extension WorkspaceState {
             return .stays
         }
         let isOnAnotherDisplay = observation.displays.contains { !$0.isMain && $0.frame.rect.contains(centre) }
-        return isSameConfiguration && isOnAnotherDisplay ? .leaves : .stays
+        return isSettled && isOnAnotherDisplay ? .leaves : .stays
     }
 }

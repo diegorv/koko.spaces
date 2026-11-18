@@ -44,8 +44,10 @@ extension WorkspaceState {
             forgetWindow(window.key)
         }
         // The re-parks `observe` returns are left to `assertDesk`, which
-        // parks every shown window out of place.
+        // parks every shown window out of place; so is a desk re-assert
+        // pending on the left mouse button.
         _ = observe(observation)
+        isDeskReassertPending = false
         takeVisibilities(from: observation)
         return rescue(observation) + assertDesk()
     }

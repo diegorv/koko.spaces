@@ -143,7 +143,7 @@ extension WorkspaceState {
     /// Where a placement puts a window in MVP 01: a zone becomes the zone's
     /// frame within the main display's visible frame, and a free placement
     /// keeps its frame. Nil when the zone is not in the arrangement.
-    private func frame(of placement: Placement, in arrangement: Arrangement?, on main: Display) -> Frame? {
+    func frame(of placement: Placement, in arrangement: Arrangement?, on main: Display) -> Frame? {
         switch placement {
         case .zone(let id, let display):
             guard let zone = arrangement?.zoneLayouts[display]?.zones.first(where: { $0.id == id }) else { return nil }

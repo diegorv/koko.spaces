@@ -4,7 +4,7 @@
 
 **Blocked by:** 08, 11
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -27,11 +27,13 @@
 **Glossary:** display, main display, display configuration, arrangement, parking corner, park point, park / parked, last shown frame, placement.
 **Rules:** SW-23, SW-41, SW-43; ADR-0003, ADR-0007.
 
-- [ ] A reducer test: the first observation of a new display configuration seeds each workspace's arrangement from its most recently used one: the same zone layout on the new main display, zone placements with the same zone ids, and a free frame of 800×600 at (100, 100) on a 1440×900 visible frame mapped proportionally onto a 2560×1440 one.
-- [ ] A reducer test: coming back to a configuration seen before uses its stored arrangement unchanged.
-- [ ] A reducer test: the lid closes and the external display becomes the main display. Every membership is kept, every parked window gets exactly one park effect at the new main display's park point, the active members are restored to their placements on it, and no other window moves.
-- [ ] A reducer test: a member whose free placement was centred on the display that went away is restored at its proportionally remapped frame on the new main display, and a parked window's last shown frame on that display is remapped the same way, so invariant 6 holds.
-- [ ] The random-sequence generator includes display plugs, unplugs, lid closes and main-display changes, and the invariants hold.
-- [ ] The typecheck check and the full suite pass.
+- [x] A reducer test: the first observation of a new display configuration seeds each workspace's arrangement from its most recently used one: the same zone layout on the new main display, zone placements with the same zone ids, and a free frame of 800×600 at (100, 100) on a 1440×900 visible frame mapped proportionally onto a 2560×1440 one.
+- [x] A reducer test: coming back to a configuration seen before uses its stored arrangement unchanged.
+- [x] A reducer test: the lid closes and the external display becomes the main display. Every membership is kept, every parked window gets exactly one park effect at the new main display's park point, the active members are restored to their placements on it, and no other window moves.
+- [x] A reducer test: a member whose free placement was centred on the display that went away is restored at its proportionally remapped frame on the new main display, and a parked window's last shown frame on that display is remapped the same way, so invariant 6 holds.
+- [x] The random-sequence generator includes display plugs, unplugs, lid closes and main-display changes, and the invariants hold.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/21-display-changes-keep-the-desk`: display changes keep every membership; a new display configuration is seeded from the last used arrangement (zone layouts moved, free frames and last shown frames remapped proportionally), parked windows re-parked at the new main display's park point, the re-assert held until the mouse button is up; random sequences now include plugs, unplugs, lid closes and main-display changes. Full suite: 281 tests in 34 suites passed (exit 0). Reviews: round 1 CHANGES_REQUESTED, fixed; round 2 APPROVED.

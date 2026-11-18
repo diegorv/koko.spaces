@@ -1,0 +1,271 @@
+import CoreGraphics
+import KokoCore
+import Testing
+
+struct DisplayChangeTests {
+    private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+    private let vimFrame = Frame(x: 600, y: 200, width: 800, height: 500)
+    private let freeFrame = Frame(x: 100, y: 100, width: 800, height: 600)
+    private let recipesFrame = Frame(x: 700, y: 300, width: 600, height: 400)
+
+    /// A laptop with a 1440×900 visible frame, the main display.
+    private let laptop = Display(
+        id: Fixtures.mainDisplay.id, frame: Frame(x: 0, y: 0, width: 1440, height: 900),
+        visibleFrame: Frame(x: 0, y: 0, width: 1440, height: 900), isMain: true)
+    /// An external display with a 2560×1440 visible frame, right of the laptop.
+    private let externalBeside = Display(
+        id: Fixtures.sideDisplay.id, frame: Frame(x: 1440, y: 0, width: 2560, height: 1440),
+        visibleFrame: Frame(x: 1440, y: 0, width: 2560, height: 1440), isMain: false)
+    /// The lid closed: the external display alone, now the main display.
+    private let externalAlone = Display(
+        id: Fixtures.sideDisplay.id, frame: Frame(x: 0, y: 0, width: 2560, height: 1440),
+        visibleFrame: Frame(x: 0, y: 0, width: 2560, height: 1440), isMain: true)
+    /// One point inside the bottom-right corner of the external display alone.
+    private let externalParkPoint = CGPoint(x: 2559, y: 1439)
+
+    private let workspace2 = WorkspaceID(rawValue: 2)
+    private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
+    private let notes21 = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+    private let notes22 = LiveBinding(pid: 502, processStart: 5_020, windowID: 22)
+
+    private func key(_ rawValue: Int) -> WindowKey { WindowKey(rawValue: rawValue) }
+    private func member(_ rawValue: Int) -> MemberID { MemberID(rawValue: rawValue) }
+
+    private func terminal() -> ObservedApp {
+        Fixtures.app(
+            pid: 501, bundleID: "com.apple.Terminal",
+            windows: [Fixtures.window(11, terminalFrame), Fixtures.window(12, vimFrame)])
+    }
+
+    private func notes() -> ObservedApp {
+        Fixtures.app(
+            pid: 502, bundleID: "com.apple.Notes",
+            windows: [Fixtures.window(21, freeFrame), Fixtures.window(22, recipesFrame)])
+    }
+
+    private func observed(_ displays: [Display]) -> Event {
+        .observed(Fixtures.observation(displays: displays, apps: [terminal(), notes()]))
+    }
+
+    /// `frame` on the laptop's visible frame, mapped proportionally onto the external display's.
+    private func onTheExternalDisplay(_ frame: Frame) -> Frame {
+        Frame(
+            x: frame.x * 2560 / 1440, y: frame.y * 1440 / 900, width: frame.width * 2560 / 1440,
+            height: frame.height * 1440 / 900)
+    }
+
+    /// Puts `member` of the workspace at `index` in the right half of the main display.
+    private func placeInTheRightHalf(_ state: inout WorkspaceState, workspace index: Int, member: MemberID) throws {
+        let configuration = state.currentConfiguration
+        let zone = try #require(state.workspaces[index].arrangements[configuration]?.zoneLayouts[laptop.id]).zones[1]
+        state.workspaces[index].arrangements[configuration]?.placements[member] = .zone(id: zone.id, display: laptop.id)
+    }
+
+    /// The laptop with the external display beside it. Workspace 1, parked,
+    /// holds Terminal's windows 11 at its free frame and 12 in the right half
+    /// (keys and members 1 and 2). Workspace 2, active in the normal view,
+    /// holds Notes' windows 21 at its free frame and 22 in the right half
+    /// (keys and members 3 and 4).
+    private func twoWorkspaces() throws -> WorkspaceState {
+        let displays = [laptop, externalBeside]
+        var state = Fixtures.launchedState(displays: displays, apps: [terminal()])
+        try placeInTheRightHalf(&state, workspace: 0, member: member(2))
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(observed(displays))
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        try placeInTheRightHalf(&state, workspace: index, member: member(4))
+        _ = state.handle(.setBuildMode(false))
+        expectInvariantsHold(state)
+        #expect(state.desk.active == workspace2)
+        return state
+    }
+
+    @Test
+    func
+        `the first observation of a new display configuration seeds each workspace's arrangement from its most recently used one`()
+        throws
+    {
+        var state = try twoWorkspaces()
+        let before = state
+        let previous = before.currentConfiguration
+        let layout1 = try #require(before.workspaces[0].arrangements[previous]?.zoneLayouts[laptop.id])
+        let layout2 = try #require(before.workspaces[1].arrangements[previous]?.zoneLayouts[laptop.id])
+
+        _ = state.handle(observed([externalAlone]))
+
+        expectInvariantsHold(state)
+        let lidClosed = DisplayConfigurationID(displays: [externalAlone.id])
+        #expect(
+            state.workspaces[0].arrangements[lidClosed]
+                == Arrangement(
+                    zoneLayouts: [externalAlone.id: layout1],
+                    placements: [
+                        member(1): .free(frame: onTheExternalDisplay(terminalFrame), display: externalAlone.id),
+                        member(2): .zone(id: layout1.zones[1].id, display: externalAlone.id),
+                    ]))
+        #expect(
+            state.workspaces[1].arrangements[lidClosed]
+                == Arrangement(
+                    zoneLayouts: [externalAlone.id: layout2],
+                    placements: [
+                        member(3): .free(
+                            frame: Frame(x: 100.0 * 2560 / 1440, y: 160, width: 800.0 * 2560 / 1440, height: 960),
+                            display: externalAlone.id),
+                        member(4): .zone(id: layout2.zones[1].id, display: externalAlone.id),
+                    ]))
+        let stored = before.workspaces.map { $0.arrangements[previous] }
+        #expect(state.workspaces.map { $0.arrangements[previous] } == stored)
+    }
+
+    @Test func `a new display configuration is seeded from the one used last, not an earlier one`() throws {
+        var state = try twoWorkspaces()
+        _ = state.handle(observed([laptop]))
+        let laptopAlone = DisplayConfigurationID(displays: [laptop.id])
+        let movedFrame = Frame(x: 200, y: 100, width: 400, height: 300)
+        state.workspaces[1].arrangements[laptopAlone]?.placements[member(3)] = .free(
+            frame: movedFrame, display: laptop.id)
+
+        _ = state.handle(observed([externalAlone]))
+
+        expectInvariantsHold(state)
+        let lidClosed = DisplayConfigurationID(displays: [externalAlone.id])
+        #expect(
+            state.workspaces[1].arrangements[lidClosed]?.placements[member(3)]
+                == .free(frame: onTheExternalDisplay(movedFrame), display: externalAlone.id))
+    }
+
+    @Test func `coming back to a display configuration seen before uses its stored arrangement unchanged`() throws {
+        var state = try twoWorkspaces()
+        let before = state
+        let previous = before.currentConfiguration
+        _ = state.handle(observed([externalAlone]))
+        expectInvariantsHold(state)
+        // Moved while the lid is closed: seeding back from here would put
+        // Notes' window 21 elsewhere than its stored free frame.
+        let lidClosed = DisplayConfigurationID(displays: [externalAlone.id])
+        state.workspaces[1].arrangements[lidClosed]?.placements[member(3)] = .free(
+            frame: Frame(x: 1000, y: 500, width: 400, height: 300), display: externalAlone.id)
+
+        let effects = state.handle(observed([laptop, externalBeside]))
+
+        expectInvariantsHold(state)
+        let stored = before.workspaces.map { $0.arrangements[previous] }
+        #expect(state.workspaces.map { $0.arrangements[previous] } == stored)
+        #expect(
+            effects == [
+                .restore(window: key(3), binding: notes21, frame: freeFrame),
+                .restore(window: key(4), binding: notes22, frame: Frame(x: 720, y: 0, width: 720, height: 900)),
+                .park(window: key(1), binding: terminal11, position: CGPoint(x: 1439, y: 899)),
+                .park(window: key(2), binding: terminal12, position: CGPoint(x: 1439, y: 899)),
+            ])
+    }
+
+    @Test
+    func
+        `the lid closing with the external display becoming main keeps every membership, parks each other window once at its park point and restores the active members on it`()
+        throws
+    {
+        var state = try twoWorkspaces()
+        let before = state
+
+        let effects = state.handle(observed([externalAlone]))
+
+        expectInvariantsHold(state)
+        #expect(state.workspaces.map(\.members) == before.workspaces.map(\.members))
+        #expect(state.displays == [externalAlone])
+        #expect(
+            effects == [
+                .restore(window: key(3), binding: notes21, frame: onTheExternalDisplay(freeFrame)),
+                .restore(window: key(4), binding: notes22, frame: Frame(x: 1280, y: 0, width: 1280, height: 1440)),
+                .park(window: key(1), binding: terminal11, position: externalParkPoint),
+                .park(window: key(2), binding: terminal12, position: externalParkPoint),
+            ])
+    }
+
+    @Test
+    func
+        `free placements and last shown frames on the display that went away are remapped proportionally onto the new main display`()
+        throws
+    {
+        var state = try twoWorkspaces()
+
+        let effects = state.handle(observed([externalAlone]))
+
+        expectInvariantsHold(state)
+        #expect(effects.first == .restore(window: key(3), binding: notes21, frame: onTheExternalDisplay(freeFrame)))
+        #expect(state.windows[key(1)]?.visibility == .parked(lastShown: onTheExternalDisplay(terminalFrame)))
+        #expect(state.windows[key(2)]?.visibility == .parked(lastShown: onTheExternalDisplay(vimFrame)))
+        #expect(state.windows.values.allSatisfy { $0.display == externalAlone.id })
+    }
+
+    @Test func `a display change during show all ends it and parks the other workspaces' windows again`() throws {
+        var state = try twoWorkspaces()
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+
+        let effects = state.handle(observed([externalAlone]))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .normal)
+        #expect(
+            effects.filter { if case .park = $0 { true } else { false } } == [
+                .park(window: key(1), binding: terminal11, position: externalParkPoint),
+                .park(window: key(2), binding: terminal12, position: externalParkPoint),
+            ])
+    }
+
+    @Test func `a display change while the left button is down re-asserts the desk once the button is up`() throws {
+        var state = try twoWorkspaces()
+        let before = state
+        var buttonDown = Fixtures.observation(displays: [externalAlone], apps: [terminal(), notes()])
+        buttonDown.isLeftMouseDown = true
+
+        let duringTheDrag = state.handle(.observed(buttonDown))
+        let stillDown = state.handle(.observed(buttonDown))
+        let afterTheDrop = state.handle(observed([externalAlone]))
+
+        expectInvariantsHold(state)
+        #expect(duringTheDrag == [])
+        #expect(stillDown == [])
+        #expect(state.workspaces.map(\.members) == before.workspaces.map(\.members))
+        #expect(
+            afterTheDrop == [
+                .restore(window: key(3), binding: notes21, frame: onTheExternalDisplay(freeFrame)),
+                .restore(window: key(4), binding: notes22, frame: Frame(x: 1280, y: 0, width: 1280, height: 1440)),
+                .park(window: key(1), binding: terminal11, position: externalParkPoint),
+                .park(window: key(2), binding: terminal12, position: externalParkPoint),
+            ])
+    }
+
+    @Test
+    func
+        `another display made main with the same displays connected moves the zone layouts and zone placements onto it`()
+        throws
+    {
+        var state = try twoWorkspaces()
+        let configuration = state.currentConfiguration
+        let layout2 = try #require(state.workspaces[1].arrangements[configuration]?.zoneLayouts[laptop.id])
+        let externalMain = Display(
+            id: externalBeside.id, frame: Frame(x: 0, y: 0, width: 2560, height: 1440),
+            visibleFrame: Frame(x: 0, y: 0, width: 2560, height: 1440), isMain: true)
+        let laptopLeft = Display(
+            id: laptop.id, frame: Frame(x: -1440, y: 0, width: 1440, height: 900),
+            visibleFrame: Frame(x: -1440, y: 0, width: 1440, height: 900), isMain: false)
+
+        let effects = state.handle(observed([externalMain, laptopLeft]))
+
+        expectInvariantsHold(state)
+        #expect(state.currentConfiguration == configuration)
+        #expect(
+            state.workspaces.map { $0.arrangements[configuration].map { Array($0.zoneLayouts.keys) } } == [
+                [externalMain.id], [externalMain.id],
+            ])
+        #expect(
+            state.workspaces[1].arrangements[configuration]?.placements[member(4)]
+                == .zone(id: layout2.zones[1].id, display: externalMain.id))
+        #expect(
+            effects.contains(
+                .restore(window: key(4), binding: notes22, frame: Frame(x: 1280, y: 0, width: 1280, height: 1440))))
+    }
+}
