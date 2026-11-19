@@ -97,7 +97,7 @@ Checked on 2026-11-19 from the dotfiles side with a throwaway SwiftUI `MenuBarEx
 
 - Does `appName` match `lsappinfo`'s `LSDisplayName` for every app the owner runs? A mismatch shows a generic logo or no highlight in the bar. Issue 05 checks it.
 - Does `scripts/install.sh` (`ditto` then `open`) register the URL scheme, or does it need an `lsregister -f` call? Issue 05 checks it.
-- MVP 02 adds members whose app is not running. Should their apps appear in the snapshot? This feature lists only members with a window.
+- MVP 02 adds members whose app is not running. This feature lists only members with a window; the owner chose that MVP 02 lists their apps too, with a `missing` flag on each app entry (mvp-02-apps-come-back Issue 01).
 
 ## Tickets
 

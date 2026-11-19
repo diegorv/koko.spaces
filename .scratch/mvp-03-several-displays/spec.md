@@ -29,6 +29,7 @@ Every display takes part. A workspace holds a zone layout per display, windows o
 - Parking uses the corner rule per display, replacing MVP 01's fixed bottom-right corner through the same pure corner function: AeroSpace's six-probe rule (probes two points outside the display frame, weights 1, 1 and 10; fewer hits on neighbouring displays wins; a tie goes to bottom-right; bottom-left subtracts the window width), recomputed whenever the displays change. A parked window whose display disappears is re-parked on the main display, and its last shown frame is remapped proportionally.
 - Seeding an unseen configuration extends the MVP 01 rule: displays matched by display id keep their zone layouts, new displays get the Halves template, and members on removed displays move proportionally onto the main display.
 - Display changes settle in steps: react once the reconfiguration ends, re-check about 1.5 s later, and ignore placeholder displays and empty display lists reported during wake.
+- The bar's top inset (`barTopInset`, bar-bridge, ADR-0009) applies only on the displays where the owner's status bar shows, owner's choice; a display without the bar keeps its full visible frame. koko cannot read sketchybar's display setting, so how it learns which displays have the bar (a koko setting next to the inset, or the bar writing it) is decided at Issue 01's triage.
 - Display ids come from MVP 01: the UUID plus an index among displays that report the same UUID, ordered by position. Identical monitors therefore need no new key and no migration.
 
 ## Testing Decisions

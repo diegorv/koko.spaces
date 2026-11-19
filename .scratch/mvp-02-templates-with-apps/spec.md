@@ -23,7 +23,7 @@ The user wants a workspace's apps and zones saved under a name and set up again 
 ## Implementation Decisions
 
 - A user template holds entries per display configuration (`DisplayConfigurationID`, the exact set of display ids): each entry is the main display's zone layout and, for each zone, the app of its members (bundle id, and a title when MVP 02's fingerprint has one) (D1). Which configurations Save writes is an open question below. Zones are keyed by ordinal, because zone ids are minted fresh on every copy (`ZoneLayout(copying:)`). The built-in templates stay zone layouts.
-- User templates live in a settings file separate from the runtime state, with its own `schemaVersion` and `.bad` handling (SW-34, SW-35). This slice creates that file; mvp-05-polish #01's hotkey bindings join it later.
+- User templates live in a settings file separate from the runtime state, with its own `schemaVersion` and `.bad` handling (SW-34, SW-35). This slice creates that file; mvp-05-polish #01's hotkey bindings join it later. The bar's `barTopInset` moves into it (ADR-0009): read from the settings file, and from the `defaults` key when the file has no value, so the owner's 54 survives the move.
 - Choosing a template with apps replaces the workspace's contents (roadmap decision 4b): the zone layout is copied as with built-in templates (UX-8), and members the template does not hold leave the workspace. The owner marked this destructive (roadmap decision 4b); no Claude Code `ask` rule applies to it (roadmap decision 11).
 - A listed app's window already open in this workspace is placed in its zone through mvp-02-apps-come-back #05's place event, not through the matcher (roadmap review R1, R2).
 - A listed app with no open window becomes a missing member in its zone (MVP 02's encoding) and follows the workspace's closed-app policy: under show it is offered in the missing-apps HUD, under reopen it is launched, through mvp-02-apps-come-back #04 (roadmap decision 1). A window that opens later fills it through MVP 02's matcher.
@@ -35,7 +35,7 @@ The user wants a workspace's apps and zones saved under a name and set up again 
 ## Testing Decisions
 
 - The seams stay those of MVP 01: reducer tests with invariants after every step, and the build-mode panel model. Tests assert what the user would see (state, effects, view models), never private helpers.
-- The settings file gets codec tests: a round trip, its own `schemaVersion`, and an undecodable file kept aside as `.bad`.
+- The settings file gets codec tests: a round trip, its own `schemaVersion`, and an undecodable file kept aside as `.bad`. The inset gets a test that a file without it falls back to the `defaults` value, then to 0.
 - Prior art: MVP 01's built-in template, build-mode and codec tests; MVP 02's missing-member, HUD and launch tests.
 
 ## Out of Scope

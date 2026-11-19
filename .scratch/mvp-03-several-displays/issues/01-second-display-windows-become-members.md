@@ -10,6 +10,7 @@
 - [ ] Reducer tests: a window on the second display joins the active workspace; a switch returns restores and parks for windows on both displays in one batch.
 - [ ] Zone overlay model tests: dragging over the second display shows that display's zones and a drop snaps to them.
 - [ ] Reducer tests for seeding: a display matched by display id keeps its zone layout, a new one gets Halves, and members of a removed display move proportionally onto the main display.
+- [ ] A test of the display provider: the top inset shrinks only the displays chosen to have the bar; the others keep the visible frame macOS reports (spec, Implementation Decisions).
 - [ ] The typecheck check and the full suite pass.
 
 ## Comments
