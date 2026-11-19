@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -17,5 +17,9 @@
 
 **Rules:** SW-20, SW-28, SW-38.
 
-- [ ] The parser test fails first, then passes.
-- [ ] `plutil -lint Bundle/Info.plist` passes, as `scripts/bundle.sh` checks.
+- [x] The parser test fails first, then passes.
+- [x] `plutil -lint Bundle/Info.plist` passes, as `scripts/bundle.sh` checks.
+
+## Comments
+
+- 2026-11-19, branch `issue/04-switch-url`: `SwitchURL` in KokoCore parses `koko://switch?number=N` (1...9); `Bundle/Info.plist` declares the `koko` scheme; the app delegate sends `.switchToNumber(n)` while trusted. Fix round: dropped URLs now log at notice level, and Issue 05's Notes say what happens when a URL launches koko. Typecheck passed (`swift build --build-tests`, `scripts/lint.sh`); full suite at e823443 passed, exit=0 (156 tests in 30 suites, 299 tests in 38 suites, none failed). Reviews: round 1 APPROVED, round 2 APPROVED.

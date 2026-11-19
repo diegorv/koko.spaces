@@ -10,6 +10,7 @@
 
 - Setup: install koko from main with `scripts/install.sh`; run `defaults write dev.diegorv.koko-spaces barTopInset 54` and relaunch koko; in the dotfiles, write `koko` to `~/.config/sketchybar-v2/backend` and run `sketchybar --reload`.
 - The bar's e2e runner covers the same ground from its side: its `--sandbox` koko oracle and its runbook's switch steps (dotfiles `.scratch/sketchybar-v2b`, Issues 07 and 08). They can be run in the same sitting.
+- A switch URL that launches koko (koko was not running) arrives before the first trust reading, so koko drops it: the click launches koko and does not switch. The bar's pid check normally treats koko as offline then. `log show --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "url"'` lists every dropped URL.
 - If a check fails, record it under Comments and stop; the owner decides the follow-up.
 
 **Rules:** SW-24.

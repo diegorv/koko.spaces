@@ -1,17 +1,38 @@
 import AppKit
+import KokoCore
 import KokoPlatform
+import OSLog
 
 /// Holds termination back until every parked window is on screen again
 /// (story 80). Quit from the menu and a logout both come through here, so
 /// both wait for the quit restores, at most `Engine.terminationTimeout`.
+/// It also receives the `koko://switch` URL the bar opens (ADR-0009).
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Handed over by the composition root: SwiftUI creates this delegate
     /// itself, so the Engine cannot be passed to an initializer.
     static var engine: Engine?
+    private let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "url")
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let engine = Self.engine else { return .terminateNow }
         engine.terminate { sender.reply(toApplicationShouldTerminate: true) }
         return .terminateLater
+    }
+
+    /// Sends a switch URL's number as the ⌃⌥⌘N hotkey does, only while
+    /// trusted. Any local process can open the URL; it does no more than the
+    /// hotkey. The URL is logged private: it comes from outside koko.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            guard let number = SwitchURL.number(in: url) else {
+                logger.notice("dropped a URL that is not a switch URL: \(url)")
+                continue
+            }
+            guard let engine = Self.engine, engine.trust == .trusted else {
+                logger.notice("dropped a switch URL while untrusted: \(url)")
+                continue
+            }
+            engine.send(.switchToNumber(number))
+        }
     }
 }
