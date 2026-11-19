@@ -23,6 +23,10 @@ package struct LiveScheduler: Scheduler {
             } catch {
                 return
             }
+            // `Task.sleep` throws only when cancelled before its time ends; a
+            // cancel that lands while its wake-up waits for the main actor is
+            // seen here. Cancel runs on the main actor too, so none slips past.
+            guard !Task.isCancelled else { return }
             action()
         }
         return call

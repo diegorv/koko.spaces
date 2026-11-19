@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -17,8 +17,10 @@
 
 **Rules:** SW-11, SW-22, SW-23.
 
-- [ ] A test reproduces a cancelled call running (or the Comments record that it could not be reproduced, and no source changes).
-- [ ] With the fix, the test passes in five consecutive runs.
-- [ ] The typecheck check and the full suite pass.
+- [x] A test reproduces a cancelled call running (or the Comments record that it could not be reproduced, and no source changes).
+- [x] With the fix, the test passes in five consecutive runs.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/26-a-cancelled-scheduled-call-never-runs`: the live scheduler checks a call's cancellation when its wake-up runs, so a call cancelled after its wake-up is queued never runs. `LiveSchedulerTests` reproduces it and checks an uncancelled call with the same delay still runs. Typecheck and lint exit 0; the test file passed 5 runs in a row; full suite at a00c1e0 exit=0 (137 + 284 tests, no failures). Reviews: round 1 APPROVED (two findings fixed), round 2 APPROVED (one comment nit, not applied).
