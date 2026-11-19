@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -26,5 +26,9 @@
 
 **Rules:** SW-14, SW-20, SW-23, SW-29, SW-32, SW-43.
 
-- [ ] The tests fail first, then pass.
-- [ ] The encoded keys are exactly the Contract's.
+- [x] The tests fail first, then pass.
+- [x] The encoded keys are exactly the Contract's.
+
+## Comments
+
+- 2026-11-19, branch `issue/02-desk-snapshot-projection`: added `BarSnapshot`, the bar's projection of the desk state, with tests pinning the Contract's keys. A fix round (105be5a) added a test that a not-ready snapshot encodes `"active": null`; the `window != nil` filter test is deferred to MVP 02. Tests: full suite at 105be5a exit 0 (147 tests in 28 suites and 298 tests in 37 suites, no failures). Reviews: round 1 APPROVED, round 2 APPROVED.
