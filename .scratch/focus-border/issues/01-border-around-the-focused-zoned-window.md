@@ -27,10 +27,14 @@ Two defaults keys in koko's domain, read once at launch like `barTopInset` (ADR-
 
   Run them and see them fail before the change.
 - The prototype's whole diff is the reference for the panel: `git show 45906f4`. Do not copy its polling or its per-zone colour.
-- If an existing test fails because `activate` now changes the state for an untracked window, stop and ask.
+- Two existing tests in Tests/KokoCoreTests/ActivatedTests.swift pin the old behaviour and are updated, with the owner's approval of 2026-11-19, by adding the focused-window field to what they expect, never by dropping a check:
+  - `activated for a shown member only makes it its workspace's most recently focused member` (:66): `expected` also has the focused window set to the newly activated window.
+  - `activated for a window koko does not track changes nothing` (:84-100): `before` with the focused window cleared is what the state must equal; rename the test to say it changes nothing but the focused window.
+
+  Any other existing test that fails: stop and ask.
 - The border follows a moved window only through the state: a restore sets `.shown(frame:)` at once, so the border may arrive a moment before the window. The prototype showed this was fine.
 
-- [ ] The tests fail first, then pass; every existing test passes unchanged.
+- [ ] The tests fail first, then pass; every other existing test passes unchanged.
 - [ ] With `focusBorderColor` set, the focused zoned window has a border in that colour, `focusBorderWidth` points wide (4 when unset); a free window, Spotlight and an untracked window have none.
 - [ ] With no key set, nothing is drawn.
 - [ ] The typecheck check and the full suite pass.
