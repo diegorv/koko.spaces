@@ -58,8 +58,7 @@ extension Engine {
     /// older state never lands after a newer one. It holds every change so
     /// far, so a pending title write is cancelled.
     private func startWrite() {
-        titleWrite?.cancel()
-        titleWrite = nil
+        cancelTitleWrite()
         let previous = writing
         let state = state
         writing = Task {
@@ -71,6 +70,11 @@ extension Engine {
                 Self.log("runtime state not written", error)
             }
         }
+    }
+
+    func cancelTitleWrite() {
+        titleWrite?.cancel()
+        titleWrite = nil
     }
 
     /// SW-28: a file error's description holds the path, user name included,

@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -17,8 +17,10 @@
 
 **Rules:** SW-11, SW-15, SW-22; ADR-0005.
 
-- [ ] A failing Engine test reproduces the early write (or the Comments record that it passes on today's code, and no source changes).
-- [ ] With the fix, the test passes, and the existing quit, logout and title-debounce tests pass unchanged.
-- [ ] The typecheck check and the full suite pass.
+- [x] A failing Engine test reproduces the early write (or the Comments record that it passes on today's code, and no source changes).
+- [x] With the fix, the test passes, and the existing quit, logout and title-debounce tests pass unchanged.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/25-quit-cancels-a-pending-title-write`: the quit branch of the Engine now cancels a pending title write before dispatching its restores, so the debounced write can no longer land the quit's state early. New EngineDispatchTests case reproduces it (red before the fix); review round 1 fix made the test's fixture match required. Tests: `swift build --build-tests`, `scripts/lint.sh`, EngineDispatchTests exit 0; full suite (`swift test`) on b26bef7 exit 0 (136 tests in 27 suites and 284 tests in 34 suites). Reviews: round 1 APPROVED (one minor finding, fixed), round 2 APPROVED (no findings).

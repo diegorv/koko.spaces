@@ -154,15 +154,19 @@ package final class Engine {
     ///
     /// `quit` goes the other way round: its restores are carried out first
     /// and the clean-shutdown flag is written after them, so a quit cut short
-    /// leaves a state that still records every parked window. The parks of
-    /// an `observed` event of windows already parked before it are re-parks
-    /// of escaped windows, which the dispatcher caps; a window back from
-    /// being left alone can add a switch, whose effects are not capped.
+    /// leaves a state that still records every parked window. A pending
+    /// title write is cancelled first: firing during the wait, it would write
+    /// that flag early, and the write after the restores holds every title.
+    /// The parks of an `observed` event of windows already parked before it
+    /// are re-parks of escaped windows, which the dispatcher caps; a window
+    /// back from being left alone can add a switch, whose effects are not
+    /// capped.
     package func process(_ event: Event) async {
         let before = state
         let effects = state.handle(event)
         didHandle?(event, effects)
         if case .quit = event {
+            cancelTitleWrite()
             effectDispatcher.dispatch(effects)
             await waitForEffects()
             await persist(after: event, from: before)

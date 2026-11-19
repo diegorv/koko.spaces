@@ -374,4 +374,35 @@ struct EngineDispatchTests {
         #expect(replies == 1)
         #expect(try file.writtenState()?.cleanShutdown == false)
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a title write pending at a quit cut short by a hung app does not write the quit's state`() async throws {
+        let engine = await trustedEngine()
+        engine.start()
+        engine.send(.newWorkspace)
+        await yield { engine.queuedEventCount == 0 }
+        await engine.waitForEffects()
+        guard case .answered(var windows) = windowSystem.apps[0].answer else {
+            Issue.record("Terminal's fixture answer is not .answered")
+            return
+        }
+        windows[0].title = "make"
+        windowSystem.apps[0].answer = .answered(windows)
+        engine.send(.observed(await observation()))
+        await yield { engine.queuedEventCount == 0 }
+        scheduler.advance(by: .seconds(1))
+        windowSystem.hungPIDs = [501]
+        var replies = 0
+
+        engine.terminate { replies += 1 }
+        await yield { windowSystem.calls.contains { if case .restore = $0 { true } else { false } } }
+        scheduler.advance(by: max(Engine.titleWriteDelay, Engine.terminationTimeout))
+        await engine.writing?.value
+
+        #expect(replies == 1)
+        let written = try #require(try file.writtenState())
+        #expect(!written.cleanShutdown)
+        #expect(written.windows.values.allSatisfy { if case .parked = $0.visibility { true } else { false } })
+        #expect(written.windows.count == 2)
+    }
 }
