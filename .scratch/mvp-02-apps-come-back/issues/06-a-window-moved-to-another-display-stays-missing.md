@@ -6,6 +6,7 @@
 - Relaunch keeps forgetting unmatched records until Issue 03.
 - The rule is transitional: MVP 03 Issue 01 removes or narrows it.
 - Open for triage: whether this applies under every closed-app policy or only under show and reopen (E15 says nothing about the policy).
+- Open for triage: "Blocked by 04" comes only from the second checkbox, which needs Issue 04's HUD and launch effects; Issue 04 waits for the E17 and plan Q4 answers. Whether the first part (a member instead of a forget) is split off so it does not wait is decided at triage; no owner answer sets this dependency.
 - The tests that pin today's forget on another display change to this outcome: ObservedTests `a window now centred on another display, with the display configuration unchanged, leaves its workspace` and DropTests `a drop with the cursor on another display takes the window out of its workspace`.
 
 **Blocked by:** 01, 04

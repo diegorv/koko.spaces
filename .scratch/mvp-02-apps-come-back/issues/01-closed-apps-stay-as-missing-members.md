@@ -7,6 +7,7 @@
   - a window that left for another display, seen there by `observe` or dropped there (`WorkspaceState+Pointer.swift`): forgotten as today in this Issue; Issue 06 makes it a missing member (E15);
   - relaunch (`WorkspaceState+Relaunch.swift`): keeps forgetting unmatched records until Issue 03.
 - A missing member keeps the fingerprint copied from its tracked window before the window is dropped (`joinActiveWorkspace` sets `Member.fingerprint` to nil today), keeps its placements in every configuration, and gets a placement on a display change like any member (the display-change fill skips members with no window today). Invariant 2 (`WorkspaceState+Invariants.swift`) and InvariantTests change for the new wording.
+- Open for triage: whether closing the last window of an app that keeps running counts as a quit (roadmap decision 5 names only "the app quits").
 - Open for triage: deleting a workspace moves only its members with a window (`WorkspaceState+Delete.swift`); what happens to its missing members is not decided.
 
 **Blocked by:** none

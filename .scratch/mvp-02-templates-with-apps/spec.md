@@ -10,7 +10,7 @@ The user wants a workspace's apps and zones saved under a name and set up again 
 
 ## Solution
 
-"Save as template" saves the active workspace under a name: for each display configuration, the main display's zone layout and the app of each zone's members. Choosing a template with apps from the build-mode picker makes the active workspace the template. Windows of its apps already open in this workspace go into their zones, apps with no open window become missing members under the workspace's closed-app policy, and members the template does not hold leave. A listed app whose window is open in another workspace is left there and reported, until MVP 04 lets that window be shared.
+"Save as template" saves the active workspace under a name: the main display's zone layout and the app of each zone's members, per display configuration. Whether it records the current configuration only or every configuration the workspace has is open. Choosing a template with apps from the build-mode picker makes the active workspace the template. Windows of its apps already open in this workspace go into their zones, apps with no open window become missing members under the workspace's closed-app policy, and members the template does not hold leave. A listed app whose window is open in another workspace is left there and reported, until MVP 04 lets that window be shared.
 
 ## User Stories
 
@@ -22,9 +22,9 @@ The user wants a workspace's apps and zones saved under a name and set up again 
 
 ## Implementation Decisions
 
-- A user template holds, for each display configuration (`DisplayConfigurationID`, the exact set of display ids), the main display's zone layout and, for each zone, the app of its members (bundle id, and a title when MVP 02's fingerprint has one) (D1). Zones are keyed by ordinal, because zone ids are minted fresh on every copy (`ZoneLayout(copying:)`). The built-in templates stay zone layouts.
+- A user template holds entries per display configuration (`DisplayConfigurationID`, the exact set of display ids): each entry is the main display's zone layout and, for each zone, the app of its members (bundle id, and a title when MVP 02's fingerprint has one) (D1). Which configurations Save writes is an open question below. Zones are keyed by ordinal, because zone ids are minted fresh on every copy (`ZoneLayout(copying:)`). The built-in templates stay zone layouts.
 - User templates live in a settings file separate from the runtime state, with its own `schemaVersion` and `.bad` handling (SW-34, SW-35). This slice creates that file; mvp-05-polish #01's hotkey bindings join it later.
-- Choosing a template with apps replaces the workspace's contents (roadmap decision 4b): the zone layout is copied as with built-in templates (UX-8), and members the template does not hold leave the workspace. The owner marked this destructive and, under roadmap decision 11, it needs no guard.
+- Choosing a template with apps replaces the workspace's contents (roadmap decision 4b): the zone layout is copied as with built-in templates (UX-8), and members the template does not hold leave the workspace. The owner marked this destructive (roadmap decision 4b); no Claude Code `ask` rule applies to it (roadmap decision 11).
 - A listed app's window already open in this workspace is placed in its zone through mvp-02-apps-come-back #05's place event, not through the matcher (roadmap review R1, R2).
 - A listed app with no open window becomes a missing member in its zone (MVP 02's encoding) and follows the workspace's closed-app policy: under show it is offered in the missing-apps HUD, under reopen it is launched, through mvp-02-apps-come-back #04 (roadmap decision 1). A window that opens later fills it through MVP 02's matcher.
 - A listed app whose window is a member of another workspace: the window stays there, the zone stays empty, and koko reports which app is in another workspace (roadmap decision 3-interim). Once mvp-04-edit-and-share #03 (shared windows) exists, applying shares that window instead (roadmap decision 3).
@@ -57,6 +57,8 @@ This slice is released when the human has worked through this list on an install
 
 ## Open questions
 
+- Does Save record only the current display configuration, or every configuration the workspace has an arrangement for (review A6, Part D question 5)? D1 sets the data shape (per display configuration), not this.
+- Does the build-mode picker ask before replacing a workspace that has members (roadmap decision 4b marks it destructive; decision 11 rules out only a Claude Code `ask` rule)?
 - Under the forget policy, what happens to a listed app with no open window? Roadmap decision 1 names show and reopen only.
 - Where do the windows of the members that leave go (roadmap decision 4b)? Until MVP 04, every tracked window is a member of exactly one workspace.
 - How is a listed app in another workspace reported (roadmap decision 3-interim): the HUD, or another surface?
@@ -67,4 +69,4 @@ This slice is released when the human has worked through this list on an install
 
 - The ticket list is a sketch for triage. Whether Issue 01 is split, for example into a zone-layout template with the settings file and a template that holds apps (review B14), is decided at this slice's triage (roadmap decision 12).
 - Cross-feature prerequisites are written on `**Also needs (other feature):**` lines, which relay-lite does not read; the main session gates them by hand.
-- The build-mode template button sends `chooseTemplate` without the trust check the menu makes (`Sources/KokoSpaces/BuildModePanelView.swift`, `StatusMenuModel.swift`); the review noted it as a small UI bug. Whether this slice fixes it is for triage.
+- The build-mode template button sends `chooseTemplate` without the trust check that the panel's own Delete button and the menu's rows make (`Sources/KokoSpaces/BuildModePanelView.swift`, `StatusMenuModel.canSwitch`); the review noted it as a small UI bug. Whether this slice fixes it is for triage.

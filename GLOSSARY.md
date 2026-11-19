@@ -55,7 +55,7 @@ The set of zones a workspace uses on one display. Each workspace owns its own co
 _Avoid_: zone set, preset, grid, bare "layout"
 
 **Template**:
-A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template" (MVP 04) adds the user's own.
+A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template" (after MVP 02) adds the user's own. A user template may also hold an app per zone, per display configuration.
 _Avoid_: preset, library layout, shared layout
 
 **Placement**:
@@ -151,11 +151,11 @@ _Avoid_: build mode, designer
 ## Apps that come back (MVP 02 on)
 
 **Missing app**:
-A member whose window is gone because its app was quit or closed the window, kept so the workspace still knows "the Chrome goes here". It has one encoding: a member with no window and a fingerprint snapshot. It shows in the missing-apps HUD and is filled by the next matching window.
+A member whose window is gone because its app quit, kept so the workspace still knows "the Chrome goes here". Closing one window of a running app forgets that member instead. Until MVP 03, a window moved to another display also becomes a missing app, kept out of the HUD while its app runs. It has one encoding: a member with no window and a fingerprint snapshot. It shows in the missing-apps HUD and is filled by the next matching window.
 _Avoid_: ghost, dormant slot, placeholder
 
 **Closed-app policy**:
-A per-workspace setting for what happens to a member whose app closes: show as missing (default), reopen automatically, or forget. In MVP 01 every workspace behaves as "forget".
+A per-workspace setting for what happens to a member whose app quits: show as missing (default), reopen automatically, or forget. In MVP 01 every workspace behaves as "forget".
 _Avoid_: quit behaviour, app rule
 
 **Fingerprint**:

@@ -10,7 +10,7 @@ In MVP 01 a workspace forgets a window the moment its app closes, and after the 
 
 ## Solution
 
-A zone remembers which app belongs in it. When an app closes, its member stays as a missing app (by default), and the next matching window fills its place. When the user enters a workspace with missing apps, a discreet HUD offers to open them. In build mode, each zone gets a "+" to pick an app or a running window and have koko open or place it there. After apps or the Mac restart, windows are re-matched to their workspaces by fingerprint.
+A zone remembers which app belongs in it. When an app quits, its member stays as a missing app (by default), and the next matching window fills its place. When the user enters a workspace with missing apps, a discreet HUD offers to open them. In build mode, each zone gets a "+" to pick an app or a running window and have koko open or place it there. After apps or the Mac restart, windows are re-matched to their workspaces by fingerprint.
 
 ## User Stories
 

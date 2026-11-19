@@ -1,6 +1,6 @@
 # CLI control: discovery
 
-Research for a future command-line and agent control surface for koko: a Claude Code session asked to "arrange my coding workspace" should be able to read koko's state and change it safely. Nothing here is decided; [spec.md](spec.md) is the thin plan, `needs-triage` until after MVP 01b.
+Research for a future command-line and agent control surface for koko: a Claude Code session asked to "arrange my coding workspace" should be able to read koko's state and change it safely. Nothing here is decided; [spec.md](spec.md) is the thin plan, `needs-triage` until after the CLI-prerequisites batch.
 
 ## How this was made (2026-11-18)
 
