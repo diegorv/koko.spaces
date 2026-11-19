@@ -8,7 +8,7 @@ Results go under Comments. This Issue is the human's: an agent launched on it ch
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** resolved
 
 **Notes:**
 
@@ -31,7 +31,7 @@ Results go under Comments. This Issue is the human's: an agent launched on it ch
 
 - [x] 1. For each app: time to the first window, time to a stable frame, number of windows, splash or not, and front or not, written under Comments.
 - [x] 2. For each app: whether one re-check after a 0.35 s settle delay would have found its final frame.
-- [ ] 3. The results are handed to the owner. The choice between B and C is made after this Issue, outside this batch; if it is made in the same sitting, it is noted under Comments.
+- [x] 3. The results are handed to the owner. The choice between B and C is made after this Issue, outside this batch; if it is made in the same sitting, it is noted under Comments.
 
 ## Comments
 
@@ -50,3 +50,4 @@ Results go under Comments. This Issue is the human's: an agent launched on it ch
 - `open -g` as the stand-in for `activates = false`: it is not one. Obsidian and a Chrome launch that opened a fresh window both came to the front despite `-g`; Notes, Affinity and the Chrome session restore did not.
 - Not measured: Zoom (not installed); koko's own step before a move (no probe in koko, as decided); external displays; launches into a workspace other than the active one. The koko-joined time includes koko's state write, so it is an upper bound on when koko decided.
 - Raw logs and the probe: `.scratch/mvp-01-hardening/work/06/`.
+- 2026-11-19, E17 decided by the owner in the same sitting: **C**, the core decides and every move of a launched window is an Effect. Two independent evaluations (Opus, no shared context; one judged the long term, one the user and the delivery of MVP 02) both chose C, at about 80 % and 75 % confidence: the claim lives in the core under every option, so B saves no core work and adds a second mover, an ADR-0002 amendment and an exemption in the random run's write-before-call check. Reports, unedited: `.scratch/mvp-01-hardening/work/06/evaluation-long-term.md` and `evaluation-user-delivery.md`. Left for the triage of mvp-02-apps-come-back Issue 04: whether a claim is persisted (plan Q2; both reports suggest transient), a timing log around `handle` and `persist` as an acceptance line, how the activation rule treats a launched app that activates itself (Obsidian and a fresh Chrome window did, despite `open -g`), and plan Q4.
