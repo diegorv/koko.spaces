@@ -47,6 +47,15 @@ struct SendTests {
 
     // MARK: switchToNumber
 
+    @Test func `switching to a number before the first launch announces nothing and changes nothing`() {
+        var unlaunched = WorkspaceState()
+
+        let effects = unlaunched.handle(.switchToNumber(3))
+
+        #expect(effects == [])
+        #expect(unlaunched == WorkspaceState())
+    }
+
     @Test func `switching to a number no workspace has announces it and changes nothing`() {
         var state = desk()
         let before = state

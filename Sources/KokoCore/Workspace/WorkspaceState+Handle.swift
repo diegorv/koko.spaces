@@ -1,7 +1,13 @@
 extension WorkspaceState {
     /// The core's one entry point (SW-13): applies an event and returns the
     /// effects the Engine must carry out. Pure and deterministic (SW-43).
+    /// Before the first launch only `launched` counts: hotkeys start on the
+    /// grant, before the launch has read the runtime state, and a digit must
+    /// not announce a missing workspace that exists.
     package mutating func handle(_ event: Event) -> [Effect] {
+        if desk.active == nil {
+            guard case .launched = event else { return [] }
+        }
         switch event {
         case .launched(let persisted, let observation, let bootSession):
             // A damaged state without its active workspace is no state to resume.

@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -17,8 +17,10 @@
 
 **Rules:** SW-23, SW-40.
 
-- [ ] A failing reducer test shows the announcement before the first launch.
-- [ ] With the gate it passes; every existing test passes unchanged.
-- [ ] The typecheck check and the full suite pass.
+- [x] A failing reducer test shows the announcement before the first launch.
+- [x] With the gate it passes; every existing test passes unchanged.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/28-no-announcement-before-the-first-launch`: `handle` now drops every event but `launched` before the first launch (`desk.active == nil`), so a ⌃⌥⌘ digit pressed while koko is launching announces nothing; per-rule guards left in place. New test in `SendTests.swift` (red against main, green with the gate). Typecheck and lint pass; full suite `swift test` exit 0 (139 tests in 28 suites and 285 tests in 34 suites, all passed). Review round 1: APPROVED (one nit on `expectInvariantsHold`, left as the review advised).
