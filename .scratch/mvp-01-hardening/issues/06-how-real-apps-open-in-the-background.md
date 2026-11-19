@@ -34,3 +34,18 @@ Results go under Comments. This Issue is the human's: an agent launched on it ch
 - [ ] 3. The results are handed to the owner. The choice between B and C is made after this Issue, outside this batch; if it is made in the same sitting, it is noted under Comments.
 
 ## Comments
+
+- 2026-11-19, measured by an agent on the owner's Mac (main display 1920x1080 only, koko 025a7ea running, Workspace 1 active). Timing log source: commands outside the repository, no change to koko: a Swift probe (CGWindowListCopyWindowInfo, NSWorkspace) started the launch at t=0 and polled every 50 ms (ticks came about 65 ms apart) for 20-25 s, logging each layer-0 window of the new process with its top-left frame, on-screen flag and alpha, the frontmost app, and when koko's state.json first listed the window as a workspace member. Launch command: `open -g -a <App>` with the app closed (Chrome: `open -g -n -a "Google Chrome" --args --user-data-dir=<test profile>`, a separate test profile, since the owner's Chrome was open and its profile does not restore the session). Times are seconds from the launch; "on screen" is the first tick the window was on screen.
+
+  | App | First window on screen | Last frame change | Windows | Splash | Came to front | koko joined |
+  |---|---|---|---|---|---|---|
+  | Notes (native) | 0.68 | none after 0.68 | 1 (plus one 500x500 window never on screen) | no | no | 1.66 |
+  | Obsidian (Electron, two vaults) | 0.85 and 0.94 | none: both frames were set (448,84 1024x800) at 0.65, before they came on screen | 2 | no | **yes**, at 0.85 | 1.01 |
+  | Affinity (splash) | 3.63 (main window, 0,31 1920x930) | none after 3.63 | 1 | a 587x511 window was created at 1.42 and framed at 1.62, but was never reported on screen and was not destroyed | no | 3.83 |
+  | Chrome, session of 4 windows (`--restore-last-session`) | 0.45 on screen with alpha 0, alpha 1 at 0.55-0.62 | none: every window came on screen at its final frame | 4 | no | no | 0.62, all four in one state write |
+  | Chrome, no session (one new window) | 0.48 on screen with alpha 0, alpha 1 at 0.54 | none | 1 | no | **yes**, at 0.34 | 0.54 |
+
+  Chrome also created 6-7 helper windows that were never on screen (1920x30, 1x1, 500x500); Notes and Affinity each had one 500x500 window off screen at 0,580.
+- 0.35 s settle re-check (criterion 2): for every app above, a re-check 0.35 s after the window first came on screen would have found its final frame. No window changed its frame after coming on screen within 20 s; the only moves happened before that (Obsidian's frame was set while still off screen). Not seen: an Electron app that resizes after showing, or a splash that is replaced on screen.
+- `open -g` as the stand-in for `activates = false`: it is not one. Obsidian and a Chrome launch that opened a fresh window both came to the front despite `-g`; Notes, Affinity and the Chrome session restore did not.
+- Not measured: Zoom (not installed); koko's own step before a move (no probe in koko, as decided); external displays; launches into a workspace other than the active one. The koko-joined time includes koko's state write, so it is an upper bound on when koko decided.
