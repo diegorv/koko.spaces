@@ -23,3 +23,5 @@
 - [ ] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, owner: deferred. A cosmetic corner case (only when one of the two settings changes while the menu is closed); revisit with MVP 05 (polish), where a move to `NSStatusItem` may come for other reasons. Do not run it before then.
