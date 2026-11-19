@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -29,5 +29,9 @@
 
 **Rules:** SW-14, SW-20, SW-23, SW-25.
 
-- [ ] The tests fail first, then pass.
-- [ ] Every existing test passes unchanged.
+- [x] The tests fail first, then pass.
+- [x] Every existing test passes unchanged.
+
+## Comments
+
+- 2026-11-19, branch `issue/01-divider-geometry`: `ZoneGeometry.movingDivider` moves every zone edge on the divider line, with magnet and minimum-side clamp; table tests in ZoneDividerTests. Review fixes: a divider whose zones are already under the minimum side stays where it is (new test row); `minimumSide` renamed `minimumZoneFraction` and made internal; `DragTuning.standard` no longer repeats `magnetDistance`. Full suite (`swift test`) at 9b2368a passed (exit 0; Swift Testing 156 + 303 tests passed). Reviews: round 1 APPROVED, round 2 APPROVED (fix round ran).
