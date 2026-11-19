@@ -2,32 +2,40 @@
 # Prints the numbers that show the code base's complexity, to compare from one
 # MVP to the next: code, test and comment size, the Engine and its coordination
 # state, the reducer and which of its files write each state field, the event
-# and effect enums, the largest and the most changed files, and the relay-lite
-# runs (time, tokens, review findings, discovery defaults, other Issues named in
-# reviews). With --coverage it also builds, runs the tests with code coverage
-# and prints line coverage per module, which takes minutes. It changes nothing
-# and fails on nothing.
+# and effect enums, the largest and the most changed files, function
+# complexity (Lizard, when installed), and the relay-lite runs (time, tokens,
+# review findings, discovery defaults, other Issues named in reviews). With
+# --coverage it also builds, runs the tests with code coverage and prints line
+# coverage per module, which takes minutes. With --unused it builds an index
+# store and lists the code Periphery finds unused. It changes nothing in the
+# sources and fails on nothing.
 #
-# Usage: scripts/health.sh [--coverage]
+# Usage: scripts/health.sh [--coverage] [--unused]
 set -eu
 
 cd "$(dirname "$0")/.."
 
 coverage=false
-case "${1:-}" in
-    "") ;;
-    --coverage) coverage=true ;;
-    *)
-        echo "usage: $0 [--coverage]" >&2
-        exit 2
-        ;;
-esac
+unused=false
+for argument in "$@"; do
+    case "$argument" in
+        --coverage) coverage=true ;;
+        --unused) unused=true ;;
+        *)
+            echo "usage: $0 [--coverage] [--unused]" >&2
+            exit 2
+            ;;
+    esac
+done
 
 # relay-lite's run log: one JSON line per delivered Issue, for every project.
 runs_log="$HOME/.agent-relay-lite/runs.jsonl"
 
 long_file_limit=200
 most_changed_count=10
+# Cyclomatic complexity above which a function is listed. Lizard's own warning
+# threshold is 15; 10 is the usual "worth splitting" mark.
+complexity_limit=10
 
 # Prints "<files> files, <lines> lines" for the Swift files the arguments find.
 size() {
@@ -96,6 +104,32 @@ git log --format= --name-only -- Sources | grep '\.swift$' | sort | uniq -c | so
         # Files renamed or deleted since keep their old path in the history.
         [ -f "$path" ] && printf "  %5d %s\n" "$count" "$path"
     done | head -n "$most_changed_count"
+
+echo
+echo "Function complexity (Lizard; CCN is cyclomatic complexity, NLOC lines of code without comments):"
+if command -v lizard >/dev/null; then
+    # CSV columns: NLOC, CCN, tokens, parameters, length, location, file, function, ...
+    lizard -l swift --csv Sources 2>/dev/null | python3 -c '
+import csv, sys
+
+limit = int(sys.argv[1])
+# (CCN, NLOC, function, file, line)
+functions = [(int(row[1]), int(row[0]), row[7], row[6], int(row[9])) for row in csv.reader(sys.stdin)]
+if not functions:
+    print("  no functions found")
+    sys.exit()
+count = len(functions)
+average_ccn = sum(f[0] for f in functions) / count
+average_nloc = sum(f[1] for f in functions) / count
+print(f"  {count} functions, average CCN {average_ccn:.1f}, average NLOC {average_nloc:.1f}")
+over = sorted((f for f in functions if f[0] > limit), key=lambda f: (-f[0], -f[1]))
+print(f"  {len(over)} functions over CCN {limit}:")
+for ccn, nloc, name, path, line in over:
+    print(f"  {ccn:5} CCN {nloc:4} NLOC  {name} ({path}:{line})")
+' "$complexity_limit" || echo "  (could not read the Lizard report)"
+else
+    echo "  lizard not installed (brew install lizard-analyzer)"
+fi
 
 python3 - "$(pwd)" "$runs_log" <<'PY' || echo "(the state and run sections failed)"
 import glob, json, os, re, sys
@@ -212,5 +246,32 @@ print("  (only modules a test target links appear; the app target has no tests)"
 ' || echo "  (could not read the coverage report)"
     else
         echo "  the tests failed; no coverage report"
+    fi
+fi
+
+if [ "$unused" = true ]; then
+    echo
+    echo "Unused code (Periphery; assign-only means written but never read):"
+    if ! command -v periphery >/dev/null; then
+        echo "  periphery not installed (brew install periphery)"
+    else
+        # SwiftPM's default build system writes no index store, so the native
+        # one builds into its own scratch folder, which leaves .build/debug alone.
+        scratch=.build/periphery
+        if swift build --build-tests --build-system native --enable-index-store --scratch-path "$scratch" >/dev/null 2>&1; then
+            periphery scan --skip-build --index-store-path "$scratch/debug/index/store" --format csv \
+                --relative-results --quiet --disable-update-check 2>/dev/null | python3 -c '
+import csv, sys
+
+# Columns: kind, name, modifiers, attributes, accessibility, ids, location, hints
+rows = list(csv.reader(sys.stdin))[1:]
+sources = [row for row in rows if row[6].startswith("Sources/")]
+for kind, name, location, hint in sorted((r[0], r[1], r[6], r[7]) for r in sources):
+    print(f"  {hint:<20} {kind:<26} {name} ({location})")
+print(f"  {len(sources)} in Sources, {len(rows) - len(sources)} in Tests")
+' || echo "  (could not read the Periphery report)"
+        else
+            echo "  the index build failed; no report"
+        fi
     fi
 fi
