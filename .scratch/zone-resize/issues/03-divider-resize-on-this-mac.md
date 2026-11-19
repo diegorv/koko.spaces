@@ -2,7 +2,7 @@
 
 **What to build:** nothing, unless a check fails. The owner checks the divider resize with real windows and records the result under Comments. An agent launched on this Issue changes nothing, reports that it is `ready-for-human` and ends blocked.
 
-**Blocked by:** 02, 04, 05
+**Blocked by:** 02, 04
 
 **Status:** ready-for-human
 
@@ -19,7 +19,7 @@
 - [x] 4. ⇧ while resizing, or a resize by the screen's edge, unsnaps the window as before, and the other window does not move.
 - [x] 5. Switching away and back keeps the new split; another workspace with Halves keeps 50/50.
 - [x] 6. With an app that has a minimum width (an Electron app), note what happens when the divider asks it to be narrower.
-- [ ] 7. With JankyBorders running, grabbing the shared edge a few points outside the window being resized (over the neighbour, or over a gap) moves the divider like a grab just inside it (Issues 04 and 05).
+- [ ] 7. Grabbing the shared edge a few points outside the window being resized (over the neighbour, or over a gap) moves the divider like a grab just inside it (Issue 04). With JankyBorders running this does not hold: Issue 05 is wontfix, and the edge must be grabbed from inside.
 
 ## Comments
 

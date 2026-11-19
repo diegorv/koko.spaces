@@ -11,7 +11,7 @@ Make the pointer look only at windows koko tracks:
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Notes:**
 
@@ -31,3 +31,7 @@ Make the pointer look only at windows koko tracks:
 - [ ] The tests fail first, then pass; every existing test passes unchanged.
 - [ ] A focus border or any other untracked window in front of a member never takes its grab.
 - [ ] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-19, wontfix (owner's decision): filtering the grab to tracked windows broke four existing EnginePointerTests, because their helper does not handle `launched` before the mouse-down. Fixing it means changing the `makeEngine()` and `settle()` test helpers; the owner judged that not worth the risk and lives with the limitation. The code stays on branch `issue/05-overlays-are-not-grabbed`, not merged. What the limitation is, from the window list on this Mac with JankyBorders running: every window has a `borders` window 14 points larger, just behind it and in front of the windows behind it. A grab inside a window's edge works. A grab a few points outside it lands on that border and is not recorded, and Issue 04's switch does not help, because the border is resized along with the window. Workaround: grab the edge from inside the window being resized.
