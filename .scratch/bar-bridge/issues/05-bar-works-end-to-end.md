@@ -16,9 +16,14 @@
 **Rules:** SW-24.
 
 - [ ] 1. Windows in every workspace start below the bar; note any window that stayed covered until a switch.
-- [ ] 2. The pills match the menu: one pill per numbered workspace, on the same digit as its ⌃⌥⌘ shortcut.
-- [ ] 3. ⌃⌥⌘N lights pill N within a second, and each pill shows its workspace's app logos.
-- [ ] 4. Clicking a pill switches to that workspace; koko does not come to the front. If nothing happens, check `open koko://switch?number=2` in a terminal; on `kLSApplicationNotFoundErr`, the install script needs `lsregister -f`.
-- [ ] 5. Creating a workspace adds its pill, deleting it removes the pill, and a rename changes nothing in the bar.
-- [ ] 6. Quitting koko leaves the pills as they were; relaunching repaints them.
-- [ ] 7. Every app in use shows its own logo, not the generic one (the `appName` question in the spec).
+- [x] 2. The pills match the menu: one pill per numbered workspace, on the same digit as its ⌃⌥⌘ shortcut.
+- [x] 3. ⌃⌥⌘N lights pill N within a second, and each pill shows its workspace's app logos.
+- [x] 4. Clicking a pill switches to that workspace; koko does not come to the front. If nothing happens, check `open koko://switch?number=2` in a terminal; on `kLSApplicationNotFoundErr`, the install script needs `lsregister -f`.
+- [x] 5. Creating a workspace adds its pill, deleting it removes the pill, and a rename changes nothing in the bar.
+- [x] 6. Quitting koko leaves the pills as they were; relaunching repaints them.
+- [x] 7. Every app in use shows its own logo, not the generic one (the `appName` question in the spec).
+
+## Comments
+
+- 2026-11-19, owner's check on clamshell + AW2724HF 1920x1080, koko from main at 1922fa9, `barTopInset` 54, the bar on the koko backend (dotfiles 3aa362b). Checks 2 to 7 pass: pills 1 to 3 shown and 4 to 9 hidden, matching the menu; ⌃⌥⌘2 lit pill 2 89ms after koko wrote its snapshot (the bar's `--step koko-switch`); a pill click switches in about 70 to 300ms without bringing koko forward; creating, renaming and deleting a workspace behave as listed; with koko quit the pills stay, and a click then launches koko, which drops the URL and opens on the saved workspace; every app shows its own logo (WhatsApp's name carries a leading U+200E, which the bar strips).
+- Check 1 fails in part. After the relaunch the visible frame starts at y=84, and a zoned window moved below the bar at the next switch, but free windows stay where they were and keep covering the bar after a switch (GitHub Desktop and a TextEdit window at y=30). koko does not move a free window into the inset; the owner decides the follow-up.
