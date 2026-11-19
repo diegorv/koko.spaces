@@ -41,6 +41,7 @@ _Answer:_ as recommended. A tenth workspace can be created; it gets no number an
 
 **OQ-12. Which window moves update a placement?**
 _Answer:_ as recommended. Only drops: a snap, a ⇧-drag, a resize by an edge, plus joining. Moves made by apps themselves or by keyboard window tools are not recorded, which keeps "koko never re-arranges what the user arranged" (UX-16) without echo loops.
+_Revised (owner, 2026-11-19, `.scratch/zone-resize/spec.md`):_ a resize without ⇧ of a zoned window by an edge inside the zone layout changes the zone layout instead: the edge's divider moves to the dropped edge (with a magnet to halves, thirds and quarters), the window keeps its zone and the windows of the changed zones follow. A resize by an outer edge, with ⇧, or of a free window still records a free placement. Moves and resizes that do not come from a drag are unchanged.
 
 ## Phase placement of confirmed features
 

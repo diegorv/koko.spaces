@@ -36,8 +36,10 @@ extension WorkspaceState {
 
     /// The `pointer` drop rule (the spec's "Core rules"). A move onto a
     /// highlighted zone without ⇧ snaps: the placement becomes the zone and
-    /// the window is restored to its frame. A move with ⇧ or outside every
-    /// zone, or a resize, records a free placement at the dropped frame. A
+    /// the window is restored to its frame. A resize without ⇧ of a window
+    /// placed in a zone by an edge inside the zone layout moves that edge's
+    /// divider (`moveDividers`). A move with ⇧ or outside every zone, or any
+    /// other resize, records a free placement at the dropped frame. A
     /// drop with the cursor on another display takes the window out of every
     /// workspace. A click that never moved changes nothing.
     ///
@@ -67,11 +69,78 @@ extension WorkspaceState {
             windows[grab.window]?.visibility = .shown(frame: zone.frame)
             return [.restore(window: grab.window, binding: window.binding, frame: zone.frame)]
         }
+        if !grab.isShiftDown, case .resizing = drag,
+            let restores = moveDividers(for: grab, of: member, in: workspace, on: main)
+        {
+            return restores
+        }
         guard main.frame.rect.contains(grab.frame.center) else { return [] }
         workspaces[workspace].arrangements[configuration]?.placements[member] = .free(
             frame: grab.frame, display: main.id)
         windows[grab.window]?.visibility = .shown(frame: grab.frame)
         return []
+    }
+
+    /// The divider half of the drop rule for a resize of a member placed in a
+    /// zone on the main display: each edge of the window that moved and lies
+    /// inside the layout moves its divider to where it was dropped, left,
+    /// right, top, bottom in turn, each on the zones the previous one left.
+    /// Which zone edge a window edge is comes from the zone, so a window not
+    /// exactly at its zone frame still resolves. The member keeps its zone,
+    /// zone ids are kept, and the dropped window and every other shown member
+    /// placed in a zone whose rect changed are restored to their zones, in
+    /// window-key order. Nil when no edge inside the layout moved, which
+    /// leaves the drop a free placement.
+    private mutating func moveDividers(
+        for grab: Grab, of member: MemberID, in workspace: Int, on main: Display
+    ) -> [Effect]? {
+        let configuration = currentConfiguration
+        guard let arrangement = workspaces[workspace].arrangements[configuration],
+            case .zone(let id, main.id) = arrangement.placements[member],
+            let layout = arrangement.zoneLayouts[main.id],
+            let index = layout.zones.firstIndex(where: { $0.id == id }),
+            let dropped = ZoneGeometry.fraction(of: grab.frame.rect, in: main.visibleFrame.rect)
+        else { return nil }
+
+        let tolerance = DragTuning.standard.sizeTolerance
+        let (start, end) = (grab.startFrame, grab.frame)
+        let edges: [(edge: ZoneGeometry.Edge, moved: Bool, position: Double)] = [
+            (.left, abs(end.x - start.x) > tolerance, dropped.x),
+            (.right, abs((end.x + end.width) - (start.x + start.width)) > tolerance, dropped.x + dropped.w),
+            (.top, abs(end.y - start.y) > tolerance, dropped.y),
+            (.bottom, abs((end.y + end.height) - (start.y + start.height)) > tolerance, dropped.y + dropped.h),
+        ]
+        var rects = layout.zones.map(\.rect)
+        var movedAny = false
+        for edge in edges where edge.moved {
+            guard let moved = ZoneGeometry.movingDivider(rects, at: index, edge: edge.edge, to: edge.position)
+            else { continue }
+            rects = moved
+            movedAny = true
+        }
+        guard movedAny else { return nil }
+
+        let changed = Set(zip(layout.zones, rects).filter { $0.rect != $1 }.map(\.0.id))
+        let newZones = zip(layout.zones, rects).map { Zone(id: $0.id, rect: $1) }
+        workspaces[workspace].arrangements[configuration]?.zoneLayouts[main.id] = ZoneLayout(zones: newZones)
+
+        var targets: [WindowKey: Frame] = [:]
+        for (placed, placement) in arrangement.placements {
+            guard case .zone(let zone, main.id) = placement, placed == member || changed.contains(zone),
+                let key = workspaces[workspace].members[placed]?.window,
+                let rect = newZones.first(where: { $0.id == zone })?.rect
+            else { continue }
+            targets[key] = Frame(ZoneGeometry.frame(for: rect.fraction, in: main.visibleFrame.rect))
+        }
+        var restores: [Effect] = []
+        for key in targets.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let window = windows[key], let frame = targets[key], !window.isLeftAlone,
+                case .shown = window.visibility
+            else { continue }
+            windows[key]?.visibility = .shown(frame: frame)
+            restores.append(.restore(window: key, binding: window.binding, frame: frame))
+        }
+        return restores
     }
 
     /// The zones of the active workspace on the main display, as global frames.

@@ -67,15 +67,19 @@ Dropping a dragged window on a zone. The window's frame becomes the zone's recta
 _Avoid_: tile, dock, apply
 
 **Free placement**:
-A placement at an exact frame instead of a zone. It comes from dragging with ⇧ held, from resizing a window by its edges, or from a window that joined the workspace where macOS opened it. The frame is remembered like a zone.
+A placement at an exact frame instead of a zone. It comes from dragging with ⇧ held, from resizing a free window, from resizing a zoned window by an outer edge or with ⇧ held, or from a window that joined the workspace where macOS opened it. The frame is remembered like a zone.
 _Avoid_: floating, unsnapped, custom frame
+
+**Divider**:
+The run of zone edges on one line that overlap end to end. Resizing a zoned window by an edge it shares with another zone moves the whole divider, so every zone along it changes together and the layout stays a tiling.
+_Avoid_: separator, gutter
 
 **Zone overlay**:
 The zones drawn on screen while a window is dragged (and persistently in build mode), with the zone under the cursor highlighted. It is a projection of the state drawn on click-through panels, not an effect.
 _Avoid_: grid, highlight window
 
 **Drag tracker**:
-The pure part of the core that follows a drag from mouse-down to drop (idle, armed, moving, resizing) and decides the snap or free placement.
+The pure part of the core that follows a drag from mouse-down to drop (idle, armed, moving, resizing) and decides the snap, the divider move or the free placement.
 _Avoid_: drag manager
 
 **Arrangement**:

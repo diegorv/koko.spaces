@@ -6,7 +6,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -36,6 +36,10 @@
 
 **Rules:** SW-12, SW-20, SW-23.
 
-- [ ] The tests fail first, then pass; every existing test passes unchanged.
-- [ ] The three docs say what the code now does.
-- [ ] The typecheck check and the full suite pass.
+- [x] The tests fail first, then pass; every existing test passes unchanged.
+- [x] The three docs say what the code now does.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-19, branch `issue/02-resize-moves-the-divider`: a resize by an interior zone edge of a zoned window now moves its divider (with the magnet), restoring the windows of the zones it touches; an outer edge or ⇧ still gives a free placement. Spec, OQ-12 and GLOSSARY (Divider) updated. Fix round after review 1: ZoneResizeTests gained a stacked-zone case and a left-alone case. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; ZoneResizeTests 11/11; full suite (`swift test` at 6c9ac4b) exit 0, all passed. Reviews: round 1 APPROVED, round 2 APPROVED.
