@@ -78,6 +78,7 @@ struct ActivatedTests {
         var expected = before
         expected.workspaces[0].lastFocused = member(1)
         expected.focusHistory = [member(1), member(2)]
+        expected.focusedWindow = key(1)
         #expect(again == [])
         #expect(state == expected)
     }
@@ -87,7 +88,9 @@ struct ActivatedTests {
         (pid: Int32(501), focusedWindow: UInt32?.some(99)),
         (pid: Int32(777), focusedWindow: UInt32?.some(11)),
     ])
-    func `activated for a window koko does not track changes nothing`(pid: Int32, focusedWindow: UInt32?) {
+    func `activated for a window koko does not track changes nothing but the focused window`(
+        pid: Int32, focusedWindow: UInt32?
+    ) {
         var state = oneWorkspace()
         _ = state.handle(.activated(pid: 501, focusedWindow: 12))
         let before = state
@@ -95,8 +98,22 @@ struct ActivatedTests {
         let effects = state.handle(.activated(pid: pid, focusedWindow: focusedWindow))
 
         expectInvariantsHold(state)
+        var expected = before
+        expected.focusedWindow = nil
         #expect(effects == [])
-        #expect(state == before)
+        #expect(state == expected)
+    }
+
+    @Test func `activated for a shown member makes its window the focused window`() {
+        var state = oneWorkspace()
+
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        #expect(state.focusedWindow == key(2))
+
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+
+        expectInvariantsHold(state)
+        #expect(state.focusedWindow == key(1))
     }
 
     // MARK: Parked windows
@@ -119,6 +136,29 @@ struct ActivatedTests {
         #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
         #expect(state.workspaces.map(\.members) == membership)
         #expect(state.activeWorkspace?.lastFocused == member(3))
+    }
+
+    @Test
+    func `activating a parked window whose app has a shown member here makes that member's window the focused one`() {
+        var state = twoWorkspaces()
+        _ = state.handle(.activated(pid: 503, focusedWindow: 99))
+        #expect(state.focusedWindow == nil)
+
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+
+        expectInvariantsHold(state)
+        #expect(state.focusedWindow == key(3))
+    }
+
+    @Test(arguments: [false, true])
+    func `activating a parked window of another workspace makes it the focused window`(isBuilding: Bool) {
+        var state = twoWorkspaces()
+        _ = state.handle(.setBuildMode(isBuilding))
+
+        _ = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        expectInvariantsHold(state)
+        #expect(state.focusedWindow == key(2))
     }
 
     @Test

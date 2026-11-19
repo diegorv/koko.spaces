@@ -15,7 +15,7 @@ Two defaults keys in koko's domain, read once at launch like `barTopInset` (ADR-
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -34,7 +34,11 @@ Two defaults keys in koko's domain, read once at launch like `barTopInset` (ADR-
   Any other existing test that fails: stop and ask.
 - The border follows a moved window only through the state: a restore sets `.shown(frame:)` at once, so the border may arrive a moment before the window. The prototype showed this was fine.
 
-- [ ] The tests fail first, then pass; every other existing test passes unchanged.
-- [ ] With `focusBorderColor` set, the focused zoned window has a border in that colour, `focusBorderWidth` points wide (4 when unset); a free window, Spotlight and an untracked window have none.
-- [ ] With no key set, nothing is drawn.
-- [ ] The typecheck check and the full suite pass.
+- [x] The tests fail first, then pass; every other existing test passes unchanged.
+- [x] With `focusBorderColor` set, the focused zoned window has a border in that colour, `focusBorderWidth` points wide (4 when unset); a free window, Spotlight and an untracked window have none.
+- [x] With no key set, nothing is drawn.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-19, branch `issue/01-border-around-the-focused-zoned-window`: the Engine records the focused window on activate; `FocusBorderModel` gives the frame of the focused zoned window; `focusBorderColor` and `focusBorderWidth` (4 when unset) are parsed from the defaults; a platform panel draws the border and follows `engine.state`. Fixes after review: a focused window change alone does not write the runtime state, and a relaunch starts with no focused window. Full suite at 0b85300: 331 tests in 42 suites passed, exit 0. Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED. Open for the owner: whether activating a parked, left-alone member of the active workspace should make it the focused window (review-2.md, Resolution). Checking the border on screen is the owner's job (SW-24).

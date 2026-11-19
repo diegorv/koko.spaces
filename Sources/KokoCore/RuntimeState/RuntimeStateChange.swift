@@ -10,8 +10,8 @@ package enum RuntimeStateChange: Equatable, Sendable {
 
 extension WorkspaceState {
     /// How the runtime state changes from `self` to `next`. Only the part
-    /// the file holds is compared: the drag state and the eligibility
-    /// decisions are part of `==`, never of the file.
+    /// the file holds is compared: the drag state, the eligibility
+    /// decisions and the focused window are part of `==`, never of the file.
     package func runtimeStateChange(to next: WorkspaceState) -> RuntimeStateChange {
         let before = persistedPart
         let after = next.persistedPart
@@ -23,6 +23,7 @@ extension WorkspaceState {
         var state = self
         state.drag = .idle
         state.eligibility = Eligibility()
+        state.focusedWindow = nil
         return state
     }
 

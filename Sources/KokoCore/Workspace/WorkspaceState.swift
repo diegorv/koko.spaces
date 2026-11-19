@@ -22,6 +22,10 @@ package struct WorkspaceState: Equatable, Sendable {
     /// the front window away focuses the next one. Transient, never part of
     /// the runtime state.
     package var focusHistory: [MemberID] = []
+    /// The tracked window that has focus now, as the last `activated` event
+    /// left it; nil when the focused window is one koko does not track.
+    /// Transient, never part of the runtime state.
+    package var focusedWindow: WindowKey?
     /// The new workspace the name prompt asks a name for, while the prompt
     /// is open: from `newWorkspace` until its name is confirmed, it is
     /// cancelled, a switch or build mode ends. Transient, never part of the
@@ -56,8 +60,8 @@ package struct WorkspaceState: Equatable, Sendable {
 }
 
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
-/// transient `drag`, `eligibility` and `focusHistory`, which a decoded state
-/// starts afresh.
+/// transient `drag`, `eligibility`, `focusHistory` and `focusedWindow`, which
+/// a decoded state starts afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs

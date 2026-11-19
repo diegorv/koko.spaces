@@ -29,6 +29,7 @@ extension WorkspaceState {
         drag = .idle
         eligibility = Eligibility()
         focusHistory = []
+        focusedWindow = nil
         namePrompt = nil
         // Show all is temporary: a relaunch resumes the active workspace.
         if desk.view == .showingAll { desk.view = .normal }

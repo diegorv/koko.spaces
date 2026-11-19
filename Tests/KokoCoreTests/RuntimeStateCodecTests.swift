@@ -157,6 +157,23 @@ struct RuntimeStateCodecTests {
         #expect(root["eligibility"] == nil)
     }
 
+    @Test func `the focused window is not in the JSON and a decoded state has none`() throws {
+        var focused = state
+        focused.focusedWindow = WindowKey(rawValue: 1)
+        let data = try RuntimeStateCodec.encode(focused)
+
+        #expect(try object(data)["focusedWindow"] == nil)
+        #expect(try RuntimeStateCodec.decode(data) == state)
+    }
+
+    @Test func `a change to the focused window alone is no runtime state change`() {
+        var focused = state
+        focused.focusedWindow = WindowKey(rawValue: 1)
+
+        #expect(state.runtimeStateChange(to: focused) == .none)
+        #expect(focused.runtimeStateChange(to: state) == .none)
+    }
+
     @Test
     func `a parked window's reported top-left round-trips, and a state saved before it was kept loads without one`()
         throws

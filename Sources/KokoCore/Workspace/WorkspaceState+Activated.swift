@@ -10,22 +10,30 @@ extension WorkspaceState {
     ///    and is restored there (OQ-2).
     /// 4. Otherwise the desk switches to the window's workspace and focuses it.
     ///
-    /// An untracked window changes nothing, and so does a parked member of
-    /// the active workspace: it is parked only while left alone, and the
-    /// `observed` rule restores it once that ends. koko's own focus effects
-    /// name shown windows, so they take branch 1 and start no switch.
+    /// Each branch makes the window it focuses the focused window.
+    ///
+    /// An untracked window changes nothing but clear the focused window, and
+    /// a parked member of the active workspace changes nothing: it is parked
+    /// only while left alone, and the `observed` rule restores it once that
+    /// ends. koko's own focus effects name shown windows, so they take branch
+    /// 1 and start no switch.
     mutating func activate(pid: Int32, focusedWindow: UInt32?) -> [Effect] {
         guard let focusedWindow,
             let window = windows.values.first(where: {
                 $0.binding.pid == pid && $0.binding.windowID == focusedWindow
             })
-        else { return [] }
+        else {
+            self.focusedWindow = nil
+            return []
+        }
         guard case .parked(let lastShown) = window.visibility else {
             markFocused(window.key)
+            self.focusedWindow = window.key
             return []
         }
         if let sibling = shownActiveMember(of: pid) {
             markFocused(sibling.key)
+            self.focusedWindow = sibling.key
             return [.focus(window: sibling.key, binding: sibling.binding)]
         }
         guard let owner = workspaces.firstIndex(where: { $0.members.values.contains { $0.window == window.key } }),
@@ -35,6 +43,7 @@ extension WorkspaceState {
             return bringIntoActiveWorkspace(window, from: owner, at: lastShown)
         }
         markFocused(window.key)
+        self.focusedWindow = window.key
         return switchTo(workspaces[owner].id)
     }
 
@@ -87,6 +96,7 @@ extension WorkspaceState {
             .placements[member.id] = .free(frame: frame, display: main.id)
         windows[window.key]?.visibility = .shown(frame: frame)
         markFocused(window.key)
+        focusedWindow = window.key
         return [.restore(window: window.key, binding: window.binding, frame: frame)]
     }
 }

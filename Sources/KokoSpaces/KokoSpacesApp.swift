@@ -40,12 +40,23 @@ struct KokoSpacesApp: App {
         // Read once, so a change needs a relaunch.
         let barTopInset = BarTopInset.points(
             fromDefaultsValue: CFPreferencesCopyAppValue("barTopInset" as CFString, bundleID as CFString))
+        // The focus border's keys live there too, read once the same way. No colour, no border.
+        let focusBorder = FocusBorderSettings.color(
+            fromDefaultsValue: CFPreferencesCopyAppValue("focusBorderColor" as CFString, bundleID as CFString)
+        ).map { color in
+            FocusBorder(
+                color: color,
+                width: FocusBorderSettings.width(
+                    fromDefaultsValue: CFPreferencesCopyAppValue("focusBorderWidth" as CFString, bundleID as CFString)))
+        }
+        var services: [any Service] = [triggers, hotkeys, pointer, zoneOverlay]
+        if let focusBorder { services.append(focusBorder) }
         engine = Engine(
             displayProvider: LiveDisplayProvider(topInset: barTopInset), windowSystem: windowSystem,
             runtimeStateFile: LiveRuntimeStateFile(bundleID: bundleID), bootSession: BootSessionReader.current(),
             trustSource: LiveTrustSource(scheduler: scheduler),
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),
-            services: [triggers, hotkeys, pointer, zoneOverlay], hud: LiveHUD(scheduler: scheduler),
+            services: services, hud: LiveHUD(scheduler: scheduler),
             scheduler: scheduler, barSnapshotFile: LiveBarSnapshotFile(bundleID: bundleID),
             deskChangeNotifier: LiveDeskChangeNotifier(), pid: ProcessInfo.processInfo.processIdentifier,
             appName: Self.appName(of:))
@@ -53,6 +64,7 @@ struct KokoSpacesApp: App {
         hotkeys.engine = engine
         pointer.connect(to: engine)
         zoneOverlay.engine = engine
+        focusBorder?.engine = engine
         AppDelegate.engine = engine
         probes = DebugProbes(
             engine: engine, hotkeys: hotkeyRegistry, mouseTap: LiveMouseTap(),

@@ -171,6 +171,21 @@ struct RelaunchTests {
         #expect(state.bootSession == Fixtures.bootSession)
     }
 
+    @Test func `a relaunch starts with no focused window`() throws {
+        var before = try persisted()
+        before.focusedWindow = WindowKey(rawValue: 1)
+
+        let (state, _) = relaunch(
+            before,
+            apps: [
+                terminal([
+                    Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim"),
+                ])
+            ])
+
+        #expect(state.focusedWindow == nil)
+    }
+
     // MARK: Resuming the desk
 
     private let chatFrame = Frame(x: 200, y: 150, width: 600, height: 400)
