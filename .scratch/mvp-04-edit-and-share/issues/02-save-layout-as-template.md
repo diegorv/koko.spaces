@@ -1,13 +1,11 @@
 # 02: Save a zone layout as a template
 
-**What to build:** "Save as template" adds the current zone layout to the template picker under a name, so it can be reused in other workspaces. Choosing it copies it, as with built-in templates (UX-8). User templates live in a separate settings file with its own `schemaVersion`, apart from the runtime state (SW-34, SW-35).
+**What to build:** nothing in this phase. "Save as template", extended so that a user template also holds the app of each zone per display configuration (D1), moved ahead of MVP 03 into its own slice: `.scratch/mvp-02-templates-with-apps/` (roadmap decision 9b in `/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/new-folder/roadmap-review-2026-11-19/owner-decisions.md`, outside this repository).
 
 **Blocked by:** 01
 
-**Status:** needs-triage
-
-- [ ] Codec tests for the settings file: a round trip, its own `schemaVersion`, and an undecodable file kept aside as `.bad`.
-- [ ] Build-mode panel model tests: user templates appear after the built-in ones, and choosing one copies it into the workspace.
-- [ ] The typecheck check and the full suite pass.
+**Status:** wontfix
 
 ## Comments
+
+- Closed here without work: the work lives in `.scratch/mvp-02-templates-with-apps/issues/01-save-and-apply-a-template-with-apps.md`, which does not wait for Issue 01 (roadmap decision 4c).

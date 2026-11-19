@@ -8,6 +8,7 @@
 - A window of an app koko launched for a member fills that member even without a title match.
 
 **Blocked by:** 02
+**Also needs (other feature):** mvp-01-hardening #06 done; the owner's E17 choice between B (the platform places the window) and C (the core decides, every move an Effect), including whether a claim is persisted (plan Q2); the answer to whether a HUD effect may share a batch with a switch's effects (plan Q4; today `Effect.swift` says "An announcement stands alone"). Both are decided after #06 reports (roadmap decision 8). Lines 6 and 15 are rewritten to the chosen option before this Issue leaves needs-triage.
 
 **Status:** needs-triage
 

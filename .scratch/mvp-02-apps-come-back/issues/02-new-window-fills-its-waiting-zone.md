@@ -1,6 +1,6 @@
 # 02: A new window fills its waiting zone
 
-**What to build:** when a window of a missing app opens and matches the missing member by document or title, it fills that member's placement instead of staying where macOS put it. Any other new window joins the active workspace as in MVP 01. koko still never rearranges what the user arranged (UX-16).
+**What to build:** when a window of a missing app opens and matches the missing member by exact title (one pure matcher function, which Issue 03 extends with the document and the other fingerprint steps), it fills that member's placement instead of staying where macOS put it. Any other new window joins the active workspace as in MVP 01. koko still never rearranges what the user arranged (UX-16).
 
 **Blocked by:** 01
 
