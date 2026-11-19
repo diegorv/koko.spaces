@@ -197,7 +197,10 @@ struct ObservedTests {
     /// `Fixtures.sideDisplay`. With `parkedAtY`, both windows were parked
     /// first, observed parked with their top-left at (1511, `parkedAtY`)
     /// (while koko was still moving window 12 when
-    /// `isParkedWhileBeingMoved`), and shown again by a switch.
+    /// `isParkedWhileBeingMoved`), and shown again by a switch. With
+    /// `landedAtY`, both windows were parked, their parks landed at (1511,
+    /// `landedAtY`), and a switch showed them again, with no observation
+    /// in between.
     struct ParkPointRow: Sendable, CustomTestStringConvertible {
         let testDescription: String
         let bundleID: String
@@ -206,6 +209,7 @@ struct ObservedTests {
         var isMinimized = false
         var parkedAtY: Double?
         var isParkedWhileBeingMoved = false
+        var landedAtY: Double?
         let stays: Bool
     }
 
@@ -230,6 +234,20 @@ struct ObservedTests {
         if isBeingMoved { parked.windowsBeingMoved = [WindowKey(rawValue: 2)] }
         #expect(state.handle(.observed(parked)) == [])
         expectInvariantsHold(state)
+        _ = state.handle(.switchTo(WorkspaceID(rawValue: 1)))
+        expectInvariantsHold(state)
+    }
+
+    /// Parks both windows of `state`'s workspace 1, lands both parks with
+    /// their top-left at (`x`, `y`), then switches back to workspace 1:
+    /// a fast switch away and back, with no observation in between.
+    private func parkLandAndShow(_ state: inout WorkspaceState, at y: Double, x: Double = 1511) {
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+        for window in [WindowKey(rawValue: 1), WindowKey(rawValue: 2)] {
+            #expect(state.handle(.parkLanded(window: window, topLeft: CGPoint(x: x, y: y))) == [])
+            expectInvariantsHold(state)
+        }
         _ = state.handle(.switchTo(WorkspaceID(rawValue: 1)))
         expectInvariantsHold(state)
     }
@@ -259,6 +277,9 @@ struct ObservedTests {
             testDescription: "Terminal where it was observed parked while koko was still moving it",
             bundleID: "com.apple.Terminal", x: 1511, y: 941, parkedAtY: 941, isParkedWhileBeingMoved: true,
             stays: false),
+        ParkPointRow(
+            testDescription: "Terminal where its park landed, 40 points above its park point, unobserved since",
+            bundleID: "com.apple.Terminal", x: 1511, y: 941, landedAtY: 941, stays: true),
     ])
     func
         `a shown window centred on another display stays in its workspace only while at its own park point and not left alone`(
@@ -277,6 +298,7 @@ struct ObservedTests {
                 &state, at: parkedAtY, displays: displays, bundleID: row.bundleID,
                 isBeingMoved: row.isParkedWhileBeingMoved)
         }
+        if let landedAtY = row.landedAtY { parkLandAndShow(&state, at: landedAtY) }
         var before = state
         // Window 11, seen shown on the main display, is out of its park position for good.
         before.windows[WindowKey(rawValue: 1)]?.parkedTopLeft = nil
@@ -351,7 +373,9 @@ struct ObservedTests {
     /// The state holds window 12 as shown unless `isParked`. With
     /// `parkedAtY`, it was first parked, observed parked with its top-left at
     /// (1511, `parkedAtY`) (while koko was still moving it when
-    /// `isParkedWhileBeingMoved`), and shown again by a switch.
+    /// `isParkedWhileBeingMoved`), and shown again by a switch. With
+    /// `landedAtY`, it was parked, its park landed at (`landedAtX`,
+    /// `landedAtY`), and a switch showed it again, with no observation in between.
     struct LeftAtParkPointRow: Sendable, CustomTestStringConvertible {
         let testDescription: String
         var x: Double = 1511
@@ -361,6 +385,8 @@ struct ObservedTests {
         var isParked = false
         var parkedAtY: Double?
         var isParkedWhileBeingMoved = false
+        var landedAtX: Double = 1511
+        var landedAtY: Double?
         let isReported: Bool
     }
 
@@ -379,6 +405,12 @@ struct ObservedTests {
         LeftAtParkPointRow(
             testDescription: "where it was observed parked while koko was still moving it", y: 941, parkedAtY: 941,
             isParkedWhileBeingMoved: true, isReported: false),
+        LeftAtParkPointRow(
+            testDescription: "where its park landed, 40 points above its park point, with no observation since", y: 941,
+            landedAtY: 941, isReported: true),
+        LeftAtParkPointRow(
+            testDescription: "back at its shown frame, where its park landed without moving it, on the main display",
+            x: 700, y: 300, landedAtX: 700, landedAtY: 300, isReported: false),
     ])
     func `a window the state holds as shown is reported when seen at its own park point`(row: LeftAtParkPointRow) {
         let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
@@ -386,6 +418,7 @@ struct ObservedTests {
         if let parkedAtY = row.parkedAtY {
             parkObserveAndShow(&state, at: parkedAtY, displays: displays, isBeingMoved: row.isParkedWhileBeingMoved)
         }
+        if let landedAtY = row.landedAtY { parkLandAndShow(&state, at: landedAtY, x: row.landedAtX) }
         if row.isParked {
             _ = state.handle(.newWorkspace)
             expectInvariantsHold(state)

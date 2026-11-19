@@ -29,8 +29,9 @@ package protocol WindowSystem: AnyObject {
     func restore(_ window: LiveBinding, to frame: Frame) async throws
 
     /// Moves a window's top-left corner to the park point `position`
-    /// without touching its size (ADR-0003).
-    func park(_ window: LiveBinding, at position: CGPoint) async throws
+    /// without touching its size (ADR-0003), then returns the top-left the
+    /// window reports: macOS may have refused the y. Nil when that read fails.
+    func park(_ window: LiveBinding, at position: CGPoint) async throws -> CGPoint?
 
     /// Raises a window and activates its app.
     func focus(_ window: LiveBinding) async throws

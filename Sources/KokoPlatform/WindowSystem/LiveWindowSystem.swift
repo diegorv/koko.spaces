@@ -75,8 +75,8 @@ package final class LiveWindowSystem: WindowSystem {
         try await worker(for: window).restore(window: window.windowID, to: frame)
     }
 
-    package func park(_ window: LiveBinding, at position: CGPoint) async throws {
-        try await worker(for: window).setPosition(position, ofWindow: window.windowID)
+    package func park(_ window: LiveBinding, at position: CGPoint) async throws -> CGPoint? {
+        try await worker(for: window).park(window: window.windowID, at: position)
     }
 
     package func focus(_ window: LiveBinding) async throws {

@@ -36,15 +36,16 @@ enum AccessibilityElement {
     }
 
     /// Carries out `steps`, in order, on the window of `app` (whose process is
-    /// `pid`) with the CoreGraphics id `windowID`.
+    /// `pid`) with the CoreGraphics id `windowID`, and returns that window.
     ///
     /// Every step runs even after one fails, so a flag turned off is always put
     /// back; the first failure is thrown after the last step. Throws the
     /// `AXError` of the failed call, or `invalidUIElement`, before any step,
     /// when the app lists no window with that id.
+    @discardableResult
     static func perform(
         _ steps: [AccessibilityStep], onWindow windowID: UInt32, inApp app: AXUIElement, pid: Int32
-    ) throws {
+    ) throws -> AXUIElement {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
         guard error == .success else { throw AccessibilityError(error) }
@@ -62,6 +63,14 @@ enum AccessibilityElement {
             }
         }
         if let firstFailure { throw firstFailure }
+        return window
+    }
+
+    /// The top-left `window` reports; nil when it cannot be read.
+    static func topLeft(of window: AXUIElement) -> CGPoint? {
+        guard let position = try? value(window, kAXPositionAttribute, type: .cgPoint) else { return nil }
+        var point = CGPoint.zero
+        return AXValueGetValue(position, .cgPoint, &point) ? point : nil
     }
 
     /// Whether the app's enhanced-user-interface flag is on; an app without

@@ -17,6 +17,21 @@ extension WorkspaceState {
             return relaunch(from: persisted, observation: observation, bootSession: bootSession)
         case .observed(let observation):
             return observe(observation)
+        case .parkLanded(let window, let topLeft):
+            // Whatever the window's visibility now: a switch back may have
+            // been handled before the landing, and a failed restore leaves
+            // the window here. A landing that centres the window on the main
+            // display is no park point (the app ignored the move, or applies
+            // it later), as an observation of a parked window also holds.
+            guard let tracked = windows[window], let main = mainDisplay else { return [] }
+            let size =
+                switch tracked.visibility {
+                case .shown(let frame): frame
+                case .parked(let lastShown): lastShown
+                }
+            let landed = Frame(x: topLeft.x, y: topLeft.y, width: size.width, height: size.height)
+            if !main.frame.rect.contains(landed.center) { windows[window]?.parkedTopLeft = topLeft }
+            return []
         case .activated(let pid, let focusedWindow):
             return activate(pid: pid, focusedWindow: focusedWindow)
         case .switchTo(let workspace):

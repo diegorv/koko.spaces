@@ -298,8 +298,8 @@ extension WorkspaceState {
     package static let parkPointTolerance: Double = 2
 
     /// Whether `topLeft` is within `parkPointTolerance` of where `window` is
-    /// parked: the top-left macOS reported for it while parked
-    /// (`TrackedWindow.parkedTopLeft`), or, before any was seen, its
+    /// parked: the top-left macOS reported for it once its park landed or
+    /// while parked (`TrackedWindow.parkedTopLeft`), or, before either, its
     /// computed park point on `main`.
     func isAtParkPoint(_ window: TrackedWindow, topLeft: CGPoint, on main: Display) -> Bool {
         let point = window.parkedTopLeft ?? parkPosition(of: window, on: main)

@@ -119,7 +119,7 @@ The bottom corner of a display (left or right) chosen so that parked windows do 
 _Avoid_: hide corner
 
 **Park point**:
-The point where a parked window's top-left corner goes: one point inside the parking corner of the display's visible frame (Zoom gets no one-point offset). macOS may refuse a park's y and leave the window higher; once koko has seen a window parked, the top-left macOS reported for it stands in as that window's park point until it is seen shown on the main display again.
+The point where a parked window's top-left corner goes: one point inside the parking corner of the display's visible frame (Zoom gets no one-point offset). macOS may refuse a park's y and leave the window higher; once a window's park has landed, or koko has seen it parked, the top-left macOS reported for it stands in as that window's park point until it is seen shown on the main display again.
 _Avoid_: hide point, off-screen position
 
 **Last shown frame**:

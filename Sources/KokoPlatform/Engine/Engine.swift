@@ -183,7 +183,15 @@ package final class Engine {
     /// is still moving, so their position read by the scan is not trusted.
     /// After it, each window it saw left at its park point is reported; the
     /// state from before it is asked, so a window it restores is not one.
+    ///
+    /// Before the event, the parks that landed since the last one are
+    /// handled (`parkLanded`), so the event, an observation included, sees
+    /// where macOS put each parked window, and the event's write holds it.
+    /// They are handled here rather than sent, so they never wait behind
+    /// events queued before they landed.
     package func process(_ event: Event) async {
+        let unwritten = state
+        for landed in effectDispatcher.takeLandedParks() { _ = state.handle(landed) }
         var event = event
         if case .observed(var observation) = event {
             observation.windowsBeingMoved = effectDispatcher.windowsBeingMoved(observedAt: observation.time)
@@ -196,10 +204,10 @@ package final class Engine {
             cancelTitleWrite()
             effectDispatcher.dispatch(effects)
             await waitForEffects()
-            await persist(after: event, from: before)
+            await persist(after: event, from: unwritten)
             return
         }
-        await persist(after: event, from: before)
+        await persist(after: event, from: unwritten)
         if case .observed(let observation) = event {
             let wereParked = before.windows.values.filter {
                 if case .parked = $0.visibility { true } else { false }

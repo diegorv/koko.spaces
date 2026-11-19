@@ -124,8 +124,8 @@ struct EngineDispatchTests {
         await engine.waitForEffects()
 
         #expect(engine.state.desk.active == WorkspaceID(rawValue: 2))
-        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 981, width: 800, height: 500))
-        #expect(windowSystem.frame(of: 12) == Frame(x: 1511, y: 981, width: 800, height: 500))
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 941, width: 800, height: 500))
+        #expect(windowSystem.frame(of: 12) == Frame(x: 1511, y: 941, width: 800, height: 500))
         #expect(windowSystem.frame(of: 21) == notesFrame)
         // The first move of each app was under way; every later one replaced the
         // pending one, and Terminal 11's stale focus went with its newer park.
@@ -177,7 +177,7 @@ struct EngineDispatchTests {
 
         await yield { windowSystem.frame(of: 21) != notesFrame }
 
-        #expect(windowSystem.frame(of: 21) == Frame(x: 1511, y: 981, width: 600, height: 400))
+        #expect(windowSystem.frame(of: 21) == Frame(x: 1511, y: 941, width: 600, height: 400))
         #expect(windowSystem.frame(of: 11) == terminalFrame)
         #expect(calls(of: 501) == [.park(terminal11, parkPoint)])
     }
@@ -219,7 +219,7 @@ struct EngineDispatchTests {
         scheduler.advance(by: .seconds(55))
         await escape()
         #expect(parks() == 5)
-        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 981, width: 800, height: 500))
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 941, width: 800, height: 500))
         #expect(cappedReparks.windows.count == 1)
     }
 
@@ -329,9 +329,30 @@ struct EngineDispatchTests {
         windowSystem.failingCalls = [.restore(terminal11, terminalFrame)]
         await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
         await engine.waitForEffects()
-        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 981, width: 800, height: 500))
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 941, width: 800, height: 500))
         // The scheduler's clock stands still unless advanced, and a scan
         // taken when the restore landed counts as one taken while it moved.
+        scheduler.advance(by: .seconds(1))
+
+        await engine.process(.observed(await observation()))
+
+        let terminal11Key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
+        #expect(leftAtParkPoint.windows == [terminal11Key])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a window whose park landed after the switch back, and whose restore failed, is reported at the next scan`()
+        async
+    {
+        let engine = await launchedEngine()
+        windowSystem.holdsCalls = true
+        await engine.process(.newWorkspace)
+        await yield { windowSystem.heldCallCount == 1 }
+        windowSystem.failingCalls = [.restore(terminal11, terminalFrame)]
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 941, width: 800, height: 500))
         scheduler.advance(by: .seconds(1))
 
         await engine.process(.observed(await observation()))
@@ -371,7 +392,7 @@ struct EngineDispatchTests {
         windowSystem.holdsCalls = true
         await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
         await yield { windowSystem.heldCallCount == 1 }
-        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 981, width: 800, height: 500))
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 941, width: 800, height: 500))
 
         await engine.process(.observed(await observation()))
 
@@ -387,7 +408,7 @@ struct EngineDispatchTests {
         await engine.process(.observed(await observation()))
         await engine.process(.newWorkspace)
         await engine.waitForEffects()
-        #expect(windowSystem.frame(of: 12) == Frame(x: 1511, y: 981, width: 800, height: 500))
+        #expect(windowSystem.frame(of: 12) == Frame(x: 1511, y: 941, width: 800, height: 500))
         // Window 12's park landed before the scan, so it is not being moved.
         scheduler.advance(by: .seconds(1))
 

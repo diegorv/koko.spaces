@@ -178,7 +178,7 @@ struct RandomSequenceTests {
                 } else if before.workspaces.count == 1, workspace == before.desk.active {
                     refusedLastDeletes += 1
                 }
-            case .pointer(.dragged), .pointer(.shiftChanged):
+            case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded:
                 break
             }
             if before.desk.view == .showingAll, state.desk.view != .showingAll { showAllEnds += 1 }
@@ -292,7 +292,8 @@ struct RandomSequenceTests {
                     outcomes[.comebackRestore, default: 0] += 1
                 }
             case .launched, .switchTo, .switchToNumber, .sendFrontWindow, .newWorkspace, .cancelNewWorkspace,
-                .setBuildMode, .toggleBuildMode, .chooseTemplate, .rename, .showAll, .delete, .pointer, .quit:
+                .setBuildMode, .toggleBuildMode, .chooseTemplate, .rename, .showAll, .delete, .pointer, .quit,
+                .parkLanded:
                 break
             }
         }

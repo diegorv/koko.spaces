@@ -22,6 +22,17 @@ extension AccessibilityWorker {
         try await perform(AccessibilityPlan.park(at: position), onWindow: windowID)
     }
 
+    /// Parks one of the app's windows with the park plan, then reads the
+    /// top-left the window reports, in one call on its thread: macOS may
+    /// refuse a park's y. Nil when that read fails.
+    package func park(window windowID: UInt32, at position: CGPoint) async throws -> CGPoint? {
+        try await run { [pid] app in
+            let window = try AccessibilityElement.perform(
+                AccessibilityPlan.park(at: position), onWindow: windowID, inApp: app, pid: pid)
+            return AccessibilityElement.topLeft(of: window)
+        }
+    }
+
     /// Brings one of the app's windows to `frame` with the restore plan, read
     /// and carried out in one call on its thread.
     package func restore(window windowID: UInt32, to frame: Frame) async throws {
@@ -40,7 +51,7 @@ extension AccessibilityWorker {
 
     private func perform(_ steps: [AccessibilityStep], onWindow windowID: UInt32) async throws {
         try await run { [pid] app in
-            try AccessibilityElement.perform(steps, onWindow: windowID, inApp: app, pid: pid)
+            _ = try AccessibilityElement.perform(steps, onWindow: windowID, inApp: app, pid: pid)
         }
     }
 

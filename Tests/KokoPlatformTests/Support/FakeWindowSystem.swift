@@ -49,8 +49,9 @@ final class FakeWindowSystem: WindowSystem {
     var failingCalls: [Call] = []
     /// How many points above the requested park point a park lands. macOS
     /// keeps a park's x but may refuse its y: on a real Mac parked windows
-    /// sat 27 to 51 points higher (Issue 05 of mvp-01-hardening).
-    var parkLandsAbove: Double = 0
+    /// sat 27 to 51 points higher (Issue 05 of mvp-01-hardening), so by
+    /// default the fake parks the way macOS does.
+    var parkLandsAbove: Double = 40
 
     init(apps: [ObservedApp] = []) {
         self.apps = apps
@@ -118,12 +119,13 @@ final class FakeWindowSystem: WindowSystem {
         try await carryOut(.restore(window, frame), on: window) { $0 = frame }
     }
 
-    func park(_ window: LiveBinding, at position: CGPoint) async throws {
-        let landsAbove = parkLandsAbove
+    func park(_ window: LiveBinding, at position: CGPoint) async throws -> CGPoint? {
+        let landed = CGPoint(x: position.x, y: position.y - parkLandsAbove)
         try await carryOut(.park(window, position), on: window) {
-            $0.x = position.x
-            $0.y = position.y - landsAbove
+            $0.x = landed.x
+            $0.y = landed.y
         }
+        return frame(of: window.windowID).map { CGPoint(x: $0.x, y: $0.y) }
     }
 
     func focus(_ window: LiveBinding) async throws {

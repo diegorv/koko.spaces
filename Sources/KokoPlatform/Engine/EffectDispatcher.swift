@@ -46,6 +46,9 @@ final class EffectDispatcher: Service {
     private var reparkTimes: [WindowKey: [Duration]] = [:]
     /// When each window's last restore or park was carried out.
     private var landings: [WindowKey: Duration] = [:]
+    /// The `parkLanded` events of the parks carried out since the Engine
+    /// last took them, in the order they landed.
+    private var landedParks: [Event] = []
     /// Told of each window that escaped past the re-park cap.
     private let reparkCapped: @MainActor (WindowKey) -> Void
 
@@ -131,6 +134,13 @@ final class EffectDispatcher: Service {
         return Set(queued).union(landed)
     }
 
+    /// The `parkLanded` events of the parks carried out since the last call,
+    /// in the order they landed: where each window reported its top-left.
+    func takeLandedParks() -> [Event] {
+        defer { landedParks = [] }
+        return landedParks
+    }
+
     /// Returns once every lane is idle.
     func finished() async {
         while let draining = lanes.values.lazy.compactMap(\.draining).first {
@@ -175,8 +185,10 @@ final class EffectDispatcher: Service {
             switch effect {
             case .restore(_, let binding, let frame):
                 try await windowSystem.restore(binding, to: frame)
-            case .park(_, let binding, let position):
-                try await windowSystem.park(binding, at: position)
+            case .park(let window, let binding, let position):
+                if let topLeft = try await windowSystem.park(binding, at: position) {
+                    landedParks.append(.parkLanded(window: window, topLeft: topLeft))
+                }
             case .focus(_, let binding):
                 try await windowSystem.focus(binding)
             case .announce:
