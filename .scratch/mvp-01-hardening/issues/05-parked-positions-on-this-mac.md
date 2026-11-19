@@ -26,3 +26,12 @@ Each result goes under Comments (pass or fail, with a short note). This Issue is
 - [ ] 4. Every failed fact is written under Comments.
 
 ## Comments
+
+- 2026-11-19, criterion 1, run by an agent on the owner's request (agent-desktop 1.3.1 `list-windows`, which reads the Accessibility position; build installed from main at cc8f75d with `scripts/install.sh`). **Fail.** Main display only: 1920x1080, visible frame x 0-1920, y 30-967 (top-left coordinates), so the requested park point is (1919, 966). Switched from Workspace 1 to the empty Workspace 3 through the menu. Reported top-left of each parked window, read again 3 s later with the same values:
+  - GitHub Desktop (960x937): (1919, 935), dx 0, dy -31
+  - Claude (1912x874): (1919, 935), dx 0, dy -31
+  - Google Chrome "New Tab" (1920x937, Workspace 2, already parked): (1919, 926), dx 0, dy -40
+  - WhatsApp (800x874): (1919, 915), dx 0, dy -51
+  - Herdr (1184x937): (1919, 939), dx 0, dy -27
+  
+  Largest difference: 51 points on y; x always matches. macOS does not let these windows go to the requested y, and the offset differs per window, so Issue 01's 2-point tolerance does not hold on this Mac: no parked window here counts as at its park point. Zoom was not tested (not installed). Every window kept its workspace (Debug > Tracked windows), switching back to Workspace 1 restored all four windows to their earlier frames, and `log stream --level info` showed nothing from koko during the switches. Stopped here, as the Notes say on a failed check; criteria 2 and 3 need an external display and were not run.
