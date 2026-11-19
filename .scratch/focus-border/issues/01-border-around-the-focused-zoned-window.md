@@ -6,12 +6,12 @@
 - **A pure model.** `FocusBorderModel(state)` in Sources/KokoCore/Drag/, next to `ZoneOverlayModel`: the frame to outline, or nil. Non-nil only when the drag is idle, the desk view is `.normal`, and the focused window is shown, not left alone, a member of the active workspace, and placed `.zone` in the current configuration. The frame is the window's `.shown(frame:)`.
 - **The panel.** `FocusBorder` in Sources/KokoPlatform/ZoneOverlay/, a `Service` built like `ZoneOverlay` (an `Observations` loop over the model, stopped on `stop()`), with the prototype's panel: `.floating` level, click-through, non-activating, corner radius 12, the frame grown by half the border width on every side, shown and hidden at once with no fade. Wired in the composition root (Sources/KokoSpaces/KokoSpacesApp.swift) next to `zoneOverlay`.
 
-Two defaults keys in koko's domain, read once at launch like `barTopInset` (ADR-0009's exception to SW-34), each parsed by a pure function in KokoCore:
+Two defaults keys in koko's domain, read once at launch like `barTopInset` (ADR-0009's exception to SW-34), each parsed by a pure function in KokoCore (Sources/KokoCore/Displays/FocusBorderSettings.swift, next to BarTopInset.swift):
 
 - `focusBorderColor`: a `#RRGGBB` or `#RRGGBBAA` string. With no key set, or a value that does not parse, there is no border.
 - `focusBorderWidth`: points, a number or a numeric string (what `defaults write ... focusBorderWidth 6` stores), as `BarTopInset.points(fromDefaultsValue:)` takes it. With no key set, a value of 0 or less, or one that does not parse, the width is 4.
 
-**Files:** Sources/KokoCore/Workspace/WorkspaceState.swift, Sources/KokoCore/Workspace/WorkspaceState+Activated.swift, Sources/KokoCore/Drag/FocusBorderModel.swift, Sources/KokoCore/Displays/ (the colour parser, next to BarTopInset.swift), Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift, Sources/KokoSpaces/KokoSpacesApp.swift, Tests/KokoCoreTests/
+**Files:** Sources/KokoCore/Workspace/WorkspaceState.swift, Sources/KokoCore/Workspace/WorkspaceState+Activated.swift, Sources/KokoCore/Drag/FocusBorderModel.swift, Sources/KokoCore/Displays/FocusBorderSettings.swift, Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift, Sources/KokoSpaces/KokoSpacesApp.swift, Tests/KokoCoreTests/
 
 **Blocked by:** none
 
