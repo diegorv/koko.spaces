@@ -4,7 +4,7 @@
 
 **Blocked by:** 02, 04
 
-**Status:** ready-for-human
+**Status:** resolved
 
 **Notes:**
 
@@ -34,3 +34,4 @@
 - 2026-11-19, the owner by hand: ⇧ held from before the mouse-down until after the mouse-up on Notes' right edge (Halves, Notes and Terminal). Notes became a free placement at 696x710; the divider and Terminal did not move. With ⇧, macOS keeps the aspect ratio, so a window already as tall as the visible frame cannot grow wider, only shrink. Releasing ⇧ before the mouse is read as a resize without ⇧ (the divider moves), as designed.
 - 2026-11-19, the owner reported that a split sometimes came back to the old one after switching away and back. A live log of `state.json` and the window frames showed that several resizes were never recorded: the window resized on screen, koko changed nothing, and the next switch restored the last saved layout. Cause, reproduced with HID events: koko grabs the window whose bounds contain the cursor, but macOS also resizes a window from a few points outside its edge. Grabbing Notes' right edge at x=958 (inside) moved the divider; at x=962 (inside Terminal), Notes grew to 1300 over Terminal and nothing was recorded. The fix is Issue 04; check 7 rechecks it here.
 - 2026-11-19, check 7 with the build at e14394f (Issue 04 in): still failing. Notes alone, a free placement at 0,84 960x930; grabbed 2 points outside its right edge, it grew to 1300 on screen and the placement stayed at 960. The window list showed the owner's JankyBorders focus border (`borders`, layer 0, 14 points larger on every side, in front of Notes and resized with it) as the window under the cursor. Fix in Issue 05.
+- 2026-11-19, closed by the owner: checks 1–6 pass. Check 7 holds only without JankyBorders; with it, Issue 05 is wontfix and the edge must be grabbed from inside the window being resized. Issue 04 is checked by its tests only, not with real windows.
