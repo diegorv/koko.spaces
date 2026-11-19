@@ -194,14 +194,44 @@ struct ObservedTests {
     /// A settled observation of window 12 (600 × 400), shown, with its
     /// top-left at `x`, `y`. The main display's park point is (1511, 981),
     /// and (1512, 982) for Zoom; a top-left there puts the centre on
-    /// `Fixtures.sideDisplay`.
+    /// `Fixtures.sideDisplay`. With `parkedAtY`, both windows were parked
+    /// first, observed parked with their top-left at (1511, `parkedAtY`)
+    /// (while koko was still moving window 12 when
+    /// `isParkedWhileBeingMoved`), and shown again by a switch.
     struct ParkPointRow: Sendable, CustomTestStringConvertible {
         let testDescription: String
         let bundleID: String
         let x: Double
         let y: Double
         var isMinimized = false
+        var parkedAtY: Double?
+        var isParkedWhileBeingMoved = false
         let stays: Bool
+    }
+
+    /// Parks both windows of `state`'s workspace 1, observes them parked with
+    /// their top-left at (1511, `y`), then switches back to workspace 1.
+    private func parkObserveAndShow(
+        _ state: inout WorkspaceState, at y: Double, displays: [Display], bundleID: String = "com.apple.Terminal",
+        isBeingMoved: Bool = false
+    ) {
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+        var parked = Fixtures.observation(
+            displays: displays,
+            apps: [
+                Fixtures.app(
+                    pid: 501, bundleID: bundleID,
+                    windows: [
+                        Fixtures.window(11, Frame(x: 1511, y: y, width: 800, height: 500), title: "~"),
+                        Fixtures.window(12, Frame(x: 1511, y: y, width: 600, height: 400), title: "vim"),
+                    ])
+            ])
+        if isBeingMoved { parked.windowsBeingMoved = [WindowKey(rawValue: 2)] }
+        #expect(state.handle(.observed(parked)) == [])
+        expectInvariantsHold(state)
+        _ = state.handle(.switchTo(WorkspaceID(rawValue: 1)))
+        expectInvariantsHold(state)
     }
 
     @Test(arguments: [
@@ -222,6 +252,13 @@ struct ObservedTests {
         ParkPointRow(
             testDescription: "Terminal at its park point, minimized", bundleID: "com.apple.Terminal", x: 1511, y: 981,
             isMinimized: true, stays: false),
+        ParkPointRow(
+            testDescription: "Terminal where it was observed parked, 40 points above its park point",
+            bundleID: "com.apple.Terminal", x: 1511, y: 941, parkedAtY: 941, stays: true),
+        ParkPointRow(
+            testDescription: "Terminal where it was observed parked while koko was still moving it",
+            bundleID: "com.apple.Terminal", x: 1511, y: 941, parkedAtY: 941, isParkedWhileBeingMoved: true,
+            stays: false),
     ])
     func
         `a shown window centred on another display stays in its workspace only while at its own park point and not left alone`(
@@ -235,7 +272,14 @@ struct ObservedTests {
             apps: [
                 app([Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim")])
             ])
-        let before = state
+        if let parkedAtY = row.parkedAtY {
+            parkObserveAndShow(
+                &state, at: parkedAtY, displays: displays, bundleID: row.bundleID,
+                isBeingMoved: row.isParkedWhileBeingMoved)
+        }
+        var before = state
+        // Window 11, seen shown on the main display, is out of its park position for good.
+        before.windows[WindowKey(rawValue: 1)]?.parkedTopLeft = nil
         let atPoint = Frame(x: row.x, y: row.y, width: 600, height: 400)
 
         let effects = state.handle(
@@ -304,7 +348,10 @@ struct ObservedTests {
 
     /// A settled observation of window 12 (600 × 400) with its top-left at
     /// `x`, `y`; Terminal's park point on the main display is (1511, 981).
-    /// The state holds window 12 as shown unless `isParked`.
+    /// The state holds window 12 as shown unless `isParked`. With
+    /// `parkedAtY`, it was first parked, observed parked with its top-left at
+    /// (1511, `parkedAtY`) (while koko was still moving it when
+    /// `isParkedWhileBeingMoved`), and shown again by a switch.
     struct LeftAtParkPointRow: Sendable, CustomTestStringConvertible {
         let testDescription: String
         var x: Double = 1511
@@ -312,6 +359,8 @@ struct ObservedTests {
         var isMinimized = false
         var isBeingMoved = false
         var isParked = false
+        var parkedAtY: Double?
+        var isParkedWhileBeingMoved = false
         let isReported: Bool
     }
 
@@ -324,10 +373,19 @@ struct ObservedTests {
             testDescription: "just outside the tolerance", x: 1511 + WorkspaceState.parkPointTolerance + 1,
             isReported: false),
         LeftAtParkPointRow(testDescription: "parked at its park point", isParked: true, isReported: false),
+        LeftAtParkPointRow(
+            testDescription: "where it was observed parked, 40 points above its park point", y: 941, parkedAtY: 941,
+            isReported: true),
+        LeftAtParkPointRow(
+            testDescription: "where it was observed parked while koko was still moving it", y: 941, parkedAtY: 941,
+            isParkedWhileBeingMoved: true, isReported: false),
     ])
     func `a window the state holds as shown is reported when seen at its own park point`(row: LeftAtParkPointRow) {
         let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
         var state = twoTerminalWindows(displays: displays)
+        if let parkedAtY = row.parkedAtY {
+            parkObserveAndShow(&state, at: parkedAtY, displays: displays, isBeingMoved: row.isParkedWhileBeingMoved)
+        }
         if row.isParked {
             _ = state.handle(.newWorkspace)
             expectInvariantsHold(state)
@@ -344,6 +402,61 @@ struct ObservedTests {
         if row.isBeingMoved { observation.windowsBeingMoved = [WindowKey(rawValue: 2)] }
 
         #expect(state.windowsLeftAtParkPoint(in: observation) == (row.isReported ? [WindowKey(rawValue: 2)] : []))
+    }
+
+    @Test func `a parked window observed while minimized records no park point`() {
+        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        var state = twoTerminalWindows(displays: displays)
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: displays,
+                    apps: [
+                        terminal([
+                            Fixtures.window(11, Frame(x: 1511, y: 941, width: 800, height: 500), title: "~"),
+                            Fixtures.window(
+                                12, Frame(x: 1511, y: 941, width: 600, height: 400), title: "vim", isMinimized: true),
+                        ])
+                    ])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows[WindowKey(rawValue: 1)]?.parkedTopLeft == CGPoint(x: 1511, y: 941))
+        #expect(state.windows[WindowKey(rawValue: 2)]?.parkedTopLeft == nil)
+    }
+
+    @Test
+    func `a window seen shown on the main display no longer counts as at the position it was observed parked at`() {
+        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        var state = twoTerminalWindows(displays: displays)
+        parkObserveAndShow(&state, at: 941, displays: displays)
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: displays,
+                    apps: [
+                        terminal([
+                            Fixtures.window(11, terminalFrame, title: "~"),
+                            Fixtures.window(12, notesFrame, title: "vim"),
+                        ])
+                    ])))
+        expectInvariantsHold(state)
+        let seenAgain = Fixtures.observation(
+            displays: displays,
+            apps: [
+                terminal([
+                    Fixtures.window(11, terminalFrame, title: "~"),
+                    Fixtures.window(12, Frame(x: 1511, y: 941, width: 600, height: 400), title: "vim"),
+                ])
+            ])
+
+        #expect(state.windowsLeftAtParkPoint(in: seenAgain) == [])
+        #expect(state.handle(.observed(seenAgain)) == [])
+        expectInvariantsHold(state)
+        #expect(Array(state.windows.keys) == [WindowKey(rawValue: 1)])
+        #expect(memberWindows(state) == [MemberID(rawValue: 1): WindowKey(rawValue: 1)])
     }
 
     @Test

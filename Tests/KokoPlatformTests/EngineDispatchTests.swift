@@ -340,6 +340,28 @@ struct EngineDispatchTests {
         #expect(leftAtParkPoint.windows == [terminal11Key])
     }
 
+    @Test func `a window whose restore failed is reported where macOS parked it, above the requested park point`()
+        async
+    {
+        windowSystem.parkLandsAbove = 40
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 941, width: 800, height: 500))
+        scheduler.advance(by: .seconds(1))
+        await engine.process(.observed(await observation()))
+        windowSystem.failingCalls = [.restore(terminal11, terminalFrame)]
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.waitForEffects()
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 941, width: 800, height: 500))
+        scheduler.advance(by: .seconds(1))
+
+        await engine.process(.observed(await observation()))
+
+        let terminal11Key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
+        #expect(leftAtParkPoint.windows == [terminal11Key])
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func `a window whose restore is under way during the scan is not reported`() async {
         let engine = await launchedEngine()

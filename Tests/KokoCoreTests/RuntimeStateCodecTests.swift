@@ -157,6 +157,25 @@ struct RuntimeStateCodecTests {
         #expect(root["eligibility"] == nil)
     }
 
+    @Test
+    func `a parked window's reported top-left round-trips, and a state saved before it was kept loads without one`()
+        throws
+    {
+        var withPosition = state
+        withPosition.windows[WindowKey(rawValue: 2)]?.parkedTopLeft = CGPoint(x: 1511, y: 941)
+        #expect(try RuntimeStateCodec.decode(RuntimeStateCodec.encode(withPosition)) == withPosition)
+
+        var root = try object(RuntimeStateCodec.encode(withPosition))
+        var windows = try #require(root["windows"] as? [String: Any])
+        var parked = try #require(windows["2"] as? [String: Any])
+        #expect(parked["parkedTopLeft"] != nil)
+        parked["parkedTopLeft"] = nil
+        windows["2"] = parked
+        root["windows"] = windows
+
+        #expect(try RuntimeStateCodec.decode(data(root)) == state)
+    }
+
     @Test func `an unknown extra field is ignored`() throws {
         var root = try object(RuntimeStateCodec.encode(state))
         root["comesInALaterMVP"] = ["anything": true]

@@ -47,6 +47,10 @@ final class FakeWindowSystem: WindowSystem {
     var willCall: ((Call) -> Void)?
     /// Calls that are recorded, then fail with `AccessibilityError.cannotComplete`.
     var failingCalls: [Call] = []
+    /// How many points above the requested park point a park lands. macOS
+    /// keeps a park's x but may refuse its y: on a real Mac parked windows
+    /// sat 27 to 51 points higher (Issue 05 of mvp-01-hardening).
+    var parkLandsAbove: Double = 0
 
     init(apps: [ObservedApp] = []) {
         self.apps = apps
@@ -115,9 +119,10 @@ final class FakeWindowSystem: WindowSystem {
     }
 
     func park(_ window: LiveBinding, at position: CGPoint) async throws {
+        let landsAbove = parkLandsAbove
         try await carryOut(.park(window, position), on: window) {
             $0.x = position.x
-            $0.y = position.y
+            $0.y = position.y - landsAbove
         }
     }
 

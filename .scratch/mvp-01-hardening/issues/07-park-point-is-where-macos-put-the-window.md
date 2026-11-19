@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -20,10 +20,13 @@
 
 **Rules:** SW-20, SW-23, SW-24.
 
-- [ ] Failing tests show a window parked 40 points above the computed park point treated as having left, and not reported by `windowsLeftAtParkPoint`.
-- [ ] With the fix they pass; a window never observed parked behaves as today; every existing test passes unchanged.
-- [ ] State saved before the change still loads.
-- [ ] The spec's `observed` row says the park point is the position macOS reported for the parked window, or the computed one before any was seen.
-- [ ] The typecheck check and the full suite pass.
+- [x] Failing tests show a window parked 40 points above the computed park point treated as having left, and not reported by `windowsLeftAtParkPoint`.
+- [x] With the fix they pass; a window never observed parked behaves as today; every existing test passes unchanged.
+- [x] State saved before the change still loads.
+- [x] The spec's `observed` row says the park point is the position macOS reported for the parked window, or the computed one before any was seen.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-19, branch issue/07-park-point-is-where-macos-put-the-window: `TrackedWindow` records the top-left macOS reports for a parked window (not left alone, centre off the main display, not being moved) and clears it when the window is seen shown on the main display; `isAtParkPoint` compares against it, falling back to the computed park point. Old saved state decodes (nil). Spec `observed` row, glossary and release-gate item 4 (fast switch-away-and-back hand check) updated. Fix round added a minimized-window test, invariant checks in the helpers and the `refresh` doc comment. Tests: full suite (`swift test`) at 9508770, 291 tests in 34 suites passed, exit 0; build, lint and targeted files exit 0. Reviews: round 1 APPROVED, round 2 APPROVED. Follow-up: a restore made before any settled observation still compares against the computed point, and `FakeWindowSystem.parkLandsAbove` defaults to 0, so the e2e tests do not park the way macOS does: filed as Issue 08.
+- 2026-11-19, branch issue/07-park-point-is-where-macos-put-the-window, delivery: a fresh review of the rebased branch (work/07/review.md) was APPROVED with one minor finding and two nits. Fix round: the spec's `TrackedWindow` sketch now shows `parkedTopLeft`; the `.other` write for a `parkedTopLeft`-only change is kept (nit, no change); this entry replaces the citation of pre-rebase commit 9508770 above. Tests: full suite (`swift test`) at cc01517, 146 tests in 28 suites and 291 tests in 34 suites passed, exit 0; `swift build --build-tests` and `scripts/lint.sh` exit 0. Reviews: round 1 APPROVED.

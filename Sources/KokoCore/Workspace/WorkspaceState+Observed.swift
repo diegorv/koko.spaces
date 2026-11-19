@@ -238,7 +238,11 @@ extension WorkspaceState {
     /// Refreshes a tracked window from its app's answer and says whether it
     /// stays, leaves, or escaped its parked position.
     ///
-    /// A parked window keeps its visibility and last shown frame. It escaped
+    /// A parked window keeps its visibility and last shown frame, and records
+    /// the top-left macOS reports for it (`TrackedWindow.parkedTopLeft`) when
+    /// it is not left alone, its centre is not on the main display and koko
+    /// is not still moving it; a window seen shown on the main display
+    /// forgets that position. A parked window escaped
     /// when its centre is on the main display again while it is not left
     /// alone and the displays are settled (unchanged, with no re-assert
     /// pending); one that shows on another display (the OQ-1 limitation) is
@@ -258,7 +262,14 @@ extension WorkspaceState {
 
         let centre = candidate.frame.center
         guard case .shown = window.visibility else {
-            let isBackOnScreen = isSettled && !window.isLeftAlone && main.frame.rect.contains(centre)
+            let isOnMain = main.frame.rect.contains(centre)
+            // macOS may park a window elsewhere than asked (it can refuse the
+            // y), so where it reports a parked window is its park point. Not
+            // an escaped one, nor one read before koko's park move landed.
+            if !window.isLeftAlone, !isOnMain, !observation.windowsBeingMoved.contains(key) {
+                window.parkedTopLeft = CGPoint(x: candidate.frame.x, y: candidate.frame.y)
+            }
+            let isBackOnScreen = isSettled && !window.isLeftAlone && isOnMain
             return isBackOnScreen ? .escaped : .stays
         }
         // The answer may predate koko's move of this window: its position
@@ -266,6 +277,8 @@ extension WorkspaceState {
         if observation.windowsBeingMoved.contains(key) { return .stays }
         if main.frame.rect.contains(centre) {
             window.visibility = .shown(frame: candidate.frame)
+            // Out of its park position for good: a stale one must not match a later frame.
+            window.parkedTopLeft = nil
             return .stays
         }
         // A restore in flight, or one that failed, leaves the window at its
@@ -281,14 +294,15 @@ extension WorkspaceState {
     }
 
     /// How far, in points on each axis, an observed top-left may be from a
-    /// window's park point and still count as at it. A tuning guess until
-    /// parked positions are measured on a real Mac.
+    /// window's park point and still count as at it.
     package static let parkPointTolerance: Double = 2
 
     /// Whether `topLeft` is within `parkPointTolerance` of where `window` is
-    /// parked on `main`.
+    /// parked: the top-left macOS reported for it while parked
+    /// (`TrackedWindow.parkedTopLeft`), or, before any was seen, its
+    /// computed park point on `main`.
     func isAtParkPoint(_ window: TrackedWindow, topLeft: CGPoint, on main: Display) -> Bool {
-        let point = parkPosition(of: window, on: main)
+        let point = window.parkedTopLeft ?? parkPosition(of: window, on: main)
         return abs(topLeft.x - point.x) <= Self.parkPointTolerance
             && abs(topLeft.y - point.y) <= Self.parkPointTolerance
     }
