@@ -122,6 +122,15 @@ final class EffectDispatcher: Service {
         }
     }
 
+    /// The windows whose restore or park is pending or under way, or landed
+    /// at or after `observed`: an observation taken at `observed` may have
+    /// read them before that move put them where the state says.
+    func windowsBeingMoved(observedAt observed: Duration) -> Set<WindowKey> {
+        let queued = lanes.values.flatMap { lane in ([lane.current] + lane.pending).compactMap { $0?.movedWindow } }
+        let landed = landings.filter { $0.value >= observed }.keys
+        return Set(queued).union(landed)
+    }
+
     /// Returns once every lane is idle.
     func finished() async {
         while let draining = lanes.values.lazy.compactMap(\.draining).first {

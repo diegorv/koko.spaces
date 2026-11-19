@@ -166,8 +166,14 @@ package final class Engine {
     /// The parks of an `observed` event of windows already parked before it
     /// are re-parks of escaped windows, which the dispatcher caps; a window
     /// back from being left alone can add a switch, whose effects are not
-    /// capped.
+    /// capped. An `observed` event is told first which windows the dispatcher
+    /// is still moving, so their position read by the scan is not trusted.
     package func process(_ event: Event) async {
+        var event = event
+        if case .observed(var observation) = event {
+            observation.windowsBeingMoved = effectDispatcher.windowsBeingMoved(observedAt: observation.time)
+            event = .observed(observation)
+        }
         let before = state
         let effects = state.handle(event)
         didHandle?(event, effects)

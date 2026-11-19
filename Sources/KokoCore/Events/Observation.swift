@@ -13,11 +13,15 @@ package struct Observation: Equatable, Sendable {
     package var isLeftMouseDown: Bool
     /// Monotonic time passed in by the Engine, so the core reads no clock (SW-43).
     package var time: Duration
+    /// The windows koko is still moving, filled in by the Engine: a restore
+    /// or park is under way or waiting, or landed no earlier than `time`. The
+    /// observation may have read them before that move put them in place.
+    package var windowsBeingMoved: Set<WindowKey>
 
     package init(
         displays: [Display], windowList: [WindowListEntry] = [], apps: [ObservedApp] = [],
         runningPIDs: Set<Int32> = [], frontmostWindow: UInt32? = nil, isSessionLocked: Bool = false,
-        isLeftMouseDown: Bool = false, time: Duration = .zero
+        isLeftMouseDown: Bool = false, time: Duration = .zero, windowsBeingMoved: Set<WindowKey> = []
     ) {
         self.displays = displays
         self.windowList = windowList
@@ -27,5 +31,6 @@ package struct Observation: Equatable, Sendable {
         self.isSessionLocked = isSessionLocked
         self.isLeftMouseDown = isLeftMouseDown
         self.time = time
+        self.windowsBeingMoved = windowsBeingMoved
     }
 }

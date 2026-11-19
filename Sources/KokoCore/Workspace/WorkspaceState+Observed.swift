@@ -4,8 +4,8 @@ extension WorkspaceState {
     /// The `observed` rule (the spec's "Core rules"): diffs the observation
     /// against the state. New managed main-display windows join the active
     /// workspace once the left mouse button is up, gone windows and windows
-    /// moved to another display leave unless shown at their own park point,
-    /// a native-tab swap re-binds its window
+    /// moved to another display leave unless shown at their own park point
+    /// or still being moved by koko, a native-tab swap re-binds its window
     /// key (ADR-0004), and titles and left-alone states refresh. A window
     /// whose left-alone state ends out of place takes the desk with it (see
     /// `followComebacks`). A parked window seen back on the main display is
@@ -159,7 +159,7 @@ extension WorkspaceState {
     private enum Refresh {
         case stays
         /// It is now centred on another display, with the displays settled,
-        /// and not a shown window at its own park point.
+        /// and not a shown window at its own park point or one koko is still moving.
         case leaves
         /// It is parked, yet centred on the main display again.
         case escaped
@@ -181,7 +181,8 @@ extension WorkspaceState {
     /// not on the main display, so it causes no re-park loop, and after a
     /// display change only the desk re-assert moves windows. A shown window's
     /// frame follows the answer only while its centre is on the main display,
-    /// so a frame on no display is never kept.
+    /// so a frame on no display is never kept, and never while koko is still
+    /// moving it (`Observation.windowsBeingMoved`), when it stays whatever its position.
     private mutating func refresh(
         _ key: WindowKey, from candidate: WindowCandidate, main: Display, observation: Observation,
         isSettled: Bool
@@ -196,6 +197,9 @@ extension WorkspaceState {
             let isBackOnScreen = isSettled && !window.isLeftAlone && main.frame.rect.contains(centre)
             return isBackOnScreen ? .escaped : .stays
         }
+        // The answer may predate koko's move of this window: its position
+        // says nothing yet, so the recorded frame stands.
+        if observation.windowsBeingMoved.contains(key) { return .stays }
         if main.frame.rect.contains(centre) {
             window.visibility = .shown(frame: candidate.frame)
             return .stays

@@ -10,7 +10,7 @@ The Engine should tell the core which windows are still being moved. For those w
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -36,9 +36,11 @@ The Engine should tell the core which windows are still being moved. For those w
 
 **Rules:** SW-12, SW-23, SW-43.
 
-- [ ] Failing tests show the stale frame adopted, through both a move under way and a landing, and the window forgotten today.
-- [ ] With the fix they pass; every existing test passes unchanged.
-- [ ] The spec's `observed` row states the rule.
-- [ ] The typecheck check and the full suite pass.
+- [x] Failing tests show the stale frame adopted, through both a move under way and a landing, and the window forgotten today.
+- [x] With the fix they pass; every existing test passes unchanged.
+- [x] The spec's `observed` row states the rule.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-19, branch `issue/02-observations-ignore-the-position-of-windows-koko-is-moving`: a scan or observation of a window koko is still moving keeps its recorded frame and the window does not leave; the spec's `observed` row states the rule. Fix round added a test that a scan keeps the frame of a window whose restore waits in its lane. Tests: full suite passed at 0a18a85 (exit=0, 142 tests in 28 suites and 287 tests in 34 suites); typecheck, lint and EngineDispatchTests passed. Reviews: round 1 APPROVED, round 2 APPROVED.

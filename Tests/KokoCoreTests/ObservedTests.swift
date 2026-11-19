@@ -261,6 +261,47 @@ struct ObservedTests {
         }
     }
 
+    /// A settled observation of window 12 (shown at `notesFrame`, recorded
+    /// there by a move koko has not finished) read at `frame`, retitled.
+    struct BeingMovedRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let frame: Frame
+    }
+
+    @Test(arguments: [
+        BeingMovedRow(
+            testDescription: "centred on the main display at its old frame",
+            frame: Frame(x: 100, y: 100, width: 600, height: 400)),
+        BeingMovedRow(
+            testDescription: "centred on another display, far from its park point",
+            frame: Frame(x: 2000, y: 200, width: 800, height: 500)),
+    ])
+    func
+        `a shown window koko is still moving keeps its recorded frame and its workspace, and its title still refreshes`(
+            row: BeingMovedRow
+        )
+    {
+        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        var state = twoTerminalWindows(displays: displays)
+        var expected = state
+        expected.windows[WindowKey(rawValue: 2)]?.fingerprint.title = "make"
+        var observation = Fixtures.observation(
+            displays: displays,
+            apps: [
+                terminal([
+                    Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, row.frame, title: "make"),
+                ])
+            ])
+        observation.windowsBeingMoved = [WindowKey(rawValue: 2)]
+
+        let effects = state.handle(.observed(observation))
+
+        #expect(effects == [])
+        expectInvariantsHold(state)
+        #expect(state.windows == expected.windows)
+        #expect(state.workspaces == expected.workspaces)
+    }
+
     @Test
     func `a window moved on the main display stays a member, shown at its new frame, with its placement unchanged`() {
         var state = twoTerminalWindows()

@@ -227,6 +227,91 @@ struct EngineDispatchTests {
         #expect(windowSystem.calls == [.park(terminal11, parkPoint), .park(terminal12, parkPoint)])
     }
 
+    // MARK: Moves under way
+
+    /// The right half of the laptop's visible frame, a Halves zone.
+    private let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+
+    /// Drags Terminal's window 11 by its title bar onto the right half and
+    /// drops it there, which restores it to the zone's frame.
+    private func dropTerminal11OnTheRightHalf(_ engine: Engine) async {
+        let titleBar = CGPoint(x: 400, y: 70)
+        let cursor = CGPoint(x: 1_000, y: 300)
+        let dropped = Frame(x: 640, y: 290, width: 800, height: 500)
+        await engine.process(
+            .pointer(
+                .down(
+                    location: titleBar,
+                    window: WindowListEntry(windowID: 11, pid: 501, layer: 0, bounds: terminalFrame))))
+        await engine.process(.pointer(.dragged(location: cursor, frame: dropped)))
+        await engine.process(.pointer(.up(location: cursor, frame: dropped)))
+    }
+
+    private func recordedFrame(of binding: LiveBinding, in engine: Engine) -> Frame? {
+        guard case .shown(let frame) = engine.state.windows.values.first(where: { $0.binding == binding })?.visibility
+        else { return nil }
+        return frame
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a scan that reads a window while its restore is under way keeps the restore's frame`() async {
+        let engine = await launchedEngine()
+        windowSystem.holdsCalls = true
+        await dropTerminal11OnTheRightHalf(engine)
+        await yield { windowSystem.heldCallCount == 1 }
+        #expect(windowSystem.calls == [.restore(terminal11, rightHalf)])
+
+        await engine.process(.observed(await observation()))
+
+        #expect(recordedFrame(of: terminal11, in: engine) == rightHalf)
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func
+        `a scan that reads a window while its restore waits behind another in its app's lane keeps the restore's frame`()
+        async
+    {
+        let leftHalf = Frame(x: 0, y: 33, width: 756, height: 949)
+        let engine = await launchedEngine()
+        windowSystem.holdsCalls = true
+        await dropTerminal11OnTheRightHalf(engine)
+        await yield { windowSystem.heldCallCount == 1 }
+        let cursor = CGPoint(x: 300, y: 400)
+        let dropped = Frame(x: 100, y: 390, width: 800, height: 500)
+        await engine.process(
+            .pointer(
+                .down(
+                    location: CGPoint(x: 900, y: 210),
+                    window: WindowListEntry(windowID: 12, pid: 501, layer: 0, bounds: vimFrame))))
+        await engine.process(.pointer(.dragged(location: cursor, frame: dropped)))
+        await engine.process(.pointer(.up(location: cursor, frame: dropped)))
+        // Terminal 12's restore is pending behind Terminal 11's held one.
+        #expect(windowSystem.calls == [.restore(terminal11, rightHalf)])
+
+        await engine.process(.observed(await observation()))
+
+        #expect(recordedFrame(of: terminal12, in: engine) == leftHalf)
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+        #expect(windowSystem.calls == [.restore(terminal11, rightHalf), .restore(terminal12, leftHalf)])
+    }
+
+    @Test func `an observation taken before a window's restore landed keeps the restore's frame`() async {
+        let engine = await launchedEngine()
+        let beforeTheRestore = await observation()
+        await dropTerminal11OnTheRightHalf(engine)
+        await engine.waitForEffects()
+        #expect(windowSystem.calls == [.restore(terminal11, rightHalf)])
+
+        // The scheduler's time stands still, so the restore landed no
+        // earlier than the observation was taken.
+        await engine.process(.observed(beforeTheRestore))
+
+        #expect(recordedFrame(of: terminal11, in: engine) == rightHalf)
+    }
+
     // MARK: ⌘Tab and the Dock
 
     /// Minimizes Terminal's window 11 in the window table, or restores it.
