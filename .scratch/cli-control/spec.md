@@ -2,7 +2,7 @@
 
 Status: needs-triage
 
-Thin on purpose: it gets Issues after MVP 01b, which shapes the contracts this builds on. The research behind it, with the command maps of AeroSpace, yabai and Plonk, is in [discovery.md](discovery.md).
+Thin on purpose: it gets Issues after the CLI-prerequisites batch (E14), which shapes the contracts this builds on. The order after mvp-01-hardening is MVP 02 (E13), the template-with-apps slice (`.scratch/mvp-02-templates-with-apps/`), the CLI-prerequisites batch, this CLI from v1 to v3, then MVP 03 (roadmap decisions 9a and 9-order). Until MVP 03, koko and so the CLI act on the main display only. The ids E1-E22 name the owner's answers in `/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/new-folder/plan-2026-11-19/owner-decisions.md`, D1-D5 those in `/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/new-folder/cli-review-2026-11-19/owner-decisions.md`, and "roadmap decision n" answer n in `/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/new-folder/roadmap-review-2026-11-19/owner-decisions.md` (all outside this repository, on the owner's machine). The research behind it, with the command maps of AeroSpace, yabai and Plonk, is in [discovery.md](discovery.md).
 
 ## Problem Statement
 
@@ -18,7 +18,7 @@ A `koko` command shipped inside the app bundle talks to the running app over a p
 2. As an agent, I want one call that returns the whole state as JSON with stable ids (workspace id, window key, zone id), so that I can plan without guessing.
 3. As an agent, I want each command to say whether it changed anything, what it affected and the new revision, or why it was refused with the valid choices, so that I can verify and recover.
 4. As an agent, I want a dry-run of any command and a revision guard (`--if-rev`), so that I can check a plan before it moves windows and not act on a state that changed under me.
-5. As the user, I want deleting a workspace from the CLI to need an explicit confirmation, and an agent to ask me first, so that nothing destructive happens behind my back.
+5. As the user, I want deleting a workspace from the CLI to need an explicit `--yes`, so that a script does not delete one by accident. No command needs a Claude Code `ask` rule or the agent to ask me first: none of them is serious enough (roadmap decision 11, which supersedes D4).
 6. As a script or launcher, I want `koko switch 2` and the other commands with text output and stable exit codes, so that Raycast or Shortcuts can call them.
 7. As an agent, I want to put a named window in a zone of a workspace, not only the front one, so that I can arrange windows that are not focused.
 
@@ -30,18 +30,22 @@ A `koko` command shipped inside the app bundle talks to the running app over a p
 - **Commands**: a pure resolver in KokoCore turns a command into events or an error code, checking up front what the reducer refuses silently today (unknown workspace, refused delete, blank name, prompt open, unknown template, untrusted, drag in progress).
 - **Phases**:
   - v1, read only: `ping`, `version`, `state [--fields]`, `workspaces`, `windows`, `displays`, `zones`, `templates`; then `watch [--since REV]`, a JSON-lines stream of `{rev, what}`.
-  - v2, existing events: `switch <selector>`, `new [--name]`, `rename`, `delete --yes`, `build on|off`, `template`, `show-all`, `send-front`; `--dry-run` and `--if-rev` on every mutation.
-  - v3, new events: send a window by key to a workspace, place a window in a zone or at a free frame, swap two placements, focus a window, a template for a non-active workspace, create a workspace without the prompt, and `apply plan.json` as one all-or-nothing transaction.
-- **Agent surface**: a Claude Code skill with the loop and its rules (address by id, check trust and ready first, never `delete --yes` without asking the user, re-read after a template change because zone ids change) and the settings it needs (allowing `koko *`, the socket path in `sandbox.network.allowUnixSockets`). MCP later, when a client other than Claude Code matters.
+  - v2, existing events: `switch <selector>`, `new [--name]`, `rename`, `delete --yes`, `build on|off`, `template`, `save <name>`, `show-all`, `send-front`; `--dry-run` and `--if-rev` on every mutation. `template` applies a user template with its apps (D1) by the rules of the template-with-apps slice, and `save` saves the active workspace as a user template, so the CLI starts with both (roadmap decision 9-order).
+  - v3, new events: send a window by key to a workspace, place a window in a zone or at a free frame (reusing mvp-02-apps-come-back #05's place event), swap two placements, focus a window, a template for a non-active workspace, create a workspace without the prompt, and `apply plan.json` as one all-or-nothing transaction.
+- **No launches (D2)**: the agent arranges only windows that are already open; no command launches an app. That includes a `switch` or template apply into a workspace whose closed-app policy is reopen: the hotkey switch launches its missing apps, the CLI does not, by design (roadmap decision 2).
+- **Agent surface**: a Claude Code skill with the loop and its rules (address by id, check trust and ready first, re-read after a template change because zone ids change) and the settings it needs (allowing `koko *`, the socket path in `sandbox.network.allowUnixSockets`). No command goes through a Claude Code `ask` rule (roadmap decision 11, which supersedes D4). No rule keeps the agent's own terminal on screen: the owner accepts that risk and recovers with a hotkey (D5), so `send-front` and the prompt-opening `new` stay on the agent surface. MCP later, when a client other than Claude Code matters.
+- **Verify gap**: a reply comes after the state is written, not after the windows land, because effects run after the write and are not awaited. A window left at its park point is only logged (mvp-01-hardening #03), and the read model has no field for it. So an agent's verify step can report success for a window that never moved; the skill says so. Whether to close the gap is an open question below.
 
-## Prerequisites (MVP 01b)
+## Prerequisites (the CLI-prerequisites batch)
 
-MVP 01b should leave these contracts in place, or at least not close them off:
+The CLI-prerequisites batch, a separate batch after MVP 02 and the template-with-apps slice and before this CLI's own Issues (E13, E14; roadmap decision 9-order), puts these contracts in place:
 
 - One way in for every input: hotkeys, menu, drag and later the CLI all produce `Event`s; no input changes the state another way.
 - A request/reply path on the Engine (`perform(_:) async -> outcome` on the same loop, answered after the state is written), next to today's fire-and-forget `send`.
 - A pure read-model projection of the state, separate from the runtime-state codec, with clear owners for each part of the state.
 - A revision counter and an observer hook on the Engine.
+- `perform` and the revision counter come after audit A, the event-ordering and reconciliation decision brief (D3). The owner reads the audit in `new-folder/plan-2026-11-19/` as audit A, so D3 is met and both are built in this batch (roadmap decision 10).
+- A switch knows where it came from, so that a CLI `switch` or template apply into a reopen workspace launches nothing while the hotkey switch still does (D2, roadmap decision 2).
 
 ## Out of Scope
 
@@ -59,4 +63,6 @@ MVP 01b should leave these contracts in place, or at least not close them off:
 - Workspace selector grammar: are all-digit names allowed, and which words are reserved?
 - Do CLI-driven switches show the HUD?
 - Is an exclusive-agent mode needed (Plonk), or is one writer enough?
-- Does the default reply come after the state is written, or after the effects land (`--wait`)?
+- The default reply comes after the state is written. Is the verify gap closed by `--wait` (a reply after the effects land), by a stuck-window field in the read model, or left as the stated limit?
+- Under D2, a v3 `apply` plan item that names an app with no open window: is it refused, or does it leave a missing member?
+- `windows[].workspace` is singular, while MVP 04 lets a window sit in several workspaces: does it become `workspaces`, or is it dropped, since `workspaces[].members` gives the keys? Every request and reply carries a protocol version.
