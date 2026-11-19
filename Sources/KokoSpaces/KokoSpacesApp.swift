@@ -36,8 +36,12 @@ struct KokoSpacesApp: App {
             mouseTap: LiveMouseTap(), windowSystem: windowSystem, scheduler: scheduler,
             isShiftDown: LiveMouseTap.isShiftDown)
         let zoneOverlay = ZoneOverlay()
+        // ADR-0009: the bar's inset lives in defaults until a settings.json exists.
+        // Read once, so a change needs a relaunch.
+        let barTopInset = BarTopInset.points(
+            fromDefaultsValue: CFPreferencesCopyAppValue("barTopInset" as CFString, bundleID as CFString))
         engine = Engine(
-            displayProvider: LiveDisplayProvider(), windowSystem: windowSystem,
+            displayProvider: LiveDisplayProvider(topInset: barTopInset), windowSystem: windowSystem,
             runtimeStateFile: LiveRuntimeStateFile(bundleID: bundleID), bootSession: BootSessionReader.current(),
             trustSource: LiveTrustSource(scheduler: scheduler),
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),

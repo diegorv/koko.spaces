@@ -6,7 +6,12 @@ import KokoCore
 /// Reads the connected displays from AppKit and identifies each by its
 /// CoreGraphics UUID.
 package struct LiveDisplayProvider: DisplayProvider {
-    package init() {}
+    /// Points taken off the top of every visible frame, for the owner's status bar.
+    private let topInset: Double
+
+    package init(topInset: Double = 0) {
+        self.topInset = topInset
+    }
 
     package func currentDisplays() -> [Display] {
         // The first screen is the one that carries the menu bar, whatever has focus.
@@ -21,7 +26,8 @@ package struct LiveDisplayProvider: DisplayProvider {
             let screen = identified[index].screen
             return Display(
                 id: ids[index], frame: frames[index],
-                visibleFrame: Frame(CoordinateFlip.flip(screen.visibleFrame, mainDisplayHeight: mainHeight)),
+                visibleFrame: Frame(CoordinateFlip.flip(screen.visibleFrame, mainDisplayHeight: mainHeight))
+                    .insetTop(by: topInset),
                 isMain: screen == main)
         }
     }

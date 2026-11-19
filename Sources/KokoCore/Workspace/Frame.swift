@@ -22,4 +22,12 @@ package struct Frame: Codable, Equatable, Sendable {
     package var rect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
 
     package var center: CGPoint { CGPoint(x: x + width / 2, y: y + height / 2) }
+
+    /// The frame with `inset` points taken off its top, the band the owner's
+    /// status bar covers. A negative inset counts as 0, and an inset taller
+    /// than the frame leaves a zero-height frame at its bottom.
+    package func insetTop(by inset: Double) -> Frame {
+        let top = min(max(inset, 0), height)
+        return Frame(x: x, y: y + top, width: width, height: height - top)
+    }
 }

@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -19,5 +19,9 @@
 
 **Rules:** SW-14, SW-16, SW-20, SW-41.
 
-- [ ] The `Frame` table test fails first, then passes.
-- [ ] With no key set, every display's frames are unchanged and every existing test passes unchanged.
+- [x] The `Frame` table test fails first, then passes.
+- [x] With no key set, every display's frames are unchanged and every existing test passes unchanged.
+
+## Comments
+
+- 2026-11-19, branch `issue/01-top-inset-keeps-windows-below-the-bar`: the defaults key `barTopInset` (read once at launch through `BarTopInset.points(fromDefaultsValue:)`, which takes a number or a numeric string, otherwise 0) is passed to `LiveDisplayProvider`, which shrinks each display's visible frame from the top with `Frame.insetTop(by:)`. The fix round made a string value (what `defaults write ... barTopInset 54` stores) count as points and added BarTopInsetTests.swift. Tests: full `swift test` at b919057 exit 0, 147 tests in 28 suites and 293 tests in 36 suites passed, 0 failures. Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED (one nit, rejected: a boolean counts as 1 point, harmless).
