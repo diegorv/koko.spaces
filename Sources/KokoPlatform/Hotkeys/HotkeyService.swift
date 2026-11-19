@@ -4,6 +4,7 @@ import Observation
 // type, which shadows the Observation module that `@Observable` expands into.
 import struct KokoCore.HotkeyBinding
 import struct KokoCore.KeyCombination
+import struct KokoCore.NamePromptModel
 
 /// The bindings table's hotkeys, system-wide (SW-8). A service, so they exist
 /// only while koko is trusted: every binding registers on the grant and
@@ -12,7 +13,8 @@ import struct KokoCore.KeyCombination
 ///
 /// The build-mode bindings (Esc) are registered only while the Engine's desk
 /// is being built, since a registered key is taken from every app, and not
-/// while the name prompt is open, so the prompt receives Esc itself.
+/// while the name prompt is open, for a new workspace or a rename, so the
+/// prompt receives Esc itself.
 @MainActor
 @Observable
 package final class HotkeyService: Service {
@@ -28,7 +30,7 @@ package final class HotkeyService: Service {
     @ObservationIgnored private var registrations: [any HotkeyRegistration] = []
     /// The build-mode bindings that registered; nil while they are off.
     @ObservationIgnored private var buildModeRegistrations: [any HotkeyRegistration]?
-    /// Follows the desk view and the name prompt; stored and cancelled on `stop()` (SW-11).
+    /// Follows the desk view and both name prompts; stored and cancelled on `stop()` (SW-11).
     @ObservationIgnored private var watching: Task<Void, Never>?
 
     package init(registry: any HotkeyRegistry, bindings: [HotkeyBinding], buildModeBindings: [HotkeyBinding] = []) {
@@ -49,7 +51,9 @@ package final class HotkeyService: Service {
         unavailable = refused
         guard watching == nil, let engine else { return }
         let isBuilding = Observations { @MainActor [weak engine] in
-            engine.map { $0.state.desk.view == .building && $0.state.namePrompt == nil } ?? false
+            // The prompt as it is drawn, so a rename whose workspace is gone keeps nothing off.
+            engine.map { $0.state.desk.view == .building && NamePromptModel($0.state, renaming: $0.renaming) == nil }
+                ?? false
         }
         watching = Task { [weak self] in
             for await isBuilding in isBuilding {

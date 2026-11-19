@@ -10,7 +10,6 @@ import SwiftUI
 /// the user works in stays active: `NSApp.activate()` can be refused.
 final class NamePromptController {
     private let engine: Engine
-    private let renameRequest = RenameRequest()
     private var panel: NSPanel?
     private var promptWatch: Task<Void, Never>?
 
@@ -22,21 +21,16 @@ final class NamePromptController {
         promptWatch?.cancel()
     }
 
-    /// Rename…: asks a new name for `workspace`, pre-filled with its name.
-    func rename(_ workspace: WorkspaceID) {
-        renameRequest.workspace = workspace
-    }
-
     /// Shows the panel when a new workspace asks for its name or Rename…
     /// asks for a new one, and hides it once the name is confirmed or the
     /// prompt is cancelled. A new workspace's prompt replaces a pending
     /// rename, which then does not come back.
     func watchPrompt() {
-        promptWatch = Task { [weak self, engine, renameRequest] in
-            for await model in Observations({ NamePromptModel(engine.state, renaming: renameRequest.workspace) }) {
+        promptWatch = Task { [weak self, engine] in
+            for await model in Observations({ NamePromptModel(engine.state, renaming: engine.renaming) }) {
                 guard let self else { return }
                 if let model {
-                    if model.isNewWorkspace { renameRequest.workspace = nil }
+                    if model.isNewWorkspace { engine.cancelRename() }
                     show(model)
                 } else {
                     panel?.orderOut(nil)
@@ -73,7 +67,7 @@ final class NamePromptController {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentViewController = NSHostingController(
-            rootView: NamePromptView(engine: engine, renameRequest: renameRequest))
+            rootView: NamePromptView(engine: engine))
         return panel
     }
 }

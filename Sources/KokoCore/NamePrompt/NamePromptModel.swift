@@ -1,7 +1,7 @@
 /// What the name prompt shows: a projection of the state, tested like the
 /// reducer and rendered by the app. It asks for a new workspace's name from
 /// `newWorkspace` until it is confirmed or cancelled, and otherwise for a new
-/// name for the workspace the app is renaming (Rename… in the menu).
+/// name for the workspace the Engine is renaming (Rename…).
 package struct NamePromptModel: Equatable, Sendable {
     /// The workspace that confirming renames.
     package let workspace: WorkspaceID

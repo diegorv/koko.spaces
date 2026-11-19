@@ -8,6 +8,7 @@ import struct KokoCore.BootSessionID
 import enum KokoCore.Effect
 import enum KokoCore.Event
 import struct KokoCore.WindowKey
+import struct KokoCore.WorkspaceID
 import struct KokoCore.WorkspaceState
 
 /// The imperative shell around the core (SW-13): it owns the workspace state,
@@ -21,6 +22,11 @@ package final class Engine {
     /// The last trust reading; the menu and the setup window are drawn from it.
     package internal(set) var trust = AccessibilityTrust.untrusted
     package private(set) var isNativeTilingOn = false
+    /// The workspace Rename… asks a new name for, until the name prompt is
+    /// confirmed or cancelled; nil while no rename prompt is open. Not core
+    /// state and not persisted: a rename prompt moves nothing, so the
+    /// reducer never needs it; the name prompt and the hotkeys read it.
+    package internal(set) var renaming: WorkspaceID?
 
     @ObservationIgnored let displayProvider: any DisplayProvider
     @ObservationIgnored let windowSystem: any WindowSystem

@@ -9,12 +9,11 @@ import SwiftUI
 /// close the prompt.
 struct NamePromptView: View {
     let engine: Engine
-    let renameRequest: RenameRequest
     @State private var name = ""
     @FocusState private var isNameFocused: Bool
 
     var body: some View {
-        if let model = NamePromptModel(engine.state, renaming: renameRequest.workspace) {
+        if let model = NamePromptModel(engine.state, renaming: engine.renaming) {
             content(model)
         }
     }
@@ -45,15 +44,18 @@ struct NamePromptView: View {
     }
 
     private func confirm(_ model: NamePromptModel) {
-        engine.send(.rename(model.workspace, to: name))
-        if !model.isNewWorkspace { renameRequest.workspace = nil }
+        if model.isNewWorkspace {
+            engine.send(.rename(model.workspace, to: name))
+        } else {
+            engine.confirmRename(to: name)
+        }
     }
 
     private func cancel(_ model: NamePromptModel) {
         if model.isNewWorkspace {
             engine.send(.cancelNewWorkspace)
         } else {
-            renameRequest.workspace = nil
+            engine.cancelRename()
         }
     }
 }

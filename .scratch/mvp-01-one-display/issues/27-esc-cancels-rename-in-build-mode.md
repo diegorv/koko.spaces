@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -17,9 +17,11 @@
 
 **Rules:** SW-15, SW-22, SW-37.
 
-- [ ] A failing Engine test shows Esc registered while a rename prompt is open in build mode.
-- [ ] With the fix it passes, and Esc is registered again after the rename is confirmed or cancelled.
-- [ ] The existing hotkey and name-prompt tests pass unchanged.
-- [ ] The typecheck check and the full suite pass.
+- [x] A failing Engine test shows Esc registered while a rename prompt is open in build mode.
+- [x] With the fix it passes, and Esc is registered again after the rename is confirmed or cancelled.
+- [x] The existing hotkey and name-prompt tests pass unchanged.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/27-esc-cancels-rename-in-build-mode`: the open rename prompt moved into the Engine as observed, non-persisted state (Engine+Rename.swift, RenameRequest.swift removed); HotkeyService registers the build-mode Esc only while no name or rename prompt is open. New EngineHotkeyTests cover Esc during and after a rename. Review round 1: CHANGES_REQUESTED (fixed); round 2: APPROVED. Full suite passed (139 + 284 tests, exit 0).

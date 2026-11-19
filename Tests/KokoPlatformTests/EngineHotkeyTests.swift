@@ -99,9 +99,10 @@ struct EngineHotkeyTests {
         #expect(engine.trust == .revoked)
     }
 
-    /// Lets the main actor run other tasks until `condition` holds.
+    /// Lets the main actor run other tasks until `condition` holds. Stops
+    /// when the test's time limit cancels it, which otherwise never ends.
     private func waitUntil(_ condition: () -> Bool) async {
-        while !condition() { await Task.yield() }
+        while !condition(), !Task.isCancelled { await Task.yield() }
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -173,6 +174,59 @@ struct EngineHotkeyTests {
         engine.send(.rename(WorkspaceID(rawValue: 2), to: "Code"))
         await waitUntil { registry.registered.contains(.escape) }
         #expect(NamePromptModel(engine.state) == nil)
+        #expect(engine.state.desk.view == .building)
+
+        engine.finish()
+        await loop.value
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Esc is not registered while a rename prompt is open in build mode and is registered once it closes`() async {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        engine.send(.setBuildMode(true))
+        await waitUntil { registry.registered.contains(.escape) }
+
+        engine.openRename()
+        await waitUntil { !registry.registered.contains(.escape) }
+        #expect(NamePromptModel(engine.state, renaming: engine.renaming)?.text == "Workspace 1")
+
+        engine.cancelRename()
+        await waitUntil { registry.registered.contains(.escape) }
+        #expect(engine.renaming == nil)
+
+        engine.openRename()
+        await waitUntil { !registry.registered.contains(.escape) }
+
+        engine.confirmRename(to: "Code")
+        await waitUntil { registry.registered.contains(.escape) && engine.state.workspaces.first?.name == "Code" }
+        #expect(engine.renaming == nil)
+        #expect(engine.state.desk.view == .building)
+
+        engine.finish()
+        await loop.value
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Esc is registered in build mode again after the workspace being renamed is deleted`() async {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        engine.send(.newWorkspace)
+        await waitUntil { engine.state.namePrompt != nil }
+        let renamed = engine.state.namePrompt!
+        engine.send(.rename(renamed, to: "Scratch"))
+        await waitUntil { registry.registered.contains(.escape) }
+
+        engine.openRename()
+        await waitUntil { !registry.registered.contains(.escape) }
+        engine.send(.delete(renamed))
+        engine.send(.setBuildMode(true))
+        await waitUntil { registry.registered.contains(.escape) }
+        #expect(!engine.state.workspaces.contains { $0.id == renamed })
         #expect(engine.state.desk.view == .building)
 
         engine.finish()
