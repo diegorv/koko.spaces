@@ -1,0 +1,9 @@
+{"cmd":"open -g -a Notes","event":"launch","preexisting":[],"t":0}
+{"event":"process","pid":4317,"t":0.055}
+{"app":"dev.herdr.app#12622","event":"front","isProbedApp":false,"t":0.055}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331530,"pid":4317,"t":0.497}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331531,"pid":4317,"t":0.61299999999999999}
+{"event":"frame","frame":"1152,30 768x937 on=true a=1.0","id":331530,"pid":4317,"t":0.67500000000000004}
+{"event":"frame","frame":"0,580 500x500 on=false a=1.0","id":331531,"pid":4317,"t":0.67500000000000004}
+{"event":"koko-joined","id":331530,"key":"51","t":1.6619999999999999,"workspace":"Workspace 1"}
+{"event":"end","t":20.023}

@@ -1,0 +1,23 @@
+{"cmd":"open -g -a Affinity","event":"launch","preexisting":[],"t":0}
+{"app":"dev.herdr.app#12622","event":"front","isProbedApp":false,"t":0.058000000000000003}
+{"event":"process","pid":10605,"t":0.23300000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331546,"pid":10605,"t":1.4239999999999999}
+{"event":"frame","frame":"667,299 587x511 on=false a=1.0","id":331546,"pid":10605,"t":1.621}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331547,"pid":10605,"t":2.6989999999999998}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331548,"pid":10605,"t":2.766}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331549,"pid":10605,"t":2.8330000000000002}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331550,"pid":10605,"t":2.899}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331553,"pid":10605,"t":3.3660000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331554,"pid":10605,"t":3.4329999999999998}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331556,"pid":10605,"t":3.4980000000000002}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331555,"pid":10605,"t":3.4980000000000002}
+{"event":"frame","frame":"0,580 500x500 on=false a=1.0","id":331549,"pid":10605,"t":3.6339999999999999}
+{"event":"frame","frame":"0,31 1920x930 on=true a=1.0","id":331548,"pid":10605,"t":3.6339999999999999}
+{"event":"gone","id":331547,"t":3.6339999999999999}
+{"event":"gone","id":331550,"t":3.6339999999999999}
+{"event":"gone","id":331553,"t":3.6339999999999999}
+{"event":"gone","id":331555,"t":3.6339999999999999}
+{"event":"gone","id":331556,"t":3.6339999999999999}
+{"event":"gone","id":331554,"t":3.6339999999999999}
+{"event":"koko-joined","id":331548,"key":"54","t":3.8330000000000002,"workspace":"Workspace 1"}
+{"event":"end","t":25.056000000000001}

@@ -1,0 +1,36 @@
+{"cmd":"open -g -n -a Google Chrome --args --user-data-dir=\/private\/tmp\/claude-501\/-Users-diegorv-Dev-workspace-ai-koko-spaces-workspace-koko-spaces-github\/1ecbfde3-47fc-4c22-ae9e-810ebb8f05de\/scratchpad\/chrome06-profile --no-first-run --no-default-browser-check --restore-last-session","event":"launch","preexisting":[71295],"t":0}
+{"event":"process","pid":35377,"t":0.057000000000000002}
+{"app":"com.github.GitHubClient#27416","event":"front","isProbedApp":false,"t":0.057000000000000002}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331666,"pid":35377,"t":0.26100000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331669,"pid":35377,"t":0.31900000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331668,"pid":35377,"t":0.31900000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331667,"pid":35377,"t":0.31900000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331677,"pid":35377,"t":0.38200000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331676,"pid":35377,"t":0.38200000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331675,"pid":35377,"t":0.38200000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331674,"pid":35377,"t":0.38200000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331673,"pid":35377,"t":0.38200000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331672,"pid":35377,"t":0.38200000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331671,"pid":35377,"t":0.38200000000000001}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331670,"pid":35377,"t":0.38200000000000001}
+{"event":"frame","frame":"0,0 1x1 on=false a=1.0","id":331677,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"0,0 1x1 on=false a=1.0","id":331676,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"88,52 1200x893 on=true a=0.0","id":331675,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"0,0 1x1 on=false a=1.0","id":331674,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"0,0 1x1 on=false a=1.0","id":331673,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"66,30 1200x893 on=true a=0.0","id":331672,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"0,0 1x1 on=false a=1.0","id":331671,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"0,0 1x1 on=false a=1.0","id":331670,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"44,74 1200x893 on=true a=0.0","id":331669,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"0,0 1x1 on=false a=1.0","id":331668,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"0,0 1x1 on=false a=1.0","id":331667,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"22,52 1200x893 on=true a=0.0","id":331666,"pid":35377,"t":0.44700000000000001}
+{"event":"frame","frame":"44,74 1200x893 on=true a=1.0","id":331669,"pid":35377,"t":0.54900000000000004}
+{"event":"frame","frame":"88,52 1200x893 on=true a=1.0","id":331675,"pid":35377,"t":0.61599999999999999}
+{"event":"frame","frame":"66,30 1200x893 on=true a=1.0","id":331672,"pid":35377,"t":0.61599999999999999}
+{"event":"frame","frame":"22,52 1200x893 on=true a=1.0","id":331666,"pid":35377,"t":0.61599999999999999}
+{"event":"koko-joined","id":331666,"key":"69","t":0.61599999999999999,"workspace":"Workspace 1"}
+{"event":"koko-joined","id":331675,"key":"68","t":0.61599999999999999,"workspace":"Workspace 1"}
+{"event":"koko-joined","id":331669,"key":"70","t":0.61599999999999999,"workspace":"Workspace 1"}
+{"event":"koko-joined","id":331672,"key":"71","t":0.61599999999999999,"workspace":"Workspace 1"}
+{"event":"end","t":20.036999999999999}

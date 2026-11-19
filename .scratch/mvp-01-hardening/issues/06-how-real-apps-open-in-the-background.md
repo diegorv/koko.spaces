@@ -29,8 +29,8 @@ Results go under Comments. This Issue is the human's: an agent launched on it ch
 
 **Rules:** SW-24; ADR-0002.
 
-- [ ] 1. For each app: time to the first window, time to a stable frame, number of windows, splash or not, and front or not, written under Comments.
-- [ ] 2. For each app: whether one re-check after a 0.35 s settle delay would have found its final frame.
+- [x] 1. For each app: time to the first window, time to a stable frame, number of windows, splash or not, and front or not, written under Comments.
+- [x] 2. For each app: whether one re-check after a 0.35 s settle delay would have found its final frame.
 - [ ] 3. The results are handed to the owner. The choice between B and C is made after this Issue, outside this batch; if it is made in the same sitting, it is noted under Comments.
 
 ## Comments
@@ -49,3 +49,4 @@ Results go under Comments. This Issue is the human's: an agent launched on it ch
 - 0.35 s settle re-check (criterion 2): for every app above, a re-check 0.35 s after the window first came on screen would have found its final frame. No window changed its frame after coming on screen within 20 s; the only moves happened before that (Obsidian's frame was set while still off screen). Not seen: an Electron app that resizes after showing, or a splash that is replaced on screen.
 - `open -g` as the stand-in for `activates = false`: it is not one. Obsidian and a Chrome launch that opened a fresh window both came to the front despite `-g`; Notes, Affinity and the Chrome session restore did not.
 - Not measured: Zoom (not installed); koko's own step before a move (no probe in koko, as decided); external displays; launches into a workspace other than the active one. The koko-joined time includes koko's state write, so it is an upper bound on when koko decided.
+- Raw logs and the probe: `.scratch/mvp-01-hardening/work/06/`.

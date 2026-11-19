@@ -1,0 +1,21 @@
+{"cmd":"open -g -a Obsidian","event":"launch","preexisting":[],"t":0}
+{"app":"dev.herdr.app#12622","event":"front","isProbedApp":false,"t":0.053999999999999999}
+{"event":"process","pid":7351,"t":0.112}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331535,"pid":7351,"t":0.52100000000000002}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331536,"pid":7351,"t":0.58799999999999997}
+{"event":"frame","frame":"448,84 1024x800 on=false a=1.0","id":331536,"pid":7351,"t":0.65400000000000003}
+{"event":"frame","frame":"448,84 1024x800 on=false a=1.0","id":331535,"pid":7351,"t":0.65400000000000003}
+{"app":"md.obsidian#7351","event":"front","isProbedApp":true,"t":0.84899999999999998}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331539,"pid":7351,"t":0.84899999999999998}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331540,"pid":7351,"t":0.84899999999999998}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331538,"pid":7351,"t":0.84899999999999998}
+{"event":"frame","frame":"448,84 1024x800 on=true a=1.0","id":331535,"pid":7351,"t":0.84899999999999998}
+{"event":"window","frame":"0,0 0x0 on=false a=1.0","id":331537,"pid":7351,"t":0.84899999999999998}
+{"event":"frame","frame":"0,0 1920x30 on=false a=1.0","id":331539,"pid":7351,"t":0.93799999999999994}
+{"event":"frame","frame":"0,0 1920x30 on=false a=1.0","id":331540,"pid":7351,"t":0.93799999999999994}
+{"event":"frame","frame":"0,0 1920x30 on=false a=1.0","id":331538,"pid":7351,"t":0.93799999999999994}
+{"event":"frame","frame":"448,84 1024x800 on=true a=1.0","id":331536,"pid":7351,"t":0.93799999999999994}
+{"event":"frame","frame":"0,0 1920x30 on=false a=1.0","id":331537,"pid":7351,"t":0.93799999999999994}
+{"event":"koko-joined","id":331536,"key":"52","t":1.01,"workspace":"Workspace 1"}
+{"event":"koko-joined","id":331535,"key":"53","t":1.01,"workspace":"Workspace 1"}
+{"event":"end","t":20.047999999999998}
