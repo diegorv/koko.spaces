@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -32,10 +32,15 @@
 
 **Rules:** SW-20, SW-23.
 
-- [ ] A failing reducer test shows the window forgotten.
-- [ ] With the fix it passes, the rows just outside the tolerance and left alone still leave, and every existing test passes unchanged.
-- [ ] The tolerance's value is recorded under Comments.
-- [ ] The spec's `observed` row states the exception.
-- [ ] The typecheck check and the full suite pass.
+- [x] A failing reducer test shows the window forgotten.
+- [x] With the fix it passes, the rows just outside the tolerance and left alone still leave, and every existing test passes unchanged.
+- [x] The tolerance's value is recorded under Comments.
+- [x] The spec's `observed` row states the exception.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- Tolerance: `WorkspaceState.parkPointTolerance` = 2 points on each axis (|dx| <= 2 and |dy| <= 2 from `parkPosition(of:on:)`), checked by `isAtParkPoint(_:topLeft:on:)` in WorkspaceState+Observed.swift. A guess until Issue 05 measures parked positions.
+- The test's park-point rows failed at HEAD (window and workspaces changed), as traced; the other two rows passed.
+- 2026-11-19, branch `issue/01-a-shown-window-at-its-park-point-stays-in-its-workspace`: a shown window observed within 2 points of its park point now stays in its workspace (`isAtParkPoint` in WorkspaceState+Observed.swift); spec's `observed` row states the exception; park-point table test also asserts no effects and Zoom's own park point. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0, ObservedTests 30 tests pass, full `swift test` at 463010e exit 0 with 0 failures. Reviews: round 1 APPROVED, round 2 APPROVED (re-review after the test fix).
+- 2026-11-19, branch `issue/01-a-shown-window-at-its-park-point-stays-in-its-workspace`, deliver after the fix round: added the row "Terminal just below the tolerance" to ObservedTests.swift (covers the y-axis tolerance) and fixed the `observe` doc comment. Tests: full `swift test` at 4dd35b2 exit 0, 139 tests in 28 suites and 286 tests in 34 suites passed, 0 failures; `swift build --build-tests`, `scripts/lint.sh` and ObservedTests.swift exit 0. Reviews: round 1 APPROVED, round 2 APPROVED.

@@ -1,8 +1,11 @@
+import CoreGraphics
+
 extension WorkspaceState {
     /// The `observed` rule (the spec's "Core rules"): diffs the observation
     /// against the state. New managed main-display windows join the active
     /// workspace once the left mouse button is up, gone windows and windows
-    /// moved to another display leave, a native-tab swap re-binds its window
+    /// moved to another display leave unless shown at their own park point,
+    /// a native-tab swap re-binds its window
     /// key (ADR-0004), and titles and left-alone states refresh. A window
     /// whose left-alone state ends out of place takes the desk with it (see
     /// `followComebacks`). A parked window seen back on the main display is
@@ -155,7 +158,8 @@ extension WorkspaceState {
     /// What an observation means for one tracked window.
     private enum Refresh {
         case stays
-        /// It is now centred on another display, with the displays settled.
+        /// It is now centred on another display, with the displays settled,
+        /// and not a shown window at its own park point.
         case leaves
         /// It is parked, yet centred on the main display again.
         case escaped
@@ -196,7 +200,28 @@ extension WorkspaceState {
             window.visibility = .shown(frame: candidate.frame)
             return .stays
         }
+        // A restore in flight, or one that failed, leaves the window at its
+        // park point, whose centre a display beyond the main display's
+        // bottom-right corner can hold; it has not left. Its frame is not adopted.
+        if !window.isLeftAlone,
+            isAtParkPoint(window, topLeft: CGPoint(x: candidate.frame.x, y: candidate.frame.y), on: main)
+        {
+            return .stays
+        }
         let isOnAnotherDisplay = observation.displays.contains { !$0.isMain && $0.frame.rect.contains(centre) }
         return isSettled && isOnAnotherDisplay ? .leaves : .stays
+    }
+
+    /// How far, in points on each axis, an observed top-left may be from a
+    /// window's park point and still count as at it. A tuning guess until
+    /// parked positions are measured on a real Mac.
+    package static let parkPointTolerance: Double = 2
+
+    /// Whether `topLeft` is within `parkPointTolerance` of where `window` is
+    /// parked on `main`.
+    func isAtParkPoint(_ window: TrackedWindow, topLeft: CGPoint, on main: Display) -> Bool {
+        let point = parkPosition(of: window, on: main)
+        return abs(topLeft.x - point.x) <= Self.parkPointTolerance
+            && abs(topLeft.y - point.y) <= Self.parkPointTolerance
     }
 }

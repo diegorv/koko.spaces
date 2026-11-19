@@ -191,6 +191,76 @@ struct ObservedTests {
         #expect(placements(state)?.keys.map(\.self) == [MemberID(rawValue: 1)])
     }
 
+    /// A settled observation of window 12 (600 × 400), shown, with its
+    /// top-left at `x`, `y`. The main display's park point is (1511, 981),
+    /// and (1512, 982) for Zoom; a top-left there puts the centre on
+    /// `Fixtures.sideDisplay`.
+    struct ParkPointRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let bundleID: String
+        let x: Double
+        let y: Double
+        var isMinimized = false
+        let stays: Bool
+    }
+
+    @Test(arguments: [
+        ParkPointRow(
+            testDescription: "Terminal at its park point", bundleID: "com.apple.Terminal", x: 1511, y: 981,
+            stays: true),
+        ParkPointRow(
+            testDescription: "Zoom at the corner itself", bundleID: "us.zoom.xos", x: 1512, y: 982, stays: true),
+        ParkPointRow(
+            testDescription: "Zoom at its own tolerance edge, beyond Terminal's", bundleID: "us.zoom.xos",
+            x: 1512 + WorkspaceState.parkPointTolerance, y: 982 + WorkspaceState.parkPointTolerance, stays: true),
+        ParkPointRow(
+            testDescription: "Terminal just outside the tolerance", bundleID: "com.apple.Terminal",
+            x: 1511 + WorkspaceState.parkPointTolerance + 1, y: 981, stays: false),
+        ParkPointRow(
+            testDescription: "Terminal just below the tolerance", bundleID: "com.apple.Terminal",
+            x: 1511, y: 981 + WorkspaceState.parkPointTolerance + 1, stays: false),
+        ParkPointRow(
+            testDescription: "Terminal at its park point, minimized", bundleID: "com.apple.Terminal", x: 1511, y: 981,
+            isMinimized: true, stays: false),
+    ])
+    func
+        `a shown window centred on another display stays in its workspace only while at its own park point and not left alone`(
+            row: ParkPointRow
+        )
+    {
+        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        let app = { Fixtures.app(pid: 501, bundleID: row.bundleID, windows: $0) }
+        var state = Fixtures.launchedState(
+            displays: displays,
+            apps: [
+                app([Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim")])
+            ])
+        let before = state
+        let atPoint = Frame(x: row.x, y: row.y, width: 600, height: 400)
+
+        let effects = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: displays,
+                    apps: [
+                        app([
+                            Fixtures.window(11, terminalFrame, title: "~"),
+                            Fixtures.window(12, atPoint, title: "vim", isMinimized: row.isMinimized),
+                        ])
+                    ])))
+
+        #expect(effects == [])
+        expectInvariantsHold(state)
+        if row.stays {
+            #expect(state.windows == before.windows)
+            #expect(state.workspaces == before.workspaces)
+        } else {
+            #expect(Array(state.windows.keys) == [WindowKey(rawValue: 1)])
+            #expect(memberWindows(state) == [MemberID(rawValue: 1): WindowKey(rawValue: 1)])
+            #expect(placements(state)?.keys.map(\.self) == [MemberID(rawValue: 1)])
+        }
+    }
+
     @Test
     func `a window moved on the main display stays a member, shown at its new frame, with its placement unchanged`() {
         var state = twoTerminalWindows()
