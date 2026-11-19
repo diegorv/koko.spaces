@@ -21,3 +21,7 @@
 
 - [ ] Switching workspace changes the border colour within a moment, with koko unchanged.
 - [ ] The listener starts with the border already in the active workspace's colour.
+
+## Comments
+
+- 2026-11-19: superseded by `.scratch/focus-border/` (Issue 01). The owner uninstalled JankyBorders; koko draws the border itself, for zoned windows only, in one colour the owner sets. Status left to the owner.
