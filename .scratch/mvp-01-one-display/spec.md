@@ -336,7 +336,7 @@ A window is managed only if all of these hold: its app's activation policy is re
 ### Persistence
 
 - One runtime-state file in Application Support, in the folder named after the bundle id, pretty-printed with sorted keys (SW-32). It carries a top-level `schemaVersion` and has a migration path from the first version (SW-35). An undecodable file is renamed with `.bad` and koko starts as on first launch.
-- The boot session id comes from the kernel boot time. Bindings from another boot session are invalid.
+- The boot session id comes from the boot session uuid (`kern.bootsessionuuid`), not the kernel boot time, which macOS adjusts while the Mac runs. Bindings from another boot session are invalid.
 
 ### Menu, hotkeys, HUD
 

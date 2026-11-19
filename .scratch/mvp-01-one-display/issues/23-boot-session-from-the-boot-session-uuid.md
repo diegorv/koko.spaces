@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -20,9 +20,11 @@
 **Glossary:** boot session, live binding, re-match.
 **Rules:** SW-22, SW-23; ADR-0005.
 
-- [ ] A test of the parse function: a uuid string gives the same id every time; two different uuids give different ids; a malformed string gives nil.
-- [ ] A test that `BootSessionReader.current()` returns the same non-zero id on two calls.
-- [ ] The doc comments of `BootSessionReader` and `BootSessionID`, `GLOSSARY.md` and the spec say the id comes from the boot session uuid.
-- [ ] The typecheck check and the full suite pass.
+- [x] A test of the parse function: a uuid string gives the same id every time; two different uuids give different ids; a malformed string gives nil.
+- [x] A test that `BootSessionReader.current()` returns the same non-zero id on two calls.
+- [x] The doc comments of `BootSessionReader` and `BootSessionID`, `GLOSSARY.md` and the spec say the id comes from the boot session uuid.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-18, branch `issue/23-boot-session-from-the-boot-session-uuid`: `BootSessionReader` now reads `kern.bootsessionuuid` and derives the `BootSessionID` from the uuid through a pure parse function; doc comments, `GLOSSARY.md` and the spec name the boot session uuid. Fix round after review 1: a test pins `current()` to the uuid source, tighter doc comments. Tests: typecheck and lint exit 0; `BootSessionReaderTests` 6 passed; full suite at 7e4bc9d exit 0 (135 tests in 27 suites and 281 tests in 34 suites, 0 failures). Reviews: round 1 APPROVED, round 2 APPROVED.

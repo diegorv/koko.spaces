@@ -1,5 +1,5 @@
-/// One run of macOS from boot to shutdown, identified by the kernel boot time
-/// in microseconds. Live bindings recorded in another boot session are invalid.
+/// One run of macOS from boot to shutdown, derived from the boot session uuid.
+/// Live bindings recorded in another boot session are invalid.
 package struct BootSessionID: Hashable, Sendable {
     package let rawValue: Int64
 

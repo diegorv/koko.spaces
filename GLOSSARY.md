@@ -185,7 +185,7 @@ The link between a window key and the window as macOS sees it right now: app pro
 _Avoid_: AX element (never stored), handle
 
 **Boot session**:
-One run of macOS from boot to shutdown, identified by the kernel boot time. Live bindings are valid only within the boot session that recorded them.
+One run of macOS from boot to shutdown, identified by the boot session uuid (`kern.bootsessionuuid`), which changes only on a real boot. Live bindings are valid only within the boot session that recorded them.
 _Avoid_: session (alone), uptime
 
 **Runtime state**:
