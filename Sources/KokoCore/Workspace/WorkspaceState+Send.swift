@@ -13,8 +13,10 @@ extension WorkspaceState {
     /// not a shown window, nothing changes. A number no workspace has is
     /// announced, and the active workspace's own number changes nothing.
     /// Otherwise the member moves to the workspace numbered `number` with a
-    /// free placement at its current frame, the window is parked, and the
-    /// next most recently focused member of the active workspace is focused.
+    /// free placement at its current frame and becomes that workspace's most
+    /// recently focused member, as it was the front window. The window is
+    /// parked, and the next most recently focused member of the active
+    /// workspace is focused.
     /// The membership is per window, so another window of the same app stays.
     /// During show all nothing is parked (invariant 5) and nothing is
     /// focused: the window stays shown until show all ends.
@@ -37,19 +39,21 @@ extension WorkspaceState {
         }
         workspaces[source].lastFocused = nil
         workspaces[target].members[memberID] = member
+        workspaces[target].lastFocused = memberID
         workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayouts: [:], placements: [:])]
             .placements[memberID] = .free(frame: frame, display: main.id)
         guard desk.view != .showingAll else { return [] }
         windows[key]?.visibility = .parked(lastShown: frame)
         let park = Effect.park(window: key, binding: window.binding, position: parkPosition(of: window, on: main))
-        return [park] + focusNextMember(ofWorkspaceAt: source)
+        return [park] + focusShownMember(ofWorkspaceAt: source, preferring: focusHistory)
     }
 
-    /// Focuses the workspace's shown member that comes first in the focus
-    /// history, which becomes its most recently focused member. With none in
-    /// the history (after a relaunch), the shown member with the lowest
-    /// window key is taken, so focus never stays on a parked window (story 60).
-    private mutating func focusNextMember(ofWorkspaceAt index: Int) -> [Effect] {
+    /// Focuses the workspace's shown member (not left alone) that comes first
+    /// in `preferred`, which becomes its most recently focused member and the
+    /// head of the focus history. With none of them shown, the shown member
+    /// with the lowest window key is taken, so focus never stays on a parked
+    /// window (story 60). With no shown member, nothing is focused.
+    mutating func focusShownMember(ofWorkspaceAt index: Int, preferring preferred: [MemberID]) -> [Effect] {
         var shown: [MemberID: TrackedWindow] = [:]
         for member in workspaces[index].members.values {
             guard let key = member.window, let window = windows[key], !window.isLeftAlone,
@@ -58,7 +62,7 @@ extension WorkspaceState {
             shown[member.id] = window
         }
         guard
-            let next = focusHistory.first(where: { shown[$0] != nil })
+            let next = preferred.first(where: { shown[$0] != nil })
                 ?? shown.min(by: { $0.value.key.rawValue < $1.value.key.rawValue })?.key,
             let window = shown[next]
         else { return [] }

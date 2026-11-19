@@ -25,7 +25,7 @@ A managed window koko currently knows, with its window key, live binding, finger
 _Avoid_: known window, registered window
 
 **Most recently focused member**:
-The member of a workspace that last had focus while that workspace was active. A switch focuses it, and sending the front window away moves focus to the next one.
+The member of a workspace that a switch to it focuses: the one that last had focus there, or the window last sent to it. A switch focuses it, and sending the front window away moves focus to the next one.
 _Avoid_: last window, current window
 
 **Left alone**:

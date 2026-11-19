@@ -93,6 +93,7 @@ struct SendTests {
         #expect(Set(active.members.keys) == [member(2), member(3)])
         #expect(active.lastFocused == member(3))
         #expect(target.members[member(1)]?.window == key(1))
+        #expect(target.lastFocused == member(1))
         #expect(
             target.arrangements[state.currentConfiguration]?.placements
                 == [member(1): .free(frame: terminalFrame, display: main)])
@@ -146,12 +147,15 @@ struct SendTests {
         #expect(state == before)
     }
 
-    @Test func `with no tracked front window sending changes nothing`() {
+    @Test func `with no tracked front window sending changes nothing`() throws {
         var state = Fixtures.launchedState(apps: [
             Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame)])
         ])
         _ = state.handle(.newWorkspace)
         _ = state.handle(.switchTo(workspace1))
+        // The switch focused window 11; forget it so no front window is known.
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace1 })
+        state.workspaces[index].lastFocused = nil
         let before = state
 
         let effects = state.handle(.sendFrontWindow(toNumber: 2))

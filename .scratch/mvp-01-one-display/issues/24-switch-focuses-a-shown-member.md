@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -19,10 +19,16 @@
 **Glossary:** most recently focused member, switch, send.
 **Rules:** SW-23, SW-40.
 
-- [ ] A reducer test: two windows sent to workspace 2, then a switch to 2: the last one sent is focused.
-- [ ] A reducer test: a workspace whose most recently focused member is nil (set up directly) and two shown members: a switch to it focuses the one with the lower window key, and it becomes the most recently focused member.
-- [ ] A reducer test: a switch to a workspace with no members returns no focus effect.
-- [ ] The existing switch and send tests still pass unchanged, apart from expectations this Issue changes on purpose (each named in the Issue's Comments).
-- [ ] The typecheck check and the full suite pass.
+- [x] A reducer test: two windows sent to workspace 2, then a switch to 2: the last one sent is focused.
+- [x] A reducer test: a workspace whose most recently focused member is nil (set up directly) and two shown members: a switch to it focuses the one with the lower window key, and it becomes the most recently focused member.
+- [x] A reducer test: a switch to a workspace with no members returns no focus effect.
+- [x] The existing switch and send tests still pass unchanged, apart from expectations this Issue changes on purpose (each named in the Issue's Comments).
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- Build: existing test expectations changed on purpose, because a switch now focuses a shown member when the target has no valid most recently focused one:
+  - `SwitchTests` "a switch focuses nothing when the target's last focused member is left alone" is now "a switch focuses the target's shown member with the lowest key when its last focused member is left alone", and expects `.focus` of key 3 (Notes 21) at the end.
+  - `ShowAllTests` "a switch after show all parks again according to the target": the switch to workspace 2, whose only window joined by observation and was never focused, now also focuses it (key 2, Notes 21). This is the release-gate scenario.
+  - `SendTests` "with no tracked front window sending changes nothing": the setup's switch now focuses window 11 and makes it the most recently focused member, so the setup clears `lastFocused` directly after the switch to keep "no front window". Its assertions are unchanged.
+- Deliver (2026-11-18, branch issue/24-switch-focuses-a-shown-member): a switch focuses the target's most recently focused member, or, when it is nil, not shown or left alone, the shown member with the lowest key, which becomes the most recently focused member; a send sets the target's most recently focused member. Review fixes: glossary entry reworded, `switchTo` doc comment, `lastFocused` expectations in SendTests and ShowAllTests, a SwitchTests name. Tests: build, lint and targeted files pass; full suite `swift test` at cff6400 exit 0 (135 + 284 tests, 0 failures). Reviews: round 1 APPROVED with minor/nit findings (fixed), round 2 APPROVED.

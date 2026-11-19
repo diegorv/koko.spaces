@@ -165,7 +165,10 @@ struct SwitchTests {
         #expect(effects.first == .restore(window: key(3), binding: notes21, frame: groceriesFrame))
     }
 
-    @Test func `a switch focuses nothing when the target's last focused member is left alone`() throws {
+    @Test
+    func `a switch focuses the target's shown member with the lowest key when its last focused member is left alone`()
+        throws
+    {
         var state = try twoWorkspaces()
         _ = state.handle(
             .observed(
@@ -184,6 +187,7 @@ struct SwitchTests {
                 .restore(window: key(3), binding: notes21, frame: rightHalf),
                 .park(window: key(1), binding: terminal11, position: parkPoint),
                 .park(window: key(2), binding: terminal12, position: parkPoint),
+                .focus(window: key(3), binding: notes21),
             ])
     }
 
@@ -196,5 +200,64 @@ struct SwitchTests {
         let before = state
         #expect(state.handle(.switchTo(WorkspaceID(rawValue: 99))) == [])
         #expect(state == before)
+    }
+
+    @Test func `after two windows are sent to a workspace, a switch to it focuses the last one sent`() {
+        var state = Fixtures.launchedState(apps: [
+            terminal([Fixtures.window(11, terminalFrame), Fixtures.window(12, vimFrame)])
+        ])
+        _ = state.handle(.newWorkspace)
+        if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
+        _ = state.handle(.switchTo(workspace1))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        expectInvariantsHold(state)
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        expectInvariantsHold(state)
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        expectInvariantsHold(state)
+
+        let effects = state.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(window: key(1), binding: terminal11, frame: terminalFrame),
+                .restore(window: key(2), binding: terminal12, frame: vimFrame),
+                .focus(window: key(2), binding: terminal12),
+            ])
+    }
+
+    @Test
+    func
+        `a switch to a workspace with no most recently focused member focuses its shown member with the lowest key, which becomes its most recently focused member`()
+        throws
+    {
+        var state = try twoWorkspaces()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        state.workspaces[index].lastFocused = nil
+
+        let effects = state.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(effects.last == .focus(window: key(3), binding: notes21))
+        #expect(state.workspaces[index].lastFocused == MemberID(rawValue: 3))
+    }
+
+    @Test func `a switch to a workspace with no members focuses nothing`() throws {
+        var state = try twoWorkspaces()
+        _ = state.handle(.newWorkspace)
+        if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
+        _ = state.handle(.switchTo(workspace1))
+        expectInvariantsHold(state)
+
+        let effects = state.handle(.switchTo(WorkspaceID(rawValue: 3)))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .park(window: key(1), binding: terminal11, position: parkPoint),
+                .park(window: key(2), binding: terminal12, position: parkPoint),
+            ])
     }
 }

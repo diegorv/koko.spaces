@@ -96,7 +96,11 @@ struct ShowAllTests {
 
         expectInvariantsHold(toOther)
         expectInvariantsHold(toActive)
-        #expect(otherEffects == [.park(window: key(1), binding: terminal11, position: parkPoint)])
+        #expect(
+            otherEffects == [
+                .park(window: key(1), binding: terminal11, position: parkPoint),
+                .focus(window: key(2), binding: notes21),
+            ])
         #expect(toOther.desk == Desk(active: workspace2, previous: workspace1, view: .normal))
         #expect(activeEffects == [.park(window: key(2), binding: notes21, position: parkPoint)])
         #expect(toActive.desk.view == .normal)
@@ -193,6 +197,7 @@ struct ShowAllTests {
         #expect(state.desk.view == .showingAll)
         let target = try #require(state.workspaces.first { $0.id == workspace2 })
         let member = try #require(target.members.values.first { $0.window == key(1) })
+        #expect(target.lastFocused == member.id)
         #expect(
             target.arrangements[state.currentConfiguration]?.placements[member.id]
                 == .free(frame: terminalFrame, display: main))

@@ -4,7 +4,9 @@ extension WorkspaceState {
     /// The `switchTo` rule (the spec's "Core rules"): `target` becomes the
     /// active workspace and the previous one `previous`, in the normal view.
     /// Its members come back to their placements, every other tracked window
-    /// is parked, and then its most recently focused member is focused.
+    /// is parked, and then its most recently focused member is focused, or,
+    /// when it is nil, not shown or left alone, its shown member with the
+    /// lowest window key.
     ///
     /// Switching to the active workspace re-asserts the desk: it keeps
     /// `previous`, returns effects only for windows out of place, and focuses
@@ -154,12 +156,12 @@ extension WorkspaceState {
     }
 
     /// Focus on the active workspace's most recently focused member, when
-    /// it is shown and not left alone; otherwise none.
-    private func focusEffect() -> [Effect] {
-        guard let member = activeWorkspace?.lastFocused,
-            let key = activeWorkspace?.members[member]?.window,
-            let window = windows[key], !window.isLeftAlone, case .shown = window.visibility
-        else { return [] }
-        return [.focus(window: key, binding: window.binding)]
+    /// it is shown and not left alone; otherwise on its shown member with the
+    /// lowest window key, which becomes the most recently focused one. With no
+    /// shown member, none: the app in front keeps focus.
+    private mutating func focusEffect() -> [Effect] {
+        guard let index = workspaces.firstIndex(where: { $0.id == desk.active }) else { return [] }
+        return focusShownMember(
+            ofWorkspaceAt: index, preferring: workspaces[index].lastFocused.map { [$0] } ?? [])
     }
 }
