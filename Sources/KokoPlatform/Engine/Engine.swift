@@ -5,7 +5,9 @@ import os
 // type, which shadows the Observation module that `@Observable` expands into.
 // Code that needs the core's `Observation` lives in `Engine+Launch.swift`.
 import enum KokoCore.AccessibilityTrust
+import struct KokoCore.BarSnapshot
 import struct KokoCore.BootSessionID
+import struct KokoCore.BundleID
 import enum KokoCore.Effect
 import enum KokoCore.Event
 import struct KokoCore.WindowKey
@@ -32,6 +34,15 @@ package final class Engine {
     @ObservationIgnored let displayProvider: any DisplayProvider
     @ObservationIgnored let windowSystem: any WindowSystem
     @ObservationIgnored let runtimeStateFile: any RuntimeStateFile
+    /// Where the bar's snapshot is written after each state write that
+    /// changes it; nil writes none.
+    @ObservationIgnored let barSnapshotFile: (any BarSnapshotFile)?
+    /// Posted after each snapshot write; nil posts nothing.
+    @ObservationIgnored let deskChangeNotifier: (any DeskChangeNotifier)?
+    /// koko's process id, for the snapshot.
+    @ObservationIgnored let pid: Int32
+    /// The name macOS shows for an app, for the snapshot.
+    @ObservationIgnored let appName: @MainActor (BundleID) -> String?
     @ObservationIgnored let bootSession: BootSessionID
     @ObservationIgnored let trustSource: any TrustSource
     @ObservationIgnored let nativeTilingDetector: any NativeTilingDetector
@@ -66,6 +77,12 @@ package final class Engine {
     /// The last runtime-state write started; each waits for the one before
     /// it. Never cancelled: a write that has started is let finish.
     @ObservationIgnored package internal(set) var writing: Task<Void, Never>?
+    /// The last snapshot write started, with its post; each waits for the
+    /// one before it and for the state write it follows. Nothing in `process`
+    /// waits for it, so no effect waits on the snapshot.
+    @ObservationIgnored package internal(set) var snapshotWriting: Task<Void, Never>?
+    /// The snapshot last written; nil before the first write succeeds.
+    @ObservationIgnored var lastSnapshot: BarSnapshot?
     /// The pending write of a title-only change; nil when none is pending.
     @ObservationIgnored var titleWrite: (any ScheduledCall)?
     /// The quit `terminate(reply:)` started; nil before it is called.
@@ -91,13 +108,16 @@ package final class Engine {
 
     private static let observingLogger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "observing")
 
-    /// `reparkCapped` and `leftAtParkPoint` default to a log line.
+    /// `reparkCapped` and `leftAtParkPoint` default to a log line. With no
+    /// `barSnapshotFile` no snapshot is built or written.
     package init(
         displayProvider: any DisplayProvider, windowSystem: any WindowSystem, runtimeStateFile: any RuntimeStateFile,
         bootSession: BootSessionID, trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector,
         services: [any Service], hud: any HUD, scheduler: any Scheduler,
         reparkCapped: (@MainActor (WindowKey) -> Void)? = nil,
-        leftAtParkPoint: (@MainActor (WindowKey) -> Void)? = nil
+        leftAtParkPoint: (@MainActor (WindowKey) -> Void)? = nil,
+        barSnapshotFile: (any BarSnapshotFile)? = nil, deskChangeNotifier: (any DeskChangeNotifier)? = nil,
+        pid: Int32 = 0, appName: @escaping @MainActor (BundleID) -> String? = { _ in nil }
     ) {
         self.leftAtParkPoint =
             leftAtParkPoint ?? { window in
@@ -107,6 +127,10 @@ package final class Engine {
         self.displayProvider = displayProvider
         self.windowSystem = windowSystem
         self.runtimeStateFile = runtimeStateFile
+        self.barSnapshotFile = barSnapshotFile
+        self.deskChangeNotifier = deskChangeNotifier
+        self.pid = pid
+        self.appName = appName
         self.bootSession = bootSession
         self.trustSource = trustSource
         self.nativeTilingDetector = nativeTilingDetector
@@ -148,12 +172,14 @@ package final class Engine {
 
     /// Sends `quit` and ends the stream, then returns once every queued
     /// event, `quit` last, is handled, its restores are carried out, and the
-    /// runtime state is written with the clean-shutdown flag set.
+    /// runtime state is written with the clean-shutdown flag set, and the
+    /// bar's snapshot and its post are done, so the bar holds the last desk.
     package func quit() async {
         send(.quit)
         finish()
         await loop?.value
         await writing?.value
+        await snapshotWriting?.value
     }
 
     /// The serial event loop. It runs until `finish()`, then returns once

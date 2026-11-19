@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -29,6 +29,10 @@
 
 **Rules:** SW-15, SW-16, SW-22, SW-27, SW-28, SW-33, SW-45.
 
-- [ ] The tests fail first, then pass; every existing test passes unchanged.
-- [ ] `snapshot.json` never holds a desk newer than the last `state.json`.
-- [ ] No effect waits for a snapshot write.
+- [x] The tests fail first, then pass; every existing test passes unchanged.
+- [x] `snapshot.json` never holds a desk newer than the last `state.json`.
+- [x] No effect waits for a snapshot write.
+
+## Comments
+
+- 2026-11-19, branch `issue/03-snapshot-written-and-announced`: the Engine writes `snapshot.json` after each successful `state.json` write when the projection changed, and posts `deskChanged`; quit waits for the pending write and post. Round 1 fixes: the projection is built inside the queued snapshot task, the hold test asserts the write is in flight, snapshot failures log under `bar-snapshot`. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; EngineBarSnapshotTests 8/8, EngineRuntimeStateTests 9/9; full suite at de7f361 `swift test` exit=0 (156 tests in 30 suites and 298 tests in 37 suites, 0 failures). Reviews: round 1 APPROVED (claude), round 2 APPROVED (claude), one optional nit accepted.
