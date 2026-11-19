@@ -29,6 +29,13 @@ struct EngineDispatchTests {
         var windows: [WindowKey] = []
     }
 
+    private let leftAtParkPoint = LeftAtParkPoint()
+
+    /// The windows the Engine reported as left at their park point, in order.
+    @MainActor private final class LeftAtParkPoint {
+        var windows: [WindowKey] = []
+    }
+
     init() {
         windowSystem = FakeWindowSystem(apps: [
             ObservedApp(
@@ -58,7 +65,8 @@ struct EngineDispatchTests {
             runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
             trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [], hud: FakeHUD(), scheduler: scheduler,
-            reparkCapped: { [cappedReparks] in cappedReparks.windows.append($0) })
+            reparkCapped: { [cappedReparks] in cappedReparks.windows.append($0) },
+            leftAtParkPoint: { [leftAtParkPoint] in leftAtParkPoint.windows.append($0) })
         engine.watchTrustAndTiling()
         await engine.launching?.value
         return engine
@@ -310,6 +318,66 @@ struct EngineDispatchTests {
         await engine.process(.observed(beforeTheRestore))
 
         #expect(recordedFrame(of: terminal11, in: engine) == rightHalf)
+    }
+
+    // MARK: Windows left at their park point
+
+    @Test func `a window whose restore failed is reported at the next scan, once`() async {
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        windowSystem.failingCalls = [.restore(terminal11, terminalFrame)]
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.waitForEffects()
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 981, width: 800, height: 500))
+        // The scheduler's clock stands still unless advanced, and a scan
+        // taken when the restore landed counts as one taken while it moved.
+        scheduler.advance(by: .seconds(1))
+
+        await engine.process(.observed(await observation()))
+
+        let terminal11Key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
+        #expect(leftAtParkPoint.windows == [terminal11Key])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a window whose restore is under way during the scan is not reported`() async {
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        scheduler.advance(by: .seconds(1))
+        windowSystem.holdsCalls = true
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await yield { windowSystem.heldCallCount == 1 }
+        #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 981, width: 800, height: 500))
+
+        await engine.process(.observed(await observation()))
+
+        #expect(leftAtParkPoint.windows.isEmpty)
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+    }
+
+    @Test func `a parked window that a comeback's switch restores is not reported`() async {
+        let engine = await launchedEngine()
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        setTerminal11Minimized(true)
+        await engine.process(.observed(await observation()))
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        #expect(windowSystem.frame(of: 12) == Frame(x: 1511, y: 981, width: 800, height: 500))
+        // Window 12's park landed before the scan, so it is not being moved.
+        scheduler.advance(by: .seconds(1))
+
+        // Window 11 restored from the Dock switches to workspace 1, which
+        // restores window 12, seen at its park point by the same scan.
+        setTerminal11Minimized(false)
+        await engine.process(.observed(await observation()))
+        await engine.waitForEffects()
+
+        #expect(engine.state.desk.active == WorkspaceID(rawValue: 1))
+        #expect(windowSystem.frame(of: 12) == vimFrame)
+        #expect(leftAtParkPoint.windows.isEmpty)
     }
 
     // MARK: ⌘Tab and the Dock

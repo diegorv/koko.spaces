@@ -228,4 +228,30 @@ extension WorkspaceState {
         return abs(topLeft.x - point.x) <= Self.parkPointTolerance
             && abs(topLeft.y - point.y) <= Self.parkPointTolerance
     }
+
+    /// The windows this state holds as shown that `observation` sees at
+    /// their own park point: a restore that failed or that the app ignored
+    /// left them there. Not those left alone in the observation, nor those
+    /// koko is still moving (`Observation.windowsBeingMoved`). Asked of the
+    /// state from before the observation, so a window the observation itself
+    /// restores, parked until then, is not one. Sorted by key; moves nothing.
+    package func windowsLeftAtParkPoint(in observation: Observation) -> [WindowKey] {
+        guard !observation.isSessionLocked, !observation.displays.isEmpty, let main = mainDisplay else { return [] }
+        let tracked = Dictionary(
+            windows.values.map { (Sighting(pid: $0.binding.pid, windowID: $0.binding.windowID), $0) },
+            uniquingKeysWith: { first, _ in first })
+        var keys: [WindowKey] = []
+        for app in observation.apps {
+            guard case .answered(let candidates) = app.answer else { continue }
+            for candidate in candidates {
+                guard let window = tracked[Sighting(pid: app.pid, windowID: candidate.windowID)],
+                    case .shown = window.visibility, !candidate.isLeftAlone,
+                    !observation.windowsBeingMoved.contains(window.key),
+                    isAtParkPoint(window, topLeft: CGPoint(x: candidate.frame.x, y: candidate.frame.y), on: main)
+                else { continue }
+                keys.append(window.key)
+            }
+        }
+        return keys.sorted { $0.rawValue < $1.rawValue }
+    }
 }

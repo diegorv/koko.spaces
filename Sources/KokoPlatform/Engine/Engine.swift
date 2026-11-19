@@ -1,4 +1,5 @@
 import Observation
+import os
 
 // Scoped imports: a plain `import KokoCore` brings in the core's `Observation`
 // type, which shadows the Observation module that `@Observable` expands into.
@@ -80,17 +81,29 @@ package final class Engine {
     /// the runtime state is written; nil in the app. A test seam: it lets a
     /// test check that each event's write lands before its effects (ADR-0005).
     @ObservationIgnored package var didHandle: (@MainActor (Event, [Effect]) -> Void)?
+    /// Told of each window an observation sees at its park point while the
+    /// state holds it as shown (`WorkspaceState.windowsLeftAtParkPoint`).
+    @ObservationIgnored let leftAtParkPoint: @MainActor (WindowKey) -> Void
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Event>
     @ObservationIgnored private let continuation: AsyncStream<Event>.Continuation
     @ObservationIgnored private var loop: Task<Void, Never>?
 
+    private static let observingLogger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "observing")
+
+    /// `reparkCapped` and `leftAtParkPoint` default to a log line.
     package init(
         displayProvider: any DisplayProvider, windowSystem: any WindowSystem, runtimeStateFile: any RuntimeStateFile,
         bootSession: BootSessionID, trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector,
         services: [any Service], hud: any HUD, scheduler: any Scheduler,
-        reparkCapped: (@MainActor (WindowKey) -> Void)? = nil
+        reparkCapped: (@MainActor (WindowKey) -> Void)? = nil,
+        leftAtParkPoint: (@MainActor (WindowKey) -> Void)? = nil
     ) {
+        self.leftAtParkPoint =
+            leftAtParkPoint ?? { window in
+                Self.observingLogger.notice(
+                    "window \(window.rawValue, privacy: .public) is shown in the state but seen at its park point")
+            }
         self.displayProvider = displayProvider
         self.windowSystem = windowSystem
         self.runtimeStateFile = runtimeStateFile
@@ -168,6 +181,8 @@ package final class Engine {
     /// back from being left alone can add a switch, whose effects are not
     /// capped. An `observed` event is told first which windows the dispatcher
     /// is still moving, so their position read by the scan is not trusted.
+    /// After it, each window it saw left at its park point is reported; the
+    /// state from before it is asked, so a window it restores is not one.
     package func process(_ event: Event) async {
         var event = event
         if case .observed(var observation) = event {
@@ -191,6 +206,7 @@ package final class Engine {
             }
             effectDispatcher.dispatchReparks(
                 effects, observedAt: observation.time, wereParked: Set(wereParked.map(\.key)))
+            for window in before.windowsLeftAtParkPoint(in: observation) { leftAtParkPoint(window) }
         } else {
             effectDispatcher.dispatch(effects)
         }

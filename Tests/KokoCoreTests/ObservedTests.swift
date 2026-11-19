@@ -302,6 +302,50 @@ struct ObservedTests {
         #expect(state.workspaces == expected.workspaces)
     }
 
+    /// A settled observation of window 12 (600 × 400) with its top-left at
+    /// `x`, `y`; Terminal's park point on the main display is (1511, 981).
+    /// The state holds window 12 as shown unless `isParked`.
+    struct LeftAtParkPointRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        var x: Double = 1511
+        var y: Double = 981
+        var isMinimized = false
+        var isBeingMoved = false
+        var isParked = false
+        let isReported: Bool
+    }
+
+    @Test(arguments: [
+        LeftAtParkPointRow(testDescription: "shown and at its park point", isReported: true),
+        LeftAtParkPointRow(testDescription: "minimized at its park point", isMinimized: true, isReported: false),
+        LeftAtParkPointRow(
+            testDescription: "at its park point while koko is still moving it", isBeingMoved: true, isReported: false),
+        LeftAtParkPointRow(
+            testDescription: "just outside the tolerance", x: 1511 + WorkspaceState.parkPointTolerance + 1,
+            isReported: false),
+        LeftAtParkPointRow(testDescription: "parked at its park point", isParked: true, isReported: false),
+    ])
+    func `a window the state holds as shown is reported when seen at its own park point`(row: LeftAtParkPointRow) {
+        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        var state = twoTerminalWindows(displays: displays)
+        if row.isParked {
+            _ = state.handle(.newWorkspace)
+            expectInvariantsHold(state)
+        }
+        var observation = Fixtures.observation(
+            displays: displays,
+            apps: [
+                terminal([
+                    Fixtures.window(11, terminalFrame),
+                    Fixtures.window(
+                        12, Frame(x: row.x, y: row.y, width: 600, height: 400), isMinimized: row.isMinimized),
+                ])
+            ])
+        if row.isBeingMoved { observation.windowsBeingMoved = [WindowKey(rawValue: 2)] }
+
+        #expect(state.windowsLeftAtParkPoint(in: observation) == (row.isReported ? [WindowKey(rawValue: 2)] : []))
+    }
+
     @Test
     func `a window moved on the main display stays a member, shown at its new frame, with its placement unchanged`() {
         var state = twoTerminalWindows()

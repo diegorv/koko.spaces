@@ -6,7 +6,7 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -27,8 +27,10 @@
 
 **Rules:** SW-20, SW-23, SW-28, SW-43.
 
-- [ ] A failing core test and a failing Engine test show no report today.
-- [ ] With the fix they pass; the held-restore test sees no report; every existing test passes unchanged.
-- [ ] The typecheck check and the full suite pass.
+- [x] A failing core test and a failing Engine test show no report today.
+- [x] With the fix they pass; the held-restore test sees no report; every existing test passes unchanged.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-19, branch `issue/03-a-window-left-at-its-park-point-is-reported`: an observation now reports each shown window it sees at its park point (core report plus Engine wiring), with core and Engine tests; the review-1 fix added an Engine test that a parked window a comeback's switch restores is not reported. Full suite at 7b90c93: exit=0, 145 tests in 28 suites and 288 tests in 34 suites, none failed. Reviews: round 1 APPROVED, round 2 APPROVED (after a fix round).
