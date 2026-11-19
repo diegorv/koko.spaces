@@ -3,7 +3,7 @@
 **What to build:** from build mode, the user opens a full-screen editor that draws the workspace's current zone layout over one display.
 
 - A click splits a zone top and bottom. A right-click, or ⇧-click, splits it left and right.
-- Divider drags stick to halves, thirds, quarters and neighbouring edges.
+- Divider drags stick to halves, thirds, quarters and neighbouring edges. The divider move itself exists already: `.scratch/zone-resize/` Issue 01 adds it to `ZoneGeometry` (a run of overlapping edges, a magnet, a minimum side), for resizing a zoned window by a shared edge; the editor reuses it and adds the snap to neighbouring edges.
 - Deleting a zone makes its neighbour grow to fill the gap.
 - Each edit applies at once to this workspace on this display only, and is saved like any other change (UX-1). Esc reverts to the zone layout the editor opened with, and Done closes the editor.
 - Zones keep stable ids, so windows already in zones keep their zone through edits.
