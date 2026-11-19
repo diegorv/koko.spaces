@@ -8,6 +8,16 @@ import os
 /// Window frames come from the CoreGraphics window list, never from
 /// Accessibility, so a hung app costs nothing: at mouse-down the list gives
 /// the window under the cursor, and during the drag that window's bounds.
+///
+/// macOS also resizes a window from a few points outside its edge, over its
+/// neighbour or the desktop, so the window under the cursor may not be the
+/// one that moves (story 44). The mouse-down keeps the windows near the
+/// cursor (`windowsNearCursor`) with their bounds then; while the grabbed
+/// window, if any, keeps its size, the first of them whose size changes
+/// becomes the grabbed window, once per drag, and the core is sent a new
+/// `.down` for it, with the mouse-down's location and bounds, so its drag
+/// starts at the mouse-down. A move changes no size, so it never switches.
+///
 /// ⇧ comes from the combined session state, read on a 30 Hz timer from the
 /// first drag after a mouse-down until mouse-up, because a keyboard tap may
 /// trigger the Input Monitoring prompt.
@@ -49,6 +59,16 @@ package final class PointerService: Service {
     private var lastShift = false
     /// The window the mouse-down grabbed, with its bounds as last read.
     private var grabbed: WindowListEntry?
+    /// The grabbed window's bounds at mouse-down, which tell whether it is the one being resized.
+    private var grabbedStartFrame: Frame?
+    /// Where the button went down.
+    private var downLocation = CGPoint.zero
+    /// The windows near the cursor at mouse-down, with their bounds then;
+    /// empty once the grab has switched to one of them, or the button is up.
+    private var candidates: [WindowListEntry] = []
+    /// The last ⇧ reading sent to the core since the mouse-down: a switched
+    /// grab starts with ⇧ up in the core, so it is sent again when down.
+    private var shiftSent = false
 
     /// - Parameter isShiftDown: reads ⇧ from the combined session state.
     package init(
@@ -84,6 +104,7 @@ package final class PointerService: Service {
         queuedMouseEvents = 0
         isButtonDown = false
         grabbed = nil
+        candidates = []
     }
 
     /// Runs in the tap's callback, so it only starts or stops the flags
@@ -137,6 +158,7 @@ package final class PointerService: Service {
         guard session == self.session else { return }
         switch input {
         case .shift(let isDown):
+            shiftSent = isDown
             onPointer?(.shiftChanged(isShiftDown: isDown))
         case .mouse(let event):
             queuedMouseEvents -= 1
@@ -150,6 +172,10 @@ package final class PointerService: Service {
             let windowList = await windowSystem.onScreenWindowList()
             guard session == self.session else { return }
             grabbed = windowUnderCursor(location, in: windowList)
+            grabbedStartFrame = grabbed?.bounds
+            downLocation = location
+            candidates = windowsNearCursor(location, in: windowList)
+            shiftSent = false
             onPointer?(.down(location: location, window: grabbed))
         case .dragged(let location):
             guard queuedMouseEvents == 0, let frame = await grabbedFrame(in: session) else { return }
@@ -159,20 +185,51 @@ package final class PointerService: Service {
             guard session == self.session else { return }
             if let frame { onPointer?(.up(location: location, frame: frame)) }
             grabbed = nil
+            candidates = []
             onMouseUp?()
         }
     }
 
     /// The grabbed window's bounds in the window list now, or as last read
-    /// when it is no longer listed; nil when the mouse-down grabbed nothing
+    /// when it is no longer listed, after switching the grab to a window
+    /// near the cursor that is being resized; nil when nothing is grabbed
     /// or the service stopped meanwhile.
     private func grabbedFrame(in session: Int) async -> Frame? {
-        guard let window = grabbed else { return nil }
+        guard grabbed != nil || !candidates.isEmpty else { return nil }
         let windowList = await windowSystem.onScreenWindowList()
         guard session == self.session else { return nil }
-        if let entry = windowList.first(where: { $0.windowID == window.windowID && $0.pid == window.pid }) {
+        if let window = grabbed, let entry = windowList.first(where: { Self.isSameWindow($0, as: window) }) {
             grabbed = entry
         }
+        switchToResizedCandidate(in: windowList)
         return grabbed?.bounds
+    }
+
+    /// While the grabbed window, if any, keeps its mouse-down size, makes
+    /// the first candidate whose size has changed the grabbed window and
+    /// sends the core its mouse-down, with ⇧ again when it is held.
+    private func switchToResizedCandidate(in windowList: [WindowListEntry]) {
+        guard !candidates.isEmpty else { return }
+        if let grabbed, let start = grabbedStartFrame, Self.isResized(grabbed.bounds, from: start) { return }
+        for candidate in candidates {
+            guard let entry = windowList.first(where: { Self.isSameWindow($0, as: candidate) }),
+                Self.isResized(entry.bounds, from: candidate.bounds)
+            else { continue }
+            grabbed = entry
+            grabbedStartFrame = candidate.bounds
+            candidates = []
+            onPointer?(.down(location: downLocation, window: candidate))
+            if shiftSent { onPointer?(.shiftChanged(isShiftDown: true)) }
+            return
+        }
+    }
+
+    private static func isResized(_ frame: Frame, from start: Frame) -> Bool {
+        let tolerance = DragTuning.standard.sizeTolerance
+        return abs(frame.width - start.width) > tolerance || abs(frame.height - start.height) > tolerance
+    }
+
+    private static func isSameWindow(_ entry: WindowListEntry, as other: WindowListEntry) -> Bool {
+        entry.windowID == other.windowID && entry.pid == other.pid
     }
 }

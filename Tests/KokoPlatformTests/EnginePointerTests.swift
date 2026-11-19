@@ -228,4 +228,207 @@ struct EnginePointerTests {
         #expect(!grab.isShiftDown)
         #expect(!ZoneOverlayModel(engine.state).zones.isEmpty)
     }
+
+    // MARK: Resizes grabbed just outside the window's edge
+
+    private static let leftHalf = Frame(x: 0, y: 33, width: 756, height: 949)
+    private static let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+    private let notes = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+    private let terminal = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+
+    /// An Engine with its loop running, on Halves with Notes (A) snapped
+    /// into the left zone and Terminal (B) into the right one, both at
+    /// their zone frames. End it with `finish(_:)`.
+    private func halvesEngine() async throws -> (engine: Engine, loop: Task<Void, Never>) {
+        let engine = await makeEngine()
+        let loop = Task { await engine.run() }
+        let halves = try #require(BuiltInTemplates.all.first { $0.name == "Halves" })
+        engine.send(.chooseTemplate(halves, on: laptop.id))
+        try snap(notes, in: engine, to: Self.leftHalf)
+        try snap(terminal, in: engine, to: Self.rightHalf)
+        for _ in 0..<10_000 where engine.queuedEventCount > 0 { await Task.yield() }
+        await engine.waitForEffects()
+        #expect(windowSystem.frame(of: 21) == Self.leftHalf)
+        #expect(windowSystem.frame(of: 11) == Self.rightHalf)
+        return (engine, loop)
+    }
+
+    /// Handles every event sent so far and ends a `halvesEngine()` loop.
+    private func finish(_ run: (engine: Engine, loop: Task<Void, Never>)) async {
+        await pointer.handling?.value
+        run.engine.finish()
+        await run.loop.value
+    }
+
+    /// Sends a drag of `window` by its title bar onto the centre of `zone` and its drop there.
+    private func snap(_ window: LiveBinding, in engine: Engine, to zone: Frame) throws {
+        let frame = try #require(windowSystem.frame(of: window.windowID))
+        let titleBar = CGPoint(x: frame.x + 20, y: frame.y + 10)
+        let cursor = zone.center
+        let dropped = Frame(
+            x: frame.x + cursor.x - titleBar.x, y: frame.y + cursor.y - titleBar.y, width: frame.width,
+            height: frame.height)
+        let listed = WindowListEntry(windowID: window.windowID, pid: window.pid, layer: 0, bounds: frame)
+        engine.send(.pointer(.down(location: titleBar, window: listed)))
+        engine.send(.pointer(.dragged(location: cursor, frame: dropped)))
+        engine.send(.pointer(.up(location: cursor, frame: dropped)))
+    }
+
+    private func arrangement(in engine: Engine) throws -> Arrangement {
+        try #require(engine.state.activeWorkspace?.arrangements[engine.state.currentConfiguration])
+    }
+
+    private func placement(of window: LiveBinding, in engine: Engine) throws -> Placement? {
+        let key = try #require(key(of: window.windowID, in: engine))
+        let member = try #require(engine.state.activeWorkspace?.members.values.first { $0.window == key }?.id)
+        return try arrangement(in: engine).placements[member]
+    }
+
+    /// Mouse-down at `grab`, Notes' width set to `width` as macOS would
+    /// while resizing it, and a drop with the cursor as far right of Notes'
+    /// new edge as the grab was; ⇧ is held from the first drag when `shift` is set.
+    private func resizeNotes(grabbedAt grab: CGPoint, to width: Double, shift: Bool = false) async throws {
+        let start = try #require(windowSystem.frame(of: 21))
+        mouseTap.send(.down(at: grab))
+        await pointer.handling?.value
+        shiftKey.isDown = shift
+        windowSystem.move(notes) { $0.width = width }
+        let cursor = CGPoint(x: grab.x + width - start.width, y: grab.y)
+        mouseTap.send(.dragged(to: cursor), .up(at: cursor))
+    }
+
+    /// The divider of Halves sits at `split` (a fraction of the visible
+    /// frame), both windows keep their zones, and each window is at its new
+    /// zone frame, the neighbour by a restore.
+    private func expectSplit(
+        at split: Double, in engine: Engine, sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let zones = try #require(try arrangement(in: engine).zoneLayouts[laptop.id]).zones
+        #expect(zones.count == 2, sourceLocation: sourceLocation)
+        #expect(abs(zones[0].rect.w - split) < 1e-9, "left zone \(zones[0].rect)", sourceLocation: sourceLocation)
+        #expect(abs(zones[1].rect.x - split) < 1e-9, "right zone \(zones[1].rect)", sourceLocation: sourceLocation)
+        #expect(
+            try placement(of: notes, in: engine) == .zone(id: zones[0].id, display: laptop.id),
+            sourceLocation: sourceLocation)
+        #expect(
+            try placement(of: terminal, in: engine) == .zone(id: zones[1].id, display: laptop.id),
+            sourceLocation: sourceLocation)
+        let visible = laptop.visibleFrame.rect
+        let left = Frame(ZoneGeometry.frame(for: zones[0].rect.fraction, in: visible))
+        let right = Frame(ZoneGeometry.frame(for: zones[1].rect.fraction, in: visible))
+        #expect(windowSystem.calls.contains(.restore(terminal, right)), sourceLocation: sourceLocation)
+        #expect(windowSystem.frame(of: 21) == left, sourceLocation: sourceLocation)
+        #expect(windowSystem.frame(of: 11) == right, sourceLocation: sourceLocation)
+    }
+
+    @Test
+    func `a resize grabbed 2 points outside a zoned window's shared edge, over its neighbour, moves the divider`()
+        async throws
+    {
+        let run = try await halvesEngine()
+        let engine = run.engine
+
+        try await resizeNotes(grabbedAt: CGPoint(x: 758, y: 500), to: 900)
+        await finish(run)
+
+        try expectSplit(at: 900.0 / 1512, in: engine)
+    }
+
+    @Test func `a resize outside the edge that the window list shows only from a later drag is the resized window's`()
+        async throws
+    {
+        let run = try await halvesEngine()
+        let engine = run.engine
+        let grab = CGPoint(x: 758, y: 500)
+
+        mouseTap.send(.down(at: grab))
+        await pointer.handling?.value
+        // The window list still shows both windows at their mouse-down sizes.
+        mouseTap.send(.dragged(to: CGPoint(x: 800, y: 500)))
+        await pointer.handling?.value
+        windowSystem.move(notes) { $0.width = 900 }
+        let cursor = CGPoint(x: 902, y: 500)
+        mouseTap.send(.dragged(to: cursor))
+        await pointer.handling?.value
+        mouseTap.send(.up(at: cursor))
+        await finish(run)
+
+        try expectSplit(at: 900.0 / 1512, in: engine)
+    }
+
+    @Test func `a grab switches to a resized window at most once per drag`() async throws {
+        let run = try await halvesEngine()
+        let engine = run.engine
+
+        mouseTap.send(.down(at: CGPoint(x: 758, y: 500)))
+        await pointer.handling?.value
+        windowSystem.move(notes) { $0.width = 900 }
+        mouseTap.send(.dragged(to: CGPoint(x: 902, y: 500)))
+        await pointer.handling?.value
+        // Notes back at its mouse-down size and Terminal resized: still Notes' drag.
+        windowSystem.move(notes) { $0.width = 756 }
+        windowSystem.move(terminal) { $0.width = 600 }
+        mouseTap.send(.dragged(to: CGPoint(x: 758, y: 500)))
+        await finish(run)
+
+        guard case .resizing(let grab) = engine.state.drag else {
+            Issue.record("expected a resize, got \(engine.state.drag)")
+            return
+        }
+        #expect(grab.window == key(of: 21, in: engine))
+        #expect(grab.frame == Self.leftHalf)
+    }
+
+    @Test func `a resize grabbed in the gap between two zoned windows is the resized window's`() async throws {
+        let run = try await halvesEngine()
+        let engine = run.engine
+        // Notes' right edge 4 points left of Terminal's left edge.
+        windowSystem.move(notes) { $0.width = 752 }
+
+        try await resizeNotes(grabbedAt: CGPoint(x: 754, y: 500), to: 900)
+        await finish(run)
+
+        try expectSplit(at: 900.0 / 1512, in: engine)
+    }
+
+    @Test func `a move started 2 points outside a neighbour's edge stays a move of the window under the cursor`()
+        async throws
+    {
+        let run = try await halvesEngine()
+        let engine = run.engine
+
+        mouseTap.send(.down(at: CGPoint(x: 758, y: 500)))
+        await pointer.handling?.value
+        windowSystem.move(terminal) { $0.x += 50 }
+        mouseTap.send(.dragged(to: CGPoint(x: 808, y: 500)))
+        await finish(run)
+
+        guard case .moving(let grab, _) = engine.state.drag else {
+            Issue.record("expected a move, got \(engine.state.drag)")
+            return
+        }
+        #expect(grab.window == key(of: 11, in: engine))
+        #expect(grab.frame == Frame(x: 806, y: 33, width: 756, height: 949))
+    }
+
+    @Test func `with ⇧ held, a resize grabbed outside the edge is a free placement of the resized window`()
+        async throws
+    {
+        let run = try await halvesEngine()
+        let engine = run.engine
+        let before = try arrangement(in: engine)
+        let terminalPlacement = try placement(of: terminal, in: engine)
+        let callsBefore = windowSystem.calls
+
+        try await resizeNotes(grabbedAt: CGPoint(x: 758, y: 500), to: 900, shift: true)
+        await finish(run)
+
+        #expect(
+            try placement(of: notes, in: engine)
+                == .free(frame: Frame(x: 0, y: 33, width: 900, height: 949), display: laptop.id))
+        #expect(try placement(of: terminal, in: engine) == terminalPlacement)
+        #expect(try arrangement(in: engine).zoneLayouts == before.zoneLayouts)
+        #expect(windowSystem.calls == callsBefore)
+        #expect(windowSystem.frame(of: 11) == Self.rightHalf)
+    }
 }

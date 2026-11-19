@@ -12,7 +12,7 @@ Make the pointer follow the window that is actually resized:
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -30,6 +30,10 @@ Make the pointer follow the window that is actually resized:
 
 **Rules:** SW-7, SW-8, SW-15, SW-20, SW-22, SW-23.
 
-- [ ] The tests fail first, then pass; every existing test passes unchanged.
-- [ ] A resize grabbed outside the window's edge, over the neighbour or a gap, is recorded as that window's resize.
-- [ ] The typecheck check and the full suite pass.
+- [x] The tests fail first, then pass; every existing test passes unchanged.
+- [x] A resize grabbed outside the window's edge, over the neighbour or a gap, is recorded as that window's resize.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-19, branch issue/04-grab-the-window-being-resized: a mouse-down within 6 points outside a window's edge (over a neighbour or a gap) lists that window as a candidate, and the first candidate resized during the drag takes the grab, at most once per drag (with the ⇧ reading re-sent). Review fixes: tests for a late switch and a single switch per drag, one `resizeMargin` value, the per-row margin assertion dropped. Typecheck and lint exit 0; targeted files pass; full suite at 3562fa3 exit=0, 0 failed. Reviews: round 1 APPROVED, round 2 APPROVED.

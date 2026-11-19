@@ -12,12 +12,20 @@ package struct DragTuning: Equatable, Sendable {
     /// How close a dropped divider must come to a half, third or quarter, as
     /// a fraction of the visible frame on the moved axis, to snap to it.
     package var magnetDistance: Double
+    /// How far outside a window's bounds, in points, a mouse-down may still
+    /// be resizing it: macOS gives every window a resize area a few points
+    /// past its edges (`windowsNearCursor`).
+    package var resizeMargin: Double
 
-    package init(moveThreshold: Double, sizeTolerance: Double, highlightInset: Double, magnetDistance: Double = 0.02) {
+    package init(
+        moveThreshold: Double, sizeTolerance: Double, highlightInset: Double, magnetDistance: Double = 0.02,
+        resizeMargin: Double = 6
+    ) {
         self.moveThreshold = moveThreshold
         self.sizeTolerance = sizeTolerance
         self.highlightInset = highlightInset
         self.magnetDistance = magnetDistance
+        self.resizeMargin = resizeMargin
     }
 
     package static let standard = DragTuning(moveThreshold: 4, sizeTolerance: 2, highlightInset: 6)
