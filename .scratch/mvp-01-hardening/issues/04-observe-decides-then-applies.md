@@ -8,7 +8,7 @@
 
 **Blocked by:** 01, 02, 03
 
-**Status:** needs-triage
+**Status:** resolved
 
 **Notes:**
 
@@ -20,8 +20,10 @@
 
 **Rules:** SW-23, SW-29, SW-40.
 
-- [ ] `observe` calls one decide step, whose result holds "left for another display" apart from "gone", and then applies that result (checked by reading).
-- [ ] Every existing test passes unchanged, and no test file is edited.
-- [ ] The typecheck check and the full suite pass.
+- [x] `observe` calls one decide step, whose result holds "left for another display" apart from "gone", and then applies that result (checked by reading).
+- [x] Every existing test passes unchanged, and no test file is edited.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-19, branch `issue/04-observe-decides-then-applies`: `observe` now calls one decide step whose `Decision` keeps "left for another display" apart from "gone", then applies it. Fix round: the `Decision.escaped` doc comment now says a tab swap's escape is found by `apply` on refresh. Tests: `swift build --build-tests`, `scripts/lint.sh`, `scripts/test-file.sh Tests/KokoCoreTests/ObservedTests.swift` passed; full suite at 533f30e: 288 tests in 34 suites passed (exit=0). Reviews: round 1 APPROVED, round 2 APPROVED.

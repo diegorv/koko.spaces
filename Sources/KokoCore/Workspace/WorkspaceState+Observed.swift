@@ -18,14 +18,55 @@ extension WorkspaceState {
     ///
     /// A locked session, an observation with no display (sleep and wake
     /// glitches) or one before the first launch is ignored entirely.
+    ///
+    /// It first decides what each sighting means (`decide`), then applies
+    /// that decision (`apply`).
     mutating func observe(_ observation: Observation) -> [Effect] {
         guard desk.active != nil, !observation.isSessionLocked, !observation.displays.isEmpty else { return [] }
+        guard let decision = decide(observation) else { return [] }
+        return apply(decision, of: observation)
+    }
 
+    /// What an observation means for the tracked windows and for the new
+    /// ones, as `decide` finds it and `apply` carries it out.
+    private struct Decision {
+        /// The main display once the observation's displays are adopted.
+        let main: Display
+        /// The displays are unchanged and no desk re-assert is pending: only
+        /// then do windows leave or escape.
+        let isSettled: Bool
+        /// The windows left alone before the observation refreshed them.
+        let wasLeftAlone: [WindowKey]
+        /// Tracked windows CoreGraphics no longer lists, or whose app is no
+        /// longer running, that no tab swap explains.
+        let gone: Set<WindowKey>
+        /// Tracked windows now centred on another display (`Refresh.leaves`),
+        /// kept apart from gone ones.
+        let leftForAnotherDisplay: Set<WindowKey>
+        /// A gone window and the one new window of its app that is the same
+        /// window with a new id (ADR-0004).
+        let tabSwaps: [(window: WindowKey, candidate: WindowCandidate)]
+        /// New managed windows centred on the main display, in observation
+        /// order; tab swaps are not among them.
+        let newcomers: [(app: ObservedApp, candidate: WindowCandidate)]
+        /// Parked windows seen centred on the main display again. A tab
+        /// swap's escape is not here: `apply` finds it when it refreshes the
+        /// swapped window.
+        let escaped: Set<WindowKey>
+    }
+
+    /// The first step of `observe`: adopts the observation's displays,
+    /// updates eligibility, refreshes every tracked window the observation
+    /// sees (titles, left-alone states, shown frames) and sorts the
+    /// sightings into a `Decision`. Not pure: those changes happen here, in
+    /// this order, and `apply` reads the refreshed left-alone states. Nil
+    /// when no main display remains.
+    private mutating func decide(_ observation: Observation) -> Decision? {
         // A plug, an unplug, a closed lid, another main display, or a known
         // display's frame changing alone (a resolution change): every frame
         // the state keeps follows the new displays first, no window leaves
         // for being on another display, and the desk is re-asserted on the
-        // new main display below.
+        // new main display in `apply`.
         let isSameConfiguration =
             DisplayConfigurationID(displays: observation.displays.map(\.id)) == currentConfiguration
             && observation.displays.first(where: \.isMain)?.id == mainDisplay?.id
@@ -37,7 +78,7 @@ extension WorkspaceState {
         } else {
             adoptDisplays(observation.displays)
         }
-        guard let main = mainDisplay else { return [] }
+        guard let main = mainDisplay else { return nil }
         // Until a display change's re-assert has run, the observation counts
         // as one after a change: no window leaves or escapes.
         let isSettled = isSameConfiguration && !isDeskReassertPending
@@ -48,20 +89,21 @@ extension WorkspaceState {
 
         // A tracked window is gone only on CoreGraphics' or the process's word,
         // never because an app's Accessibility answer left it out.
-        let gone = windows.values.filter {
+        let goneWindows = windows.values.filter {
             !listed.contains($0.binding.windowID) || !observation.runningPIDs.contains($0.binding.pid)
         }
-        var leaving = Set(gone.map(\.key))
+        var gone = Set(goneWindows.map(\.key))
         let tracked = Dictionary(
             windows.values.map { (Sighting(pid: $0.binding.pid, windowID: $0.binding.windowID), $0.key) },
             uniquingKeysWith: { first, _ in first })
 
         var joining: [(app: ObservedApp, candidate: WindowCandidate)] = []
+        var leftForAnotherDisplay: Set<WindowKey> = []
         var escaped: Set<WindowKey> = []
         func record(_ outcome: Refresh, of key: WindowKey) {
             switch outcome {
             case .stays: break
-            case .leaves: leaving.insert(key)
+            case .leaves: leftForAnotherDisplay.insert(key)
             case .escaped: escaped.insert(key)
             }
         }
@@ -69,7 +111,7 @@ extension WorkspaceState {
             guard case .answered(let candidates) = app.answer else { continue }
             for candidate in candidates {
                 if let key = tracked[Sighting(pid: app.pid, windowID: candidate.windowID)] {
-                    guard !leaving.contains(key) else { continue }
+                    guard !gone.contains(key), !leftForAnotherDisplay.contains(key) else { continue }
                     record(
                         refresh(
                             key, from: candidate, main: main, observation: observation,
@@ -85,31 +127,53 @@ extension WorkspaceState {
 
         // A native-tab swap: exactly one window of an app gone and exactly one
         // new in the same observation is the same window with a new id.
-        let goneByPID = Dictionary(grouping: gone.filter { observation.runningPIDs.contains($0.binding.pid) }) {
+        let goneByPID = Dictionary(grouping: goneWindows.filter { observation.runningPIDs.contains($0.binding.pid) }) {
             $0.binding.pid
         }
         let joiningByPID = Dictionary(grouping: joining.indices) { joining[$0].app.pid }
+        var tabSwaps: [(window: WindowKey, candidate: WindowCandidate)] = []
         var swapped: Set<Int> = []
-        for (pid, goneWindows) in goneByPID {
-            guard goneWindows.count == 1, let goneWindow = goneWindows.first, let indices = joiningByPID[pid],
+        for (pid, goneOfApp) in goneByPID {
+            guard goneOfApp.count == 1, let goneWindow = goneOfApp.first, let indices = joiningByPID[pid],
                 indices.count == 1, let index = indices.first
             else { continue }
-            windows[goneWindow.key]?.binding.windowID = joining[index].candidate.windowID
-            leaving.remove(goneWindow.key)
+            gone.remove(goneWindow.key)
             swapped.insert(index)
-            let outcome = refresh(
-                goneWindow.key, from: joining[index].candidate, main: main, observation: observation,
-                isSettled: isSettled)
-            if outcome == .escaped { escaped.insert(goneWindow.key) }
+            tabSwaps.append((goneWindow.key, joining[index].candidate))
         }
 
+        return Decision(
+            main: main, isSettled: isSettled, wasLeftAlone: wasLeftAlone, gone: gone,
+            leftForAnotherDisplay: leftForAnotherDisplay, tabSwaps: tabSwaps,
+            newcomers: joining.indices.filter { !swapped.contains($0) }.map { joining[$0] },
+            escaped: escaped)
+    }
+
+    /// The second step of `observe`: carries out `decision` and returns the
+    /// effects. Tab swaps re-bind and refresh their window, gone windows and
+    /// those left for another display are forgotten, comebacks are followed
+    /// and, after a display change, the desk is re-asserted; then, once the
+    /// left mouse button is up, newcomers join and escaped windows are parked
+    /// again.
+    private mutating func apply(_ decision: Decision, of observation: Observation) -> [Effect] {
+        let main = decision.main
+        let isSettled = decision.isSettled
+        var escaped = decision.escaped
+        for swap in decision.tabSwaps {
+            windows[swap.window]?.binding.windowID = swap.candidate.windowID
+            let outcome = refresh(
+                swap.window, from: swap.candidate, main: main, observation: observation, isSettled: isSettled)
+            if outcome == .escaped { escaped.insert(swap.window) }
+        }
+
+        let leaving = decision.gone.union(decision.leftForAnotherDisplay)
         for key in leaving.sorted(by: { $0.rawValue < $1.rawValue }) {
             forgetWindow(key)
         }
         // Followed whatever the button, since the left-alone states are
         // already refreshed, and before new windows join, so that they join
         // the workspace the desk switches to.
-        let comeback = followComebacks(wasLeftAlone.filter { windows[$0]?.isLeftAlone == false })
+        let comeback = followComebacks(decision.wasLeftAlone.filter { windows[$0]?.isLeftAlone == false })
         // After a display change the re-assert puts every window in place,
         // the comeback's included, once the button is up (story 55); until
         // then it is pending and the comeback's moves stand.
@@ -119,7 +183,7 @@ extension WorkspaceState {
         // still down; it joins on the first observation after the drop (story 68).
         // Story 55: nothing is pulled from the user's hand.
         guard !observation.isLeftMouseDown else { return moves + comeback.focus }
-        for (index, entry) in joining.enumerated() where !swapped.contains(index) {
+        for entry in decision.newcomers {
             joinActiveWorkspace(entry.candidate, of: entry.app, on: main)
         }
         // A comeback's switch may have restored an escaped window already.
