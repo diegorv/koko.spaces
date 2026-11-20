@@ -22,7 +22,7 @@
 
 - The reducer re-checks a click (Issue 04): only a workspace that is still active and still has missing members with no claim gets launches. So an offer that lingers after the user switches away (D4's accepted glitch, about as long as the offer's fade) does nothing wrong when clicked. A longer fade for an offer lengthens that linger.
 - The two direct HUD calls that are not effects stay as they are: the grant tip (Engine+Trust.swift:24) and the debug probes (Sources/KokoPlatform/Debug/DebugProbes.swift:57-126).
-- A HUD message for a failed launch, if the owner wants one, is Issue 11's (its Q-X): it is a plain announcement and needs no action.
+- The HUD message for a failed launch is Issue 11's (the owner's answer to its Q-X): a plain announcement, with no action.
 - MVP 03 Issue 04's "Arrange" HUD reuses Issue 04's offer effect case and this Issue's seam (a message with one action), so the seam names no missing apps.
 - Issue 11 also edits Engine.swift and EffectDispatcher.swift (the batch hand-off at Engine.swift:236-246). Both Issues may run at once; the edits sit in different places.
 - How the panel looks, where it sits, whether a click activates koko and how long it stays are checked by hand (SW-24, release gate item 3); no criterion depends on them.

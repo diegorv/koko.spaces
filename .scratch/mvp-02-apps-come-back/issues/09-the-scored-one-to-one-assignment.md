@@ -14,10 +14,10 @@
   4. the same display id and a frame distance of at most `frameMatchTolerance` (0.03), where the distance is the largest absolute difference among the four fractions x, y, w and h;
   5. creation order: any remaining pair of that bundle id.
 
-  Subrole: as Q7 decides. Whether evidence 4 and 5 may pair windows whose titles are both known and differ: as Q5 decides.
+  Subrole: a pair whose subroles are both known and differ never pairs, at any level (Q7). Evidence 4 and 5 may pair any remaining pair, titles both known and different included (Q5).
 - **Assignment.** Greedy: repeatedly take the unpaired pair with the strongest evidence. Ties go to the smaller frame distance (a pair without one counts as farther than any pair with one), then the smaller difference in creation rank (a pair without one last), then the remembered side in the order Issue 02 fixes for missing members (records before members; among members, Issue 02's rule, then the lowest member id; among records, the lowest window key), then the lowest observed window id. Each remembered window and each observed window is in at most one pair. A pair made on evidence 4 or 5 is **guessed**. The result lists the pairs, each with its evidence level and whether it is guessed, plus the unpaired windows on both sides. Where and how a guessed mark is kept in the state is 03's (its Q4).
 - **Live binding stays outside.** The spec's first step, live binding, is relaunch's `isLive` (Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:37-42). A record matched that way is never passed in.
-- **Issue 02's fill in `observe`** pairs a new window with a missing member on evidence 1 or 2 only (exact title came with Issue 02; document comes now). Evidence 3 to 5 never fill in `observe` (spec: "only if it matches by document or title"), subject to Q8. Everything else about the fill is Issue 02's: a filled member of the active workspace is restored, and one of a workspace that is not active is parked.
+- **Issue 02's fill in `observe`** pairs a new window with a missing member on evidence 1 or 2 only (exact title came with Issue 02; document comes now). Evidence 3 to 5 never fill in `observe` (spec: "only if it matches by document or title"): the fill counts the exact title only, never the normalized title (Q8). Everything else about the fill is Issue 02's: a filled member of the active workspace is restored, and one of a workspace that is not active is parked.
 - `frameMatchTolerance` is a named constant next to `processStartTolerance` (WorkspaceState+Relaunch.swift:4): a tuning value, and a guess until the release gate.
 
 **Files:** Sources/KokoCore/Workspace/FingerprintMatch.swift, Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift, Sources/KokoCore/Workspace/WorkspaceState+Observed.swift, Tests/KokoCoreTests/FingerprintMatchTests.swift, Tests/KokoCoreTests/FillMissingMemberTests.swift
@@ -31,11 +31,12 @@
 
 **Blocked by:** 02, 08
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Notes:**
 
-- Why needs-info: Q5 and Q7 change which pairs the table tests expect, and Q8 changes the fill test. Once they are answered and recorded under Comments, this Issue is ready-for-agent.
+- Accepted with Q5 (a): after a reboot a "Mail" window can take the place of a "Docs" record by frame or creation order and, in a workspace that is not active, be parked (Issue 03, Q9). The other way was frame and creation order only when at least one side has no title.
+- Accepted with Q8 (a): a mail window whose title went from "(3) Inbox" to "(4) Inbox" while its app was closed does not fill in `observe`. The other way was counting the normalized title too.
 - E16: MVP 04 Issue 03 restates this one-to-one assignment for shared windows. Nothing here prepares for that.
 - The assignment is per bundle id and pools every pid of the bundle id, so two Chrome processes, or an app relaunched with a new pid, compare as one app.
 - Fractions of the visible frame, as 08 stores them (`ZoneRect` and `FractionRect` mean the same, ZoneRect.swift:3, FractionRect.swift:3-4).
@@ -48,18 +49,15 @@
 - [ ] Two untitled windows of one app pair with two untitled records by frame, guessed. With their frames more than 3 % apart, they pair by creation order, guessed.
 - [ ] A frame within 3 % on another display id is no frame evidence.
 - [ ] Three remembered windows and two observed ones leave the remembered window with the weakest evidence unpaired; two remembered and three observed leave one observed window unpaired.
-- [ ] Rows for Q5 and Q7 as answered.
-- [ ] A reducer test: a new window with the same document as a missing member of the active workspace, and another title, fills it in `observe` and returns the restore Issue 02's fill returns; a new window that matches only by frame does not fill and joins the active workspace. A row for Q8 as answered.
+- [ ] A row: two windows whose titles are both known and differ, on the same display with frames within 3 %, pair by frame, guessed. A row: a pair with the same exact title whose subroles are both known and differ (a dialog and a standard window) does not pair; with one subrole unknown, it pairs.
+- [ ] A reducer test: a new window with the same document as a missing member of the active workspace, and another title, fills it in `observe` and returns the restore Issue 02's fill returns; a new window that matches only by frame does not fill and joins the active workspace; a new window whose title differs from the member's exactly but normalizes the same ("(4) Inbox" for "(3) Inbox") does not fill and joins the active workspace.
 - [ ] Invariants hold after every step of the reducer tests (SW-23).
 - [ ] The typecheck check and the full suite pass.
-
-**Open for the owner** (numbered as in the triage report):
-
-- **Q5. May frame and creation order pair two windows whose titles are both known and differ?** (a) Yes, any remaining pair: more windows come back to a workspace, but after a reboot a "Mail" window can take the place of a "Docs" record and, in a workspace that is not active, be parked (03's Q9). (b) Only when at least one side has no title: fewer wrong guesses, but a window whose title changed while koko was not running joins the active workspace.
-- **Q7. Subrole** (also open on 08): (a) both known and different never pair, so a dialog never takes a standard window's place; (b) subrole is not used for matching, and 08 stores it for no reader; (c) subrole is dropped from 08.
-- **Q8. Does the fill in `observe` count a normalized title as "title"?** (a) Exact title only (Issue 02's rule): a mail window whose title went from "(3) Inbox" to "(4) Inbox" while its app was closed does not fill. (b) Normalized title too: it fills, and so does any other window of that app whose title normalizes the same way.
 
 ## Comments
 
 - 2026-11-19, triage: the owner chose the full split (15 Issues). This Issue is the scored assignment split out of the original Issue 03; it extends Issue 02's matcher, so it is blocked by 02 and 08.
 - 2026-11-19, triage: a new window that matches a missing member of a workspace that is not active becomes that member and is parked (owner's decision on Issue 02). A fill by document follows the same rule; this Issue builds no new path for it.
+- 2026-11-20, owner: Q5 (a), frame and creation order may pair any remaining pair, titles known and different included.
+- 2026-11-20, owner: Q7 (a), as in 08: a pair whose subroles are both known and differ never pairs.
+- 2026-11-20, owner: Q8 (a), the fill in `observe` counts exact title only, not the normalized title.

@@ -27,11 +27,10 @@
 
 **Blocked by:** 04
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Notes:**
 
-- Why needs-info: Q-S below decides whether the settle step exists, which changes three criteria. Once it is answered, this Issue is ready-for-agent.
 - Why the claim outlives the binding (D5): the activation of a launched app arrives after the observation that binds its window. An NSWorkspace activation asks for a scan and `activated` follows that scan's `observed` (LiveObservationTriggers.swift:54-57, 102-105; Engine+Observing.swift:17-33); an AX focus change sends `activated` at once and again after the scan (LiveObservationTriggers.swift:97-101). The first, sent before any observation lists the app, finds no claim's pid and takes today's untracked branch, which clears `focusedWindow` (WorkspaceState+Activated.swift:21-28); the hand-back then uses the usual focus choice.
 - **Fill order** in one observation, after the left-button guard, each step taking only the newcomers and missing members the earlier steps left: (1) Issue 06's marker, a newcomer whose app's pid, window id and process start equal a member's last live binding; (2) Issue 02's matcher, by exact title, and also by document once Issue 09 turns it into the scored assignment; (3) this Issue's claims, for a newcomer of a claim's pid still unpaired. A step-2 fill of a claimed member keeps its claim (above). A newcomer paired by none joins the active workspace as in MVP 01.
 - D3's invariant ("every claim names a missing member") and D5's lifetime meet here: from the binding until its re-check a claim names a member that has its window. The widened invariant above is the reading that keeps both.
@@ -41,12 +40,10 @@
 - Between this Issue's merge and Issue 11's, nothing sends `launchGaveUp` or `launchFinished`, so a claim made under reopen lives until koko quits and its app's activations switch nothing. No release falls in that gap (the release gate is at the end of the feature).
 - **Test first**, in KokoCore with fake states; invariants after every step (SW-23). Run the tests and see them fail before the change. Every existing test passes unchanged, the random sequences included, except Issue 04's title-fill row (above); if another must be edited, stop and report.
 
-**Open for the owner:**
+**Decided by the owner** (2026-11-20, Comments):
 
-- **Q-S. Settle before the first move, or move at first sight?**
-  - (a) Keep the settle (spec:37, "applies a settle delay (starting at 0.35 s), places the window, re-checks once"). Every launched window sits about 0.35 s where its app put it before the jump.
-  - (b) Restore at first sight, in the binding observation, and keep only the re-check. The jump comes about 0.35 s sooner; `awaitSettle` and `launchedWindowSettled` disappear, and the binding returns the restore and `awaitRecheck`; spec:37 changes. #06 saw no window change its frame after coming on screen.
-- **Triage picks, standing unless overruled:**
+- **Q-S. The settle stays** before the first move, then the single re-check (spec:37, "applies a settle delay (starting at 0.35 s), places the window, re-checks once"). Every launched window sits about 0.35 s where its app put it before the jump. The other way was a restore at first sight with only the re-check.
+- **Triage picks, accepted by the owner:**
   - The timers' shape: the reducer asks for each timer with an effect (`awaitSettle`, `awaitRecheck`) and the Engine sends an event back, so every step shows in reducer tests and no time constant enters the core (ADR-0002). The other way: the core stamps claims with observation times, the Engine schedules scans at deadlines it reads from the state, and the core decides by `Observation.time`, as eligibility does (Eligibility.swift:10, 30-43): fewer Event and Effect cases, tuning values in the core.
   - Binding order: title matches first, then claims in member-id order with newcomers in observation order, only windows of the claim's pid; with several apps of one bundle id, the latest process start.
   - A window bound for a workspace that is not active still goes through the settle and the re-check, with no move, so its claim lives until `launchFinished` as D5 says.
@@ -73,3 +70,5 @@
 - 2026-11-19, triage: self-activation (D5, option B with hand-back): while a launch claim for an app is alive, that app's activations cause no workspace switch, no bring-in and no sibling focus, and koko gives focus back to the active workspace's focused window. The claim lives until `launchFinished` or the give-up, not until the window is bound, and learns the app's pid from the observation. A window bound for a workspace that is not active is parked. Known, accepted cost: a deliberate ⌘Tab to the launching app bounces back during the launch.
 - 2026-11-19, triage: a new window that matches a missing member of a workspace that is not active becomes that member and is parked (D7); the same holds for a claimed window here.
 - 2026-11-19, triage: plan Q2 (D3): a claim is transient, and every claim names a missing member. With D5's lifetime, the invariant is widened here to a claim that holds its member's window.
+- 2026-11-20, owner: Q-S (a), keep the 0.35 s settle before the first move, then the single re-check.
+- 2026-11-20, owner: the triage picks are accepted as written.

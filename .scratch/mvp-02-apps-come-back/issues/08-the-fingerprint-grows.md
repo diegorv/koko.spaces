@@ -3,7 +3,7 @@
 **What to build:** no matching changes yet. The fingerprint (Sources/KokoCore/Workspace/Fingerprint.swift:3-11, today `app` and `title`) gains what the re-match (09, 03) reads, and a pure function normalizes titles ([spec](../spec.md), Implementation Decisions, the fingerprint bullet).
 
 - **`document`**: the window's AX document (`AXDocument`, a file URL string that document-based apps report; most apps report none). The Platform reads it next to the title in `AccessibilityElement.windowCandidates` (Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:29-34), through the same `string(_:_:)` helper (:134-136), into a new `WindowCandidate.document: String?` (Sources/KokoCore/Events/WindowCandidate.swift). A window that joins takes it from its candidate, as it takes the title (WorkspaceState+Membership.swift:14); `refresh` then sets it the way it sets the title (WorkspaceState+Observed.swift:261): only a non-empty value replaces the stored one.
-- **`subrole`**: taken from the candidate when the window joins (`joinActiveWorkspace`, WorkspaceState+Membership.swift:14), and refreshed with the title when the candidate's subrole is non-nil.
+- **`subrole`**: taken from the candidate when the window joins (`joinActiveWorkspace`, WorkspaceState+Membership.swift:14), and refreshed with the title when the candidate's subrole is non-nil. 09 reads it: a pair whose subroles are both known and differ never pairs, so a dialog never takes a standard window's place.
 - **In a missing member's snapshot only** (Issue 01 copies the tracked window's fingerprint into `Member.fingerprint` before the record is dropped; this Issue adds two fields to that copy):
   - `frame`: the window's last frame (the frame of `.shown(frame:)` or of `.parked(lastShown:)`) as fractions of the visible frame of the display the record names (`TrackedWindow.display`, looked up in the state's displays), computed with `ZoneGeometry.fraction(of:in:)` (Sources/KokoCore/Zones/ZoneGeometry+Fraction.swift:8-15) and stored as a `ZoneRect` (Sources/KokoCore/Zones/ZoneRect.swift:3-4, "fractions of a display's visible frame"), plus that display's id. Nil when the display is unknown or has no size.
   - `creationOrder`: the window's 0-based rank among the tracked windows of its bundle id, sorted by CoreGraphics window id ascending (`binding.windowID`).
@@ -33,11 +33,11 @@
 
 **Blocked by:** 01
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Notes:**
 
-- Why needs-info: only Q7 (below). Under (a) or (b) this Issue is ready-for-agent as written; under (c) the subrole bullet and its half of the second criterion go. Every other field, where it is set and how it is persisted are fixed above. The normalization list is a starting set, as the park-point tolerance was in mvp-01-hardening #01; the owner can veto it before the run.
+- The normalization list is a starting set, as the park-point tolerance was in mvp-01-hardening #01; the owner can veto it before the run.
 - Fractions of the visible frame, not of the full display frame: that is what `ZoneRect` and `FractionRect` mean today (ZoneRect.swift:3, FractionRect.swift:3-4), and `ZoneGeometry.fraction(of:in:)` already computes it. 09 compares the same fractions.
 - Whether browsers put their name in the AX title at all was not checked on a real Mac. If they do not, rule 3 does nothing.
 - One more AX attribute read per window per scan, under the existing messaging timeout (AccessibilityElement.swift:26, SW-6). Its cost was not measured.
@@ -56,10 +56,7 @@
 - [ ] Every existing test passes unchanged.
 - [ ] The typecheck check and the full suite pass.
 
-**Open for the owner** (numbered as in the triage report; the same question is open on 09):
-
-- **Q7. Subrole.** (a) A pair whose subroles are both known and differ never pairs in 09, so a dialog never takes a standard window's place; this Issue stores it as written. (b) Subrole is not used for matching; this Issue stores it for no reader. (c) Subrole is dropped from this Issue, and the spec's fingerprint bullet loses it.
-
 ## Comments
 
 - 2026-11-19, triage: the owner chose the full split (15 Issues). The original Issue 03 became 08 (this Issue, the fingerprint fields), 09 (the scored assignment) and 03 (relaunch re-matches).
+- 2026-11-20, owner: Q7 (a), subrole is stored; in 09, a pair whose subroles are both known and differ never pairs.

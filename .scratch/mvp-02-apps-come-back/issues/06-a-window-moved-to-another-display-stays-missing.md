@@ -26,11 +26,10 @@
 
 **Blocked by:** 01, 02
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Notes:**
 
-- **Why needs-info:** only the owner's approval of the two test changes under "Open for the owner" is missing. Once it is recorded under Comments, this Issue is ready-for-agent. The other open questions about such members are Issue 15's: what "its app runs" means, a window closed on the other display, and the bar's `missing` flag. They change none of the criteria here.
 - **Test first**, reducer tests with the invariants after every step (SW-23), table-shaped over `ClosedAppPolicy` where the policy is the only change (SW-20). Run them and see them fail before the change.
 - **The routes, checked at 010992d.**
   - `refresh` returns `.leaves` when all of these hold (WorkspaceState+Observed.swift:292-293):
@@ -63,7 +62,7 @@
 
   - Issue 01's tests that a window dropped with the cursor on another display, and one observed centred on another display, still leave under show. Issue 01 wrote them for this Issue to change.
 
-  Two more tests pin the forget, and their change is open below:
+  Two more tests pin the forget. With the owner's approval (option (a), Comments), each sets its workspace to forget and keeps every check unchanged, so it pins the forget row; their table and the park-point logic they test stay as they are:
   - the four `stays: false` rows (:264-272, :276-279) of ObservedTests `a shown window centred on another display stays in its workspace only while at its own park point and not left alone` (:255-328). Their `else` branch (:323-327) expects member 2 gone;
   - ObservedTests `a window seen shown on the main display no longer counts as at the position it was observed parked at` (:463-493). Its last check (:492) expects member 2 gone.
 
@@ -79,9 +78,6 @@
   - `ClosedAppPolicy` (ClosedAppPolicy.swift:1-2), where Issue 01 leaves it.
 - **Other Issues.** Issue 03's relaunch and Issue 09's assignment see these members as missing members. Neither needs the marker. Issue 15 reads the marker to tell these members from quit ones.
 - **Transitional:** MVP 03 Issue 01 removes this rule or narrows it to a display that is no longer connected (MVP 03 spec, triage note B10). The marker lets MVP 03 tell these members apart. That Issue's file does not mention the rule yet.
-- **Open for the owner:** approval to change the two tests above that the first version of this Issue did not name. Both run under the default policy. Options:
-  - (a) Set their workspace to forget, keep every check unchanged, and let them pin the forget row. Their table and the park-point logic they test stay as they are.
-  - (b) Keep the default policy and change the expected outcome to member 2 missing, with its placement and marker. The park-point test is then renamed, since "stays in its workspace" no longer tells the rows apart.
 
 **Rules:** SW-20, SW-23, SW-29, SW-35.
 
@@ -93,7 +89,7 @@
 - [ ] Reducer test: a newcomer with the marker's pid and window id but a process start beyond `processStartTolerance` does not match the marker.
 - [ ] Reducer test: a fill by Issue 02's title matcher clears the marker.
 - [ ] A codec test: a member with a marker round-trips, and a runtime-state file without the field decodes with no marker.
-- [ ] The tests in the Notes are updated as they say, and the two open ones as the owner chose; invariants hold after every step.
+- [ ] The tests in the Notes are updated as they say, and the two approved ones set their workspace to forget with every check kept; invariants hold after every step.
 - [ ] The typecheck check and the full suite pass.
 
 ## Comments
@@ -102,3 +98,4 @@
 - 2026-11-19, triage: the owner split the old Issue in two. This one, blocked by 01 and 02, makes the member and keeps a marker: the window's last live binding, so the window is matched exactly when it comes back to the main display. Issue 15, blocked by 04 and 06, keeps such members out of the HUD and reopen while their app runs.
 - 2026-11-19, triage: the owner decided that a new window matching a missing member of a workspace that is not active becomes that member and is parked, as Issue 02 says. This also applies to a window dragged back from another display.
 - 2026-11-19, triage: mvp-01-hardening #04 is done (e430515). `Decision.leftForAnotherDisplay` exists, and only `apply`'s union still forgets these windows.
+- 2026-11-20, owner: approved option (a): the two tests (the park-point rows with `stays: false`, and the test near :463) set their workspace to forget and keep every check.
