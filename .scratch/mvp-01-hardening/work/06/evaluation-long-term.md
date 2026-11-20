@@ -8,7 +8,7 @@ In MVP 02 koko launches an app for a missing member, and the app's new window ha
 
 ## 2. The options
 
-One fact holds under every option: **the claim lives in the core**. Issue 04 makes the planner pure and gives each member its own claim (`.scratch/mvp-02-apps-come-back/issues/04-…md:5,8`). Its own acceptance test is already C-shaped: "a new window of a claimed app fills the claimed member and is restored to its placement" (`:16`). So B does not save any core work. It adds a second owner to the claim's lifecycle.
+One fact holds under every option: **the claim lives in the core**. Issue 04 makes the planner pure and gives each member its own claim (`.scratch/archive/mvp-02-apps-come-back/issues/04-…md:5,8`). Its own acceptance test is already C-shaped: "a new window of a claimed app fills the claimed member and is restored to its placement" (`:16`). So B does not save any core work. It adds a second owner to the claim's lifecycle.
 
 | | B: the platform places | C: the core decides, effect | H: the core picks the frame at launch, the platform places |
 |---|---|---|---|
@@ -27,7 +27,7 @@ One fact holds under every option: **the claim lives in the core**. Issue 04 mak
   - the single place event that templates and the CLI reuse (Issue 05 `:3`; templates spec `:28-29`)
 
   Under B, launched windows are the only exception. The same template apply would place open windows through the core and launched windows through the platform.
-- MVP 03 adds a zone layout per display and display changes that settle in steps (`mvp-03-several-displays/spec.md:13,18,31`). MVP 04 adds a separate placement per workspace for shared windows (`mvp-04-edit-and-share/spec.md:24,30`). Under B each of these needs a platform-side twin, or the placer reads core state that has gone stale by the time the window appears (Affinity took 3.63 s).
+- MVP 03 adds a zone layout per display and display changes that settle in steps (`archive/mvp-03-several-displays/spec.md:13,18,31`). MVP 04 adds a separate placement per workspace for shared windows (`archive/mvp-04-edit-and-share/spec.md:24,30`). Under B each of these needs a platform-side twin, or the placer reads core state that has gone stale by the time the window appears (Affinity took 3.63 s).
 
 **The failure modes B makes likely are the ones MVP 01 hardening just fixed.** Issues 01, 02, 03, 07 and 08 were all about how the core sees a window while it is being moved, or about where a park actually lands. B also has to pick the window. That choice is hard, and Eligibility (`Eligibility.swift:30-62`) already makes it correctly. Chrome created 6-7 helper windows that never came on screen. Affinity kept a 587x511 window that never came on screen. koko joined only the real windows (Issue 06 Comments `:40-48`; `work/06/logs/`).
 

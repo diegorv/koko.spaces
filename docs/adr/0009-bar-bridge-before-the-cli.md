@@ -4,7 +4,7 @@ Status: accepted
 
 ## Context
 
-The owner's status bar needs three things from koko: the desk (which workspace is active, which apps each holds), a signal when it changes, and a way to switch. The CLI planned in `.scratch/cli-control/` gives the first and the third, but it comes after MVP 02, the template-with-apps slice and the CLI-prerequisites batch. It also has no push: its `watch` is a long-lived stream, and the bar runs one short process per event. The probes behind `.scratch/bar-bridge/spec.md` showed that sketchybar can listen to a distributed notification directly, that a koko-shaped menu-bar app receives a custom-scheme URL without coming to the front, and that koko's parking fires none of sketchybar's own window events.
+The owner's status bar needs three things from koko: the desk (which workspace is active, which apps each holds), a signal when it changes, and a way to switch. The CLI planned in `.scratch/archive/cli-control/` gives the first and the third, but it comes after MVP 02, the template-with-apps slice and the CLI-prerequisites batch. It also has no push: its `watch` is a long-lived stream, and the bar runs one short process per event. The probes behind `.scratch/bar-bridge/spec.md` showed that sketchybar can listen to a distributed notification directly, that a koko-shaped menu-bar app receives a custom-scheme URL without coming to the front, and that koko's parking fires none of sketchybar's own window events.
 
 ## Decision
 

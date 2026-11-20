@@ -66,4 +66,4 @@ MVP 02 is released when the human has worked through this list on an installed b
 
 - The ticket list is a sketch for triage; it gets detailed once MVP 01 has been lived with.
 - Cross-feature prerequisites are written on `**Also needs (other feature):**` lines, which relay-lite does not read; the main session gates them by hand.
-- The template-with-apps slice (`.scratch/mvp-02-templates-with-apps/`) comes right after this phase (roadmap decisions 9b and 9-order). Applying a template from the build-mode picker gives its closed apps the workspace's closed-app policy, through this phase's HUD (show) and launch planner (reopen) (roadmap decision 1), and places open windows through Issue 05's place event.
+- The template-with-apps slice (`.scratch/archive/mvp-02-templates-with-apps/`) comes right after this phase (roadmap decisions 9b and 9-order). Applying a template from the build-mode picker gives its closed apps the workspace's closed-app policy, through this phase's HUD (show) and launch planner (reopen) (roadmap decision 1), and places open windows through Issue 05's place event.

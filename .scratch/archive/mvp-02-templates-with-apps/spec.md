@@ -30,7 +30,7 @@ The user wants a workspace's apps and zones saved under a name and set up again 
 - A listed app whose window is a member of another workspace: the window stays there, the zone stays empty, and koko reports which app is in another workspace (roadmap decision 3-interim). Once mvp-04-edit-and-share #03 (shared windows) exists, applying shares that window instead (roadmap decision 3).
 - On a display configuration the template has no entry for, the main display's entry is used, and apps of the other displays become missing members (roadmap decision 4a). Before MVP 03 only the main display holds members, so this slice saves and applies the main display alone.
 - This slice does not wait for the zone layout editor (mvp-04-edit-and-share #01) (roadmap decision 4c).
-- Through the CLI, the same apply launches nothing, whatever the policy (D2; roadmap decision 2); that is the CLI's concern (`.scratch/cli-control/spec.md`).
+- Through the CLI, the same apply launches nothing, whatever the policy (D2; roadmap decision 2); that is the CLI's concern (`.scratch/archive/cli-control/spec.md`).
 
 ## Testing Decisions
 

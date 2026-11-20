@@ -6,7 +6,7 @@ The owner's status bar (sketchybar-v2, in the owner's dotfiles) shows one pill p
 
 ## Problem Statement
 
-With koko as the window manager, the bar's workspace pills stay frozen, and every koko window covers the bar. The bar has no way to learn which workspace is active, which apps each one holds, or that something changed. It also has no way to switch workspaces. The CLI that would answer this is several batches away ([cli-control](../cli-control/spec.md)), and it still would not push a change to the bar.
+With koko as the window manager, the bar's workspace pills stay frozen, and every koko window covers the bar. The bar has no way to learn which workspace is active, which apps each one holds, or that something changed. It also has no way to switch workspaces. The CLI that would answer this is several batches away ([cli-control](../archive/cli-control/spec.md)), and it still would not push a change to the bar.
 
 ## Solution
 

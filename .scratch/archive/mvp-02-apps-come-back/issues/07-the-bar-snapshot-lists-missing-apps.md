@@ -1,6 +1,6 @@
 # 07: The bar snapshot lists missing apps
 
-**What to build:** the bar snapshot (`snapshot.json`, [ADR-0009](../../../docs/adr/0009-bar-bridge-before-the-cli.md), `.scratch/bar-bridge/`) lists the apps of a workspace's missing members too, the owner's choice recorded in `.scratch/bar-bridge/spec.md:100`. Each entry of a workspace's `apps` gains `missing`: true when every member of that app in the workspace has no window, false otherwise, present on every entry. The field is added within `protocolVersion` 1. The bar-bridge Contract shows it.
+**What to build:** the bar snapshot (`snapshot.json`, [ADR-0009](../../../../docs/adr/0009-bar-bridge-before-the-cli.md), `.scratch/bar-bridge/`) lists the apps of a workspace's missing members too, the owner's choice recorded in `.scratch/bar-bridge/spec.md:100`. Each entry of a workspace's `apps` gains `missing`: true when every member of that app in the workspace has no window, false otherwise, present on every entry. The field is added within `protocolVersion` 1. The bar-bridge Contract shows it.
 
 **Files:** Sources/KokoCore/BarSnapshot/BarSnapshot.swift, Tests/KokoCoreTests/BarSnapshotTests.swift, .scratch/bar-bridge/spec.md
 

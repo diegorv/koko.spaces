@@ -15,7 +15,7 @@ Results go under Comments. This Issue is the human's: an agent launched on it ch
 - Why: reading the code cannot settle how real apps behave when opened without being activated (a Chrome session of several windows, a splash window, an Electron app that resizes), or whether one re-check after a settle delay is enough. This Issue measures that. A second open item, whether the difference in latency between B and C can be seen, needs koko's own step to be timed. This Issue does not time it (see "Not measured here"), so that item stays open unless the owner adds a probe.
 - Before the first launch, the owner decides where the timing log comes from: commands run outside the repository, with no change to koko, or a Debug-submenu probe added to koko first, as an agent Issue of its own with its own tests. No method was checked when this Issue was written. The Debug submenu shows no frames today (Sources/KokoCore/Debug/DebugWindowList.swift:4-25).
 - Pick apps that differ: Chrome with a session of several windows, one Electron app, one app with a splash window, one native app, and Zoom if it is in use.
-- Launch each app while it is closed, without bringing it to the front, standing in for MVP 02's `activates = false` (.scratch/mvp-02-apps-come-back/spec.md:36). `open -g -a <App>` was not checked as a stand-in.
+- Launch each app while it is closed, without bringing it to the front, standing in for MVP 02's `activates = false` (.scratch/archive/mvp-02-apps-come-back/spec.md:36). `open -g -a <App>` was not checked as a stand-in.
 - For 20 s from the launch, the timing log records the time and each window of the app with its frame. Mark:
   - when the first window appears;
   - when its frame last changes;
