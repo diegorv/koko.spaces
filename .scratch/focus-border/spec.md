@@ -21,7 +21,7 @@ koko draws one border, in the colour and width the owner sets, around the focuse
 
 ## Implementation Decisions
 
-- Validated by the prototype on branch `poc/focus-border` (45906f4, never merged): a panel copied from `ZoneOverlay`'s setup at `.floating` level, 4 pt wide, corner radius 12, around the frame koko placed the window at, grown by half the width. On the owner's Mac on 2026-11-19 it looked and behaved right. The owner rejected the per-zone colour: one colour only, and the width set alongside it.
+- Validated by a prototype (commit 45906f4 on branch `poc/focus-border`, never merged, deleted once Issue 01 shipped): a panel copied from `ZoneOverlay`'s setup at `.floating` level, 4 pt wide, corner radius 12, around the frame koko placed the window at, grown by half the width. On the owner's Mac on 2026-11-19 it looked and behaved right. The owner rejected the per-zone colour: one colour only, and the width set alongside it.
 - The prototype polled the frontmost window 30 times a second. The real one is a projection of the state, like `ZoneOverlayModel`, so the state has to know which window has focus now (see Issue 01).
 
 ## Out of Scope
