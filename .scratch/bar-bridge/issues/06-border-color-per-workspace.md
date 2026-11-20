@@ -2,7 +2,7 @@
 
 **What to build:** the owner runs JankyBorders (`borders`) for the focus border. A small listener outside koko gives the border a colour per workspace, so the active workspace shows at a glance. On each `dev.diegorv.koko-spaces.deskChanged` notification (Issue 03), it reads `snapshot.json` (Issue 02), takes the active workspace and runs `borders active_color=<colour>` for it. koko itself does not change: this is another consumer of the bar bridge, like the bar.
 
-**Files:** to decide at triage (see Notes)
+**Files:** none
 
 **Blocked by:** 03
 
