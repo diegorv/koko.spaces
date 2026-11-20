@@ -6,7 +6,7 @@
 
 **Blocked by:** 03
 
-**Status:** needs-triage
+**Status:** wontfix
 
 **Notes:**
 
@@ -25,3 +25,4 @@
 ## Comments
 
 - 2026-11-19: superseded by `.scratch/focus-border/` (Issue 01). The owner uninstalled JankyBorders; koko draws the border itself, for zoned windows only, in one colour the owner sets. Status left to the owner.
+- 2026-11-19, wontfix (owner's decision): JankyBorders is uninstalled; koko draws the border itself (focus-border Issue 01).
