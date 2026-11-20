@@ -10,7 +10,7 @@
 The MVP 01 invariant "every tracked window is a member of exactly one workspace" becomes "of at least one".
 
 **Blocked by:** none
-**Also needs (other feature):** mvp-02-apps-come-back #05 ("+" and ✕), mvp-01-one-display #15 (zones on every drag)
+**Also needs (other feature):** mvp-02-apps-come-back #13 ("+" and ✕), mvp-01-one-display #15 (zones on every drag)
 
 **Status:** needs-triage
 

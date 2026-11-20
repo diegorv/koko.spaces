@@ -13,7 +13,7 @@ Choosing a template with apps makes the active workspace that template (roadmap 
 Main display only. The spec's Open questions (which configurations Save records, whether the picker asks before replacing, forget policy, where leaving members go, the form of the report, which entry is the main display's) are answered at triage, before this Issue leaves needs-triage.
 
 **Blocked by:** none
-**Also needs (other feature):** mvp-02-apps-come-back released, in particular #01 (missing members), #04 (the HUD and the launch planner) and #05 (the place event)
+**Also needs (other feature):** mvp-02-apps-come-back released, in particular #01 (missing members), #04 (the launch planner and the offer effect), #10 (placing the launched window), #11 (the Engine launch), #12 (the HUD with Open) and #05 (the place event)
 
 **Status:** needs-triage
 
