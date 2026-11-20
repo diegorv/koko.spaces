@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** wontfix
 
 **Notes:**
 
@@ -25,3 +25,4 @@
 ## Comments
 
 - 2026-11-18, owner: deferred. A cosmetic corner case (only when one of the two settings changes while the menu is closed); revisit with MVP 05 (polish), where a move to `NSStatusItem` may come for other reasons. Do not run it before then.
+- 2026-11-19, wontfix (owner's decision): not to be built, not even with MVP 05. A row added while the menu was closed may show cut off.
