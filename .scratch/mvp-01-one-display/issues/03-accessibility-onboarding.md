@@ -46,3 +46,5 @@
 ## Comments
 
 - 2026-11-17, branch `issue/03-accessibility-onboarding`: trust source (1 s poll while untrusted, 250 ms re-read on the system notification, delivered immediately), Engine starts services on the grant edge and stops them on revocation, grant tip on the HUD, status menu and setup window show the Accessibility and native-tiling states, confirmed permission reset. Fix round after review 1: notification observer uses `.deliverImmediately`, HUD assertions on revoke and re-grant, `ScheduledCall` in its own file, notices list every ported test, trust edges logged, Issue 07 tiling check. Deliver fix: release-gate step 17 uses `log stream --level info`. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; full `swift test` passed (96 tests in 19 suites, exit 0). Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED.
+
+- 2026-11-20, owner decision after the as-built spec: the code wins. The tiling row opens the whole setup window, the same as the Accessibility row; it does not jump to the tiling section. The model comment now says so. See docs/decisions/mvp-02-scope.md.

@@ -41,3 +41,5 @@
 ## Comments
 
 - 2026-11-18, branch `issue/14-drag-tracking-and-drop-rules`: delivered. Drag tracker, zone overlay model, drop rules, window-under-cursor and pointer events in the core, with tuning numbers in one struct and pointer sequences in the random generator. Full suite: 176 tests in 25 suites passed (exit 0). Reviews: round 1 CHANGES_REQUESTED (review.md), fix round ran, round 2 APPROVED (review-2.md).
+
+- 2026-11-20, owner decision after the as-built spec: the code wins. The highlight moves once the cursor is 6 pt outside the zone being left (6 pt inside only for a smaller zone nested in the current one), not 6 pt inside the new zone. See docs/decisions/mvp-02-scope.md.

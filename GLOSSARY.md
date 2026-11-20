@@ -127,7 +127,7 @@ The point where a parked window's top-left corner goes: one point inside the par
 _Avoid_: hide point, off-screen position
 
 **Last shown frame**:
-The frame a parked window had the last time it was on screen. Unparking, show all and quitting put the window back there.
+The frame a parked window had the last time it was on screen. Show all and quitting put the window back there. A switch puts a member back at its placement and falls back to the last shown frame only when the placement cannot be resolved.
 _Avoid_: saved frame, original frame
 
 **Show all**:
@@ -197,7 +197,7 @@ The file in Application Support that holds the whole workspace state (workspaces
 _Avoid_: config, settings, cache
 
 **Crash recovery**:
-What koko does at launch when the last run did not quit cleanly: re-match windows, resume the desk, and pull any stray off-screen window back onto a display.
+What koko does at every launch, whether or not the last run quit cleanly: re-match windows, resume the desk, and pull any stray off-screen window back onto a display.
 _Avoid_: restore, repair
 
 **Rescue**:

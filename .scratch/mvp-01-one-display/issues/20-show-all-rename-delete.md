@@ -37,3 +37,5 @@
 ## Comments
 
 - 2026-11-18, branch `issue/20-show-all-rename-delete`: show all (⌃⌥⌘0), rename and delete workspace, and the complete status menu and build-mode Delete button. Fix round after review 1: delete guarded against a stale alert, an open name prompt and missing trust; launch-at-login menu tests updated for the complete menu. Full suite on 51e9fa8: exit 0, 122 + 273 tests passed. Reviews: round 1 APPROVED, round 2 APPROVED (nit on the post-alert destination guard, a per-workspace Delete submenu decision for a human, and the SW-24 hand check carried).
+
+- 2026-11-20, owner decision after the as-built spec: deleting a non-active workspace (this Issue, story 74, release gate item 15) was not delivered: the app deletes only the active one, and the core's non-active path is reached only from tests. Gate item 15 could not have been performed as written. A per-workspace "Delete ▸" submenu is in MVP 02. See docs/decisions/mvp-02-scope.md.

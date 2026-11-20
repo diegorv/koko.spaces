@@ -45,8 +45,8 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// "Accessibility permission needed", which opens the setup window
         /// (stories 9, 19). `detail` is a second line, set after a revocation.
         case accessibilityNeeded(detail: String?)
-        /// "macOS window tiling is on…", which opens the setup window at its
-        /// tiling section (story 13).
+        /// "macOS window tiling is on…", which opens the whole setup window,
+        /// the same as the Accessibility row (story 13).
         case nativeTilingOn
         /// Switches to the row's workspace on click (story 50).
         case workspace(WorkspaceRow)

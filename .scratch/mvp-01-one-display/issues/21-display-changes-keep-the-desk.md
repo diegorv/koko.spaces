@@ -37,3 +37,5 @@
 ## Comments
 
 - 2026-11-18, branch `issue/21-display-changes-keep-the-desk`: display changes keep every membership; a new display configuration is seeded from the last used arrangement (zone layouts moved, free frames and last shown frames remapped proportionally), parked windows re-parked at the new main display's park point, the re-assert held until the mouse button is up; random sequences now include plugs, unplugs, lid closes and main-display changes. Full suite: 281 tests in 34 suites passed (exit 0). Reviews: round 1 CHANGES_REQUESTED, fixed; round 2 APPROVED.
+
+- 2026-11-20, owner decision after the as-built spec: the code wins. For a configuration seen before, a free placement whose centre is off the new main display is centred on the main display at its own size, not remapped proportionally. See docs/decisions/mvp-02-scope.md.

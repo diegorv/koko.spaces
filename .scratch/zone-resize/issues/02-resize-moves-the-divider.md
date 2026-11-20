@@ -43,3 +43,5 @@
 ## Comments
 
 - 2026-11-19, branch `issue/02-resize-moves-the-divider`: a resize by an interior zone edge of a zoned window now moves its divider (with the magnet), restoring the windows of the zones it touches; an outer edge or ⇧ still gives a free placement. Spec, OQ-12 and GLOSSARY (Divider) updated. Fix round after review 1: ZoneResizeTests gained a stacked-zone case and a left-alone case. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; ZoneResizeTests 11/11; full suite (`swift test` at 6c9ac4b) exit 0, all passed. Reviews: round 1 APPROVED, round 2 APPROVED.
+
+- 2026-11-20, owner decision after the as-built spec: the code wins. Left-alone windows in a changed zone are skipped, as recorded in the first review round. See docs/decisions/mvp-02-scope.md.

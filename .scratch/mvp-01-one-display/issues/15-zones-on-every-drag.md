@@ -31,3 +31,5 @@
 ## Comments
 
 - 2026-11-18, branch `issue/15-zones-on-every-drag`: pointer input through the Engine (mouse tap on the trust edge, `windowUnderCursor` over the CoreGraphics list, one observation per mouse-up, 30 Hz ⇧ reads while dragging), zone overlay panels with Plonk's fades and Reduce Motion, notices entry, and the tiling row re-read on menu open. Fix round after review 1: Engine-driven ⇧ tests, and the fake's CoreGraphics list split from Accessibility; findings 4-6 rejected, 1 recorded as a known limit. Tests: typecheck and lint exit 0; full suite `swift test` at ca81f6c exit 0 (KokoPlatformTests 116, KokoCoreTests 203, all pass). Reviews: round 1 APPROVED, round 2 APPROVED.
+
+- 2026-11-20, owner decision after the as-built spec: the code wins. ⇧ is read from the first drag event after any press, also over the desktop or an unmanaged window; the core ignores those readings. See docs/decisions/mvp-02-scope.md.
