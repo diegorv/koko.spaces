@@ -8,7 +8,7 @@ When the owner is the active workspace, set `focusedWindow` to the activated win
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Notes:**
 
@@ -20,3 +20,7 @@ When the owner is the active workspace, set `focusedWindow` to the activated win
 
 - [ ] The renamed test fails first, then passes; every other existing test passes unchanged.
 - [ ] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-19, wontfix (owner's decision): not now. The border can stay on the earlier window after a minimized or hidden member of the active workspace is activated, until the next focus change.
