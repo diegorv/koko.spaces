@@ -21,7 +21,7 @@ A window that passes koko's eligibility rule (a regular app's standard, movable,
 _Avoid_: valid window, real window
 
 **Tracked window**:
-A managed window koko currently knows, with its window key, live binding, fingerprint, display and visibility. In MVP 01 every tracked window is on the main display and is a member of exactly one workspace.
+A managed window koko currently knows, with its window key, live binding, fingerprint, display and visibility. A shown window is on the display that shows its workspace; a parked window remembers the display it was last shown on. Every tracked window is a member of exactly one workspace.
 _Avoid_: known window, registered window
 
 **Most recently focused member**:
@@ -41,7 +41,7 @@ A window that is a member of more than one workspace, with its own placement in 
 _Avoid_: pinned window, global window, sticky window
 
 **Send**:
-Moving a window's membership to another workspace (⌃⌥⌘⇧ + digit sends the front window). The window leaves its current workspace and is parked, because the target is not the active workspace.
+Moving a window's membership to another workspace (⌃⌥⌘⇧ + digit sends the front window). The window leaves its current workspace. It is parked when the target is hidden, and moves to the target's display when another display shows the target.
 _Avoid_: assign, move to (when membership is meant), throw
 
 ## Zones and placement
@@ -51,7 +51,7 @@ One rectangle of a zone layout, stored as fractions of a display's visible frame
 _Avoid_: slot, cell, tile, area
 
 **Zone layout**:
-The set of zones a workspace uses on one display. Each workspace owns its own copy per display, so editing it changes only that workspace on that display.
+The set of zones a workspace uses on one display. Each workspace owns its own copy per display, so editing it changes only that workspace on that display. From MVP 03's zones stage on (ADR-0010), a workspace has one zone layout per display configuration, and it follows the workspace to whichever display shows it.
 _Avoid_: zone set, preset, grid, bare "layout"
 
 **Template**:
@@ -93,7 +93,7 @@ A physical screen, identified by its display id: the CoreGraphics display UUID, 
 _Avoid_: screen index, monitor (in code)
 
 **Main display**:
-The display that carries the menu bar. In MVP 01 it is the only display koko manages; windows on any other display are ignored entirely.
+The display macOS puts the menu bar on first. It is the origin of koko's coordinates and the fallback display.
 _Avoid_: primary screen, built-in display (they are not always the same)
 
 **Display configuration**:
@@ -101,17 +101,25 @@ The set of displays connected at one moment, for example "MacBook alone" or "Mac
 _Avoid_: display profile, monitor setup, desk
 
 **Desk**:
-Everything on all displays at once. There is one desk: switching changes every display together, and the desk always shows exactly one active workspace (or, briefly, show all).
-_Avoid_: screen, mode, per-display workspace
+The workspace each connected display shows, the previous one per display, and the workspace each gone display gets back (returning); plus the desk-wide view (normal, build mode or show all). It is keyed by display id, never by "main" (ADR-0010).
+_Avoid_: screen, mode
 
-**Active workspace**:
-The workspace the desk shows. After launch there is always one. During show all it is the workspace the desk returns to.
-_Avoid_: current space, focused workspace, visible workspace
+**Shown workspace**:
+The workspace a display shows. After launch each connected display shows one, and no workspace is shown on two displays. During show all it is the workspace the display returns to. "Active workspace of display D" means the same.
+_Avoid_: current space, focused workspace, visible workspace, "the active workspace" with no display
+
+**Focused display**:
+The display hotkeys and menu actions act on: the display of the last activated tracked window, the last click or the last switch. It defaults to the main display and is never saved.
+_Avoid_: active display, current monitor
+
+**Returning workspace**:
+The workspace a display that is gone gets back when it is plugged in again.
+_Avoid_: saved workspace, lost workspace
 
 ## Switching
 
 **Switch**:
-Making another workspace the active one: its members come back to their placements, every other managed window is parked, and its zone layouts take effect.
+Showing a workspace on one display: its members come back to their placements there, that display's previous workspace is parked, and its zone layouts take effect. The other displays are untouched.
 _Avoid_: launch, load, restore (for the whole operation), apply
 
 **Park / parked**:
@@ -119,11 +127,11 @@ Moving a window so that only a one-point sliver stays inside a corner of its dis
 _Avoid_: hide (that is ⌘H), minimize, stash, off-screen (as a verb)
 
 **Parking corner**:
-The corner of the main display that parked windows go to: the first of bottom-right, bottom-left, top-right and top-left that no other display reaches into, so parked windows do not show on a neighbouring display (ADR-0003). A display reaches a right corner when any of it lies right of the main display's right edge (a left corner: left of its left edge), from the main display's top down for a bottom corner and beside it for a top corner. With every corner reached it is bottom-right.
+The corner of the display a window was last shown on that the window parks at (the main display's when that display is gone): the first of bottom-right, bottom-left, top-right and top-left that no other display reaches into, so parked windows do not show on a neighbouring display (ADR-0003, ADR-0010). Another display reaches a right corner when any of it lies right of that display's right edge (a left corner: left of its left edge), from that display's top down for a bottom corner and beside it for a top corner. With every corner reached it is bottom-right.
 _Avoid_: hide corner
 
 **Park point**:
-The point where a parked window's top-left corner goes, so that the window hangs off the parking corner's side edge with a one-point sliver inside it (Zoom gets no one-point offset): the visible frame's edge, with its top one point above the visible frame's bottom, for a bottom corner; the display's edge, with its top at the visible frame's top, for a top corner. For a left corner it depends on the window's width. macOS may refuse a park's y and leave the window higher; once a window's park has landed, or koko has seen it parked, the top-left macOS reported for it stands in as that window's park point until it is seen shown on the main display again.
+The point on the display the window was last shown on where a parked window's top-left corner goes, so that the window hangs off the parking corner's side edge with a one-point sliver inside it (Zoom gets no one-point offset): the visible frame's edge, with its top one point above the visible frame's bottom, for a bottom corner; the display's edge, with its top at the visible frame's top, for a top corner. For a left corner it depends on the window's width. macOS may refuse a park's y and leave the window higher; once a window's park has landed, or koko has seen it parked, the top-left macOS reported for it stands in as that window's park point until it is seen shown on a display again.
 _Avoid_: hide point, off-screen position
 
 **Last shown frame**:
@@ -131,13 +139,13 @@ The frame a parked window had the last time it was on screen. Show all and quitt
 _Avoid_: saved frame, original frame
 
 **Show all**:
-A temporary view in which every parked window comes back to the frame it last had on screen. Memberships do not change, and switching to any workspace ends it. It is the escape hatch when something looks lost.
+A temporary view in which every parked window on every display comes back to the frame it last had on screen. Memberships do not change, and any switch on any display ends it. It is the escape hatch when something looks lost.
 _Avoid_: reset, unpark all, overview
 
 ## Building
 
 **Build mode**:
-The state in which the active workspace is being arranged on the real desktop: its zones are drawn on screen and the build-mode panel holds the name, the zone layout picker and Done. Everything done in build mode is saved as it happens; leaving it (Done, Esc or ⌃⌥⌘M) only hides the panel and the zones.
+The state in which the workspace shown on the build display (the display build mode started on, fixed until it ends) is being arranged on the real desktop: its zones are drawn on screen and the build-mode panel holds the name, the zone layout picker and Done. Everything done in build mode is saved as it happens; leaving it (Done, Esc or ⌃⌥⌘M) only hides the panel and the zones.
 _Avoid_: edit mode, settings, editor (the editor is the MVP 04 zone layout editor), "modo montagem" in English text
 
 **Build-mode panel**:
@@ -155,7 +163,7 @@ _Avoid_: build mode, designer
 ## Apps that come back (MVP 02 on)
 
 **Missing app**:
-A member whose window is gone because its app quit, kept so the workspace still knows "the Chrome goes here". Closing one window of a running app forgets that member instead. Until MVP 03, a window moved to another display also becomes a missing app, kept out of the HUD while its app runs. It has one encoding: a member with no window and a fingerprint snapshot. It shows in the missing-apps HUD and is filled by the next matching window.
+A member whose window is gone because its app quit, kept so the workspace still knows "the Chrome goes here". Closing one window of a running app forgets that member instead. It has one encoding: a member with no window and a fingerprint snapshot. It shows in the missing-apps HUD and is filled by the next matching window.
 _Avoid_: ghost, dormant slot, placeholder
 
 **Closed-app policy**:
@@ -201,7 +209,7 @@ What koko does at every launch, whether or not the last run quit cleanly: re-mat
 _Avoid_: restore, repair
 
 **Rescue**:
-Moving a managed window that sits off-screen but is not known to be parked back onto the main display (centred). This happens, for example, when an app reopens a window at the coordinates where koko had parked it.
+Moving a managed window that sits off-screen but is not known to be parked back onto the main display (centred), where it joins the workspace shown there. This happens, for example, when an app reopens a window at the coordinates where koko had parked it.
 _Avoid_: recover (for one window), fix
 
 ## Architecture
@@ -215,11 +223,11 @@ A snapshot of what macOS shows right now (displays, the CoreGraphics window list
 _Avoid_: scan result, refresh
 
 **Effect**:
-An instruction the core returns for the shell to carry out: restore a window to a frame, park it, focus it, activate koko (which shows no window, so none holds the keyboard, when a send or a switch leaves the active workspace no shown window to focus), or show a HUD message. Window effects name the window key and the live binding. The zone overlay and the menu are projections of the state, not effects.
+An instruction the core returns for the shell to carry out: restore a window to a frame, park it, focus it, activate koko (which shows no window, so none holds the keyboard, when a send or a switch leaves the display's shown workspace no shown window to focus), or show a HUD message. Window effects name the window key and the live binding. The zone overlay and the menu are projections of the state, not effects.
 _Avoid_: side effect (in prose), command
 
 **Invariant**:
-A rule about the state that must hold after every event (for example "every tracked window is a member of exactly one workspace" in MVP 01). Core tests check every invariant after every step.
+A rule about the state that must hold after every event (for example "no workspace is shown on two displays"). Core tests check every invariant after every step.
 _Avoid_: assertion (in prose), constraint
 
 **Status menu model**:
@@ -227,7 +235,7 @@ The pure projection of the state that the menu bar label and the menu are drawn 
 _Avoid_: view state, menu controller
 
 **Read model**:
-What `koko state` prints for agents and scripts: a pure projection of the runtime state with a `schemaVersion` of its own (the active workspace and, per workspace, its windows with app and title, its zones and each window's placement), so the runtime state's shape can change without breaking readers. The `koko` tool reads `state.json` and never writes it; koko need not be running, and the data can lag the live desk by one delayed title write.
+What `koko state` prints for agents and scripts: a pure projection of the runtime state with a `schemaVersion` of its own (the workspace each display shows and, per workspace, its windows with app and title, its zones and each window's placement), so the runtime state's shape can change without breaking readers. The `koko` tool reads `state.json` and never writes it; koko need not be running, and the data can lag the live desk by one delayed title write.
 _Avoid_: state dump, snapshot (that is the bar's)
 
 **Window system**:

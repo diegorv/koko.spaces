@@ -1,6 +1,6 @@
 # 7. One desk across all displays
 
-Status: accepted
+Status: Superseded by ADR-0010
 
 ## Context
 
