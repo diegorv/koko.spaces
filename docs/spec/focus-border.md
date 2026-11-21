@@ -30,19 +30,19 @@ Evidence: `Sources/KokoSpaces/SettingsWindowView.swift:151-197`, `Sources/KokoPl
 
 ### A focused zoned window gets the border
 
-`core` · `tested`
+`core` · `tested` · `hand-checked`
 
 When a window takes focus and it is a shown member of the active workspace, not left alone, and placed in a zone in the current display configuration, koko outlines it at the frame it has recorded for that window. All of these must hold, and also: no drag is under way, and the desk is in its normal view (not build mode, not show all).
 
-Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:14-26`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:30-34`, `FocusBorderModelTests.the focused window placed in a zone is outlined at its shown frame`, `ActivatedTests.activated for a shown member makes its window the focused window`
+Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:14-26`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:30-34`, `FocusBorderModelTests.the focused window placed in a zone is outlined at its shown frame`, `ActivatedTests.activated for a shown member makes its window the focused window`. Hand check (2026-11-21, Issue 23 Notes, `.scratch/mvp-02-daily-polish/issues/23-the-spec-records-the-multi-display-hand-checks.md`): `scripts/smoke.sh zones` found the border around TextEdit once it had snapped into the halves, with the AW2724HF main with the MacBook below (three runs out of three) and with the MacBook main with the AW2724HF above. Its coordinates with the AW2724HF main were not checked.
 
 ### Free windows, untracked windows and no window get no border
 
-`core` · `tested`
+`core` · `tested` · `hand-checked`
 
 When focus goes to a member with a free placement, the border goes away. When focus goes to a window koko does not track (Spotlight, a dialog, a window of an app in no workspace, a window on a display other than the main one), or macOS reports no focused window, koko forgets which window had focus and the border goes away. It comes back only on the next focus change to a zoned member.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:22-29`, `Sources/KokoCore/Drag/FocusBorderModel.swift:20`, `FocusBorderModelTests.a focused free window, an untracked window and no window have no border`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:22-29`, `Sources/KokoCore/Drag/FocusBorderModel.swift:20`, `FocusBorderModelTests.a focused free window, an untracked window and no window have no border`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`. Hand check (2026-11-21, the MacBook main with the AW2724HF above, Issue 23 Notes, `.scratch/mvp-02-daily-polish/issues/23-the-spec-records-the-multi-display-hand-checks.md`): a tracked window moved onto the AW2724HF by Accessibility got no border when focused. ⌘Tab to it, and the arrangement with the AW2724HF main, were not checked.
 
 ### How koko learns which window has focus
 
@@ -167,9 +167,9 @@ Evidence: `Sources/KokoPlatform/Engine/Engine+Trust.swift:17-31`, `Sources/KokoP
 
 ## Multiple displays
 
-- Where the border can appear: only around windows on the main display, because only those are tracked and only the main display has zones. Focusing a window on another display removes the border. No test uses more than one display. No hand check with multiple displays recorded.
+- Where the border can appear: only around windows on the main display, because only those are tracked and only the main display has zones. Focusing a window on another display removes the border. No test uses more than one display. Hand-checked on 2026-11-21 with the MacBook main and the AW2724HF above: a window moved onto the AW2724HF got no border when focused.
 - Dropping the focused window with the cursor on another display: koko stops tracking that window, so the border goes away (`Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:59-61`). See [Zones, drag and snap](zones-drag-and-snap.md). No test of the border covers it. No hand check with multiple displays recorded.
-- Coordinates: the border's frame is converted to screen coordinates using the height of the first screen AppKit lists (the one that holds the origin). The code assumes this matches the main display koko uses. No test covers it (the panel has no tests). No hand check with multiple displays recorded.
+- Coordinates: the border's frame is converted to screen coordinates using the height of the first screen AppKit lists (the one that holds the origin). The code assumes this matches the main display koko uses. No test covers it (the panel has no tests). On 2026-11-21 `scripts/smoke.sh zones` found a border around TextEdit with the AW2724HF main and the MacBook below, and with the MacBook main and the AW2724HF above; the border's coordinates with the AW2724HF main were not checked.
 - Plugging or unplugging a display: the border follows whatever the display change does to the window's recorded frame and to its placement in the new display configuration; if the member is not placed in a zone there, no border. See [Displays](displays.md). No test of the border uses more than one display. No hand check with multiple displays recorded.
 - The panel is set to show on every macOS Space (`canJoinAllSpaces`). No hand check with multiple displays recorded.
 - Settings window changes restyle the one panel and do not depend on displays. No test or hand check with multiple displays.

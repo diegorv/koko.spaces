@@ -6,7 +6,7 @@
 
 **Blocked by:** 22
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -24,8 +24,10 @@ Arrangement A: MacBook main at (0,0) 1470×956, AW2724HF above at (-242,-1080) 1
 - Not checked: unplugging and replugging a display (Issue 03), the lid, three displays, the Dock on another display, ⌘Tab to a window on the other display, the delete alert's display, the focus border's coordinates with the AW2724HF main.
 - Log noise seen throughout: `effect not carried out: restore of window … (com.apple.calculator): AccessibilityError 0` on restores of Calculator, which has a fixed size; nothing visibly wrong. Record it under the parking and rescue file's failed-move log line.
 
-- [ ] Every behavior in the Notes appears in the spec file it belongs to, with the arrangement and date, and is `hand-checked` only where the Notes say it was checked.
-- [ ] `docs/spec/README.md` and `displays.md` no longer say that no hand check with several displays is recorded, and say which ones are.
-- [ ] No file outside `docs/spec/` changes.
+- [x] Every behavior in the Notes appears in the spec file it belongs to, with the arrangement and date, and is `hand-checked` only where the Notes say it was checked.
+- [x] `docs/spec/README.md` and `displays.md` no longer say that no hand check with several displays is recorded, and say which ones are.
+- [x] No file outside `docs/spec/` changes.
 
 ## Comments
+
+- 2026-11-21, branch `issue/23-the-spec-records-the-multi-display-hand-checks`: the multi-display hand checks from the Notes are recorded in `docs/spec/` (displays, parking, drag, panels, HUD, menu, Settings, README counts); only `docs/spec/` changed. Full suite: exit 0, 225 and 454 tests passed. Review round 1: CHANGES_REQUESTED, fixed; round 2: APPROVED.
