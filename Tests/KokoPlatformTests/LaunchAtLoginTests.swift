@@ -25,23 +25,19 @@ struct LaunchAtLoginTests {
     }
 
     @Test(arguments: [
-        (LoginItemStatus.enabled, [StatusMenuModel.Item.launchAtLogin(isChecked: true)]),
+        (LoginItemStatus.enabled, [SettingsWindowModel.Item.launchAtLogin(isChecked: true)]),
         (.notRegistered, [.launchAtLogin(isChecked: false)]),
         (.requiresApproval, [.launchAtLogin(isChecked: false), .loginItemApproval]),
     ])
-    func `the menu mirrors each status the service reports`(status: LoginItemStatus, rows: [StatusMenuModel.Item]) {
+    func `the Settings window mirrors each status the service reports`(
+        status: LoginItemStatus, rows: [SettingsWindowModel.Item]
+    ) {
         let launchAtLogin = launchAtLogin(FakeLoginItemService(status: status))
 
-        let items = StatusMenuModel(
-            state: WorkspaceState(), trust: .trusted, isNativeTilingOn: false, loginItem: launchAtLogin.status
-        ).items
+        let model = SettingsWindowModel(
+            loginItem: launchAtLogin.status, version: AppVersion(shortVersion: "0.1.0", build: "1"))
 
-        let afterWorkspaces = Array(items.drop { if case .workspace = $0 { true } else { false } })
-        #expect(
-            afterWorkspaces
-                == [.newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteMenu(rows: [], isEnabled: false)]
-                + rows
-                + [.debug, .quit])
+        #expect(model.items == rows)
     }
 
     @Test(arguments: [LoginItemStatus.enabled, .requiresApproval])

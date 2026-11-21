@@ -223,7 +223,7 @@ A rule about the state that must hold after every event (for example "every trac
 _Avoid_: assertion (in prose), constraint
 
 **Status menu model**:
-The pure projection of the state that the menu bar label and the menu are drawn from. The zone overlay model, the build-mode panel model and the setup window model are its siblings.
+The pure projection of the state that the menu bar label and the menu are drawn from. The zone overlay model, the build-mode panel model, the setup window model and the Settings window model are its siblings.
 _Avoid_: view state, menu controller
 
 **Window system**:
@@ -249,6 +249,10 @@ _Avoid_: manager, controller, daemon
 **Setup window**:
 The small window that explains the Accessibility permission and, when macOS's own window tiling is on, where to turn it off. It is shown at launch while koko is untrusted and from the menu.
 _Avoid_: onboarding wizard, settings window
+
+**Settings window**:
+The window with koko's settings, opened by "Settings…" (⌘,) in the menu. One window, brought to the front and reopened rather than duplicated.
+_Avoid_: preferences, setup window
 
 **Native tiling**:
 macOS's own window tiling (macOS 15 and later): dragging a window to a screen edge, or holding ⌥ while dragging, tiles it. It races koko's zones, so koko detects it and tells the user where to turn it off; koko never changes the setting.

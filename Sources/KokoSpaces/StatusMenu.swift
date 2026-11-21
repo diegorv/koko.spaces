@@ -7,8 +7,9 @@ struct StatusMenu: View {
     let engine: Engine
     let hotkeys: HotkeyService
     let probes: DebugProbes
-    let launchAtLogin: LaunchAtLogin
     let openSetup: () -> Void
+    /// Settings…: opens the Settings window.
+    let openSettings: () -> Void
     /// Rename…: opens the name prompt for the active workspace.
     let rename: () -> Void
     let quit: () -> Void
@@ -16,7 +17,7 @@ struct StatusMenu: View {
     var body: some View {
         let model = StatusMenuModel(
             state: engine.state, trust: engine.trust, isNativeTilingOn: engine.isNativeTilingOn,
-            loginItem: launchAtLogin.status, hotkeys: engine.settings.hotkeys, unavailableHotkeys: hotkeys.unavailable)
+            hotkeys: engine.settings.hotkeys, unavailableHotkeys: hotkeys.unavailable)
         ForEach(model.items, id: \.self) { item in
             switch item {
             case .accessibilityNeeded(let detail):
@@ -66,13 +67,10 @@ struct StatusMenu: View {
             case .unavailableHotkey(let keys):
                 // A disabled row, like the Accessibility row's second line.
                 Text(StatusMenuModel.unavailableHotkeyTitle(keys))
-            case .launchAtLogin(let isChecked):
+            case .settings:
                 Divider()
-                Toggle(
-                    StatusMenuModel.launchAtLoginTitle,
-                    isOn: Binding(get: { isChecked }, set: { launchAtLogin.setEnabled($0) }))
-            case .loginItemApproval:
-                Button(StatusMenuModel.loginItemApprovalTitle) { launchAtLogin.openLoginItemsSettings() }
+                Button(StatusMenuModel.settingsTitle, action: openSettings)
+                    .keyboardShortcut(Self.keyboardShortcut(StatusMenuModel.settingsShortcut))
             case .debug:
                 Divider()
                 DebugMenu(engine: engine, probes: probes)

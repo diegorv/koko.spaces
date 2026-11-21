@@ -17,7 +17,7 @@ struct KokoSpacesApp: App {
     private let setupWindow: SetupWindowController
     private let buildModePanel: BuildModePanelController
     private let namePrompt: NamePromptController
-    private let launchAtLogin = LaunchAtLogin(service: LiveLoginItemService())
+    private let settingsWindow: SettingsWindowController
     private let systemCenter = LiveSystemNotificationCenter()
     /// Kept for the app's lifetime: a second copy's request to show koko.
     private let showRequests: AnyObject
@@ -72,6 +72,9 @@ struct KokoSpacesApp: App {
             resetter: TCCAccessibilityEntryResetter(bundleID: bundleID))
         buildModePanel = BuildModePanelController(engine: engine)
         namePrompt = NamePromptController(engine: engine)
+        settingsWindow = SettingsWindowController(
+            launchAtLogin: LaunchAtLogin(service: LiveLoginItemService()),
+            version: AppVersion(infoDictionary: Bundle.main.infoDictionary))
         // Story 89: a second copy hands over to this one; it shows the setup window while untrusted.
         showRequests = systemCenter.addObserver(forName: LiveInstanceDetector.showRequest) {
             [engine, setupWindow, logger] in
@@ -105,8 +108,9 @@ struct KokoSpacesApp: App {
     var body: some Scene {
         MenuBarExtra {
             StatusMenu(
-                engine: engine, hotkeys: hotkeys, probes: probes, launchAtLogin: launchAtLogin,
+                engine: engine, hotkeys: hotkeys, probes: probes,
                 openSetup: { [setupWindow] in setupWindow.show() },
+                openSettings: { [settingsWindow] in settingsWindow.show() },
                 rename: { [engine] in engine.openRename() }
             ) { [logger] in
                 logger.info("quit from the menu")
@@ -114,7 +118,7 @@ struct KokoSpacesApp: App {
                 NSApplication.shared.terminate(nil)
             }
         } label: {
-            StatusMenuLabel(engine: engine, launchAtLogin: launchAtLogin)
+            StatusMenuLabel(engine: engine)
         }
         .menuBarExtraStyle(.menu)
     }

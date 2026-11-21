@@ -62,7 +62,7 @@ struct EngineMenuTests {
 
     /// The menu as it is drawn from the Engine's state now.
     private func menu(of engine: Engine) -> [StatusMenuModel.Item] {
-        StatusMenuModel(state: engine.state, trust: engine.trust, isNativeTilingOn: false, loginItem: .notRegistered)
+        StatusMenuModel(state: engine.state, trust: engine.trust, isNativeTilingOn: false)
             .items
     }
 

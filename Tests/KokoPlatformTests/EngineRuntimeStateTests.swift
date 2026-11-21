@@ -84,7 +84,7 @@ struct EngineRuntimeStateTests {
         #expect(second.state.workspaces == first.state.workspaces)
         #expect(second.state.invariantViolations() == [])
         func menu(_ engine: Engine) -> StatusMenuModel {
-            StatusMenuModel(state: engine.state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+            StatusMenuModel(state: engine.state, trust: .trusted, isNativeTilingOn: false)
         }
         #expect(menu(second) == menu(first))
     }

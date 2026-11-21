@@ -1,7 +1,6 @@
 /// What the menu bar label and the menu show: a pure projection of the state,
-/// the accessibility trust, the native-tiling state, the login item status,
-/// the hotkeys and those that failed to register, tested like the reducer
-/// and rendered by the app.
+/// the accessibility trust, the native-tiling state, the hotkeys and those
+/// that failed to register, tested like the reducer and rendered by the app.
 package struct StatusMenuModel: Equatable, Sendable {
     /// One workspace in the menu.
     package struct WorkspaceRow: Hashable, Sendable {
@@ -71,12 +70,8 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// A disabled row naming a hotkey that failed to register, most
         /// likely because another app holds it.
         case unavailableHotkey(KeyCombination)
-        /// The "Launch at login" checkbox, ticked only while the login item is
-        /// enabled (story 88).
-        case launchAtLogin(isChecked: Bool)
-        /// "Waiting for approval in System Settings…", which opens the Login
-        /// Items pane; shown only while the login item requires approval.
-        case loginItemApproval
+        /// "Settings…" with ⌘,, which opens the Settings window.
+        case settings
         /// The Debug submenu, in every MVP 01 build, for the platform check.
         case debug
         case quit
@@ -89,8 +84,8 @@ package struct StatusMenuModel: Equatable, Sendable {
             case .newWorkspace: .newWorkspace
             case .arrangeWorkspace: .setBuildMode(true)
             case .showAll: .showAll
-            case .accessibilityNeeded, .nativeTilingOn, .rename, .deleteMenu, .unavailableHotkey, .launchAtLogin,
-                .loginItemApproval, .debug, .quit:
+            case .accessibilityNeeded, .nativeTilingOn, .rename, .deleteMenu, .unavailableHotkey, .settings, .debug,
+                .quit:
                 nil
             }
         }
@@ -109,8 +104,10 @@ package struct StatusMenuModel: Equatable, Sendable {
     package static let deleteMenuTitle = "Delete"
     /// The label during show all, a temporary view (story 18).
     package static let showAllLabel = "All windows"
-    package static let launchAtLoginTitle = "Launch at login"
-    package static let loginItemApprovalTitle = "Waiting for approval in System Settings…"
+    package static let settingsTitle = "Settings…"
+    /// The Settings… row's shortcut, the macOS convention. A menu-bar agent has
+    /// no main menu, so it is meant to work only while the status menu is open.
+    package static let settingsShortcut = KeyCombination(",", modifiers: [.command])
 
     /// The longest label the menu bar shows before shortening it, so the notch
     /// never hides the icon (story 15).
@@ -129,9 +126,8 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// The Accessibility row while not trusted, the tiling row while tiling is
     /// on; then the workspaces by number, then creation, unnumbered ones last;
     /// then New workspace, Arrange this workspace, Show all windows, Rename
-    /// and the Delete submenu, and a row for each unavailable hotkey; then the
-    /// Launch at login checkbox and, while approval is pending, the approval
-    /// row; then Debug and Quit (story 17).
+    /// and the Delete submenu, and a row for each unavailable hotkey; then
+    /// Settings…, Debug and Quit (story 17).
     package let items: [Item]
     /// The shortcut the New workspace row shows: the new-workspace hotkey.
     package let newWorkspaceShortcut: KeyCombination
@@ -147,7 +143,7 @@ package struct StatusMenuModel: Equatable, Sendable {
     }
 
     package init(
-        state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool, loginItem: LoginItemStatus,
+        state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool,
         hotkeys: HotkeySettings = HotkeySettings(), unavailableHotkeys: [KeyCombination] = []
     ) {
         let name = state.activeWorkspace?.name ?? ""
@@ -192,11 +188,6 @@ package struct StatusMenuModel: Equatable, Sendable {
                 isEnabled: state.workspaces.count > 1),
         ]
         items += unavailableHotkeys.map(Item.unavailableHotkey)
-        switch loginItem {
-        case .enabled: items.append(.launchAtLogin(isChecked: true))
-        case .notRegistered: items.append(.launchAtLogin(isChecked: false))
-        case .requiresApproval: items += [.launchAtLogin(isChecked: false), .loginItemApproval]
-        }
-        self.items = items + [.debug, .quit]
+        self.items = items + [.settings, .debug, .quit]
     }
 }

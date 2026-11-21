@@ -387,7 +387,7 @@ final class RandomEngineRun {
 
     private func chooseFromMenu() -> Input {
         let menu = StatusMenuModel(
-            state: engine.state, trust: engine.trust, isNativeTilingOn: false, loginItem: .notRegistered)
+            state: engine.state, trust: engine.trust, isNativeTilingOn: false)
         guard menu.canSwitch else { return .nothing }
         let rows = menu.items.filter { if case .workspace = $0 { true } else { false } }
         if chance(75), let row = rows.randomElement(using: &rng) {

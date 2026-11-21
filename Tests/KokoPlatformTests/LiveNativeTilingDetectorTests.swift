@@ -64,7 +64,7 @@ struct LiveNativeTilingDetectorTests {
         var isOn = false
         detector.start { isOn = $0 }
         func showsRow() -> Bool {
-            StatusMenuModel(state: WorkspaceState(), trust: .trusted, isNativeTilingOn: isOn, loginItem: .notRegistered)
+            StatusMenuModel(state: WorkspaceState(), trust: .trusted, isNativeTilingOn: isOn)
                 .items.contains(.nativeTilingOn)
         }
         #expect(!showsRow())
