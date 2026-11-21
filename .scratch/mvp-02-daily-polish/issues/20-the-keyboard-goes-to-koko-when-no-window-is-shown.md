@@ -22,9 +22,10 @@
 - [x] Test first: the Engine with the fake window system carries the effect out by activating koko, not Finder, and no parked window ends up focused.
 - [x] `scripts/smoke/kk.py` accepts koko in front with no focused window as "no window holds the keyboard".
 - [x] ⌘Q is not bound in koko's main menu; Quit in the status menu still quits.
-- [ ] Manual check after install: `scripts/smoke.sh prompts` and `scripts/smoke.sh race` pass with a Finder window parked in workspace 2.
+- [x] Manual check after install: `scripts/smoke.sh prompts` and `scripts/smoke.sh race` pass with a Finder window parked in workspace 2.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-21, branch `issue/20-the-keyboard-goes-to-koko-when-no-window-is-shown`: when no window is shown (the last send, or a switch to a workspace with no shown member) koko activates itself (`.activateKoko`, `NSApp.activate()`) instead of focusing Finder's desktop; Quit is unbound from koko's main menu (the status menu's Quit stays); `scripts/smoke/kk.py` accepts koko in front with no focused window; spec and glossary updated. Review round 1: APPROVED (`work/20/review.md`; finding 1 left to the owner's ⌘Q hand check, nits 2-3 optional and not applied). Full suite at 6988245: 225 + 450 tests passed, exit 0. Still open: the manual smoke check (`scripts/smoke.sh prompts` and `race` with a Finder window parked in workspace 2) and the ⌘Q hand check, both on the installed app.
+- 2026-11-21, smoke on the real Mac (MacBook Air + AW2724HF above, main at 7631a67 installed, Issues 19 and 20 in): `scripts/smoke.sh prompts` passes the keyboard and desk checks after the last send and after a switch to empty workspace 3 (koko in front, no focused window) and `race` passes 20 of 20, with a Finder window parked in workspace 2; the only prompts failures are Issue 21's first-prompt selection. ⌘Q with koko in front on an empty workspace does not quit it; Quit in the status menu still does, and after the relaunch `desk_check` passes. Multiple displays: the menu bar of the built-in display was the one checked.
