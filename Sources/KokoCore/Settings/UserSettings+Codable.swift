@@ -1,0 +1,40 @@
+import Foundation
+
+/// Flat keys named like the defaults keys they replace. Every field but
+/// `schemaVersion` may be missing and then takes its built-in value (SW-35),
+/// so a later field is an added key, not a new version.
+extension UserSettings: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let builtIn = UserSettings()
+        // A hand-edited value counts as the defaults keys' did: a bad colour
+        // is no border, a width that is not positive is the default.
+        let color = try container.decodeIfPresent(String.self, forKey: .focusBorderColor)
+        let width = try container.decodeIfPresent(Double.self, forKey: .focusBorderWidth)
+        self.init(
+            focusBorderColor: FocusBorderSettings.color(fromDefaultsValue: color),
+            focusBorderWidth: width.map { FocusBorderSettings.width(fromDefaultsValue: $0) }
+                ?? builtIn.focusBorderWidth,
+            barTopInset: try container.decodeIfPresent(Double.self, forKey: .barTopInset) ?? builtIn.barTopInset)
+    }
+
+    package func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(SettingsCodec.currentSchemaVersion, forKey: .schemaVersion)
+        try container.encodeIfPresent(focusBorderColor.map(Self.hex), forKey: .focusBorderColor)
+        try container.encode(focusBorderWidth, forKey: .focusBorderWidth)
+        try container.encode(barTopInset, forKey: .barTopInset)
+    }
+
+    /// `#RRGGBB` when opaque, else `#RRGGBBAA`: what `FocusBorderSettings.color` reads.
+    private static func hex(_ color: FocusBorderSettings.Color) -> String {
+        let pairs =
+            color.alpha == 1
+            ? [color.red, color.green, color.blue] : [color.red, color.green, color.blue, color.alpha]
+        return "#" + pairs.map { String(format: "%02X", Int(($0 * 255).rounded())) }.joined()
+    }
+}

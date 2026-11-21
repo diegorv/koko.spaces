@@ -1,0 +1,90 @@
+import Foundation
+import KokoCore
+import os
+
+/// `settings.json` next to `state.json`, in the folder named after the bundle
+/// id in Application Support (SW-32, SW-34). Read once at launch, so a change
+/// needs a relaunch.
+package struct LiveSettingsFile: Sendable {
+    private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "settings")
+
+    package let url: URL
+    /// Where an undecodable file is kept.
+    package var badURL: URL { url.appendingPathExtension("bad") }
+
+    package init(folder: URL) {
+        url = folder.appending(path: "settings.json")
+    }
+
+    /// The file for `bundleID` in the user's Application Support folder.
+    package init(bundleID: String) {
+        self.init(folder: URL.applicationSupportDirectory.appending(path: bundleID, directoryHint: .isDirectory))
+    }
+
+    /// The settings at launch. Without a file, the `focusBorderColor`,
+    /// `focusBorderWidth` and `barTopInset` defaults keys are read through
+    /// `defaultsValue` (nil for an absent key) and copied into a new file, so
+    /// they are never read again (ADR-0009). A file that cannot be read or
+    /// decoded is set aside under the `.bad` name and the built-in settings
+    /// are written in its place. Synchronous: the composition root needs the
+    /// values before it builds anything, and the file is small.
+    package func load(readingDefaults defaultsValue: (String) -> Any?) -> UserSettings {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            let settings = UserSettings(
+                defaultsFocusBorderColor: defaultsValue("focusBorderColor"),
+                defaultsFocusBorderWidth: defaultsValue("focusBorderWidth"),
+                defaultsBarTopInset: defaultsValue("barTopInset"))
+            write(settings)
+            return settings
+        } catch {
+            return setAside(error)
+        }
+        do {
+            return try SettingsCodec.decode(data)
+        } catch {
+            return setAside(error)
+        }
+    }
+
+    /// Keeps the file's bytes under the `.bad` name, replacing an older copy,
+    /// and writes the built-in settings in its place. When the move fails the
+    /// file is left untouched, so its bytes survive and the next launch tries again.
+    private func setAside(_ error: any Error) -> UserSettings {
+        Self.log("settings unreadable, set aside", error)
+        let files = FileManager.default
+        do {
+            if files.fileExists(atPath: badURL.path) { try files.removeItem(at: badURL) }
+            try files.moveItem(at: url, to: badURL)
+        } catch {
+            Self.log("settings not set aside", error)
+            return UserSettings()
+        }
+        let settings = UserSettings()
+        write(settings)
+        return settings
+    }
+
+    /// Writes atomically (SW-33). A failure is logged and koko runs on with
+    /// `settings` (SW-27); the next launch tries again.
+    private func write(_ settings: UserSettings) {
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try SettingsCodec.encode(settings).write(to: url, options: .atomic)
+        } catch {
+            Self.log("settings not written", error)
+        }
+    }
+
+    /// The error's type and code are public; its text may hold a path, so it stays private (SW-28).
+    private static func log(_ message: String, _ error: any Error) {
+        let type = String(describing: Swift.type(of: error))
+        let code = (error as NSError).code
+        logger.error(
+            "\(message, privacy: .public): \(type, privacy: .public) \(code, privacy: .public) \(error, privacy: .private)"
+        )
+    }
+}

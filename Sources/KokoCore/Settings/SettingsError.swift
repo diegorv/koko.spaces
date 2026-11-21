@@ -1,0 +1,7 @@
+/// Why a settings file could not be decoded (SW-27).
+package enum SettingsError: Error, Equatable {
+    /// The file's `schemaVersion` is below 1, or newer than this build knows.
+    case unsupportedSchemaVersion(Int)
+    /// The file is JSON, but not an object.
+    case notAnObject
+}

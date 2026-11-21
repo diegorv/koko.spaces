@@ -13,7 +13,7 @@ Build a small bridge now (`.scratch/bar-bridge/`), ahead of the CLI:
 - A pure projection of the desk, written as `snapshot.json` next to `state.json` after each write that changes it. It is an export: koko never reads it back. So it carries `protocolVersion` instead of `schemaVersion`, with no migration and no `.bad` copy: an exception to SW-35.
 - A distributed notification, `dev.diegorv.koko-spaces.deskChanged`, posted after each snapshot write.
 - A `koko://switch?number=N` URL for launchers, the bar being one, handled as the ⌃⌥⌘N hotkey and only while trusted.
-- A `barTopInset` defaults key that shrinks each display's visible frame from the top. It lives in `defaults` until a `settings.json` exists: an exception to SW-34. When `settings.json` arrives, the inset moves there.
+- A `barTopInset` setting that shrinks each display's visible frame from the top. It began as a defaults key, an exception to SW-34, and now lives in `settings.json` next to `state.json`, with the focus border's colour and width. On the first launch without `settings.json`, koko copies the `barTopInset`, `focusBorderColor` and `focusBorderWidth` defaults keys into it once and never reads them again; a later `defaults write` has no effect.
 
 The contract is shared with the dotfiles' `.scratch/sketchybar-v2b/spec.md`; a change to it changes both.
 

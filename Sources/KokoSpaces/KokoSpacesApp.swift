@@ -36,23 +36,19 @@ struct KokoSpacesApp: App {
             mouseTap: LiveMouseTap(), windowSystem: windowSystem, scheduler: scheduler,
             isShiftDown: LiveMouseTap.isShiftDown)
         let zoneOverlay = ZoneOverlay()
-        // ADR-0009: the bar's inset lives in defaults until a settings.json exists.
-        // Read once, so a change needs a relaunch.
-        let barTopInset = BarTopInset.points(
-            fromDefaultsValue: CFPreferencesCopyAppValue("barTopInset" as CFString, bundleID as CFString))
-        // The focus border's keys live there too, read once the same way. No colour, no border.
-        let focusBorder = FocusBorderSettings.color(
-            fromDefaultsValue: CFPreferencesCopyAppValue("focusBorderColor" as CFString, bundleID as CFString)
-        ).map { color in
-            FocusBorder(
-                color: color,
-                width: FocusBorderSettings.width(
-                    fromDefaultsValue: CFPreferencesCopyAppValue("focusBorderWidth" as CFString, bundleID as CFString)))
+        // Read once, so a change needs a relaunch. The defaults keys are read
+        // only on the first launch without settings.json (ADR-0009).
+        let settings = LiveSettingsFile(bundleID: bundleID).load { key in
+            CFPreferencesCopyAppValue(key as CFString, bundleID as CFString)
+        }
+        // No colour, no border.
+        let focusBorder = settings.focusBorderColor.map { color in
+            FocusBorder(color: color, width: settings.focusBorderWidth)
         }
         var services: [any Service] = [triggers, hotkeys, pointer, zoneOverlay]
         if let focusBorder { services.append(focusBorder) }
         engine = Engine(
-            displayProvider: LiveDisplayProvider(topInset: barTopInset), windowSystem: windowSystem,
+            displayProvider: LiveDisplayProvider(topInset: settings.barTopInset), windowSystem: windowSystem,
             runtimeStateFile: LiveRuntimeStateFile(bundleID: bundleID), bootSession: BootSessionReader.current(),
             trustSource: LiveTrustSource(scheduler: scheduler),
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),

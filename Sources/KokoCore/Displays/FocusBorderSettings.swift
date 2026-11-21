@@ -1,7 +1,8 @@
 import Foundation
 
-/// The `focusBorderColor` and `focusBorderWidth` defaults keys, read once at
-/// launch like `barTopInset` (ADR-0009's exception to SW-34).
+/// The `focusBorderColor` and `focusBorderWidth` values: the defaults keys
+/// copied into `UserSettings` on the first launch, and the same rules for
+/// the values in `settings.json`.
 package enum FocusBorderSettings {
     /// An sRGB colour, each component from 0 to 1.
     package struct Color: Equatable, Sendable {
