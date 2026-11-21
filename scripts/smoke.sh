@@ -9,7 +9,7 @@
 #   desk_check   displays, workspaces, and whether any parked window shows
 #   parking      parked windows across six arrangements of a second display (needs displayplacer)
 #   race         an app activation followed at once by a switch: does the desk snap back?
-#   prompts      name prompt, Rename… and Esc, the keyboard after the last send and after a switch to an empty workspace, show all with a minimized window
+#   prompts      relaunch koko, then name prompt, Rename… and Esc, the keyboard after the last send and after a switch to an empty workspace, show all with a minimized window
 #   zones        drag snapping into both halves and the focus border (needs a two-zone layout such as Halves)
 #   teardown     close the windows setup opened
 #

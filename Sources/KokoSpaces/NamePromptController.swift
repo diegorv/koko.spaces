@@ -55,7 +55,7 @@ final class NamePromptController {
     /// opens, so the panel takes key focus only when it was not visible, and
     /// an app the user switches to keeps the keyboard.
     private func show(_ model: NamePromptModel) {
-        let panel = self.panel ?? makePanel()
+        let panel = self.panel ?? makePanel(for: model)
         self.panel = panel
         panel.title =
             switch model.kind {
@@ -75,7 +75,7 @@ final class NamePromptController {
         panel.makeKeyAndOrderFront(nil)
     }
 
-    private func makePanel() -> NSPanel {
+    private func makePanel(for model: NamePromptModel) -> NSPanel {
         let panel = NSPanel(
             contentRect: .zero, styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: true)
         panel.isFloatingPanel = true
@@ -85,7 +85,7 @@ final class NamePromptController {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentViewController = NSHostingController(
-            rootView: NamePromptView(engine: engine))
+            rootView: NamePromptView(engine: engine, name: model.text))
         return panel
     }
 }

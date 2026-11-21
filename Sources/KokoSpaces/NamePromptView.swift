@@ -12,8 +12,17 @@ import SwiftUI
 /// so, and its button stays disabled while the name is blank or taken.
 struct NamePromptView: View {
     let engine: Engine
-    @State private var name = ""
+    @State private var name: String
     @FocusState private var isNameFocused: Bool
+
+    /// `name` is the first prompt's pre-filled text. The first time the panel
+    /// becomes key, AppKit gives the field focus on its own, before `.task`
+    /// sets the name, and the name then lands unselected; a field that
+    /// already holds it is selected whole when it takes focus.
+    init(engine: Engine, name: String) {
+        self.engine = engine
+        _name = State(initialValue: name)
+    }
 
     var body: some View {
         if let model = NamePromptModel(

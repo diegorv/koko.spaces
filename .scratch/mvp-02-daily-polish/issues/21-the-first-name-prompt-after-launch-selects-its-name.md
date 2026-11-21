@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -14,8 +14,10 @@
 - Not unit-testable in SwiftUI here: the proof is the smoke check after a relaunch.
 - Multiple displays: the prompt sits on the first screen; not involved.
 
-- [ ] `scripts/smoke.sh prompts` relaunches koko before its first check (or a new smoke step does), so the first prompt after launch is the one checked.
+- [x] `scripts/smoke.sh prompts` relaunches koko before its first check (or a new smoke step does), so the first prompt after launch is the one checked.
 - [ ] Manual check after install: after relaunching koko, the first New workspace prompt and the first Save as template… prompt show their pre-filled name selected, and typing replaces it.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-21, branch `issue/21-the-first-name-prompt-after-launch-selects-its-name`: the name prompt now selects its pre-filled name on the first show after launch (`NamePromptView` focus timing); `scripts/smoke.sh prompts` relaunches koko before its first check; `docs/spec/workspaces.md` describes the behavior and its evidence ranges. Review round 1 APPROVED (fix round: evidence ranges moved to code lines `NamePromptView.swift:18-102` and `:18-25`; findings 1, 3, 4 need no code change), round 2 APPROVED. Tests: typecheck and lint exit 0; full suite on d439c63 exit 0, 0 failures. Open: the manual check after install needs the owner on the real Mac.

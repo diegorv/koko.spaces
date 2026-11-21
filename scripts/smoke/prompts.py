@@ -1,14 +1,16 @@
 """The name prompt, Rename… and Esc, focus after the last send and after a
 switch to an empty workspace, and show all with a minimized window. Expects
 setup's windows (a Finder window parked in workspace 2, workspace 3 empty),
-workspace 1 active."""
+workspace 1 active. Relaunches koko first: the first prompt after a launch
+is the one whose name selection has failed before."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
 
+kk.check(kk.relaunch(), "koko quits and launches again")
 kk.switch_and_wait(1)
 count = len(kk.snap()["workspaces"])
 
-# New workspace prompt: the pre-filled name is selected, typing replaces it, Esc cancels.
+# The first prompt after launch: the pre-filled name is selected, typing replaces it, Esc cancels.
 kk.key(kk.KEY_N); kk.sleep(1.5)
 w = kk.ax_window("New workspace")
 field = w["fields"][0] if w and w["fields"] else {}

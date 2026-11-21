@@ -69,6 +69,24 @@ def switch_and_wait(n):
     return ok
 
 
+def is_running():
+    return osa(f'application id "{BUNDLE}" is running') == "true"
+
+
+def relaunch():
+    """Quits koko, which unparks every window before it exits, and opens the
+    installed copy again, so the next prompt is the first after a launch.
+    True once it runs again; the sleep leaves it time to re-match the windows
+    and resume the desk."""
+    osa(f'tell application id "{BUNDLE}" to quit')
+    if not wait(lambda: not is_running(), timeout=10, step=0.2):
+        return False
+    subprocess.run(["open", os.path.expanduser("~/Applications/koko.spaces.app")], check=True)
+    ok = wait(is_running, timeout=10, step=0.2)
+    time.sleep(3)
+    return ok
+
+
 def osa(*lines):
     args = ["osascript"]
     for line in lines:
