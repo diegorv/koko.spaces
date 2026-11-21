@@ -542,6 +542,7 @@ final class RandomEngineRun {
         state.focusHistory = []
         state.namePrompt = nil
         state.isDeskReassertPending = false
+        state.isFinderActivationPending = false
         return state
     }
 
@@ -550,6 +551,7 @@ final class RandomEngineRun {
         case .restore(_, let binding, let frame): .restore(binding, frame)
         case .park(_, let binding, let position): .park(binding, position)
         case .focus(_, let binding): .focus(binding)
+        case .activateApp(let bundleID): .activateApp(bundleID)
         case .announce: nil
         }
     }

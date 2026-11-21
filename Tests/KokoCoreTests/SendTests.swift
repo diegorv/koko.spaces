@@ -134,6 +134,105 @@ struct SendTests {
             ])
     }
 
+    @Test func `sending the active workspace's last shown member parks it and activates Finder`() {
+        var state = desk()
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        expectInvariantsHold(state)
+
+        let effects = state.handle(.sendFrontWindow(toNumber: 2))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .park(window: key(2), binding: terminal12, position: parkPoint),
+                .activateApp(BundleID(rawValue: "com.apple.finder")),
+            ])
+        #expect(state.workspaces.first { $0.id == workspace1 }?.members.isEmpty == true)
+    }
+
+    @Test
+    func
+        `the activation that follows Finder's, of a Finder window parked in another workspace, switches nothing and focuses nothing`()
+        throws
+    {
+        let finder31 = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
+        var state = Fixtures.launchedState(apps: [
+            Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: [Fixtures.window(11, terminalFrame)]),
+            Fixtures.app(pid: 503, bundleID: "com.apple.finder", windows: [Fixtures.window(31, notesFrame)]),
+        ])
+        _ = state.handle(.newWorkspace)
+        if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
+        _ = state.handle(.switchTo(workspace1))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 31))
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        #expect(state.handle(.sendFrontWindow(toNumber: 2)).last == .activateApp(.finder))
+        expectInvariantsHold(state)
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk.active == workspace1)
+        #expect(state.focusedWindow == nil)
+        #expect(state.windows.values.first { $0.binding == finder31 }?.visibility == .parked(lastShown: notesFrame))
+
+        let later = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        #expect(state.desk.active == workspace2)
+        let focused = try #require(state.focusedWindow)
+        #expect(later.contains(.focus(window: focused, binding: finder31)))
+    }
+
+    @Test func `another app's activation before Finder's leaves the Finder activation pending`() {
+        var state = Fixtures.launchedState(apps: [
+            Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: [Fixtures.window(11, terminalFrame)]),
+            Fixtures.app(pid: 503, bundleID: "com.apple.finder", windows: [Fixtures.window(31, notesFrame)]),
+        ])
+        _ = state.handle(.newWorkspace)
+        if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
+        _ = state.handle(.switchTo(workspace1))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 31))
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        // A late activation of Terminal, from before the send.
+        _ = state.handle(.activated(pid: 501, focusedWindow: nil))
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk.active == workspace1)
+    }
+
+    @Test(arguments: [(pid: Int32(501), window: UInt32(11)), (pid: Int32(503), window: UInt32(31))])
+    func `sending a Finder window as the last shown member leaves the next activation free to switch`(
+        activated: (pid: Int32, window: UInt32)
+    ) {
+        var state = Fixtures.launchedState(apps: [
+            Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: [Fixtures.window(11, terminalFrame)]),
+            Fixtures.app(pid: 503, bundleID: "com.apple.finder", windows: [Fixtures.window(31, notesFrame)]),
+        ])
+        _ = state.handle(.newWorkspace)
+        if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
+        _ = state.handle(.switchTo(workspace1))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 31))
+        #expect(state.handle(.sendFrontWindow(toNumber: 2)).last == .activateApp(.finder))
+
+        let effects = state.handle(.activated(pid: activated.pid, focusedWindow: activated.window))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.active == workspace2)
+        #expect(
+            effects.contains {
+                if case .focus(_, let binding) = $0 { binding.windowID == activated.window } else { false }
+            })
+    }
+
     @Test func `sending to the active workspace changes nothing`() {
         var state = desk()
         let before = state

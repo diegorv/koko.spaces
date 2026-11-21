@@ -83,6 +83,7 @@ struct EngineEffectsTests {
                     if case .parked = visibility(of: binding) { true } else { false }
                 case .focus(let binding):
                     if case .shown = visibility(of: binding) { true } else { false }
+                case .activateApp: true
                 }
             if !isWritten { unwrittenCalls.append(call) }
         }
@@ -100,6 +101,25 @@ struct EngineEffectsTests {
                 // Each app has its own lane: Notes' park is not held behind Terminal's focus.
                 .focus(terminal11),
                 .park(notes21, parkPoint),
+            ])
+    }
+
+    @Test func `sending the last shown window away parks it and activates Finder`() async {
+        let engine = await launchedEngine()
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        engine.send(.sendFrontWindow(toNumber: 2))
+        engine.send(.activated(pid: 501, focusedWindow: 12))
+        engine.send(.sendFrontWindow(toNumber: 2))
+
+        engine.finish()
+        await engine.run()
+
+        #expect(
+            windowSystem.calls.suffix(2) == [
+                .park(terminal12, parkPoint),
+                .activateApp(BundleID(rawValue: "com.apple.finder")),
             ])
     }
 

@@ -16,7 +16,9 @@ extension WorkspaceState {
     /// free placement at its current frame and becomes that workspace's most
     /// recently focused member, as it was the front window. The window is
     /// parked, and the next most recently focused member of the active
-    /// workspace is focused.
+    /// workspace is focused. With no shown member left, Finder is activated,
+    /// which gives the keyboard to the desktop rather than leave it with the
+    /// parked window.
     /// The membership is per window, so another window of the same app stays.
     /// During show all nothing is parked (invariant 5) and nothing is
     /// focused: the window stays shown until show all ends.
@@ -45,7 +47,12 @@ extension WorkspaceState {
         guard desk.view != .showingAll else { return [] }
         windows[key]?.visibility = .parked(lastShown: frame)
         let park = Effect.park(window: key, binding: window.binding, position: parkPosition(of: window, on: main))
-        return [park] + focusShownMember(ofWorkspaceAt: source, preferring: focusHistory)
+        let focus = focusShownMember(ofWorkspaceAt: source, preferring: focusHistory)
+        guard focus.isEmpty else { return [park] + focus }
+        // A sent Finder window means Finder is already active: no `activated`
+        // follows, and a pending flag would swallow the user's next one.
+        if member.app != .finder { isFinderActivationPending = true }
+        return [park, .activateApp(.finder)]
     }
 
     /// Focuses the workspace's shown member (not left alone) that comes first

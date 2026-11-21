@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -12,7 +12,7 @@
 - Finder is the natural target: activating it gives the desktop, never a parked window. A new effect (activate an app by bundle id) is needed; the Engine carries it out through `NSRunningApplication`/`NSWorkspace`, off the main thread like other effects.
 - Show all is not involved: a send during show all keeps the window shown (existing behaviour).
 
-- [ ] Test first (SW-20): a reducer test where the active workspace's only shown member is sent away yields the park and an effect that activates Finder; with another shown member left it still focuses that member, as today.
-- [ ] The Engine carries out the new effect.
+- [x] Test first (SW-20): a reducer test where the active workspace's only shown member is sent away yields the park and an effect that activates Finder; with another shown member left it still focuses that member, as today.
+- [x] The Engine carries out the new effect.
 - [ ] After install, the focus check in `scripts/smoke.sh prompts` passes.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.

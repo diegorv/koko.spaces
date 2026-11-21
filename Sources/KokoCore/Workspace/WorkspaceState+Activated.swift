@@ -16,8 +16,16 @@ extension WorkspaceState {
     /// a parked member of the active workspace changes nothing: it is parked
     /// only while left alone, and the `observed` rule restores it once that
     /// ends. koko's own focus effects name shown windows, so they take branch
-    /// 1 and start no switch.
+    /// 1 and start no switch. koko's Finder activation names no window: the
+    /// activation that follows it, Finder's next one while
+    /// `isFinderActivationPending`, takes neither branch 3 nor 4, so a Finder
+    /// window parked in another workspace that comes forward moves nothing
+    /// and is not the focused window. Another app's activation leaves the
+    /// flag set.
     mutating func activate(pid: Int32, focusedWindow: UInt32?) -> [Effect] {
+        let isFinder = windows.values.contains { $0.binding.pid == pid && $0.fingerprint.app == .finder }
+        let followsFinderActivation = isFinderActivationPending && isFinder
+        if isFinder { isFinderActivationPending = false }
         guard let focusedWindow,
             let window = windows.values.first(where: {
                 $0.binding.pid == pid && $0.binding.windowID == focusedWindow
@@ -39,6 +47,10 @@ extension WorkspaceState {
         guard let owner = workspaces.firstIndex(where: { $0.members.values.contains { $0.window == window.key } }),
             workspaces[owner].id != desk.active
         else { return [] }
+        if followsFinderActivation {
+            self.focusedWindow = nil
+            return []
+        }
         if desk.view == .building {
             return bringIntoActiveWorkspace(window, from: owner, at: lastShown)
         }

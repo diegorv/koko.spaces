@@ -90,6 +90,7 @@ struct EngineDispatchTests {
         windowSystem.calls.filter {
             switch $0 {
             case .restore(let binding, _), .park(let binding, _), .focus(let binding): binding.pid == pid
+            case .activateApp: false
             }
         }
     }
@@ -163,6 +164,87 @@ struct EngineDispatchTests {
 
         #expect(!calls(of: 501).contains(.focus(terminal11)))
         #expect(calls(of: 502).last == .focus(notes21))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `an app activation drops the pending focus of another app`() async throws {
+        let notes22 = LiveBinding(pid: 502, processStart: 5_020, windowID: 22)
+        var notesApp = notes()
+        notesApp.answer = .answered([
+            WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 21, frame: notesFrame),
+            WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 22, frame: vimFrame),
+        ])
+        windowSystem.apps = [notesApp]
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.process(.activated(pid: 502, focusedWindow: 22))
+        await engine.process(.activated(pid: 502, focusedWindow: 21))
+        await engine.waitForEffects()
+        windowSystem.holdsCalls = true
+        // Notes 21's park is under way and the focus of Notes 22 waits behind it.
+        await engine.process(.sendFrontWindow(toNumber: 2))
+        await yield { windowSystem.heldCallCount == 1 }
+        #expect(windowSystem.calls.last == .park(notes21, parkPoint))
+        // Minimised, Notes 22 is left alone: sending Terminal 11 leaves no
+        // shown member, and Terminal 11's park is on another lane.
+        guard case .answered(var windows) = windowSystem.apps[0].answer else {
+            Issue.record("Notes' fixture answer is not .answered")
+            return
+        }
+        windows[1].isMinimized = true
+        windowSystem.apps[0].answer = .answered(windows)
+        windowSystem.apps.append(
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 11, frame: terminalFrame)
+                ])))
+        await engine.process(.observed(await observation()))
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        try #require(engine.state.focusedWindow != nil)
+        await engine.process(.sendFrontWindow(toNumber: 2))
+        #expect(engine.state.isFinderActivationPending)
+
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+
+        #expect(!windowSystem.calls.contains(.focus(notes22)))
+        #expect(windowSystem.calls.contains(.activateApp(.finder)))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a newer focus drops the pending app activation`() async {
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        await engine.waitForEffects()
+        windowSystem.holdsCalls = true
+        // Both Terminal windows sent to workspace 2: the Finder activation is under way.
+        await engine.process(.sendFrontWindow(toNumber: 2))
+        await engine.process(.activated(pid: 501, focusedWindow: 12))
+        await engine.process(.sendFrontWindow(toNumber: 2))
+        await yield { windowSystem.heldCallCount == 2 }
+        // Both back in workspace 2, then sent to workspace 1 the same way:
+        // the second Finder activation waits behind the first.
+        await engine.process(.switchTo(WorkspaceID(rawValue: 2)))
+        await engine.process(.activated(pid: 501, focusedWindow: 12))
+        await engine.process(.sendFrontWindow(toNumber: 1))
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        await engine.process(.sendFrontWindow(toNumber: 1))
+        #expect(engine.state.isFinderActivationPending)
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+
+        #expect(windowSystem.calls.filter { $0 == .activateApp(.finder) }.count == 1)
+        guard case .focus = windowSystem.calls.last else {
+            Issue.record("the last call is not a focus: \(windowSystem.calls)")
+            return
+        }
     }
 
     // MARK: Hung apps

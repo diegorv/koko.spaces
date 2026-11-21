@@ -5,7 +5,7 @@ import KokoPlatform
 /// An in-memory window table (SW-22): each app with the Accessibility answer it
 /// gives when it answers. It records the observation time of each observation it
 /// is asked for, the last observation it returned, every window-id read, every
-/// position write and every restore, park and focus in order, moves its windows
+/// position write and every restore, park, focus and app activation in order, moves its windows
 /// on restores and parks, and can hold observations and calls until a test
 /// releases them.
 @MainActor
@@ -34,16 +34,17 @@ final class FakeWindowSystem: WindowSystem {
         let position: CGPoint
     }
 
-    /// One restore, park or focus asked of the window system.
+    /// One restore, park, focus or app activation asked of the window system.
     enum Call: Equatable {
         case restore(LiveBinding, Frame)
         case park(LiveBinding, CGPoint)
         case focus(LiveBinding)
+        case activateApp(BundleID)
     }
 
-    /// Every restore, park and focus, in the order they were asked for.
+    /// Every restore, park, focus and app activation, in the order they were asked for.
     private(set) var calls: [Call] = []
-    /// Runs as each restore, park or focus arrives, before it is recorded.
+    /// Runs as each call arrives, before it is recorded.
     var willCall: ((Call) -> Void)?
     /// Calls that are recorded, then fail with `AccessibilityError.cannotComplete`.
     var failingCalls: [Call] = []
@@ -132,7 +133,11 @@ final class FakeWindowSystem: WindowSystem {
         try await carryOut(.focus(window), on: window) { _ in }
     }
 
-    /// While true, each restore, park or focus is recorded, then waits until
+    func activateApp(_ bundleID: BundleID) async throws {
+        try await carryOut(.activateApp(bundleID), on: nil) { _ in }
+    }
+
+    /// While true, each call is recorded, then waits until
     /// `releaseCalls()`.
     var holdsCalls = false
     private var heldCalls: [CheckedContinuation<Void, Never>] = []
@@ -171,15 +176,15 @@ final class FakeWindowSystem: WindowSystem {
         apps[app].answer = .answered(windows)
     }
 
-    /// Records the call, waits while calls are held or the app hangs, then
-    /// fails it or moves the window.
-    private func carryOut(_ call: Call, on window: LiveBinding, _ change: (inout Frame) -> Void) async throws {
+    /// Records the call, waits while calls are held or the window's app
+    /// hangs, then fails it or moves the window, when it names one.
+    private func carryOut(_ call: Call, on window: LiveBinding?, _ change: (inout Frame) -> Void) async throws {
         willCall?(call)
         calls.append(call)
         if holdsCalls { await withCheckedContinuation { heldCalls.append($0) } }
-        if hungPIDs.contains(window.pid) { try await Task.sleep(for: Self.hangTime) }
+        if let window, hungPIDs.contains(window.pid) { try await Task.sleep(for: Self.hangTime) }
         if failingCalls.contains(call) { throw AccessibilityError.cannotComplete }
-        move(window, change)
+        if let window { move(window, change) }
     }
 
     /// The table's windows as CoreGraphics lists them; a not-answering app

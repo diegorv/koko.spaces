@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import KokoCore
 
@@ -47,6 +48,16 @@ extension AccessibilityWorker {
     /// Raises one of the app's windows and activates the app.
     package func focus(window windowID: UInt32) async throws {
         try await perform(AccessibilityPlan.focus, onWindow: windowID)
+    }
+
+    /// Activates the app without raising any of its windows, on its thread,
+    /// as the focus plan's activation step does.
+    package func activateApp() async throws {
+        try await run { [pid] _ in
+            guard let running = NSRunningApplication(processIdentifier: pid), running.activate() else {
+                throw AccessibilityError(.failure)
+            }
+        }
     }
 
     private func perform(_ steps: [AccessibilityStep], onWindow windowID: UInt32) async throws {

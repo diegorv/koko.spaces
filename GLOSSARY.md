@@ -215,7 +215,7 @@ A snapshot of what macOS shows right now (displays, the CoreGraphics window list
 _Avoid_: scan result, refresh
 
 **Effect**:
-An instruction the core returns for the shell to carry out: restore a window to a frame, park it, focus it, or show a HUD message. Window effects name the window key and the live binding. The zone overlay and the menu are projections of the state, not effects.
+An instruction the core returns for the shell to carry out: restore a window to a frame, park it, focus it, activate an app by bundle id (Finder, when a send leaves no shown window to focus), or show a HUD message. Window effects name the window key and the live binding. The zone overlay and the menu are projections of the state, not effects.
 _Avoid_: side effect (in prose), command
 
 **Invariant**:

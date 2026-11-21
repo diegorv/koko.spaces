@@ -5,6 +5,9 @@ package struct BundleID: Hashable, Sendable {
     package init(rawValue: String) {
         self.rawValue = rawValue
     }
+
+    /// Finder, which owns the desktop.
+    package static let finder = BundleID(rawValue: "com.apple.finder")
 }
 
 /// Encoded as the raw value alone, so the runtime state reads `1`, not `{"rawValue": 1}`.

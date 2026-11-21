@@ -83,6 +83,12 @@ package final class LiveWindowSystem: WindowSystem {
         try await worker(for: window).focus(window: window.windowID)
     }
 
+    package func activateApp(_ bundleID: BundleID) async throws {
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID.rawValue).first
+        else { return }
+        try await worker(forPID: app.processIdentifier).activateApp()
+    }
+
     /// Sends the window notifications of every app scanned from now on, and
     /// of those scanned already, to `handler`, on each app's worker thread.
     package func startWatching(_ handler: @escaping @Sendable (Int32, AccessibilityNotification) -> Void) {
@@ -101,8 +107,13 @@ package final class LiveWindowSystem: WindowSystem {
 
     /// The worker of the window's app, made when the app has none yet.
     private func worker(for window: LiveBinding) -> AccessibilityWorker {
-        let worker = workers[window.pid] ?? makeWorker(pid: window.pid)
-        workers[window.pid] = worker
+        worker(forPID: window.pid)
+    }
+
+    /// The worker of the app `pid`, made when the app has none yet.
+    private func worker(forPID pid: Int32) -> AccessibilityWorker {
+        let worker = workers[pid] ?? makeWorker(pid: pid)
+        workers[pid] = worker
         return worker
     }
 
