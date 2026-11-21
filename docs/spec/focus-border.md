@@ -112,7 +112,7 @@ Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:17`, `FocusBorderModelTe
 
 The border is redrawn from koko's state every time the state changes. It sits at the frame koko has recorded for the window: the zone's frame right after a snap, a divider move or a restore, and the frame macOS reports at the next window scan (moves and resizes trigger one) when the window ends up somewhere else, for example when an app refuses the zone's size. Because a restore records the new frame at once, the border can arrive a moment before the window does.
 
-Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:49-61`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:67-70`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:135-142`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:297-299`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:25-28`
+Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:49-61`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:67-70`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:135-142`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:298-300`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:25-28`
 
 ### When the focused window closes
 

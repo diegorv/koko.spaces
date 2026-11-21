@@ -135,6 +135,98 @@ struct DropTests {
         #expect(state.windows[WindowKey(rawValue: 2)] != nil)
     }
 
+    // MARK: Observed during a drag
+
+    private let bothDisplays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+    /// In the right-half zone, near the main display's right edge.
+    private let inRightHalf = CGPoint(x: 1_450, y: 300)
+    /// Terminal's window grabbed near its left edge with the cursor at
+    /// `inRightHalf`: its centre (1_830, 540) is on the side display.
+    private let hangingOnSide = Frame(x: 1_430, y: 290, width: 800, height: 500)
+
+    /// Grabs Terminal's window 11 near its left edge and drags it until the
+    /// cursor is at `inRightHalf`, leaving the button down.
+    private func dragTerminalToRightHalf(_ state: inout WorkspaceState) {
+        _ = state.handle(
+            .pointer(
+                .down(location: CGPoint(x: 60, y: 70), window: Fixtures.listed(11, pid: 501, bounds: terminalFrame))))
+        _ = state.handle(.pointer(.dragged(location: inRightHalf, frame: hangingOnSide)))
+        expectInvariantsHold(state)
+    }
+
+    /// An observation of Terminal's windows 11 at `first` and 12 at `second` on both displays.
+    private func observe(
+        _ state: inout WorkspaceState, _ first: Frame, _ second: Frame, isLeftMouseDown: Bool = true
+    ) {
+        var observation = Fixtures.observation(
+            displays: bothDisplays,
+            apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, first), Fixtures.window(12, second)])])
+        observation.isLeftMouseDown = isLeftMouseDown
+        _ = state.handle(.observed(observation))
+        expectInvariantsHold(state)
+    }
+
+    @Test
+    func `the dragged window seen centred on another display stays, and the drop on a zone snaps it`() throws {
+        var state = twoTerminalWindows(displays: bothDisplays)
+        dragTerminalToRightHalf(&state)
+
+        observe(&state, hangingOnSide, vimFrame)
+
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: terminalFrame))
+        #expect(state.activeWorkspace?.members[MemberID(rawValue: 1)]?.window == WindowKey(rawValue: 1))
+        let effects = state.handle(.pointer(.up(location: inRightHalf, frame: hangingOnSide)))
+        expectInvariantsHold(state)
+        #expect(effects == [.restore(window: WindowKey(rawValue: 1), binding: terminal11, frame: rightHalf)])
+        #expect(placement(state, 1) == .zone(id: try rightZone(state), display: main))
+    }
+
+    @Test
+    func `during a drag another window centred on another display still leaves`() {
+        var state = twoTerminalWindows(displays: bothDisplays)
+        dragTerminalToRightHalf(&state)
+
+        observe(&state, hangingOnSide, Frame(x: 2_000, y: 200, width: 800, height: 500))
+
+        #expect(state.windows[WindowKey(rawValue: 1)] != nil)
+        #expect(state.windows[WindowKey(rawValue: 2)] == nil)
+        #expect(state.activeWorkspace?.members[MemberID(rawValue: 2)] == nil)
+    }
+
+    @Test
+    func `a drop with the cursor on another display after the dragged window was seen there still takes it out`() {
+        var state = twoTerminalWindows(displays: bothDisplays)
+        dragTerminalToRightHalf(&state)
+        observe(&state, hangingOnSide, vimFrame)
+        let onSide = CGPoint(x: 2_000, y: 300)
+        let dropped = Frame(x: 1_980, y: 290, width: 800, height: 500)
+        _ = state.handle(.pointer(.dragged(location: onSide, frame: dropped)))
+
+        let effects = state.handle(.pointer(.up(location: onSide, frame: dropped)))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.windows[WindowKey(rawValue: 1)] == nil)
+        #expect(placement(state, 1) == nil)
+    }
+
+    @Test
+    func `a free drop with the window centred on another display takes it out at the next observation`() {
+        var state = twoTerminalWindows(displays: bothDisplays)
+        dragTerminalToRightHalf(&state)
+        observe(&state, hangingOnSide, vimFrame)
+        _ = state.handle(.pointer(.shiftChanged(isShiftDown: true)))
+        let effects = state.handle(.pointer(.up(location: inRightHalf, frame: hangingOnSide)))
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.windows[WindowKey(rawValue: 1)] != nil)
+
+        observe(&state, hangingOnSide, vimFrame, isLeftMouseDown: false)
+
+        #expect(state.windows[WindowKey(rawValue: 1)] == nil)
+        #expect(state.activeWorkspace?.members[MemberID(rawValue: 1)] == nil)
+    }
+
     @Test
     func `two windows dropped on one zone both keep it`() throws {
         var state = twoTerminalWindows()

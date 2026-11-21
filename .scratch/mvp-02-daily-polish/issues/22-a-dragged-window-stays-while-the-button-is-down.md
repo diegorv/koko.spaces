@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -16,9 +16,12 @@
 - Update the spec lines that describe leaving by moving to another display (`zones-drag-and-snap.md`, `windows-come-and-go.md`, `displays.md`) with the new rule and its evidence.
 - Multiple displays: this is a multi-display behavior; the hand check below is on two displays.
 
-- [ ] Test first (SW-20): during koko's drag of a tracked window, an observation that sees its centre on another display keeps it in its workspace; the drop in a zone with the cursor on the main display snaps it there.
-- [ ] Test first: without a drag in progress the window still leaves, and a drop with the cursor on another display still removes it.
-- [ ] Manual check after install, with a display below the main one: `scripts/smoke.sh zones` passes and the snapped frames start at the top of the main display's visible frame.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first (SW-20): during koko's drag of a tracked window, an observation that sees its centre on another display keeps it in its workspace; the drop in a zone with the cursor on the main display snaps it there.
+- [x] Test first: without a drag in progress the window still leaves, and a drop with the cursor on another display still removes it.
+- [x] Manual check after install, with a display below the main one: `scripts/smoke.sh zones` passes and the snapped frames start at the top of the main display's visible frame.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-21, branch `issue/22-a-dragged-window-stays-while-the-button-is-down`: during koko's drag of a tracked window, an observation that sees its centre on another display keeps it in its workspace until mouse-up; the zone drop snaps it onto the main display. Spec lines in zones-drag-and-snap.md, windows-come-and-go.md and displays.md updated. Full suite passed at dc748bb (225 tests in 35 suites and 454 tests in 54 suites, exit=0); typecheck and lint pass. Reviews: round 1 APPROVED, round 2 APPROVED after a fix round (spec line on when the drag state resets). The manual `scripts/smoke.sh zones` check with a display below the main one is still open for the owner.
+- 2026-11-21, smoke on the real Mac with this branch installed (6d4da7b): AW2724HF main with the MacBook below at (242,1080), `scripts/smoke.sh zones` passed three runs out of three, TextEdit snapped to (960,84,960,996) and (0,84,960,996) with the focus border around it; back to the MacBook main with the AW2724HF above, `zones` and `desk_check` passed.
