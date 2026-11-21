@@ -16,7 +16,17 @@ extension WorkspaceState {
             }
             return relaunch(from: persisted, observation: observation, bootSession: bootSession)
         case .observed(let observation):
-            return observe(observation)
+            // Rescue follows the observed rule here rather than inside
+            // `observe`, which `relaunch` runs with its effects dropped. Like
+            // a newcomer, a stray waits for the button to be up (story 55).
+            // After a display change only the desk re-assert moves windows:
+            // one the change left off every display (an unplug before macOS
+            // moves its windows, a wake while a display is slow to return)
+            // waits for a settled observation.
+            let isSettled = hasSameDisplays(as: observation) && !isDeskReassertPending
+            let effects = observe(observation)
+            guard isSettled, !observation.isSessionLocked, !observation.isLeftMouseDown else { return effects }
+            return effects + rescue(observation, whileRunning: true)
         case .parkLanded(let window, let topLeft):
             // Whatever the window's visibility now: a switch back may have
             // been handled before the landing, and a failed restore leaves

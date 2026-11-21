@@ -14,7 +14,8 @@ extension WorkspaceState {
     /// After a display change the state takes the new displays
     /// (`adoptDisplays`), and once the left mouse button is up the desk
     /// re-assert's restores and parks (`reassertDeskOnNewDisplays`) take the
-    /// place of the comeback's.
+    /// place of the comeback's. New managed windows on no display are not
+    /// joined here: `handle` rescues them after this rule.
     ///
     /// A locked session, an observation with no display (sleep and wake
     /// glitches) or one before the first launch is ignored entirely.
@@ -67,12 +68,7 @@ extension WorkspaceState {
         // the state keeps follows the new displays first, no window leaves
         // for being on another display, and the desk is re-asserted on the
         // new main display in `apply`.
-        let isSameConfiguration =
-            DisplayConfigurationID(displays: observation.displays.map(\.id)) == currentConfiguration
-            && observation.displays.first(where: \.isMain)?.id == mainDisplay?.id
-            && observation.displays.allSatisfy { observed in
-                displays.first(where: { $0.id == observed.id })?.frame == observed.frame
-            }
+        let isSameConfiguration = hasSameDisplays(as: observation)
         if isSameConfiguration {
             displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
         } else {
@@ -98,6 +94,7 @@ extension WorkspaceState {
             uniquingKeysWith: { first, _ in first })
 
         var joining: [(app: ObservedApp, candidate: WindowCandidate)] = []
+        var strays: [(app: ObservedApp, candidate: WindowCandidate)] = []
         var leftForAnotherDisplay: Set<WindowKey> = []
         var escaped: Set<WindowKey> = []
         func record(_ outcome: Refresh, of key: WindowKey) {
@@ -117,29 +114,41 @@ extension WorkspaceState {
                             key, from: candidate, main: main, observation: observation,
                             isSettled: isSettled),
                         of: key)
-                } else if eligibility.isManaged(candidate, of: app, at: observation.time),
-                    main.frame.rect.contains(candidate.frame.center)
-                {
-                    joining.append((app, candidate))
+                } else if eligibility.isManaged(candidate, of: app, at: observation.time) {
+                    if main.frame.rect.contains(candidate.frame.center) {
+                        joining.append((app, candidate))
+                    } else if Self.liesOnNoDisplay(candidate.frame, among: observation.displays) {
+                        strays.append((app, candidate))
+                    }
                 }
             }
         }
 
         // A native-tab swap: exactly one window of an app gone and exactly one
-        // new in the same observation is the same window with a new id.
+        // new in the same observation is the same window with a new id. A
+        // parked window's new id sits at its park point, on no display: with
+        // no new window of the app on the main display, its one stray is the
+        // swap, which stays parked instead of being rescued.
         let goneByPID = Dictionary(grouping: goneWindows.filter { observation.runningPIDs.contains($0.binding.pid) }) {
             $0.binding.pid
         }
         let joiningByPID = Dictionary(grouping: joining.indices) { joining[$0].app.pid }
+        let straysByPID = Dictionary(grouping: strays) { $0.app.pid }
         var tabSwaps: [(window: WindowKey, candidate: WindowCandidate)] = []
         var swapped: Set<Int> = []
         for (pid, goneOfApp) in goneByPID {
-            guard goneOfApp.count == 1, let goneWindow = goneOfApp.first, let indices = joiningByPID[pid],
-                indices.count == 1, let index = indices.first
-            else { continue }
-            gone.remove(goneWindow.key)
-            swapped.insert(index)
-            tabSwaps.append((goneWindow.key, joining[index].candidate))
+            guard goneOfApp.count == 1, let goneWindow = goneOfApp.first else { continue }
+            if let indices = joiningByPID[pid] {
+                guard indices.count == 1, let index = indices.first else { continue }
+                gone.remove(goneWindow.key)
+                swapped.insert(index)
+                tabSwaps.append((goneWindow.key, joining[index].candidate))
+            } else if case .parked = goneWindow.visibility, let straysOfApp = straysByPID[pid],
+                straysOfApp.count == 1, let stray = straysOfApp.first
+            {
+                gone.remove(goneWindow.key)
+                tabSwaps.append((goneWindow.key, stray.candidate))
+            }
         }
 
         return Decision(
@@ -147,6 +156,17 @@ extension WorkspaceState {
             leftForAnotherDisplay: leftForAnotherDisplay, tabSwaps: tabSwaps,
             newcomers: joining.indices.filter { !swapped.contains($0) }.map { joining[$0] },
             escaped: escaped)
+    }
+
+    /// Whether `observation` shows the displays the state holds: the same
+    /// configuration, main display and frames. Otherwise the observation is
+    /// a display change.
+    func hasSameDisplays(as observation: Observation) -> Bool {
+        DisplayConfigurationID(displays: observation.displays.map(\.id)) == currentConfiguration
+            && observation.displays.first(where: \.isMain)?.id == mainDisplay?.id
+            && observation.displays.allSatisfy { observed in
+                displays.first(where: { $0.id == observed.id })?.frame == observed.frame
+            }
     }
 
     /// The second step of `observe`: carries out `decision` and returns the

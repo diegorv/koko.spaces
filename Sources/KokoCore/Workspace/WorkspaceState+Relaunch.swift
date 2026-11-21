@@ -79,14 +79,18 @@ extension WorkspaceState {
         }
     }
 
-    /// The rescue of every `launched` row: a managed window koko does not
-    /// track whose centre is on no observed display is centred on the main
-    /// display's visible frame, joins the active workspace there and is
-    /// restored there. Apps that restore window positions after a reboot
-    /// would otherwise reopen at the park point for good. Windows on a
-    /// display, and windows left alone (a native fullscreen window must not
-    /// be moved), get no effect.
-    mutating func rescue(_ observation: Observation) -> [Effect] {
+    /// The rescue of every `launched` row, and of `observed` once the
+    /// observed rule has run: a managed window koko does not track that is
+    /// off every observed display is centred on the main display's visible
+    /// frame, joins the active workspace there and is restored there. Apps
+    /// that restore window positions, after a reboot or when reopened while
+    /// koko runs, would otherwise reopen at the park point for good. At
+    /// launch a window is off every display when its centre is on none;
+    /// `whileRunning`, only when it lies on no display at all
+    /// (`liesOnNoDisplay`), so a window the user pushed partly past a
+    /// display's edge stays where it is. Other windows, and windows left
+    /// alone (a native fullscreen window must not be moved), get no effect.
+    mutating func rescue(_ observation: Observation, whileRunning: Bool = false) -> [Effect] {
         guard let main = mainDisplay, !observation.displays.isEmpty else { return [] }
         let visible = main.visibleFrame
         var restores: [Effect] = []
@@ -97,8 +101,11 @@ extension WorkspaceState {
                     $0.binding.pid == app.pid && $0.binding.windowID == candidate.windowID
                 }
                 let centre = candidate.frame.center
-                guard !isTracked, !candidate.isLeftAlone,
-                    !observation.displays.contains(where: { $0.frame.rect.contains(centre) }),
+                let isOffEveryDisplay =
+                    whileRunning
+                    ? Self.liesOnNoDisplay(candidate.frame, among: observation.displays)
+                    : !observation.displays.contains(where: { $0.frame.rect.contains(centre) })
+                guard !isTracked, !candidate.isLeftAlone, isOffEveryDisplay,
                     eligibility.isManaged(candidate, of: app, at: observation.time)
                 else { continue }
                 var rescued = candidate
@@ -113,6 +120,17 @@ extension WorkspaceState {
             }
         }
         return restores
+    }
+
+    /// Whether a window of `frame` lies on none of `displays`: it overlaps
+    /// each by at most a sliver `parkPointTolerance` thick, as a window at
+    /// koko's park point does (`ParkingGeometry.parkPoint` leaves one point
+    /// inside the display).
+    static func liesOnNoDisplay(_ frame: Frame, among displays: [Display]) -> Bool {
+        displays.allSatisfy { display in
+            let overlap = frame.rect.intersection(display.frame.rect)
+            return overlap.isNull || min(overlap.width, overlap.height) <= parkPointTolerance
+        }
     }
 
     /// The `quit` rule: every parked window, left alone or not, is restored

@@ -29,16 +29,17 @@ struct RandomSequenceTests {
 
     /// Guards the generator: a sequence in which no window ever joined, left,
     /// swapped a tab, got focus, was parked and restored by a switch, was
-    /// sent to another workspace, escaped and was parked again, survived a
-    /// crash, a quit or a reboot, or was dragged, snapped, placed freely or
-    /// dropped on another display, or moved by a new template, in which no
-    /// digit switched or found no workspace, or in which build mode was never
-    /// entered and left, no workspace renamed or no new workspace cancelled,
-    /// or in which show all never restored a window and never ended, or no
-    /// workspace, active or not, was deleted and no last one refused, or in
-    /// which no display was plugged in or unplugged, no lid closed and no
-    /// other display made main while windows were tracked, would keep the
-    /// invariants without testing them.
+    /// sent to another workspace, escaped and was parked again, appeared off
+    /// every display and was rescued, survived a crash, a quit or a reboot,
+    /// or was dragged, snapped, placed freely or dropped on another display,
+    /// or moved by a new template, in which no digit switched or found no
+    /// workspace, or in which build mode was never entered and left, no
+    /// workspace renamed or no new workspace cancelled, or in which show all
+    /// never restored a window and never ended, or no workspace, active or
+    /// not, was deleted and no last one refused, or in which no display was
+    /// plugged in or unplugged, no lid closed and no other display made main
+    /// while windows were tracked, would keep the invariants without testing
+    /// them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
         `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot, drop where they are dragged and follow a new template`(
@@ -57,6 +58,7 @@ struct RandomSequenceTests {
         var quitRelaunches = 0
         var rebootRelaunches = 0
         var reparks = 0
+        var rescues = 0
         var switches = 0
         var numberSwitches = 0
         var missingNumbers = 0
@@ -107,6 +109,9 @@ struct RandomSequenceTests {
             switch event {
             case .observed:
                 reparks += effects.count { if case .park = $0 { true } else { false } }
+                rescues += effects.count {
+                    if case .restore(let window, _, _) = $0 { before.windows[window] == nil } else { false }
+                }
                 joins += state.windows.keys.count { before.windows[$0] == nil }
                 leaves += before.windows.keys.count { state.windows[$0] == nil }
                 tabSwaps += state.windows.values.count {
@@ -193,6 +198,7 @@ struct RandomSequenceTests {
         #expect(crashRelaunches > 0, "seed \(seed)")
         #expect(quitRelaunches > 0, "seed \(seed)")
         #expect(reparks > 0, "seed \(seed)")
+        #expect(rescues > 0, "seed \(seed)")
         #expect(rebootRelaunches > 0, "seed \(seed)")
         #expect(switches > 0, "seed \(seed)")
         #expect(numberSwitches > 0, "seed \(seed)")
@@ -288,7 +294,10 @@ struct RandomSequenceTests {
             case .observed:
                 if switched {
                     outcomes[.comebackSwitch, default: 0] += 1
-                } else if effects.contains(where: { if case .restore = $0 { true } else { false } }) {
+                } else if effects.contains(where: {
+                    // A rescue restores a window the state did not track before.
+                    if case .restore(let window, _, _) = $0 { before.windows[window] != nil } else { false }
+                }) {
                     outcomes[.comebackRestore, default: 0] += 1
                 }
             case .launched, .switchTo, .switchToNumber, .sendFrontWindow, .newWorkspace, .cancelNewWorkspace,
