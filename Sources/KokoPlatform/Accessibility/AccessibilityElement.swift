@@ -106,6 +106,25 @@ enum AccessibilityElement {
         guard result == .success else { throw AccessibilityError(result) }
     }
 
+    /// Makes Finder's desktop the main and focused element of `finder`,
+    /// Finder's app element, so the window Finder makes key on its next
+    /// activation is the desktop, not one of its own windows, which may be
+    /// parked. The desktop is the app's child with the scroll-area role (its
+    /// description may be localized); it has no CoreGraphics window id.
+    /// Both writes are tried; throws when neither is accepted, or
+    /// `invalidUIElement` when Finder shows no desktop. Both attributes read
+    /// as not settable while the desktop already has focus, so only the real
+    /// Mac tells whether they are accepted otherwise.
+    static func focusDesktop(ofFinder finder: AXUIElement) throws {
+        guard let children = try attribute(finder, kAXChildrenAttribute) as? [AXUIElement],
+            let desktop = try children.first(where: { try string($0, kAXRoleAttribute) == kAXScrollAreaRole })
+        else { throw AccessibilityError(.invalidUIElement) }
+        AXUIElementSetMessagingTimeout(desktop, AccessibilityWorker.messagingTimeout)
+        let main = AXUIElementSetAttributeValue(desktop, kAXMainAttribute as CFString, kCFBooleanTrue)
+        let focused = AXUIElementSetAttributeValue(desktop, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        guard main == .success || focused == .success else { throw AccessibilityError(focused) }
+    }
+
     /// The CoreGraphics id of the app's focused window, nil when it has none.
     static func focusedWindowID(ofApp app: AXUIElement) throws -> UInt32? {
         guard let value = try attribute(app, kAXFocusedWindowAttribute),

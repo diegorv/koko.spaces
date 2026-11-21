@@ -2,11 +2,24 @@ import AppKit
 import ApplicationServices
 // Usage: ax <bundle-id>. Prints each window's title and the text fields and buttons inside it.
 let bid = CommandLine.arguments[1]
-guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bid).first else { print("{}"); exit(0) }
-let root = AXUIElementCreateApplication(app.processIdentifier)
 func attr(_ e: AXUIElement, _ a: String) -> AnyObject? {
     var v: AnyObject?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil
 }
+// Usage: ax focused: the front app's name and bundle id and the CoreGraphics id of
+// its focused window, null when it has none (Finder's desktop has no window id).
+@_silgen_name("_AXUIElementGetWindow") func _AXUIElementGetWindow(_ e: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
+if bid == "focused" {
+    let front = NSWorkspace.shared.frontmostApplication
+    var window: Any = NSNull()
+    if let pid = front?.processIdentifier, let w = attr(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute) {
+        var id: CGWindowID = 0
+        if _AXUIElementGetWindow(w as! AXUIElement, &id) == .success, id != 0 { window = id }
+    }
+    FileHandle.standardOutput.write(try! JSONSerialization.data(withJSONObject: ["app": front?.localizedName ?? "", "bundle": front?.bundleIdentifier ?? "", "window": window]))
+    exit(0)
+}
+guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bid).first else { print("{}"); exit(0) }
+let root = AXUIElementCreateApplication(app.processIdentifier)
 // Usage: ax <bundle-id> press <window title> <button title>: presses that button.
 if CommandLine.arguments.count == 5, CommandLine.arguments[2] == "press" {
     func find(_ e: AXUIElement, _ t: String, _ d: Int = 0) -> AXUIElement? {

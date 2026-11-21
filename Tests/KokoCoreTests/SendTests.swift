@@ -134,7 +134,7 @@ struct SendTests {
             ])
     }
 
-    @Test func `sending the active workspace's last shown member parks it and activates Finder`() {
+    @Test func `sending the active workspace's last shown member parks it and focuses the desktop`() {
         var state = desk()
         _ = state.handle(.sendFrontWindow(toNumber: 2))
         _ = state.handle(.sendFrontWindow(toNumber: 2))
@@ -146,9 +146,39 @@ struct SendTests {
         #expect(
             effects == [
                 .park(window: key(2), binding: terminal12, position: parkPoint),
-                .activateApp(BundleID(rawValue: "com.apple.finder")),
+                .focusDesktop,
             ])
         #expect(state.workspaces.first { $0.id == workspace1 }?.members.isEmpty == true)
+    }
+
+    @Test
+    func
+        `with a Finder window parked in another workspace, the last send focuses the desktop, and Finder's activation naming the desktop focuses and switches to nothing`()
+        throws
+    {
+        let finder31 = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
+        var state = Fixtures.launchedState(apps: [
+            Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: [Fixtures.window(11, terminalFrame)]),
+            Fixtures.app(pid: 503, bundleID: "com.apple.finder", windows: [Fixtures.window(31, notesFrame)]),
+        ])
+        _ = state.handle(.newWorkspace)
+        if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
+        _ = state.handle(.switchTo(workspace1))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 31))
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        let sent = try #require(state.windows.values.first { $0.binding.windowID == 11 })
+
+        let effects = state.handle(.sendFrontWindow(toNumber: 2))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.park(window: sent.key, binding: sent.binding, position: parkPoint), .focusDesktop])
+        // The desktop has no CoreGraphics window id: Finder's focused window reads as none.
+        #expect(state.handle(.activated(pid: 503, focusedWindow: nil)) == [])
+        expectInvariantsHold(state)
+        #expect(state.desk.active == workspace1)
+        #expect(state.focusedWindow == nil)
+        #expect(state.windows.values.first { $0.binding == finder31 }?.visibility == .parked(lastShown: notesFrame))
     }
 
     @Test
@@ -167,7 +197,7 @@ struct SendTests {
         _ = state.handle(.activated(pid: 503, focusedWindow: 31))
         _ = state.handle(.sendFrontWindow(toNumber: 2))
         _ = state.handle(.activated(pid: 501, focusedWindow: 11))
-        #expect(state.handle(.sendFrontWindow(toNumber: 2)).last == .activateApp(.finder))
+        #expect(state.handle(.sendFrontWindow(toNumber: 2)).last == .focusDesktop)
         expectInvariantsHold(state)
 
         let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
@@ -221,7 +251,7 @@ struct SendTests {
         _ = state.handle(.activated(pid: 501, focusedWindow: 11))
         _ = state.handle(.sendFrontWindow(toNumber: 2))
         _ = state.handle(.activated(pid: 503, focusedWindow: 31))
-        #expect(state.handle(.sendFrontWindow(toNumber: 2)).last == .activateApp(.finder))
+        #expect(state.handle(.sendFrontWindow(toNumber: 2)).last == .focusDesktop)
 
         let effects = state.handle(.activated(pid: activated.pid, focusedWindow: activated.window))
 

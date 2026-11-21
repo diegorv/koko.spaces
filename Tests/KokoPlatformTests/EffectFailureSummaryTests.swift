@@ -28,7 +28,7 @@ struct EffectFailureSummaryTests {
         )
     }
 
-    @Test func `a failed app activation names the app it activates`() {
-        #expect(Effect.activateApp(.finder).failureSummary(app: nil) == "activateApp of com.apple.finder")
+    @Test func `a failed desktop focus is named as such`() {
+        #expect(Effect.focusDesktop.failureSummary(app: nil) == "focusDesktop")
     }
 }

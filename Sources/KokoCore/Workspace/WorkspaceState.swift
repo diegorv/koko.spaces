@@ -35,10 +35,11 @@ package struct WorkspaceState: Equatable, Sendable {
     /// until the desk re-assert runs on the first observation with the
     /// button up (story 55). Transient, never part of the runtime state.
     package var isDeskReassertPending = false
-    /// True from a send that activates Finder (no shown member left, and the
-    /// sent window not Finder's) until Finder's next `activated` event, the
-    /// one that activation most likely causes: Finder brings its last key
-    /// window forward, which may be one parked in another workspace.
+    /// True from a desktop focus that leaves a window not Finder's (a send or
+    /// a switch with no shown member left) until Finder's next `activated`
+    /// event, the one that focus most likely causes. Should the desktop not
+    /// take the keyboard, Finder's key window comes forward instead, which may
+    /// be one parked in another workspace.
     /// Transient, never part of the runtime state.
     package var isFinderActivationPending = false
 

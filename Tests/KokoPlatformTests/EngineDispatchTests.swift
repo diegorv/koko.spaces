@@ -90,7 +90,7 @@ struct EngineDispatchTests {
         windowSystem.calls.filter {
             switch $0 {
             case .restore(let binding, _), .park(let binding, _), .focus(let binding): binding.pid == pid
-            case .activateApp: false
+            case .focusDesktop: false
             }
         }
     }
@@ -167,7 +167,7 @@ struct EngineDispatchTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `an app activation drops the pending focus of another app`() async throws {
+    func `a desktop focus drops the pending focus of another app`() async throws {
         let notes22 = LiveBinding(pid: 502, processStart: 5_020, windowID: 22)
         var notesApp = notes()
         notesApp.answer = .answered([
@@ -211,24 +211,24 @@ struct EngineDispatchTests {
         await engine.waitForEffects()
 
         #expect(!windowSystem.calls.contains(.focus(notes22)))
-        #expect(windowSystem.calls.contains(.activateApp(.finder)))
+        #expect(windowSystem.calls.contains(.focusDesktop))
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `a newer focus drops the pending app activation`() async {
+    func `a newer focus drops the pending desktop focus`() async {
         let engine = await launchedEngine()
         await engine.process(.newWorkspace)
         await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
         await engine.process(.activated(pid: 501, focusedWindow: 11))
         await engine.waitForEffects()
         windowSystem.holdsCalls = true
-        // Both Terminal windows sent to workspace 2: the Finder activation is under way.
+        // Both Terminal windows sent to workspace 2: the desktop focus is under way.
         await engine.process(.sendFrontWindow(toNumber: 2))
         await engine.process(.activated(pid: 501, focusedWindow: 12))
         await engine.process(.sendFrontWindow(toNumber: 2))
         await yield { windowSystem.heldCallCount == 2 }
         // Both back in workspace 2, then sent to workspace 1 the same way:
-        // the second Finder activation waits behind the first.
+        // the second desktop focus waits behind the first.
         await engine.process(.switchTo(WorkspaceID(rawValue: 2)))
         await engine.process(.activated(pid: 501, focusedWindow: 12))
         await engine.process(.sendFrontWindow(toNumber: 1))
@@ -240,7 +240,7 @@ struct EngineDispatchTests {
         windowSystem.releaseCalls()
         await engine.waitForEffects()
 
-        #expect(windowSystem.calls.filter { $0 == .activateApp(.finder) }.count == 1)
+        #expect(windowSystem.calls.filter { $0 == .focusDesktop }.count == 1)
         guard case .focus = windowSystem.calls.last else {
             Issue.record("the last call is not a focus: \(windowSystem.calls)")
             return

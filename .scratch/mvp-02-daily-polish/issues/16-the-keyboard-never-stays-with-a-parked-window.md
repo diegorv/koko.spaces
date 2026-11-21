@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -16,8 +16,12 @@
 - `scripts/smoke/prompts.py` checks only that the front app is not TextEdit or Calculator. `smoke.sh setup` already parks a Finder window in workspace 2, which is the case that breaks.
 - Multiple displays: the desktop exists on every display; which display's desktop gets the keyboard is untested. Say so in the Issue's Comments after the smoke run.
 
-- [ ] Test first (SW-20): a reducer test where a switch lands on an empty workspace yields the desktop-focus effect; a switch to a workspace with a shown member still focuses that member, as today.
-- [ ] Test first: the last send while a Finder window is parked in another workspace yields the same desktop-focus effect, and no parked window ends up focused or switched to (reducer, plus an Engine test with the fake window system).
-- [ ] `scripts/smoke.sh prompts` checks, after the last send and after a switch to an empty workspace, that the window holding the keyboard (the front app's focused window) is not a parked one, or that no window holds it.
+- [x] Test first (SW-20): a reducer test where a switch lands on an empty workspace yields the desktop-focus effect; a switch to a workspace with a shown member still focuses that member, as today.
+- [x] Test first: the last send while a Finder window is parked in another workspace yields the same desktop-focus effect, and no parked window ends up focused or switched to (reducer, plus an Engine test with the fake window system).
+- [x] `scripts/smoke.sh prompts` checks, after the last send and after a switch to an empty workspace, that the window holding the keyboard (the front app's focused window) is not a parked one, or that no window holds it.
 - [ ] Manual check after install: `scripts/smoke.sh prompts` passes with a Finder window parked in workspace 2.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/16-the-keyboard-never-stays-with-a-parked-window`: a switch to a workspace with no shown member and the last send now end in one `focusDesktop` effect, which focuses Finder's desktop through Accessibility before activating Finder, so no parked window takes the keyboard; `scripts/smoke.sh prompts` checks the window holding the keyboard after the last send and an empty switch. Full suite: 449 tests in 54 suites passed (exit=0). Reviews: round 1 CHANGES_REQUESTED (fix round ran), round 2 APPROVED. The manual smoke run after install with a Finder window parked in workspace 2 is still open; multiple displays untested.

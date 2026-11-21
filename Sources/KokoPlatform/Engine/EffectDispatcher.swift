@@ -12,8 +12,8 @@ import os
 /// one pending move per window key (SW-12): a newer restore or park replaces
 /// the pending older effects of that window, its focus included, and runs in
 /// their place, so rapid switches end on the latest desk without replaying
-/// every step. An app activation names no window, so it has a lane of its
-/// own. Across all lanes at most one focus or app activation is pending: the
+/// every step. The desktop focus names no window, so it has a lane of its
+/// own. Across all lanes at most one focus or desktop focus is pending: the
 /// latest. An announcement goes to the HUD at once, on no lane.
 @MainActor
 final class EffectDispatcher: Service {
@@ -43,8 +43,8 @@ final class EffectDispatcher: Service {
     private var isRunning = false
     /// By pid; a lane is dropped once it is idle.
     private var lanes: [Int32: Lane] = [:]
-    /// The lane of app activations: no process has this pid.
-    nonisolated fileprivate static let activationLane: Int32 = -1
+    /// The lane of the desktop focus: no process has this pid.
+    nonisolated fileprivate static let desktopLane: Int32 = -1
     /// When each window's recent re-parks were dispatched.
     private var reparkTimes: [WindowKey: [Duration]] = [:]
     /// When each window's last restore or park was carried out.
@@ -194,8 +194,8 @@ final class EffectDispatcher: Service {
                 }
             case .focus(_, let binding):
                 try await windowSystem.focus(binding)
-            case .activateApp(let bundleID):
-                try await windowSystem.activateApp(bundleID)
+            case .focusDesktop:
+                try await windowSystem.focusDesktop()
             case .announce:
                 // Shown by `enqueue`; it never reaches a lane.
                 break
@@ -203,8 +203,7 @@ final class EffectDispatcher: Service {
         } catch {
             // SW-28: the effect's summary and the error's type and code are
             // public; the error itself stays private.
-            // Only a window effect's lane pid is an app's; an activation's
-            // summary names its app already.
+            // Only a window effect's lane pid is an app's.
             let app =
                 effect.window == nil
                 ? nil
@@ -223,42 +222,41 @@ final class EffectDispatcher: Service {
 
 extension Effect {
     /// The pid of the lane the effect runs on: its window's app, or the
-    /// activation lane for an app activation; nil for an announcement.
+    /// desktop lane for the desktop focus; nil for an announcement.
     fileprivate var lanePID: Int32? {
         switch self {
         case .restore(_, let binding, _), .park(_, let binding, _), .focus(_, let binding): binding.pid
-        case .activateApp: EffectDispatcher.activationLane
+        case .focusDesktop: EffectDispatcher.desktopLane
         case .announce: nil
         }
     }
 
-    /// The window the effect acts on; nil for an app activation or an announcement.
+    /// The window the effect acts on; nil for the desktop focus or an announcement.
     fileprivate var window: WindowKey? {
         switch self {
         case .restore(let window, _, _), .park(let window, _, _), .focus(let window, _): window
-        case .activateApp, .announce: nil
+        case .focusDesktop, .announce: nil
         }
     }
 
-    /// The window a restore or park moves; nil for a focus, an app activation or an announcement.
+    /// The window a restore or park moves; nil for a focus, the desktop focus or an announcement.
     fileprivate var movedWindow: WindowKey? {
         switch self {
         case .restore(let window, _, _), .park(let window, _, _): window
-        case .focus, .activateApp, .announce: nil
+        case .focus, .focusDesktop, .announce: nil
         }
     }
 
     /// What a failed effect was doing, for the public part of its log line:
     /// its kind, its window key and `app`, the bundle id of the window's app
-    /// (nil when unknown), or the app an activation names. No title, so
-    /// nothing personal.
+    /// (nil when unknown). No title, so nothing personal.
     package func failureSummary(app: BundleID?) -> String {
         let appText = app?.rawValue ?? "unknown app"
         switch self {
         case .restore(let window, _, _): return "restore of window \(window.rawValue) (\(appText))"
         case .park(let window, _, _): return "park of window \(window.rawValue) (\(appText))"
         case .focus(let window, _): return "focus of window \(window.rawValue) (\(appText))"
-        case .activateApp(let bundleID): return "activateApp of \(bundleID.rawValue)"
+        case .focusDesktop: return "focusDesktop"
         case .announce: return "announce"
         }
     }

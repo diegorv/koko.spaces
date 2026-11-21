@@ -36,7 +36,7 @@ package protocol WindowSystem: AnyObject {
     /// Raises a window and activates its app.
     func focus(_ window: LiveBinding) async throws
 
-    /// Activates the running app with `bundleID` without raising any window
-    /// of it; nothing happens when no such app runs.
-    func activateApp(_ bundleID: BundleID) async throws
+    /// Gives the keyboard to Finder's desktop without bringing any Finder
+    /// window forward; nothing happens when Finder does not run.
+    func focusDesktop() async throws
 }

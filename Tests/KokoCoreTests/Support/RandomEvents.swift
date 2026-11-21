@@ -237,7 +237,7 @@ struct RandomEvents {
                     $0.x = position.x
                     $0.y = position.y
                 }
-            case .focus, .activateApp, .announce:
+            case .focus, .focusDesktop, .announce:
                 break
             }
         }

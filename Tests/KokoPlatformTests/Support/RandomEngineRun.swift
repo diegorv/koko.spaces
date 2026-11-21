@@ -551,7 +551,7 @@ final class RandomEngineRun {
         case .restore(_, let binding, let frame): .restore(binding, frame)
         case .park(_, let binding, let position): .park(binding, position)
         case .focus(_, let binding): .focus(binding)
-        case .activateApp(let bundleID): .activateApp(bundleID)
+        case .focusDesktop: .focusDesktop
         case .announce: nil
         }
     }

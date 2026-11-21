@@ -8,6 +8,7 @@ import json, os, re, subprocess, time
 
 BIN = os.environ.get("KOKO_SMOKE_BIN", "")
 SNAP = os.path.expanduser("~/Library/Application Support/dev.diegorv.koko-spaces/snapshot.json")
+STATE = os.path.expanduser("~/Library/Application Support/dev.diegorv.koko-spaces/state.json")
 BUNDLE = "dev.diegorv.koko-spaces"
 MODS = "{control down, option down, command down}"
 SHIFT_MODS = "{control down, option down, command down, shift down}"
@@ -149,6 +150,26 @@ def ax():
 
 def ax_window(title):
     return next((w for w in ax() if w["title"] == title), None)
+
+
+def parked_window_ids():
+    """The CoreGraphics ids of the windows koko has parked, from its runtime state."""
+    with open(STATE) as f:
+        windows = json.load(f)["windows"].values()
+    return {w["binding"]["windowID"] for w in windows if "parked" in w["visibility"]}
+
+
+def check_keyboard_not_parked(label):
+    """Checks that the window holding the keyboard, the front app's focused
+    window, is not a parked one. No window passes only with Finder in front
+    (its desktop), so a probe that cannot read the focused window fails."""
+    d = json.loads(tool("ax", "focused") or "{}")
+    window = d.get("window")
+    if window is None:
+        ok = d.get("bundle") == "com.apple.finder"
+    else:
+        ok = window not in parked_window_ids()
+    check(ok, f"{label}, the keyboard is not with a parked window: {d.get('app')} window {window}")
 
 
 def titles():

@@ -83,10 +83,10 @@ package final class LiveWindowSystem: WindowSystem {
         try await worker(for: window).focus(window: window.windowID)
     }
 
-    package func activateApp(_ bundleID: BundleID) async throws {
-        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID.rawValue).first
+    package func focusDesktop() async throws {
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: BundleID.finder.rawValue).first
         else { return }
-        try await worker(forPID: app.processIdentifier).activateApp()
+        try await worker(forPID: app.processIdentifier).focusDesktop()
     }
 
     /// Sends the window notifications of every app scanned from now on, and

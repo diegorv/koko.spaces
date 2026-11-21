@@ -83,7 +83,7 @@ struct EngineEffectsTests {
                     if case .parked = visibility(of: binding) { true } else { false }
                 case .focus(let binding):
                     if case .shown = visibility(of: binding) { true } else { false }
-                case .activateApp: true
+                case .focusDesktop: true
                 }
             if !isWritten { unwrittenCalls.append(call) }
         }
@@ -104,7 +104,7 @@ struct EngineEffectsTests {
             ])
     }
 
-    @Test func `sending the last shown window away parks it and activates Finder`() async {
+    @Test func `sending the last shown window away parks it and focuses the desktop`() async {
         let engine = await launchedEngine()
         engine.send(.newWorkspace)
         engine.send(.switchTo(WorkspaceID(rawValue: 1)))
@@ -119,8 +119,47 @@ struct EngineEffectsTests {
         #expect(
             windowSystem.calls.suffix(2) == [
                 .park(terminal12, parkPoint),
-                .activateApp(BundleID(rawValue: "com.apple.finder")),
+                .focusDesktop,
             ])
+    }
+
+    /// Finder's activation after the desktop focus names the desktop (no
+    /// window) when the desktop takes the keyboard, or its parked window when
+    /// it does not.
+    @Test(arguments: [nil, UInt32(31)])
+    func `with a Finder window parked in another workspace, the last send focuses the desktop and never that window`(
+        finderFocusedWindow: UInt32?
+    ) async throws {
+        let finder31 = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
+        windowSystem.apps.append(
+            ObservedApp(
+                bundleID: .finder, pid: 503, processStart: 5_030, activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 31, frame: notesFrame)
+                ])))
+        let engine = await launchedEngine()
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        engine.send(.activated(pid: 503, focusedWindow: 31))
+        engine.send(.sendFrontWindow(toNumber: 2))
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        engine.send(.sendFrontWindow(toNumber: 2))
+        engine.send(.activated(pid: 501, focusedWindow: 12))
+        engine.send(.sendFrontWindow(toNumber: 2))
+        engine.send(.activated(pid: 503, focusedWindow: finderFocusedWindow))
+
+        engine.finish()
+        await engine.run()
+
+        let finderSent = try #require(windowSystem.calls.lastIndex(of: .park(finder31, parkPoint)))
+        let afterFinderSend = windowSystem.calls[(finderSent + 1)...]
+        #expect(afterFinderSend.last == .focusDesktop)
+        #expect(!afterFinderSend.contains { if case .restore(finder31, _) = $0 { true } else { false } })
+        #expect(!afterFinderSend.contains(.focus(finder31)))
+        #expect(engine.state.desk.active == WorkspaceID(rawValue: 1))
+        #expect(engine.state.focusedWindow == nil)
+        #expect(
+            engine.state.windows.values.first { $0.binding == finder31 }?.visibility == .parked(lastShown: notesFrame))
     }
 
     @Test func `after a revocation no window-system call is made`() async {

@@ -1,5 +1,7 @@
-"""The name prompt, Rename… and Esc, focus after the last send, and show all
-with a minimized window. Expects setup's windows, workspace 1 active."""
+"""The name prompt, Rename… and Esc, focus after the last send and after a
+switch to an empty workspace, and show all with a minimized window. Expects
+setup's windows (a Finder window parked in workspace 2, workspace 3 empty),
+workspace 1 active."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
 
@@ -44,9 +46,19 @@ kk.activate("Calculator"); kk.key(kk.DIGIT[3], kk.SHIFT_MODS); kk.sleep(1.2)
 kk.activate("TextEdit"); kk.key(kk.DIGIT[3], kk.SHIFT_MODS); kk.sleep(1.5)
 kk.check(kk.apps_by_number().get(1) == [], "both windows sent to workspace 3")
 kk.check(kk.front() not in ("TextEdit", "Calculator"), f"after the last send the front app is not a parked one: {kk.front()}")
+kk.check_keyboard_not_parked("after the last send")
+kk.check(kk.active_number() == 1, f"after the last send the desk stays on workspace 1: {kk.active_number()}")
 kk.switch_and_wait(3)
 for app in ["Calculator", "TextEdit"]:
     kk.activate(app); kk.key(kk.DIGIT[1], kk.SHIFT_MODS); kk.sleep(1.2)
+kk.switch_and_wait(1)
+
+# A switch to an empty workspace leaves no invisible window with the keyboard.
+kk.activate("TextEdit")
+kk.check(kk.switch_and_wait(3) and kk.apps_by_number().get(3) == [], "switch to the empty workspace 3")
+kk.sleep(1)
+kk.check_keyboard_not_parked("after a switch to an empty workspace")
+kk.check(kk.active_number() == 3, f"after the switch the desk stays on workspace 3: {kk.active_number()}")
 kk.switch_and_wait(1)
 
 # Show all brings parked windows back but leaves a minimized one minimized.

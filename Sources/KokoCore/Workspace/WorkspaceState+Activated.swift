@@ -16,7 +16,7 @@ extension WorkspaceState {
     /// a parked member of the active workspace changes nothing: it is parked
     /// only while left alone, and the `observed` rule restores it once that
     /// ends. koko's own focus effects name shown windows, so they take branch
-    /// 1 and start no switch. koko's Finder activation names no window: the
+    /// 1 and start no switch. koko's desktop focus names no window: the
     /// activation that follows it, Finder's next one while
     /// `isFinderActivationPending`, takes neither branch 3 nor 4, so a Finder
     /// window parked in another workspace that comes forward moves nothing

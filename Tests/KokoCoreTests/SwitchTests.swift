@@ -244,7 +244,7 @@ struct SwitchTests {
         #expect(state.workspaces[index].lastFocused == MemberID(rawValue: 3))
     }
 
-    @Test func `a switch to a workspace with no members focuses nothing`() throws {
+    @Test func `a switch to a workspace with no members focuses the desktop`() throws {
         var state = try twoWorkspaces()
         _ = state.handle(.newWorkspace)
         if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
@@ -258,7 +258,65 @@ struct SwitchTests {
             effects == [
                 .park(window: key(1), binding: terminal11, position: parkPoint),
                 .park(window: key(2), binding: terminal12, position: parkPoint),
+                .focusDesktop,
             ])
+    }
+
+    /// Workspace 1 active with Terminal's window 11 (key 1) in front, a
+    /// Finder window 31 (key 2) parked in workspace 2, and workspace 3 empty.
+    private func finderParkedInWorkspace2() -> WorkspaceState {
+        var state = Fixtures.launchedState(apps: [
+            terminal([Fixtures.window(11, terminalFrame)]),
+            Fixtures.app(pid: 503, bundleID: "com.apple.finder", windows: [Fixtures.window(31, groceriesFrame)]),
+        ])
+        for _ in 0..<2 {
+            _ = state.handle(.newWorkspace)
+            if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
+            _ = state.handle(.switchTo(workspace1))
+        }
+        _ = state.handle(.activated(pid: 503, focusedWindow: 31))
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test
+    func
+        `after a switch to an empty workspace, Finder's activation of its window parked in another workspace switches nothing and focuses nothing`()
+    {
+        let finder31 = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
+        var state = finderParkedInWorkspace2()
+        #expect(state.handle(.switchTo(WorkspaceID(rawValue: 3))).last == .focusDesktop)
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk.active == WorkspaceID(rawValue: 3))
+        #expect(state.focusedWindow == nil)
+        #expect(state.windows[key(2)]?.visibility == .parked(lastShown: groceriesFrame))
+
+        let later = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        #expect(state.desk.active == workspace2)
+        #expect(later.contains(.focus(window: key(2), binding: finder31)))
+    }
+
+    @Test(arguments: [Int32(503), Int32(502)])
+    func
+        `a switch to an empty workspace with Finder or an untracked window in front leaves the next activation free to switch`(
+            frontPID: Int32
+        )
+    {
+        var state = finderParkedInWorkspace2()
+        _ = state.handle(.activated(pid: frontPID, focusedWindow: nil))
+        #expect(state.handle(.switchTo(WorkspaceID(rawValue: 3))).last == .focusDesktop)
+
+        _ = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.active == workspace2)
     }
 
     // MARK: switchToPrevious
