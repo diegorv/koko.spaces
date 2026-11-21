@@ -15,6 +15,7 @@
 - `activate(pid:focusedWindow:)` (`WorkspaceState+Activated.swift`) already clears the focused window for an untracked app; koko's own windows are not tracked, so its activation should start no switch. A reducer test should pin that.
 - `NSApp.activate()` can be refused (cooperative activation); then the keyboard stays where it was, as before Issue 16. Say in the effect's doc comment that this is accepted; log nothing new unless a refusal can be detected.
 - The effect name and the glossary term "desktop focus" no longer describe the result; rename if it reads better (for example `focusNothing` or `activateKoko`), and update `docs/spec/` (send and switching behaviors, Issue 16's evidence lines) and GLOSSARY.md.
+- While in `docs/spec/`: the "Biggest gaps" column of `docs/spec/README.md` (lines 53, 58, 59, 62, 63) still says Settings changes are lost or never written; Issue 19 fixed that (`work/19/review-2.md`, the minor finding left open). Correct those cells.
 - Multiple displays: which display's menu bar shows koko's menus is untested; say so in the spec.
 
 - [ ] Test first (SW-20): the reducer yields the same no-window focus effect for the last send and for a switch to a workspace with no shown member; koko's own activation afterwards changes neither the desk nor any membership.
