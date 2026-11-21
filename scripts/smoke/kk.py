@@ -178,10 +178,15 @@ def click_alert_button(title):
 
 
 def delete_active_workspace():
-    """Deletes the active workspace through the menu and confirms the alert."""
+    """Deletes the active workspace through the menu's Delete submenu and confirms the alert."""
     import subprocess
+    d = snap()
+    w = next(w for w in d["workspaces"] if w["id"] == d["active"])
+    row = w["name"] if w["number"] is None else f'{w["number"]} · {w["name"]}'
+    delete = 'menu item "Delete" of menu 1 of menu bar item 1 of menu bar 2'
     subprocess.Popen(["osascript", "-e", f'{MENU} to click menu bar item 1 of menu bar 2', "-e", "delay 0.6",
-                      "-e", f'{MENU} to click menu item "Delete workspace…" of menu 1 of menu bar item 1 of menu bar 2'],
+                      "-e", f'{MENU} to click {delete}', "-e", "delay 0.6",
+                      "-e", f'{MENU} to click menu item "{row}" of menu 1 of {delete}'],
                      stdout=subprocess.DEVNULL)
     shown = wait(lambda: any("Delete" in w["buttons"] for w in ax()), timeout=6, step=0.2)
     time.sleep(0.5)

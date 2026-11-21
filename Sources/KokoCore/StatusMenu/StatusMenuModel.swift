@@ -27,6 +27,26 @@ package struct StatusMenuModel: Equatable, Sendable {
         package var shortcut: String? { shortcutKey.map { StatusMenuModel.shortcutSymbols + String($0) } }
     }
 
+    /// One workspace in the Delete submenu.
+    package struct DeleteRow: Hashable, Sendable {
+        package let id: WorkspaceID
+        package let number: Int?
+        package let name: String
+        /// False when the core would refuse the delete (`deleteDestination(of:)`
+        /// is nil), as for `previous` while the name prompt is open.
+        package let isEnabled: Bool
+
+        package init(id: WorkspaceID, number: Int?, name: String, isEnabled: Bool) {
+            self.id = id
+            self.number = number
+            self.name = name
+            self.isEnabled = isEnabled
+        }
+
+        /// The number and the name, as "2 · Code"; the name alone when unnumbered.
+        package var title: String { number.map { "\($0) · \(name)" } ?? name }
+    }
+
     /// A modifier key held with a menu shortcut.
     package enum ShortcutModifier: Sendable {
         case control, option, command
@@ -60,9 +80,10 @@ package struct StatusMenuModel: Equatable, Sendable {
         case showAll
         /// "Rename…", which opens the name prompt for the active workspace (story 73).
         case rename
-        /// "Delete workspace…", which asks to confirm deleting the active
-        /// workspace (story 74); disabled while it is the only one (OQ-5).
-        case deleteWorkspace(isEnabled: Bool)
+        /// The "Delete" submenu, one row per workspace in the order of the
+        /// workspace rows; a row asks to confirm deleting its workspace
+        /// (story 74). Disabled while only one workspace is left (OQ-5).
+        case deleteMenu(rows: [DeleteRow], isEnabled: Bool)
         /// A disabled row naming a hotkey that failed to register, most
         /// likely because another app holds it.
         case unavailableHotkey(KeyCombination)
@@ -84,7 +105,7 @@ package struct StatusMenuModel: Equatable, Sendable {
             case .newWorkspace: .newWorkspace
             case .arrangeWorkspace: .setBuildMode(true)
             case .showAll: .showAll
-            case .accessibilityNeeded, .nativeTilingOn, .rename, .deleteWorkspace, .unavailableHotkey, .launchAtLogin,
+            case .accessibilityNeeded, .nativeTilingOn, .rename, .deleteMenu, .unavailableHotkey, .launchAtLogin,
                 .loginItemApproval, .debug, .quit:
                 nil
             }
@@ -112,7 +133,9 @@ package struct StatusMenuModel: Equatable, Sendable {
     package static let showAllShortcutKey: Character = "0"
     package static let showAllShortcut = shortcutSymbols + String(showAllShortcutKey)
     package static let renameTitle = "Rename…"
+    /// The build-mode panel's button, which deletes the workspace being built.
     package static let deleteWorkspaceTitle = "Delete workspace…"
+    package static let deleteMenuTitle = "Delete"
     /// The label during show all, a temporary view (story 18).
     package static let showAllLabel = "All windows"
     package static let launchAtLoginTitle = "Launch at login"
@@ -128,14 +151,14 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// The label carries a warning glyph while koko is not trusted (story 19).
     package let showsWarning: Bool
     /// The workspace rows, New workspace, Arrange this workspace, Show all
-    /// windows and Delete workspace are enabled only while trusted: with the
+    /// windows and the Delete submenu are enabled only while trusted: with the
     /// effect dispatcher stopped, a switch would record parks and restores
     /// that never happen, and the state would disagree with the desk (story 10).
     package let canSwitch: Bool
     /// The Accessibility row while not trusted, the tiling row while tiling is
     /// on; then the workspaces by number, then creation, unnumbered ones last;
     /// then New workspace, Arrange this workspace, Show all windows, Rename
-    /// and Delete workspace, and a row for each unavailable hotkey; then the
+    /// and the Delete submenu, and a row for each unavailable hotkey; then the
     /// Launch at login checkbox and, while approval is pending, the approval
     /// row; then Debug and Quit (story 17).
     package let items: [Item]
@@ -176,7 +199,13 @@ package struct StatusMenuModel: Equatable, Sendable {
         }
         items += [
             .newWorkspace, .arrangeWorkspace, .showAll, .rename,
-            .deleteWorkspace(isEnabled: state.workspaces.count > 1),
+            .deleteMenu(
+                rows: ordered.map {
+                    DeleteRow(
+                        id: $0.id, number: $0.number, name: $0.name,
+                        isEnabled: state.deleteDestination(of: $0.id) != nil)
+                },
+                isEnabled: state.workspaces.count > 1),
         ]
         items += unavailableHotkeys.map(Item.unavailableHotkey)
         switch loginItem {

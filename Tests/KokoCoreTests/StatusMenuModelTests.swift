@@ -24,6 +24,27 @@ struct StatusMenuModelTests {
                 id: WorkspaceID(rawValue: id), title: title, isChecked: isChecked, number: number))
     }
 
+    private func deleteRow(_ id: Int, _ name: String, number: Int?, isEnabled: Bool = true)
+        -> StatusMenuModel.DeleteRow
+    {
+        StatusMenuModel.DeleteRow(id: WorkspaceID(rawValue: id), number: number, name: name, isEnabled: isEnabled)
+    }
+
+    /// The Delete submenu of a desk with only Workspace 1: listed, and disabled (OQ-5).
+    private var onlyDeleteMenu: StatusMenuModel.Item {
+        .deleteMenu(rows: [deleteRow(1, "Workspace 1", number: 1, isEnabled: false)], isEnabled: false)
+    }
+
+    /// The Delete submenu of `stateWithFiveWorkspaces`, in the switch rows' order.
+    private var fiveDeleteMenu: StatusMenuModel.Item {
+        .deleteMenu(
+            rows: [
+                deleteRow(1, "Workspace 1", number: 1), deleteRow(4, "Code", number: 2),
+                deleteRow(2, "Music", number: 3), deleteRow(3, "Scratch", number: nil),
+                deleteRow(5, "Later", number: nil),
+            ], isEnabled: true)
+    }
+
     @Test func `the label shows the active workspace's name`() {
         let state = Fixtures.launchedState()
         expectInvariantsHold(state)
@@ -60,7 +81,7 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .arrangeWorkspace,
-                .showAll, .rename, .deleteWorkspace(isEnabled: false), .launchAtLogin(isChecked: false), .debug, .quit,
+                .showAll, .rename, onlyDeleteMenu, .launchAtLogin(isChecked: false), .debug, .quit,
             ])
     }
 
@@ -77,7 +98,7 @@ struct StatusMenuModelTests {
                 row(2, "Music · 0 windows", number: 3),
                 row(3, "Scratch · 0 windows", number: nil),
                 row(5, "Later · 0 windows", number: nil),
-                .newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteWorkspace(isEnabled: true),
+                .newWorkspace, .arrangeWorkspace, .showAll, .rename, fiveDeleteMenu,
                 .launchAtLogin(isChecked: false), .debug, .quit,
             ])
         #expect(model.label == "Code")
@@ -103,7 +124,7 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteWorkspace(isEnabled: false),
+                .newWorkspace, .arrangeWorkspace, .showAll, .rename, onlyDeleteMenu,
                 .launchAtLogin(isChecked: false), .debug, .quit,
             ])
         #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility permission needed")
@@ -147,7 +168,7 @@ struct StatusMenuModelTests {
             model.items == [
                 .accessibilityNeeded(detail: nil), .nativeTilingOn,
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteWorkspace(isEnabled: false),
+                .newWorkspace, .arrangeWorkspace, .showAll, .rename, onlyDeleteMenu,
                 .launchAtLogin(isChecked: false), .debug, .quit,
             ])
     }
@@ -158,14 +179,14 @@ struct StatusMenuModelTests {
         (.requiresApproval, [.launchAtLogin(isChecked: false), .loginItemApproval, .debug, .quit]),
     ])
     func
-        `after Delete workspace the checkbox mirrors the login item and only a pending approval adds the approval row`(
+        `after the Delete submenu the checkbox mirrors the login item and only a pending approval adds the approval row`(
             status: LoginItemStatus, tail: [StatusMenuModel.Item]
         )
     {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: status)
 
-        #expect(Array(model.items.drop { $0 != .deleteWorkspace(isEnabled: false) }.dropFirst()) == tail)
+        #expect(Array(model.items.drop { $0 != onlyDeleteMenu }.dropFirst()) == tail)
         #expect(StatusMenuModel.launchAtLoginTitle == "Launch at login")
         #expect(StatusMenuModel.loginItemApprovalTitle == "Waiting for approval in System Settings…")
     }
@@ -205,24 +226,66 @@ struct StatusMenuModelTests {
         #expect(StatusMenuModel.arrangeWorkspaceShortcutKey == "m")
     }
 
-    @Test func `Show all windows shows all with ⌃⌥⌘0, and Rename and Delete workspace are named with an ellipsis`() {
+    @Test
+    func
+        `Show all windows shows all with ⌃⌥⌘0, Rename and the panel's Delete workspace are named with an ellipsis, and the menu's submenu is Delete`()
+    {
         #expect(StatusMenuModel.Item.showAll.action == .showAll)
         #expect(StatusMenuModel.showAllTitle == "Show all windows")
         #expect(StatusMenuModel.showAllShortcut == "⌃⌥⌘0")
         #expect(StatusMenuModel.showAllShortcutKey == "0")
         #expect(StatusMenuModel.renameTitle == "Rename…")
         #expect(StatusMenuModel.deleteWorkspaceTitle == "Delete workspace…")
+        #expect(StatusMenuModel.deleteMenuTitle == "Delete")
     }
 
-    @Test func `Delete workspace is enabled only while more than one workspace is left`() {
+    @Test func `the Delete submenu is enabled only while more than one workspace is left`() {
         var state = Fixtures.launchedState()
         let one = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
-        _ = state.handle(.newWorkspace)
-        expectInvariantsHold(state)
+        for step: Event in [.newWorkspace, .rename(WorkspaceID(rawValue: 2), to: "Workspace 2"), .setBuildMode(false)] {
+            _ = state.handle(step)
+            expectInvariantsHold(state)
+        }
+        #expect(state.namePrompt == nil)
         let two = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
 
-        #expect(one.items.contains(.deleteWorkspace(isEnabled: false)))
-        #expect(two.items.contains(.deleteWorkspace(isEnabled: true)))
+        #expect(one.items.contains(onlyDeleteMenu))
+        #expect(
+            two.items.contains(
+                .deleteMenu(
+                    rows: [deleteRow(1, "Workspace 1", number: 1), deleteRow(2, "Workspace 2", number: 2)],
+                    isEnabled: true)))
+    }
+
+    @Test func `while the name prompt is open the Delete row for the workspace it returns to is disabled`() {
+        var state = Fixtures.launchedState()
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+        #expect(state.namePrompt == WorkspaceID(rawValue: 2))
+
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+
+        #expect(
+            model.items.contains(
+                .deleteMenu(
+                    rows: [
+                        deleteRow(1, "Workspace 1", number: 1, isEnabled: false),
+                        deleteRow(2, "Workspace 2", number: 2),
+                    ], isEnabled: true)))
+    }
+
+    @Test func `the Delete submenu lists every workspace by number and name, active or not, unnumbered ones last`() {
+        let state = stateWithFiveWorkspaces
+        expectInvariantsHold(state)
+
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+
+        let rows = model.items.compactMap { item in
+            if case .deleteMenu(let rows, _) = item { rows } else { nil }
+        }
+        #expect(rows.count == 1)
+        #expect(rows.first?.map(\.title) == ["1 · Workspace 1", "2 · Code", "3 · Music", "Scratch", "Later"])
+        #expect(rows.first?.map(\.id) == [1, 4, 2, 3, 5].map(WorkspaceID.init(rawValue:)))
     }
 
     @Test func `during show all the label reads "All windows" and the active workspace keeps its checkmark`() {
@@ -248,7 +311,7 @@ struct StatusMenuModelTests {
 
     @Test func `the other items carry no event`() {
         let items: [StatusMenuModel.Item] = [
-            .accessibilityNeeded(detail: nil), .nativeTilingOn, .rename, .deleteWorkspace(isEnabled: true),
+            .accessibilityNeeded(detail: nil), .nativeTilingOn, .rename, fiveDeleteMenu,
             .launchAtLogin(isChecked: false), .loginItemApproval, .debug, .quit,
         ]
 
@@ -265,7 +328,7 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .arrangeWorkspace,
-                .showAll, .rename, .deleteWorkspace(isEnabled: false), .unavailableHotkey(refused),
+                .showAll, .rename, onlyDeleteMenu, .unavailableHotkey(refused),
                 .launchAtLogin(isChecked: false), .debug, .quit,
             ])
         #expect(StatusMenuModel.unavailableHotkeyTitle(refused) == "⌃⌥⌘⇧3 is unavailable")

@@ -61,9 +61,14 @@ struct StatusMenu: View {
                     .disabled(!model.canSwitch)
             case .rename:
                 Button(StatusMenuModel.renameTitle, action: rename)
-            case .deleteWorkspace(let isEnabled):
-                Button(StatusMenuModel.deleteWorkspaceTitle) { DeleteConfirmation.ask(engine: engine) }
-                    .disabled(!isEnabled || !model.canSwitch)
+            case .deleteMenu(let rows, let isEnabled):
+                Menu(StatusMenuModel.deleteMenuTitle) {
+                    ForEach(rows, id: \.id) { row in
+                        Button(row.title) { DeleteConfirmation.ask(engine: engine, workspace: row.id) }
+                            .disabled(!row.isEnabled)
+                    }
+                }
+                .disabled(!isEnabled || !model.canSwitch)
             case .unavailableHotkey(let keys):
                 // A disabled row, like the Accessibility row's second line.
                 Text(StatusMenuModel.unavailableHotkeyTitle(keys))

@@ -39,7 +39,8 @@ struct LaunchAtLoginTests {
         let afterWorkspaces = Array(items.drop { if case .workspace = $0 { true } else { false } })
         #expect(
             afterWorkspaces
-                == [.newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteWorkspace(isEnabled: false)] + rows
+                == [.newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteMenu(rows: [], isEnabled: false)]
+                + rows
                 + [.debug, .quit])
     }
 

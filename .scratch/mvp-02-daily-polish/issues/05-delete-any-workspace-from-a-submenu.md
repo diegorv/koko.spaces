@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -12,7 +12,11 @@
 - The alert's guard today checks that the workspace is still the active one; for a non-active target it must check that the workspace still exists instead.
 - With one workspace the submenu is disabled, as Delete is today. The build-mode panel's Delete button keeps deleting the workspace being built.
 
-- [ ] Status menu model tests: the submenu lists every workspace by number and name, disabled with one workspace.
-- [ ] Confirming deletes the chosen workspace; a non-active one's windows appear and join the active workspace.
+- [x] Status menu model tests: the submenu lists every workspace by number and name, disabled with one workspace.
+- [x] Confirming deletes the chosen workspace; a non-active one's windows appear and join the active workspace.
 - [ ] Manual check after install: delete a non-active workspace holding a window; it appears in the current one.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/05-delete-any-workspace-from-a-submenu`: Delete became a submenu listing every workspace by number and name; a non-active workspace's windows join the active one. Review round 1 CHANGES_REQUESTED (show-all confirmation text fixed), round 2 APPROVED. Full suite: 354 tests in 44 suites passed. Manual check after install still open.

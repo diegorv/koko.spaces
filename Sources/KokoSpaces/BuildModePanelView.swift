@@ -44,9 +44,11 @@ struct BuildModePanelView: View {
                 }
             }
             HStack {
-                Button(StatusMenuModel.deleteWorkspaceTitle) { DeleteConfirmation.ask(engine: engine) }
-                    // As in the menu: a delete waits for trust (`StatusMenuModel.canSwitch`).
-                    .disabled(!model.canDelete || engine.trust != .trusted)
+                Button(StatusMenuModel.deleteWorkspaceTitle) {
+                    DeleteConfirmation.ask(engine: engine, workspace: model.workspace)
+                }
+                // As in the menu: a delete waits for trust (`StatusMenuModel.canSwitch`).
+                .disabled(!model.canDelete || engine.trust != .trusted)
                 Spacer()
                 Button("Done") { engine.send(.setBuildMode(false)) }
             }
