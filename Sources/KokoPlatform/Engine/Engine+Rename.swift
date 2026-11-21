@@ -7,6 +7,7 @@ extension Engine {
     package func openRename() {
         guard let active = state.desk.active else { return }
         isNamingTemplate = false
+        renamingTemplate = nil
         renaming = active
     }
 

@@ -34,8 +34,12 @@ package final class Engine {
     /// True while Save as template… asks for the template's name, until it
     /// is saved or cancelled. Not core state, like `renaming`.
     package internal(set) var isNamingTemplate = false
-    /// The user settings read at launch, with the templates saved since; the
-    /// build-mode panel lists their templates.
+    /// The name of the template of yours whose rename prompt is open, until
+    /// it is renamed or cancelled; nil while none is. Not core state, like
+    /// `renaming`.
+    package internal(set) var renamingTemplate: String?
+    /// The user settings read at launch, with the templates saved, renamed
+    /// and overwritten since; the build-mode panel lists their templates.
     package internal(set) var settings: UserSettings
 
     @ObservationIgnored let displayProvider: any DisplayProvider
@@ -244,9 +248,13 @@ package final class Engine {
         }
         let before = state
         let effects = state.handle(event)
-        // The template prompt saves the zones being built: once build mode
-        // ends (Done, Esc, a switch) it has nothing left to save.
-        if state.desk.view != .building { isNamingTemplate = false }
+        // The template prompts belong to build mode: once it ends (Done,
+        // Esc, a switch) the save has nothing left to save, and a rename
+        // closes with the panel it was opened from.
+        if state.desk.view != .building {
+            isNamingTemplate = false
+            renamingTemplate = nil
+        }
         didHandle?(event, effects)
         if case .quit = event {
             cancelTitleWrite()

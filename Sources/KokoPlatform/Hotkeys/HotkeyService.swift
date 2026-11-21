@@ -13,8 +13,8 @@ import struct KokoCore.NamePromptModel
 ///
 /// The build-mode bindings (Esc) are registered only while the Engine's desk
 /// is being built, since a registered key is taken from every app, and not
-/// while the name prompt is open, for a new workspace, a rename or a
-/// template's name, so the prompt receives Esc itself.
+/// while the name prompt is open, for a new workspace, a rename, a
+/// template's name or a template's new name, so the prompt receives Esc itself.
 @MainActor
 @Observable
 package final class HotkeyService: Service {
@@ -54,7 +54,9 @@ package final class HotkeyService: Service {
             // The prompt as it is drawn, so a rename whose workspace is gone keeps nothing off.
             engine.map {
                 $0.state.desk.view == .building
-                    && NamePromptModel($0.state, renaming: $0.renaming, isNamingTemplate: $0.isNamingTemplate) == nil
+                    && NamePromptModel(
+                        $0.state, renaming: $0.renaming, isNamingTemplate: $0.isNamingTemplate,
+                        renamingTemplate: $0.renamingTemplate) == nil
             } ?? false
         }
         watching = Task { [weak self] in

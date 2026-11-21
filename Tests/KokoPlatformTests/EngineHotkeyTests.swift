@@ -36,12 +36,12 @@ struct EngineHotkeyTests {
     }
 
     /// An Engine whose services are the hotkey service and the effect dispatcher.
-    private func makeEngine() -> Engine {
+    private func makeEngine(settings: UserSettings = UserSettings()) -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: FakeWindowSystem(),
             runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
             trustSource: trustSource, nativeTilingDetector: FakeNativeTilingDetector(initial: false),
-            services: [hotkeys], hud: hud, scheduler: FakeScheduler())
+            services: [hotkeys], hud: hud, scheduler: FakeScheduler(), settings: settings)
         hotkeys.engine = engine
         engine.watchTrustAndTiling()
         return engine
@@ -228,6 +228,28 @@ struct EngineHotkeyTests {
         #expect(engine.isNamingTemplate)
 
         engine.cancelSaveTemplate()
+        await waitUntil { registry.registered.contains(.escape) }
+        #expect(engine.state.desk.view == .building)
+
+        engine.finish()
+        await loop.value
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Esc is not registered while a template of yours is being renamed and is registered once it closes`() async {
+        let engine = makeEngine(
+            settings: UserSettings(templates: [Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])]))
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        engine.send(.setBuildMode(true))
+        await waitUntil { registry.registered.contains(.escape) }
+
+        engine.openRenameTemplate(named: "Mine")
+        await waitUntil { !registry.registered.contains(.escape) }
+        #expect(engine.renamingTemplate == "Mine")
+
+        engine.cancelRenameTemplate()
         await waitUntil { registry.registered.contains(.escape) }
         #expect(engine.state.desk.view == .building)
 

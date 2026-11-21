@@ -5,8 +5,9 @@ import SwiftUI
 
 /// Owns the name prompt (SW-17): a floating, non-activating panel hosting
 /// `NamePromptView`, shown while the name prompt model exists: for a new
-/// workspace, for the workspace Rename… asks a new name for, or for the
-/// template Save as template… asks a name for. It makes
+/// workspace, for the workspace Rename… asks a new name for, for the
+/// template Save as template… asks a name for, or for the template of
+/// yours Rename… asks a new name for. It makes
 /// itself key, Spotlight-style, so typing reaches its field while the app
 /// the user works in stays active: `NSApp.activate()` can be refused.
 final class NamePromptController {
@@ -23,20 +24,24 @@ final class NamePromptController {
     }
 
     /// Shows the panel when a new workspace asks for its name, Rename…
-    /// asks for a new one or Save as template… for a template's, and hides
-    /// it once the name is confirmed or the prompt is cancelled. A new
-    /// workspace's prompt replaces a pending rename or template prompt,
+    /// asks for a new one, Save as template… for a template's or a
+    /// template's Rename… for its new one, and hides it once the name is
+    /// confirmed or the prompt is cancelled. A new workspace's prompt
+    /// replaces a pending rename or template prompt,
     /// which then does not come back.
     func watchPrompt() {
         promptWatch = Task { [weak self, engine] in
             for await model in Observations({
-                NamePromptModel(engine.state, renaming: engine.renaming, isNamingTemplate: engine.isNamingTemplate)
+                NamePromptModel(
+                    engine.state, renaming: engine.renaming, isNamingTemplate: engine.isNamingTemplate,
+                    renamingTemplate: engine.renamingTemplate)
             }) {
                 guard let self else { return }
                 if let model {
                     if model.isNewWorkspace {
                         engine.cancelRename()
                         engine.cancelSaveTemplate()
+                        engine.cancelRenameTemplate()
                     }
                     show(model)
                 } else {
@@ -57,6 +62,7 @@ final class NamePromptController {
             case .newWorkspace: "New workspace"
             case .rename: "Rename workspace"
             case .saveTemplate: "Save as template"
+            case .renameTemplate: "Rename template"
             }
         guard !panel.isVisible else { return }
         panel.setContentSize(panel.contentViewController?.view.fittingSize ?? .zero)

@@ -4,8 +4,9 @@ import SwiftUI
 
 /// The build-mode panel's content, drawn from the build-mode panel model:
 /// the workspace number and name, the template picker for the main display,
-/// "Delete workspace…", "Save as template…" and Done. Every control sends
-/// its event at once; there is nothing to save.
+/// "Delete workspace…", "Save as template…" and Done. Each of your
+/// templates has a context menu to rename it or overwrite it with the zones
+/// being built. Every control sends its event at once; there is nothing to save.
 struct BuildModePanelView: View {
     /// Tiles per row: the built-in templates fill the first row, and yours
     /// wrap onto the rows below, so a long list still fits.
@@ -68,19 +69,35 @@ struct BuildModePanelView: View {
     private func templateGrid(_ model: BuildModePanelModel) -> some View {
         LazyVGrid(columns: Self.columns, alignment: .leading, spacing: 10) {
             ForEach(Array(model.templates.enumerated()), id: \.offset) { index, template in
-                Button {
-                    engine.send(.chooseTemplate(template, on: model.display))
-                } label: {
-                    VStack(spacing: 4) {
-                        TemplatePreview(zones: template.zones, isCurrent: index == model.current)
-                        // A long name of yours is cut to the tile; the tooltip has all of it.
-                        Text(template.name).font(.caption).lineLimit(1).truncationMode(.tail)
-                    }
+                if model.isYours(index) {
+                    tile(model, index: index)
+                        .help("\(template.name)\nControl-click to rename or overwrite it.")
+                        .contextMenu {
+                            Button("Rename…") { engine.openRenameTemplate(named: template.name) }
+                            Button("Overwrite with These Zones…") {
+                                TemplateOverwriteConfirmation.ask(engine: engine, template: template.name)
+                            }
+                            .disabled(!model.canSaveTemplate)
+                        }
+                } else {
+                    tile(model, index: index).help(template.name)
                 }
-                .buttonStyle(.plain)
-                .help(template.name)
             }
         }
+    }
+
+    private func tile(_ model: BuildModePanelModel, index: Int) -> some View {
+        let template = model.templates[index]
+        return Button {
+            engine.send(.chooseTemplate(template, on: model.display))
+        } label: {
+            VStack(spacing: 4) {
+                TemplatePreview(zones: template.zones, isCurrent: index == model.current)
+                // A long name of yours is cut to the tile; the tooltip has all of it.
+                Text(template.name).font(.caption).lineLimit(1).truncationMode(.tail)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     /// Sends the typed name as a rename. The reducer refuses a blank name and

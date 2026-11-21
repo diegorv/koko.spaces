@@ -37,6 +37,8 @@ struct BuildModePanelModelTests {
 
         #expect(model.templates.map(\.name) == templateNames + ["Wide", "Tall"])
         #expect(model.current == 8)
+        #expect(model.templates.indices.filter(model.isYours) == [7, 8])
+        #expect(!model.isYours(9))
     }
 
     @Test func `Save as template is offered while the main display has zones`() throws {

@@ -58,6 +58,29 @@ struct NamePromptModelTests {
         #expect(NamePromptModel(WorkspaceState(), isNamingTemplate: true) == nil)
     }
 
+    @Test func `renaming a template asks for its new name, pre-filled with its current name`() throws {
+        let state = launched()
+
+        let model = try #require(NamePromptModel(state, renamingTemplate: "Wide"))
+
+        #expect(model.workspace == WorkspaceID(rawValue: 1))
+        #expect(model.text == "Wide")
+        #expect(model.kind == .renameTemplate)
+        #expect(!model.isNewWorkspace)
+    }
+
+    @Test func `a new workspace's prompt, a rename and saving a template each win over renaming a template`() {
+        var state = launched()
+        #expect(NamePromptModel(state, renaming: WorkspaceID(rawValue: 2), renamingTemplate: "Wide")?.kind == .rename)
+        #expect(NamePromptModel(state, isNamingTemplate: true, renamingTemplate: "Wide")?.kind == .saveTemplate)
+
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+
+        #expect(NamePromptModel(state, renamingTemplate: "Wide")?.kind == .newWorkspace)
+        #expect(NamePromptModel(WorkspaceState(), renamingTemplate: "Wide") == nil)
+    }
+
     @Test func `a new workspace's prompt wins over a rename, and a workspace that is gone has no rename prompt`() throws
     {
         var state = launched()

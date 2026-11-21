@@ -2,7 +2,8 @@ import KokoCore
 import KokoPlatform
 import Testing
 
-/// Save as template…: the name prompt, the settings it changes and the file it writes.
+/// Save as template…, renaming and overwriting one of yours: the name
+/// prompt, the settings they change and the file they write.
 @MainActor
 struct EngineTemplatesTests {
     private let laptop = Display(
@@ -38,7 +39,9 @@ struct EngineTemplatesTests {
     }
 
     private func prompt(of engine: Engine) -> NamePromptModel? {
-        NamePromptModel(engine.state, renaming: engine.renaming, isNamingTemplate: engine.isNamingTemplate)
+        NamePromptModel(
+            engine.state, renaming: engine.renaming, isNamingTemplate: engine.isNamingTemplate,
+            renamingTemplate: engine.renamingTemplate)
     }
 
     @Test
@@ -126,5 +129,154 @@ struct EngineTemplatesTests {
         engine.openSaveTemplate()
         #expect(engine.renaming == nil)
         #expect(prompt(of: engine)?.kind == .saveTemplate)
+    }
+
+    @Test func `renaming one of yours keeps its zones under the typed name, writes the settings and closes the prompt`()
+        async
+    {
+        let saved = SavedSettings()
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let engine = await launchedEngine(settings: UserSettings(barTopInset: 54, templates: [mine]), saved: saved)
+
+        engine.openRenameTemplate(named: "Mine")
+        #expect(prompt(of: engine)?.kind == .renameTemplate)
+        #expect(prompt(of: engine)?.text == "Mine")
+        engine.confirmRenameTemplate(to: " Focus ")
+        await engine.settingsWriting?.value
+
+        let expected = UserSettings(barTopInset: 54, templates: [Template(name: "Focus", zones: mine.zones)])
+        #expect(engine.settings == expected)
+        #expect(saved.all == [expected])
+        #expect(engine.renamingTemplate == nil)
+        #expect(prompt(of: engine) == nil)
+    }
+
+    @Test(arguments: ["", "  ", "halves", "Other"])
+    func `renaming to a blank or taken name keeps the prompt open and writes nothing`(name: String) async {
+        let saved = SavedSettings()
+        let yours = [Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)]), Template(name: "Other", zones: halves)]
+        let engine = await launchedEngine(settings: UserSettings(templates: yours), saved: saved)
+
+        engine.openRenameTemplate(named: "Mine")
+        engine.confirmRenameTemplate(to: name)
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings.templates == yours)
+        #expect(saved.all.isEmpty)
+        #expect(engine.renamingTemplate == "Mine")
+    }
+
+    @Test func `Cancel closes the template's rename prompt and renames nothing`() async {
+        let saved = SavedSettings()
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let engine = await launchedEngine(settings: UserSettings(templates: [mine]), saved: saved)
+
+        engine.openRenameTemplate(named: "Mine")
+        engine.cancelRenameTemplate()
+        engine.confirmRenameTemplate(to: "Focus")
+        await engine.settingsWriting?.value
+
+        #expect(prompt(of: engine) == nil)
+        #expect(engine.settings.templates == [mine])
+        #expect(saved.all.isEmpty)
+    }
+
+    @Test func `a template's name in another case opens the rename prompt with its own name`() async {
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let engine = await launchedEngine(settings: UserSettings(templates: [mine]), saved: SavedSettings())
+
+        engine.openRenameTemplate(named: "mine")
+
+        #expect(engine.renamingTemplate == "Mine")
+        #expect(prompt(of: engine)?.text == "Mine")
+    }
+
+    @Test(arguments: [("Halves", true), ("Nope", true), ("Mine", false)])
+    func `a built-in template, an unknown one, or any outside build mode gets no rename prompt`(
+        name: String, isBuilding: Bool
+    ) async {
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let engine = await launchedEngine(
+            settings: UserSettings(templates: [mine]), saved: SavedSettings(), isBuilding: isBuilding)
+
+        engine.openRenameTemplate(named: name)
+
+        #expect(engine.renamingTemplate == nil)
+        #expect(prompt(of: engine) == nil)
+    }
+
+    @Test func `overwriting one of yours keeps its name and place with the zones on the main display, and writes them`()
+        async
+    {
+        let saved = SavedSettings()
+        let yours = [Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)]), Template(name: "Other", zones: halves)]
+        let engine = await launchedEngine(settings: UserSettings(templates: yours), saved: saved)
+        let tall = [ZoneRect(0, 0, 1, 0.5), ZoneRect(0, 0.5, 1, 0.5)]
+        await engine.process(.chooseTemplate(Template(name: "Tall", zones: tall), on: laptop.id))
+
+        engine.overwriteTemplate(named: "Mine")
+        await engine.settingsWriting?.value
+
+        let expected = UserSettings(templates: [Template(name: "Mine", zones: tall), yours[1]])
+        #expect(engine.settings == expected)
+        #expect(saved.all == [expected])
+        let panel = BuildModePanelModel(engine.state, userTemplates: engine.settings.templates)
+        #expect(panel?.current == BuiltInTemplates.all.count)
+    }
+
+    @Test(arguments: [("Halves", true), ("Nope", true), ("Mine", false)])
+    func `a built-in template, an unknown one, or any outside build mode is not overwritten`(
+        name: String, isBuilding: Bool
+    ) async {
+        let saved = SavedSettings()
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let engine = await launchedEngine(
+            settings: UserSettings(templates: [mine]), saved: saved, isBuilding: isBuilding)
+
+        engine.overwriteTemplate(named: name)
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings.templates == [mine])
+        #expect(saved.all.isEmpty)
+    }
+
+    @Test(arguments: [Event.setBuildMode(false), .switchTo(WorkspaceID(rawValue: 1))])
+    func `leaving build mode closes the template's rename prompt, and confirming then renames nothing`(
+        event: Event
+    ) async {
+        let saved = SavedSettings()
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let engine = await launchedEngine(settings: UserSettings(templates: [mine]), saved: saved)
+
+        engine.openRenameTemplate(named: "Mine")
+        await engine.process(event)
+        engine.confirmRenameTemplate(to: "Focus")
+        await engine.settingsWriting?.value
+
+        #expect(engine.renamingTemplate == nil)
+        #expect(prompt(of: engine) == nil)
+        #expect(saved.all.isEmpty)
+    }
+
+    @Test func `Rename and Save as template close the template's rename prompt, and it closes theirs`() async {
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let engine = await launchedEngine(settings: UserSettings(templates: [mine]), saved: SavedSettings())
+
+        engine.openRenameTemplate(named: "Mine")
+        engine.openRename()
+        #expect(engine.renamingTemplate == nil)
+        #expect(prompt(of: engine)?.kind == .rename)
+
+        engine.openRenameTemplate(named: "Mine")
+        #expect(engine.renaming == nil)
+        #expect(prompt(of: engine)?.kind == .renameTemplate)
+
+        engine.openSaveTemplate()
+        #expect(engine.renamingTemplate == nil)
+        #expect(prompt(of: engine)?.kind == .saveTemplate)
+
+        engine.openRenameTemplate(named: "Mine")
+        #expect(!engine.isNamingTemplate)
+        #expect(prompt(of: engine)?.kind == .renameTemplate)
     }
 }

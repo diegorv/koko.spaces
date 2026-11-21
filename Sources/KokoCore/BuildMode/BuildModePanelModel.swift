@@ -18,7 +18,8 @@ package struct BuildModePanelModel: Equatable, Sendable {
     package let current: Int?
     /// "Delete workspace…" is enabled only while another workspace is left (OQ-5).
     package let canDelete: Bool
-    /// "Save as template…" is enabled only while `display` has zones to save.
+    /// "Save as template…", and overwriting one of yours, are enabled only
+    /// while `display` has zones to save.
     package let canSaveTemplate: Bool
 
     /// `userTemplates` are your own, from the settings, listed after the built-in ones.
@@ -35,5 +36,11 @@ package struct BuildModePanelModel: Equatable, Sendable {
         current = templates.firstIndex { $0.zones == rects }
         canDelete = state.workspaces.count > 1
         canSaveTemplate = !(rects ?? []).isEmpty
+    }
+
+    /// True when the template at `index` in `templates` is one of yours,
+    /// which can be renamed and overwritten; a built-in one never is.
+    package func isYours(_ index: Int) -> Bool {
+        index >= BuiltInTemplates.all.count && templates.indices.contains(index)
     }
 }

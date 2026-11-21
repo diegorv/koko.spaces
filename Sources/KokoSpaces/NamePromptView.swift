@@ -7,8 +7,9 @@ import SwiftUI
 /// name as a rename; for a new workspace it goes on into build mode, and
 /// Cancel or Esc discards the new workspace, while for Rename… they only
 /// close the prompt. For Save as template… Return saves the zones under the
-/// typed name, which must be one no template has: the prompt says so, and
-/// Save stays disabled while the name is blank or taken.
+/// typed name, and for Rename… on a template of yours it renames the
+/// template; the name must be one no other template has: the prompt says
+/// so, and its button stays disabled while the name is blank or taken.
 struct NamePromptView: View {
     let engine: Engine
     @State private var name = ""
@@ -16,7 +17,8 @@ struct NamePromptView: View {
 
     var body: some View {
         if let model = NamePromptModel(
-            engine.state, renaming: engine.renaming, isNamingTemplate: engine.isNamingTemplate)
+            engine.state, renaming: engine.renaming, isNamingTemplate: engine.isNamingTemplate,
+            renamingTemplate: engine.renamingTemplate)
         {
             content(model)
         }
@@ -30,8 +32,8 @@ struct NamePromptView: View {
                 .frame(width: 280)
                 .focused($isNameFocused)
                 .onSubmit { confirm(model) }
-            if model.kind == .saveTemplate {
-                let isTaken = engine.settings.refusal(forTemplateName: name) == .taken
+            if model.kind == .saveTemplate || model.kind == .renameTemplate {
+                let isTaken = refusal(model) == .taken
                 Text(isTaken ? "Another template has this name." : "Each template needs a name of its own.")
                     .font(.caption)
                     .foregroundStyle(isTaken ? .red : .secondary)
@@ -42,7 +44,7 @@ struct NamePromptView: View {
                     .keyboardShortcut(.cancelAction)
                 Button(confirmTitle(model.kind)) { confirm(model) }
                     .buttonStyle(.borderedProminent)
-                    .disabled(model.kind == .saveTemplate && engine.settings.refusal(forTemplateName: name) != nil)
+                    .disabled(refusal(model) != nil)
             }
         }
         .padding(16)
@@ -54,18 +56,29 @@ struct NamePromptView: View {
         }
     }
 
+    /// Why the typed name cannot be given to the template, nil when it can
+    /// or the prompt names a workspace.
+    private func refusal(_ model: NamePromptModel) -> TemplateNameRefusal? {
+        switch model.kind {
+        case .newWorkspace, .rename: nil
+        case .saveTemplate: engine.settings.refusal(forTemplateName: name)
+        case .renameTemplate: engine.settings.refusal(forTemplateName: name, renaming: model.text)
+        }
+    }
+
     private func headline(_ kind: NamePromptModel.Kind) -> String {
         switch kind {
         case .newWorkspace: "Name the new workspace"
         case .rename: "Rename the workspace"
         case .saveTemplate: "Save the zones as a template"
+        case .renameTemplate: "Rename the template"
         }
     }
 
     private func confirmTitle(_ kind: NamePromptModel.Kind) -> String {
         switch kind {
         case .newWorkspace: "Create"
-        case .rename: "Rename"
+        case .rename, .renameTemplate: "Rename"
         case .saveTemplate: "Save"
         }
     }
@@ -75,6 +88,7 @@ struct NamePromptView: View {
         case .newWorkspace: engine.send(.rename(model.workspace, to: name))
         case .rename: engine.confirmRename(to: name)
         case .saveTemplate: engine.confirmSaveTemplate(named: name)
+        case .renameTemplate: engine.confirmRenameTemplate(to: name)
         }
     }
 
@@ -83,6 +97,7 @@ struct NamePromptView: View {
         case .newWorkspace: engine.send(.cancelNewWorkspace)
         case .rename: engine.cancelRename()
         case .saveTemplate: engine.cancelSaveTemplate()
+        case .renameTemplate: engine.cancelRenameTemplate()
         }
     }
 }

@@ -1,7 +1,8 @@
 import KokoCore
 import Testing
 
-/// Saving the active workspace's zones as your own template, and applying it.
+/// Saving the active workspace's zones as your own template, renaming and
+/// overwriting it, and applying it.
 struct UserTemplatesTests {
     private let main = Fixtures.mainDisplay.id
     private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
@@ -101,5 +102,73 @@ struct UserTemplatesTests {
 
         #expect(!saved)
         #expect(settings.templates == [])
+    }
+
+    /// A template of yours named Two: two halves.
+    private var two: Template { Template(name: "Two", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)]) }
+
+    @Test func `renaming keeps the zones and the place, and the new name loses its surrounding whitespace`() {
+        var settings = UserSettings(templates: [Template(name: "Wide", zones: wide), two])
+
+        let renamed = settings.renameTemplate(named: "wide", to: "  Wider\n")
+
+        #expect(renamed)
+        #expect(settings.templates == [Template(name: "Wider", zones: wide), two])
+    }
+
+    @Test func `a template may be renamed to its own name in another case`() {
+        var settings = UserSettings(templates: [Template(name: "Wide", zones: wide)])
+
+        #expect(settings.refusal(forTemplateName: "WIDE", renaming: "Wide") == nil)
+        let renamed = settings.renameTemplate(named: "Wide", to: "WIDE")
+
+        #expect(renamed)
+        #expect(settings.templates == [Template(name: "WIDE", zones: wide)])
+    }
+
+    @Test(arguments: [
+        ("", TemplateNameRefusal.blank), (" \n ", .blank), ("Halves", .taken), ("two", .taken), (" TWO ", .taken),
+    ])
+    func `renaming to a blank name or one another template has is refused`(name: String, refusal: TemplateNameRefusal) {
+        var settings = UserSettings(templates: [Template(name: "Wide", zones: wide), two])
+        let before = settings
+
+        #expect(settings.refusal(forTemplateName: name, renaming: "Wide") == refusal)
+        let renamed = settings.renameTemplate(named: "Wide", to: name)
+
+        #expect(!renamed)
+        #expect(settings == before)
+    }
+
+    @Test func `overwriting replaces the zones and keeps the name and the place`() {
+        var settings = UserSettings(templates: [Template(name: "Wide", zones: wide), two])
+        let tall = [ZoneRect(0, 0, 1, 0.5), ZoneRect(0, 0.5, 1, 0.5)]
+
+        let overwritten = settings.overwriteTemplate(named: "WIDE", with: tall)
+
+        #expect(overwritten)
+        #expect(settings.templates == [Template(name: "Wide", zones: tall), two])
+    }
+
+    @Test(arguments: ["Halves", "full", "Priority", "Nope"])
+    func `a built-in template, or a name none of yours has, is never renamed or overwritten`(name: String) {
+        var settings = UserSettings(templates: [Template(name: "Wide", zones: wide)])
+        let before = settings
+
+        let renamed = settings.renameTemplate(named: name, to: "Mine")
+        let overwritten = settings.overwriteTemplate(named: name, with: two.zones)
+
+        #expect(!renamed && !overwritten)
+        #expect(settings == before)
+    }
+
+    @Test func `a template is not overwritten with no zones`() {
+        var settings = UserSettings(templates: [Template(name: "Wide", zones: wide)])
+        let before = settings
+
+        let overwritten = settings.overwriteTemplate(named: "Wide", with: [])
+
+        #expect(!overwritten)
+        #expect(settings == before)
     }
 }

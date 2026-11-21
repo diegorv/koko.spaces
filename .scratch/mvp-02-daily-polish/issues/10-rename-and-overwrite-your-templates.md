@@ -4,7 +4,7 @@
 
 **Blocked by:** 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -12,6 +12,10 @@
 - Overwrite replaces the zones and keeps the name; ask for confirmation, since it cannot be undone.
 - Built-in templates are never renamed or overwritten.
 
-- [ ] Test first (SW-20): rename and overwrite as pure functions on the settings value; built-ins are refused.
+- [x] Test first (SW-20): rename and overwrite as pure functions on the settings value; built-ins are refused.
 - [ ] Manual check after install: rename a template, overwrite it, apply it.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/10-rename-and-overwrite-your-templates`: rename and overwrite for your templates as pure functions on the settings value (built-ins refused), wired into the Engine and a per-tile context menu in build mode with confirmation before overwrite. Fix round: the template to rename is found ignoring case (38f3c81, with a test). Tests: full suite (`swift test`) at 38f3c81 exit 0, 0 failures; typecheck and lint exit 0. Reviews: round 1 APPROVED, round 2 APPROVED. Manual check after install is still the owner's.
