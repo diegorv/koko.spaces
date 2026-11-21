@@ -10,6 +10,9 @@ package struct HotkeySettings: Equatable, Sendable {
         /// The combination has no modifier but ⇧, so registering it would
         /// take the key from typing in every app.
         case noModifier(KeyCombination)
+        /// The combination has no modifier but ⌘ and ⇧, so registering it
+        /// would take an app shortcut (⌘C, ⌘Q, the ⌘1–9 tabs) from every app.
+        case commandOnly(KeyCombination)
         /// Two bindings use this combination, so only one could register.
         case boundTwice(KeyCombination)
     }
@@ -77,6 +80,7 @@ package struct HotkeySettings: Equatable, Sendable {
         for keys in bindings.map(\.keys) {
             guard KeyCombination.bindableKeys.contains(keys.key) else { return .unbindableKey(keys) }
             guard !keys.modifiers.subtracting(.shift).isEmpty else { return .noModifier(keys) }
+            guard keys.modifiers.subtracting(.shift) != .command else { return .commandOnly(keys) }
             guard seen.insert(keys).inserted else { return .boundTwice(keys) }
         }
         return nil

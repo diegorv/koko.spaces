@@ -70,9 +70,17 @@ struct HotkeyRowTests {
     }
 
     @Test(arguments: [
-        (KeyCombination("N", modifiers: []), "A hotkey needs ⌃, ⌥ or ⌘."),
-        (KeyCombination("N", modifiers: [.shift]), "A hotkey needs ⌃, ⌥ or ⌘."),
+        (KeyCombination("N", modifiers: []), "A hotkey needs ⌃ or ⌥."),
+        (KeyCombination("N", modifiers: [.shift]), "A hotkey needs ⌃ or ⌥."),
         (KeyCombination("⎋", modifiers: [.control]), "⌃⎋ cannot be a hotkey."),
+        (
+            KeyCombination("C", modifiers: [.command]),
+            "A ⌘-only hotkey would take ⌘C from every app. Add ⌃ or ⌥."
+        ),
+        (
+            KeyCombination("C", modifiers: [.command, .shift]),
+            "A ⌘-only hotkey would take ⌘⇧C from every app. Add ⌃ or ⌥."
+        ),
     ])
     func `a combination that cannot be registered is refused with why`(keys: KeyCombination, message: String) {
         #expect(HotkeyRow.buildMode.recording(keys, in: HotkeySettings()) == .refused(message))
@@ -81,7 +89,27 @@ struct HotkeyRowTests {
     @Test func `a family with no modifier is refused`() {
         #expect(
             HotkeyRow.sendFamily.recording(KeyCombination("1", modifiers: [.shift]), in: HotkeySettings())
-                == .refused("A hotkey needs ⌃, ⌥ or ⌘."))
+                == .refused("A hotkey needs ⌃ or ⌥."))
+    }
+
+    @Test(arguments: [
+        (HotkeyRow.switchFamily, KeyCombination("4", modifiers: [.command])),
+        (HotkeyRow.sendFamily, KeyCombination("Q", modifiers: [.command, .shift])),
+    ])
+    func `a family with command as its only modifier is refused`(row: HotkeyRow, keys: KeyCombination) {
+        let digit = KeyCombination("1", modifiers: keys.modifiers)
+
+        #expect(
+            row.recording(keys, in: HotkeySettings())
+                == .refused("A ⌘-only hotkey would take \(digit.name) from every app. Add ⌃ or ⌥."))
+    }
+
+    @Test func `command with option is accepted`() {
+        let recorded = KeyCombination("C", modifiers: [.option, .command])
+
+        #expect(
+            HotkeyRow.buildMode.recording(recorded, in: HotkeySettings())
+                == .accepted(HotkeySettings(buildMode: recorded)))
     }
 
     @Test func `a key with no character is refused`() {

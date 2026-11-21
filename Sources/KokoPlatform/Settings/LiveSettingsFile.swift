@@ -65,6 +65,7 @@ package struct LiveSettingsFile: Sendable {
                 switch problem {
                 case .unbindableKey(let keys): "\(keys.name) uses a key koko cannot bind"
                 case .noModifier(let keys): "\(keys.name) has no modifier but shift"
+                case .commandOnly(let keys): "\(keys.name) has no modifier but command"
                 case .boundTwice(let keys): "\(keys.name) is bound twice"
                 }
             Self.logger.error("hotkeys in settings unusable, using the defaults: \(reason, privacy: .public)")

@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -14,6 +14,10 @@
 - The default table uses ⌃⌥⌘ and is not affected. ⌘⌥, ⌘⌃ and the others stay allowed.
 - Keys outside the key-code table (F1, arrows) stay refused on the family rows: pressing the modifiers with a letter records them (owner's decision, `work/14/review.md` finding 3).
 
-- [ ] Test first (SW-20): ⌘C and ⇧⌘C are refused with a message that says a ⌘-only hotkey would take the shortcut from every app; ⌥⌘C is accepted; a family with ⌘ as its only modifier is refused.
-- [ ] A `settings.json` whose hotkeys hold a ⌘-only combination loads today's default hotkeys and keeps the rest of the file (LiveSettingsFile test).
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first (SW-20): ⌘C and ⇧⌘C are refused with a message that says a ⌘-only hotkey would take the shortcut from every app; ⌥⌘C is accepted; a family with ⌘ as its only modifier is refused.
+- [x] A `settings.json` whose hotkeys hold a ⌘-only combination loads today's default hotkeys and keeps the rest of the file (LiveSettingsFile test).
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/17-a-command-only-hotkey-is-refused`: a hotkey whose only modifier is ⌘ (⌘C, ⇧⌘C, or a family on ⌘ alone) is refused with a message that it would take the shortcut from every app; a `settings.json` holding one loads the default hotkeys and keeps the rest of the file. Review fixes: the no-modifier message reads "A hotkey needs ⌃ or ⌥.", the invalid-set LiveSettingsFile test again isolates bound-twice detection, and the log reason reads "has no modifier but command". Tests: full suite (`swift test`) at f957348 passed, exit 0 (223 tests in 35 suites and 452 tests in 54 suites, none failed); build 0 warnings, lint exit 0. Reviews: round 1 APPROVED (3 minor/nit findings, fixed in a fix round), round 2 APPROVED.

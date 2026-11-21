@@ -87,7 +87,7 @@ struct LiveSettingsFileTests {
             barTopInset: 30,
             hotkeys: HotkeySettings(
                 switchModifiers: [.control, .option], sendModifiers: [.control, .option],
-                showAll: KeyCombination("A", modifiers: [.command])))
+                showAll: KeyCombination("A", modifiers: [.option, .command])))
         let data = try SettingsCodec.encode(written)
         try writeFile(data)
 
@@ -95,6 +95,29 @@ struct LiveSettingsFileTests {
 
         #expect(settings == UserSettings(barTopInset: 30))
         #expect(try Data(contentsOf: settingsURL) == data)
+    }
+
+    @Test func `a hand-edited command-only hotkey is read as the default hotkeys, and the rest of the file is kept`()
+        throws
+    {
+        defer { removeFolder() }
+        let data = Data(
+            #"""
+            {"schemaVersion": 1, "focusBorderColor": "#FF8000",
+             "templates": [{"name": "Full", "zones": [{"x": 0, "y": 0, "w": 1, "h": 1}]}],
+             "hotkeys": {"cycle": {"key": "C", "modifiers": ["command"]}}}
+            """#.utf8)
+        try writeFile(data)
+
+        let settings = LiveSettingsFile(folder: folder).load { _ in nil }
+
+        #expect(
+            settings
+                == UserSettings(
+                    focusBorderColor: orange, templates: [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])]))
+        #expect(try SettingsCodec.decodeReportingHotkeys(data).hotkeysError == nil)
+        #expect(try Data(contentsOf: settingsURL) == data)
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "settings.json.bad").path))
     }
 
     @Test func `a hotkey that does not decode is read as the default hotkeys, and the rest of the file is kept`()

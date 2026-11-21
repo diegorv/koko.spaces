@@ -56,7 +56,9 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         case .unbindableKey(let keys):
             return .refused("\(keys.name) cannot be a hotkey.")
         case .noModifier:
-            return .refused("A hotkey needs ⌃, ⌥ or ⌘.")
+            return .refused("A hotkey needs ⌃ or ⌥.")
+        case .commandOnly(let keys):
+            return .refused("A ⌘-only hotkey would take \(keys.name) from every app. Add ⌃ or ⌥.")
         case .boundTwice(let keys):
             let holder = Self.allCases.first { $0 != self && $0.combinations(in: recorded).contains(keys) }
             return .refused("\(keys.name) is already used\(holder.map { " by \($0.title)" } ?? "").")

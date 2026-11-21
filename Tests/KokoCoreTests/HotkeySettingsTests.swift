@@ -29,7 +29,7 @@ struct HotkeySettingsTests {
     @Test func `a family's modifiers apply to all nine digits and each single binding keeps its own combination`() {
         let settings = HotkeySettings(
             switchModifiers: [.control, .option], sendModifiers: [.control, .option, .shift],
-            newWorkspace: KeyCombination("T", modifiers: [.command, .shift]),
+            newWorkspace: KeyCombination("T", modifiers: [.option, .command, .shift]),
             buildMode: KeyCombination("/", modifiers: [.control, .option]),
             showAll: KeyCombination("A", modifiers: [.control, .option]),
             back: KeyCombination("`", modifiers: [.control]),
@@ -37,7 +37,7 @@ struct HotkeySettingsTests {
 
         #expect(
             settings.bindings.map(\.keys.name)
-                == (1...9).map { "⌃⌥\($0)" } + (1...9).map { "⌃⌥⇧\($0)" } + ["⌘⇧T", "⌃⌥/", "⌃⌥A", "⌃`", "⌥⌘]"])
+                == (1...9).map { "⌃⌥\($0)" } + (1...9).map { "⌃⌥⇧\($0)" } + ["⌥⌘⇧T", "⌃⌥/", "⌃⌥A", "⌃`", "⌥⌘]"])
         #expect(
             settings.bindings.map(\.event)
                 == (1...9).map(Event.switchToNumber) + (1...9).map { Event.sendFrontWindow(toNumber: $0) } + [
@@ -80,13 +80,38 @@ struct HotkeySettingsTests {
             HotkeySettings(cycle: KeyCombination("A", modifiers: [.shift])),
             .noModifier(KeyCombination("A", modifiers: [.shift]))
         ),
+        (
+            HotkeySettings(cycle: KeyCombination("C", modifiers: [.command])),
+            .commandOnly(KeyCombination("C", modifiers: [.command]))
+        ),
+        (
+            HotkeySettings(cycle: KeyCombination("C", modifiers: [.command, .shift])),
+            .commandOnly(KeyCombination("C", modifiers: [.command, .shift]))
+        ),
+        (
+            HotkeySettings(switchModifiers: [.command]),
+            .commandOnly(KeyCombination("1", modifiers: [.command]))
+        ),
+        (
+            HotkeySettings(sendModifiers: [.command, .shift]),
+            .commandOnly(KeyCombination("1", modifiers: [.command, .shift]))
+        ),
     ]
 
     @Test(arguments: invalidSets)
-    func `a combination used twice, a key koko cannot bind or no modifier but shift makes the set invalid`(
+    func `a combination used twice, an unbindable key, no modifier but shift or only command makes the set invalid`(
         settings: HotkeySettings, problem: HotkeySettings.Problem
     ) {
         #expect(settings.problem == problem)
+    }
+
+    @Test(arguments: [
+        HotkeySettings(cycle: KeyCombination("C", modifiers: [.option, .command])),
+        HotkeySettings(cycle: KeyCombination("C", modifiers: [.control, .command, .shift])),
+        HotkeySettings(switchModifiers: [.option, .command]),
+    ])
+    func `command with control or option is a usable hotkey`(settings: HotkeySettings) {
+        #expect(settings.problem == nil)
     }
 
     @Test func `a family on modifiers no other binding uses leaves the digits free for a single binding`() {
