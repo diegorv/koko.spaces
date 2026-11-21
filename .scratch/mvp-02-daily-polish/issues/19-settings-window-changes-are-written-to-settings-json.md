@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -15,9 +15,11 @@
 - A file that cannot be read or decoded still gets the whole in-memory value, as today.
 - Multiple displays: not involved.
 
-- [ ] Test first (SW-20): with a `settings.json` on disk, a width change, a colour change (including off), an inset change, a recorded hotkey and Restore defaults each leave the file holding the new value (LiveSettingsFile and Engine tests).
-- [ ] Test first: a hand edit to another field made after launch survives each of those writes, and a template save still keeps a hand-edited border.
+- [x] Test first (SW-20): with a `settings.json` on disk, a width change, a colour change (including off), an inset change, a recorded hotkey and Restore defaults each leave the file holding the new value (LiveSettingsFile and Engine tests).
+- [x] Test first: a hand edit to another field made after launch survives each of those writes, and a template save still keeps a hand-edited border.
 - [ ] Manual check after install: change the border width, the inset and the switch modifier in Settings, relaunch koko, and the window and `settings.json` show the new values.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-21, branch `issue/19-settings-window-changes-are-written-to-settings-json`: each Settings window change (border width, colour, inset, hotkeys, Restore defaults) is now written to `settings.json` field by field, keeping hand edits to other fields; the as-built spec describes field-scoped writes. Tests: `swift build --build-tests` exit 0 (0 warnings), `scripts/lint.sh` exit 0; full suite at 4b404dd exit 0, none failed. Reviews: round 1 APPROVED, round 2 APPROVED (one minor README gaps-column finding left as a follow-up). Manual relaunch check still open.

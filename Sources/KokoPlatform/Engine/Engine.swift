@@ -98,10 +98,11 @@ package final class Engine {
     /// one before it and for the state write it follows. Nothing in `process`
     /// waits for it, so no effect waits on the snapshot.
     @ObservationIgnored package internal(set) var snapshotWriting: Task<Void, Never>?
-    /// Writes `settings.json`; the composition root's writes the live file.
-    @ObservationIgnored let saveSettings: @MainActor (UserSettings) async -> Void
-    /// The last settings write started; each waits for the one before it,
-    /// so the file ends with the latest settings. Never cancelled.
+    /// Writes the given fields of the settings to `settings.json`; the
+    /// composition root's writes the live file.
+    @ObservationIgnored let saveSettings: @MainActor (UserSettings, Set<SettingsField>) async -> Void
+    /// The last settings write started; each waits for the one before it, so
+    /// a field ends with the latest value written for it. Never cancelled.
     @ObservationIgnored package internal(set) var settingsWriting: Task<Void, Never>?
     /// The snapshot last written; nil before the first write succeeds.
     @ObservationIgnored var lastSnapshot: BarSnapshot?
@@ -142,7 +143,7 @@ package final class Engine {
         barSnapshotFile: (any BarSnapshotFile)? = nil, deskChangeNotifier: (any DeskChangeNotifier)? = nil,
         pid: Int32 = 0, appName: @escaping @MainActor (BundleID) -> String? = { _ in nil },
         settings: UserSettings = UserSettings(),
-        saveSettings: @escaping @MainActor (UserSettings) async -> Void = { _ in }
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async -> Void = { _, _ in }
     ) {
         self.settings = settings
         self.saveSettings = saveSettings

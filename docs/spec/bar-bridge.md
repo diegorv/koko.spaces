@@ -136,7 +136,7 @@ Evidence: `Sources/KokoSpaces/KokoSpacesApp.swift:30-37`, `:50`, `Sources/KokoCo
 
 `core` · `tested`
 
-The inset is the `barTopInset` entry of `settings.json`, in points; a missing entry is 0. On the first launch without `settings.json`, the `barTopInset` defaults key is copied into the file once (a number or a numeric string, which is what a plain `defaults write dev.diegorv.koko-spaces barTopInset 54` stores; missing, non-numeric, NaN or infinite counts as 0) and never read again, so a later `defaults write` has no effect. The Settings window has a "Bar top inset (points)" field with "Applies after koko relaunches." under it: the displays keep the inset koko launched with, since a live change would recompute every zone and re-fit zoned windows. A negative or non-finite value typed there is refused and changes nothing. Restore defaults sets it to 0, also for the next launch. The value is handed to `settings.json`, but the file keeps the inset it held, so the next launch does not use the typed value (see "Divergences").
+The inset is the `barTopInset` entry of `settings.json`, in points; a missing entry is 0. On the first launch without `settings.json`, the `barTopInset` defaults key is copied into the file once (a number or a numeric string, which is what a plain `defaults write dev.diegorv.koko-spaces barTopInset 54` stores; missing, non-numeric, NaN or infinite counts as 0) and never read again, so a later `defaults write` has no effect. The Settings window has a "Bar top inset (points)" field with "Applies after koko relaunches." under it: the displays keep the inset koko launched with, since a live change would recompute every zone and re-fit zoned windows. A negative or non-finite value typed there is refused and changes nothing. Restore defaults sets it to 0, also for the next launch. The value is written to `settings.json`, so the next launch uses it.
 
 Evidence: `Sources/KokoCore/Settings/UserSettings.swift:12-13`, `:43-51`, `Sources/KokoCore/Settings/UserSettings+Codable.swift:22`, `Sources/KokoPlatform/Settings/LiveSettingsFile.swift:25-46`, `Sources/KokoPlatform/Engine/Engine+Settings.swift:19-27`, `Sources/KokoSpaces/SettingsWindowView.swift:40-49`, `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:38-40`, `UserSettingsTests.the defaults values become the settings`, `UserSettingsTests.values the defaults keys rejected are rejected the same way`, `LiveSettingsFileTests.with no file the defaults keys are copied into a new file`, `LiveSettingsFileTests.once the file exists the defaults keys are not read`, `EngineSettingsTests.the inset is written`, `EngineSettingsTests.a negative or non-finite inset changes and writes nothing`, `SettingsWindowModelTests.the border and inset rows have their titles and the inset says it waits for a relaunch`. Issue 13's hand check (change the inset, relaunch, see the bar gap change) is still open.
 
@@ -178,7 +178,6 @@ A bar cannot:
 - A focus border that takes the active workspace's colour through this bridge. Not built. (Why: Issue 06 wontfix; JankyBorders was uninstalled and koko draws its own border, see [Focus border](focus-border.md).)
 - Moving free windows out of the bar's band. A free window that overlaps the bar stays there. (Why: Issue 05 check 1, accepted by the owner as a known limit.)
 - Changing `barTopInset` without a relaunch, from the Settings window too. The value is read once at launch. (Why: Issue 01, by design; MVP 02 Issue 13 kept the relaunch, since a live change would recompute every zone.)
-- An inset typed in the Settings window taking effect after the relaunch. The next launch reads the inset `settings.json` held before (see "Divergences").
 - An inset per display, or only on the display that shows the bar. The same inset applies to every display. (Why: not built.)
 - A per-display snapshot. There is one desk. (Why: ADR-0007; bar-bridge spec, Out of Scope.)
 - Apps of members whose app is not running. Only members with a window are listed; in this build every member has one. (Why: missing apps are not built.)
@@ -212,7 +211,7 @@ A bar cannot:
 
 ## Divergences
 
-- Issue 13 says the inset typed in the Settings window is saved to `settings.json` and applies after a relaunch. It is handed to `LiveSettingsFile.save`, which writes only the templates over what the file holds, so the relaunch reads the old inset and the typed one never applies: once the file decodes, `onDisk.templates = settings.templates` is the only value taken from the settings given (`Sources/KokoPlatform/Settings/LiveSettingsFile.swift:83-89`). See [Persistence and recovery](persistence-and-recovery.md).
+- None found.
 
 ## Open points
 

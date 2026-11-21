@@ -13,10 +13,11 @@ struct EngineTemplatesTests {
         isMain: true)
     private let halves = [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)]
 
-    /// The settings each save was handed, in order.
+    /// The settings each save was handed, and the fields it was to write, in order.
     @MainActor
     private final class SavedSettings {
         var all: [UserSettings] = []
+        var fields: [Set<SettingsField>] = []
     }
 
     /// An Engine trusted from the start, launched with `settings`, its saves
@@ -29,7 +30,10 @@ struct EngineTemplatesTests {
             runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
             trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [], hud: FakeHUD(), scheduler: FakeScheduler(), settings: settings,
-            saveSettings: { saved.all.append($0) })
+            saveSettings: { settings, fields in
+                saved.all.append(settings)
+                saved.fields.append(fields)
+            })
         engine.watchTrustAndTiling()
         await engine.launching?.value
         if isBuilding { engine.send(.setBuildMode(true)) }
@@ -59,6 +63,7 @@ struct EngineTemplatesTests {
         let expected = UserSettings(barTopInset: 54, templates: [Template(name: "Mine", zones: halves)])
         #expect(engine.settings == expected)
         #expect(saved.all == [expected])
+        #expect(saved.fields == [[.templates]])
         #expect(!engine.isNamingTemplate)
         #expect(prompt(of: engine) == nil)
         let panel = BuildModePanelModel(engine.state, userTemplates: engine.settings.templates)
@@ -147,6 +152,7 @@ struct EngineTemplatesTests {
         let expected = UserSettings(barTopInset: 54, templates: [Template(name: "Focus", zones: mine.zones)])
         #expect(engine.settings == expected)
         #expect(saved.all == [expected])
+        #expect(saved.fields == [[.templates]])
         #expect(engine.renamingTemplate == nil)
         #expect(prompt(of: engine) == nil)
     }
@@ -220,6 +226,7 @@ struct EngineTemplatesTests {
         let expected = UserSettings(templates: [Template(name: "Mine", zones: tall), yours[1]])
         #expect(engine.settings == expected)
         #expect(saved.all == [expected])
+        #expect(saved.fields == [[.templates]])
         let panel = BuildModePanelModel(engine.state, userTemplates: engine.settings.templates)
         #expect(panel?.current == BuiltInTemplates.all.count)
     }

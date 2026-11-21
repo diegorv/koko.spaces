@@ -1,3 +1,4 @@
+import Foundation
 import KokoCore
 import KokoPlatform
 import Testing
@@ -24,7 +25,69 @@ struct EngineSettingsTests {
             trustSource: FakeTrustSource(initial: false),
             nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [], hud: FakeHUD(), scheduler: FakeScheduler(), settings: settings,
-            saveSettings: { saved.all.append($0) })
+            saveSettings: { settings, _ in saved.all.append(settings) })
+    }
+
+    /// A Settings window change, made through the Engine's setter.
+    enum Change: CaseIterable {
+        case width, colour, off, inset, hotkeys, restoreDefaults
+    }
+
+    private static let green = FocusBorderSettings.Color(red: 0, green: 1, blue: 0, alpha: 1)
+    private static let purple = FocusBorderSettings.Color(red: 1, green: 0, blue: 1, alpha: 1)
+    private static let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+    private static let handEditedHotkeys = HotkeySettings(switchModifiers: [.control, .option])
+    private static let recordedHotkeys = HotkeySettings(sendModifiers: [.option, .shift])
+    /// `settings.json` as edited by hand after launch: every field differs
+    /// from what koko read.
+    private static let handEdited = UserSettings(
+        focusBorderColor: purple, focusBorderWidth: 8, barTopInset: 40, templates: [mine], hotkeys: handEditedHotkeys)
+
+    /// The file after `change`: its own value, and the hand edit to every other field.
+    private static func written(by change: Change) -> UserSettings {
+        var file = handEdited
+        switch change {
+        case .width: file.focusBorderWidth = 2.5
+        case .colour: file.focusBorderColor = green
+        case .off: file.focusBorderColor = nil
+        case .inset: file.barTopInset = 54
+        case .hotkeys: file.hotkeys = recordedHotkeys
+        case .restoreDefaults: file = UserSettings(templates: [mine])
+        }
+        return file
+    }
+
+    @Test(arguments: Change.allCases)
+    func `each change is written to settings.json, keeping a hand edit made after launch to the other fields`(
+        change: Change
+    ) async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "koko-settings-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = LiveSettingsFile(folder: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try SettingsCodec.encode(UserSettings(focusBorderColor: orange, focusBorderWidth: 6, barTopInset: 30))
+            .write(to: file.url)
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: []), windowSystem: FakeWindowSystem(),
+            runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: false),
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: FakeScheduler(), settings: file.load { _ in nil },
+            saveSettings: { await file.save($0, fields: $1) })
+        try SettingsCodec.encode(Self.handEdited).write(to: file.url)
+
+        switch change {
+        case .width: engine.setFocusBorderWidth(2.5)
+        case .colour: engine.setFocusBorderColor(Self.green)
+        case .off: engine.setFocusBorderColor(nil)
+        case .inset: engine.setBarTopInset(54)
+        case .hotkeys: engine.setHotkeys(Self.recordedHotkeys)
+        case .restoreDefaults: engine.restoreDefaults()
+        }
+        await engine.settingsWriting?.value
+
+        #expect(try SettingsCodec.decode(Data(contentsOf: file.url)) == Self.written(by: change))
     }
 
     @Test func `a colour turns the border on and is written, keeping the other settings`() async {

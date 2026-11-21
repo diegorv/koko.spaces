@@ -149,7 +149,7 @@ struct LiveSettingsFileTests {
         var saved = file.load { _ in nil }
         saved.templates = [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])]
 
-        await file.save(saved)
+        await file.save(saved, fields: [.templates])
 
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == saved)
         #expect(try SettingsCodec.decodeReportingHotkeys(Data(contentsOf: settingsURL)).hotkeysError == nil)
@@ -163,7 +163,7 @@ struct LiveSettingsFileTests {
         var saved = file.load { _ in nil }
         saved.templates = [Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])]
 
-        await file.save(saved)
+        await file.save(saved, fields: [.templates])
 
         #expect(LiveSettingsFile(folder: folder).load { _ in "#000000" } == saved)
     }
@@ -177,10 +177,72 @@ struct LiveSettingsFileTests {
         var withTemplate = atLaunch
         withTemplate.templates = [wide]
 
-        await file.save(withTemplate)
+        await file.save(withTemplate, fields: [.templates])
 
         let expected = UserSettings(focusBorderColor: orange, barTopInset: 30, templates: [wide])
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
+    }
+
+    private static let blue = FocusBorderSettings.Color(red: 0, green: 0, blue: 1, alpha: 1)
+    private static let full = Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])
+    private static let wide = Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])
+    private static let handEditedHotkeys = HotkeySettings(switchModifiers: [.control, .option])
+    private static let kokoHotkeys = HotkeySettings(sendModifiers: [.option, .shift])
+    /// The file as edited by hand after launch: every field differs from koko's.
+    private static let handEdited = UserSettings(
+        focusBorderColor: blue, focusBorderWidth: 8, barTopInset: 40, templates: [wide], hotkeys: handEditedHotkeys)
+    /// koko's settings after the change: no colour, so the border is off.
+    private static let koko = UserSettings(
+        focusBorderWidth: 2.5, barTopInset: 54, templates: [full], hotkeys: kokoHotkeys)
+
+    /// Each save's fields, and the file after it.
+    private static let saves: [(Set<SettingsField>, UserSettings)] = [
+        (
+            [.focusBorderColor],
+            UserSettings(focusBorderWidth: 8, barTopInset: 40, templates: [wide], hotkeys: handEditedHotkeys)
+        ),
+        (
+            [.focusBorderWidth],
+            UserSettings(
+                focusBorderColor: blue, focusBorderWidth: 2.5, barTopInset: 40, templates: [wide],
+                hotkeys: handEditedHotkeys)
+        ),
+        (
+            [.barTopInset],
+            UserSettings(
+                focusBorderColor: blue, focusBorderWidth: 8, barTopInset: 54, templates: [wide],
+                hotkeys: handEditedHotkeys)
+        ),
+        (
+            [.hotkeys],
+            UserSettings(
+                focusBorderColor: blue, focusBorderWidth: 8, barTopInset: 40, templates: [wide], hotkeys: kokoHotkeys)
+        ),
+        (
+            [.templates],
+            UserSettings(
+                focusBorderColor: blue, focusBorderWidth: 8, barTopInset: 40, templates: [full],
+                hotkeys: handEditedHotkeys)
+        ),
+        (
+            [.focusBorderColor, .focusBorderWidth, .barTopInset, .hotkeys],
+            UserSettings(focusBorderWidth: 2.5, barTopInset: 54, templates: [wide], hotkeys: kokoHotkeys)
+        ),
+    ]
+
+    @Test(arguments: saves)
+    func `a save writes koko's values of the fields it names and keeps a hand edit to the others`(
+        fields: Set<SettingsField>, expected: UserSettings
+    ) async throws {
+        defer { removeFolder() }
+        let file = LiveSettingsFile(folder: folder)
+        _ = file.load { _ in nil }
+        try writeFile(SettingsCodec.encode(Self.handEdited))
+
+        await file.save(Self.koko, fields: fields)
+
+        #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
+        #expect(LiveSettingsFile(folder: folder).load { _ in nil } == expected)
     }
 
     @Test func `saving over an unreadable file writes the settings koko has`() async throws {
@@ -190,7 +252,7 @@ struct LiveSettingsFileTests {
         try writeFile(Data("not json".utf8))
         let saved = UserSettings(barTopInset: 30, templates: [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])])
 
-        await file.save(saved)
+        await file.save(saved, fields: [.templates])
 
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == saved)
     }

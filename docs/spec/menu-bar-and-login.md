@@ -129,7 +129,7 @@ Evidence: `Sources/KokoPlatform/LoginItem/LaunchAtLogin.swift:43-58`, `Sources/K
 
 `core` · `tested`
 
-Restore defaults, at the bottom of the Settings window, asks first: "Restore the default settings?", "The hotkeys, the focus border and the bar top inset go back to their defaults. The inset applies after koko relaunches.", with Restore defaults and Cancel. Confirming sets the default hotkeys, no focus border (off; turning it on again starts from the system blue) and no inset, and keeps your templates. The hotkeys re-register and the border goes at once; the inset applies after a relaunch. Clicking the button stops a row that is recording a hotkey. Like every Settings change, the reset is not kept in `settings.json` after a relaunch (see "Divergences").
+Restore defaults, at the bottom of the Settings window, asks first: "Restore the default settings?", "The hotkeys, the focus border and the bar top inset go back to their defaults. The inset applies after koko relaunches.", with Restore defaults and Cancel. Confirming sets the default hotkeys, no focus border (off; turning it on again starts from the system blue) and no inset, and keeps your templates. The hotkeys re-register and the border goes at once; the inset applies after a relaunch. Clicking the button stops a row that is recording a hotkey. Like every Settings change, the reset is written to `settings.json`; the file keeps its templates.
 
 Evidence: `Sources/KokoSpaces/SettingsWindowView.swift:50-68`, `Sources/KokoPlatform/Engine/Engine+Settings.swift:38-44`, `Sources/KokoCore/Settings/UserSettings.swift:41`, `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:50-53`, `UserSettingsTests` "restoring defaults gives today's hotkeys table, no border and no inset, and keeps the templates", `EngineSettingsTests` "restoring defaults writes the built-in hotkeys, border and inset and keeps the templates", `EngineHotkeyTests` "restoring defaults registers today's table again", `SettingsWindowModelTests` "the hotkey and restore texts". The alert is SwiftUI code no test drives; Issue 14's manual check (restore defaults) is still open.
 
@@ -180,7 +180,6 @@ Evidence: `Sources/KokoSpaces/DebugMenu.swift:22-27`, `Sources/KokoPlatform/Debu
 - Reordering workspaces from the menu. Rows always follow the workspace number. (Why: not built; listed only as an assumed default in `docs/decisions/ux-decisions.md`, no Issue asks for it.)
 - An About item, or hiding the Debug submenu in a release build. The version is in the Settings window's footer; Debug is in every build. (Why: Issue 06 puts the Debug submenu "above Quit in every MVP 01 build"; no Issue asks for an About item.)
 - ⌘W closing the Settings window or the setup window. Nothing happens; the close button closes them. (Why: koko has no main menu, so no item carries ⌘W; `.scratch/mvp-02-daily-polish/work/12/review.md` finding 5.)
-- Settings changes kept after a relaunch. The border, the inset, the hotkeys and Restore defaults apply, but the next launch reads the values `settings.json` held before (see "Divergences").
 - Hand checks still open from MVP 02: Issue 05 (delete a non-active workspace holding a window and see it appear in the current one); Issue 12 (open Settings from the menu, toggle Launch at login, read the version; tick the box in an unbundled copy and see it stay unticked; ⌘, while the menu is open); Issue 14 (restore defaults).
 
 ## Multiple displays
@@ -210,8 +209,7 @@ Evidence: `Sources/KokoSpaces/DebugMenu.swift:22-27`, `Sources/KokoPlatform/Debu
 
 ## Divergences
 
-- Issue 13 says the border's and the inset's values are saved to `settings.json`, Issue 11 keeps the hotkeys there, and the MVP 02 spec puts the Settings window's values in that file (`.scratch/mvp-02-daily-polish/spec.md:13`). The Engine hands every change to `LiveSettingsFile.save`, which writes only the templates over what the file holds, so the border, the inset, recorded hotkeys and Restore defaults last only until koko quits. See [Persistence and recovery](persistence-and-recovery.md).
-- Otherwise none found. Issues 02, 06, 19 and the menu parts of 03, 09 and 20 of MVP 01, and Issues 05 and 12 of MVP 02, match the code.
+- None found. Issues 02, 06, 19 and the menu parts of 03, 09 and 20 of MVP 01, and Issues 05 and 12 of MVP 02, match the code.
 
 ## Open points
 

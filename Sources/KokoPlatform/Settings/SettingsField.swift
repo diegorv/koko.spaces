@@ -1,0 +1,28 @@
+import KokoCore
+
+/// A top-level entry of `settings.json` that a change writes. A save takes
+/// koko's value of the fields its change touched and keeps the file's value
+/// of the others, so a hand edit made since launch survives.
+package enum SettingsField: CaseIterable, Hashable, Sendable {
+    case focusBorderColor
+    case focusBorderWidth
+    case barTopInset
+    case templates
+    /// The hotkeys as a set: a set is used or refused whole.
+    case hotkeys
+}
+
+extension UserSettings {
+    /// Replaces the values of `fields` with those of `other`.
+    mutating func take(_ fields: Set<SettingsField>, from other: UserSettings) {
+        for field in fields {
+            switch field {
+            case .focusBorderColor: focusBorderColor = other.focusBorderColor
+            case .focusBorderWidth: focusBorderWidth = other.focusBorderWidth
+            case .barTopInset: barTopInset = other.barTopInset
+            case .templates: templates = other.templates
+            case .hotkeys: hotkeys = other.hotkeys
+            }
+        }
+    }
+}

@@ -19,7 +19,7 @@ extension Engine {
         guard isNamingTemplate, settings.saveTemplate(named: name, zones: state.activeZonesOnMainDisplay ?? [])
         else { return }
         isNamingTemplate = false
-        writeSettings()
+        writeSettings([.templates])
     }
 
     /// Closes the template prompt without saving anything.
@@ -46,7 +46,7 @@ extension Engine {
     package func confirmRenameTemplate(to name: String) {
         guard let current = renamingTemplate, settings.renameTemplate(named: current, to: name) else { return }
         renamingTemplate = nil
-        writeSettings()
+        writeSettings([.templates])
     }
 
     /// Closes the template's rename prompt without renaming anything.
@@ -63,6 +63,6 @@ extension Engine {
         guard state.desk.view == .building,
             settings.overwriteTemplate(named: name, with: state.activeZonesOnMainDisplay ?? [])
         else { return }
-        writeSettings()
+        writeSettings([.templates])
     }
 }

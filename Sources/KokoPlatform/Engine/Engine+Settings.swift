@@ -5,7 +5,7 @@ extension Engine {
     /// follows `settings` at once; the settings are written.
     package func setFocusBorderColor(_ color: FocusBorderSettings.Color?) {
         settings.focusBorderColor = color
-        writeSettings()
+        writeSettings([.focusBorderColor])
     }
 
     /// The Settings window's width in points. A width
@@ -13,7 +13,7 @@ extension Engine {
     package func setFocusBorderWidth(_ width: Double) {
         guard FocusBorderSettings.isValidWidth(width) else { return }
         settings.focusBorderWidth = width
-        writeSettings()
+        writeSettings([.focusBorderWidth])
     }
 
     /// The Settings window's bar top inset in points, written for the next
@@ -23,7 +23,7 @@ extension Engine {
     package func setBarTopInset(_ points: Double) {
         guard points.isFinite, points >= 0 else { return }
         settings.barTopInset = points
-        writeSettings()
+        writeSettings([.barTopInset])
     }
 
     /// The Settings window's recorded hotkeys. The hotkey service registers
@@ -32,15 +32,16 @@ extension Engine {
     package func setHotkeys(_ hotkeys: HotkeySettings) {
         guard hotkeys.problem == nil else { return }
         settings.hotkeys = hotkeys
-        writeSettings()
+        writeSettings([.hotkeys])
     }
 
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
     /// border and bar top inset, applied as each setter applies its own (the
-    /// inset after a relaunch); your templates are kept. The settings are written.
+    /// inset after a relaunch); your templates are kept. Those fields are
+    /// written; the file keeps its templates.
     package func restoreDefaults() {
         settings = settings.withDefaultsRestored
-        writeSettings()
+        writeSettings(Set(SettingsField.allCases).subtracting([.templates]))
     }
 
     /// A Settings window row starts recording: the hotkey service
@@ -53,13 +54,14 @@ extension Engine {
         isRecordingHotkey = false
     }
 
-    /// Writes the settings as they are now, after any write still in flight.
-    func writeSettings() {
+    /// Writes the `fields` of the settings as they are now, after any write
+    /// still in flight; the file keeps its own value of the other fields.
+    func writeSettings(_ fields: Set<SettingsField>) {
         let settings = settings
         let previous = settingsWriting
         settingsWriting = Task { [saveSettings] in
             await previous?.value
-            await saveSettings(settings)
+            await saveSettings(settings, fields)
         }
     }
 }

@@ -72,7 +72,6 @@ No hand check with more than one display is recorded for any capability. Release
 
 Places where a resolved Issue, an ADR or the glossary says one thing and the code does another:
 
-- **Persistence, Settings window**: Issue 13 says the border's and the inset's values are saved to `settings.json`, Issue 11 keeps the hotkeys there, and the MVP 02 spec puts the Settings window's values in that file (`.scratch/mvp-02-daily-polish/spec.md:13`). Only templates are written; the border, the inset, recorded hotkeys and Restore defaults last until koko quits, and an inset typed in Settings never applies. No test catches it (the Engine tests use a fake save).
 - **Displays**: on returning to a display configuration seen before, a free placement off the main display is centred, not mapped proportionally (Issue 21). A Dock change alone does not re-assert the desk (hardening Issue 07 Notes).
 - **Parking and rescue**: the glossary says unparking puts a window back at its last shown frame; a switch uses its placement, and only show all and quit use the last shown frame.
 - **Persistence and recovery**: ADR-0005 and the glossary say crash recovery runs only after an unclean exit; the code runs it on every launch (as resolved Issue 12 asks).
