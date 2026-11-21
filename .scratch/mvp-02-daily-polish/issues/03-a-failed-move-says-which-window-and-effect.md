@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -12,6 +12,10 @@
 - No behaviour change: no retry, no HUD. Deciding what to do about the failure is the follow-up, once the log shows which effect it is.
 - Afterwards the owner unplugs and replugs the external display once and reads `log show --predicate 'subsystem == "dev.diegorv.koko-spaces"' --last 5m` (use `/usr/bin/log` in zsh, whose `log` builtin shadows it). Record the finding in this Issue's Comments.
 
-- [ ] A test pins the log message's content for a failed effect, if the logging seam allows one; otherwise the review checks the line by reading it.
-- [ ] The typecheck check and the full suite pass.
+- [x] A test pins the log message's content for a failed effect, if the logging seam allows one; otherwise the review checks the line by reading it.
+- [x] The typecheck check and the full suite pass.
 - [ ] The finding from a real display change is recorded in Comments.
+
+## Comments
+
+- 2026-11-21, branch `issue/03-a-failed-move-says-which-window-and-effect`: a failed effect's log line now names the effect kind, the window key and the app's bundle id (looked up only for window effects); the error description stays private. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; full suite at 9633963 `swift test` exit 0, all passed. Reviews: round 1 APPROVED (fixes applied: bundle-id lookup only for window effects, parameterised window-effect tests), round 2 APPROVED with no findings. Still open: the owner's real display-change finding.

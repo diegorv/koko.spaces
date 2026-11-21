@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import KokoCore
 import os
 
@@ -201,11 +201,21 @@ final class EffectDispatcher: Service {
                 break
             }
         } catch {
-            // SW-28: only the error's type and code are public.
+            // SW-28: the effect's summary and the error's type and code are
+            // public; the error itself stays private.
+            // Only a window effect's lane pid is an app's; an activation's
+            // summary names its app already.
+            let app =
+                effect.window == nil
+                ? nil
+                : effect.lanePID.flatMap { pid in
+                    NSRunningApplication(processIdentifier: pid)?.bundleIdentifier.map(BundleID.init(rawValue:))
+                }
+            let summary = effect.failureSummary(app: app)
             let type = String(describing: Swift.type(of: error))
             let code = (error as NSError).code
             Self.logger.error(
-                "effect not carried out: \(type, privacy: .public) \(code, privacy: .public) \(error, privacy: .private)"
+                "effect not carried out: \(summary, privacy: .public): \(type, privacy: .public) \(code, privacy: .public) \(error, privacy: .private)"
             )
         }
     }
@@ -235,6 +245,21 @@ extension Effect {
         switch self {
         case .restore(let window, _, _), .park(let window, _, _): window
         case .focus, .activateApp, .announce: nil
+        }
+    }
+
+    /// What a failed effect was doing, for the public part of its log line:
+    /// its kind, its window key and `app`, the bundle id of the window's app
+    /// (nil when unknown), or the app an activation names. No title, so
+    /// nothing personal.
+    package func failureSummary(app: BundleID?) -> String {
+        let appText = app?.rawValue ?? "unknown app"
+        switch self {
+        case .restore(let window, _, _): return "restore of window \(window.rawValue) (\(appText))"
+        case .park(let window, _, _): return "park of window \(window.rawValue) (\(appText))"
+        case .focus(let window, _): return "focus of window \(window.rawValue) (\(appText))"
+        case .activateApp(let bundleID): return "activateApp of \(bundleID.rawValue)"
+        case .announce: return "announce"
         }
     }
 }
