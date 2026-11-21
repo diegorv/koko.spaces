@@ -152,12 +152,15 @@ struct DisplayChangeTests {
         expectInvariantsHold(state)
         let stored = before.workspaces.map { $0.arrangements[previous] }
         #expect(state.workspaces.map { $0.arrangements[previous] } == stored)
+        // The external display beside the laptop's right edge moves the
+        // parking corner to the bottom-left: Terminal's 800-wide windows
+        // hang left of the laptop.
         #expect(
             effects == [
                 .restore(window: key(3), binding: notes21, frame: freeFrame),
                 .restore(window: key(4), binding: notes22, frame: Frame(x: 720, y: 0, width: 720, height: 900)),
-                .park(window: key(1), binding: terminal11, position: CGPoint(x: 1439, y: 899)),
-                .park(window: key(2), binding: terminal12, position: CGPoint(x: 1439, y: 899)),
+                .park(window: key(1), binding: terminal11, position: CGPoint(x: -799, y: 899)),
+                .park(window: key(2), binding: terminal12, position: CGPoint(x: -799, y: 899)),
             ])
     }
 

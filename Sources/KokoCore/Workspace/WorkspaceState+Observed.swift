@@ -245,8 +245,8 @@ extension WorkspaceState {
     /// forgets that position. A parked window escaped
     /// when its centre is on the main display again while it is not left
     /// alone and the displays are settled (unchanged, with no re-assert
-    /// pending); one that shows on another display (the OQ-1 limitation) is
-    /// not on the main display, so it causes no re-park loop, and after a
+    /// pending); one that shows on another display (when no parking corner
+    /// is clear, or macOS put the park elsewhere) is not on the main display, so it causes no re-park loop, and after a
     /// display change only the desk re-assert moves windows. A shown window's
     /// frame follows the answer only while its centre is on the main display,
     /// so a frame on no display is never kept, and never while koko is still
@@ -282,8 +282,9 @@ extension WorkspaceState {
             return .stays
         }
         // A restore in flight, or one that failed, leaves the window at its
-        // park point, whose centre a display beyond the main display's
-        // bottom-right corner can hold; it has not left. Its frame is not adopted.
+        // park point, whose centre another display can hold when no parking
+        // corner is clear or macOS put the park elsewhere; it has not left.
+        // Its frame is not adopted.
         if !window.isLeftAlone,
             isAtParkPoint(window, topLeft: CGPoint(x: candidate.frame.x, y: candidate.frame.y), on: main)
         {

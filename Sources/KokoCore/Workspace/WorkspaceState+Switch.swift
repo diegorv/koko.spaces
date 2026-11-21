@@ -136,10 +136,17 @@ extension WorkspaceState {
         return restores + parks
     }
 
-    /// Where `window` is parked on `main` (ADR-0003).
+    /// Where `window` is parked on `main` (ADR-0003). A left corner's park
+    /// point depends on the window's width, taken from its recorded frame.
     func parkPosition(of window: TrackedWindow, on main: Display) -> CGPoint {
         let corner = ParkingGeometry.corner(for: main.frame, among: displays.map(\.frame))
-        return ParkingGeometry.parkPoint(in: main.visibleFrame, corner: corner, app: window.fingerprint.app)
+        let frame =
+            switch window.visibility {
+            case .shown(let frame): frame
+            case .parked(let lastShown): lastShown
+            }
+        return ParkingGeometry.parkPoint(
+            in: main.visibleFrame, of: main.frame, corner: corner, app: window.fingerprint.app, width: frame.width)
     }
 
     /// Where a placement puts a window in MVP 01: a zone becomes the zone's

@@ -119,11 +119,11 @@ Moving a window so that only a one-point sliver stays inside a corner of its dis
 _Avoid_: hide (that is ⌘H), minimize, stash, off-screen (as a verb)
 
 **Parking corner**:
-The bottom corner of a display (left or right) chosen so that parked windows do not spill onto a neighbouring display. In MVP 01 it is always the bottom-right corner of the main display, a known limitation: a display to the right of or below the main one can show parked windows. MVP 03 chooses the corner per display with AeroSpace's six-probe rule, through the same pure function.
+The corner of the main display that parked windows go to: the first of bottom-right, bottom-left, top-right and top-left that no other display reaches into, so parked windows do not show on a neighbouring display (ADR-0003). A display reaches a right corner when any of it lies right of the main display's right edge (a left corner: left of its left edge), from the main display's top down for a bottom corner and beside it for a top corner. With every corner reached it is bottom-right.
 _Avoid_: hide corner
 
 **Park point**:
-The point where a parked window's top-left corner goes: one point inside the parking corner of the display's visible frame (Zoom gets no one-point offset). macOS may refuse a park's y and leave the window higher; once a window's park has landed, or koko has seen it parked, the top-left macOS reported for it stands in as that window's park point until it is seen shown on the main display again.
+The point where a parked window's top-left corner goes, so that the window hangs off the parking corner's side edge with a one-point sliver inside it (Zoom gets no one-point offset): the visible frame's edge, with its top one point above the visible frame's bottom, for a bottom corner; the display's edge, with its top at the visible frame's top, for a top corner. For a left corner it depends on the window's width. macOS may refuse a park's y and leave the window higher; once a window's park has landed, or koko has seen it parked, the top-left macOS reported for it stands in as that window's park point until it is seen shown on the main display again.
 _Avoid_: hide point, off-screen position
 
 **Last shown frame**:

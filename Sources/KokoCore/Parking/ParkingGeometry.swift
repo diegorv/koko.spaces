@@ -10,24 +10,67 @@ package enum ParkingGeometry {
     package static let zoom = BundleID(rawValue: "us.zoom.xos")
 
     /// The corner windows parked from `display` go to, given the frames of
-    /// every connected display.
+    /// every connected display: the first of bottom-right, bottom-left,
+    /// top-right and top-left that no other display reaches into, and
+    /// bottom-right when every corner is reached.
     ///
-    /// MVP 01 always answers bottom-right [OQ-1]. Known limitation: a display
-    /// to the right of or below `display` can show parked windows. MVP 03
-    /// replaces the body with AeroSpace's six-probe rule; callers stay as they are.
+    /// A parked window hangs beside the corner's side edge, so a corner is
+    /// reached by any display with area beyond that edge: for a bottom
+    /// corner at any height from the display's top down, because macOS can
+    /// leave a bottom park tens of points higher than asked (hardening
+    /// Issue 07); for a top corner only beside the display, so a window
+    /// taller than the display below its visible frame's top still reaches
+    /// a display below (ADR-0003).
     package static func corner(for display: Frame, among displays: [Frame]) -> ParkingCorner {
-        .bottomRight
+        let main = display.rect
+        let others = displays.map(\.rect).filter { $0 != main }
+        func isReached(_ corner: ParkingCorner) -> Bool {
+            others.contains { other in
+                let isBeyondSide =
+                    switch corner {
+                    case .bottomRight, .topRight: other.maxX > main.maxX
+                    case .bottomLeft, .topLeft: other.minX < main.minX
+                    }
+                let isWithinHeight =
+                    switch corner {
+                    case .bottomRight, .bottomLeft: other.maxY > main.minY
+                    case .topRight, .topLeft: other.maxY > main.minY && other.minY < main.maxY
+                    }
+                return isBeyondSide && isWithinHeight
+            }
+        }
+        let order: [ParkingCorner] = [.bottomRight, .bottomLeft, .topRight, .topLeft]
+        return order.first { !isReached($0) } ?? .bottomRight
     }
 
-    /// The park point: one point inside `corner` of the visible frame, so a
-    /// one-point sliver stays on screen (macOS refuses fully off-screen
-    /// positions). `app`'s windows are parked on the corner itself when it is Zoom.
-    package static func parkPoint(in visibleFrame: Frame, corner: ParkingCorner, app: BundleID) -> CGPoint {
+    /// The park point of a window `width` wide: its top-left corner when it
+    /// hangs off `corner`'s side edge with a one-point sliver left inside
+    /// (macOS refuses fully off-screen positions), its top at the bottom of
+    /// the visible frame for a bottom corner and at its top for a top corner.
+    /// `app`'s windows get no sliver when it is Zoom.
+    ///
+    /// The side edge is the visible frame's for a bottom corner, as in
+    /// AeroSpace, and the display frame's for a top corner: the visible
+    /// frame leaves out a Dock on that side, and a window running down the
+    /// display's full height from there would show a Dock-wide band.
+    package static func parkPoint(
+        in visibleFrame: Frame, of displayFrame: Frame, corner: ParkingCorner, app: BundleID, width: Double
+    ) -> CGPoint {
         let offset: Double = app == zoom ? 0 : 1
-        switch corner {
-        case .bottomRight:
-            return CGPoint(
-                x: visibleFrame.x + visibleFrame.width - offset, y: visibleFrame.y + visibleFrame.height - offset)
-        }
+        let visible = visibleFrame.rect
+        let display = displayFrame.rect
+        let x =
+            switch corner {
+            case .bottomRight: visible.maxX - offset
+            case .topRight: display.maxX - offset
+            case .bottomLeft: visible.minX + offset - width
+            case .topLeft: display.minX + offset - width
+            }
+        let y =
+            switch corner {
+            case .bottomRight, .bottomLeft: visible.maxY - offset
+            case .topRight, .topLeft: visible.minY
+            }
+        return CGPoint(x: x, y: y)
     }
 }

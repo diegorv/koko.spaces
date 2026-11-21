@@ -191,10 +191,21 @@ struct ObservedTests {
         #expect(placements(state)?.keys.map(\.self) == [MemberID(rawValue: 1)])
     }
 
+    /// The main display with a display beside each side edge: no parking
+    /// corner is clear, so the corner stays bottom-right and a window at its
+    /// park point has its centre on `Fixtures.sideDisplay`.
+    private let besideBothSides = [
+        Fixtures.mainDisplay, Fixtures.sideDisplay,
+        Display(
+            id: DisplayID(uuid: "5E0B7C2D-1A3F-4E6B-9C8D-2F4A6B8C0D1E", index: 0),
+            frame: Frame(x: -2560, y: 0, width: 2560, height: 1440),
+            visibleFrame: Frame(x: -2560, y: 0, width: 2560, height: 1415), isMain: false),
+    ]
+
     /// A settled observation of window 12 (600 × 400), shown, with its
-    /// top-left at `x`, `y`. The main display's park point is (1511, 981),
-    /// and (1512, 982) for Zoom; a top-left there puts the centre on
-    /// `Fixtures.sideDisplay`. With `parkedAtY`, both windows were parked
+    /// top-left at `x`, `y`, with `besideBothSides`. The main display's park
+    /// point is (1511, 981), and (1512, 982) for Zoom; a top-left there puts
+    /// the centre on `Fixtures.sideDisplay`. With `parkedAtY`, both windows were parked
     /// first, observed parked with their top-left at (1511, `parkedAtY`)
     /// (while koko was still moving window 12 when
     /// `isParkedWhileBeingMoved`), and shown again by a switch. With
@@ -214,10 +225,10 @@ struct ObservedTests {
     }
 
     /// Parks both windows of `state`'s workspace 1, observes them parked with
-    /// their top-left at (1511, `y`), then switches back to workspace 1.
+    /// their top-left at (`x`, `y`), then switches back to workspace 1.
     private func parkObserveAndShow(
-        _ state: inout WorkspaceState, at y: Double, displays: [Display], bundleID: String = "com.apple.Terminal",
-        isBeingMoved: Bool = false
+        _ state: inout WorkspaceState, at y: Double, x: Double = 1511, displays: [Display],
+        bundleID: String = "com.apple.Terminal", isBeingMoved: Bool = false
     ) {
         _ = state.handle(.newWorkspace)
         expectInvariantsHold(state)
@@ -227,8 +238,8 @@ struct ObservedTests {
                 Fixtures.app(
                     pid: 501, bundleID: bundleID,
                     windows: [
-                        Fixtures.window(11, Frame(x: 1511, y: y, width: 800, height: 500), title: "~"),
-                        Fixtures.window(12, Frame(x: 1511, y: y, width: 600, height: 400), title: "vim"),
+                        Fixtures.window(11, Frame(x: x, y: y, width: 800, height: 500), title: "~"),
+                        Fixtures.window(12, Frame(x: x, y: y, width: 600, height: 400), title: "vim"),
                     ])
             ])
         if isBeingMoved { parked.windowsBeingMoved = [WindowKey(rawValue: 2)] }
@@ -286,7 +297,7 @@ struct ObservedTests {
             row: ParkPointRow
         )
     {
-        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        let displays = besideBothSides
         let app = { Fixtures.app(pid: 501, bundleID: row.bundleID, windows: $0) }
         var state = Fixtures.launchedState(
             displays: displays,
@@ -369,8 +380,8 @@ struct ObservedTests {
     }
 
     /// A settled observation of window 12 (600 × 400) with its top-left at
-    /// `x`, `y`; Terminal's park point on the main display is (1511, 981).
-    /// The state holds window 12 as shown unless `isParked`. With
+    /// `x`, `y`, with `besideBothSides`; Terminal's park point on the main
+    /// display is (1511, 981). The state holds window 12 as shown unless `isParked`. With
     /// `parkedAtY`, it was first parked, observed parked with its top-left at
     /// (1511, `parkedAtY`) (while koko was still moving it when
     /// `isParkedWhileBeingMoved`), and shown again by a switch. With
@@ -413,7 +424,7 @@ struct ObservedTests {
             x: 700, y: 300, landedAtX: 700, landedAtY: 300, isReported: false),
     ])
     func `a window the state holds as shown is reported when seen at its own park point`(row: LeftAtParkPointRow) {
-        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        let displays = besideBothSides
         var state = twoTerminalWindows(displays: displays)
         if let parkedAtY = row.parkedAtY {
             parkObserveAndShow(&state, at: parkedAtY, displays: displays, isBeingMoved: row.isParkedWhileBeingMoved)
@@ -435,6 +446,116 @@ struct ObservedTests {
         if row.isBeingMoved { observation.windowsBeingMoved = [WindowKey(rawValue: 2)] }
 
         #expect(state.windowsLeftAtParkPoint(in: observation) == (row.isReported ? [WindowKey(rawValue: 2)] : []))
+    }
+
+    /// The main display with the other displays `others`, which put the
+    /// parking corner where `testDescription` says, and window 12's park
+    /// point (600 wide) in that corner for `bundleID`. With
+    /// `observedParkedAt`, the parked windows are observed there, instead of
+    /// their parks landing 40 points above the park point.
+    struct CornerRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        var bundleID = "com.apple.Terminal"
+        let others: [Frame]
+        let parkPoint: CGPoint
+        var observedParkedAt: CGPoint?
+    }
+
+    private static let rightOfMain = Frame(x: 1512, y: 0, width: 2560, height: 1440)
+    private static let belowMainCentred = Frame(x: -524, y: 982, width: 2560, height: 1440)
+    private static let rightOfMainNarrow = Frame(x: 1512, y: 0, width: 1000, height: 982)
+
+    @Test(arguments: [
+        CornerRow(testDescription: "bottom-right, one display", others: [], parkPoint: CGPoint(x: 1511, y: 981)),
+        CornerRow(
+            testDescription: "bottom-left, a display to the right",
+            others: [Frame(x: 1512, y: 0, width: 2560, height: 1440)], parkPoint: CGPoint(x: -599, y: 981)),
+        CornerRow(
+            testDescription: "top-right, a display below, centred",
+            others: [Frame(x: -524, y: 982, width: 2560, height: 1440)], parkPoint: CGPoint(x: 1511, y: 33)),
+        CornerRow(
+            testDescription: "top-left, a display to the right and one below, centred",
+            others: [
+                Frame(x: 1512, y: 0, width: 1000, height: 982), Frame(x: -524, y: 982, width: 2560, height: 1440),
+            ],
+            parkPoint: CGPoint(x: -599, y: 33)),
+        CornerRow(
+            testDescription: "bottom-left, Zoom", bundleID: "us.zoom.xos", others: [rightOfMain],
+            parkPoint: CGPoint(x: -600, y: 982)),
+        CornerRow(
+            testDescription: "top-right, Zoom", bundleID: "us.zoom.xos", others: [belowMainCentred],
+            parkPoint: CGPoint(x: 1512, y: 33)),
+        CornerRow(
+            testDescription: "top-left, Zoom", bundleID: "us.zoom.xos", others: [rightOfMainNarrow, belowMainCentred],
+            parkPoint: CGPoint(x: -600, y: 33)),
+        CornerRow(
+            testDescription: "bottom-left, observed parked 40 points above its park point", others: [rightOfMain],
+            parkPoint: CGPoint(x: -599, y: 981), observedParkedAt: CGPoint(x: -599, y: 941)),
+        CornerRow(
+            testDescription: "top-right, observed parked 40 points below its park point", others: [belowMainCentred],
+            parkPoint: CGPoint(x: 1511, y: 33), observedParkedAt: CGPoint(x: 1511, y: 73)),
+    ])
+    func
+        `a window is parked at its corner's park point and reported there, or where its park landed or was seen, once shown`(
+            row: CornerRow
+        )
+    {
+        let displays =
+            [Fixtures.mainDisplay]
+            + row.others.enumerated().map { index, frame in
+                Display(
+                    id: DisplayID(uuid: "0000000\(index)-0000-0000-0000-000000000000", index: 0), frame: frame,
+                    visibleFrame: frame, isMain: false)
+            }
+        let app = { Fixtures.app(pid: 501, bundleID: row.bundleID, windows: $0) }
+        func observation(at topLeft: CGPoint) -> Observation {
+            Fixtures.observation(
+                displays: displays,
+                apps: [
+                    app([
+                        Fixtures.window(11, terminalFrame),
+                        Fixtures.window(12, Frame(x: topLeft.x, y: topLeft.y, width: 600, height: 400)),
+                    ])
+                ])
+        }
+        let window12 = WindowKey(rawValue: 2)
+        let off = WorkspaceState.parkPointTolerance + 1
+        let edge = WorkspaceState.parkPointTolerance
+        var state = Fixtures.launchedState(
+            displays: displays,
+            apps: [
+                app([Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim")])
+            ])
+        #expect(state.windowsLeftAtParkPoint(in: observation(at: row.parkPoint)) == [window12])
+        #expect(
+            state.windowsLeftAtParkPoint(
+                in: observation(at: CGPoint(x: row.parkPoint.x + edge, y: row.parkPoint.y + edge))) == [window12])
+        #expect(
+            state.windowsLeftAtParkPoint(in: observation(at: CGPoint(x: row.parkPoint.x + off, y: row.parkPoint.y)))
+                == [])
+        #expect(
+            state.windowsLeftAtParkPoint(in: observation(at: CGPoint(x: row.parkPoint.x, y: row.parkPoint.y + off)))
+                == [])
+
+        let parkedAt: CGPoint
+        if let observedParkedAt = row.observedParkedAt {
+            parkObserveAndShow(
+                &state, at: observedParkedAt.y, x: observedParkedAt.x, displays: displays, bundleID: row.bundleID)
+            parkedAt = observedParkedAt
+        } else {
+            let parks = state.handle(.newWorkspace).compactMap { effect -> CGPoint? in
+                guard case .park(let window, _, let position) = effect, window == window12 else { return nil }
+                return position
+            }
+            #expect(parks == [row.parkPoint])
+            expectInvariantsHold(state)
+            parkedAt = CGPoint(x: row.parkPoint.x, y: row.parkPoint.y - 40)
+            _ = state.handle(.parkLanded(window: window12, topLeft: parkedAt))
+            _ = state.handle(.switchTo(WorkspaceID(rawValue: 1)))
+            expectInvariantsHold(state)
+        }
+        #expect(state.windowsLeftAtParkPoint(in: observation(at: parkedAt)) == [window12])
+        #expect(state.windowsLeftAtParkPoint(in: observation(at: row.parkPoint)) == [])
     }
 
     @Test func `a parked window observed while minimized records no park point`() {

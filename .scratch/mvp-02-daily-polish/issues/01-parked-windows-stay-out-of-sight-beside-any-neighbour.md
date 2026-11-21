@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -14,8 +14,12 @@
 - Whether macOS accepts parking at the left or top corners has never been measured on this Mac. Read AeroSpace's `hideInCorner` (references, see relay rules) for the corners it uses and how far off-screen it puts the window.
 - ADR-0003 and the glossary's "Parking corner" describe the bottom-right corner as an MVP 01 limitation; update them.
 
-- [ ] Table tests: for each arrangement, the chosen corner has no neighbour within reach; with one display it is bottom-right, as today.
-- [ ] Every park-point test passes for each corner.
-- [ ] ADR-0003 and the glossary describe the rule.
+- [x] Table tests: for each arrangement, the chosen corner has no neighbour within reach; with one display it is bottom-right, as today.
+- [x] Every park-point test passes for each corner.
+- [x] ADR-0003 and the glossary describe the rule.
 - [ ] After install, `scripts/smoke.sh parking` passes in all six arrangements (owner or agent on request).
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/01-parked-windows-stay-out-of-sight-beside-any-neighbour`: `ParkingGeometry.corner(for:among:)` picks the first main-display corner no neighbour display reaches (bottom-right with one display), and the park point, recorded park point and `isAtParkPoint` work in every corner; a top corner takes its side edge from the display frame so it hangs past a side Dock. ADR-0003 and the glossary describe the rule and its limits (a tall window in "below, centred", width mismatch at a left corner, corner change). Tests: full `swift test` passed, 333 tests in 42 suites, exit 0. Reviews: round 1 CHANGES_REQUESTED (claude), fix round ran, round 2 APPROVED (claude). Still open: `scripts/smoke.sh parking` in all six arrangements on the Mac, plus an eye check of the main display for a top-corner band with the Dock on the right and then on the left in "below, centred".
