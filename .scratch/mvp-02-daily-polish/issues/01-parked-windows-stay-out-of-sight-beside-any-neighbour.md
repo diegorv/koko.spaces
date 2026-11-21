@@ -17,9 +17,10 @@
 - [x] Table tests: for each arrangement, the chosen corner has no neighbour within reach; with one display it is bottom-right, as today.
 - [x] Every park-point test passes for each corner.
 - [x] ADR-0003 and the glossary describe the rule.
-- [ ] After install, `scripts/smoke.sh parking` passes in all six arrangements (owner or agent on request).
+- [x] After install, `scripts/smoke.sh parking` passes in all six arrangements (owner or agent on request).
 - [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-21, branch `issue/01-parked-windows-stay-out-of-sight-beside-any-neighbour`: `ParkingGeometry.corner(for:among:)` picks the first main-display corner no neighbour display reaches (bottom-right with one display), and the park point, recorded park point and `isAtParkPoint` work in every corner; a top corner takes its side edge from the display frame so it hangs past a side Dock. ADR-0003 and the glossary describe the rule and its limits (a tall window in "below, centred", width mismatch at a left corner, corner change). Tests: full `swift test` passed, 333 tests in 42 suites, exit 0. Reviews: round 1 CHANGES_REQUESTED (claude), fix round ran, round 2 APPROVED (claude). Still open: `scripts/smoke.sh parking` in all six arrangements on the Mac, plus an eye check of the main display for a top-corner band with the Dock on the right and then on the left in "below, centred".
+- 2026-11-21, smoke on the real Mac (MacBook Air + AW2724HF above, build of main at ed680c5 installed): `scripts/smoke.sh parking` passed in all six arrangements (right tops/bottoms aligned, below left-aligned/centred, left, above centred); `desk_check` passed. The eye check of a top-corner band with a side Dock was not done.

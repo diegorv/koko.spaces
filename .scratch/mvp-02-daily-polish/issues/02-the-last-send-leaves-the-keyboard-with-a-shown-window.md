@@ -16,3 +16,4 @@
 - [x] The Engine carries out the new effect.
 - [ ] After install, the focus check in `scripts/smoke.sh prompts` passes.
 - [x] The typecheck check and the full suite pass.
+- 2026-11-21, smoke on the real Mac (MacBook Air + AW2724HF above, build of main at ed680c5 installed): `scripts/smoke.sh prompts`: after the last send the front app is Finder and the desk stays on workspace 1, but the keyboard is with Finder's window parked in workspace 2 (`ax focused` names it), so the focus check fails. See Issue 16.
