@@ -2,9 +2,11 @@ import KokoCore
 
 extension Engine {
     /// Rename…: opens the name prompt for the active workspace, pre-filled
-    /// with its name; does nothing while no workspace is active.
+    /// with its name, in place of an open template prompt; does nothing
+    /// while no workspace is active.
     package func openRename() {
         guard let active = state.desk.active else { return }
+        isNamingTemplate = false
         renaming = active
     }
 

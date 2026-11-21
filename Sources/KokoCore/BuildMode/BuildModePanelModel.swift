@@ -9,25 +9,31 @@ package struct BuildModePanelModel: Equatable, Sendable {
     package let number: Int?
     /// The main display, the one the template picker changes (MVP 01).
     package let display: DisplayID
-    /// The built-in templates, in the order the picker lists them.
+    /// The built-in templates, then your own, in the order the picker lists them.
     package let templates: [Template]
     /// The index in `templates` of the one the zone layout on `display`
-    /// equals, zone for zone; nil when it equals none.
+    /// equals, zone for zone; nil when it equals none. The first such one
+    /// wins, so a template of yours with a built-in's zones never shows as
+    /// current: the built-in does.
     package let current: Int?
     /// "Delete workspace…" is enabled only while another workspace is left (OQ-5).
     package let canDelete: Bool
+    /// "Save as template…" is enabled only while `display` has zones to save.
+    package let canSaveTemplate: Bool
 
-    package init?(_ state: WorkspaceState) {
+    /// `userTemplates` are your own, from the settings, listed after the built-in ones.
+    package init?(_ state: WorkspaceState, userTemplates: [Template] = []) {
         guard state.desk.view == .building, state.namePrompt == nil, let workspace = state.activeWorkspace,
             let main = state.mainDisplay
         else { return nil }
-        let rects = workspace.arrangements[state.currentConfiguration]?.zoneLayouts[main.id]?.zones.map(\.rect)
+        let rects = state.activeZonesOnMainDisplay
         self.workspace = workspace.id
         name = workspace.name
         number = workspace.number
         display = main.id
-        templates = BuiltInTemplates.all
+        templates = BuiltInTemplates.all + userTemplates
         current = templates.firstIndex { $0.zones == rects }
         canDelete = state.workspaces.count > 1
+        canSaveTemplate = !(rects ?? []).isEmpty
     }
 }

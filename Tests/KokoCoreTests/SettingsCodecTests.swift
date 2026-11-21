@@ -19,6 +19,10 @@ struct SettingsCodecTests {
         UserSettings(
             focusBorderColor: FocusBorderSettings.Color(red: 0, green: 0, blue: 1, alpha: 51 / 255),
             focusBorderWidth: 6.5, barTopInset: 54),
+        UserSettings(templates: [
+            Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)]),
+            Template(name: "Top and bottom", zones: [ZoneRect(0, 0, 1, 1.0 / 3), ZoneRect(0, 1.0 / 3, 1, 2.0 / 3)]),
+        ]),
     ])
     func `settings round-trip`(settings: UserSettings) throws {
         #expect(try SettingsCodec.decode(SettingsCodec.encode(settings)) == settings)
@@ -30,6 +34,7 @@ struct SettingsCodecTests {
         #expect(settings.focusBorderColor == nil)
         #expect(settings.focusBorderWidth == 4)
         #expect(settings.barTopInset == 0)
+        #expect(settings.templates == [])
     }
 
     @Test func `the file holds the schema version and the colour as a hex string, opaque without the alpha pair`()
@@ -47,6 +52,19 @@ struct SettingsCodecTests {
         #expect(opaque["focusBorderWidth"] as? Double == 4)
         #expect(opaque["barTopInset"] as? Double == 54)
         #expect(translucent["focusBorderColor"] as? String == "#FF800033")
+    }
+
+    @Test func `each template is written as its name and its zones as fractions, in order`() throws {
+        let settings = UserSettings(templates: [
+            Template(name: "Wide", zones: [ZoneRect(0, 0, 0.75, 1), ZoneRect(0.75, 0, 0.25, 1)]),
+            Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)]),
+        ])
+
+        let templates = try #require(try object(SettingsCodec.encode(settings))["templates"] as? [[String: Any]])
+
+        #expect(templates.map { $0["name"] as? String } == ["Wide", "Full"])
+        let zones = try #require(templates.first?["zones"] as? [[String: Double]])
+        #expect(zones == [["x": 0, "y": 0, "w": 0.75, "h": 1], ["x": 0.75, "y": 0, "w": 0.25, "h": 1]])
     }
 
     @Test func `no colour leaves the key out`() throws {

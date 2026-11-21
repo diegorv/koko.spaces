@@ -4,7 +4,7 @@
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -14,6 +14,10 @@
 - The name prompt pattern exists (new workspace, Rename…); reuse it rather than a new dialog. A blank name is refused, as for workspaces. Duplicate names are allowed or refused: pick one and say which in the panel.
 - Preview tiles in the panel are 56×36 pt; a long list of templates must still fit (scroll or wrap).
 
-- [ ] Test first (SW-20): saving proportional zones from a layout, applying a saved template gives the same layout on another display size, the codec round trip with templates.
+- [x] Test first (SW-20): saving proportional zones from a layout, applying a saved template gives the same layout on another display size, the codec round trip with templates.
 - [ ] Manual check after install: save a layout, switch workspace, apply it there.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/09-save-the-zones-as-your-own-template`: "Save as template…" in the build-mode panel saves the active workspace's zones (proportional to the main display's visible frame) to `settings.json` under a name; user templates are listed after the seven built-ins and apply like them. Fix round: saving a template keeps hand edits to `settings.json`, and its name prompt closes with build mode. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; full suite at 6020028 `swift test` exit 0 (185 tests in 33 suites and 388 tests in 48 suites, no failures). Reviews: round 1 APPROVED, round 2 APPROVED. Owner manual check still open: save a layout, switch workspace, apply it there; also check that more than 28 templates scroll in the panel, that a first template's row appears while the panel is open, and that Rename… then Save as template… shows the right caption.

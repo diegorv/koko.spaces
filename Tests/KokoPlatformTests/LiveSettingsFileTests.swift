@@ -71,6 +71,45 @@ struct LiveSettingsFileTests {
         #expect(keysRead.isEmpty)
     }
 
+    @Test func `saved settings, templates included, are what the next launch reads`() async throws {
+        defer { removeFolder() }
+        let file = LiveSettingsFile(folder: folder)
+        try writeFile(SettingsCodec.encode(UserSettings(focusBorderColor: orange, barTopInset: 30)))
+        var saved = file.load { _ in nil }
+        saved.templates = [Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])]
+
+        await file.save(saved)
+
+        #expect(LiveSettingsFile(folder: folder).load { _ in "#000000" } == saved)
+    }
+
+    @Test func `a hand edit made after launch survives saving a template`() async throws {
+        defer { removeFolder() }
+        let file = LiveSettingsFile(folder: folder)
+        let atLaunch = file.load { _ in nil }
+        try writeFile(SettingsCodec.encode(UserSettings(focusBorderColor: orange, barTopInset: 30)))
+        let wide = Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])
+        var withTemplate = atLaunch
+        withTemplate.templates = [wide]
+
+        await file.save(withTemplate)
+
+        let expected = UserSettings(focusBorderColor: orange, barTopInset: 30, templates: [wide])
+        #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
+    }
+
+    @Test func `saving over an unreadable file writes the settings koko has`() async throws {
+        defer { removeFolder() }
+        let file = LiveSettingsFile(folder: folder)
+        _ = file.load { _ in nil }
+        try writeFile(Data("not json".utf8))
+        let saved = UserSettings(barTopInset: 30, templates: [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])])
+
+        await file.save(saved)
+
+        #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == saved)
+    }
+
     @Test func `a corrupt file is set aside as bad and the built-in settings replace it, without the defaults keys`()
         throws
     {

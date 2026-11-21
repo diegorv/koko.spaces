@@ -1,0 +1,105 @@
+import KokoCore
+import Testing
+
+/// Saving the active workspace's zones as your own template, and applying it.
+struct UserTemplatesTests {
+    private let main = Fixtures.mainDisplay.id
+    private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+    /// A 70 / 30 split with the right column cut in two, as a drag of the dividers leaves it.
+    private let wide = [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 0.4), ZoneRect(0.7, 0.4, 0.3, 0.6)]
+
+    /// Workspace 1 with `zones` on `display`, being built, and Terminal's
+    /// window 11 (key 1, member 1) snapped to the first zone.
+    private func building(
+        on display: Display = Fixtures.mainDisplay, zones: [ZoneRect]? = nil
+    ) -> WorkspaceState {
+        var state = Fixtures.launchedState(
+            displays: [display], apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame)])])
+        let configuration = state.currentConfiguration
+        if let zones {
+            state.workspaces[0].arrangements[configuration]?.zoneLayouts[display.id] = ZoneLayout(
+                zones: zones.enumerated().map { Zone(id: ZoneID(rawValue: 100 + $0.offset), rect: $0.element) })
+        }
+        let first = state.workspaces[0].arrangements[configuration]?.zoneLayouts[display.id]?.zones.first
+        if let first {
+            state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)] = .zone(
+                id: first.id, display: display.id)
+            state.windows[WindowKey(rawValue: 1)]?.visibility = .shown(
+                frame: Frame(ZoneGeometry.frame(for: first.rect.fraction, in: display.visibleFrame.rect)))
+        }
+        _ = state.handle(.setBuildMode(true))
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test func `the active workspace's zones on the main display are saved as the fractions they are`() {
+        let state = building(zones: wide)
+        var settings = UserSettings()
+
+        #expect(state.activeZonesOnMainDisplay == wide)
+        let saved = settings.saveTemplate(named: "Wide", zones: state.activeZonesOnMainDisplay ?? [])
+
+        #expect(saved)
+        #expect(settings.templates == [Template(name: "Wide", zones: wide)])
+        #expect(WorkspaceState().activeZonesOnMainDisplay == nil)
+    }
+
+    @Test func `applying a saved template on a display of another size gives the same layout there`() throws {
+        var settings = UserSettings()
+        let saved = settings.saveTemplate(
+            named: "Wide", zones: try #require(building(zones: wide).activeZonesOnMainDisplay))
+        #expect(saved)
+        let large = Display(
+            id: DisplayID(uuid: "5B3E2A10-7C4D-4E8F-9A1B-2C3D4E5F6A7B", index: 0),
+            frame: Frame(x: 0, y: 0, width: 2560, height: 1440),
+            visibleFrame: Frame(x: 0, y: 25, width: 2560, height: 1415), isMain: true)
+        var state = building(on: large)
+
+        let effects = state.handle(.chooseTemplate(try #require(settings.templates.first), on: large.id))
+
+        expectInvariantsHold(state)
+        #expect(state.activeZonesOnMainDisplay == wide)
+        let leftColumn = Frame(x: 0, y: 25, width: 1792, height: 1415)
+        #expect(effects == [.restore(window: WindowKey(rawValue: 1), binding: terminal11, frame: leftColumn)])
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: leftColumn))
+    }
+
+    @Test func `the name loses its surrounding whitespace and each template is kept after the ones before it`() {
+        var settings = UserSettings()
+
+        let first = settings.saveTemplate(named: "  Wide\n", zones: wide)
+        let second = settings.saveTemplate(named: "Two", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)])
+
+        #expect(first && second)
+
+        #expect(settings.templates.map(\.name) == ["Wide", "Two"])
+    }
+
+    @Test(arguments: [
+        ("", TemplateNameRefusal.blank), (" \n ", .blank), ("Halves", .taken), (" priority ", .taken),
+        ("Wide", .taken), ("WIDE", .taken),
+    ])
+    func `a blank name or one a template already has, ignoring case, is refused`(
+        name: String, refusal: TemplateNameRefusal
+    ) {
+        var settings = UserSettings(templates: [Template(name: "Wide", zones: wide)])
+        let before = settings
+
+        #expect(settings.refusal(forTemplateName: name) == refusal)
+        let saved = settings.saveTemplate(named: name, zones: wide)
+
+        #expect(!saved)
+        #expect(settings == before)
+    }
+
+    @Test func `a free name is not refused, and a layout with no zones is not saved`() {
+        var settings = UserSettings()
+
+        #expect(settings.refusal(forTemplateName: "Wide") == nil)
+        let saved = settings.saveTemplate(named: "Wide", zones: [])
+
+        #expect(!saved)
+        #expect(settings.templates == [])
+    }
+}

@@ -23,7 +23,9 @@ final class BuildModePanelController {
     /// Shows the panel on the way into build mode and hides it on the way out.
     func watchBuildMode() {
         buildModeWatch = Task { [weak self, engine] in
-            for await isBuilding in Observations({ BuildModePanelModel(engine.state) != nil }) {
+            for await isBuilding in Observations({
+                BuildModePanelModel(engine.state, userTemplates: engine.settings.templates) != nil
+            }) {
                 guard let self else { return }
                 if isBuilding {
                     show()

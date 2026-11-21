@@ -55,7 +55,7 @@ The set of zones a workspace uses on one display. Each workspace owns its own co
 _Avoid_: zone set, preset, grid, bare "layout"
 
 **Template**:
-A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template" (after MVP 02) adds the user's own. A user template may also hold an app per zone, per display configuration.
+A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template…" (MVP 02) adds the user's own, zones only, kept in `settings.json` and listed after the built-ins. In a later MVP a user template may also hold an app per zone, per display configuration.
 _Avoid_: preset, library layout, shared layout
 
 **Placement**:
@@ -141,11 +141,11 @@ The state in which the active workspace is being arranged on the real desktop: i
 _Avoid_: edit mode, settings, editor (the editor is the MVP 04 zone layout editor), "modo montagem" in English text
 
 **Build-mode panel**:
-The small floating panel shown in build mode: the workspace name, the template picker per display, Done and "Delete workspace…".
+The small floating panel shown in build mode: the workspace name, the template picker per display, Done, "Delete workspace…" and "Save as template…".
 _Avoid_: settings window, inspector
 
 **Name prompt**:
-The small panel that asks for a new workspace's name right after ⌃⌥⌘N (and for a new name on Rename…), with the current name pre-filled and selected.
+The small panel that asks for a new workspace's name right after ⌃⌥⌘N (and for a new name on Rename…, or a template's name on Save as template…), with the current name pre-filled and selected.
 _Avoid_: dialog, alert
 
 **Zone layout editor**:

@@ -5,7 +5,8 @@ import SwiftUI
 
 /// Owns the name prompt (SW-17): a floating, non-activating panel hosting
 /// `NamePromptView`, shown while the name prompt model exists: for a new
-/// workspace, or for the workspace Rename… asks a new name for. It makes
+/// workspace, for the workspace Rename… asks a new name for, or for the
+/// template Save as template… asks a name for. It makes
 /// itself key, Spotlight-style, so typing reaches its field while the app
 /// the user works in stays active: `NSApp.activate()` can be refused.
 final class NamePromptController {
@@ -21,16 +22,22 @@ final class NamePromptController {
         promptWatch?.cancel()
     }
 
-    /// Shows the panel when a new workspace asks for its name or Rename…
-    /// asks for a new one, and hides it once the name is confirmed or the
-    /// prompt is cancelled. A new workspace's prompt replaces a pending
-    /// rename, which then does not come back.
+    /// Shows the panel when a new workspace asks for its name, Rename…
+    /// asks for a new one or Save as template… for a template's, and hides
+    /// it once the name is confirmed or the prompt is cancelled. A new
+    /// workspace's prompt replaces a pending rename or template prompt,
+    /// which then does not come back.
     func watchPrompt() {
         promptWatch = Task { [weak self, engine] in
-            for await model in Observations({ NamePromptModel(engine.state, renaming: engine.renaming) }) {
+            for await model in Observations({
+                NamePromptModel(engine.state, renaming: engine.renaming, isNamingTemplate: engine.isNamingTemplate)
+            }) {
                 guard let self else { return }
                 if let model {
-                    if model.isNewWorkspace { engine.cancelRename() }
+                    if model.isNewWorkspace {
+                        engine.cancelRename()
+                        engine.cancelSaveTemplate()
+                    }
                     show(model)
                 } else {
                     panel?.orderOut(nil)
@@ -45,7 +52,12 @@ final class NamePromptController {
     private func show(_ model: NamePromptModel) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        panel.title = model.isNewWorkspace ? "New workspace" : "Rename workspace"
+        panel.title =
+            switch model.kind {
+            case .newWorkspace: "New workspace"
+            case .rename: "Rename workspace"
+            case .saveTemplate: "Save as template"
+            }
         guard !panel.isVisible else { return }
         panel.setContentSize(panel.contentViewController?.view.fittingSize ?? .zero)
         // The first screen carries the menu bar: the prompt sits near its top, like Spotlight.

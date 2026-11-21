@@ -215,6 +215,27 @@ struct EngineHotkeyTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func `Esc is not registered while the template name prompt is open and is registered once it closes`() async {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        engine.send(.setBuildMode(true))
+        await waitUntil { registry.registered.contains(.escape) }
+
+        engine.openSaveTemplate()
+        await waitUntil { !registry.registered.contains(.escape) }
+        #expect(engine.isNamingTemplate)
+
+        engine.cancelSaveTemplate()
+        await waitUntil { registry.registered.contains(.escape) }
+        #expect(engine.state.desk.view == .building)
+
+        engine.finish()
+        await loop.value
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func `Esc is registered in build mode again after the workspace being renamed is deleted`() async {
         let engine = makeEngine()
         trustSource.report(true)

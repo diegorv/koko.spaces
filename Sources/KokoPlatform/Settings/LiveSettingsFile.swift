@@ -4,7 +4,8 @@ import os
 
 /// `settings.json` next to `state.json`, in the folder named after the bundle
 /// id in Application Support (SW-32, SW-34). Read once at launch, so a change
-/// needs a relaunch.
+/// made outside koko needs a relaunch; koko writes it when you save a template,
+/// keeping what the file holds then apart from the templates.
 package struct LiveSettingsFile: Sendable {
     private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "settings")
 
@@ -47,6 +48,20 @@ package struct LiveSettingsFile: Sendable {
         } catch {
             return setAside(error)
         }
+    }
+
+    /// Writes the templates of `settings` atomically, off the caller's actor
+    /// (SW-45). The rest is what the file holds now, so a hand edit made
+    /// since launch survives (keys koko does not know are still dropped);
+    /// a file that cannot be read or decoded gets `settings` whole. A
+    /// failure is logged and koko runs on with `settings`.
+    @concurrent package func save(_ settings: UserSettings) async {
+        guard let data = try? Data(contentsOf: url), var onDisk = try? SettingsCodec.decode(data) else {
+            write(settings)
+            return
+        }
+        onDisk.templates = settings.templates
+        write(onDisk)
     }
 
     /// Keeps the file's bytes under the `.bad` name, replacing an older copy,

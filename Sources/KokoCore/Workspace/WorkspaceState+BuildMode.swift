@@ -1,6 +1,16 @@
 import Foundation
 
 extension WorkspaceState {
+    /// The active workspace's zone rects on the main display, for the
+    /// current display configuration, in layout order: what the build-mode
+    /// panel compares with the templates and what Save as template keeps.
+    /// Nil while no workspace is active, no main display is observed or the
+    /// workspace has no layout there.
+    package var activeZonesOnMainDisplay: [ZoneRect]? {
+        guard let main = mainDisplay else { return nil }
+        return activeWorkspace?.arrangements[currentConfiguration]?.zoneLayouts[main.id]?.zones.map(\.rect)
+    }
+
     /// The `setBuildMode` rule: entering sets the building view and leaving
     /// it sets the normal one, and neither moves a window. Entering from show
     /// all ends it, so the windows of other workspaces are parked again;

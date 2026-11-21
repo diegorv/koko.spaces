@@ -4,9 +4,19 @@ import SwiftUI
 
 /// The build-mode panel's content, drawn from the build-mode panel model:
 /// the workspace number and name, the template picker for the main display,
-/// "Delete workspace…" and Done. Every control sends its event at once;
-/// there is nothing to save.
+/// "Delete workspace…", "Save as template…" and Done. Every control sends
+/// its event at once; there is nothing to save.
 struct BuildModePanelView: View {
+    /// Tiles per row: the built-in templates fill the first row, and yours
+    /// wrap onto the rows below, so a long list still fits.
+    private static let columns = Array(
+        repeating: GridItem(.fixed(56), spacing: 10, alignment: .top), count: BuiltInTemplates.all.count)
+    /// Past this many rows the grid scrolls, so Done and "Save as template…"
+    /// stay on a laptop screen.
+    private static let visibleRows = 4
+    /// A tile (36-pt preview, caption) and the spacing below it.
+    private static let rowHeight: CGFloat = 64
+
     let engine: Engine
     /// The name being typed; it follows the workspace's name until it is
     /// committed by Return, by leaving the field or by the panel closing.
@@ -14,7 +24,7 @@ struct BuildModePanelView: View {
     @FocusState private var isNameFocused: Bool
 
     var body: some View {
-        if let model = BuildModePanelModel(engine.state) {
+        if let model = BuildModePanelModel(engine.state, userTemplates: engine.settings.templates) {
             content(model)
         }
     }
@@ -30,18 +40,11 @@ struct BuildModePanelView: View {
                     .focused($isNameFocused)
                     .onSubmit { commitName(model) }
             }
-            HStack(spacing: 10) {
-                ForEach(Array(model.templates.enumerated()), id: \.offset) { index, template in
-                    Button {
-                        engine.send(.chooseTemplate(template, on: model.display))
-                    } label: {
-                        VStack(spacing: 4) {
-                            TemplatePreview(zones: template.zones, isCurrent: index == model.current)
-                            Text(template.name).font(.caption)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
+            if model.templates.count > Self.columns.count * Self.visibleRows {
+                ScrollView { templateGrid(model) }
+                    .frame(height: CGFloat(Self.visibleRows) * Self.rowHeight)
+            } else {
+                templateGrid(model)
             }
             HStack {
                 Button(StatusMenuModel.deleteWorkspaceTitle) {
@@ -50,6 +53,8 @@ struct BuildModePanelView: View {
                 // As in the menu: a delete waits for trust (`StatusMenuModel.canSwitch`).
                 .disabled(!model.canDelete || engine.trust != .trusted)
                 Spacer()
+                Button("Save as template…") { engine.openSaveTemplate() }
+                    .disabled(!model.canSaveTemplate)
                 Button("Done") { engine.send(.setBuildMode(false)) }
             }
         }
@@ -58,6 +63,24 @@ struct BuildModePanelView: View {
         .onChange(of: isNameFocused) { _, focused in if !focused { commitName(model) } }
         // Done, Esc, ⌃⌥⌘M and a switch all end build mode: the typed name is kept.
         .onDisappear { commitName(model) }
+    }
+
+    private func templateGrid(_ model: BuildModePanelModel) -> some View {
+        LazyVGrid(columns: Self.columns, alignment: .leading, spacing: 10) {
+            ForEach(Array(model.templates.enumerated()), id: \.offset) { index, template in
+                Button {
+                    engine.send(.chooseTemplate(template, on: model.display))
+                } label: {
+                    VStack(spacing: 4) {
+                        TemplatePreview(zones: template.zones, isCurrent: index == model.current)
+                        // A long name of yours is cut to the tile; the tooltip has all of it.
+                        Text(template.name).font(.caption).lineLimit(1).truncationMode(.tail)
+                    }
+                }
+                .buttonStyle(.plain)
+                .help(template.name)
+            }
+        }
     }
 
     /// Sends the typed name as a rename. The reducer refuses a blank name and

@@ -10,6 +10,7 @@ import struct KokoCore.BootSessionID
 import struct KokoCore.BundleID
 import enum KokoCore.Effect
 import enum KokoCore.Event
+import struct KokoCore.UserSettings
 import struct KokoCore.WindowKey
 import struct KokoCore.WorkspaceID
 import struct KokoCore.WorkspaceState
@@ -30,6 +31,12 @@ package final class Engine {
     /// state and not persisted: a rename prompt moves nothing, so the
     /// reducer never needs it; the name prompt and the hotkeys read it.
     package internal(set) var renaming: WorkspaceID?
+    /// True while Save as template… asks for the template's name, until it
+    /// is saved or cancelled. Not core state, like `renaming`.
+    package internal(set) var isNamingTemplate = false
+    /// The user settings read at launch, with the templates saved since; the
+    /// build-mode panel lists their templates.
+    package internal(set) var settings: UserSettings
 
     @ObservationIgnored let displayProvider: any DisplayProvider
     @ObservationIgnored let windowSystem: any WindowSystem
@@ -81,6 +88,11 @@ package final class Engine {
     /// one before it and for the state write it follows. Nothing in `process`
     /// waits for it, so no effect waits on the snapshot.
     @ObservationIgnored package internal(set) var snapshotWriting: Task<Void, Never>?
+    /// Writes `settings.json`; the composition root's writes the live file.
+    @ObservationIgnored let saveSettings: @MainActor (UserSettings) async -> Void
+    /// The last settings write started; each waits for the one before it,
+    /// so the file ends with the latest settings. Never cancelled.
+    @ObservationIgnored package internal(set) var settingsWriting: Task<Void, Never>?
     /// The snapshot last written; nil before the first write succeeds.
     @ObservationIgnored var lastSnapshot: BarSnapshot?
     /// The pending write of a title-only change; nil when none is pending.
@@ -109,7 +121,8 @@ package final class Engine {
     private static let observingLogger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "observing")
 
     /// `reparkCapped` and `leftAtParkPoint` default to a log line. With no
-    /// `barSnapshotFile` no snapshot is built or written.
+    /// `barSnapshotFile` no snapshot is built or written. `saveSettings`
+    /// defaults to writing nothing.
     package init(
         displayProvider: any DisplayProvider, windowSystem: any WindowSystem, runtimeStateFile: any RuntimeStateFile,
         bootSession: BootSessionID, trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector,
@@ -117,8 +130,12 @@ package final class Engine {
         reparkCapped: (@MainActor (WindowKey) -> Void)? = nil,
         leftAtParkPoint: (@MainActor (WindowKey) -> Void)? = nil,
         barSnapshotFile: (any BarSnapshotFile)? = nil, deskChangeNotifier: (any DeskChangeNotifier)? = nil,
-        pid: Int32 = 0, appName: @escaping @MainActor (BundleID) -> String? = { _ in nil }
+        pid: Int32 = 0, appName: @escaping @MainActor (BundleID) -> String? = { _ in nil },
+        settings: UserSettings = UserSettings(),
+        saveSettings: @escaping @MainActor (UserSettings) async -> Void = { _ in }
     ) {
+        self.settings = settings
+        self.saveSettings = saveSettings
         self.leftAtParkPoint =
             leftAtParkPoint ?? { window in
                 Self.observingLogger.notice(
@@ -173,13 +190,15 @@ package final class Engine {
     /// Sends `quit` and ends the stream, then returns once every queued
     /// event, `quit` last, is handled, its restores are carried out, and the
     /// runtime state is written with the clean-shutdown flag set, and the
-    /// bar's snapshot and its post are done, so the bar holds the last desk.
+    /// bar's snapshot and its post are done, so the bar holds the last desk,
+    /// and the last settings write is done.
     package func quit() async {
         send(.quit)
         finish()
         await loop?.value
         await writing?.value
         await snapshotWriting?.value
+        await settingsWriting?.value
     }
 
     /// The serial event loop. It runs until `finish()`, then returns once
@@ -225,6 +244,9 @@ package final class Engine {
         }
         let before = state
         let effects = state.handle(event)
+        // The template prompt saves the zones being built: once build mode
+        // ends (Done, Esc, a switch) it has nothing left to save.
+        if state.desk.view != .building { isNamingTemplate = false }
         didHandle?(event, effects)
         if case .quit = event {
             cancelTitleWrite()

@@ -10,15 +10,20 @@ package struct UserSettings: Equatable, Sendable {
     package var focusBorderWidth: Double
     /// Points cut from the top of each display's visible frame (ADR-0009).
     package var barTopInset: Double
+    /// Your own templates, in the order they were saved; the build-mode
+    /// panel lists them after the built-in ones.
+    package var templates: [Template]
 
-    /// The built-in settings by default: no border, a width of 4, no inset.
+    /// The built-in settings by default: no border, a width of 4, no inset,
+    /// no templates of your own.
     package init(
         focusBorderColor: FocusBorderSettings.Color? = nil, focusBorderWidth: Double = FocusBorderSettings.defaultWidth,
-        barTopInset: Double = 0
+        barTopInset: Double = 0, templates: [Template] = []
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
         self.barTopInset = barTopInset
+        self.templates = templates
     }
 
     /// The first-launch copy of the `focusBorderColor`, `focusBorderWidth`

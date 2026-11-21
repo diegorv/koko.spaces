@@ -26,6 +26,29 @@ struct BuildModePanelModelTests {
         #expect(model.current == 1)
     }
 
+    @Test func `your templates follow the seven built-in ones, and the one the layout equals is marked`() throws {
+        var state = building()
+        let wide = Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])
+        let tall = Template(name: "Tall", zones: [ZoneRect(0, 0, 1, 0.5), ZoneRect(0, 0.5, 1, 0.5)])
+        _ = state.handle(.chooseTemplate(tall, on: main))
+        expectInvariantsHold(state)
+
+        let model = try #require(BuildModePanelModel(state, userTemplates: [wide, tall]))
+
+        #expect(model.templates.map(\.name) == templateNames + ["Wide", "Tall"])
+        #expect(model.current == 8)
+    }
+
+    @Test func `Save as template is offered while the main display has zones`() throws {
+        var state = building()
+        #expect(try #require(BuildModePanelModel(state)).canSaveTemplate)
+
+        let configuration = state.currentConfiguration
+        state.workspaces[0].arrangements[configuration]?.zoneLayouts[main] = nil
+
+        #expect(try #require(BuildModePanelModel(state)).canSaveTemplate == false)
+    }
+
     @Test func `Delete workspace is offered only while another workspace is left`() throws {
         var state = building()
         #expect(try #require(BuildModePanelModel(state)).canDelete == false)

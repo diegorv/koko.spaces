@@ -36,9 +36,11 @@ struct KokoSpacesApp: App {
             mouseTap: LiveMouseTap(), windowSystem: windowSystem, scheduler: scheduler,
             isShiftDown: LiveMouseTap.isShiftDown)
         let zoneOverlay = ZoneOverlay()
-        // Read once, so a change needs a relaunch. The defaults keys are read
-        // only on the first launch without settings.json (ADR-0009).
-        let settings = LiveSettingsFile(bundleID: bundleID).load { key in
+        // Read once, so a change made outside koko needs a relaunch. The
+        // defaults keys are read only on the first launch without
+        // settings.json (ADR-0009).
+        let settingsFile = LiveSettingsFile(bundleID: bundleID)
+        let settings = settingsFile.load { key in
             CFPreferencesCopyAppValue(key as CFString, bundleID as CFString)
         }
         // No colour, no border.
@@ -55,7 +57,7 @@ struct KokoSpacesApp: App {
             services: services, hud: LiveHUD(scheduler: scheduler),
             scheduler: scheduler, barSnapshotFile: LiveBarSnapshotFile(bundleID: bundleID),
             deskChangeNotifier: LiveDeskChangeNotifier(), pid: ProcessInfo.processInfo.processIdentifier,
-            appName: Self.appName(of:))
+            appName: Self.appName(of:), settings: settings, saveSettings: { await settingsFile.save($0) })
         triggers.engine = engine
         hotkeys.engine = engine
         pointer.connect(to: engine)

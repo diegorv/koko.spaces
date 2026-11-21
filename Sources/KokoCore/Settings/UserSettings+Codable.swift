@@ -5,7 +5,7 @@ import Foundation
 /// so a later field is an added key, not a new version.
 extension UserSettings: Codable {
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset
+        case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, templates
     }
 
     package init(from decoder: any Decoder) throws {
@@ -19,7 +19,8 @@ extension UserSettings: Codable {
             focusBorderColor: FocusBorderSettings.color(fromDefaultsValue: color),
             focusBorderWidth: width.map { FocusBorderSettings.width(fromDefaultsValue: $0) }
                 ?? builtIn.focusBorderWidth,
-            barTopInset: try container.decodeIfPresent(Double.self, forKey: .barTopInset) ?? builtIn.barTopInset)
+            barTopInset: try container.decodeIfPresent(Double.self, forKey: .barTopInset) ?? builtIn.barTopInset,
+            templates: try container.decodeIfPresent([Template].self, forKey: .templates) ?? builtIn.templates)
     }
 
     package func encode(to encoder: any Encoder) throws {
@@ -28,6 +29,7 @@ extension UserSettings: Codable {
         try container.encodeIfPresent(focusBorderColor.map(Self.hex), forKey: .focusBorderColor)
         try container.encode(focusBorderWidth, forKey: .focusBorderWidth)
         try container.encode(barTopInset, forKey: .barTopInset)
+        try container.encode(templates, forKey: .templates)
     }
 
     /// `#RRGGBB` when opaque, else `#RRGGBBAA`: what `FocusBorderSettings.color` reads.
