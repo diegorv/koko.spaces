@@ -16,7 +16,7 @@ struct StatusMenu: View {
     var body: some View {
         let model = StatusMenuModel(
             state: engine.state, trust: engine.trust, isNativeTilingOn: engine.isNativeTilingOn,
-            loginItem: launchAtLogin.status, unavailableHotkeys: hotkeys.unavailable)
+            loginItem: launchAtLogin.status, hotkeys: engine.settings.hotkeys, unavailableHotkeys: hotkeys.unavailable)
         ForEach(model.items, id: \.self) { item in
             switch item {
             case .accessibilityNeeded(let detail):
@@ -33,8 +33,8 @@ struct StatusMenu: View {
                 let toggle = Toggle(
                     row.title, isOn: Binding(get: { row.isChecked }, set: { _ in engine.choose(item) }))
                 Group {
-                    if let key = row.shortcutKey {
-                        toggle.keyboardShortcut(KeyEquivalent(key), modifiers: shortcutModifiers)
+                    if let shortcut = row.shortcut {
+                        toggle.keyboardShortcut(Self.keyboardShortcut(shortcut))
                     } else {
                         toggle
                     }
@@ -43,21 +43,15 @@ struct StatusMenu: View {
             case .newWorkspace:
                 Divider()
                 Button(StatusMenuModel.newWorkspaceTitle) { engine.choose(item) }
-                    .keyboardShortcut(
-                        KeyEquivalent(StatusMenuModel.newWorkspaceShortcutKey), modifiers: shortcutModifiers
-                    )
+                    .keyboardShortcut(Self.keyboardShortcut(model.newWorkspaceShortcut))
                     .disabled(!model.canSwitch)
             case .arrangeWorkspace:
                 Button(StatusMenuModel.arrangeWorkspaceTitle) { engine.choose(item) }
-                    .keyboardShortcut(
-                        KeyEquivalent(StatusMenuModel.arrangeWorkspaceShortcutKey), modifiers: shortcutModifiers
-                    )
+                    .keyboardShortcut(Self.keyboardShortcut(model.arrangeWorkspaceShortcut))
                     .disabled(!model.canSwitch)
             case .showAll:
                 Button(StatusMenuModel.showAllTitle) { engine.choose(item) }
-                    .keyboardShortcut(
-                        KeyEquivalent(StatusMenuModel.showAllShortcutKey), modifiers: shortcutModifiers
-                    )
+                    .keyboardShortcut(Self.keyboardShortcut(model.showAllShortcut))
                     .disabled(!model.canSwitch)
             case .rename:
                 Button(StatusMenuModel.renameTitle, action: rename)
@@ -89,13 +83,13 @@ struct StatusMenu: View {
         }
     }
 
-    private var shortcutModifiers: EventModifiers {
-        StatusMenuModel.shortcutModifiers.reduce(into: []) { modifiers, modifier in
-            switch modifier {
-            case .control: modifiers.insert(.control)
-            case .option: modifiers.insert(.option)
-            case .command: modifiers.insert(.command)
-            }
-        }
+    /// A hotkey as a menu row's shortcut.
+    private static func keyboardShortcut(_ keys: KeyCombination) -> KeyboardShortcut {
+        let pairs: [(KeyCombination.Modifiers, EventModifiers)] = [
+            (.control, .control), (.option, .option), (.command, .command), (.shift, .shift),
+        ]
+        return KeyboardShortcut(
+            KeyEquivalent(keys.keyEquivalent),
+            modifiers: EventModifiers(pairs.filter { keys.modifiers.contains($0.0) }.map(\.1)))
     }
 }

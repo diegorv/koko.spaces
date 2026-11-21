@@ -26,6 +26,16 @@ package enum SettingsCodec {
     /// the last step reaches is undecodable. Unknown fields are ignored, and
     /// a missing field takes its built-in value.
     package static func decode(_ data: Data, migrations: [Migration] = migrations) throws -> UserSettings {
+        try decodeReportingHotkeys(data, migrations: migrations).settings
+    }
+
+    /// `decode`, with the error that made the settings hold the default
+    /// hotkeys: a `hotkeys` entry that does not decode (an unknown modifier
+    /// name, a key that is not one character) leaves the rest of the file
+    /// readable. The error is nil when the entry decodes or is missing.
+    package static func decodeReportingHotkeys(_ data: Data, migrations: [Migration] = migrations) throws -> (
+        settings: UserSettings, hotkeysError: (any Error)?
+    ) {
         struct Header: Decodable {
             let schemaVersion: Int
         }
@@ -44,6 +54,16 @@ package enum SettingsCodec {
             object["schemaVersion"] = current
             data = try JSONSerialization.data(withJSONObject: object)
         }
-        return try JSONDecoder().decode(UserSettings.self, from: data)
+        let settings = try JSONDecoder().decode(UserSettings.self, from: data)
+        // `UserSettings` drops such an entry; decoding it alone again gives the reason.
+        struct Hotkeys: Decodable {
+            let hotkeys: HotkeySettings?
+        }
+        do {
+            _ = try JSONDecoder().decode(Hotkeys.self, from: data)
+            return (settings, nil)
+        } catch {
+            return (settings, error)
+        }
     }
 }

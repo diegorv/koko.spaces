@@ -27,8 +27,12 @@ package struct LiveSettingsFile: Sendable {
     /// `defaultsValue` (nil for an absent key) and copied into a new file, so
     /// they are never read again (ADR-0009). A file that cannot be read or
     /// decoded is set aside under the `.bad` name and the built-in settings
-    /// are written in its place. Synchronous: the composition root needs the
-    /// values before it builds anything, and the file is small.
+    /// are written in its place. Hotkeys that do not decode, or cannot all be
+    /// used, are replaced by the default hotkeys as a whole, with a log line
+    /// saying why; the rest of the file is read, and the file keeps them, so
+    /// the hand edit can be fixed. Synchronous: the
+    /// composition root needs the values before it builds anything, and the
+    /// file is small.
     package func load(readingDefaults defaultsValue: (String) -> Any?) -> UserSettings {
         let data: Data
         do {
@@ -43,16 +47,36 @@ package struct LiveSettingsFile: Sendable {
         } catch {
             return setAside(error)
         }
+        var settings: UserSettings
         do {
-            return try SettingsCodec.decode(data)
+            let decoded = try SettingsCodec.decodeReportingHotkeys(data)
+            settings = decoded.settings
+            if let error = decoded.hotkeysError {
+                // A decoding error names the entry and the value at fault, never a path.
+                Self.logger.error(
+                    "hotkeys in settings unreadable, using the defaults: \(String(describing: error), privacy: .public)"
+                )
+            }
         } catch {
             return setAside(error)
         }
+        if let problem = settings.hotkeys.problem {
+            let reason =
+                switch problem {
+                case .unbindableKey(let keys): "\(keys.name) uses a key koko cannot bind"
+                case .noModifier(let keys): "\(keys.name) has no modifier but shift"
+                case .boundTwice(let keys): "\(keys.name) is bound twice"
+                }
+            Self.logger.error("hotkeys in settings unusable, using the defaults: \(reason, privacy: .public)")
+            settings.hotkeys = HotkeySettings()
+        }
+        return settings
     }
 
     /// Writes the templates of `settings` atomically, off the caller's actor
     /// (SW-45). The rest is what the file holds now, so a hand edit made
-    /// since launch survives (keys koko does not know are still dropped);
+    /// since launch survives (keys koko does not know are still dropped,
+    /// and hotkeys that do not decode are written as the default hotkeys);
     /// a file that cannot be read or decoded gets `settings` whole. A
     /// failure is logged and koko runs on with `settings`.
     @concurrent package func save(_ settings: UserSettings) async {

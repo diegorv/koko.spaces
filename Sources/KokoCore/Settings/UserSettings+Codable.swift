@@ -5,7 +5,7 @@ import Foundation
 /// so a later field is an added key, not a new version.
 extension UserSettings: Codable {
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, templates
+        case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, templates, hotkeys
     }
 
     package init(from decoder: any Decoder) throws {
@@ -20,7 +20,10 @@ extension UserSettings: Codable {
             focusBorderWidth: width.map { FocusBorderSettings.width(fromDefaultsValue: $0) }
                 ?? builtIn.focusBorderWidth,
             barTopInset: try container.decodeIfPresent(Double.self, forKey: .barTopInset) ?? builtIn.barTopInset,
-            templates: try container.decodeIfPresent([Template].self, forKey: .templates) ?? builtIn.templates)
+            templates: try container.decodeIfPresent([Template].self, forKey: .templates) ?? builtIn.templates,
+            // A hotkeys entry that does not decode is the default hotkeys, so a
+            // typo in a hand-edited hotkey does not set the templates aside too.
+            hotkeys: (try? container.decodeIfPresent(HotkeySettings.self, forKey: .hotkeys)) ?? builtIn.hotkeys)
     }
 
     package func encode(to encoder: any Encoder) throws {
@@ -30,6 +33,7 @@ extension UserSettings: Codable {
         try container.encode(focusBorderWidth, forKey: .focusBorderWidth)
         try container.encode(barTopInset, forKey: .barTopInset)
         try container.encode(templates, forKey: .templates)
+        try container.encode(hotkeys, forKey: .hotkeys)
     }
 
     /// `#RRGGBB` when opaque, else `#RRGGBBAA`: what `FocusBorderSettings.color` reads.

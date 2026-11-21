@@ -21,7 +21,11 @@ struct StatusMenuModelTests {
     private func row(_ id: Int, _ title: String, number: Int?, isChecked: Bool = false) -> StatusMenuModel.Item {
         .workspace(
             StatusMenuModel.WorkspaceRow(
-                id: WorkspaceID(rawValue: id), title: title, isChecked: isChecked, number: number))
+                id: WorkspaceID(rawValue: id), title: title, isChecked: isChecked, number: number,
+                shortcut: number.map {
+                    KeyCombination(Character(String($0)), modifiers: [.control, .option, .command])
+                }
+            ))
     }
 
     private func deleteRow(_ id: Int, _ name: String, number: Int?, isEnabled: Bool = true)
@@ -112,8 +116,27 @@ struct StatusMenuModelTests {
                 if case .workspace(let row) = item { row } else { nil }
             }
 
-        #expect(rows.map(\.shortcut) == ["⌃⌥⌘1", "⌃⌥⌘2", "⌃⌥⌘3", nil, nil])
-        #expect(rows.map(\.shortcutKey) == ["1", "2", "3", nil, nil])
+        #expect(rows.map(\.shortcut?.name) == ["⌃⌥⌘1", "⌃⌥⌘2", "⌃⌥⌘3", nil, nil])
+        #expect(rows.map(\.shortcut?.keyEquivalent) == ["1", "2", "3", nil, nil])
+    }
+
+    @Test func `the shortcut texts follow the hotkeys in the settings`() {
+        let hotkeys = HotkeySettings(
+            switchModifiers: [.control, .option], newWorkspace: KeyCombination("T", modifiers: [.command, .shift]),
+            buildMode: KeyCombination("/", modifiers: [.control, .option]),
+            showAll: KeyCombination("A", modifiers: [.option]))
+
+        let model = StatusMenuModel(
+            state: stateWithFiveWorkspaces, trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered,
+            hotkeys: hotkeys)
+
+        let rows = model.items.compactMap { item in
+            if case .workspace(let row) = item { row } else { nil }
+        }
+        #expect(rows.map(\.shortcut?.name) == ["⌃⌥1", "⌃⌥2", "⌃⌥3", nil, nil])
+        #expect(model.newWorkspaceShortcut.name == "⌘⇧T")
+        #expect(model.arrangeWorkspaceShortcut.name == "⌃⌥/")
+        #expect(model.showAllShortcut.name == "⌥A")
     }
 
     @Test func `untrusted shows the warning glyph and the Accessibility row first`() {
@@ -210,9 +233,9 @@ struct StatusMenuModelTests {
         #expect(model.items.contains(.newWorkspace))
         #expect(StatusMenuModel.Item.newWorkspace.action == .newWorkspace)
         #expect(StatusMenuModel.newWorkspaceTitle == "New workspace")
-        #expect(StatusMenuModel.newWorkspaceShortcut == "⌃⌥⌘N")
-        #expect(StatusMenuModel.newWorkspaceShortcutKey == "n")
-        #expect(StatusMenuModel.shortcutModifiers == [.control, .option, .command])
+        #expect(model.newWorkspaceShortcut.name == "⌃⌥⌘N")
+        #expect(model.newWorkspaceShortcut.keyEquivalent == "n")
+        #expect(model.newWorkspaceShortcut.modifiers == [.control, .option, .command])
     }
 
     @Test func `the Arrange this workspace item enters build mode and shows ⌃⌥⌘M`() {
@@ -222,18 +245,21 @@ struct StatusMenuModelTests {
         #expect(model.items.contains(.arrangeWorkspace))
         #expect(StatusMenuModel.Item.arrangeWorkspace.action == .setBuildMode(true))
         #expect(StatusMenuModel.arrangeWorkspaceTitle == "Arrange this workspace")
-        #expect(StatusMenuModel.arrangeWorkspaceShortcut == "⌃⌥⌘M")
-        #expect(StatusMenuModel.arrangeWorkspaceShortcutKey == "m")
+        #expect(model.arrangeWorkspaceShortcut.name == "⌃⌥⌘M")
+        #expect(model.arrangeWorkspaceShortcut.keyEquivalent == "m")
     }
 
     @Test
     func
         `Show all windows shows all with ⌃⌥⌘0, Rename and the panel's Delete workspace are named with an ellipsis, and the menu's submenu is Delete`()
     {
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, loginItem: .notRegistered)
+
         #expect(StatusMenuModel.Item.showAll.action == .showAll)
         #expect(StatusMenuModel.showAllTitle == "Show all windows")
-        #expect(StatusMenuModel.showAllShortcut == "⌃⌥⌘0")
-        #expect(StatusMenuModel.showAllShortcutKey == "0")
+        #expect(model.showAllShortcut.name == "⌃⌥⌘0")
+        #expect(model.showAllShortcut.keyEquivalent == "0")
         #expect(StatusMenuModel.renameTitle == "Rename…")
         #expect(StatusMenuModel.deleteWorkspaceTitle == "Delete workspace…")
         #expect(StatusMenuModel.deleteMenuTitle == "Delete")

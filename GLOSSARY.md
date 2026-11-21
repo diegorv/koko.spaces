@@ -239,7 +239,7 @@ A part of the shell that exists only while koko is trusted (AX observers, the mo
 _Avoid_: daemon, worker (a worker is the per-app AX thread)
 
 **Bindings table**:
-The data that maps each hotkey (⌃⌥⌘1–9, ⌃⌥⌘⇧1–9, ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0) to the event it sends. Fixed in MVP 01, configurable in MVP 05.
+The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: the switch and send families (a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧) and the single bindings (new workspace, build mode, show all, back, cycle; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C). Read at launch; Esc while building is fixed and not in it.
 _Avoid_: keymap, shortcuts config
 
 **Engine**:

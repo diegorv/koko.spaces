@@ -1,0 +1,117 @@
+import KokoCore
+import Testing
+
+struct HotkeySettingsTests {
+    private static let hyper: KeyCombination.Modifiers = [.control, .option, .command]
+
+    @Test func `the default bindings are today's table`() {
+        let digits: [Character] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+        let hyper = Self.hyper
+        let switches = zip(1..., digits).map { number, digit in
+            HotkeyBinding(keys: KeyCombination(digit, modifiers: hyper), event: .switchToNumber(number))
+        }
+        let sends = zip(1..., digits).map { number, digit in
+            HotkeyBinding(
+                keys: KeyCombination(digit, modifiers: hyper.union(.shift)), event: .sendFrontWindow(toNumber: number))
+        }
+
+        #expect(
+            HotkeySettings().bindings == switches + sends + [
+                HotkeyBinding(keys: KeyCombination("N", modifiers: hyper), event: .newWorkspace),
+                HotkeyBinding(keys: KeyCombination("M", modifiers: hyper), event: .toggleBuildMode),
+                HotkeyBinding(keys: KeyCombination("0", modifiers: hyper), event: .showAll),
+                HotkeyBinding(keys: KeyCombination("B", modifiers: hyper), event: .switchToPrevious),
+                HotkeyBinding(keys: KeyCombination("C", modifiers: hyper), event: .cycleZone),
+            ])
+        #expect(HotkeySettings().problem == nil)
+    }
+
+    @Test func `a family's modifiers apply to all nine digits and each single binding keeps its own combination`() {
+        let settings = HotkeySettings(
+            switchModifiers: [.control, .option], sendModifiers: [.control, .option, .shift],
+            newWorkspace: KeyCombination("T", modifiers: [.command, .shift]),
+            buildMode: KeyCombination("/", modifiers: [.control, .option]),
+            showAll: KeyCombination("A", modifiers: [.control, .option]),
+            back: KeyCombination("`", modifiers: [.control]),
+            cycle: KeyCombination("]", modifiers: [.option, .command]))
+
+        #expect(
+            settings.bindings.map(\.keys.name)
+                == (1...9).map { "⌃⌥\($0)" } + (1...9).map { "⌃⌥⇧\($0)" } + ["⌘⇧T", "⌃⌥/", "⌃⌥A", "⌃`", "⌥⌘]"])
+        #expect(
+            settings.bindings.map(\.event)
+                == (1...9).map(Event.switchToNumber) + (1...9).map { Event.sendFrontWindow(toNumber: $0) } + [
+                    .newWorkspace, .toggleBuildMode, .showAll, .switchToPrevious, .cycleZone,
+                ])
+        #expect(settings.problem == nil)
+    }
+
+    /// Sets that cannot all be registered, and the first combination at fault.
+    static let invalidSets: [(HotkeySettings, HotkeySettings.Problem)] = [
+        (
+            HotkeySettings(switchModifiers: hyper, sendModifiers: hyper),
+            .boundTwice(KeyCombination("1", modifiers: hyper))
+        ),
+        (
+            HotkeySettings(showAll: KeyCombination("3", modifiers: hyper)),
+            .boundTwice(KeyCombination("3", modifiers: hyper))
+        ),
+        (
+            HotkeySettings(newWorkspace: KeyCombination("7", modifiers: hyper.union(.shift))),
+            .boundTwice(KeyCombination("7", modifiers: hyper.union(.shift)))
+        ),
+        (
+            HotkeySettings(back: KeyCombination("C", modifiers: hyper)),
+            .boundTwice(KeyCombination("C", modifiers: hyper))
+        ),
+        (
+            HotkeySettings(cycle: KeyCombination("n", modifiers: hyper)),
+            .unbindableKey(KeyCombination("n", modifiers: hyper))
+        ),
+        (
+            HotkeySettings(buildMode: KeyCombination("⎋", modifiers: [])),
+            .unbindableKey(KeyCombination("⎋", modifiers: []))
+        ),
+        (
+            HotkeySettings(switchModifiers: []),
+            .noModifier(KeyCombination("1", modifiers: []))
+        ),
+        (
+            HotkeySettings(cycle: KeyCombination("A", modifiers: [.shift])),
+            .noModifier(KeyCombination("A", modifiers: [.shift]))
+        ),
+    ]
+
+    @Test(arguments: invalidSets)
+    func `a combination used twice, a key koko cannot bind or no modifier but shift makes the set invalid`(
+        settings: HotkeySettings, problem: HotkeySettings.Problem
+    ) {
+        #expect(settings.problem == problem)
+    }
+
+    @Test func `a family on modifiers no other binding uses leaves the digits free for a single binding`() {
+        let settings = HotkeySettings(
+            switchModifiers: [.control, .option], showAll: KeyCombination("1", modifiers: Self.hyper))
+
+        #expect(settings.problem == nil)
+    }
+
+    @Test func `the bindable keys are the letters, the digits and the US punctuation keys`() {
+        let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { $0 }
+        let digits = "0123456789".map { $0 }
+        let punctuation = "-=[];',./\\`".map { $0 }
+
+        #expect(KeyCombination.bindableKeys == Set(letters + digits + punctuation))
+    }
+
+    @Test(arguments: [
+        (KeyCombination("N", modifiers: [.control]), Character("n")),
+        (KeyCombination("0", modifiers: [.control]), Character("0")),
+        (KeyCombination("/", modifiers: [.control]), Character("/")),
+    ])
+    func `a menu takes a letter in lowercase, since an uppercase one adds shift`(
+        keys: KeyCombination, keyEquivalent: Character
+    ) {
+        #expect(keys.keyEquivalent == keyEquivalent)
+    }
+}

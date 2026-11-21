@@ -71,6 +71,68 @@ struct LiveSettingsFileTests {
         #expect(keysRead.isEmpty)
     }
 
+    @Test func `hotkeys written in the file are the ones read at launch`() throws {
+        defer { removeFolder() }
+        let saved = UserSettings(
+            hotkeys: HotkeySettings(
+                switchModifiers: [.control, .option], back: KeyCombination("Z", modifiers: [.control, .option])))
+        try writeFile(SettingsCodec.encode(saved))
+
+        #expect(LiveSettingsFile(folder: folder).load { _ in nil } == saved)
+    }
+
+    @Test func `an invalid set of hotkeys is read as the default hotkeys, and the file keeps it`() throws {
+        defer { removeFolder() }
+        let written = UserSettings(
+            barTopInset: 30,
+            hotkeys: HotkeySettings(
+                switchModifiers: [.control, .option], sendModifiers: [.control, .option],
+                showAll: KeyCombination("A", modifiers: [.command])))
+        let data = try SettingsCodec.encode(written)
+        try writeFile(data)
+
+        let settings = LiveSettingsFile(folder: folder).load { _ in nil }
+
+        #expect(settings == UserSettings(barTopInset: 30))
+        #expect(try Data(contentsOf: settingsURL) == data)
+    }
+
+    @Test func `a hotkey that does not decode is read as the default hotkeys, and the rest of the file is kept`()
+        throws
+    {
+        defer { removeFolder() }
+        let data = Data(
+            #"""
+            {"schemaVersion": 1, "focusBorderColor": "#FF8000",
+             "templates": [{"name": "Full", "zones": [{"x": 0, "y": 0, "w": 1, "h": 1}]}],
+             "hotkeys": {"newWorkspace": {"key": "N", "modifiers": ["cmd"]}}}
+            """#.utf8)
+        try writeFile(data)
+
+        let settings = LiveSettingsFile(folder: folder).load { _ in nil }
+
+        #expect(
+            settings
+                == UserSettings(
+                    focusBorderColor: orange, templates: [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])]))
+        #expect(try Data(contentsOf: settingsURL) == data)
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "settings.json.bad").path))
+    }
+
+    @Test func `saving a template over a hotkey that does not decode writes the default hotkeys`() async throws {
+        defer { removeFolder() }
+        let file = LiveSettingsFile(folder: folder)
+        try writeFile(Data(#"{"schemaVersion": 1, "barTopInset": 30, "hotkeys": {"back": {"key": "F1"}}}"#.utf8))
+        var saved = file.load { _ in nil }
+        saved.templates = [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])]
+
+        await file.save(saved)
+
+        #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == saved)
+        #expect(try SettingsCodec.decodeReportingHotkeys(Data(contentsOf: settingsURL)).hotkeysError == nil)
+        #expect(saved.hotkeys == HotkeySettings())
+    }
+
     @Test func `saved settings, templates included, are what the next launch reads`() async throws {
         defer { removeFolder() }
         let file = LiveSettingsFile(folder: folder)

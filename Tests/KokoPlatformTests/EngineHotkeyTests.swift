@@ -32,7 +32,7 @@ struct EngineHotkeyTests {
 
     init() {
         hotkeys = HotkeyService(
-            registry: registry, bindings: HotkeyBinding.table, buildModeBindings: HotkeyBinding.buildMode)
+            registry: registry, bindings: HotkeySettings().bindings, buildModeBindings: HotkeyBinding.buildMode)
     }
 
     /// An Engine whose services are the hotkey service and the effect dispatcher.

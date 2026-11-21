@@ -1,0 +1,84 @@
+/// The user's hotkeys, kept in `settings.json`: the switch and send families
+/// each hold a modifier set, pressed with the digits 1–9, and each single
+/// binding holds a whole key combination. Esc while building is not here:
+/// it is fixed (`HotkeyBinding.buildMode`).
+package struct HotkeySettings: Equatable, Sendable {
+    /// Why a set of hotkeys cannot be used as a whole.
+    package enum Problem: Equatable, Sendable {
+        /// The combination's key is not one of `KeyCombination.bindableKeys`.
+        case unbindableKey(KeyCombination)
+        /// The combination has no modifier but ⇧, so registering it would
+        /// take the key from typing in every app.
+        case noModifier(KeyCombination)
+        /// Two bindings use this combination, so only one could register.
+        case boundTwice(KeyCombination)
+    }
+
+    private static let hyper: KeyCombination.Modifiers = [.control, .option, .command]
+
+    /// Held with a digit n to switch to workspace n.
+    package var switchModifiers: KeyCombination.Modifiers
+    /// Held with a digit n to send the front window to workspace n.
+    package var sendModifiers: KeyCombination.Modifiers
+    package var newWorkspace: KeyCombination
+    /// Toggles build mode.
+    package var buildMode: KeyCombination
+    package var showAll: KeyCombination
+    /// Switches back to the previous workspace.
+    package var back: KeyCombination
+    /// Cycles the windows stacked in the front window's zone.
+    package var cycle: KeyCombination
+
+    /// Today's hotkeys by default: ⌃⌥⌘1–9 switch, ⌃⌥⌘⇧1–9 send, ⌃⌥⌘N new
+    /// workspace, ⌃⌥⌘M build mode, ⌃⌥⌘0 show all, ⌃⌥⌘B back, ⌃⌥⌘C cycle.
+    package init(
+        switchModifiers: KeyCombination.Modifiers = hyper,
+        sendModifiers: KeyCombination.Modifiers = hyper.union(.shift),
+        newWorkspace: KeyCombination = KeyCombination("N", modifiers: hyper),
+        buildMode: KeyCombination = KeyCombination("M", modifiers: hyper),
+        showAll: KeyCombination = KeyCombination("0", modifiers: hyper),
+        back: KeyCombination = KeyCombination("B", modifiers: hyper),
+        cycle: KeyCombination = KeyCombination("C", modifiers: hyper)
+    ) {
+        self.switchModifiers = switchModifiers
+        self.sendModifiers = sendModifiers
+        self.newWorkspace = newWorkspace
+        self.buildMode = buildMode
+        self.showAll = showAll
+        self.back = back
+        self.cycle = cycle
+    }
+
+    /// The bindings table: the nine switches, the nine sends, then new
+    /// workspace, build mode, show all, back and cycle.
+    package var bindings: [HotkeyBinding] {
+        let digits = (1...9).map { number in (number, Character(String(number))) }
+        let switches = digits.map { number, digit in
+            HotkeyBinding(keys: KeyCombination(digit, modifiers: switchModifiers), event: .switchToNumber(number))
+        }
+        let sends = digits.map { number, digit in
+            HotkeyBinding(
+                keys: KeyCombination(digit, modifiers: sendModifiers), event: .sendFrontWindow(toNumber: number))
+        }
+        return switches + sends + [
+            HotkeyBinding(keys: newWorkspace, event: .newWorkspace),
+            HotkeyBinding(keys: buildMode, event: .toggleBuildMode),
+            HotkeyBinding(keys: showAll, event: .showAll),
+            HotkeyBinding(keys: back, event: .switchToPrevious),
+            HotkeyBinding(keys: cycle, event: .cycleZone),
+        ]
+    }
+
+    /// The first reason, in table order, why these hotkeys cannot be used;
+    /// nil when they can. A family that collides with the other family or
+    /// with a single binding shows as one of its digits bound twice.
+    package var problem: Problem? {
+        var seen: Set<KeyCombination> = []
+        for keys in bindings.map(\.keys) {
+            guard KeyCombination.bindableKeys.contains(keys.key) else { return .unbindableKey(keys) }
+            guard !keys.modifiers.subtracting(.shift).isEmpty else { return .noModifier(keys) }
+            guard seen.insert(keys).inserted else { return .boundTwice(keys) }
+        }
+        return nil
+    }
+}

@@ -23,6 +23,14 @@ struct SettingsCodecTests {
             Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)]),
             Template(name: "Top and bottom", zones: [ZoneRect(0, 0, 1, 1.0 / 3), ZoneRect(0, 1.0 / 3, 1, 2.0 / 3)]),
         ]),
+        UserSettings(
+            hotkeys: HotkeySettings(
+                switchModifiers: [.control, .option], sendModifiers: [.control, .option, .shift],
+                newWorkspace: KeyCombination("T", modifiers: [.command, .shift]),
+                buildMode: KeyCombination("/", modifiers: [.control, .option]),
+                showAll: KeyCombination("A", modifiers: [.control, .option]),
+                back: KeyCombination("`", modifiers: [.control]),
+                cycle: KeyCombination("]", modifiers: [.option, .command]))),
     ])
     func `settings round-trip`(settings: UserSettings) throws {
         #expect(try SettingsCodec.decode(SettingsCodec.encode(settings)) == settings)
@@ -35,6 +43,7 @@ struct SettingsCodecTests {
         #expect(settings.focusBorderWidth == 4)
         #expect(settings.barTopInset == 0)
         #expect(settings.templates == [])
+        #expect(settings.hotkeys == HotkeySettings())
     }
 
     @Test func `the file holds the schema version and the colour as a hex string, opaque without the alpha pair`()
@@ -65,6 +74,79 @@ struct SettingsCodecTests {
         #expect(templates.map { $0["name"] as? String } == ["Wide", "Full"])
         let zones = try #require(templates.first?["zones"] as? [[String: Double]])
         #expect(zones == [["x": 0, "y": 0, "w": 0.75, "h": 1], ["x": 0.75, "y": 0, "w": 0.25, "h": 1]])
+    }
+
+    @Test func `the hotkeys are written as modifier names for each family and a key with modifiers for each single`()
+        throws
+    {
+        let settings = UserSettings(
+            hotkeys: HotkeySettings(
+                switchModifiers: [.command, .option], newWorkspace: KeyCombination("T", modifiers: [.shift, .control])))
+
+        let hotkeys = try #require(try object(SettingsCodec.encode(settings))["hotkeys"] as? [String: Any])
+
+        #expect(hotkeys["switchModifiers"] as? [String] == ["option", "command"])
+        #expect(hotkeys["sendModifiers"] as? [String] == ["control", "option", "command", "shift"])
+        let newWorkspace = try #require(hotkeys["newWorkspace"] as? [String: Any])
+        #expect(newWorkspace["key"] as? String == "T")
+        #expect(newWorkspace["modifiers"] as? [String] == ["control", "shift"])
+        let cycle = try #require(hotkeys["cycle"] as? [String: Any])
+        #expect(cycle["key"] as? String == "C")
+        #expect(cycle["modifiers"] as? [String] == ["control", "option", "command"])
+        #expect(
+            Set(hotkeys.keys) == [
+                "switchModifiers", "sendModifiers", "newWorkspace", "buildMode", "showAll", "back", "cycle",
+            ])
+    }
+
+    @Test func `a hotkey missing from the file takes its default and the others are read as written`() throws {
+        let root: [String: Any] = [
+            "schemaVersion": 1,
+            "hotkeys": [
+                "sendModifiers": ["shift", "control"], "back": ["key": "Z", "modifiers": ["command", "option"]],
+            ],
+        ]
+
+        #expect(
+            try SettingsCodec.decode(data(root)).hotkeys
+                == HotkeySettings(
+                    sendModifiers: [.control, .shift], back: KeyCombination("Z", modifiers: [.option, .command])))
+    }
+
+    @Test func `a letter written in lowercase is read as its key`() throws {
+        let root: [String: Any] = ["schemaVersion": 1, "hotkeys": ["back": ["key": "z", "modifiers": ["control"]]]]
+
+        #expect(
+            try SettingsCodec.decode(data(root)).hotkeys
+                == HotkeySettings(back: KeyCombination("Z", modifiers: [.control])))
+    }
+
+    @Test(arguments: [
+        #"{"back": {"key": "F1", "modifiers": ["control"]}}"#,
+        #"{"back": {"key": "", "modifiers": ["control"]}}"#,
+        #"{"back": {"modifiers": ["control"]}}"#,
+        #"{"switchModifiers": ["hyper"]}"#,
+        #"{"switchModifiers": "control"}"#,
+        #"{"newWorkspace": {"key": "N", "modifiers": ["cmd"]}}"#,
+        #""hyper""#,
+    ])
+    func `a hotkey that is not a one-character key with modifier names is the default hotkeys, the rest read`(
+        hotkeys: String
+    ) throws {
+        let data = Data(#"{"schemaVersion": 1, "barTopInset": 30, "hotkeys": \#(hotkeys)}"#.utf8)
+
+        let decoded = try SettingsCodec.decodeReportingHotkeys(data)
+
+        #expect(decoded.settings == UserSettings(barTopInset: 30))
+        #expect(decoded.hotkeysError != nil)
+        #expect(try SettingsCodec.decode(data) == UserSettings(barTopInset: 30))
+    }
+
+    @Test func `hotkeys that decode report no error`() throws {
+        let data = try SettingsCodec.encode(UserSettings(hotkeys: HotkeySettings(switchModifiers: [.control])))
+
+        #expect(try SettingsCodec.decodeReportingHotkeys(data).hotkeysError == nil)
+        #expect(try SettingsCodec.decodeReportingHotkeys(Data(#"{"schemaVersion": 1}"#.utf8)).hotkeysError == nil)
     }
 
     @Test func `no colour leaves the key out`() throws {

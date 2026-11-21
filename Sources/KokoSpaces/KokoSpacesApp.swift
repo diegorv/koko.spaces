@@ -27,15 +27,6 @@ struct KokoSpacesApp: App {
         let scheduler = LiveScheduler()
         let windowSystem = LiveWindowSystem()
         let triggers = LiveObservationTriggers(windowSystem: windowSystem)
-        // One registry for the service and the probes: each registry numbers its
-        // ids from 1 and dispatches a press by id alone, so two would collide.
-        let hotkeyRegistry = CarbonHotkeyRegistry()
-        hotkeys = HotkeyService(
-            registry: hotkeyRegistry, bindings: HotkeyBinding.table, buildModeBindings: HotkeyBinding.buildMode)
-        let pointer = PointerService(
-            mouseTap: LiveMouseTap(), windowSystem: windowSystem, scheduler: scheduler,
-            isShiftDown: LiveMouseTap.isShiftDown)
-        let zoneOverlay = ZoneOverlay()
         // Read once, so a change made outside koko needs a relaunch. The
         // defaults keys are read only on the first launch without
         // settings.json (ADR-0009).
@@ -43,6 +34,15 @@ struct KokoSpacesApp: App {
         let settings = settingsFile.load { key in
             CFPreferencesCopyAppValue(key as CFString, bundleID as CFString)
         }
+        // One registry for the service and the probes: each registry numbers its
+        // ids from 1 and dispatches a press by id alone, so two would collide.
+        let hotkeyRegistry = CarbonHotkeyRegistry()
+        hotkeys = HotkeyService(
+            registry: hotkeyRegistry, bindings: settings.hotkeys.bindings, buildModeBindings: HotkeyBinding.buildMode)
+        let pointer = PointerService(
+            mouseTap: LiveMouseTap(), windowSystem: windowSystem, scheduler: scheduler,
+            isShiftDown: LiveMouseTap.isShiftDown)
+        let zoneOverlay = ZoneOverlay()
         // No colour, no border.
         let focusBorder = settings.focusBorderColor.map { color in
             FocusBorder(color: color, width: settings.focusBorderWidth)

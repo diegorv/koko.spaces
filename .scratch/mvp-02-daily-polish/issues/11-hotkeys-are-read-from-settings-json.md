@@ -4,7 +4,7 @@
 
 **Blocked by:** 06, 07, 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -14,6 +14,10 @@
 - The status menu shows each binding's shortcut text; it must read the current bindings, not constants.
 - Re-registering when the bindings change is Issue 14's job; here they are read at launch.
 
-- [ ] Test first (SW-20): default bindings equal today's table; decoding custom families and singles; invalid sets fall back to defaults.
-- [ ] The status menu's shortcut texts follow the bindings.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first (SW-20): default bindings equal today's table; decoding custom families and singles; invalid sets fall back to defaults.
+- [x] The status menu's shortcut texts follow the bindings.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/11-hotkeys-are-read-from-settings-json`: hotkeys are read from `settings.json` (`HotkeySettings` builds the bindings table; unusable sets fall back to the defaults; a hotkeys entry that does not decode costs only the hotkeys; the status menu's shortcut texts follow the bindings). Review fixes: hotkeys decode failure isolated (0e3f5e9), shift-only binding falls back (55aa26a), lowercase key read as its letter (9b84250), save-over-bad-hotkey test asserts no decode error (e258adf). Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; full `swift test` at e258adf exit 0, 407 tests in 49 suites passed. Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED, round 3 APPROVED.

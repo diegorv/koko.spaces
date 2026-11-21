@@ -13,17 +13,20 @@ package struct UserSettings: Equatable, Sendable {
     /// Your own templates, in the order they were saved; the build-mode
     /// panel lists them after the built-in ones.
     package var templates: [Template]
+    /// The hotkeys, read at launch.
+    package var hotkeys: HotkeySettings
 
     /// The built-in settings by default: no border, a width of 4, no inset,
-    /// no templates of your own.
+    /// no templates of your own, today's hotkeys.
     package init(
         focusBorderColor: FocusBorderSettings.Color? = nil, focusBorderWidth: Double = FocusBorderSettings.defaultWidth,
-        barTopInset: Double = 0, templates: [Template] = []
+        barTopInset: Double = 0, templates: [Template] = [], hotkeys: HotkeySettings = HotkeySettings()
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
         self.barTopInset = barTopInset
         self.templates = templates
+        self.hotkeys = hotkeys
     }
 
     /// The first-launch copy of the `focusBorderColor`, `focusBorderWidth`
