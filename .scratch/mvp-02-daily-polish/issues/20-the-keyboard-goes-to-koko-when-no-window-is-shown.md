@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -18,11 +18,13 @@
 - While in `docs/spec/`: the "Biggest gaps" column of `docs/spec/README.md` (lines 53, 58, 59, 62, 63) still says Settings changes are lost or never written; Issue 19 fixed that (`work/19/review-2.md`, the minor finding left open). Correct those cells.
 - Multiple displays: which display's menu bar shows koko's menus is untested; say so in the spec.
 
-- [ ] Test first (SW-20): the reducer yields the same no-window focus effect for the last send and for a switch to a workspace with no shown member; koko's own activation afterwards changes neither the desk nor any membership.
-- [ ] Test first: the Engine with the fake window system carries the effect out by activating koko, not Finder, and no parked window ends up focused.
-- [ ] `scripts/smoke/kk.py` accepts koko in front with no focused window as "no window holds the keyboard".
-- [ ] ⌘Q is not bound in koko's main menu; Quit in the status menu still quits.
+- [x] Test first (SW-20): the reducer yields the same no-window focus effect for the last send and for a switch to a workspace with no shown member; koko's own activation afterwards changes neither the desk nor any membership.
+- [x] Test first: the Engine with the fake window system carries the effect out by activating koko, not Finder, and no parked window ends up focused.
+- [x] `scripts/smoke/kk.py` accepts koko in front with no focused window as "no window holds the keyboard".
+- [x] ⌘Q is not bound in koko's main menu; Quit in the status menu still quits.
 - [ ] Manual check after install: `scripts/smoke.sh prompts` and `scripts/smoke.sh race` pass with a Finder window parked in workspace 2.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-21, branch `issue/20-the-keyboard-goes-to-koko-when-no-window-is-shown`: when no window is shown (the last send, or a switch to a workspace with no shown member) koko activates itself (`.activateKoko`, `NSApp.activate()`) instead of focusing Finder's desktop; Quit is unbound from koko's main menu (the status menu's Quit stays); `scripts/smoke/kk.py` accepts koko in front with no focused window; spec and glossary updated. Review round 1: APPROVED (`work/20/review.md`; finding 1 left to the owner's ⌘Q hand check, nits 2-3 optional and not applied). Full suite at 6988245: 225 + 450 tests passed, exit 0. Still open: the manual smoke check (`scripts/smoke.sh prompts` and `race` with a Finder window parked in workspace 2) and the ⌘Q hand check, both on the installed app.

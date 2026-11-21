@@ -26,7 +26,7 @@ Evidence: `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:21-22`, `Sour
 
 The main display is the first screen AppKit lists, the one that carries the menu bar, whichever app or screen has focus. koko keeps the main display first in its list. Its visible frame is the screen without the menu bar and the Dock, as macOS reports it; koko also takes the owner's status-bar band off the top of every display's visible frame (see [Bar bridge](bar-bridge.md)).
 
-Evidence: `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:16-33`, `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:88`, `Sources/KokoCore/Workspace/WorkspaceState.swift:58`, `FirstLaunchTests."the main display comes first among the displays the state keeps"`
+Evidence: `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:16-33`, `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:88`, `Sources/KokoCore/Workspace/WorkspaceState.swift:51`, `FirstLaunchTests."the main display comes first among the displays the state keeps"`
 
 ### One coordinate space across all displays
 
@@ -50,7 +50,7 @@ Evidence: `Sources/KokoCore/Displays/DisplayConfigurationID.swift:6-8`, `Sources
 
 A window whose centre is on a display other than the main one never joins a workspace, at first launch or later. koko does not track it, park it or restore it, so it stays visible in every workspace. Clicking or ⌘Tabbing to it changes nothing. A window that straddles two displays belongs to the one holding its centre. A new window that lies on no display at all is rescued onto the main display instead (see [Parking and rescue](parking-and-rescue.md)).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:97-106`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:117-123`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:29-36`, `ObservedTests."a new window on another display or an unmanaged one does not join"`, `FirstLaunchTests."a first launch makes exactly the managed main-display windows members of Workspace 1, moving nothing"`, `RescueTests."a new window centred on another display is neither rescued nor tracked"`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:97-106`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:117-123`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:22-29`, `ObservedTests."a new window on another display or an unmanaged one does not join"`, `FirstLaunchTests."a first launch makes exactly the managed main-display windows members of Workspace 1, moving nothing"`, `RescueTests."a new window centred on another display is neither rescued nor tracked"`
 
 ### Moving a window to another display takes it out of its workspace
 
@@ -210,13 +210,13 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:67-90`,
 - Being asked to arrange a configuration the first time it is seen. What happens instead: it is seeded silently from the configuration just left. (Why: OQ-3, the prompt is planned for MVP 03.)
 - Zoned windows refitting when the Dock or menu bar changes size or position. What happens instead: they keep their frames until they are next restored (a switch to their workspace, a template change, a display change). (Why: not built; a visible-frame-only change is not a display change.)
 - Any special handling of mirrored displays. What happens instead: koko uses whatever screens AppKit lists. (Why: not built; see Open points.)
-- Hand checks still open from MVP 02 with several displays: `scripts/smoke.sh parking` in its six arrangements (Issue 01), the failed-move log line after a real unplug and replug (Issue 03), and which display's desktop takes the keyboard (Issue 16).
+- Hand checks still open from MVP 02 with several displays: `scripts/smoke.sh parking` in its six arrangements (Issue 01), the failed-move log line after a real unplug and replug (Issue 03), and which display's menu bar shows koko's menus when koko takes the keyboard (Issue 20).
 
 ## Multiple displays
 
 Every behavior above tagged `multi-display` was reviewed for this section. No hand check with multiple displays is recorded for any of them, with the caveat on the release gate below. The owner has not hand-tested several monitors since.
 
-- **MVP 02.** The MVP 02 behaviors that depend on several displays are the parking corner (Issue 01), the rescue while koko runs (Issue 04) and the desktop focus (Issues 02 and 16). The corner is core-tested over twelve arrangements of one to three displays and the rescue with a display beside the main one, unplug and re-assert included; the desktop focus is tested with one display. None has a hand check with several displays. Everything else MVP 02 added (Delete submenu, ⌃⌥⌘B, ⌃⌥⌘C, templates, `settings.json`, the Settings window, `koko state`) is display-independent or works on the main display only, as stated in each file.
+- **MVP 02.** The MVP 02 behaviors that depend on several displays are the parking corner (Issue 01), the rescue while koko runs (Issue 04) and koko's activation when no window is shown (Issues 02, 16 and 20). The corner is core-tested over twelve arrangements of one to three displays and the rescue with a display beside the main one, unplug and re-assert included; koko's activation is tested with one display. None has a hand check with several displays. Everything else MVP 02 added (Delete submenu, ⌃⌥⌘B, ⌃⌥⌘C, templates, `settings.json`, the Settings window, `koko state`) is display-independent or works on the main display only, as stated in each file.
 
 - **Hand checks.** Issue 21 (display changes) was delivered "not run with real displays plugged in" (`.scratch/mvp-01-one-display/ledger.md:113`). The release gate lists two multi-display checks: item 5 (parked windows with a display to the right and bottom-right, dragging one of them) and item 14 (unplugging while windows are parked; closing and opening the lid). The ledger records only "release gate passed: the owner worked through the release-gate list" (`ledger.md:131`), with no notes per item, and the owner says most multi-display behavior was not tried by hand. So this file does not tag either as `hand-checked`. Hardening Issue 05's external-display checks (criteria 2 and 3: park positions with a display in each arrangement, ten switches with a display to the right reaching below) were not run; it is still `ready-for-human` (`.scratch/mvp-01-hardening/issues/05-parked-positions-on-this-mac.md:12`, `:37`, `:41`).
 - **Display identity and configurations.** Tested in `DisplayIDTests` (identical monitors, order-independent ids). `LiveDisplayProvider` itself has no test.

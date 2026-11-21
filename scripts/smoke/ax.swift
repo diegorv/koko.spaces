@@ -6,7 +6,7 @@ func attr(_ e: AXUIElement, _ a: String) -> AnyObject? {
     var v: AnyObject?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil
 }
 // Usage: ax focused: the front app's name and bundle id and the CoreGraphics id of
-// its focused window, null when it has none (Finder's desktop has no window id).
+// its focused window, null when it has none (koko, in front with no window shown).
 @_silgen_name("_AXUIElementGetWindow") func _AXUIElementGetWindow(_ e: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
 if bid == "focused" {
     let front = NSWorkspace.shared.frontmostApplication

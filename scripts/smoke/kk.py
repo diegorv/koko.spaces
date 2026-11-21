@@ -161,12 +161,13 @@ def parked_window_ids():
 
 def check_keyboard_not_parked(label):
     """Checks that the window holding the keyboard, the front app's focused
-    window, is not a parked one. No window passes only with Finder in front
-    (its desktop), so a probe that cannot read the focused window fails."""
+    window, is not a parked one. No window passes only with koko in front,
+    which shows none when the active workspace has no shown member, so a
+    probe that cannot read the focused window fails."""
     d = json.loads(tool("ax", "focused") or "{}")
     window = d.get("window")
     if window is None:
-        ok = d.get("bundle") == "com.apple.finder"
+        ok = d.get("bundle") == BUNDLE
     else:
         ok = window not in parked_window_ids()
     check(ok, f"{label}, the keyboard is not with a parked window: {d.get('app')} window {window}")

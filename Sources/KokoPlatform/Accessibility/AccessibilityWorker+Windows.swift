@@ -50,26 +50,6 @@ extension AccessibilityWorker {
         try await perform(AccessibilityPlan.focus, onWindow: windowID)
     }
 
-    /// Gives the keyboard to the desktop, this being Finder's worker, on its
-    /// thread: the desktop becomes Finder's focused element, then Finder is
-    /// activated, as the focus plan's activation step does. Finder is
-    /// activated even when the desktop refuses, so the keyboard at least
-    /// leaves the app whose window was parked; that refusal is thrown after.
-    package func focusDesktop() async throws {
-        try await run { [pid] finder in
-            var refusal: (any Error)?
-            do {
-                try AccessibilityElement.focusDesktop(ofFinder: finder)
-            } catch {
-                refusal = error
-            }
-            guard let running = NSRunningApplication(processIdentifier: pid), running.activate() else {
-                throw AccessibilityError(.failure)
-            }
-            if let refusal { throw refusal }
-        }
-    }
-
     private func perform(_ steps: [AccessibilityStep], onWindow windowID: UInt32) async throws {
         try await run { [pid] app in
             _ = try AccessibilityElement.perform(steps, onWindow: windowID, inApp: app, pid: pid)

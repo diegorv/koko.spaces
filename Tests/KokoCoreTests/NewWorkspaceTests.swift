@@ -195,7 +195,7 @@ struct NewWorkspaceTests {
         #expect(state.workspaces.map(\.name) == ["Workspace 1", "Workspace 2"])
     }
 
-    @Test func `cancelling back to a workspace with no members focuses the desktop`() throws {
+    @Test func `cancelling back to a workspace with no members activates koko`() throws {
         var state = launched(alsoNumbered: [2])
         let empty = try #require(state.workspaces.first { $0.number == 2 }).id
         _ = state.handle(.switchTo(empty))
@@ -205,7 +205,7 @@ struct NewWorkspaceTests {
 
         expectInvariantsHold(state)
         #expect(state.desk == Desk(active: empty, previous: nil, view: .normal))
-        #expect(effects == [.focusDesktop])
+        #expect(effects == [.activateKoko])
     }
 
     @Test func `a window that joined the new workspace before the cancel becomes a shown member of the previous one`()

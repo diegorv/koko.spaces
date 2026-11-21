@@ -36,7 +36,8 @@ package protocol WindowSystem: AnyObject {
     /// Raises a window and activates its app.
     func focus(_ window: LiveBinding) async throws
 
-    /// Gives the keyboard to Finder's desktop without bringing any Finder
-    /// window forward; nothing happens when Finder does not run.
-    func focusDesktop() async throws
+    /// Activates koko, which shows no window, so no window holds the
+    /// keyboard. macOS may refuse it (cooperative activation) without a
+    /// sign, so nothing is reported.
+    func activateKoko() async
 }

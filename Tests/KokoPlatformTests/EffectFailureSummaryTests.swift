@@ -28,7 +28,7 @@ struct EffectFailureSummaryTests {
         )
     }
 
-    @Test func `a failed desktop focus is named as such`() {
-        #expect(Effect.focusDesktop.failureSummary(app: nil) == "focusDesktop")
+    @Test func `koko's activation is named as such`() {
+        #expect(Effect.activateKoko.failureSummary(app: nil) == "activateKoko")
     }
 }

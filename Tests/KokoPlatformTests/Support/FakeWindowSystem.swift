@@ -5,7 +5,7 @@ import KokoPlatform
 /// An in-memory window table (SW-22): each app with the Accessibility answer it
 /// gives when it answers. It records the observation time of each observation it
 /// is asked for, the last observation it returned, every window-id read, every
-/// position write and every restore, park, focus and desktop focus in order, moves its windows
+/// position write and every restore, park, focus and activation of koko in order, moves its windows
 /// on restores and parks, and can hold observations and calls until a test
 /// releases them.
 @MainActor
@@ -34,15 +34,15 @@ final class FakeWindowSystem: WindowSystem {
         let position: CGPoint
     }
 
-    /// One restore, park, focus or desktop focus asked of the window system.
+    /// One restore, park, focus or activation of koko asked of the window system.
     enum Call: Equatable {
         case restore(LiveBinding, Frame)
         case park(LiveBinding, CGPoint)
         case focus(LiveBinding)
-        case focusDesktop
+        case activateKoko
     }
 
-    /// Every restore, park, focus and desktop focus, in the order they were asked for.
+    /// Every restore, park, focus and activation of koko, in the order they were asked for.
     private(set) var calls: [Call] = []
     /// Runs as each call arrives, before it is recorded.
     var willCall: ((Call) -> Void)?
@@ -133,8 +133,8 @@ final class FakeWindowSystem: WindowSystem {
         try await carryOut(.focus(window), on: window) { _ in }
     }
 
-    func focusDesktop() async throws {
-        try await carryOut(.focusDesktop, on: nil) { _ in }
+    func activateKoko() async {
+        try? await carryOut(.activateKoko, on: nil) { _ in }
     }
 
     /// While true, each call is recorded, then waits until

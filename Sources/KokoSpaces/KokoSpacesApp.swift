@@ -101,5 +101,8 @@ struct KokoSpacesApp: App {
             StatusMenuLabel(engine: engine)
         }
         .menuBarExtraStyle(.menu)
+        // koko is the active app while a workspace shows no window: a reflex
+        // ⌘Q there must not quit it. Quit stays in the status menu.
+        .commands { CommandGroup(replacing: .appTermination) {} }
     }
 }

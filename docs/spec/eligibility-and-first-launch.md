@@ -18,7 +18,7 @@ Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:55-62`, `EligibilityTe
 
 koko scans only regular apps, and never its own process: menu-bar (accessory) apps and background apps are not asked for their windows at all, so their windows (a menu-bar app's settings window, for example) are never managed. A window that the CoreGraphics window list does not show, or whose position and size Accessibility cannot read, is dropped before the rule runs. If the app's window list cannot be read, or any window attribute cannot complete in time, the whole app counts as not answering for that scan and none of its windows is decided, rather than some being missed (only the last step, a failed read becoming "not answering", is tested: `AppAnswerReadingTests.a read that failed is not answering, never an app with no windows`). The rule's own checks on the app's policy and on koko repeat the app filter, and only those core checks have tests.
 
-Evidence: `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:24-26`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:49-52`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:18-35`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:146-151`, `Sources/KokoPlatform/WindowSystem/AppAnswer+Reading.swift:7-12`
+Evidence: `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:24-26`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:49-52`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:18-35`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:127-132`, `Sources/KokoPlatform/WindowSystem/AppAnswer+Reading.swift:7-12`
 
 ### A window gets 5 seconds to look like a standard window
 
@@ -44,7 +44,7 @@ Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:33`, `EligibilityTests
 
 koko drops what it decided about a window once the window leaves the CoreGraphics window list or its app quits. The decisions are not saved in the runtime state, and a relaunch from a saved state also starts with none, so every start of koko decides every window afresh. A window that stayed unmanaged for good in the last run (it opened tiny, then grew) is decided again at the next start, and is managed at once if it now passes. The app-quit case has no test of its own.
 
-Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:47-53`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:84`, `Sources/KokoCore/Workspace/WorkspaceState.swift:19-20`, `Sources/KokoCore/Workspace/WorkspaceState.swift:72-75`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:30`, `ObservedTests.a window gone from the window list stops being an eligibility sighting`, `RuntimeStateCodecTests.the drag state and the eligibility decisions are not in the JSON`
+Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:47-53`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:84`, `Sources/KokoCore/Workspace/WorkspaceState.swift:19-20`, `Sources/KokoCore/Workspace/WorkspaceState.swift:65-68`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:30`, `ObservedTests.a window gone from the window list stops being an eligibility sighting`, `RuntimeStateCodecTests.the drag state and the eligibility decisions are not in the JSON`
 
 ### Ignored windows stay visible in every workspace
 
@@ -52,7 +52,7 @@ Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:47-53`, `Sources/KokoC
 
 A window koko does not manage never becomes a member of a workspace, so switching never parks or moves it: it stays where it is, on top of whatever workspace you switch to. Every window move koko makes names a tracked window, and an ignored window is never tracked. Grabbing an ignored window does not show zones. Clicking or ⌘Tabbing to one changes nothing except that koko no longer considers any tracked window focused. The release gate recorded dialogs and a mini player staying visible everywhere; no unit test asserts that a switch leaves an ignored window alone.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-20` (the only way a window becomes tracked), `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:156-167`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:25-36`, `DragTrackerTests.a mouse-down during show all, over the bare desktop or over a window koko does not track does not arm`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`, release gate item 2
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-20` (the only way a window becomes tracked), `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:156-167`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:21-29`, `DragTrackerTests.a mouse-down during show all, over the bare desktop or over a window koko does not track does not arm`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`, release gate item 2
 
 ### Sending while an ignored window is in front
 
@@ -60,7 +60,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-20` (the
 
 With a dialog or panel in front, ⌃⌥⌘⇧ + digit does not act on that window. It sends the active workspace's most recently focused managed window, because focusing an ignored window does not change which member was focused last. See [Send and hotkeys](send-and-hotkeys.md).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:25-36`, `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:24-31`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:21-29`, `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:24-31`
 
 ### First launch: Workspace 1 with the managed windows, nothing moves
 

@@ -17,6 +17,9 @@ enum Fixtures {
 
     static let bootSession = BootSessionID(rawValue: 1_763_337_600_000_000)
 
+    /// koko's own pid: no fixture app has it, so none of its windows is tracked.
+    static let kokoPID: Int32 = 900
+
     /// A running app with the given windows in its Accessibility answer.
     static func app(
         pid: Int32, bundleID: String = "com.apple.Terminal", activationPolicy: ActivationPolicy = .regular,

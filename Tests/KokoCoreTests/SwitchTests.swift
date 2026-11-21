@@ -244,7 +244,7 @@ struct SwitchTests {
         #expect(state.workspaces[index].lastFocused == MemberID(rawValue: 3))
     }
 
-    @Test func `a switch to a workspace with no members focuses the desktop`() throws {
+    @Test func `a switch to a workspace with no members activates koko`() throws {
         var state = try twoWorkspaces()
         _ = state.handle(.newWorkspace)
         if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
@@ -258,7 +258,7 @@ struct SwitchTests {
             effects == [
                 .park(window: key(1), binding: terminal11, position: parkPoint),
                 .park(window: key(2), binding: terminal12, position: parkPoint),
-                .focusDesktop,
+                .activateKoko,
             ])
     }
 
@@ -283,40 +283,37 @@ struct SwitchTests {
 
     @Test
     func
-        `after a switch to an empty workspace, Finder's activation of its window parked in another workspace switches nothing and focuses nothing`()
+        `after a switch to an empty workspace, koko's own activation changes neither the desk nor any membership`()
+    {
+        var state = finderParkedInWorkspace2()
+        #expect(state.handle(.switchTo(WorkspaceID(rawValue: 3))).last == .activateKoko)
+        let before = state
+
+        // koko tracks none of its own windows, and it shows none here.
+        let effects = state.handle(.activated(pid: Fixtures.kokoPID, focusedWindow: nil))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk == before.desk)
+        #expect(state.workspaces == before.workspaces)
+        #expect(state.windows == before.windows)
+        #expect(state.focusedWindow == nil)
+    }
+
+    @Test
+    func
+        `after a switch to an empty workspace, activating a Finder window parked in another workspace switches to it`()
     {
         let finder31 = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
         var state = finderParkedInWorkspace2()
-        #expect(state.handle(.switchTo(WorkspaceID(rawValue: 3))).last == .focusDesktop)
+        _ = state.handle(.switchTo(WorkspaceID(rawValue: 3)))
+        _ = state.handle(.activated(pid: Fixtures.kokoPID, focusedWindow: nil))
 
         let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
 
         expectInvariantsHold(state)
-        #expect(effects == [])
-        #expect(state.desk.active == WorkspaceID(rawValue: 3))
-        #expect(state.focusedWindow == nil)
-        #expect(state.windows[key(2)]?.visibility == .parked(lastShown: groceriesFrame))
-
-        let later = state.handle(.activated(pid: 503, focusedWindow: 31))
-
         #expect(state.desk.active == workspace2)
-        #expect(later.contains(.focus(window: key(2), binding: finder31)))
-    }
-
-    @Test(arguments: [Int32(503), Int32(502)])
-    func
-        `a switch to an empty workspace with Finder or an untracked window in front leaves the next activation free to switch`(
-            frontPID: Int32
-        )
-    {
-        var state = finderParkedInWorkspace2()
-        _ = state.handle(.activated(pid: frontPID, focusedWindow: nil))
-        #expect(state.handle(.switchTo(WorkspaceID(rawValue: 3))).last == .focusDesktop)
-
-        _ = state.handle(.activated(pid: 503, focusedWindow: 31))
-
-        expectInvariantsHold(state)
-        #expect(state.desk.active == workspace2)
+        #expect(effects.contains(.focus(window: key(2), binding: finder31)))
     }
 
     // MARK: switchToPrevious

@@ -6,7 +6,7 @@ extension WorkspaceState {
     /// Its members come back to their placements, every other tracked window
     /// is parked, and then its most recently focused member is focused, or,
     /// when it is nil, not shown or left alone, its shown member with the
-    /// lowest window key; with no shown member, the desktop.
+    /// lowest window key; with no shown member, koko is activated.
     ///
     /// Switching to the active workspace re-asserts the desk: it keeps
     /// `previous`, returns effects only for windows out of place, and focuses
@@ -173,13 +173,13 @@ extension WorkspaceState {
     /// Focus on the active workspace's most recently focused member, when
     /// it is shown and not left alone; otherwise on its shown member with the
     /// lowest window key, which becomes the most recently focused one. With no
-    /// shown member, on the desktop (`focusDesktop(leaving:)`), leaving the
-    /// focused window.
+    /// shown member, koko is activated, so the keyboard never stays with a
+    /// window just parked.
     private mutating func focusEffect() -> [Effect] {
         guard let index = workspaces.firstIndex(where: { $0.id == desk.active }) else { return [] }
         let focus = focusShownMember(
             ofWorkspaceAt: index, preferring: workspaces[index].lastFocused.map { [$0] } ?? [])
         guard focus.isEmpty else { return focus }
-        return focusDesktop(leaving: focusedWindow.flatMap { windows[$0] })
+        return [.activateKoko]
     }
 }

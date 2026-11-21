@@ -34,7 +34,7 @@ Evidence: `Sources/KokoSpaces/SettingsWindowView.swift:151-197`, `Sources/KokoPl
 
 When a window takes focus and it is a shown member of the active workspace, not left alone, and placed in a zone in the current display configuration, koko outlines it at the frame it has recorded for that window. All of these must hold, and also: no drag is under way, and the desk is in its normal view (not build mode, not show all).
 
-Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:14-26`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:37-41`, `FocusBorderModelTests.the focused window placed in a zone is outlined at its shown frame`, `ActivatedTests.activated for a shown member makes its window the focused window`
+Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:14-26`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:30-34`, `FocusBorderModelTests.the focused window placed in a zone is outlined at its shown frame`, `ActivatedTests.activated for a shown member makes its window the focused window`
 
 ### Free windows, untracked windows and no window get no border
 
@@ -42,7 +42,7 @@ Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:14-26`, `Sources/KokoCor
 
 When focus goes to a member with a free placement, the border goes away. When focus goes to a window koko does not track (Spotlight, a dialog, a window of an app in no workspace, a window on a display other than the main one), or macOS reports no focused window, koko forgets which window had focus and the border goes away. It comes back only on the next focus change to a zoned member.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:29-36`, `Sources/KokoCore/Drag/FocusBorderModel.swift:20`, `FocusBorderModelTests.a focused free window, an untracked window and no window have no border`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:22-29`, `Sources/KokoCore/Drag/FocusBorderModel.swift:20`, `FocusBorderModelTests.a focused free window, an untracked window and no window have no border`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`
 
 ### How koko learns which window has focus
 
@@ -54,7 +54,7 @@ The step after the scan uses the focused window of whichever app is frontmost wh
 
 The scan-then-activate step is tested; the notification wiring has no test.
 
-Evidence: `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:20-23`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:97-101`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:54-57`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:97-105`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:17-34`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:136-141`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:29-36`, `EngineObservingTests.an activation asked with a scan reaches the core after the observation, even when a newer scan replaces it`
+Evidence: `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:20-23`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:97-101`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:54-57`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:97-105`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:17-34`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:134-139`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:22-29`, `EngineObservingTests.an activation asked with a scan reaches the core after the observation, even when a newer scan replaces it`
 
 ### Activating a parked window
 
@@ -62,13 +62,13 @@ Evidence: `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:20-23`,
 
 When you activate a parked window (⌘Tab, the Dock) whose app has a shown member in the active workspace, koko focuses that shown member instead, and the border follows it if it is zoned. When you activate a parked window of another workspace outside build mode, koko switches to that workspace and that window becomes the focused one; once the switch shows it, it gets the border if it is zoned there. See [Switching](switching-and-show-all.md) for the switch itself.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:42-59`, `ActivatedTests.activating a parked window whose app has a shown member here makes that member's window the focused one`, `ActivatedTests.activating a parked window of another workspace makes it the focused window`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:35-48`, `ActivatedTests.activating a parked window whose app has a shown member here makes that member's window the focused one`, `ActivatedTests.activating a parked window of another workspace makes it the focused window`
 
 ### Switching workspaces
 
 `core` · `tested`
 
-When you switch away, the window that had the border is parked and the border goes away at once. koko then focuses the target workspace's most recently focused member; when macOS reports that focus, the border appears on it if it is zoned. If the target workspace has no shown member, koko gives the keyboard to the desktop and no border is drawn until focus changes.
+When you switch away, the window that had the border is parked and the border goes away at once. koko then focuses the target workspace's most recently focused member; when macOS reports that focus, the border appears on it if it is zoned. If the target workspace has no shown member, koko activates itself and no border is drawn until focus changes.
 
 Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:17-20`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:173-184`, `FocusBorderModelTests.a window parked by a switch away has no border` (the test switches by creating a new workspace), `FocusBorderModelTests.a shown zoned member of a workspace that is not active has no border`
 
@@ -76,7 +76,7 @@ Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:17-20`, `Sources/KokoCor
 
 `core` · `untested`
 
-When you send the front window to another workspace, it leaves the active workspace and is parked, so its border goes away at once. koko focuses the next member of the active workspace, and the border appears on it when macOS reports that focus, if it is zoned. With no shown member left, the desktop gets the keyboard and there is no border. During show all there is no border anyway. See [Send and hotkeys](send-and-hotkeys.md).
+When you send the front window to another workspace, it leaves the active workspace and is parked, so its border goes away at once. koko focuses the next member of the active workspace, and the border appears on it when macOS reports that focus, if it is zoned. With no shown member left, koko takes the keyboard and there is no border. During show all there is no border anyway. See [Send and hotkeys](send-and-hotkeys.md).
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:37-51`, `Sources/KokoCore/Drag/FocusBorderModel.swift:17-20`
 
@@ -144,7 +144,7 @@ Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:31-42`, `Sources/K
 
 Which window has focus is never written to the runtime state file, a focus change alone does not trigger a write, and after a relaunch (as on a fresh launch) koko starts with no focused window (no border until the next focus change).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState.swift:25-28`, `Sources/KokoCore/Workspace/WorkspaceState.swift:69-76`, `Sources/KokoCore/RuntimeState/RuntimeStateChange.swift:22-27`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:32`, `RuntimeStateCodecTests.the focused window is not in the JSON and a decoded state has none`, `RuntimeStateCodecTests.a change to the focused window alone is no runtime state change`, `RelaunchTests.a relaunch starts with no focused window`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState.swift:25-28`, `Sources/KokoCore/Workspace/WorkspaceState.swift:62-69`, `Sources/KokoCore/RuntimeState/RuntimeStateChange.swift:22-27`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:32`, `RuntimeStateCodecTests.the focused window is not in the JSON and a decoded state has none`, `RuntimeStateCodecTests.a change to the focused window alone is no runtime state change`, `RelaunchTests.a relaunch starts with no focused window`
 
 ### Only while koko has Accessibility permission
 

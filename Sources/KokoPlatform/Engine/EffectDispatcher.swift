@@ -12,9 +12,9 @@ import os
 /// one pending move per window key (SW-12): a newer restore or park replaces
 /// the pending older effects of that window, its focus included, and runs in
 /// their place, so rapid switches end on the latest desk without replaying
-/// every step. The desktop focus names no window, so it has a lane of its
-/// own. Across all lanes at most one focus or desktop focus is pending: the
-/// latest. An announcement goes to the HUD at once, on no lane.
+/// every step. koko's activation names no window, so it has a lane of its
+/// own. Across all lanes at most one focus or activation of koko is pending:
+/// the latest. An announcement goes to the HUD at once, on no lane.
 @MainActor
 final class EffectDispatcher: Service {
     /// How many re-parks of one window may be dispatched within `reparkPeriod`.
@@ -43,8 +43,8 @@ final class EffectDispatcher: Service {
     private var isRunning = false
     /// By pid; a lane is dropped once it is idle.
     private var lanes: [Int32: Lane] = [:]
-    /// The lane of the desktop focus: no process has this pid.
-    nonisolated fileprivate static let desktopLane: Int32 = -1
+    /// The lane of koko's activation: no process has this pid.
+    nonisolated fileprivate static let kokoLane: Int32 = -1
     /// When each window's recent re-parks were dispatched.
     private var reparkTimes: [WindowKey: [Duration]] = [:]
     /// When each window's last restore or park was carried out.
@@ -194,8 +194,8 @@ final class EffectDispatcher: Service {
                 }
             case .focus(_, let binding):
                 try await windowSystem.focus(binding)
-            case .focusDesktop:
-                try await windowSystem.focusDesktop()
+            case .activateKoko:
+                await windowSystem.activateKoko()
             case .announce:
                 // Shown by `enqueue`; it never reaches a lane.
                 break
@@ -222,28 +222,28 @@ final class EffectDispatcher: Service {
 
 extension Effect {
     /// The pid of the lane the effect runs on: its window's app, or the
-    /// desktop lane for the desktop focus; nil for an announcement.
+    /// koko's lane for koko's activation; nil for an announcement.
     fileprivate var lanePID: Int32? {
         switch self {
         case .restore(_, let binding, _), .park(_, let binding, _), .focus(_, let binding): binding.pid
-        case .focusDesktop: EffectDispatcher.desktopLane
+        case .activateKoko: EffectDispatcher.kokoLane
         case .announce: nil
         }
     }
 
-    /// The window the effect acts on; nil for the desktop focus or an announcement.
+    /// The window the effect acts on; nil for koko's activation or an announcement.
     fileprivate var window: WindowKey? {
         switch self {
         case .restore(let window, _, _), .park(let window, _, _), .focus(let window, _): window
-        case .focusDesktop, .announce: nil
+        case .activateKoko, .announce: nil
         }
     }
 
-    /// The window a restore or park moves; nil for a focus, the desktop focus or an announcement.
+    /// The window a restore or park moves; nil for a focus, koko's activation or an announcement.
     fileprivate var movedWindow: WindowKey? {
         switch self {
         case .restore(let window, _, _), .park(let window, _, _): window
-        case .focus, .focusDesktop, .announce: nil
+        case .focus, .activateKoko, .announce: nil
         }
     }
 
@@ -256,7 +256,7 @@ extension Effect {
         case .restore(let window, _, _): return "restore of window \(window.rawValue) (\(appText))"
         case .park(let window, _, _): return "park of window \(window.rawValue) (\(appText))"
         case .focus(let window, _): return "focus of window \(window.rawValue) (\(appText))"
-        case .focusDesktop: return "focusDesktop"
+        case .activateKoko: return "activateKoko"
         case .announce: return "announce"
         }
     }

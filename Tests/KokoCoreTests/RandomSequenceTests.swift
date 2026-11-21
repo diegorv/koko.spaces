@@ -103,7 +103,7 @@ struct RandomSequenceTests {
                 switch effect {
                 case .park: parks += 1
                 case .restore: restores += 1
-                case .focus, .focusDesktop, .announce: break
+                case .focus, .activateKoko, .announce: break
                 }
             }
             switch event {

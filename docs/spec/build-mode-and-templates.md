@@ -117,7 +117,7 @@ Evidence: `Sources/KokoCore/Drag/ZoneOverlayModel.swift:17-40`, `Sources/KokoPla
 
 In build mode, activating a parked window of another workspace (⌘Tab, a Dock click) does not switch away. The window leaves its workspace and joins the one you are building, at a free placement at the frame it last had on screen, where it is shown and focused. If its app already has a shown window in the active workspace, that window is focused instead and nothing moves, as outside build mode. This is the only way in build mode to pull in a window that lives elsewhere; outside build mode the same activation switches workspaces (see [Switching](switching-and-show-all.md)).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:42-56`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:95-113`, `ActivatedTests.in the building view, activating a parked window of another workspace brings it into the active one at its last shown frame`, `ActivatedTests.a window brought into the building view is no longer its old workspace's most recently focused member`, `ActivatedTests.activating a parked window whose app has a shown member here focuses that one and moves nothing`.
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:35-45`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:84-102`, `ActivatedTests.in the building view, activating a parked window of another workspace brings it into the active one at its last shown frame`, `ActivatedTests.a window brought into the building view is no longer its old workspace's most recently focused member`, `ActivatedTests.activating a parked window whose app has a shown member here focuses that one and moves nothing`.
 
 ### Switching, show all and delete end build mode
 
@@ -147,7 +147,7 @@ These do not end build mode:
 - A display change re-asserts the desk and leaves build mode on; the zones and the panel's marked template follow the new configuration's zone layout. No test changes displays in build mode.
 - Quitting or a crash keeps build mode in the runtime state, so the next launch resumes in build mode with the panel and zones shown. Only show all is reset at launch. `RuntimeStateCodecTests` checks that the building view is written to the file; no test relaunches from build mode.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:46`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:46-61`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:126`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:33-35`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:141-145`, `Sources/KokoCore/Workspace/WorkspaceState.swift:73-74`.
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:46`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:46-61`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:126`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:33-35`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:141-145`, `Sources/KokoCore/Workspace/WorkspaceState.swift:66-67`.
 
 ### Build mode while koko lacks the Accessibility permission
 

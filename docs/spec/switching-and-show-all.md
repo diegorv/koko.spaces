@@ -31,9 +31,9 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:133-134`, `Swi
 
 `core` · `tested`
 
-After a switch koko focuses the target's most recently focused member (the one that last had focus there, or the window last sent to it with ⌃⌥⌘⇧digit). When that member is gone, parked or left alone, koko focuses the target's shown, not-left-alone member with the lowest window key (in practice, the one koko started tracking first), and that window becomes the most recently focused member. When the target has no shown member (an empty workspace, or one whose members are all left alone), koko gives the keyboard to the desktop, so the app in front does not keep it with a window that is now parked; Finder's activation that follows switches nothing, even when it names a Finder window parked in another workspace (see [Send and hotkeys](send-and-hotkeys.md)). The same holds after Cancel at the name prompt returns to an empty workspace. Focusing raises the window and then brings its app forward.
+After a switch koko focuses the target's most recently focused member (the one that last had focus there, or the window last sent to it with ⌃⌥⌘⇧digit). When that member is gone, parked or left alone, koko focuses the target's shown, not-left-alone member with the lowest window key (in practice, the one koko started tracking first), and that window becomes the most recently focused member. When the target has no shown member (an empty workspace, or one whose members are all left alone), koko activates itself, so the app in front does not keep the keyboard with a window that is now parked; koko shows no window there, and its activation switches nothing (see [Send and hotkeys](send-and-hotkeys.md)). The same holds after Cancel at the name prompt returns to an empty workspace. Focusing raises the window and then brings its app forward.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:173-184`, `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:54-88`, `SwitchTests` "a switch focuses the target's shown member with the lowest key when its last focused member is left alone", "after two windows are sent to a workspace, a switch to it focuses the last one sent", "a switch to a workspace with no most recently focused member focuses its shown member with the lowest key, which becomes its most recently focused member", "a switch to a workspace with no members focuses the desktop", "after a switch to an empty workspace, Finder's activation of its window parked in another workspace switches nothing and focuses nothing", "a switch to an empty workspace with Finder or an untracked window in front leaves the next activation free to switch", `NewWorkspaceTests` "cancelling back to a workspace with no members focuses the desktop", `Sources/KokoPlatform/Accessibility/AccessibilityPlan.swift:25`. The desktop focus on the real Mac is not hand-checked yet (Issue 16's smoke run is open).
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:173-184`, `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:54-76`, `SwitchTests` "a switch focuses the target's shown member with the lowest key when its last focused member is left alone", "after two windows are sent to a workspace, a switch to it focuses the last one sent", "a switch to a workspace with no most recently focused member focuses its shown member with the lowest key, which becomes its most recently focused member", "a switch to a workspace with no members activates koko", "after a switch to an empty workspace, koko's own activation changes neither the desk nor any membership", "after a switch to an empty workspace, activating a Finder window parked in another workspace switches to it", `NewWorkspaceTests` "cancelling back to a workspace with no members activates koko", `Sources/KokoPlatform/Accessibility/AccessibilityPlan.swift:25`. koko's activation on the real Mac is not hand-checked after install yet (Issue 20).
 
 ### Back to the previous workspace
 
@@ -65,7 +65,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24-25`, `Build
 
 ⌃⌥⌘ plus a digit no workspace has shows the HUD message "No workspace n" and changes nothing else. A `koko://switch?number=n` URL is handled as the same digit, so it shows the same message (no test sends that URL through to the message). A switch naming a workspace id that no longer exists (for example a stale menu row) does nothing and shows nothing. Before koko's first launch has finished, every switch is ignored, and the digit shows no message.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:4-9`, `:91-93`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:23`, `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `Sources/KokoSpaces/AppDelegate.swift:35`, `SendTests` "switching to a number no workspace has announces it and changes nothing", "switching to a number before the first launch announces nothing and changes nothing", "switching to a number does what switching to its workspace does", `SwitchTests` "a switch before the first launch or to an unknown workspace changes nothing", `EngineHotkeyTests` "a pressed hotkey becomes its event in the stream"
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:4-9`, `:79-81`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:23`, `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `Sources/KokoSpaces/AppDelegate.swift:35`, `SendTests` "switching to a number no workspace has announces it and changes nothing", "switching to a number before the first launch announces nothing and changes nothing", "switching to a number does what switching to its workspace does", `SwitchTests` "a switch before the first launch or to an unknown workspace changes nothing", `EngineHotkeyTests` "a pressed hotkey becomes its event in the stream"
 
 ### HUD messages during switching
 
@@ -104,7 +104,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:196`, `:205`
 
 When you activate an app (⌘-Tab, Dock, click) and its focused window is on screen, nothing moves. That window becomes its workspace's most recently focused member. An activation whose window koko does not track (an app with no window, a window on another display, an ignored window) changes nothing.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:25-41`, `ActivatedTests` "activated for a shown member only makes it its workspace's most recently focused member", "activated for a window koko does not track changes nothing but the focused window"
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:21-34`, `ActivatedTests` "activated for a shown member only makes it its workspace's most recently focused member", "activated for a window koko does not track changes nothing but the focused window"
 
 ### ⌘-Tab to an app that also has a window here
 
@@ -112,7 +112,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:25-41`, `Ac
 
 When the activated window is parked but the same app has a shown window in the active workspace, koko focuses that shown window instead and switches nothing. With several, it takes the one focused most recently, else the lowest window key. This holds in build mode too. Release gate item 6 (Chrome in workspaces 1 and 2, ⌘-Tab to Chrome on 2: it stays on 2) checked it.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:42-46`, `:77-88`, `ActivatedTests` "activating a parked window whose app has a shown member here focuses that one and moves nothing"
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:35-39`, `:66-77`, `ActivatedTests` "activating a parked window whose app has a shown member here focuses that one and moves nothing"
 
 ### ⌘-Tab to an app whose windows are all elsewhere: the desk follows
 
@@ -120,7 +120,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:42-46`, `:7
 
 When the activated window is parked and its app has no shown window here, koko switches to the workspace that owns the window, with every effect of a normal switch, and focuses that window. Release gate item 6 (close Chrome on 2, ⌘-Tab: koko switches to 1) checked it. In build mode the desk does not follow; see the next behavior.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:47-59`, `ActivatedTests` "activating a parked window whose app has no shown window here switches to its workspace, then focuses that window"
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:40-48`, `ActivatedTests` "activating a parked window whose app has no shown window here switches to its workspace, then focuses that window"
 
 ### In build mode, ⌘-Tab brings the window into the workspace
 
@@ -128,7 +128,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:47-59`, `Ac
 
 While building, activating a parked window of another workspace moves it into the workspace being built, with a free placement at its last shown frame, and restores it there. It leaves its old workspace (and stops being its most recently focused member). No switch happens. See [Build mode and templates](build-mode-and-templates.md).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:54-56`, `:95-113`, `ActivatedTests` "in the building view, activating a parked window of another workspace brings it into the active one at its last shown frame", "a window brought into the building view is no longer its old workspace's most recently focused member"
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:43-45`, `:84-102`, `ActivatedTests` "in the building view, activating a parked window of another workspace brings it into the active one at its last shown frame", "a window brought into the building view is no longer its old workspace's most recently focused member"
 
 ### koko's own focus never starts another switch
 
@@ -136,7 +136,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:54-56`, `:9
 
 The focus koko gives after a switch makes macOS report an activation. That window is shown, so the activation only records it as focused, and no switch loop can start.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:37-41`, `EngineDispatchTests` "after a switch, the activation that koko's own focus causes starts no further switch"
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:30-34`, `EngineDispatchTests` "after a switch, the activation that koko's own focus causes starts no further switch"
 
 ### Rapid switches end on the last one
 
@@ -176,7 +176,7 @@ While show all lasts:
 - the focus border is not drawn (see [Focus border](focus-border.md));
 - ⌘-Tab, the Dock or a click never switches: no window is parked, so every activation takes the "shown" rule above.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:46`, `Sources/KokoCore/Workspace/WorkspaceState+Delete.swift:51`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:37-41`, `Sources/KokoCore/Drag/FocusBorderModel.swift:15`, `FocusBorderModelTests` "build mode and show all have no border", `ShowAllTests` "during show all a mouse-down over a window of any workspace arms nothing", "a window opened during show all joins the active workspace, which show all returns to", "sending the front window during show all moves its membership and parks it only when show all ends", `DeleteTests` "deleting another workspace during show all keeps show all and moves nothing" (no test activates a window during show all; that last item follows from invariant 5, "no window is parked in show all", which every core test checks)
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:46`, `Sources/KokoCore/Workspace/WorkspaceState+Delete.swift:51`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:30-34`, `Sources/KokoCore/Drag/FocusBorderModel.swift:15`, `FocusBorderModelTests` "build mode and show all have no border", `ShowAllTests` "during show all a mouse-down over a window of any workspace arms nothing", "a window opened during show all joins the active workspace, which show all returns to", "sending the front window during show all moves its membership and parks it only when show all ends", `DeleteTests` "deleting another workspace during show all keeps show all and moves nothing" (no test activates a window during show all; that last item follows from invariant 5, "no window is parked in show all", which every core test checks)
 
 ### How show all ends
 
@@ -208,22 +208,22 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24`, `Sources/
 - **Windows on other displays.** A switch only moves windows koko tracks, and it tracks only windows centred on the main display (MVP 02 keeps this). Windows on any other display are never parked or restored and stay visible in every workspace. ADR-0007 says a switch changes every display at once; so far that only means the main display. See [Displays](displays.md). `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:117-119`. No dedicated switch test uses more than one display (see the random-sequence tests below). No hand check with multiple displays recorded for switching.
 - **Where restored windows go.** Zone placements are computed inside the main display's visible frame, whatever display the zone names. Free placements and last shown frames come from frames koko saw centred on the main display: a shown window's frame is only updated while its centre is there. Invariant 6 itself only requires a known display. `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:167`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:298-299`. No dedicated switch test uses more than one display; the random-sequence tests mix them with display setups: `RandomSequenceTests` (switches, show all, activations; one to three displays) and `EngineRandomSequenceTests` (menu switches, activations; one or two displays). They check the invariants and the Engine's own consistency checks, not where each window ends up.
 - **Where parked windows go.** A corner of the main display that no other display reaches, so a neighbour shows them only when every corner is reached. See [Parking and rescue](parking-and-rescue.md). The corner tables are core tests; no switch test checks it, and nothing about focus or ⌘-Tab with two displays is recorded.
-- **Desktop focus after a switch to an empty workspace.** Which display's desktop takes the keyboard is not known; the tests use one display. Not hand-checked.
+- **koko's activation after a switch to an empty workspace.** koko shows no window, so no window on any display takes the keyboard; which display's menu bar then shows koko's menus is not known. The tests use one display. Not hand-checked.
 - **Back to the previous workspace.** A switch like any other; no test uses more than one display, and the random-sequence tests send ⌃⌥⌘B under one to three displays, checking the invariants only. Not hand-checked.
 - **HUD.** "No workspace n" appears on the screen under the mouse pointer, which can be a secondary display. `Sources/KokoPlatform/HUD/LiveHUD.swift:68-74`. No test covers the HUD panel. No hand check with multiple displays recorded.
 - **Show all and display changes.** A display configuration change during show all ends it. `DisplayChangeTests` "a display change during show all ends it and parks the other workspaces' windows again" starts with two displays (laptop and an external one beside it) and changes to the external one alone. No hand check with multiple displays recorded for show all.
 - **⌘-Tab to a window on another display.** That window is untracked, so the activation changes nothing. `ActivatedTests` covers untracked windows with one display only. No hand check with multiple displays recorded.
-- **Clicking a parked window that shows on a secondary display.** A parked window that spills onto another display (when no parking corner is clear) is still tracked and parked, so when macOS reports the click as a focus change or app activation, koko handles it as an activation of a parked window: koko focuses a shown window of the same app here, or switches to the window's workspace (in build mode it brings the window in). `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:42-59`. No test activates a parked window with more than one display. No hand check with multiple displays recorded; release gate item 5 only dragged such a window.
+- **Clicking a parked window that shows on a secondary display.** A parked window that spills onto another display (when no parking corner is clear) is still tracked and parked, so when macOS reports the click as a focus change or app activation, koko handles it as an activation of a parked window: koko focuses a shown window of the same app here, or switches to the window's workspace (in build mode it brings the window in). `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:35-48`. No test activates a parked window with more than one display. No hand check with multiple displays recorded; release gate item 5 only dragged such a window.
 
 ## Fixed values
 
 | Value | What it controls | Where |
 | --- | --- | --- |
-| "No workspace n" | HUD text for a digit with no workspace | `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:92` |
+| "No workspace n" | HUD text for a digit with no workspace | `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:80` |
 | 2.2 s, then 0.35 s fade | How long a HUD message stays and fades | `Sources/KokoPlatform/HUD/LiveHUD.swift:11-12` |
 | 14 pt | HUD margin from the screen's top-right corner | `Sources/KokoPlatform/HUD/LiveHUD.swift:13` |
 | "All windows" | Menu bar label during show all | `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:106` |
-| Lowest window key | Fallback focus after a switch, and among an app's shown windows on ⌘-Tab | `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:69`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:87` |
+| Lowest window key | Fallback focus after a switch, and among an app's shown windows on ⌘-Tab | `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:69`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:76` |
 
 ## Divergences
 
