@@ -10,7 +10,7 @@ An external status bar (the owner's sketchybar) can show koko's workspaces, ligh
 
 koko writes the desk to `~/Library/Application Support/<bundle id>/snapshot.json`, the same folder as `state.json`. The bundle id is the app's own (`dev.diegorv.koko-spaces` in `Bundle/Info.plist`, which is also the fallback). koko creates the folder if it is missing and replaces the file atomically, so a reader never sees half a file. koko only writes this file: it never reads it back, never deletes it, and keeps no `.bad` copy or migration for it.
 
-Evidence: `Sources/KokoPlatform/BarSnapshot/LiveBarSnapshotFile.swift:10`, `:15`, `:18-21`, `Sources/KokoSpaces/KokoSpacesMain.swift:12`, `Sources/KokoSpaces/KokoSpacesApp.swift:60`
+Evidence: `Sources/KokoPlatform/BarSnapshot/LiveBarSnapshotFile.swift:10`, `:15`, `:18-21`, `Sources/KokoSpaces/KokoSpacesMain.swift:12`, `Sources/KokoSpaces/KokoSpacesApp.swift:55`
 
 ### The snapshot file: exact contents
 
@@ -26,7 +26,7 @@ The file is pretty-printed JSON with sorted keys. It always has the same five to
 
 `id`, `number` and `name` are independent: a workspace with id 4 can sit on ⌃⌥⌘2 and be named "Workspace 3". `apps` lists each distinct app among the workspace's members that have a window, one entry per bundle id, sorted by bundle id, as `{ "appName": ..., "bundleId": ... }`. Two windows of one app give one entry. An unchanged desk always encodes to the same bytes.
 
-Evidence: `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:40-46`, `:49`, `:64-77`, `:80-94`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:46-49`, `BarSnapshotTests.the Contract's example keeps id, number and name apart and gives the active workspace's id`, `BarSnapshotTests.two windows of one app give one app entry, and apps are ordered by bundle id`, `BarSnapshotTests.a small state encodes to the Contract's JSON with null for an unnumbered workspace`, `BarSnapshotTests.the state before the first launched event is not ready and has no workspaces`
+Evidence: `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:40-46`, `:49`, `:64-77`, `:80-94`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:54-57`, `BarSnapshotTests.the Contract's example keeps id, number and name apart and gives the active workspace's id`, `BarSnapshotTests.two windows of one app give one app entry, and apps are ordered by bundle id`, `BarSnapshotTests.a small state encodes to the Contract's JSON with null for an unnumbered workspace`, `BarSnapshotTests.the state before the first launched event is not ready and has no workspaces`
 
 ### The app name
 
@@ -34,7 +34,7 @@ Evidence: `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:40-46`, `:49`, `:64-77
 
 `appName` is the name macOS shows for the app: the running app's localized name (what `lsappinfo` reports as `LSDisplayName`), else the installed bundle's `CFBundleDisplayName`, else its `CFBundleName`. When none of these is found, `appName` is the bundle id. The name is looked up each time the snapshot is built. The owner checked that every app in use shows its own logo in the bar; WhatsApp's name carries a leading U+200E that the bar strips.
 
-Evidence: `Sources/KokoSpaces/KokoSpacesApp.swift:93-105`, `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:74`, `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:98`, `BarSnapshotTests.an app whose name the lookup cannot give uses its bundle id as its name` (fallback only; the live lookup has no test), Issue 05 check 7 and Comments
+Evidence: `Sources/KokoPlatform/Apps/AppDisplayName.swift:4-20`, `Sources/KokoSpaces/KokoSpacesApp.swift:57`, `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:74`, `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:98`, `BarSnapshotTests.an app whose name the lookup cannot give uses its bundle id as its name` (fallback only; the live lookup has no test), Issue 05 check 7 and Comments
 
 ### When the snapshot is written
 
@@ -42,7 +42,7 @@ Evidence: `Sources/KokoSpaces/KokoSpacesApp.swift:93-105`, `Sources/KokoCore/Bar
 
 After every event that changes the saved state in a way other than window titles (a switch, a new, deleted or renamed workspace, a window joining or leaving, a window sent to another workspace, a window moved or resized), koko builds the snapshot. It writes the file only when the snapshot differs from the last one it wrote successfully. So focus changes inside a workspace and title changes build nothing, and show all, build mode, moving a window, or a second window of an app the workspace already lists write nothing, because none of them changes what the snapshot holds. The owner measured pill 2 lighting 89 ms after koko wrote the snapshot for ⌃⌥⌘2.
 
-Evidence: `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:37-53`, `:92-110`, `Sources/KokoCore/RuntimeState/RuntimeStateChange.swift:15-28`, `Sources/KokoCore/Workspace/WorkspaceState+ShowAll.swift:9-14`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:10-20`, `EngineBarSnapshotTests.a switch writes a snapshot whose active is the new workspace, after state.json and before the post`, `EngineBarSnapshotTests.a title-only change writes no snapshot and posts nothing`, `EngineBarSnapshotTests.a focus change within the workspace leaves the snapshot as it was and posts nothing`, Issue 05 checks 3 and 5 (show all and build mode not writing are read from the code; no test)
+Evidence: `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:37-53`, `:92-110`, `Sources/KokoCore/RuntimeState/RuntimeStateChange.swift:15-28`, `Sources/KokoCore/Workspace/WorkspaceState+ShowAll.swift:9-14`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:20-30`, `EngineBarSnapshotTests.a switch writes a snapshot whose active is the new workspace, after state.json and before the post`, `EngineBarSnapshotTests.a title-only change writes no snapshot and posts nothing`, `EngineBarSnapshotTests.a focus change within the workspace leaves the snapshot as it was and posts nothing`, Issue 05 checks 3 and 5 (show all and build mode not writing are read from the code; no test)
 
 ### A new workspace shows up before it is named
 
@@ -50,7 +50,7 @@ Evidence: `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:37-53`, `:92-11
 
 Choosing New workspace writes a snapshot at once: the new workspace is already in it, active, with its default name ("Workspace N"), while the name prompt is still open. Confirming a different name (trimmed; an empty one keeps the default) rewrites the snapshot with it. Cancelling the prompt deletes the workspace and makes the previous one active, which writes the snapshot again without it.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:38-52`, `:62-83`, `:99-104`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:76-82`, `EngineBarSnapshotTests.a switch writes a snapshot whose active is the new workspace, after state.json and before the post` (asserts the snapshot after New workspace has the new workspace active; the cancel case is read from the code)
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:46-60`, `:70-91`, `:107-112`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:86-92`, `EngineBarSnapshotTests.a switch writes a snapshot whose active is the new workspace, after state.json and before the post` (asserts the snapshot after New workspace has the new workspace active; the cancel case is read from the code)
 
 ### Order: state, then snapshot, then notification
 
@@ -58,7 +58,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:38-52`, `:62-8
 
 `snapshot.json` never holds a desk newer than `state.json`: each snapshot write waits for the `state.json` write it follows, and snapshot writes run one at a time in event order, so an older desk never lands after a newer one. The notification is posted only after the snapshot write has finished, so a bar that reads the file on the notification always sees that desk. The snapshot write never delays window moves: koko waits for `state.json` before moving windows, but not for the snapshot.
 
-Evidence: `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:65-82`, `:92-110`, `Sources/KokoPlatform/Engine/Engine.swift:236-245`, `EngineBarSnapshotTests.a switch writes a snapshot whose active is the new workspace, after state.json and before the post`, `EngineBarSnapshotTests.while the snapshot write is held, a switch's restores and parks still run, and the post waits for the write`, `EngineBarSnapshotTests.two switches in a row write their snapshots one at a time, the second after the first`
+Evidence: `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:65-82`, `:92-110`, `Sources/KokoPlatform/Engine/Engine.swift:272-281`, `EngineBarSnapshotTests.a switch writes a snapshot whose active is the new workspace, after state.json and before the post`, `EngineBarSnapshotTests.while the snapshot write is held, a switch's restores and parks still run, and the post waits for the write`, `EngineBarSnapshotTests.two switches in a row write their snapshots one at a time, the second after the first`
 
 ### A failed write
 
@@ -82,7 +82,7 @@ Evidence: `Sources/KokoPlatform/BarSnapshot/LiveDeskChangeNotifier.swift:8`, `:1
 
 Before the first `launched` event, every event leaves the state unchanged, so nothing is written: the first snapshot of a run comes from the launch and already has `ready: true` and a new `pid`. It is always written, even when the desk matches the file on disk, because koko starts with no record of a last snapshot. Until then, including while koko waits for the Accessibility permission, `snapshot.json` still holds the previous run's desk with the previous run's `pid`. A `ready: false` snapshot can be built but, from the code paths read, is never written by the running app.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `Sources/KokoPlatform/Engine/Engine+Launch.swift:19-28`, `Sources/KokoPlatform/Engine/Engine.swift:85` (`lastSnapshot` starts nil), `EngineBarSnapshotTests.a switch writes a snapshot whose active is the new workspace, after state.json and before the post` (the first snapshot written, by the launch, has an active workspace), `SendTests.switching to a number before the first launch announces nothing and changes nothing` (the "nothing before the launch" part is tested for this event only)
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `Sources/KokoPlatform/Engine/Engine+Launch.swift:19-28`, `Sources/KokoPlatform/Engine/Engine.swift:107` (`lastSnapshot` starts nil), `EngineBarSnapshotTests.a switch writes a snapshot whose active is the new workspace, after state.json and before the post` (the first snapshot written, by the launch, has an active workspace), `SendTests.switching to a number before the first launch announces nothing and changes nothing` (the "nothing before the launch" part is tested for this event only)
 
 ### Quit
 
@@ -90,7 +90,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `Source
 
 On quit, koko waits for any pending snapshot write and its notification before it exits, within the 3-second quit timeout (past it, koko exits anyway). Quitting does not change the snapshot (a quit restores parked windows but changes no workspace, membership or active workspace), so nothing new is written and the file keeps the last desk and koko's now-dead `pid`. The bar detects koko is gone by checking the `pid`. The owner checked that quitting leaves the pills as they were and relaunching repaints them.
 
-Evidence: `Sources/KokoPlatform/Engine/Engine.swift:177-182`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:123-127`, `Sources/KokoPlatform/Engine/Engine+Termination.swift:6`, `:15-25`, `EngineBarSnapshotTests.quit returns only after the pending snapshot write and its post` (also asserts one snapshot write for the launch and the quit together), Issue 05 check 6
+Evidence: `Sources/KokoPlatform/Engine/Engine.swift:205-210`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:141-145`, `Sources/KokoPlatform/Engine/Engine+Termination.swift:6`, `:15-25`, `EngineBarSnapshotTests.quit returns only after the pending snapshot write and its post` (also asserts one snapshot write for the launch and the quit together), Issue 05 check 6
 
 ### The switch URL
 
@@ -114,7 +114,7 @@ Evidence: `Sources/KokoCore/Events/SwitchURL.swift:10-20`, `Sources/KokoSpaces/A
 
 koko drops a switch URL (and logs it at notice level under `url`) unless its last permission reading says it holds the Accessibility permission, including after the permission was revoked. The trust check in the delegate has no test.
 
-Evidence: `Sources/KokoSpaces/AppDelegate.swift:31-34`, `Sources/KokoPlatform/Engine/Engine.swift:26`, `Sources/KokoPlatform/Engine/Engine+Trust.swift:14-31`
+Evidence: `Sources/KokoSpaces/AppDelegate.swift:31-34`, `Sources/KokoPlatform/Engine/Engine.swift:27`, `Sources/KokoPlatform/Engine/Engine+Trust.swift:14-31`
 
 ### A click that launches koko does not switch
 
@@ -122,15 +122,23 @@ Evidence: `Sources/KokoSpaces/AppDelegate.swift:31-34`, `Sources/KokoPlatform/En
 
 When koko is not running, a click on a pill starts koko but does not switch. From the code, koko reads the permission synchronously while it starts, in the composition root. If AppKit hands over the URL after that, which is the usual order but not visible in the code, a granted permission means the URL passes the trust check and is queued as a switch. The launch first reads `state.json` and scans windows, and koko ignores every event before the launch has been handled, so a URL queued ahead of it does nothing and is not logged. Without the permission, the URL is dropped and logged. The owner checked the launch case: koko opened on the saved workspace.
 
-Evidence: `Sources/KokoSpaces/KokoSpacesApp.swift:54-62`, `:68`, `:83`, `Sources/KokoPlatform/Trust/LiveTrustSource.swift:49-63`, `Sources/KokoPlatform/Engine/Engine+Trust.swift:14-25`, `Sources/KokoPlatform/Engine/Engine+Launch.swift:19-28`, `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `SendTests.switching to a number before the first launch announces nothing and changes nothing`, Issue 05 Comments (see Open points: the Issue's Notes give a different reason)
+Evidence: `Sources/KokoSpaces/KokoSpacesApp.swift:49-57`, `:81`, `Sources/KokoPlatform/Trust/LiveTrustSource.swift:49-63`, `Sources/KokoPlatform/Engine/Engine+Trust.swift:14-25`, `Sources/KokoPlatform/Engine/Engine+Launch.swift:19-28`, `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `SendTests.switching to a number before the first launch announces nothing and changes nothing`, Issue 05 Comments (see Open points: the Issue's Notes give a different reason)
 
 ### The top inset
 
 `core` · `tested` · `hand-checked`
 
-`defaults write dev.diegorv.koko-spaces barTopInset 54` makes koko treat the top 54 points of every display's visible frame (below the macOS menu bar) as unusable. Everything koko computes from a display's visible frame uses the smaller frame: where zoned windows go, the zone overlay and drop targets while you drag, resizing zones by a window's edges, build mode templates, the rescue of a lost window, and moving windows onto the main display after a display change (centring, or proportional mapping from the old display's frame). So zoned windows sit below the bar. The value is read once at launch, so a change needs a relaunch. It accepts a number or a numeric string (what a plain `defaults write` stores). Missing, non-numeric, NaN or infinite counts as 0; a negative value counts as 0 (it is passed through and clamped when the frame is cut). An inset taller than the display leaves a zero-height usable area at the bottom. The park point is at the bottom-right of the visible frame, so the inset never moves it. The owner checked that after a relaunch the visible frame started at y=84 and a zoned window moved below the bar at the next switch.
+A `barTopInset` of 54 makes koko treat the top 54 points of every display's visible frame (below the macOS menu bar) as unusable. Everything koko computes from a display's visible frame uses the smaller frame: where zoned windows go, the zone overlay and drop targets while you drag, resizing zones by a window's edges, build mode templates (built-in and yours), the rescue of a lost window, and moving windows onto the main display after a display change (centring, or proportional mapping from the old display's frame). So zoned windows sit below the bar. The value is read once at launch, so a change needs a relaunch (next behavior for where it comes from). A negative value counts as 0 (it is passed through and clamped when the frame is cut). An inset taller than the display leaves a zero-height usable area at the bottom. A bottom parking corner's park point is at the bottom of the visible frame, so the inset does not move it; a top corner's park point is the visible frame's top, so the inset moves it down by the same amount. The owner checked, with the inset set through the defaults key in MVP 01, that after a relaunch the visible frame started at y=84 and a zoned window moved below the bar at the next switch.
 
-Evidence: `Sources/KokoSpaces/KokoSpacesApp.swift:39-42`, `:55`, `Sources/KokoCore/Displays/BarTopInset.swift:9-12`, `Sources/KokoCore/Workspace/Frame.swift:29-32`, `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:16-32`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:140-142`, `:150-152`, `Sources/KokoCore/Parking/ParkingGeometry.swift:18-31`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:91`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:32`, `:46-47`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:102`, `:133`, `:152`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:48`, `BarTopInsetTests.a defaults value becomes points and anything not a number counts as 0`, `FrameTests.a top inset moves the top down and never leaves a negative height`, Issue 01, Issue 05 Comments
+Evidence: `Sources/KokoSpaces/KokoSpacesApp.swift:30-37`, `:50`, `Sources/KokoCore/Displays/BarTopInset.swift:10-13`, `Sources/KokoCore/Workspace/Frame.swift:29-32`, `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:16-32`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:147-158`, `:165-167`, `Sources/KokoCore/Parking/ParkingGeometry.swift:56-75`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:95`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:32`, `:46-47`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:102`, `:133`, `:152`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:58`, `BarTopInsetTests.a defaults value becomes points and anything not a number counts as 0`, `FrameTests.a top inset moves the top down and never leaves a negative height`, Issue 01, Issue 05 Comments
+
+### Setting the inset: settings.json and the Settings window
+
+`core` · `tested`
+
+The inset is the `barTopInset` entry of `settings.json`, in points; a missing entry is 0. On the first launch without `settings.json`, the `barTopInset` defaults key is copied into the file once (a number or a numeric string, which is what a plain `defaults write dev.diegorv.koko-spaces barTopInset 54` stores; missing, non-numeric, NaN or infinite counts as 0) and never read again, so a later `defaults write` has no effect. The Settings window has a "Bar top inset (points)" field with "Applies after koko relaunches." under it: the displays keep the inset koko launched with, since a live change would recompute every zone and re-fit zoned windows. A negative or non-finite value typed there is refused and changes nothing. Restore defaults sets it to 0, also for the next launch. The value is handed to `settings.json`, but the file keeps the inset it held, so the next launch does not use the typed value (see "Divergences").
+
+Evidence: `Sources/KokoCore/Settings/UserSettings.swift:12-13`, `:43-51`, `Sources/KokoCore/Settings/UserSettings+Codable.swift:22`, `Sources/KokoPlatform/Settings/LiveSettingsFile.swift:25-46`, `Sources/KokoPlatform/Engine/Engine+Settings.swift:19-27`, `Sources/KokoSpaces/SettingsWindowView.swift:40-49`, `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:38-40`, `UserSettingsTests.the defaults values become the settings`, `UserSettingsTests.values the defaults keys rejected are rejected the same way`, `LiveSettingsFileTests.with no file the defaults keys are copied into a new file`, `LiveSettingsFileTests.once the file exists the defaults keys are not read`, `EngineSettingsTests.the inset is written`, `EngineSettingsTests.a negative or non-finite inset changes and writes nothing`, `SettingsWindowModelTests.the border and inset rows have their titles and the inset says it waits for a relaunch`. Issue 13's hand check (change the inset, relaunch, see the bar gap change) is still open.
 
 ### Free windows stay under the bar
 
@@ -138,7 +146,7 @@ Evidence: `Sources/KokoSpaces/KokoSpacesApp.swift:39-42`, `:55`, `Sources/KokoCo
 
 The inset changes where zones go, not where a window with a free placement goes. A free window keeps its own frame, so one that overlaps the bar keeps covering it after a switch or a relaunch. The owner accepted this as a known limit.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:153-154`, Issue 05 check 1 (unticked) and Comments
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:168-169`, Issue 05 check 1 (unticked) and Comments
 
 ### koko's own panels ignore the inset
 
@@ -146,7 +154,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:153-154`, Issu
 
 The announcement panel (for example "No workspace N"), the build mode panel and the name prompt are placed from the visible frame macOS reports, not the one cut by `barTopInset`. The announcement sits 14 points from the top-right of the screen under the pointer and the build mode panel 12 points below the top centre of the main display, so with a 54-point inset both land inside the bar's band. Both are drawn at the screen-saver level or above; whether they cover the bar on screen has not been checked. The name prompt sits a quarter of the way down the main display and is not affected in practice.
 
-Evidence: `Sources/KokoPlatform/HUD/LiveHUD.swift:13`, `:58`, `:68-74`, `Sources/KokoSpaces/BuildModePanelController.swift:43-46`, `:57`, `Sources/KokoSpaces/NamePromptController.swift:52-56`
+Evidence: `Sources/KokoPlatform/HUD/LiveHUD.swift:13`, `:58`, `:68-74`, `Sources/KokoSpaces/BuildModePanelController.swift:45-48`, `:59`, `Sources/KokoSpaces/NamePromptController.swift:70-74`
 
 ## What a bar can and cannot do through this bridge
 
@@ -169,19 +177,20 @@ A bar cannot:
 
 - A focus border that takes the active workspace's colour through this bridge. Not built. (Why: Issue 06 wontfix; JankyBorders was uninstalled and koko draws its own border, see [Focus border](focus-border.md).)
 - Moving free windows out of the bar's band. A free window that overlaps the bar stays there. (Why: Issue 05 check 1, accepted by the owner as a known limit.)
-- Changing `barTopInset` without a relaunch. The value is read once at launch. (Why: Issue 01, by design.)
+- Changing `barTopInset` without a relaunch, from the Settings window too. The value is read once at launch. (Why: Issue 01, by design; MVP 02 Issue 13 kept the relaunch, since a live change would recompute every zone.)
+- An inset typed in the Settings window taking effect after the relaunch. The next launch reads the inset `settings.json` held before (see "Divergences").
 - An inset per display, or only on the display that shows the bar. The same inset applies to every display. (Why: not built.)
 - A per-display snapshot. There is one desk. (Why: ADR-0007; bar-bridge spec, Out of Scope.)
 - Apps of members whose app is not running. Only members with a window are listed; in this build every member has one. (Why: missing apps are not built.)
-- A `settings.json`. The inset lives in `defaults`. (Why: ADR-0009, an exception to SW-34.)
 - Authentication of the URL. Any local process can switch workspaces through it, as the hotkey can. (Why: ADR-0009.)
 - Switching through a URL that launches koko. The click starts koko, which opens on the saved workspace and does not switch. (Why: the URL arrives before the launch is handled, see [A click that launches koko does not switch](#a-click-that-launches-koko-does-not-switch); Issue 05 Comments.)
 - Keeping koko's announcement and build mode panels out of the bar's band. They are placed from macOS's own visible frame. (Why: not built; `barTopInset` only reaches the display provider.)
+- Hand check still open from MVP 02: Issue 13 (change the inset in Settings, relaunch, see the bar gap change).
 
 ## Multiple displays
 
 - Snapshot: it has no display information and is the same whatever is connected; it describes the one desk. No test uses more than one display. No hand check with multiple displays recorded.
-- Top inset: applied to every connected display's visible frame, including displays with no bar; there is no way to set it for one display only. Zones, the drag overlay, build mode templates, the rescue and the park point all use the main display's (the one with the macOS menu bar) visible frame. On another display the inset only matters after a display change, when koko maps a window from that display's visible frame proportionally onto the main display's. Outside a display change, a window with a free placement on a secondary display is never moved by the inset. No test uses more than one display with an inset, and the live display provider has no test. No hand check with multiple displays recorded (the owner's check ran in clamshell mode with one external display).
+- Top inset: one value for every display, whether set in the Settings window or the file; applied to every connected display's visible frame, including displays with no bar; there is no way to set it for one display only. Zones, the drag overlay, build mode templates, the rescue and the park point all use the main display's (the one with the macOS menu bar) visible frame. On another display the inset only matters after a display change, when koko maps a window from that display's visible frame proportionally onto the main display's. Outside a display change, a window with a free placement on a secondary display is never moved by the inset. No test uses more than one display with an inset, and the live display provider has no test. No hand check with multiple displays recorded (the owner's check ran in clamshell mode with one external display).
 - koko's own panels: the announcement appears on the display under the pointer, at the top of macOS's visible frame there, whatever the inset; the build mode panel and the name prompt are on the main display. Untested; no hand check with multiple displays recorded.
 - Switch URL: does not depend on displays; a switch changes every display together (see [Switching](switching-and-show-all.md)). No test uses more than one display. No hand check with multiple displays recorded.
 - Notification: does not depend on displays.
@@ -196,17 +205,18 @@ A bar cannot:
 | Pretty-printed, sorted keys | JSON formatting of the snapshot | `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:92` |
 | `dev.diegorv.koko-spaces.deskChanged` | Notification name | `Sources/KokoPlatform/BarSnapshot/LiveDeskChangeNotifier.swift:8` |
 | `koko` scheme, `switch` host, `number` 1...9 | Switch URL format | `Sources/KokoCore/Events/SwitchURL.swift:12-17`, `Bundle/Info.plist:21-28` |
-| `barTopInset`, default 0 points | Top inset key | `Sources/KokoSpaces/KokoSpacesApp.swift:41-42`, `Sources/KokoCore/Displays/BarTopInset.swift:10` |
+| `barTopInset`, default 0 points | Top inset entry of `settings.json`; the defaults key of the same name is read once, on the first launch without the file | `Sources/KokoCore/Settings/UserSettings+Codable.swift:22`, `Sources/KokoCore/Settings/UserSettings.swift:24`, `Sources/KokoCore/Displays/BarTopInset.swift:11` |
+| "Applies after koko relaunches." | Note beside the Settings window's inset field | `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:40` |
 | 3 s | Longest quit wait, which bounds the wait for the last snapshot | `Sources/KokoPlatform/Engine/Engine+Termination.swift:6` |
 | `bar-snapshot`, `url` | Log categories for failed snapshot writes and dropped URLs | `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:11`, `Sources/KokoSpaces/AppDelegate.swift:14` |
 
 ## Divergences
 
-- None found.
+- Issue 13 says the inset typed in the Settings window is saved to `settings.json` and applies after a relaunch. It is handed to `LiveSettingsFile.save`, which writes only the templates over what the file holds, so the relaunch reads the old inset and the typed one never applies: once the file decodes, `onDisk.templates = settings.templates` is the only value taken from the settings given (`Sources/KokoPlatform/Settings/LiveSettingsFile.swift:83-89`). See [Persistence and recovery](persistence-and-recovery.md).
 
 ## Open points
 
-- A boolean `barTopInset` (`defaults write ... -bool true`) counts as 1 point, since it reads as a number. A review noted it and judged it harmless (Issue 01 Comments); no test covers it.
+- A boolean `barTopInset` defaults key (`defaults write ... -bool true`) counts as 1 point when it is copied on the first launch, since it reads as a number. A review noted it and judged it harmless (Issue 01 Comments); no test covers it.
 - The app name is looked up only when a snapshot is built, which happens only after a change to the saved state other than titles. If the name macOS reports for an app changes while nothing else does, the file keeps the old name until the next such change. The code shows this; its effect on the bar has not been checked.
 - Why a click that launches koko does not switch. Issue 05 Notes say the URL arrives before the first permission reading and is dropped by the trust check, and the end result was hand-checked. The code reads the permission synchronously in the composition root (`KokoSpacesApp.init`, through `engine.start()`), which AppKit normally runs before it delivers a launch URL; if so, a trusted launch queues the switch and the core ignores it because it comes before `launched`, with no log line. Which path runs (and so whether the `url` log shows the drop) needs a look at the log on the real Mac.
 - After a crash, `snapshot.json` keeps the dead process's `pid`. If macOS reuses that `pid` for another process before koko writes again, a bar using the `pid` check would treat the stale desk as live. The code has no guard against this; whether it matters is the bar's call.

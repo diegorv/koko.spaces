@@ -1,6 +1,6 @@
 # Focus border
 
-koko draws one coloured outline around the window that has focus, so you can see at a glance where your typing goes. It only does this for a shown member of the active workspace placed in a zone, and only after you set a colour in koko's defaults. Free windows, windows koko does not track, drags, build mode and show all get no border.
+koko draws one coloured outline around the window that has focus, so you can see at a glance where your typing goes. It only does this for a shown member of the active workspace placed in a zone, and only while a colour is set, in the Settings window or in `settings.json`. Free windows, windows koko does not track, drags, build mode and show all get no border.
 
 ## Behaviors
 
@@ -8,25 +8,25 @@ koko draws one coloured outline around the window that has focus, so you can see
 
 `core` · `tested`
 
-koko draws no border at all unless the defaults key `focusBorderColor` holds a `#RRGGBB` or `#RRGGBBAA` string (hex digits in either case). With no key, or any other value (no leading `#`, wrong length, a non-hex digit, a sign, a number instead of a string), koko never builds the border. The colour is sRGB; with `#RRGGBB` it is fully opaque, and the last pair of `#RRGGBBAA` sets the opacity (so `#00000000` is a valid but invisible border).
+koko draws no border at all unless its settings hold a colour. In `settings.json` the colour is the `focusBorderColor` entry, a `#RRGGBB` or `#RRGGBBAA` string (hex digits in either case); koko writes it in capitals, and without the alpha pair when it is opaque. A missing entry, or any other value (no leading `#`, wrong length, a non-hex digit, a sign), is no colour, so no border. The colour is sRGB; with `#RRGGBB` it is fully opaque, and the last pair of `#RRGGBBAA` sets the opacity (so `#00000000` is a valid but invisible border). On the first launch without `settings.json`, the `focusBorderColor` defaults key is copied into the file once under the same rules (it may also be a number there, which is no colour), and it is never read again (see [Persistence and recovery](persistence-and-recovery.md)). The Settings window turns the border on and off (next behaviors).
 
-Evidence: `Sources/KokoCore/Displays/FocusBorderSettings.swift:26-35`, `Sources/KokoSpaces/KokoSpacesApp.swift:43-53`, `FocusBorderSettingsTests.a #RRGGBB or #RRGGBBAA string becomes the border colour`, `FocusBorderSettingsTests.no value, garbage or a non-string value is no colour`
+Evidence: `Sources/KokoCore/Displays/FocusBorderSettings.swift:42-53`, `Sources/KokoCore/Settings/UserSettings.swift:33-37`, `Sources/KokoCore/Settings/UserSettings+Codable.swift:14-21`, `:39-45`, `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:70-79`, `FocusBorderSettingsTests.a #RRGGBB or #RRGGBBAA string becomes the border colour`, `FocusBorderSettingsTests.no value, garbage or a non-string value is no colour`, `SettingsCodecTests.the file holds the schema version and the colour as a hex string, opaque without the alpha pair`, `SettingsCodecTests.no colour leaves the key out`, `SettingsCodecTests.a bad colour is no border and a width that is not positive is 4, as with the defaults keys`, `UserSettingsTests.a colour and a width give the border style`
 
 ### Border width
 
 `core` · `tested`
 
-The defaults key `focusBorderWidth` sets the width in points. It takes a number or a numeric string, which is what `defaults write <domain> focusBorderWidth 6` stores. With no key, 0, a negative value, `nan`, `inf` or anything that is not a number, the width is 4. There is no upper limit. The width is read only when a colour is set.
+The `focusBorderWidth` entry of `settings.json` is the width in points. A missing entry, 0, a negative value or a value that is not finite counts as 4. There is no upper limit. The first-launch copy of the `focusBorderWidth` defaults key takes a number or a numeric string, which is what `defaults write <domain> focusBorderWidth 6` stores, under the same rule. The width is kept whether or not a colour is set, and is drawn only with one.
 
-Evidence: `Sources/KokoCore/Displays/FocusBorderSettings.swift:22`, `Sources/KokoCore/Displays/FocusBorderSettings.swift:41-45`, `Sources/KokoSpaces/KokoSpacesApp.swift:46-50`, `FocusBorderSettingsTests.a defaults value becomes the border width and anything not a positive number counts as 4`
+Evidence: `Sources/KokoCore/Displays/FocusBorderSettings.swift:33-40`, `Sources/KokoCore/Displays/FocusBorderSettings.swift:55-63`, `Sources/KokoCore/Settings/UserSettings+Codable.swift:17-21`, `FocusBorderSettingsTests.a defaults value becomes the border width and anything not a positive number counts as 4`, `FocusBorderSettingsTests.only a finite positive width is a width the field takes`, `SettingsCodecTests.the built-in settings are no border, a width of 4 and no inset`
 
-### Settings are read once, at launch
+### Changing the border in the Settings window
 
-`core` · `untested`
+`core` · `tested`
 
-Both keys are read from koko's own defaults domain (its bundle id) when koko starts, the same way as `barTopInset`. Changing either one has no effect until you quit and relaunch koko. There is no menu item or window for them.
+The Settings window has a "Focus border" toggle and, while it is on, a "Color" picker (with opacity) and a "Width (points)" field. A change applies at once: the border is restyled, drawn or removed as soon as the settings change, with no relaunch. Turning the toggle off clears the colour, so no border; turning it on again gives back the colour it had when it was turned off, kept until koko quits, or the system blue `#0A84FF` when there is none (after a relaunch or Restore defaults). A width that is not finite and positive is refused and changes nothing. A picked colour that does not convert to sRGB is ignored, never taken as off. Restore defaults turns the border off and sets the width to 4. Editing `settings.json` by hand while koko runs takes effect only at the next launch. koko hands each change to `settings.json`, but the file keeps the values it held, so after a relaunch the border is as it was before (see "Divergences").
 
-Evidence: `Sources/KokoSpaces/KokoSpacesApp.swift:25-26`, `Sources/KokoSpaces/KokoSpacesApp.swift:43-51`, `Sources/KokoSpaces/KokoSpacesMain.swift:12`
+Evidence: `Sources/KokoSpaces/SettingsWindowView.swift:151-197`, `Sources/KokoPlatform/Engine/Engine+Settings.swift:4-17`, `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:6-10`, `:49-61`, `:70-89`, `Sources/KokoSpaces/KokoSpacesApp.swift:30-37`, `:46-48`, `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:34-43`, `EngineSettingsTests.a colour turns the border on and is written, keeping the other settings`, `EngineSettingsTests.a new colour and a new width give the new border, each written in turn`, `EngineSettingsTests.clearing the colour removes the border and is written`, `EngineSettingsTests.a width that is not finite and positive changes and writes nothing`, `UserSettingsTests.updating the colour or the width gives the new border style`, `UserSettingsTests.clearing the colour removes the border`, `SettingsWindowModelTests.turning the border on starts from the system blue`, `SettingsWindowModelTests.the border and inset rows have their titles and the inset says it waits for a relaunch`. The tests check the settings the border reads; the panel's restyle (`FocusBorder`) and the toggle's kept colour are code no test drives, and Issue 13's hand checks (the border changing at once, a refused width resetting the field, the toggle bringing back its colour) are still open.
 
 ### A focused zoned window gets the border
 
@@ -34,7 +34,7 @@ Evidence: `Sources/KokoSpaces/KokoSpacesApp.swift:25-26`, `Sources/KokoSpaces/Ko
 
 When a window takes focus and it is a shown member of the active workspace, not left alone, and placed in a zone in the current display configuration, koko outlines it at the frame it has recorded for that window. All of these must hold, and also: no drag is under way, and the desk is in its normal view (not build mode, not show all).
 
-Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:14-26`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:29-33`, `FocusBorderModelTests.the focused window placed in a zone is outlined at its shown frame`, `ActivatedTests.activated for a shown member makes its window the focused window`
+Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:14-26`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:37-41`, `FocusBorderModelTests.the focused window placed in a zone is outlined at its shown frame`, `ActivatedTests.activated for a shown member makes its window the focused window`
 
 ### Free windows, untracked windows and no window get no border
 
@@ -42,7 +42,7 @@ Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:14-26`, `Sources/KokoCor
 
 When focus goes to a member with a free placement, the border goes away. When focus goes to a window koko does not track (Spotlight, a dialog, a window of an app in no workspace, a window on a display other than the main one), or macOS reports no focused window, koko forgets which window had focus and the border goes away. It comes back only on the next focus change to a zoned member.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:21-28`, `Sources/KokoCore/Drag/FocusBorderModel.swift:20`, `FocusBorderModelTests.a focused free window, an untracked window and no window have no border`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:29-36`, `Sources/KokoCore/Drag/FocusBorderModel.swift:20`, `FocusBorderModelTests.a focused free window, an untracked window and no window have no border`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`
 
 ### How koko learns which window has focus
 
@@ -54,7 +54,7 @@ The step after the scan uses the focused window of whichever app is frontmost wh
 
 The scan-then-activate step is tested; the notification wiring has no test.
 
-Evidence: `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:20-23`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:97-101`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:54-57`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:97-105`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:17-34`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:125-130`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:21-28`, `EngineObservingTests.an activation asked with a scan reaches the core after the observation, even when a newer scan replaces it`
+Evidence: `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:20-23`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:97-101`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:54-57`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:97-105`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:17-34`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:136-141`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:29-36`, `EngineObservingTests.an activation asked with a scan reaches the core after the observation, even when a newer scan replaces it`
 
 ### Activating a parked window
 
@@ -62,23 +62,23 @@ Evidence: `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:20-23`,
 
 When you activate a parked window (⌘Tab, the Dock) whose app has a shown member in the active workspace, koko focuses that shown member instead, and the border follows it if it is zoned. When you activate a parked window of another workspace outside build mode, koko switches to that workspace and that window becomes the focused one; once the switch shows it, it gets the border if it is zoned there. See [Switching](switching-and-show-all.md) for the switch itself.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:34-47`, `ActivatedTests.activating a parked window whose app has a shown member here makes that member's window the focused one`, `ActivatedTests.activating a parked window of another workspace makes it the focused window`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:42-59`, `ActivatedTests.activating a parked window whose app has a shown member here makes that member's window the focused one`, `ActivatedTests.activating a parked window of another workspace makes it the focused window`
 
 ### Switching workspaces
 
 `core` · `tested`
 
-When you switch away, the window that had the border is parked and the border goes away at once. koko then focuses the target workspace's most recently focused member; when macOS reports that focus, the border appears on it if it is zoned. If the target workspace has no shown member, the app in front keeps focus and no border is drawn until focus changes.
+When you switch away, the window that had the border is parked and the border goes away at once. koko then focuses the target workspace's most recently focused member; when macOS reports that focus, the border appears on it if it is zoned. If the target workspace has no shown member, koko gives the keyboard to the desktop and no border is drawn until focus changes.
 
-Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:17-20`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:158-166`, `FocusBorderModelTests.a window parked by a switch away has no border` (the test switches by creating a new workspace), `FocusBorderModelTests.a shown zoned member of a workspace that is not active has no border`
+Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:17-20`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:173-184`, `FocusBorderModelTests.a window parked by a switch away has no border` (the test switches by creating a new workspace), `FocusBorderModelTests.a shown zoned member of a workspace that is not active has no border`
 
 ### Sending the focused window away
 
 `core` · `untested`
 
-When you send the front window to another workspace, it leaves the active workspace and is parked, so its border goes away at once. koko focuses the next member of the active workspace, and the border appears on it when macOS reports that focus, if it is zoned. During show all there is no border anyway. See [Send and hotkeys](send-and-hotkeys.md).
+When you send the front window to another workspace, it leaves the active workspace and is parked, so its border goes away at once. koko focuses the next member of the active workspace, and the border appears on it when macOS reports that focus, if it is zoned. With no shown member left, the desktop gets the keyboard and there is no border. During show all there is no border anyway. See [Send and hotkeys](send-and-hotkeys.md).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:36-48`, `Sources/KokoCore/Drag/FocusBorderModel.swift:17-20`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:37-51`, `Sources/KokoCore/Drag/FocusBorderModel.swift:17-20`
 
 ### No border while the mouse button holds a window
 
@@ -112,7 +112,7 @@ Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:17`, `FocusBorderModelTe
 
 The border is redrawn from koko's state every time the state changes. It sits at the frame koko has recorded for the window: the zone's frame right after a snap, a divider move or a restore, and the frame macOS reports at the next window scan (moves and resizes trigger one) when the window ends up somewhere else, for example when an app refuses the zone's size. Because a restore records the new frame at once, the border can arrive a moment before the window does.
 
-Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:45-55`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:67-70`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:135-142`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:277-279`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:25-28`
+Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:49-61`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:67-70`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:135-142`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:297-299`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:25-28`
 
 ### When the focused window closes
 
@@ -128,7 +128,7 @@ Evidence: `Sources/KokoCore/Drag/FocusBorderModel.swift:16`
 
 The border is a rounded outline (corner radius 12) in the configured colour, centred on the window's edge: half of its width lies over the window, half outside. koko adds no fade or animation when it appears, moves or disappears. It has no shadow.
 
-Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:20`, `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:33-41`, `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:64-77`
+Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:28`, `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:40-46`, `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:80-86`
 
 ### The border never gets in the way
 
@@ -136,7 +136,7 @@ Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:20`, `Sources/Koko
 
 The border is a click-through panel that never takes focus, so clicks pass through to the window underneath and focus is never stolen from the outlined window. It floats at AppKit's floating level, above normal windows and below menus (whether it sits below Spotlight was not checked). Its window layer is not 0, so koko's drag tracker never grabs it as the window under the cursor (the problem the owner had with JankyBorders), and koko's eligibility rule never manages it.
 
-Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:24-35`, `Sources/KokoCore/Drag/WindowUnderCursor.swift:13-15`, `Sources/KokoCore/Eligibility/Eligibility.swift:55-59`
+Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:31-42`, `Sources/KokoCore/Drag/WindowUnderCursor.swift:13-15`, `Sources/KokoCore/Eligibility/Eligibility.swift:55-59`
 
 ### Focus is runtime-only
 
@@ -144,7 +144,7 @@ Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:24-35`, `Sources/K
 
 Which window has focus is never written to the runtime state file, a focus change alone does not trigger a write, and after a relaunch (as on a fresh launch) koko starts with no focused window (no border until the next focus change).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState.swift:25-28`, `Sources/KokoCore/Workspace/WorkspaceState.swift:62-69`, `Sources/KokoCore/RuntimeState/RuntimeStateChange.swift:22-27`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:32`, `RuntimeStateCodecTests.the focused window is not in the JSON and a decoded state has none`, `RuntimeStateCodecTests.a change to the focused window alone is no runtime state change`, `RelaunchTests.a relaunch starts with no focused window`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState.swift:25-28`, `Sources/KokoCore/Workspace/WorkspaceState.swift:69-76`, `Sources/KokoCore/RuntimeState/RuntimeStateChange.swift:22-27`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:32`, `RuntimeStateCodecTests.the focused window is not in the JSON and a decoded state has none`, `RuntimeStateCodecTests.a change to the focused window alone is no runtime state change`, `RelaunchTests.a relaunch starts with no focused window`
 
 ### Only while koko has Accessibility permission
 
@@ -152,16 +152,19 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState.swift:25-28`, `Sources/Koko
 
 The border is a service: it starts drawing when Accessibility is granted and stops, hiding the border, when the permission is revoked. See [Permissions and setup](permissions-and-setup.md).
 
-Evidence: `Sources/KokoPlatform/Engine/Engine+Trust.swift:17-31`, `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:57-62`
+Evidence: `Sources/KokoPlatform/Engine/Engine+Trust.swift:17-31`, `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:63-68`
 
 ## Not covered
 
 - A border around a focused free window. No border is drawn. (Why: out of scope in the focus-border spec.)
 - A colour per workspace, or per zone. One colour for everything. (Why: the owner rejected it in the focus-border spec; bar-bridge Issue 06 wontfix.)
 - Corner radius as a setting. It is fixed at 12. (Why: out of scope in the focus-border spec.)
-- Changing the colour or width without relaunching koko, or from a menu or window. The keys are read once at launch. (Why: not built; the keys are read like `barTopInset`, which ADR-0009 keeps in defaults until a settings file exists.)
+- Applying a hand edit of `settings.json` without a relaunch. The file is read once at launch; the Settings window is the live path. (Why: Issue 08 reads the file at launch; Issue 13 adds the live Settings path.)
+- Keeping a border set in the Settings window after a relaunch. It applies at once, but the next launch reads the colour and width the file held before (see "Divergences").
+- An upper limit on the width. Any finite positive width is drawn. (Why: the parser has none, and the Settings field uses the same rule.)
+- Hand checks still open from MVP 02: Issue 13 (change colour and width and see the border change at once; a refused width resets the field; the toggle off and on brings back its colour).
 - The border leaving the previous window when you activate a member of the active workspace that koko still holds parked because it is minimized or its app is hidden. koko does not record the new focus, so the border stays on the window that had focus before (if it is still a shown zoned member) until the next focus change. A minimized or hidden member that koko holds as shown does take the focus, and then shows no border. (Why: Issue 02 wontfix, owner's decision "not now"; pinned by `ActivatedTests.activating a parked member of the active workspace, left alone while its app is hidden, changes nothing`.)
-- A border on a window on another display. Such windows are not tracked, so focusing one removes the border. (Why: MVP 01 manages the main display only, GLOSSARY "Main display".)
+- A border on a window on another display. Such windows are not tracked, so focusing one removes the border. (Why: koko manages the main display only, MVP 02 included; GLOSSARY "Main display".)
 
 ## Multiple displays
 
@@ -170,25 +173,28 @@ Evidence: `Sources/KokoPlatform/Engine/Engine+Trust.swift:17-31`, `Sources/KokoP
 - Coordinates: the border's frame is converted to screen coordinates using the height of the first screen AppKit lists (the one that holds the origin). The code assumes this matches the main display koko uses. No test covers it (the panel has no tests). No hand check with multiple displays recorded.
 - Plugging or unplugging a display: the border follows whatever the display change does to the window's recorded frame and to its placement in the new display configuration; if the member is not placed in a zone there, no border. See [Displays](displays.md). No test of the border uses more than one display. No hand check with multiple displays recorded.
 - The panel is set to show on every macOS Space (`canJoinAllSpaces`). No hand check with multiple displays recorded.
+- Settings window changes restyle the one panel and do not depend on displays. No test or hand check with multiple displays.
 
 ## Fixed values
 
 | Value | What it controls | Where |
 | --- | --- | --- |
-| 4 pt | Width when `focusBorderWidth` is unset, not positive or not a number | `Sources/KokoCore/Displays/FocusBorderSettings.swift:22` |
-| 12 pt | Corner radius of the outline | `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:20` |
-| `.floating` | Window level of the border panel (above normal windows, below menus; CG layer not 0) | `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:31` |
-| width / 2 | How far the panel extends beyond the window on each side | `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:73-74` |
-| `focusBorderColor`, `focusBorderWidth` | Defaults keys in koko's domain (its bundle id, `dev.diegorv.koko-spaces` as fallback) | `Sources/KokoSpaces/KokoSpacesApp.swift:44-50`, `Sources/KokoSpaces/KokoSpacesMain.swift:12` |
+| 4 pt | Width when `focusBorderWidth` is unset, not positive or not a number | `Sources/KokoCore/Displays/FocusBorderSettings.swift:34` |
+| 12 pt | Corner radius of the outline | `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:28` |
+| `.floating` | Window level of the border panel (above normal windows, below menus; CG layer not 0) | `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:38` |
+| width / 2 | How far the panel extends beyond the window on each side | `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:85-86` |
+| `focusBorderColor`, `focusBorderWidth` | Entries of `settings.json`; the defaults keys of the same names in koko's domain (its bundle id, `dev.diegorv.koko-spaces` as fallback) are read once, on the first launch without the file | `Sources/KokoCore/Settings/UserSettings+Codable.swift:7-9`, `Sources/KokoPlatform/Settings/LiveSettingsFile.swift:40-46`, `Sources/KokoSpaces/KokoSpacesApp.swift:34-37`, `Sources/KokoSpaces/KokoSpacesMain.swift:12` |
+| `#0A84FF` | Colour the Settings toggle turns the border on with when none was kept | `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:41-43` |
 
 ## Divergences
 
-None found.
+- Issue 13 says the border's values are saved to `settings.json`. They are handed to `LiveSettingsFile.save`, which writes only the templates over what the file holds, so a colour or width set in the Settings window is gone after a relaunch. See [Persistence and recovery](persistence-and-recovery.md).
+- Issue 13's Notes say the settings parser clamps the width and the field enforces the same range. The parser has no upper bound (finite and positive only), and neither has the field.
 
 ## Open points
 
-- No hand check of the shipped border is recorded. Issue 01 has its "border in that colour" acceptance box ticked, but its comment and the round-2 review say checking it on screen is the owner's job (SW-24); the only recorded on-screen check is of the prototype (commit 45906f4, 2026-11-19), which was never merged.
-- The panel itself (`FocusBorder`: level, click-through, coordinate flip, frame growth, hide on stop) has no test; only the model and the settings parsers are tested.
+- The tags record no hand check of the shipped border. Issue 01 has its "border in that colour" acceptance box ticked, but its comment and the round-2 review say checking it on screen is the owner's job (SW-24). The checks of 2026-11-20 (`docs/decisions/mvp-02-scope.md`, "Checks on the real Mac") saw the border drawn around a zoned focused window at the colour and width set through the defaults keys, before MVP 02; they are not folded into the tags yet. The border set from the Settings window has no hand check (Issue 13).
+- The panel itself (`FocusBorder`: level, click-through, coordinate flip, frame growth, restyle on a settings change, hide on stop) has no test; only the model, the settings and the Engine setters are tested.
 - Since the panel is outset by half the width, a zoned window touching a screen edge next to another display could show the outer half of its border on that display. The code does not clip it; whether macOS does was not checked.
 - With `canJoinAllSpaces`, if you change macOS Space and no focus change reaches koko, the border might stay drawn on the new Space. Not settled from the code.
 - A focus notification from an app that is not frontmost (if macOS sends one, for example when a background app opens a window) would move the border to that app's window at once (it also becomes its workspace's most recently focused member), and the scan that follows would then clear it, since the frontmost app's window does not match. Whether macOS sends such notifications was not checked.

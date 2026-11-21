@@ -1,6 +1,6 @@
-# Menu bar, launch at login and single instance
+# Menu bar, Settings window and single instance
 
-koko lives in the menu bar only (no Dock icon). Its menu bar item shows a glyph and the active workspace's name, and its menu lists the workspaces and every action, so nothing needs a hotkey. This file covers what the label and the menu show in each state, when each item is enabled, the Launch at login checkbox, what happens when a second copy of koko starts, the Debug submenu and Quit. What each action does to the workspaces and windows is described in the files linked from each item.
+koko lives in the menu bar only (no Dock icon). Its menu bar item shows a glyph and the active workspace's name, and its menu lists the workspaces and every action, so nothing needs a hotkey. This file covers what the label and the menu show in each state, when each item is enabled, the Settings window with its Launch at login checkbox, version and Restore defaults, what happens when a second copy of koko starts, the Debug submenu and Quit. The Settings window's hotkey rows are in [Send and hotkeys](send-and-hotkeys.md), its focus border rows in [Focus border](focus-border.md) and its inset row in [Bar bridge](bar-bridge.md). What each action does to the workspaces and windows is described in the files linked from each item.
 
 ## Behaviors
 
@@ -10,7 +10,7 @@ koko lives in the menu bar only (no Dock icon). Its menu bar item shows a glyph 
 
 The menu bar item is koko's glyph (`square.split.2x1`) followed by the active workspace's name. A name of up to 12 characters shows whole; a longer one shows its first 11 characters and "…", so the notch does not hide the icon. The glyph is an SF Symbol, which macOS draws as a template image in the menu bar, so it follows the menu bar's light or dark appearance. Build mode does not change the label: it keeps showing the workspace's name. koko has no Dock icon (`LSUIElement`).
 
-Evidence: `Sources/KokoSpaces/StatusMenuLabel.swift:16-17`, `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:123`, `:152-155`, `Bundle/Info.plist:36-37`, `StatusMenuModelTests` "the label shows the active workspace's name", "a 30-character name shows as its first 11 characters and an ellipsis", "a 12-character name shows whole". The label in build mode and the template rendering are read from the code only; no test covers them.
+Evidence: `Sources/KokoSpaces/StatusMenuLabel.swift:14-15`, `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:114`, `:149-152`, `Bundle/Info.plist:36-37`, `StatusMenuModelTests` "the label shows the active workspace's name", "a 30-character name shows as its first 11 characters and an ellipsis", "a 12-character name shows whole". The label in build mode and the template rendering are read from the code only; no test covers them.
 
 ### During show all the label reads "All windows"
 
@@ -18,7 +18,7 @@ Evidence: `Sources/KokoSpaces/StatusMenuLabel.swift:16-17`, `Sources/KokoCore/St
 
 While show all is on, the label reads "All windows" instead of a name, and the active workspace keeps its checkmark in the menu. Any switch, or entering build mode, ends show all and the name comes back. See [Switching and show all](switching-and-show-all.md).
 
-Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:117`, `:154`, `StatusMenuModelTests` "during show all the label reads "All windows" and the active workspace keeps its checkmark"
+Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:106`, `:151`, `StatusMenuModelTests` "during show all the label reads "All windows" and the active workspace keeps its checkmark"
 
 ### Without the Accessibility permission the glyph turns into a warning
 
@@ -26,7 +26,7 @@ Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:117`, `:154`, `Stat
 
 While koko is not trusted (never granted, or revoked while running), the glyph becomes a warning triangle (`exclamationmark.triangle`), and the menu's first row is "Accessibility permission needed", which opens the setup window. After a revocation a second, disabled line under it reads "Windows stay parked until the permission is granted again." The release gate (item 17) checked that the menu shows the warning after a revocation. Granting, the setup window and the revocation itself are in [Permissions and setup](permissions-and-setup.md).
 
-Evidence: `Sources/KokoSpaces/StatusMenuLabel.swift:16`, `Sources/KokoSpaces/StatusMenu.swift:22-27`, `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:156`, `:160-164`, `StatusMenuModelTests` "untrusted shows the warning glyph and the Accessibility row first", "after a revocation the Accessibility row also says windows stay parked until it is granted", "trusted shows neither the warning glyph nor the Accessibility row", `.scratch/mvp-01-one-display/spec.md:413`, `.scratch/mvp-01-one-display/ledger.md:131`
+Evidence: `Sources/KokoSpaces/StatusMenuLabel.swift:14`, `Sources/KokoSpaces/StatusMenu.swift:23-28`, `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:153`, `:160-164`, `StatusMenuModelTests` "untrusted shows the warning glyph and the Accessibility row first", "after a revocation the Accessibility row also says windows stay parked until it is granted", "trusted shows neither the warning glyph nor the Accessibility row", `.scratch/mvp-01-one-display/spec.md:413`, `.scratch/mvp-01-one-display/ledger.md:131`
 
 ### Before the first grant the menu has no workspaces
 
@@ -34,15 +34,15 @@ Evidence: `Sources/KokoSpaces/StatusMenuLabel.swift:16`, `Sources/KokoSpaces/Sta
 
 koko reads neither its runtime state nor any window until it is trusted. Started without the permission, it has no workspace yet: the label is the warning glyph with no name, the menu lists no workspace rows (the action items are there, disabled; Rename… is enabled but does nothing with no active workspace), and Debug lists "No tracked windows". The workspaces appear once the permission is granted and the launch finishes.
 
-Evidence: `Sources/KokoPlatform/Engine/Engine+Trust.swift:14-25`, `Sources/KokoPlatform/Engine/Engine+Launch.swift:12-28`, `Sources/KokoCore/Workspace/WorkspaceState.swift:39-49`, `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:152`, `Sources/KokoPlatform/Engine/Engine+Rename.swift:6-8`, `Sources/KokoSpaces/DebugMenu.swift:15-16`, `EngineTests` "start takes no observation while untrusted, and the grant takes one", `DebugWindowListTests` "an empty state lists no window". The empty label and the missing rows before launch are read from the code; no test builds the menu from the untrusted pre-launch state. That the runtime state is not read while untrusted is also read from the code only.
+Evidence: `Sources/KokoPlatform/Engine/Engine+Trust.swift:14-25`, `Sources/KokoPlatform/Engine/Engine+Launch.swift:12-28`, `Sources/KokoCore/Workspace/WorkspaceState.swift:46-56`, `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:149`, `Sources/KokoPlatform/Engine/Engine+Rename.swift:7-11`, `Sources/KokoSpaces/DebugMenu.swift:15-16`, `EngineTests` "start takes no observation while untrusted, and the grant takes one", `DebugWindowListTests` "an empty state lists no window". The empty label and the missing rows before launch are read from the code; no test builds the menu from the untrusted pre-launch state. That the runtime state is not read while untrusted is also read from the code only.
 
 ### The menu lists the workspaces by number, unnumbered ones last
 
 `core` · `tested` · `hand-checked`
 
-Each workspace has a row titled "Name · N windows" ("1 window" for one), where N counts the workspace's members. Rows are ordered by workspace number; workspaces with no number (created while 1 to 9 were all taken, named "Workspace 10" and up) come last, in creation order. A numbered row shows its ⌃⌥⌘ digit beside it; an unnumbered row shows no shortcut and is reached only from the menu. The active workspace's row has a checkmark. The release gate (item 2) checked that each row shows its window count, and the platform check (Issue 07, item 1) that the count matched the tracked windows.
+Each workspace has a row titled "Name · N windows" ("1 window" for one), where N counts the workspace's members. Rows are ordered by workspace number; workspaces with no number (created while 1 to 9 were all taken, named "Workspace 10" and up) come last, in creation order. A numbered row shows its switch hotkey beside it (the switch family's modifiers with its digit, ⌃⌥⌘ by default, following the hotkey settings); an unnumbered row shows no shortcut and is reached only from the menu. The active workspace's row has a checkmark. The release gate (item 2) checked that each row shows its window count, and the platform check (Issue 07, item 1) that the count matched the tracked windows.
 
-Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:24-27`, `:167-176`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:40-44`, `:99-104`, `Sources/KokoSpaces/StatusMenu.swift:30-41`, `StatusMenuModelTests` "rows are ordered by number with a checkmark on the active one and unnumbered workspaces last", "numbered rows show the shortcut text and unnumbered rows show none", "a workspace with three members reads "Workspace 1 · 3 windows"", "a workspace with one member reads "1 window"", `.scratch/mvp-01-one-display/spec.md:398`, `.scratch/mvp-01-one-display/issues/07-platform-check-on-this-mac.md` (Comments, item 1)
+Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:13-15`, `:167-179`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:48-52`, `:107-112`, `Sources/KokoSpaces/StatusMenu.swift:31-42`, `StatusMenuModelTests` "rows are ordered by number with a checkmark on the active one and unnumbered workspaces last", "numbered rows show the shortcut text and unnumbered rows show none", "the shortcut texts follow the hotkeys in the settings", "a workspace with three members reads "Workspace 1 · 3 windows"", "a workspace with one member reads "1 window"", `.scratch/mvp-01-one-display/spec.md:398`, `.scratch/mvp-01-one-display/issues/07-platform-check-on-this-mac.md` (Comments, item 1)
 
 ### Clicking a workspace row switches to it
 
@@ -50,7 +50,7 @@ Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:24-27`, `:167-176`,
 
 Clicking a row switches to that workspace. Clicking the checked row is allowed too: it re-asserts the active workspace (windows out of place are put back, nothing is focused). The menu sends the switch behind any event already queued. What a switch does is in [Switching and show all](switching-and-show-all.md).
 
-Evidence: `Sources/KokoSpaces/StatusMenu.swift:31-34`, `Sources/KokoPlatform/Engine/Engine+Menu.swift:6-9`, `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:83`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:11-13`, `:26`, `StatusMenuModelTests` "each workspace row carries a switch to its workspace", `SwitchTests` "switching to the active workspace with everything in place returns no effects", "switching to the active workspace with one member wrongly parked returns exactly one restore", `EngineMenuTests` "choosing a workspace row sends its switch, and each app's effects reach the window system as restores, parks, focus"
+Evidence: `Sources/KokoSpaces/StatusMenu.swift:32-35`, `Sources/KokoPlatform/Engine/Engine+Menu.swift:6-9`, `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:83`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:11-13`, `:26`, `StatusMenuModelTests` "each workspace row carries a switch to its workspace", `SwitchTests` "switching to the active workspace with everything in place returns no effects", "switching to the active workspace with one member wrongly parked returns exactly one restore", `EngineMenuTests` "choosing a workspace row sends its switch, and each app's effects reach the window system as restores, parks, focus"
 
 ### The action items, in order
 
@@ -62,17 +62,20 @@ Below the workspaces, after a separator:
 - **Arrange this workspace** (⌃⌥⌘M): enters build mode for the active workspace. Unlike the hotkey, the menu item only enters build mode; chosen while already building, it stays in build mode. See [Build mode and templates](build-mode-and-templates.md).
 - **Show all windows** (⌃⌥⌘0). See [Switching and show all](switching-and-show-all.md).
 - **Rename…**: opens the name prompt for the active workspace, pre-filled with its name. See [Workspaces](workspaces.md).
-- **Delete workspace…**: asks for confirmation, naming the workspace its windows move to, then deletes the active workspace. See [Workspaces](workspaces.md).
+- **Delete ▸**: a submenu with one row per workspace, in the order of the workspace rows, titled with its number and name ("2 · Code"; the name alone for an unnumbered one). Choosing a row asks for confirmation, naming the workspace and the one its windows move to, then deletes it; any workspace can be deleted, active or not. See [Workspaces](workspaces.md).
+- A disabled row per hotkey that failed to register (below).
 
-Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:81-91`, `:177-180`, `Sources/KokoSpaces/StatusMenu.swift:43-66`, `Sources/KokoPlatform/Engine/Engine+Rename.swift:6-9`, `Sources/KokoSpaces/DeleteConfirmation.swift:9-25`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:10-20`, `StatusMenuModelTests` "the menu lists Workspace 1 checked with its shortcut, then New workspace, Launch at login and Quit", "the New workspace item carries newWorkspace and shows ⌃⌥⌘N", "the Arrange this workspace item enters build mode and shows ⌃⌥⌘M", "Show all windows shows all with ⌃⌥⌘0, and Rename and Delete workspace are named with an ellipsis", `EngineMenuTests` "choosing New workspace parks every window and makes the new workspace active", `EngineHotkeyTests` "Esc is registered while building, pressing it leaves build mode, and Return is never registered" (choosing Arrange this workspace enters build mode), "Esc is not registered while a rename prompt is open in build mode and is registered once it closes" (the rename prompt pre-filled with "Workspace 1"). That choosing Arrange while already building keeps build mode is read from the code only.
+Then, after a separator, **Settings…** (⌘,), which opens the Settings window (below), and after another separator Debug and Quit. The shortcuts drawn beside New workspace, Arrange this workspace and Show all windows are the current hotkeys, not fixed texts. Back (⌃⌥⌘B) and cycle (⌃⌥⌘C) have no menu item.
+
+Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:26-44`, `:79-91`, `:155-157`, `:180-191`, `Sources/KokoSpaces/StatusMenu.swift:44-73`, `Sources/KokoPlatform/Engine/Engine+Rename.swift:7-12`, `Sources/KokoSpaces/DeleteConfirmation.swift:9-22`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:20-30`, `StatusMenuModelTests` "the menu lists Workspace 1 checked with its shortcut, then New workspace, Settings… and Quit", "the New workspace item carries newWorkspace and shows ⌃⌥⌘N", "the Arrange this workspace item enters build mode and shows ⌃⌥⌘M", "Show all windows shows all with ⌃⌥⌘0, Rename and the panel's Delete workspace are named with an ellipsis, and the menu's submenu is Delete", "the Delete submenu lists every workspace by number and name, active or not, unnumbered ones last", "the shortcut texts follow the hotkeys in the settings", `EngineMenuTests` "choosing New workspace parks every window and makes the new workspace active", `EngineHotkeyTests` "Esc is registered while building, pressing it leaves build mode, and Return is never registered" (choosing Arrange this workspace enters build mode), "Esc is not registered while a rename prompt is open in build mode and is registered once it closes" (the rename prompt pre-filled with "Workspace 1"). That choosing Arrange while already building keeps build mode is read from the code only.
 
 ### Which items are enabled while not trusted
 
 `safety` · `tested`
 
-While koko is not trusted, the workspace rows, New workspace, Arrange this workspace, Show all windows and Delete workspace… are disabled: with window moves stopped, a switch would record parks and restores that never happen. Rename… stays enabled (renaming moves no window). Delete workspace… is also disabled while only one workspace exists. The Debug submenu's probes are disabled too; its window list still shows.
+While koko is not trusted, the workspace rows, New workspace, Arrange this workspace, Show all windows and the Delete submenu are disabled: with window moves stopped, a switch would record parks and restores that never happen. Rename… and Settings… stay enabled (neither moves a window). The Delete submenu is also disabled while only one workspace exists, and while the name prompt of a new workspace is open, the row of the workspace Cancel would return to is disabled. The Debug submenu's probes are disabled too; its window list still shows.
 
-Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:130-134`, `:157`, `:179`, `Sources/KokoSpaces/StatusMenu.swift:42`, `:49`, `:55`, `:61`, `:62-63`, `:66`, `Sources/KokoSpaces/DebugMenu.swift:22-27`, `Sources/KokoPlatform/Debug/DebugProbes.swift:51`, `:77`, `:99`, `StatusMenuModelTests` "the workspace rows and New workspace switch only while trusted", "Delete workspace is enabled only while more than one workspace is left", `DebugProbesTests` "no probe starts while untrusted". The tests cover the model's `canSwitch` flag and the probes' own guard; which SwiftUI items read that flag (and that Rename… does not) is read from the view code only.
+Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:121-125`, `:154`, `:182-188`, `Sources/KokoSpaces/StatusMenu.swift:43`, `:48`, `:52`, `:56`, `:57-58`, `:63`, `:66`, `:70-73`, `Sources/KokoSpaces/DebugMenu.swift:22-27`, `Sources/KokoPlatform/Debug/DebugProbes.swift:51`, `:77`, `:99`, `StatusMenuModelTests` "the workspace rows and New workspace switch only while trusted", "the Delete submenu is enabled only while more than one workspace is left", "while the name prompt is open the Delete row for the workspace it returns to is disabled", `DebugProbesTests` "no probe starts while untrusted". The tests cover the model's `canSwitch` flag and the probes' own guard; which SwiftUI items read that flag (and that Rename… and Settings… do not) is read from the view code only.
 
 ### The macOS tiling row
 
@@ -80,39 +83,55 @@ Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:130-134`, `:157`, `
 
 While macOS's own window tiling is on, a row "macOS window tiling is on…" appears at the top (below the Accessibility row when both show), and opens the setup window. The tiling setting is re-read each time the menu opens, so the row follows a change made in System Settings. The release gate (item 19) checked that the menu says where to turn tiling off; the row was then seen cut off (see Not covered). Detection itself is in [Permissions and setup](permissions-and-setup.md).
 
-Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:165`, `Sources/KokoSpaces/StatusMenu.swift:28-29`, `Sources/KokoPlatform/NativeTiling/LiveNativeTilingDetector.swift:35-43`, `StatusMenuModelTests` "the tiling row shows only while native tiling is on", "untrusted with tiling on lists the Accessibility row, then the tiling row, then the workspaces", `LiveNativeTilingDetectorTests` "turning tiling on or off while koko runs shows or hides the menu row the next time the menu opens", `.scratch/mvp-01-one-display/spec.md:415`, `.scratch/mvp-01-one-display/issues/29-menu-rows-added-on-open-are-not-cut-off.md`
+Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:165`, `Sources/KokoSpaces/StatusMenu.swift:29-30`, `Sources/KokoPlatform/NativeTiling/LiveNativeTilingDetector.swift:35-43`, `StatusMenuModelTests` "the tiling row shows only while native tiling is on", "untrusted with tiling on lists the Accessibility row, then the tiling row, then the workspaces", `LiveNativeTilingDetectorTests` "turning tiling on or off while koko runs shows or hides the menu row the next time the menu opens", `.scratch/mvp-01-one-display/spec.md:415`, `.scratch/mvp-01-one-display/issues/29-menu-rows-added-on-open-are-not-cut-off.md`
 
 ### A hotkey another app holds shows as unavailable
 
 `corner case` · `tested`
 
-When a hotkey from the fixed bindings fails to register (most likely because another app holds it), the menu shows a disabled row "⌃⌥⌘⇧3 is unavailable" (with that hotkey's keys) after Delete workspace…. The list is rebuilt each time the hotkeys start (on every grant) and emptied when they stop. See [Send and hotkeys](send-and-hotkeys.md).
+When a hotkey fails to register (most likely because another app holds it), the menu shows a disabled row "⌃⌥⌘⇧3 is unavailable" (with that hotkey's keys) after the Delete submenu, and the Settings window marks its row "unavailable". The list is rebuilt each time the hotkeys register (on every grant, and whenever the hotkeys change) and emptied when they stop. See [Send and hotkeys](send-and-hotkeys.md).
 
-Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:144-146`, `:181`, `Sources/KokoSpaces/StatusMenu.swift:67-69`, `Sources/KokoPlatform/Hotkeys/HotkeyService.swift:42-51`, `:65-71`, `StatusMenuModelTests` "a hotkey that failed to register shows as a disabled row naming its key combination", `EngineHotkeyTests` "a hotkey that fails to register is listed as unavailable until the service stops"
+Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:140-143`, `:190`, `Sources/KokoSpaces/StatusMenu.swift:67-69`, `Sources/KokoPlatform/Hotkeys/HotkeyService.swift:34-37`, `:71-77`, `:92-110`, `StatusMenuModelTests` "a hotkey that failed to register shows as a disabled row naming its key combination", `EngineHotkeyTests` "a hotkey that fails to register is listed as unavailable until the service stops", "a recorded hotkey the system refuses is listed as unavailable until defaults are restored"
+
+### Settings… opens the Settings window
+
+`core` · `tested`
+
+Settings… (⌘,) opens the Settings window, titled "koko.spaces Settings". There is one window: it is made on the first Settings… and shown again on every later one, never duplicated, centred the first time and then where you left it. koko has no Dock icon and its activation can be refused, so opening it activates koko and also orders the window to the front regardless. Closing it leaves koko in the menu bar. From top to bottom the window holds the Launch at login checkbox (and the approval row while one is pending), the hotkeys ([Send and hotkeys](send-and-hotkeys.md)), the focus border toggle, colour and width ([Focus border](focus-border.md)), the bar top inset with "Applies after koko relaunches." ([Bar bridge](bar-bridge.md)), Restore defaults, and a footer with the version and build, "Version 0.1.0 (1)", read from the app bundle's Info.plist. A missing version reads "unknown" and a missing build is left out, so an unbundled `swift run` copy shows "Version unknown". The footer text can be selected. ⌘, is the macOS convention; koko has no main menu, so the shortcut is meant to work while the status menu is open, which has not been checked.
+
+Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:73-74`, `:107-110`, `:191`, `Sources/KokoSpaces/StatusMenu.swift:70-73`, `Sources/KokoSpaces/SettingsWindowController.swift:6-45`, `Sources/KokoSpaces/SettingsWindowView.swift:6-83`, `Sources/KokoSpaces/KokoSpacesApp.swift:72-74`, `:93`, `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:1-60`, `:83`, `Sources/KokoCore/SettingsWindow/AppVersion.swift:1-26`, `StatusMenuModelTests` "after the Delete submenu comes Settings… with ⌘, and launch at login is not in the menu", `SettingsWindowModelTests` "the footer shows the version and the build", "the border and inset rows have their titles and the inset says it waits for a relaunch", `AppVersionTests` "the short version and the build come from their Info.plist keys", "a missing short version reads as unknown and a missing build is left out", "a key that is not text counts as missing", "the app bundle's Info.plist carries both keys". The window itself (one instance, centring, coming to the front) is AppKit code no test drives; Issue 12's manual check is still open.
 
 ### Launch at login
 
-`core` · `tested` · `hand-checked`
+`core` · `tested`
 
-After a separator, a "Launch at login" checkbox mirrors what macOS reports for koko's login item: ticked when enabled, unticked when not registered. Ticking asks macOS to start koko at login; unticking asks it to stop. koko never registers on its own, so on a fresh install the box is unticked. After each click the box shows what macOS settled on, not what was clicked. The status is also re-read when koko becomes active and every time the menu opens, so a change made in System Settings > General > Login Items shows without a click. The release gate (item 16) checked starting at login and the box following a change made in System Settings.
+In the Settings window, a "Launch at login" checkbox mirrors what macOS reports for koko's login item: ticked when enabled, unticked when not registered. Ticking asks macOS to start koko at login; unticking asks it to stop. koko never registers on its own, so on a fresh install the box is unticked. After each click the box shows what macOS settled on, not what was clicked. The status is also re-read when koko becomes active (opening the Settings window activates it) and whenever a menu opens, so a change made in System Settings > General > Login Items shows without a click. The checkbox left the menu in MVP 02; the release gate (item 16) checked starting at login and the box following a change made in System Settings while it was in the menu, and the check in its new place is still open (Issue 12).
 
-Evidence: `Sources/KokoPlatform/LoginItem/LaunchAtLogin.swift:27-37`, `:46-59`, `Sources/KokoPlatform/LoginItem/LiveLoginItemService.swift:12-29`, `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:182-186`, `Sources/KokoSpaces/StatusMenu.swift:70-74`, `LaunchAtLoginTests` "a fresh launch shows the status macOS reports and calls neither register nor unregister", "ticking calls register once and shows what macOS settled on", "unticking calls unregister once and shows not registered", "becoming active re-reads a status changed in System Settings", "opening a menu re-reads a status changed in System Settings", `.scratch/mvp-01-one-display/spec.md:412`, `.scratch/mvp-01-one-display/ledger.md:131`
+Evidence: `Sources/KokoPlatform/LoginItem/LaunchAtLogin.swift:15-37`, `:43-59`, `Sources/KokoPlatform/LoginItem/LiveLoginItemService.swift:12-29`, `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:6-14`, `:66-71`, `Sources/KokoSpaces/SettingsWindowView.swift:23-37`, `LaunchAtLoginTests` "a fresh launch shows the status macOS reports and calls neither register nor unregister", "ticking calls register once and shows what macOS settled on", "unticking calls unregister once and shows not registered", "becoming active re-reads a status changed in System Settings", "opening a menu re-reads a status changed in System Settings", "the Settings window mirrors each status the service reports", `SettingsWindowModelTests` "the checkbox mirrors the login item and only a pending approval adds the approval row", "the rows keep the titles they had in the menu", `.scratch/mvp-01-one-display/spec.md:412`, `.scratch/mvp-01-one-display/ledger.md:131`
 
 ### Launch at login waiting for approval
 
 `corner case` · `tested`
 
-When macOS needs the user to allow the login item, the box stays unticked and a row "Waiting for approval in System Settings…" appears under it. Clicking it opens System Settings at the Login Items pane. The row goes away once macOS reports the item enabled (re-read on the next menu opening).
+When macOS needs the user to allow the login item, the box stays unticked and a row "Waiting for approval in System Settings…" appears under it in the Settings window. Clicking it opens System Settings at the Login Items pane. The row goes away once macOS reports the item enabled (re-read when koko becomes active or a menu opens).
 
-Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:185`, `Sources/KokoSpaces/StatusMenu.swift:75-76`, `Sources/KokoPlatform/LoginItem/LaunchAtLogin.swift:62-64`, `LaunchAtLoginTests` "the menu mirrors each status the service reports", "the approval row opens the Login Items pane", `StatusMenuModelTests` "after Delete workspace the checkbox mirrors the login item and only a pending approval adds the approval row"
+Evidence: `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:11-13`, `:70`, `Sources/KokoSpaces/SettingsWindowView.swift:31-34`, `Sources/KokoPlatform/LoginItem/LaunchAtLogin.swift:61-64`, `LaunchAtLoginTests` "the Settings window mirrors each status the service reports", "the approval row opens the Login Items pane", `SettingsWindowModelTests` "the checkbox mirrors the login item and only a pending approval adds the approval row"
 
 ### Launch at login refused
 
 `corner case` · `tested`
 
-If macOS refuses the register or unregister, koko only logs the error. Nothing is shown to the user: the box simply keeps the status macOS reports, so it does not tick.
+If macOS refuses the register or unregister (an unbundled `swift run` copy, for example), koko only logs the error. Nothing is shown to the user: the box keeps the status macOS reports. In the menu the box was redrawn on the next opening; in a window that stays open, whether SwiftUI puts the clicked box back unticked is not checked (Issue 12's manual check asks for it).
 
-Evidence: `Sources/KokoPlatform/LoginItem/LaunchAtLogin.swift:46-58`, `LaunchAtLoginTests` "a refused register leaves the checkbox showing what macOS reports"
+Evidence: `Sources/KokoPlatform/LoginItem/LaunchAtLogin.swift:43-58`, `Sources/KokoSpaces/SettingsWindowView.swift:27-30`, `LaunchAtLoginTests` "a refused register leaves the checkbox showing what macOS reports"
+
+### Restore defaults
+
+`core` · `tested`
+
+Restore defaults, at the bottom of the Settings window, asks first: "Restore the default settings?", "The hotkeys, the focus border and the bar top inset go back to their defaults. The inset applies after koko relaunches.", with Restore defaults and Cancel. Confirming sets the default hotkeys, no focus border (off; turning it on again starts from the system blue) and no inset, and keeps your templates. The hotkeys re-register and the border goes at once; the inset applies after a relaunch. Clicking the button stops a row that is recording a hotkey. Like every Settings change, the reset is not kept in `settings.json` after a relaunch (see "Divergences").
+
+Evidence: `Sources/KokoSpaces/SettingsWindowView.swift:50-68`, `Sources/KokoPlatform/Engine/Engine+Settings.swift:38-44`, `Sources/KokoCore/Settings/UserSettings.swift:41`, `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:50-53`, `UserSettingsTests` "restoring defaults gives today's hotkeys table, no border and no inset, and keeps the templates", `EngineSettingsTests` "restoring defaults writes the built-in hotkeys, border and inset and keeps the templates", `EngineHotkeyTests` "restoring defaults registers today's table again", `SettingsWindowModelTests` "the hotkey and restore texts". The alert is SwiftUI code no test drives; Issue 14's manual check (restore defaults) is still open.
 
 ### A second copy of koko hands over and exits
 
@@ -120,7 +139,7 @@ Evidence: `Sources/KokoPlatform/LoginItem/LaunchAtLogin.swift:46-58`, `LaunchAtL
 
 The very first step at launch, before the runtime state or any UI is touched, checks for another running process with koko's bundle id. If one is running, the new copy posts a request for it to show itself and exits, so two copies never fight over the windows. The running copy reacts by opening its setup window if it is not trusted; when trusted it shows nothing (it only logs the request).
 
-Evidence: `Sources/KokoSpaces/KokoSpacesMain.swift:14-17`, `Sources/KokoPlatform/Launch/SingleInstance.swift:13-21`, `Sources/KokoPlatform/Launch/LiveInstanceDetector.swift:15-25`, `Sources/KokoSpaces/KokoSpacesApp.swift:77-82`, `SingleInstanceTests` "with another instance running, the running one is asked to show itself, nothing is read and the launch ends", "with no other instance the app starts and reads the runtime state". The running copy's reaction is untested.
+Evidence: `Sources/KokoSpaces/KokoSpacesMain.swift:14-17`, `Sources/KokoPlatform/Launch/SingleInstance.swift:13-21`, `Sources/KokoPlatform/Launch/LiveInstanceDetector.swift:15-25`, `Sources/KokoSpaces/KokoSpacesApp.swift:75-80`, `SingleInstanceTests` "with another instance running, the running one is asked to show itself, nothing is read and the launch ends", "with no other instance the app starts and reads the runtime state". The running copy's reaction is untested.
 
 ### Quit
 
@@ -128,7 +147,7 @@ Evidence: `Sources/KokoSpaces/KokoSpacesMain.swift:14-17`, `Sources/KokoPlatform
 
 Quit (⌘Q while the menu is open) is the last item. koko holds the quit back until every parked window is back at its last shown frame, at most 3 s, then exits; a logout goes through the same path. The release gate (item 11) checked that every window is on screen after Quit from the menu. What the quit writes and how the next launch resumes is in [Persistence and recovery](persistence-and-recovery.md).
 
-Evidence: `Sources/KokoSpaces/StatusMenu.swift:80-82`, `Sources/KokoSpaces/KokoSpacesApp.swift:113-117`, `Sources/KokoSpaces/AppDelegate.swift:16-20`, `Sources/KokoPlatform/Engine/Engine+Termination.swift:6`, `:15-25`, `EngineDispatchTests` "at logout termination is answered only once the quit restores have completed", "at logout with one app hung, termination is answered at the timeout", `.scratch/mvp-01-one-display/spec.md:407`, `.scratch/mvp-01-one-display/ledger.md:131`
+Evidence: `Sources/KokoSpaces/StatusMenu.swift:77-79`, `Sources/KokoSpaces/KokoSpacesApp.swift:95-99`, `Sources/KokoSpaces/AppDelegate.swift:16-20`, `Sources/KokoPlatform/Engine/Engine+Termination.swift:6`, `:15-25`, `EngineDispatchTests` "at logout termination is answered only once the quit restores have completed", "at logout with one app hung, termination is answered at the timeout", `.scratch/mvp-01-one-display/spec.md:407`, `.scratch/mvp-01-one-display/ledger.md:131`
 
 ### Debug submenu: tracked windows
 
@@ -154,28 +173,34 @@ Evidence: `Sources/KokoSpaces/DebugMenu.swift:22-27`, `Sources/KokoPlatform/Debu
 
 ## Not covered
 
-- A row that appears because a setting changed while the menu was closed ("macOS window tiling is on…", "Waiting for approval in System Settings…") shows its full title. It may show cut off ("macOS wind…tiling is on…"), because it is added after the menu has its width. (Why: Issue 29 wontfix, owner's decision.)
+- A row that appears because a setting changed while the menu was closed ("macOS window tiling is on…") shows its full title. It may show cut off ("macOS wind…tiling is on…"), because it is added after the menu has its width. (Why: Issue 29 wontfix, owner's decision.)
 - Seeing why Launch at login did not tick. A refused register or unregister is only logged; the box stays as macOS reports. (Why: not built; Issue 19 asks only that the box mirror macOS.)
 - Some sign from the running koko when a second copy is opened while trusted. Nothing visible happens; only the untrusted case opens the setup window. (Why: not built; Issue 09 asks for the setup window when untrusted only.)
-- Switching, creating, arranging, showing all or deleting workspaces from the menu while the permission is missing. Those items are disabled until the grant. (Why: deliberate: with window moves stopped, a switch would record parks and restores that never happen, `StatusMenuModel.swift:130-133`; story 10 asks koko to stop moving windows while the permission is missing.)
-- Reordering workspaces from the menu. Rows always follow the workspace number. (Why: not built; listed only as an assumed default in `docs/decisions/ux-decisions.md`, no MVP 01 Issue asks for it.)
-- A Settings… or About item, or hiding the Debug submenu in a release build. The menu has neither; Debug is in every build. (Why: a Settings window is out of scope for MVP 01, `.scratch/mvp-01-one-display/spec.md:391`; Issue 06 puts the Debug submenu "above Quit in every MVP 01 build"; no Issue asks for an About item.)
+- Switching, creating, arranging, showing all or deleting workspaces from the menu while the permission is missing. Those items are disabled until the grant. (Why: deliberate: with window moves stopped, a switch would record parks and restores that never happen, `StatusMenuModel.swift:121-124`; story 10 asks koko to stop moving windows while the permission is missing.)
+- Reordering workspaces from the menu. Rows always follow the workspace number. (Why: not built; listed only as an assumed default in `docs/decisions/ux-decisions.md`, no Issue asks for it.)
+- An About item, or hiding the Debug submenu in a release build. The version is in the Settings window's footer; Debug is in every build. (Why: Issue 06 puts the Debug submenu "above Quit in every MVP 01 build"; no Issue asks for an About item.)
+- ⌘W closing the Settings window or the setup window. Nothing happens; the close button closes them. (Why: koko has no main menu, so no item carries ⌘W; `.scratch/mvp-02-daily-polish/work/12/review.md` finding 5.)
+- Settings changes kept after a relaunch. The border, the inset, the hotkeys and Restore defaults apply, but the next launch reads the values `settings.json` held before (see "Divergences").
+- Hand checks still open from MVP 02: Issue 05 (delete a non-active workspace holding a window and see it appear in the current one); Issue 12 (open Settings from the menu, toggle Launch at login, read the version; tick the box in an unbundled copy and see it stay unticked; ⌘, while the menu is open); Issue 14 (restore defaults).
 
 ## Multiple displays
 
 - **Label and menu.** The status menu model has no display input; koko does not choose on which menu bar(s) the item appears, macOS does. The 12-character limit targets the notch of a built-in display and applies whichever display carries the menu bar. No test of what the menu shows uses more than one display (`EngineMenuTests` uses one laptop display). `EngineRandomSequenceTests` chooses workspace rows and New workspace from the menu model while the displays change between one and two, but asserts only the core invariants and that no window is touched while untrusted, not what the menu shows. No hand check with multiple displays recorded.
-- **Window counts and the Debug list.** Both count only tracked windows, and in MVP 01 only windows on the main display are tracked, so a window on another display never shows in a count or in the Debug list (a new window joins only with its centre on the main display, and a tracked one that settles on another display leaves: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:120-123`, `:292-293`). See [Displays](displays.md). No test of the menu or the Debug list uses more than one display. No hand check with multiple displays recorded.
+- **Window counts and the Debug list.** Both count only tracked windows, and only windows on the main display are tracked, so a window on another display never shows in a count or in the Debug list (a new window joins only with its centre on the main display, and a tracked one that settles on another display leaves: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:117-123`, `:313-314`). See [Displays](displays.md). No test of the menu or the Debug list uses more than one display. No hand check with multiple displays recorded.
 - **Move the front window probe.** A frontmost window on another display is not tracked, so the probe answers "No tracked window in front". Read from the code (`DebugProbes.swift:110-117`); `DebugProbesTests` uses one display. No hand check with multiple displays recorded.
-- **Launch at login, single instance, Quit.** Nothing display-dependent in this file's part of them. Quit's restores are described in [Persistence and recovery](persistence-and-recovery.md).
+- **Settings window.** It opens centred on the screen AppKit picks the first time, then where it was left; which display that is has not been checked. Nothing in it depends on the displays; the inset it sets applies to every display ([Bar bridge](bar-bridge.md)). Not hand-checked with several displays.
+- **Launch at login, single instance, Quit, Restore defaults.** Nothing display-dependent in this file's part of them. Quit's restores are described in [Persistence and recovery](persistence-and-recovery.md).
 
 ## Fixed values
 
 | Value | What it controls | Where |
 | --- | --- | --- |
-| 12 characters | Longest label shown whole; longer names show 11 characters and "…" | `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:123` |
-| `square.split.2x1` / `exclamationmark.triangle` | Menu bar glyph when trusted / not trusted | `Sources/KokoSpaces/StatusMenuLabel.swift:16` |
-| "All windows" | Label during show all | `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:117` |
-| ⌃⌥⌘ + digit, N, M, 0; ⌘Q | Shortcuts drawn beside the menu items | `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:100-113`, `Sources/KokoSpaces/StatusMenu.swift:82` |
+| 12 characters | Longest label shown whole; longer names show 11 characters and "…" | `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:114` |
+| `square.split.2x1` / `exclamationmark.triangle` | Menu bar glyph when trusted / not trusted | `Sources/KokoSpaces/StatusMenuLabel.swift:14` |
+| "All windows" | Label during show all | `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:106` |
+| The current hotkeys (⌃⌥⌘ + digit, N, M, 0 by default); ⌘, and ⌘Q | Shortcuts drawn beside the menu items | `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:110`, `:132-138`, `Sources/KokoSpaces/StatusMenu.swift:73`, `:79` |
+| "koko.spaces Settings" | Settings window title | `Sources/KokoSpaces/SettingsWindowController.swift:41` |
+| "Version x (y)", "unknown" | Settings window footer, from `CFBundleShortVersionString` and `CFBundleVersion` | `Sources/KokoCore/SettingsWindow/AppVersion.swift:16-26` |
 | 3 s | Longest wait for the quit restores before koko exits anyway | `Sources/KokoPlatform/Engine/Engine+Termination.swift:6` |
 | `dev.diegorv.koko-spaces.show` | Distributed notification a second copy posts | `Sources/KokoPlatform/Launch/LiveInstanceDetector.swift:7` |
 | `dev.diegorv.koko-spaces` | Bundle id used for the single-instance check when koko runs unbundled | `Sources/KokoSpaces/KokoSpacesMain.swift:12` |
@@ -185,7 +210,8 @@ Evidence: `Sources/KokoSpaces/DebugMenu.swift:22-27`, `Sources/KokoPlatform/Debu
 
 ## Divergences
 
-- None found. Issues 02, 06, 19 and the menu parts of 03, 09 and 20 match the code.
+- Issue 13 says the border's and the inset's values are saved to `settings.json`, Issue 11 keeps the hotkeys there, and the MVP 02 spec puts the Settings window's values in that file (`.scratch/mvp-02-daily-polish/spec.md:13`). The Engine hands every change to `LiveSettingsFile.save`, which writes only the templates over what the file holds, so the border, the inset, recorded hotkeys and Restore defaults last only until koko quits. See [Persistence and recovery](persistence-and-recovery.md).
+- Otherwise none found. Issues 02, 06, 19 and the menu parts of 03, 09 and 20 of MVP 01, and Issues 05 and 12 of MVP 02, match the code.
 
 ## Open points
 
@@ -193,3 +219,4 @@ Evidence: `Sources/KokoSpaces/DebugMenu.swift:22-27`, `Sources/KokoPlatform/Debu
 - **Unbundled copy.** `KokoSpacesMain` says a `swift run` copy finds the installed one through the fallback bundle id. The detector asks macOS for running apps with that bundle id; whether an unbundled process is reported under it (and so whether the handover works in either direction) is not settled by the code or a test.
 - **Two copies starting at the same moment.** Each could see the other and both exit; the check has no tie-break. Not tested, not hand-checked.
 - **Rename while not trusted.** Rename… stays enabled without the permission and the rename rule has no trust check, so a rename should go through; no test covers it.
+- **⌘, and the unbundled checkbox.** Whether ⌘, opens Settings while the status menu is open, and whether the checkbox goes back unticked after a refused register in a window that stays open, are open hand checks (Issue 12 Notes).

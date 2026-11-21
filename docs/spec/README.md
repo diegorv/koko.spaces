@@ -2,9 +2,11 @@
 
 What koko.spaces does today, read from the source code and the tests on `main`. Each file describes one capability from the user's side: the behaviors that are covered, what is not covered, the fixed values, and where the code differs from the Issue that asked for it.
 
-Checks run on the real Mac after this snapshot, multiple displays included, are recorded in [MVP 02 scope](../decisions/mvp-02-scope.md#checks-on-the-real-mac-2026-11-20); the tags below do not include them yet.
+This snapshot reflects `main` after MVP 02 Issue 17 (code at commit `5666321`): everything MVP 01 built, and what MVP 02 Issues 01 to 17 added or changed. Evidence lines point at that code. Where an MVP 02 Issue left a manual check open, its behaviors stay `tested` or `untested`, and each file's "Not covered" lists the open checks.
 
-This spec describes the code. It is not a plan: nothing from MVP 02 onward is described here, even where the glossary already names it.
+Checks run on the real Mac on 2026-11-20, before MVP 02's code and with an external display, are recorded in [MVP 02 scope](../decisions/mvp-02-scope.md#checks-on-the-real-mac-2026-11-20); the tags below do not include them yet.
+
+This spec describes the code. It is not a plan: what later MVPs plan appears only under "Not covered", even where the glossary already names it.
 
 ## How to read a behavior
 
@@ -43,38 +45,41 @@ Counts are behaviors by kind (core / corner case / safety), then how many are `u
 
 | Capability | What it covers | Behaviors | Untested | Hand-checked | Biggest gaps |
 | --- | --- | --- | --- | --- | --- |
-| [Workspaces](workspaces.md) | Create, number, name, rename, delete | 6 / 10 / 4 | 5 | 2 | Only the active workspace can be renamed or deleted; no reordering; no undo after delete |
-| [Switching and show all](switching-and-show-all.md) | Switch, focus after a switch, ⌘-Tab and Dock follow the window, show all | 14 / 4 / 1 | 1 | 6 | No HUD naming the workspace; no "back to previous"; show all does not bring back minimized or hidden windows |
-| [Parking and rescue](parking-and-rescue.md) | Hiding windows off-screen, park point, re-park, rescue | 6 / 4 / 6 | 2 | 3 | Rescue only at launch; failed moves are logged, never retried or shown |
+| [Workspaces](workspaces.md) | Create, number, name, rename, delete any workspace | 6 / 9 / 4 | 4 | 2 | Only the active workspace can be renamed; no reordering; no undo after delete |
+| [Switching and show all](switching-and-show-all.md) | Switch, back to the previous workspace, focus after a switch, ⌘-Tab and Dock follow the window, show all | 15 / 4 / 1 | 1 | 6 | No HUD naming the workspace; ⌃⌥⌘B remembers one step; show all does not bring back minimized or hidden windows |
+| [Parking and rescue](parking-and-rescue.md) | Hiding windows off-screen, the parking corner, park point, re-park, rescue at launch and while running | 7 / 4 / 7 | 2 | 3 | Parked windows can still show when displays sit beside both sides; failed moves are logged, never retried or shown; the corner choice is not hand-checked |
 | [Eligibility and first launch](eligibility-and-first-launch.md) | Which windows koko manages; first launch | 6 / 5 / 3 | 4 | 4 | No ignore list or "always visible" apps; first-launch windows are not snapped into zones |
 | [Windows come and go](windows-come-and-go.md) | New, closed, minimized, hidden, fullscreen windows; apps quitting and relaunching | 7 / 4 / 3 | 1 | 4 | An app that quits is forgotten; its new windows join the active workspace; the closed-app policy is stored but never read |
-| [Send and hotkeys](send-and-hotkeys.md) | The bindings table; sending the front window | 8 / 7 / 0 | 2 | 3 | Fixed hotkeys; no send-and-follow; send only to workspaces 1 to 9 |
-| [Zones, drag and snap](zones-drag-and-snap.md) | Zone overlay, snapping, ⇧ free placement | 16 / 4 / 2 | 2 | 5 | No spanning two zones; no Esc to cancel; no cycling windows in one zone |
+| [Send and hotkeys](send-and-hotkeys.md) | The bindings table, hotkeys from `settings.json` and the Settings recorder, sending, the desktop focus, cycling a zone | 12 / 7 / 1 | 2 | 3 | Recorded hotkeys are lost at relaunch; labels follow US key positions; no send-and-follow |
+| [Zones, drag and snap](zones-drag-and-snap.md) | Zone overlay, snapping, ⇧ free placement | 16 / 4 / 2 | 2 | 5 | No spanning two zones; no Esc to cancel; ⌃⌥⌘C cycles by window key only |
 | [Zone resize](zone-resize.md) | Resizing a zoned window moves the divider | 12 / 4 / 1 | 4 | 9 | Neighbours follow only on release; apps with a minimum size overlap |
-| [Build mode and templates](build-mode-and-templates.md) | Build mode, the panel, the seven built-in templates | 10 / 4 / 0 | 3 | 5 | No hand-drawn zones; no saved templates; picker targets the main display only |
-| [Displays](displays.md) | Display identity, plugging and unplugging, the main display | 17 / 5 / 1 | 6 | 0 | Only the main display is managed; parked windows can show on a display to the right of or below it |
-| [Persistence and recovery](persistence-and-recovery.md) | The runtime state file, quit, crash, logout, reboot | 7 / 6 / 5 | 4 | 7 | After an app or Mac restart, windows do not go back to their workspaces |
-| [Menu bar and login](menu-bar-and-login.md) | Menu bar label, menu items, launch at login, single instance, Debug | 11 / 4 / 2 | 0 | 7 | Launch-at-login failures are only logged; no Settings or About |
+| [Build mode and templates](build-mode-and-templates.md) | Build mode, the panel, the built-in templates and your own | 12 / 4 / 0 | 3 | 5 | No hand-drawn zones; your templates cannot be deleted; picker targets the main display only |
+| [Displays](displays.md) | Display identity, plugging and unplugging, the main display | 18 / 4 / 1 | 6 | 0 | Only the main display is managed; nothing checked by hand with several displays |
+| [Persistence and recovery](persistence-and-recovery.md) | The runtime state file, `settings.json`, quit, crash, logout, reboot | 10 / 6 / 6 | 4 | 7 | After an app or Mac restart, windows do not go back to their workspaces; Settings window changes are not written to `settings.json` |
+| [Menu bar and Settings window](menu-bar-and-login.md) | Menu bar label, menu items, the Settings window, launch at login, Restore defaults, single instance, Debug | 13 / 4 / 2 | 0 | 6 | Settings changes last only until quit; ⌘W does not close Settings; launch-at-login failures are only logged |
 | [Permissions and setup](permissions-and-setup.md) | Accessibility trust, setup window, native tiling detection | 10 / 2 / 2 | 2 | 6 | Quitting while the permission is revoked leaves windows parked |
-| [Focus border](focus-border.md) | Outline around the focused zoned window | 14 / 2 / 2 | 7 | 0 | Zoned windows only; settings read once at launch; never hand-checked as shipped |
-| [Bar bridge](bar-bridge.md) | Snapshot file, change notification, `koko://switch` URL, top inset | 7 / 7 / 3 | 5 | 8 | One inset for every display; a URL that launches koko does not switch |
+| [Focus border](focus-border.md) | Outline around the focused zoned window, set in Settings | 14 / 2 / 2 | 6 | 0 | Zoned windows only; a border set in Settings is lost at relaunch |
+| [Bar bridge](bar-bridge.md) | Snapshot file, change notification, `koko://switch` URL, top inset | 8 / 7 / 3 | 5 | 8 | One inset for every display; an inset typed in Settings never applies; a URL that launches koko does not switch |
+| [koko state](koko-state.md) | The read-only `koko state` command and its JSON | 3 / 1 / 0 | 1 | 0 | Read-only; lags the live desk by one delayed write; no positions or shown state |
 
 ## Multiple displays at a glance
 
-koko manages the main display only (the one with the menu bar). Windows on any other display are left alone, stay visible in every workspace, and leave their workspace when moved there. Zones, build mode and the focus border exist on the main display only. Parked windows always go to the main display's bottom-right corner, so they can show on a display to the right of, below or diagonally below-right of it.
+koko manages the main display only (the one with the menu bar). Windows on any other display are left alone, stay visible in every workspace, and leave their workspace when moved there. Zones, build mode, your templates and the focus border exist on the main display only. Parked windows go to the first corner of the main display that no other display reaches (bottom-right with one display), so they show on a neighbour only when displays sit beside both side edges of the main display.
 
-No hand check with more than one display is recorded for any capability. Release gate items 5 and 14 name a second display, but the ledger records only that the whole gate passed, with no per-item notes. Hardening Issue 05 (parked positions with an external display) is still `ready-for-human`. Most multi-display behavior rests on core tests, and only the random-sequence tests mix one to three displays (checking invariants, not what you see). See [Displays](displays.md) for the full list.
+No hand check with more than one display is recorded for any capability. Release gate items 5 and 14 name a second display, but the ledger records only that the whole gate passed, with no per-item notes. The checks of 2026-11-20 used an external display, before MVP 02's code, and are not in the tags yet. The MVP 02 behaviors that depend on several displays are the parking corner, the rescue while koko runs and the desktop focus: the corner and the rescue are core-tested with two and three displays, the desktop focus with one, and the owner has not hand-tested any of them with several monitors (`scripts/smoke.sh parking` is still open). Most multi-display behavior rests on core tests, and only the random-sequence tests mix one to three displays (checking invariants, not what you see). See [Displays](displays.md) for the full list.
 
 ## Divergences found
 
 Places where a resolved Issue, an ADR or the glossary says one thing and the code does another:
 
-- **Workspaces**: Issue 20 and release gate item 15 describe deleting a workspace that is not active; the app can only delete the active one.
+- **Persistence, Settings window**: Issue 13 says the border's and the inset's values are saved to `settings.json`, Issue 11 keeps the hotkeys there, and the MVP 02 spec puts the Settings window's values in that file (`.scratch/mvp-02-daily-polish/spec.md:13`). Only templates are written; the border, the inset, recorded hotkeys and Restore defaults last until koko quits, and an inset typed in Settings never applies. No test catches it (the Engine tests use a fake save).
 - **Displays**: on returning to a display configuration seen before, a free placement off the main display is centred, not mapped proportionally (Issue 21). A Dock change alone does not re-assert the desk (hardening Issue 07 Notes).
 - **Parking and rescue**: the glossary says unparking puts a window back at its last shown frame; a switch uses its placement, and only show all and quit use the last shown frame.
 - **Persistence and recovery**: ADR-0005 and the glossary say crash recovery runs only after an unclean exit; the code runs it on every launch (as resolved Issue 12 asks).
 - **Permissions and setup**: the tiling menu row opens the whole setup window, not its tiling section.
 - **Zones, drag and snap**: the 6 pt highlight rule and the moment ⇧ is read differ slightly from Issues 14 and 15, with no visible effect in most cases.
 - **Zone resize**: left-alone windows in a changed zone are skipped, a deliberate refinement of Issue 02.
+- **Focus border**: Issue 13's Notes say the width is clamped to a range; any finite positive width is taken.
+- **Build mode and templates**: Issue 09 asks the panel to say whether duplicate template names are allowed; they are refused, and the name prompt says so.
 
 Each file's "Open points" section lists what the code alone could not settle and needs a check on the real Mac.

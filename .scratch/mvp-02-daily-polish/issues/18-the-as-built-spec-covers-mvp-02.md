@@ -6,7 +6,7 @@
 
 **Blocked by:** 16, 17
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -16,8 +16,12 @@
 - Multiple displays: the owner has not hand-tested several monitors. Every MVP 02 behavior that depends on them says so explicitly.
 - Docs only: no source or test file changes.
 
-- [ ] Every behavior Issues 01–17 added or changed appears in the spec file it belongs to, with its tags and an evidence line whose `file:line` and test names exist on `main`.
-- [ ] `menu-bar-and-login.md` and `permissions-and-setup.md` no longer put Launch at login in the menu; the Settings window is described.
-- [ ] The README no longer says MVP 02 is left out, and states which snapshot the spec reflects.
-- [ ] Each touched file's "Multiple displays" section says, for the MVP 02 behaviors, what was and was not checked.
-- [ ] No file outside `docs/spec/` changes.
+- [x] Every behavior Issues 01–17 added or changed appears in the spec file it belongs to, with its tags and an evidence line whose `file:line` and test names exist on `main`.
+- [x] `menu-bar-and-login.md` and `permissions-and-setup.md` no longer put Launch at login in the menu; the Settings window is described.
+- [x] The README no longer says MVP 02 is left out, and states which snapshot the spec reflects.
+- [x] Each touched file's "Multiple displays" section says, for the MVP 02 behaviors, what was and was not checked.
+- [x] No file outside `docs/spec/` changes.
+
+## Comments
+
+- 2026-11-21, branch `issue/18-the-as-built-spec-covers-mvp-02`: `docs/spec/` now covers the MVP 02 behaviors of Issues 01–17 (Settings window, settings.json, hotkeys, parking corner and running rescue, Delete submenu, templates, focus border, bar inset, `koko state`), with evidence lines on code on `main`, an index that states the MVP 02 snapshot, and multi-display status per behavior. Full suite: 452 tests in 54 suites passed (exit 0). Reviews: round 1 CHANGES_REQUESTED, fix round ran, round 2 APPROVED.
