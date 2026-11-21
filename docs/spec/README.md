@@ -2,6 +2,8 @@
 
 What koko.spaces does today, read from the source code and the tests on `main`. Each file describes one capability from the user's side: the behaviors that are covered, what is not covered, the fixed values, and where the code differs from the Issue that asked for it.
 
+Checks run on the real Mac after this snapshot, multiple displays included, are recorded in [MVP 02 scope](../decisions/mvp-02-scope.md#checks-on-the-real-mac-2026-11-20); the tags below do not include them yet.
+
 This spec describes the code. It is not a plan: nothing from MVP 02 onward is described here, even where the glossary already names it.
 
 ## How to read a behavior
