@@ -1,0 +1,136 @@
+import Foundation
+
+/// What `koko state` prints for agents and scripts: a pure projection of the
+/// runtime state in a shape of its own, versioned by `schemaVersion`, so the
+/// runtime state can change without breaking readers. It never carries the
+/// runtime state's own fields or types. Every key is always present: a
+/// missing value is `null`, a list is always an array.
+package struct ReadModel: Encodable, Equatable, Sendable {
+    /// One window of a workspace, from a member that has a tracked window.
+    package struct Window: Encodable, Equatable, Sendable {
+        /// Where the workspace puts the window on the current display configuration.
+        package enum Placement: String, Encodable, Equatable, Sendable {
+            case zone, free
+        }
+
+        /// The name macOS shows for the app; nil, encoded as `null`, when it cannot.
+        package let app: String?
+        package let bundleId: String
+        /// The last non-empty title koko saw; nil, encoded as `null`, before any.
+        package let title: String?
+        /// Nil, encoded as `null`, when the workspace has no placement for the window.
+        package let placement: Placement?
+        /// The zone's id for a zone placement, else nil, encoded as `null`.
+        package let zone: Int?
+
+        private enum CodingKeys: String, CodingKey {
+            case app, bundleId, title, placement, zone
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(app, forKey: .app)
+            try container.encode(bundleId, forKey: .bundleId)
+            try container.encode(title, forKey: .title)
+            try container.encode(placement, forKey: .placement)
+            try container.encode(zone, forKey: .zone)
+        }
+    }
+
+    /// One zone, as fractions of its display's visible frame, origin top-left.
+    package struct Zone: Encodable, Equatable, Sendable {
+        package let id: Int
+        package let x: Double
+        package let y: Double
+        package let width: Double
+        package let height: Double
+    }
+
+    /// One workspace. `id`, `number` and `name` are independent values.
+    package struct Workspace: Encodable, Equatable, Sendable {
+        package let id: Int
+        /// Nil for an unnumbered workspace, encoded as `null`.
+        package let number: Int?
+        package let name: String
+        /// Ordered by member id, which is the order the windows joined.
+        package let windows: [Window]
+        /// The current display configuration's zones, display by display in
+        /// the state's display order.
+        package let zones: [Zone]
+
+        private enum CodingKeys: String, CodingKey {
+            case id, number, name, windows, zones
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(id, forKey: .id)
+            try container.encode(number, forKey: .number)
+            try container.encode(name, forKey: .name)
+            try container.encode(windows, forKey: .windows)
+            try container.encode(zones, forKey: .zones)
+        }
+    }
+
+    package static let currentSchemaVersion = 1
+
+    package let schemaVersion: Int
+    /// The active workspace's id, not its number, since a number can be nil;
+    /// nil, encoded as `null`, before the first launch.
+    package let activeWorkspace: Int?
+    /// In the state's order: by number, then creation.
+    package let workspaces: [Workspace]
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, activeWorkspace, workspaces
+    }
+
+    /// `appName` gives the name macOS shows for an app, or nil when it cannot.
+    package init(state: WorkspaceState, appName: (BundleID) -> String?) {
+        schemaVersion = Self.currentSchemaVersion
+        activeWorkspace = state.desk.active?.rawValue
+        let configuration = state.currentConfiguration
+        workspaces = state.workspaces.map { workspace in
+            let arrangement = workspace.arrangements[configuration]
+            let members = workspace.members.values.sorted { $0.id.rawValue < $1.id.rawValue }
+            let windows = members.compactMap { member -> Window? in
+                guard let key = member.window, let window = state.windows[key] else { return nil }
+                let placement: Window.Placement?
+                let zone: Int?
+                switch arrangement?.placements[member.id] {
+                case .zone(let id, _):
+                    (placement, zone) = (.zone, id.rawValue)
+                case .free:
+                    (placement, zone) = (.free, nil)
+                case nil:
+                    (placement, zone) = (nil, nil)
+                }
+                return Window(
+                    app: appName(member.app), bundleId: member.app.rawValue, title: window.fingerprint.title,
+                    placement: placement, zone: zone)
+            }
+            let zones = state.displays.flatMap { display in
+                (arrangement?.zoneLayouts[display.id]?.zones ?? []).map {
+                    Zone(id: $0.id.rawValue, x: $0.rect.x, y: $0.rect.y, width: $0.rect.w, height: $0.rect.h)
+                }
+            }
+            return Workspace(
+                id: workspace.id.rawValue, number: workspace.number, name: workspace.name, windows: windows,
+                zones: zones)
+        }
+    }
+
+    package func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(activeWorkspace, forKey: .activeWorkspace)
+        try container.encode(workspaces, forKey: .workspaces)
+    }
+
+    /// The JSON `koko state` prints, with sorted keys (SW-32).
+    package func encoded() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(self)
+    }
+}

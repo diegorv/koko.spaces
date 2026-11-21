@@ -10,6 +10,10 @@ let swiftSettings: [SwiftSetting] = [
 let package = Package(
     name: "KokoSpaces",
     platforms: [.macOS(.v26)],
+    // KokoSpaces keeps the product SwiftPM makes for an executable target.
+    products: [
+        .executable(name: "koko", targets: ["KokoCLI"])
+    ],
     targets: [
         .target(
             name: "KokoCore",
@@ -28,6 +32,11 @@ let package = Package(
             dependencies: ["KokoCore", "KokoPlatform"],
             // SW-2: only the app target is main-actor by default.
             swiftSettings: swiftSettings + [.defaultIsolation(MainActor.self)]
+        ),
+        .executableTarget(
+            name: "KokoCLI",
+            dependencies: ["KokoCore", "KokoPlatform"],
+            swiftSettings: swiftSettings
         ),
         .testTarget(
             name: "KokoCoreTests",

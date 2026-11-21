@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -13,6 +13,10 @@
 - Where the binary is installed (inside the app bundle and linked onto the PATH, or built by `swift build`) is part of this Issue; `scripts/install.sh` is the place to wire it.
 - The data may lag the live desk by one debounced write; say so in the command's help.
 
-- [ ] Test first (SW-20): the projection's exact JSON for a state with two workspaces, a zoned and a free window, and an empty workspace.
-- [ ] `koko state` prints it from the real `state.json`; a missing file exits non-zero.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first (SW-20): the projection's exact JSON for a state with two workspaces, a zoned and a free window, and an empty workspace.
+- [x] `koko state` prints it from the real `state.json`; a missing file exits non-zero.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/15-koko-state-prints-a-versioned-read-model`: `koko state` prints the versioned read model from `state.json` (missing file exits non-zero); fix round clarified the `koko state` help text, with a test. Full suite (`swift test`) at 90062d9 passed, exit 0, 0 failures. Reviews: round 1 APPROVED, round 2 APPROVED.

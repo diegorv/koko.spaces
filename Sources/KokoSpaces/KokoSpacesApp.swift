@@ -54,7 +54,7 @@ struct KokoSpacesApp: App {
             services: services, hud: LiveHUD(scheduler: scheduler),
             scheduler: scheduler, barSnapshotFile: LiveBarSnapshotFile(bundleID: bundleID),
             deskChangeNotifier: LiveDeskChangeNotifier(), pid: ProcessInfo.processInfo.processIdentifier,
-            appName: Self.appName(of:), settings: settings, saveSettings: { await settingsFile.save($0) })
+            appName: AppDisplayName.of, settings: settings, saveSettings: { await settingsFile.save($0) })
         triggers.engine = engine
         hotkeys.engine = engine
         pointer.connect(to: engine)
@@ -83,23 +83,6 @@ struct KokoSpacesApp: App {
         buildModePanel.watchBuildMode()
         namePrompt.watchPrompt()
         logger.info("launched")
-    }
-
-    /// The name macOS shows for an app, which the bar keys its icons by: the
-    /// running app's (what `lsappinfo` reports as `LSDisplayName`), else the
-    /// app bundle's display name.
-    private static func appName(of bundleID: BundleID) -> String? {
-        if let name = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID.rawValue).first?
-            .localizedName
-        {
-            return name
-        }
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID.rawValue),
-            let bundle = Bundle(url: url)
-        else { return nil }
-        // `object(forInfoDictionaryKey:)` prefers the localized value.
-        return bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-            ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
     }
 
     var body: some Scene {

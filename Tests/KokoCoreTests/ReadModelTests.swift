@@ -1,0 +1,185 @@
+import Foundation
+import KokoCore
+import Testing
+
+struct ReadModelTests {
+    private let main = Fixtures.mainDisplay
+
+    private func appName(_ bundleID: BundleID) -> String? {
+        ["com.apple.Terminal": "Terminal", "com.apple.Notes": "Notes"][bundleID.rawValue]
+    }
+
+    private func tracked(_ key: Int, app: String, title: String?, visibility: Visibility) -> TrackedWindow {
+        TrackedWindow(
+            key: WindowKey(rawValue: key),
+            binding: LiveBinding(pid: Int32(500 + key), processStart: 10, windowID: UInt32(10 + key)),
+            fingerprint: Fingerprint(app: BundleID(rawValue: app), title: title), display: main.id,
+            visibility: visibility, isLeftAlone: false)
+    }
+
+    private func member(_ id: Int, app: String, window: Int) -> (MemberID, Member) {
+        (
+            MemberID(rawValue: id),
+            Member(
+                id: MemberID(rawValue: id), app: BundleID(rawValue: app), window: WindowKey(rawValue: window),
+                fingerprint: nil)
+        )
+    }
+
+    /// "Code" (active) holds a free Notes window and a zoned Terminal window;
+    /// "Empty" has a zone and no window; the unnumbered "Overflow" holds a
+    /// parked, untitled window of an app whose name is unknown.
+    private var state: WorkspaceState {
+        var state = WorkspaceState()
+        state.bootSession = Fixtures.bootSession
+        state.displays = [main]
+        let configuration = state.currentConfiguration
+        let shown = Frame(x: 40, y: 60, width: 800, height: 500)
+        state.windows = Dictionary(
+            uniqueKeysWithValues: [
+                tracked(1, app: "com.apple.Notes", title: "Groceries", visibility: .shown(frame: shown)),
+                tracked(2, app: "org.example.Unnamed", title: nil, visibility: .parked(lastShown: shown)),
+                tracked(3, app: "com.apple.Terminal", title: "~ — zsh", visibility: .shown(frame: shown)),
+            ].map { ($0.key, $0) })
+        let halves = ZoneLayout(zones: [
+            Zone(id: ZoneID(rawValue: 1), rect: ZoneRect(0, 0, 0.5, 1)),
+            Zone(id: ZoneID(rawValue: 2), rect: ZoneRect(0.5, 0, 0.5, 1)),
+        ])
+        let full = ZoneLayout(zones: [Zone(id: ZoneID(rawValue: 3), rect: ZoneRect(0, 0, 1, 1))])
+        state.workspaces = [
+            Workspace(
+                id: WorkspaceID(rawValue: 1), number: 1, name: "Code",
+                members: Dictionary(
+                    uniqueKeysWithValues: [
+                        member(3, app: "com.apple.Terminal", window: 3), member(1, app: "com.apple.Notes", window: 1),
+                    ]),
+                arrangements: [
+                    configuration: Arrangement(
+                        zoneLayouts: [main.id: halves],
+                        placements: [
+                            MemberID(rawValue: 1): .free(frame: shown, display: main.id),
+                            MemberID(rawValue: 3): .zone(id: ZoneID(rawValue: 2), display: main.id),
+                        ])
+                ]),
+            Workspace(
+                id: WorkspaceID(rawValue: 3), number: 2, name: "Empty",
+                arrangements: [configuration: Arrangement(zoneLayouts: [main.id: full], placements: [:])]),
+            Workspace(
+                id: WorkspaceID(rawValue: 2), number: nil, name: "Overflow",
+                members: Dictionary(uniqueKeysWithValues: [member(2, app: "org.example.Unnamed", window: 2)]),
+                arrangements: [
+                    configuration: Arrangement(
+                        zoneLayouts: [:],
+                        placements: [MemberID(rawValue: 2): .free(frame: shown, display: main.id)])
+                ]),
+        ]
+        state.desk = Desk(active: WorkspaceID(rawValue: 1), previous: nil, view: .normal)
+        return state
+    }
+
+    /// Pins the read model's keys and values: a renamed field, a dropped
+    /// `null`, or a change in order fails here.
+    @Test func `a zoned and a free window and an empty workspace encode to the exact JSON`() throws {
+        let state = state
+        expectInvariantsHold(state)
+
+        let data = try ReadModel(state: state, appName: appName).encoded()
+
+        #expect(
+            String(decoding: data, as: UTF8.self) == """
+                {
+                  "activeWorkspace" : 1,
+                  "schemaVersion" : 1,
+                  "workspaces" : [
+                    {
+                      "id" : 1,
+                      "name" : "Code",
+                      "number" : 1,
+                      "windows" : [
+                        {
+                          "app" : "Notes",
+                          "bundleId" : "com.apple.Notes",
+                          "placement" : "free",
+                          "title" : "Groceries",
+                          "zone" : null
+                        },
+                        {
+                          "app" : "Terminal",
+                          "bundleId" : "com.apple.Terminal",
+                          "placement" : "zone",
+                          "title" : "~ — zsh",
+                          "zone" : 2
+                        }
+                      ],
+                      "zones" : [
+                        {
+                          "height" : 1,
+                          "id" : 1,
+                          "width" : 0.5,
+                          "x" : 0,
+                          "y" : 0
+                        },
+                        {
+                          "height" : 1,
+                          "id" : 2,
+                          "width" : 0.5,
+                          "x" : 0.5,
+                          "y" : 0
+                        }
+                      ]
+                    },
+                    {
+                      "id" : 3,
+                      "name" : "Empty",
+                      "number" : 2,
+                      "windows" : [
+
+                      ],
+                      "zones" : [
+                        {
+                          "height" : 1,
+                          "id" : 3,
+                          "width" : 1,
+                          "x" : 0,
+                          "y" : 0
+                        }
+                      ]
+                    },
+                    {
+                      "id" : 2,
+                      "name" : "Overflow",
+                      "number" : null,
+                      "windows" : [
+                        {
+                          "app" : null,
+                          "bundleId" : "org.example.Unnamed",
+                          "placement" : "free",
+                          "title" : null,
+                          "zone" : null
+                        }
+                      ],
+                      "zones" : [
+
+                      ]
+                    }
+                  ]
+                }
+                """)
+    }
+
+    @Test func `the state before the first launched event has no active workspace, encoded as null`() throws {
+        // The invariants hold from the first `launched` event on; this state comes before it.
+        let data = try ReadModel(state: WorkspaceState(), appName: appName).encoded()
+
+        #expect(
+            String(decoding: data, as: UTF8.self) == """
+                {
+                  "activeWorkspace" : null,
+                  "schemaVersion" : 1,
+                  "workspaces" : [
+
+                  ]
+                }
+                """)
+    }
+}

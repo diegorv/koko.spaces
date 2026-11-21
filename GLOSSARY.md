@@ -226,6 +226,10 @@ _Avoid_: assertion (in prose), constraint
 The pure projection of the state that the menu bar label and the menu are drawn from. The zone overlay model, the build-mode panel model, the setup window model and the Settings window model are its siblings.
 _Avoid_: view state, menu controller
 
+**Read model**:
+What `koko state` prints for agents and scripts: a pure projection of the runtime state with a `schemaVersion` of its own (the active workspace and, per workspace, its windows with app and title, its zones and each window's placement), so the runtime state's shape can change without breaking readers. The `koko` tool reads `state.json` and never writes it; koko need not be running, and the data can lag the live desk by one delayed title write.
+_Avoid_: state dump, snapshot (that is the bar's)
+
 **Window system**:
 The protocol through which the Engine reads observations and carries out window effects. The live implementation talks to Accessibility and the CoreGraphics window list; a fake keeps an in-memory window table for tests.
 _Avoid_: AX layer, window manager

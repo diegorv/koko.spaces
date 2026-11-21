@@ -1,5 +1,6 @@
 #!/bin/sh
 # Builds, signs and installs koko.spaces into ~/Applications, then relaunches it.
+# Links the bundled `koko` command-line tool as ~/.local/bin/koko.
 # Run by a human only: it touches the keychain and the Applications folder.
 #
 # The signing identity is KOKO_SIGN_IDENTITY when set, otherwise the first valid
@@ -12,6 +13,8 @@ cd "$(dirname "$0")/.."
 bundle_id="dev.diegorv.koko-spaces"
 target_dir="$HOME/Applications"
 installed="$target_dir/koko.spaces.app"
+link_dir="$HOME/.local/bin"
+link="$link_dir/koko"
 
 app=$(scripts/bundle.sh)
 
@@ -28,6 +31,8 @@ if [ "$identity" = "-" ]; then
     exit 1
 fi
 
+# Nested code is signed before the app that contains it, or --verify --strict fails.
+codesign --force --sign "$identity" "$app/Contents/MacOS/koko"
 codesign --force --sign "$identity" "$app"
 codesign --verify --strict "$app"
 
@@ -61,3 +66,15 @@ rm -rf "$installed"
 ditto "$app" "$installed"
 open "$installed"
 echo "installed $installed"
+
+mkdir -p "$link_dir"
+if [ -e "$link" ] && [ ! -L "$link" ]; then
+    echo "warning: $link exists and is not a link; koko is not linked onto PATH" >&2
+else
+    ln -sf "$installed/Contents/MacOS/koko" "$link"
+    echo "linked $link"
+fi
+case ":$PATH:" in
+    *":$link_dir:"*) ;;
+    *) echo "warning: $link_dir is not on PATH; add it to run koko state" >&2 ;;
+esac
