@@ -2,8 +2,8 @@ import Foundation
 import KokoCore
 import Testing
 
-/// The first-launch copy of the three defaults keys into the settings, and
-/// the border style the settings give.
+/// The first-launch copy of the three defaults keys into the settings, the
+/// border style the settings give, and restoring the defaults.
 struct UserSettingsTests {
     private let orange = FocusBorderSettings.Color(red: 1, green: 128 / 255, blue: 0, alpha: 1)
     private let blue = FocusBorderSettings.Color(red: 0, green: 0, blue: 1, alpha: 0.5)
@@ -56,5 +56,21 @@ struct UserSettingsTests {
             defaultsBarTopInset: "high")
 
         #expect(settings == UserSettings())
+    }
+
+    @Test func `restoring defaults gives today's hotkeys table, no border and no inset, and keeps the templates`() {
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let settings = UserSettings(
+            focusBorderColor: orange, focusBorderWidth: 6, barTopInset: 54, templates: [mine],
+            hotkeys: HotkeySettings(
+                switchModifiers: [.control, .option], newWorkspace: KeyCombination("T", modifiers: [.command])))
+
+        let restored = settings.withDefaultsRestored
+
+        #expect(restored == UserSettings(templates: [mine]))
+        #expect(restored.hotkeys.bindings == HotkeySettings().bindings)
+        #expect(restored.focusBorder == nil)
+        #expect(restored.focusBorderWidth == FocusBorderSettings.defaultWidth)
+        #expect(restored.barTopInset == 0)
     }
 }

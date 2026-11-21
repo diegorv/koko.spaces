@@ -2,8 +2,8 @@ import KokoCore
 import KokoPlatform
 import Testing
 
-/// The Settings window's border and inset fields: the settings they change
-/// and the file they write.
+/// The Settings window's hotkeys, border and inset fields and its Restore
+/// defaults: the settings they change and the file they write.
 @MainActor
 struct EngineSettingsTests {
     private let orange = FocusBorderSettings.Color(red: 1, green: 128 / 255, blue: 0, alpha: 1)
@@ -101,5 +101,46 @@ struct EngineSettingsTests {
 
         #expect(engine.settings.barTopInset == 54)
         #expect(saved.all.isEmpty)
+    }
+
+    @Test func `new hotkeys are written, keeping the other settings`() async {
+        let saved = SavedSettings()
+        let engine = engine(settings: UserSettings(focusBorderColor: orange), saved: saved)
+        let hotkeys = HotkeySettings(switchModifiers: [.control, .option])
+
+        engine.setHotkeys(hotkeys)
+        await engine.settingsWriting?.value
+
+        let expected = UserSettings(focusBorderColor: orange, hotkeys: hotkeys)
+        #expect(engine.settings == expected)
+        #expect(saved.all == [expected])
+    }
+
+    @Test func `hotkeys that cannot all be registered change and write nothing`() async {
+        let saved = SavedSettings()
+        let engine = engine(saved: saved)
+        let hyper: KeyCombination.Modifiers = [.control, .option, .command]
+
+        engine.setHotkeys(HotkeySettings(switchModifiers: hyper, sendModifiers: hyper))
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings == UserSettings())
+        #expect(saved.all.isEmpty)
+    }
+
+    @Test func `restoring defaults writes the built-in hotkeys, border and inset and keeps the templates`() async {
+        let saved = SavedSettings()
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let engine = engine(
+            settings: UserSettings(
+                focusBorderColor: orange, focusBorderWidth: 6, barTopInset: 54, templates: [mine],
+                hotkeys: HotkeySettings(sendModifiers: [.option, .shift])),
+            saved: saved)
+
+        engine.restoreDefaults()
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings == UserSettings(templates: [mine]))
+        #expect(saved.all == [UserSettings(templates: [mine])])
     }
 }

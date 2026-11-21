@@ -1,3 +1,5 @@
+import AppKit
+
 import struct KokoCore.KeyCombination
 
 /// A key with its modifiers, in Carbon's terms, as `RegisterEventHotKey` takes it.
@@ -38,15 +40,37 @@ package struct Hotkey: Hashable, Sendable {
         ".": 0x2F, "`": 0x32, "⎋": 0x35,
     ]
 
+    private static let characters = Dictionary(uniqueKeysWithValues: keyCodes.map { ($1, $0) })
+
+    private static let modifierPairs: [(KeyCombination.Modifiers, Modifiers)] = [
+        (.control, .control), (.option, .option), (.command, .command), (.shift, .shift),
+    ]
+
     /// The hotkey for `keys`; nil for a key with no known key code.
     package init?(_ keys: KeyCombination) {
         guard let keyCode = Self.keyCodes[keys.key] else { return nil }
-        let pairs: [(KeyCombination.Modifiers, Modifiers)] = [
-            (.control, .control), (.option, .option), (.command, .command), (.shift, .shift),
-        ]
         self.init(
             keyCode: keyCode,
-            modifiers: Modifiers(pairs.filter { keys.modifiers.contains($0.0) }.map(\.1)))
+            modifiers: Modifiers(Self.modifierPairs.filter { keys.modifiers.contains($0.0) }.map(\.1)))
+    }
+
+    /// The hotkey a key-down event names, from its `keyCode` and
+    /// `modifierFlags`; flags other than ⌃⌥⌘⇧ (Caps Lock, Fn) are ignored.
+    package init(keyCode: UInt16, eventFlags: NSEvent.ModifierFlags) {
+        let pairs: [(NSEvent.ModifierFlags, Modifiers)] = [
+            (.control, .control), (.option, .option), (.command, .command), (.shift, .shift),
+        ]
+        self.init(keyCode: UInt32(keyCode), modifiers: Modifiers(pairs.filter { eventFlags.contains($0.0) }.map(\.1)))
+    }
+
+    /// The key combination this hotkey is, the inverse of `init?(_:)`; nil
+    /// for a key code outside the table, such as a function or arrow key.
+    package var keys: KeyCombination? {
+        Self.characters[keyCode].map { key in
+            KeyCombination(
+                key,
+                modifiers: KeyCombination.Modifiers(Self.modifierPairs.filter { modifiers.contains($0.1) }.map(\.0)))
+        }
     }
 
     /// ⌃⌥⌘1; `kVK_ANSI_1` is 0x12.

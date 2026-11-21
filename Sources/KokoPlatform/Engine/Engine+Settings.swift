@@ -26,6 +26,33 @@ extension Engine {
         writeSettings()
     }
 
+    /// The Settings window's recorded hotkeys. The hotkey service registers
+    /// them at once; the settings are written. A set with a
+    /// `HotkeySettings.problem` changes and writes nothing.
+    package func setHotkeys(_ hotkeys: HotkeySettings) {
+        guard hotkeys.problem == nil else { return }
+        settings.hotkeys = hotkeys
+        writeSettings()
+    }
+
+    /// The Settings window's Restore defaults: the built-in hotkeys, focus
+    /// border and bar top inset, applied as each setter applies its own (the
+    /// inset after a relaunch); your templates are kept. The settings are written.
+    package func restoreDefaults() {
+        settings = settings.withDefaultsRestored
+        writeSettings()
+    }
+
+    /// A Settings window row starts recording: the hotkey service
+    /// unregisters every hotkey until `endHotkeyRecording()`.
+    package func beginHotkeyRecording() {
+        isRecordingHotkey = true
+    }
+
+    package func endHotkeyRecording() {
+        isRecordingHotkey = false
+    }
+
     /// Writes the settings as they are now, after any write still in flight.
     func writeSettings() {
         let settings = settings

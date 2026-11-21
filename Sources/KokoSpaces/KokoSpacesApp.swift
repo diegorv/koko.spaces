@@ -38,8 +38,7 @@ struct KokoSpacesApp: App {
         // One registry for the service and the probes: each registry numbers its
         // ids from 1 and dispatches a press by id alone, so two would collide.
         let hotkeyRegistry = CarbonHotkeyRegistry()
-        hotkeys = HotkeyService(
-            registry: hotkeyRegistry, bindings: settings.hotkeys.bindings, buildModeBindings: HotkeyBinding.buildMode)
+        hotkeys = HotkeyService(registry: hotkeyRegistry, buildModeBindings: HotkeyBinding.buildMode)
         let pointer = PointerService(
             mouseTap: LiveMouseTap(), windowSystem: windowSystem, scheduler: scheduler,
             isShiftDown: LiveMouseTap.isShiftDown)
@@ -71,7 +70,7 @@ struct KokoSpacesApp: App {
         buildModePanel = BuildModePanelController(engine: engine)
         namePrompt = NamePromptController(engine: engine)
         settingsWindow = SettingsWindowController(
-            engine: engine, launchAtLogin: LaunchAtLogin(service: LiveLoginItemService()),
+            engine: engine, hotkeys: hotkeys, launchAtLogin: LaunchAtLogin(service: LiveLoginItemService()),
             version: AppVersion(infoDictionary: Bundle.main.infoDictionary))
         // Story 89: a second copy hands over to this one; it shows the setup window while untrusted.
         showRequests = systemCenter.addObserver(forName: LiveInstanceDetector.showRequest) {

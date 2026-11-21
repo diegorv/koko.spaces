@@ -239,7 +239,7 @@ A part of the shell that exists only while koko is trusted (AX observers, the mo
 _Avoid_: daemon, worker (a worker is the per-app AX thread)
 
 **Bindings table**:
-The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: the switch and send families (a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧) and the single bindings (new workspace, build mode, show all, back, cycle; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C). Read at launch; Esc while building is fixed and not in it.
+The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: the switch and send families (a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧) and the single bindings (new workspace, build mode, show all, back, cycle; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
 _Avoid_: keymap, shortcuts config
 
 **Engine**:
@@ -251,7 +251,7 @@ The small window that explains the Accessibility permission and, when macOS's ow
 _Avoid_: onboarding wizard, settings window
 
 **Settings window**:
-The window with koko's settings, opened by "Settings…" (⌘,) in the menu. One window, brought to the front and reopened rather than duplicated. The focus border's colour and width apply at once (no colour, no border); the bar top inset applies after a relaunch, as the window says.
+The window with koko's settings, opened by "Settings…" (⌘,) in the menu. One window, brought to the front and reopened rather than duplicated. Its hotkey rows record a family's modifiers or a single binding's whole combination and apply at once; a combination another binding holds is refused with a message. The focus border's colour and width apply at once (no colour, no border); the bar top inset applies after a relaunch, as the window says. Restore defaults, behind a confirmation, resets the hotkeys, the border and the inset.
 _Avoid_: preferences, setup window
 
 **Native tiling**:

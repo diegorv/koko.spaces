@@ -5,15 +5,19 @@ import SwiftUI
 
 /// The Settings window's content, drawn from the Settings window model and
 /// the Engine's settings: the Launch at login checkbox, the approval row
-/// while one is pending, the focus border (applied at once), the bar top
-/// inset (applied after a relaunch), and the version in the footer.
+/// while one is pending, the hotkeys (recorded and applied at once), the
+/// focus border (applied at once), the bar top inset (applied after a
+/// relaunch), Restore defaults, and the version in the footer.
 struct SettingsWindowView: View {
     let engine: Engine
+    let hotkeys: HotkeyService
     let launchAtLogin: LaunchAtLogin
     let version: AppVersion
 
     var body: some View {
-        let model = SettingsWindowModel(loginItem: launchAtLogin.status, version: version)
+        let model = SettingsWindowModel(
+            loginItem: launchAtLogin.status, version: version, hotkeys: engine.settings.hotkeys,
+            unavailableHotkeys: hotkeys.unavailable)
         VStack(spacing: 0) {
             Form {
                 Section {
@@ -31,6 +35,7 @@ struct SettingsWindowView: View {
                         }
                     }
                 }
+                hotkeysSection(model.hotkeys)
                 focusBorderSection
                 Section {
                     // The Engine refuses a negative or non-finite inset.
@@ -42,8 +47,31 @@ struct SettingsWindowView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                Section {
+                    Button(SettingsWindowModel.restoreDefaultsTitle) {
+                        stopRecording()
+                        isConfirmingRestore = true
+                    }
+                }
             }
             .formStyle(.grouped)
+            .alert(SettingsWindowModel.restoreDefaultsQuestion, isPresented: $isConfirmingRestore) {
+                Button(SettingsWindowModel.restoreDefaultsTitle, role: .destructive) {
+                    refusal = nil
+                    // The border restored is off; turning it on starts from the system blue.
+                    colorBeforeOff = nil
+                    engine.restoreDefaults()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(SettingsWindowModel.restoreDefaultsDetail)
+            }
+            // The local monitor sees only the key window's presses, and closing
+            // the window resigns it, so koko's hotkeys never stay unregistered.
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+                stopRecording()
+            }
+            .onDisappear { stopRecording() }
             Text(model.footer)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -52,6 +80,72 @@ struct SettingsWindowView: View {
         }
         .frame(width: 420)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A recorded press a row refused, shown under that row until the next recording.
+    private struct Refusal: Equatable {
+        let row: HotkeyRow
+        let message: String
+    }
+
+    /// The row recording a press; nil while none is.
+    @State private var recording: HotkeyRow?
+    @State private var refusal: Refusal?
+    @State private var isConfirmingRestore = false
+    @State private var recorder = HotkeyRecorder()
+
+    /// One button per hotkey row showing its combination; a click records
+    /// the next press, a second click stops. A row macOS or another app
+    /// refused says so beside its button.
+    private func hotkeysSection(_ items: [SettingsWindowModel.HotkeyItem]) -> some View {
+        Section {
+            ForEach(items, id: \.self) { item in
+                LabeledContent(item.row.title) {
+                    HStack {
+                        if item.isUnavailable {
+                            Text(SettingsWindowModel.unavailableHotkeyNote)
+                                .foregroundStyle(.red)
+                        }
+                        Button(recording == item.row ? SettingsWindowModel.recordingPrompt : item.shortcut) {
+                            if recording == item.row { stopRecording() } else { startRecording(item.row) }
+                        }
+                        .monospaced()
+                    }
+                }
+                if let refusal, refusal.row == item.row {
+                    Text(refusal.message)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            }
+            Text(SettingsWindowModel.hotkeysNote)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Unregisters koko's hotkeys, so the press reaches the window and
+    /// switches nothing, and records the next press on `row`.
+    private func startRecording(_ row: HotkeyRow) {
+        refusal = nil
+        recording = row
+        engine.beginHotkeyRecording()
+        recorder.start { hotkey in
+            switch row.recording(hotkey.keys, in: engine.settings.hotkeys) {
+            case .accepted(let hotkeys): engine.setHotkeys(hotkeys)
+            case .refused(let message): refusal = Refusal(row: row, message: message)
+            case .cancelled: break
+            }
+            stopRecording()
+        }
+    }
+
+    /// Ends any recording; the hotkey service registers the table again.
+    private func stopRecording() {
+        guard recording != nil else { return }
+        recorder.stop()
+        recording = nil
+        engine.endHotkeyRecording()
     }
 
     /// The colour the border had when it was last turned off, so turning it

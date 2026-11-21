@@ -1,3 +1,4 @@
+import AppKit
 import KokoCore
 import KokoPlatform
 import Testing
@@ -29,5 +30,30 @@ struct HotkeyTests {
     @Test func `a key with no key code gives no hotkey`() {
         #expect(Hotkey(KeyCombination("n", modifiers: [.control])) == nil)
         #expect(Hotkey(KeyCombination("é", modifiers: [.control])) == nil)
+    }
+
+    @Test func `every key a binding can use and Esc come back from their key code`() {
+        let keys = KeyCombination.bindableKeys.union(["⎋"])
+        let mismatched = keys.filter { key in
+            let keys = KeyCombination(key, modifiers: [.control, .shift])
+            return Hotkey(keys)?.keys != keys
+        }
+
+        #expect(mismatched.isEmpty)
+    }
+
+    @Test func `a key code with no character gives no key combination`() {
+        // `kVK_F1` and `kVK_LeftArrow`.
+        #expect(Hotkey(keyCode: 0x7A, modifiers: [.control]).keys == nil)
+        #expect(Hotkey(keyCode: 0x7B, modifiers: [.control]).keys == nil)
+    }
+
+    @Test func `a key event's modifier flags become the hotkey's modifiers and other flags are ignored`() {
+        let hotkey = Hotkey(keyCode: 0x2D, eventFlags: [.control, .option, .command, .capsLock, .function])
+
+        #expect(hotkey == Hotkey(keyCode: 0x2D, modifiers: [.control, .option, .command]))
+        #expect(hotkey.keys == KeyCombination("N", modifiers: [.control, .option, .command]))
+        #expect(Hotkey(keyCode: 0x12, eventFlags: [.shift]).keys == KeyCombination("1", modifiers: [.shift]))
+        #expect(Hotkey(keyCode: 0x35, eventFlags: []).keys == .escape)
     }
 }

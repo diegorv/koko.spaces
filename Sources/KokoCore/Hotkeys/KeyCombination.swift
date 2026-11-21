@@ -13,6 +13,12 @@ package struct KeyCombination: Hashable, Sendable {
         package static let option = Modifiers(rawValue: 1 << 1)
         package static let command = Modifiers(rawValue: 1 << 2)
         package static let shift = Modifiers(rawValue: 1 << 3)
+
+        /// The modifier symbols in ⌃⌥⌘⇧ order, as "⌃⌥⌘⇧".
+        package var symbols: String {
+            let symbols: [(Modifiers, String)] = [(.control, "⌃"), (.option, "⌥"), (.command, "⌘"), (.shift, "⇧")]
+            return symbols.filter { contains($0.0) }.map(\.1).joined()
+        }
     }
 
     /// The character printed on the key: a digit, an uppercase letter, or ⎋ for Esc.
@@ -37,8 +43,5 @@ package struct KeyCombination: Hashable, Sendable {
     package var keyEquivalent: Character { key.lowercased().first ?? key }
 
     /// The modifier symbols in ⌃⌥⌘⇧ order, then the key, as "⌃⌥⌘⇧3".
-    package var name: String {
-        let symbols: [(Modifiers, String)] = [(.control, "⌃"), (.option, "⌥"), (.command, "⌘"), (.shift, "⇧")]
-        return symbols.filter { modifiers.contains($0.0) }.map(\.1).joined() + String(key)
-    }
+    package var name: String { modifiers.symbols + String(key) }
 }

@@ -4,7 +4,7 @@
 
 **Blocked by:** 11, 12
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -13,7 +13,11 @@
 - The recorder is AppKit/SwiftUI UI that only a hand check covers; keep its logic (what a key event becomes, validation) in pure tested code.
 - "Restore defaults" also covers what Issue 13 added; the inset still needs a relaunch.
 
-- [ ] Test first (SW-20): a recorded combination becomes a binding; a duplicate is refused; a family modifier change moves all nine bindings; restore defaults yields today's table.
-- [ ] Applying bindings re-registers them without a relaunch (Engine test with the fake registry).
+- [x] Test first (SW-20): a recorded combination becomes a binding; a duplicate is refused; a family modifier change moves all nine bindings; restore defaults yields today's table.
+- [x] Applying bindings re-registers them without a relaunch (Engine test with the fake registry).
 - [ ] Manual check after install: change the switch modifier and use it; record a duplicate and see it refused; restore defaults.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/14-record-hotkeys-in-settings`: Settings records hotkeys per row, refuses duplicates, moves a family's nine bindings on a modifier change, and restores defaults; the Engine re-registers bindings without a relaunch. Review round 1 APPROVED (review.md); a fix round added Engine tests for a refused hotkey listed as unavailable until restore, and for the re-register guard; round 2 APPROVED (review-2.md). Targeted: `swift build --build-tests` 0 warnings, `scripts/lint.sh` exit 0, EngineHotkeyTests 16/16. Full suite at e65ae7c: `swift test` exit=0, all passing. Manual check after install still open.

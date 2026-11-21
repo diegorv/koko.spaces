@@ -1,0 +1,109 @@
+import KokoCore
+import Testing
+
+struct HotkeyRowTests {
+    private static let hyper: KeyCombination.Modifiers = [.control, .option, .command]
+
+    @Test func `a combination recorded on a single row becomes its binding`() {
+        let recorded = KeyCombination("T", modifiers: [.control, .option])
+
+        #expect(
+            HotkeyRow.newWorkspace.recording(recorded, in: HotkeySettings())
+                == .accepted(HotkeySettings(newWorkspace: recorded)))
+        #expect(
+            HotkeyRow.cycle.recording(recorded, in: HotkeySettings())
+                == .accepted(HotkeySettings(cycle: recorded)))
+    }
+
+    @Test func `a family keeps only the recorded modifiers and moves all nine bindings`() {
+        let recording = HotkeyRow.switchFamily.recording(
+            KeyCombination("4", modifiers: [.control, .option]), in: HotkeySettings())
+
+        #expect(recording == .accepted(HotkeySettings(switchModifiers: [.control, .option])))
+        guard case .accepted(let hotkeys) = recording else { return }
+        #expect(hotkeys.bindings.prefix(9).map(\.keys.name) == (1...9).map { "⌃⌥\($0)" })
+        #expect(HotkeyRow.switchFamily.combinations(in: hotkeys) == hotkeys.bindings.prefix(9).map(\.keys))
+        #expect(
+            HotkeyRow.sendFamily.recording(KeyCombination("Q", modifiers: [.option, .shift]), in: HotkeySettings())
+                == .accepted(HotkeySettings(sendModifiers: [.option, .shift])))
+    }
+
+    /// Combinations another row holds, and the message naming that row.
+    static let duplicates: [(HotkeyRow, KeyCombination, String)] = [
+        (.newWorkspace, KeyCombination("C", modifiers: hyper), "⌃⌥⌘C is already used by Cycle stacked windows."),
+        (.showAll, KeyCombination("3", modifiers: hyper), "⌃⌥⌘3 is already used by Switch to workspace."),
+        (
+            .back, KeyCombination("7", modifiers: hyper.union(.shift)),
+            "⌃⌥⌘⇧7 is already used by Send window to workspace."
+        ),
+        (
+            .switchFamily, KeyCombination("1", modifiers: hyper.union(.shift)),
+            "⌃⌥⌘⇧1 is already used by Send window to workspace."
+        ),
+        (.sendFamily, KeyCombination("5", modifiers: hyper), "⌃⌥⌘1 is already used by Switch to workspace."),
+        (
+            .switchFamily, KeyCombination("N", modifiers: hyper.union(.shift)),
+            "⌃⌥⌘⇧1 is already used by Send window to workspace."
+        ),
+    ]
+
+    @Test(arguments: duplicates)
+    func `a combination another binding holds is refused with a message naming it`(
+        row: HotkeyRow, keys: KeyCombination, message: String
+    ) {
+        #expect(row.recording(keys, in: HotkeySettings()) == .refused(message))
+    }
+
+    @Test func `a family whose digit a single binding holds is refused naming the single`() {
+        let hotkeys = HotkeySettings(showAll: KeyCombination("2", modifiers: [.control, .option]))
+
+        #expect(
+            HotkeyRow.switchFamily.recording(KeyCombination("1", modifiers: [.control, .option]), in: hotkeys)
+                == .refused("⌃⌥2 is already used by Show all windows."))
+    }
+
+    @Test(arguments: HotkeyRow.allCases)
+    func `recording a row's own combination again is accepted unchanged`(row: HotkeyRow) {
+        let own = row.combinations(in: HotkeySettings())[0]
+
+        #expect(row.recording(own, in: HotkeySettings()) == .accepted(HotkeySettings()))
+    }
+
+    @Test(arguments: [
+        (KeyCombination("N", modifiers: []), "A hotkey needs ⌃, ⌥ or ⌘."),
+        (KeyCombination("N", modifiers: [.shift]), "A hotkey needs ⌃, ⌥ or ⌘."),
+        (KeyCombination("⎋", modifiers: [.control]), "⌃⎋ cannot be a hotkey."),
+    ])
+    func `a combination that cannot be registered is refused with why`(keys: KeyCombination, message: String) {
+        #expect(HotkeyRow.buildMode.recording(keys, in: HotkeySettings()) == .refused(message))
+    }
+
+    @Test func `a family with no modifier is refused`() {
+        #expect(
+            HotkeyRow.sendFamily.recording(KeyCombination("1", modifiers: [.shift]), in: HotkeySettings())
+                == .refused("A hotkey needs ⌃, ⌥ or ⌘."))
+    }
+
+    @Test func `a key with no character is refused`() {
+        #expect(HotkeyRow.showAll.recording(nil, in: HotkeySettings()) == .refused("That key cannot be a hotkey."))
+    }
+
+    @Test(arguments: HotkeyRow.allCases)
+    func `Esc alone cancels the recording`(row: HotkeyRow) {
+        #expect(row.recording(.escape, in: HotkeySettings()) == .cancelled)
+    }
+
+    @Test func `the rows are listed in table order with their titles`() {
+        #expect(
+            HotkeyRow.allCases.map(\.title) == [
+                "Switch to workspace", "Send window to workspace", "New workspace", "Build mode", "Show all windows",
+                "Previous workspace", "Cycle stacked windows",
+            ])
+    }
+
+    @Test func `the rows' combinations together are the bindings table`() {
+        let hotkeys = HotkeySettings(switchModifiers: [.option], back: KeyCombination("Z", modifiers: [.command]))
+
+        #expect(HotkeyRow.allCases.flatMap { $0.combinations(in: hotkeys) } == hotkeys.bindings.map(\.keys))
+    }
+}

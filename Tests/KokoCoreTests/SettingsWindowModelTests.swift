@@ -35,4 +35,48 @@ struct SettingsWindowModelTests {
     @Test func `the footer shows the version and the build`() {
         #expect(SettingsWindowModel(loginItem: .notRegistered, version: version).footer == "Version 0.1.0 (1)")
     }
+
+    @Test func `each hotkey row shows its combination, a family with the digits`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version,
+            hotkeys: HotkeySettings(
+                switchModifiers: [.control, .option], back: KeyCombination("`", modifiers: [.control])))
+
+        #expect(
+            model.hotkeys == [
+                .init(row: .switchFamily, shortcut: "⌃⌥ 1–9", isUnavailable: false),
+                .init(row: .sendFamily, shortcut: "⌃⌥⌘⇧ 1–9", isUnavailable: false),
+                .init(row: .newWorkspace, shortcut: "⌃⌥⌘N", isUnavailable: false),
+                .init(row: .buildMode, shortcut: "⌃⌥⌘M", isUnavailable: false),
+                .init(row: .showAll, shortcut: "⌃⌥⌘0", isUnavailable: false),
+                .init(row: .back, shortcut: "⌃`", isUnavailable: false),
+                .init(row: .cycle, shortcut: "⌃⌥⌘C", isUnavailable: false),
+            ])
+    }
+
+    @Test func `a row is unavailable when any of its combinations failed to register`() {
+        let hyper: KeyCombination.Modifiers = [.control, .option, .command]
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, hotkeys: HotkeySettings(),
+            unavailableHotkeys: [
+                KeyCombination("7", modifiers: hyper.union(.shift)), KeyCombination("0", modifiers: hyper),
+            ])
+
+        #expect(model.hotkeys.filter(\.isUnavailable).map(\.row) == [.sendFamily, .showAll])
+        #expect(SettingsWindowModel.unavailableHotkeyNote == "unavailable")
+    }
+
+    @Test func `the hotkey and restore texts`() {
+        #expect(SettingsWindowModel.recordingPrompt == "Press keys…")
+        #expect(
+            SettingsWindowModel.hotkeysNote
+                == "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9 and take the modifiers you press."
+        )
+        #expect(SettingsWindowModel.restoreDefaultsTitle == "Restore defaults")
+        #expect(SettingsWindowModel.restoreDefaultsQuestion == "Restore the default settings?")
+        #expect(
+            SettingsWindowModel.restoreDefaultsDetail
+                == "The hotkeys, the focus border and the bar top inset go back to their defaults. The inset applies after koko relaunches."
+        )
+    }
 }

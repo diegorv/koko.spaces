@@ -38,10 +38,14 @@ package final class Engine {
     /// it is renamed or cancelled; nil while none is. Not core state, like
     /// `renaming`.
     package internal(set) var renamingTemplate: String?
+    /// True while a Settings window row records a hotkey; the hotkeys are
+    /// unregistered meanwhile, so the press reaches the row. Not core state,
+    /// like `renaming`.
+    package internal(set) var isRecordingHotkey = false
     /// The user settings read at launch, with the templates saved, renamed
     /// and overwritten since and the Settings window's changes; the
-    /// build-mode panel lists their templates and the focus border follows
-    /// their style.
+    /// build-mode panel lists their templates, the focus border follows
+    /// their style and the hotkeys their bindings table.
     package internal(set) var settings: UserSettings
 
     @ObservationIgnored let displayProvider: any DisplayProvider

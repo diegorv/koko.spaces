@@ -14,7 +14,7 @@ package struct UserSettings: Equatable, Sendable {
     /// Your own templates, in the order they were saved; the build-mode
     /// panel lists them after the built-in ones.
     package var templates: [Template]
-    /// The hotkeys, read at launch.
+    /// The hotkeys, read at launch and recorded in the Settings window.
     package var hotkeys: HotkeySettings
 
     /// The built-in settings by default: no border, a width of 4, no inset,
@@ -35,6 +35,10 @@ package struct UserSettings: Equatable, Sendable {
     package var focusBorder: FocusBorderSettings.Style? {
         focusBorderColor.map { FocusBorderSettings.Style(color: $0, width: focusBorderWidth) }
     }
+
+    /// The Settings window's Restore defaults: the built-in hotkeys, focus
+    /// border and bar top inset, with your templates kept.
+    package var withDefaultsRestored: UserSettings { UserSettings(templates: templates) }
 
     /// The first-launch copy of the `focusBorderColor`, `focusBorderWidth`
     /// and `barTopInset` defaults keys' raw values, each nil when its key is

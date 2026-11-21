@@ -31,8 +31,7 @@ struct EngineHotkeyTests {
     private let returnKeyCode: UInt32 = 0x24
 
     init() {
-        hotkeys = HotkeyService(
-            registry: registry, bindings: HotkeySettings().bindings, buildModeBindings: HotkeyBinding.buildMode)
+        hotkeys = HotkeyService(registry: registry, buildModeBindings: HotkeyBinding.buildMode)
     }
 
     /// An Engine whose services are the hotkey service and the effect dispatcher.
@@ -276,6 +275,113 @@ struct EngineHotkeyTests {
         await waitUntil { registry.registered.contains(.escape) }
         #expect(!engine.state.workspaces.contains { $0.id == renamed })
         #expect(engine.state.desk.view == .building)
+
+        engine.finish()
+        await loop.value
+    }
+
+    /// ⌃⌥ switches, ⌥⌘T new workspace, the rest as today.
+    private let custom = HotkeySettings(
+        switchModifiers: [.control, .option], newWorkspace: KeyCombination("T", modifiers: [.option, .command]))
+
+    /// The hotkeys `hotkeys`' bindings table registers.
+    private func registering(_ hotkeys: HotkeySettings) -> Set<Hotkey> {
+        Set(hotkeys.bindings.compactMap { Hotkey($0.keys) })
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `new hotkeys re-register at once and the old ones are released, without a relaunch`() async {
+        let engine = makeEngine()
+        trustSource.report(true)
+        #expect(registry.registered == everyHotkey)
+
+        engine.setHotkeys(custom)
+        await waitUntil { registry.registered == registering(custom) }
+
+        #expect(registering(custom).count == everyHotkey.count)
+        #expect(!registry.registered.contains(Hotkey(keyCode: digitKeyCodes[0], modifiers: hyper)))
+        #expect(registry.registered.contains(Hotkey(keyCode: digitKeyCodes[0], modifiers: [.control, .option])))
+        #expect(engine.trust == .trusted)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a recorded hotkey the system refuses is listed as unavailable until defaults are restored`() async {
+        registry.refusals[Hotkey(keyCode: digitKeyCodes[0], modifiers: [.control, .option])] = -9878
+        let engine = makeEngine()
+        trustSource.report(true)
+        #expect(hotkeys.unavailable == [])
+
+        engine.setHotkeys(custom)
+        await waitUntil { hotkeys.unavailable == [KeyCombination("1", modifiers: [.control, .option])] }
+
+        engine.restoreDefaults()
+        await waitUntil { hotkeys.unavailable == [] && registry.registered == everyHotkey }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a settings change other than hotkeys and a build-mode toggle register the table only once`() async {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+
+        engine.setFocusBorderWidth(6)
+        engine.send(.setBuildMode(true))
+        await waitUntil { registry.registered.contains(.escape) }
+        engine.send(.setBuildMode(false))
+        await waitUntil { !registry.registered.contains(.escape) }
+
+        engine.finish()
+        await loop.value
+        let mainTableCalls = registry.calls.filter { $0 != .register(.escape) && $0 != .unregister(.escape) }
+        #expect(mainTableCalls.count == 23)
+        #expect(registry.registered == everyHotkey)
+    }
+
+    @Test func `hotkeys changed while untrusted are the ones the next grant registers`() {
+        let engine = makeEngine()
+        engine.setHotkeys(custom)
+        #expect(registry.calls == [])
+
+        trustSource.report(true)
+
+        #expect(registry.registered == registering(custom))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `restoring defaults registers today's table again`() async {
+        let engine = makeEngine(settings: UserSettings(hotkeys: custom))
+        trustSource.report(true)
+        #expect(registry.registered == registering(custom))
+
+        engine.restoreDefaults()
+
+        await waitUntil { registry.registered == everyHotkey }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `while a row records every hotkey is released, Esc too, and ending it registers them again`() async {
+        registry.refusals[Hotkey(keyCode: digitKeyCodes[0], modifiers: hyper)] = -9878
+        let unavailable = [KeyCombination("1", modifiers: [.control, .option, .command])]
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        engine.send(.setBuildMode(true))
+        await waitUntil { registry.registered.contains(.escape) }
+
+        engine.beginHotkeyRecording()
+        await waitUntil { registry.registered.isEmpty }
+        #expect(engine.isRecordingHotkey)
+        #expect(hotkeys.unavailable == unavailable)
+
+        engine.endHotkeyRecording()
+        await waitUntil {
+            registry.registered
+                == everyHotkey.subtracting([Hotkey(keyCode: digitKeyCodes[0], modifiers: hyper)]).union([.escape])
+        }
+        #expect(!engine.isRecordingHotkey)
+        #expect(hotkeys.unavailable == unavailable)
 
         engine.finish()
         await loop.value
