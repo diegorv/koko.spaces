@@ -48,6 +48,8 @@ extension WorkspaceState {
             return switchTo(workspace)
         case .switchToNumber(let number):
             return switchTo(number: number)
+        case .switchToPrevious:
+            return switchToPrevious()
         case .sendFrontWindow(let number):
             return sendFrontWindow(toNumber: number)
         case .newWorkspace:

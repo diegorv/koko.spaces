@@ -19,6 +19,8 @@ package enum Event: Equatable, Sendable {
     /// ⌃⌥⌘ and a digit: switch to the workspace with that number, or
     /// announce that there is none.
     case switchToNumber(Int)
+    /// ⌃⌥⌘B: switch to `previous`, like `cd -`; with none, nothing changes.
+    case switchToPrevious
     /// ⌃⌥⌘⇧ and a digit: move the front window to the workspace with that number.
     case sendFrontWindow(toNumber: Int)
     /// Create the next numbered, empty workspace and start building it.

@@ -8,9 +8,10 @@ package struct HotkeyBinding: Equatable, Sendable {
         self.event = event
     }
 
-    /// The bindings table, fixed in MVP 01: ⌃⌥⌘1–9 switch to workspace n,
+    /// The bindings table: ⌃⌥⌘1–9 switch to workspace n,
     /// ⌃⌥⌘⇧1–9 send the front window to it, ⌃⌥⌘N creates a workspace,
-    /// ⌃⌥⌘M toggles build mode and ⌃⌥⌘0 shows all. It is data, so that MVP 05 can make the
+    /// ⌃⌥⌘M toggles build mode, ⌃⌥⌘0 shows all and ⌃⌥⌘B switches back to
+    /// the previous workspace. It is data, so that MVP 05 can make the
     /// hotkeys configurable.
     package static let table: [HotkeyBinding] = {
         let hyper: KeyCombination.Modifiers = [.control, .option, .command]
@@ -26,6 +27,7 @@ package struct HotkeyBinding: Equatable, Sendable {
             HotkeyBinding(keys: KeyCombination("N", modifiers: hyper), event: .newWorkspace),
             HotkeyBinding(keys: KeyCombination("M", modifiers: hyper), event: .toggleBuildMode),
             HotkeyBinding(keys: KeyCombination("0", modifiers: hyper), event: .showAll),
+            HotkeyBinding(keys: KeyCombination("B", modifiers: hyper), event: .switchToPrevious),
         ]
     }()
 

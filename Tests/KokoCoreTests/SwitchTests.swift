@@ -260,4 +260,87 @@ struct SwitchTests {
                 .park(window: key(2), binding: terminal12, position: parkPoint),
             ])
     }
+
+    // MARK: switchToPrevious
+
+    @Test func `switching to the previous workspace does what switching to it does, and a second press comes back`()
+        throws
+    {
+        var state = try twoWorkspaces()
+        var switched = state
+
+        let effects = state.handle(.switchToPrevious)
+        let switchEffects = switched.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(effects == switchEffects)
+        #expect(state == switched)
+        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .normal))
+
+        let backEffects = state.handle(.switchToPrevious)
+        let switchBackEffects = switched.handle(.switchTo(workspace1))
+
+        expectInvariantsHold(state)
+        #expect(backEffects == switchBackEffects)
+        #expect(state == switched)
+        #expect(state.desk == Desk(active: workspace1, previous: workspace2, view: .normal))
+    }
+
+    @Test func `switching to the previous workspace with none, or before the first launch, changes nothing`() throws {
+        var unlaunched = WorkspaceState()
+        #expect(unlaunched.handle(.switchToPrevious) == [])
+        #expect(unlaunched == WorkspaceState())
+
+        var launched = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame)])])
+        #expect(launched.desk.previous == nil)
+        let beforeLaunched = launched
+        #expect(launched.handle(.switchToPrevious) == [])
+        #expect(launched == beforeLaunched)
+
+        var deleted = try twoWorkspaces()
+        _ = deleted.handle(.delete(workspace2))
+        expectInvariantsHold(deleted)
+        #expect(deleted.desk.previous == nil)
+        let beforeDeleted = deleted
+        #expect(deleted.handle(.switchToPrevious) == [])
+        #expect(deleted == beforeDeleted)
+    }
+
+    @Test
+    func `switching to the previous workspace while the name prompt is open closes it and keeps the new workspace`() {
+        var state = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame)])])
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+        #expect(state.namePrompt == workspace2)
+        var switched = state
+
+        let effects = state.handle(.switchToPrevious)
+        let switchEffects = switched.handle(.switchTo(workspace1))
+
+        expectInvariantsHold(state)
+        #expect(effects == switchEffects)
+        #expect(state == switched)
+        #expect(state.namePrompt == nil)
+        #expect(state.workspaces.contains { $0.id == workspace2 })
+        #expect(state.desk == Desk(active: workspace1, previous: workspace2, view: .normal))
+    }
+
+    @Test(arguments: [Event.showAll, .setBuildMode(true)])
+    func `switching to the previous workspace during show all or build mode does what switching to it does`(
+        entering: Event
+    ) throws {
+        var state = try twoWorkspaces()
+        _ = state.handle(entering)
+        expectInvariantsHold(state)
+        #expect(state.desk.view != .normal)
+        var switched = state
+
+        let effects = state.handle(.switchToPrevious)
+        let switchEffects = switched.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(effects == switchEffects)
+        #expect(state == switched)
+        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .normal))
+    }
 }

@@ -29,6 +29,14 @@ extension WorkspaceState {
         return (assertDesk(), focusEffect())
     }
 
+    /// The `switchToPrevious` rule: a switch to `previous`. The switch makes
+    /// the workspace it left the new `previous`, so a second press comes
+    /// back; only one step is remembered. With no `previous`, nothing changes.
+    mutating func switchToPrevious() -> [Effect] {
+        guard let previous = desk.previous else { return [] }
+        return switchTo(previous)
+    }
+
     /// The `newWorkspace` rule: a workspace with the lowest free number from
     /// 1 to 9 (none when all nine are taken), named after it, with a copy of
     /// the default template on the main display and no members. It becomes
