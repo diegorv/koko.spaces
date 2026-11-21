@@ -4,7 +4,7 @@
 
 **Blocked by:** 12
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -12,6 +12,12 @@
 - A live inset change would recompute every display's visible frame, every zone and re-fit zoned windows; the owner chose relaunch instead.
 - Width has a sensible range (the existing settings parser clamps it); the field enforces the same range.
 
-- [ ] Test first (SW-20): updating border settings yields the new border model; clearing the colour removes it.
+- [x] Test first (SW-20): updating border settings yields the new border model; clearing the colour removes it.
 - [ ] Manual check after install: change colour and width and see the border change at once; change the inset, relaunch, see the bar gap change.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/13-focus-border-and-bar-inset-in-settings`: the Settings window edits the focus border's colour (with an on/off toggle) and width, applied live by creating, updating or removing the border service, and the bar's top inset, applied after a relaunch; values are written to `settings.json`. Fix round: the border toggle keeps its last colour when turned off and on again (until koko quits). Tests: `swift build --build-tests` exit 0, `scripts/lint.sh` exit 0, `scripts/test-file.sh Tests/KokoCoreTests/UserSettingsTests.swift` exit 0; full suite at f04cb3c: 420 tests in 51 suites passed, 0 failed. Reviews: round 1 APPROVED, round 2 APPROVED (claude). Hand checks still to do, besides the manual criterion above:
+  - Type a refused value (out of range) in the width or inset field: the field resets to the last saved value.
+  - Turn the border toggle off and on again: the border comes back with its last colour (kept until koko quits).

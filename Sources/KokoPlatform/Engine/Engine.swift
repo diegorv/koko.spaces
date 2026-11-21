@@ -39,7 +39,9 @@ package final class Engine {
     /// `renaming`.
     package internal(set) var renamingTemplate: String?
     /// The user settings read at launch, with the templates saved, renamed
-    /// and overwritten since; the build-mode panel lists their templates.
+    /// and overwritten since and the Settings window's changes; the
+    /// build-mode panel lists their templates and the focus border follows
+    /// their style.
     package internal(set) var settings: UserSettings
 
     @ObservationIgnored let displayProvider: any DisplayProvider

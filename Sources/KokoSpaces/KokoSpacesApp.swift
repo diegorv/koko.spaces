@@ -27,7 +27,8 @@ struct KokoSpacesApp: App {
         let scheduler = LiveScheduler()
         let windowSystem = LiveWindowSystem()
         let triggers = LiveObservationTriggers(windowSystem: windowSystem)
-        // Read once, so a change made outside koko needs a relaunch. The
+        // Read once, so a change made outside koko needs a relaunch; the
+        // Settings window changes them through the Engine. The
         // defaults keys are read only on the first launch without
         // settings.json (ADR-0009).
         let settingsFile = LiveSettingsFile(bundleID: bundleID)
@@ -43,12 +44,9 @@ struct KokoSpacesApp: App {
             mouseTap: LiveMouseTap(), windowSystem: windowSystem, scheduler: scheduler,
             isShiftDown: LiveMouseTap.isShiftDown)
         let zoneOverlay = ZoneOverlay()
-        // No colour, no border.
-        let focusBorder = settings.focusBorderColor.map { color in
-            FocusBorder(color: color, width: settings.focusBorderWidth)
-        }
-        var services: [any Service] = [triggers, hotkeys, pointer, zoneOverlay]
-        if let focusBorder { services.append(focusBorder) }
+        // Always a service: it follows the settings' colour, so no colour, no border.
+        let focusBorder = FocusBorder()
+        let services: [any Service] = [triggers, hotkeys, pointer, zoneOverlay, focusBorder]
         engine = Engine(
             displayProvider: LiveDisplayProvider(topInset: settings.barTopInset), windowSystem: windowSystem,
             runtimeStateFile: LiveRuntimeStateFile(bundleID: bundleID), bootSession: BootSessionReader.current(),
@@ -62,7 +60,7 @@ struct KokoSpacesApp: App {
         hotkeys.engine = engine
         pointer.connect(to: engine)
         zoneOverlay.engine = engine
-        focusBorder?.engine = engine
+        focusBorder.engine = engine
         AppDelegate.engine = engine
         probes = DebugProbes(
             engine: engine, hotkeys: hotkeyRegistry, mouseTap: LiveMouseTap(),
@@ -73,7 +71,7 @@ struct KokoSpacesApp: App {
         buildModePanel = BuildModePanelController(engine: engine)
         namePrompt = NamePromptController(engine: engine)
         settingsWindow = SettingsWindowController(
-            launchAtLogin: LaunchAtLogin(service: LiveLoginItemService()),
+            engine: engine, launchAtLogin: LaunchAtLogin(service: LiveLoginItemService()),
             version: AppVersion(infoDictionary: Bundle.main.infoDictionary))
         // Story 89: a second copy hands over to this one; it shows the setup window while untrusted.
         showRequests = systemCenter.addObserver(forName: LiveInstanceDetector.showRequest) {

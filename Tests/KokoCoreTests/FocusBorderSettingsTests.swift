@@ -44,4 +44,13 @@ struct FocusBorderSettingsTests {
     ) {
         #expect(FocusBorderSettings.width(fromDefaultsValue: raw) == expected)
     }
+
+    @Test(arguments: [
+        (width: 4.0, isValid: true), (width: 0.5, isValid: true), (width: 100, isValid: true),
+        (width: 0, isValid: false), (width: -3, isValid: false), (width: .nan, isValid: false),
+        (width: .infinity, isValid: false),
+    ])
+    func `only a finite positive width is a width the field takes`(width: Double, isValid: Bool) {
+        #expect(FocusBorderSettings.isValidWidth(width) == isValid)
+    }
 }

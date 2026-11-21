@@ -7,11 +7,13 @@ import SwiftUI
 /// `SettingsWindowView`, made on the first Settings… and shown again on every
 /// later one, so it is never duplicated. Closing it leaves koko in the menu bar.
 final class SettingsWindowController {
+    private let engine: Engine
     private let launchAtLogin: LaunchAtLogin
     private let version: AppVersion
     private var window: NSWindow?
 
-    init(launchAtLogin: LaunchAtLogin, version: AppVersion) {
+    init(engine: Engine, launchAtLogin: LaunchAtLogin, version: AppVersion) {
+        self.engine = engine
         self.launchAtLogin = launchAtLogin
         self.version = version
     }
@@ -32,7 +34,7 @@ final class SettingsWindowController {
     private func makeWindow() -> NSWindow {
         let window = NSWindow(
             contentViewController: NSHostingController(
-                rootView: SettingsWindowView(launchAtLogin: launchAtLogin, version: version)))
+                rootView: SettingsWindowView(engine: engine, launchAtLogin: launchAtLogin, version: version)))
         window.title = "koko.spaces Settings"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false

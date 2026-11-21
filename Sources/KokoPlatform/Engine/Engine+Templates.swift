@@ -65,14 +65,4 @@ extension Engine {
         else { return }
         writeSettings()
     }
-
-    /// Writes the settings as they are now, after any write still in flight.
-    private func writeSettings() {
-        let settings = settings
-        let previous = settingsWriting
-        settingsWriting = Task { [saveSettings] in
-            await previous?.value
-            await saveSettings(settings)
-        }
-    }
 }

@@ -1,8 +1,9 @@
 import Foundation
 
 /// The user's settings, kept in `settings.json` next to the runtime state
-/// (SW-34) and read once at launch. Named apart from SwiftUI's `Settings`
-/// scene, which the app target also sees.
+/// (SW-34), read once at launch and changed from the Settings window.
+/// Named apart from SwiftUI's `Settings` scene, which the app target also
+/// sees.
 package struct UserSettings: Equatable, Sendable {
     /// The focus border's colour; nil means no border.
     package var focusBorderColor: FocusBorderSettings.Color?
@@ -27,6 +28,12 @@ package struct UserSettings: Equatable, Sendable {
         self.barTopInset = barTopInset
         self.templates = templates
         self.hotkeys = hotkeys
+    }
+
+    /// The border the focus border draws; nil without a colour, so no
+    /// colour, no border.
+    package var focusBorder: FocusBorderSettings.Style? {
+        focusBorderColor.map { FocusBorderSettings.Style(color: $0, width: focusBorderWidth) }
     }
 
     /// The first-launch copy of the `focusBorderColor`, `focusBorderWidth`

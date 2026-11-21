@@ -4,23 +4,30 @@ import AppKit
 import KokoCore
 
 /// The focus border (SW-17): one borderless, click-through, non-activating
-/// panel that outlines `FocusBorderModel` of the Engine's state in one
-/// colour. A service, so it draws only while koko is trusted.
+/// panel that outlines `FocusBorderModel` of the Engine's state in the
+/// style of the Engine's settings, restyled as soon as the settings change.
+/// Without a colour nothing is drawn. A service, so it draws only while
+/// koko is trusted.
 @MainActor
 package final class FocusBorder: Service {
+    /// What one draw shows: the outlined frame and the border's style.
+    private struct Drawing: Equatable {
+        var model: FocusBorderModel
+        var style: FocusBorderSettings.Style?
+    }
+
     /// Set by the composition root once the Engine exists; the Engine owns this service.
     package weak var engine: Engine?
     private let panel: NSPanel
-    private let width: CGFloat
-    /// The model last drawn: every state change yields a model, and most leave it as it was.
-    private var drawn: FocusBorderModel?
-    /// Draws every new model; stored and cancelled on `stop()` (SW-11).
+    private let content: NSView
+    /// The drawing last shown: every state change yields one, and most leave it as it was.
+    private var drawn: Drawing?
+    /// Draws every new drawing; stored and cancelled on `stop()` (SW-11).
     private var watching: Task<Void, Never>?
 
     private static let cornerRadius: CGFloat = 12
 
-    package init(color: FocusBorderSettings.Color, width: Double) {
-        self.width = width
+    package init() {
         // Never activates: a panel that took focus would take it from the window it outlines.
         panel = NSPanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -33,23 +40,22 @@ package final class FocusBorder: Service {
         panel.hasShadow = false
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .transient]
-        let content = NSView(frame: .zero)
+        content = NSView(frame: .zero)
         content.wantsLayer = true
-        content.layer?.borderWidth = width
         content.layer?.cornerRadius = Self.cornerRadius
-        content.layer?.borderColor = CGColor(
-            srgbRed: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
         panel.contentView = content
     }
 
     package func start() {
         guard watching == nil, let engine else { return }
-        let models = Observations { @MainActor [weak engine] in
-            engine.map { FocusBorderModel($0.state) } ?? FocusBorderModel(frame: nil)
+        let drawings = Observations { @MainActor [weak engine] in
+            Drawing(
+                model: engine.map { FocusBorderModel($0.state) } ?? FocusBorderModel(frame: nil),
+                style: engine?.settings.focusBorder)
         }
         watching = Task { [weak self] in
-            for await model in models {
-                self?.draw(model)
+            for await drawing in drawings {
+                self?.draw(drawing)
             }
         }
     }
@@ -61,14 +67,20 @@ package final class FocusBorder: Service {
         panel.orderOut(nil)
     }
 
-    private func draw(_ model: FocusBorderModel) {
-        guard model != drawn else { return }
-        drawn = model
+    private func draw(_ drawing: Drawing) {
+        guard drawing != drawn else { return }
+        drawn = drawing
         // The first screen holds the origin of both coordinate spaces (SW-41).
-        guard let frame = model.frame, let mainDisplayHeight = NSScreen.screens.first?.frame.height else {
+        guard let frame = drawing.model.frame, let style = drawing.style,
+            let mainDisplayHeight = NSScreen.screens.first?.frame.height
+        else {
             panel.orderOut(nil)
             return
         }
+        let width = CGFloat(style.width)
+        content.layer?.borderWidth = width
+        content.layer?.borderColor = CGColor(
+            srgbRed: style.color.red, green: style.color.green, blue: style.color.blue, alpha: style.color.alpha)
         // The border is centred on the window's edge.
         let rect = CoordinateFlip.flip(frame.rect, mainDisplayHeight: mainDisplayHeight)
             .insetBy(dx: -width / 2, dy: -width / 2)

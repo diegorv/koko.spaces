@@ -19,8 +19,25 @@ package enum FocusBorderSettings {
         }
     }
 
+    /// How the border is drawn: its colour and its width in points.
+    package struct Style: Equatable, Sendable {
+        package var color: Color
+        package var width: Double
+
+        package init(color: Color, width: Double) {
+            self.color = color
+            self.width = width
+        }
+    }
+
     /// The width when the key is unset or not a positive number.
     package static let defaultWidth = 4.0
+
+    /// True for a finite positive width: the one rule for the defaults key,
+    /// `settings.json` and the Settings window's field. No upper bound.
+    package static func isValidWidth(_ width: Double) -> Bool {
+        width.isFinite && width > 0
+    }
 
     /// A `#RRGGBB` or `#RRGGBBAA` string, in either case; nil, meaning no
     /// border, for anything else.
@@ -41,7 +58,7 @@ package enum FocusBorderSettings {
     /// `defaultWidth`.
     package static func width(fromDefaultsValue raw: Any?) -> Double {
         let value = (raw as? NSNumber)?.doubleValue ?? (raw as? String).flatMap(Double.init)
-        guard let value, value.isFinite, value > 0 else { return defaultWidth }
+        guard let value, isValidWidth(value) else { return defaultWidth }
         return value
     }
 }

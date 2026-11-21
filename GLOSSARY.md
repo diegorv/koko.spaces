@@ -251,7 +251,7 @@ The small window that explains the Accessibility permission and, when macOS's ow
 _Avoid_: onboarding wizard, settings window
 
 **Settings window**:
-The window with koko's settings, opened by "Settings…" (⌘,) in the menu. One window, brought to the front and reopened rather than duplicated.
+The window with koko's settings, opened by "Settings…" (⌘,) in the menu. One window, brought to the front and reopened rather than duplicated. The focus border's colour and width apply at once (no colour, no border); the bar top inset applies after a relaunch, as the window says.
 _Avoid_: preferences, setup window
 
 **Native tiling**:
