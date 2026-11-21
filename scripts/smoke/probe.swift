@@ -1,0 +1,24 @@
+import AppKit
+import CoreGraphics
+import Foundation
+// Prints displays and windows as JSON, all in CG coordinates (top-left of the main display).
+let mainH = NSScreen.screens.first!.frame.height
+var screens: [[String: Any]] = []
+for (i, s) in NSScreen.screens.enumerated() {
+    let f = s.frame
+    screens.append(["name": s.localizedName, "main": i == 0,
+                    "x": f.minX, "y": mainH - f.maxY, "w": f.width, "h": f.height])
+}
+let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as! [[String: Any]]
+var wins: [[String: Any]] = []
+for w in list {
+    guard let b = w[kCGWindowBounds as String] as? [String: CGFloat],
+          let owner = w[kCGWindowOwnerName as String] as? String else { continue }
+    wins.append(["owner": owner, "pid": w[kCGWindowOwnerPID as String] ?? 0,
+                 "id": w[kCGWindowNumber as String] ?? 0, "layer": w[kCGWindowLayer as String] ?? 0,
+                 "onscreen": (w[kCGWindowIsOnscreen as String] as? Bool) ?? false,
+                 "alpha": w[kCGWindowAlpha as String] ?? 1,
+                 "x": b["X"]!, "y": b["Y"]!, "w": b["Width"]!, "h": b["Height"]!])
+}
+let data = try! JSONSerialization.data(withJSONObject: ["screens": screens, "windows": wins])
+FileHandle.standardOutput.write(data)

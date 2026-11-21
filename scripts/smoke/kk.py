@@ -1,0 +1,190 @@
+"""Helpers for driving koko.spaces on the real Mac from the smoke checks.
+
+Run through scripts/smoke.sh, which builds the Swift tools into
+KOKO_SMOKE_BIN. Workspaces are addressed by number; snapshot.json's `active`
+is a workspace id, so active_number() maps it.
+"""
+import json, os, re, subprocess, time
+
+BIN = os.environ.get("KOKO_SMOKE_BIN", "")
+SNAP = os.path.expanduser("~/Library/Application Support/dev.diegorv.koko-spaces/snapshot.json")
+BUNDLE = "dev.diegorv.koko-spaces"
+MODS = "{control down, option down, command down}"
+SHIFT_MODS = "{control down, option down, command down, shift down}"
+# US-layout key codes: koko registers hotkeys by key position.
+DIGIT = {1: 18, 2: 19, 3: 20, 4: 21, 5: 23, 6: 22, 7: 26, 8: 28, 9: 25, 0: 29}
+KEY_N, KEY_M, KEY_ESC, KEY_RETURN = 45, 46, 53, 36
+MENU = 'tell application "System Events" to tell process "KokoSpaces"'
+
+failures = []
+
+
+def check(ok, label):
+    print(f"{'PASS' if ok else 'FAIL'}  {label}")
+    if not ok:
+        failures.append(label)
+
+
+def finish():
+    print(f"\n{len(failures)} failed" if failures else "\nall passed")
+    raise SystemExit(1 if failures else 0)
+
+
+def sleep(s):
+    time.sleep(s)
+
+
+def snap():
+    with open(SNAP) as f:
+        return json.load(f)
+
+
+def active_number():
+    d = snap()
+    return {w["id"]: w["number"] for w in d["workspaces"]}.get(d["active"])
+
+
+def apps_by_number():
+    return {w["number"]: [a["appName"] for a in w["apps"]] for w in snap()["workspaces"]}
+
+
+def wait(pred, timeout=4.0, step=0.05):
+    end = time.time() + timeout
+    while time.time() < end:
+        if pred():
+            return True
+        time.sleep(step)
+    return False
+
+
+def switch(n):
+    subprocess.run(["open", f"koko://switch?number={n}"], check=True)
+
+
+def switch_and_wait(n):
+    switch(n)
+    ok = wait(lambda: active_number() == n)
+    time.sleep(0.5)
+    return ok
+
+
+def osa(*lines):
+    args = ["osascript"]
+    for line in lines:
+        args += ["-e", line]
+    r = subprocess.run(args, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else f"ERROR: {r.stderr.strip()}"
+
+
+def key(code, mods=MODS):
+    return osa(f'tell application "System Events" to key code {code} using {mods}')
+
+
+def plain_key(code):
+    return osa(f'tell application "System Events" to key code {code}')
+
+
+def type_text(text):
+    return osa(f'tell application "System Events" to keystroke "{text}"')
+
+
+def front():
+    asn = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True).stdout.strip()
+    out = subprocess.run(["lsappinfo", "info", "-only", "name", asn], capture_output=True, text=True).stdout
+    m = re.search(r'"LSDisplayName"="([^"]*)"', out)
+    return m.group(1) if m else ""
+
+
+def activate(app):
+    osa(f'tell application "{app}" to activate')
+    wait(lambda: front() == app)
+    time.sleep(0.8)
+
+
+def tool(name, *args):
+    return subprocess.run([os.path.join(BIN, name), *map(str, args)], capture_output=True, text=True).stdout
+
+
+def probe():
+    return json.loads(tool("probe"))
+
+
+def rect(d):
+    return (d["x"], d["y"], d["x"] + d["w"], d["y"] + d["h"])
+
+
+def overlap(a, b):
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    return (w, h) if w > 0 and h > 0 else None
+
+
+def app_windows(owner, p=None):
+    p = p or probe()
+    return [w for w in p["windows"] if w["owner"] == owner and w["layer"] == 0 and w["w"] > 80 and w["h"] > 80]
+
+
+def shown_frame(app, p=None):
+    w = [w for w in app_windows(app, p) if w["onscreen"]]
+    return (w[0]["x"], w[0]["y"], w[0]["w"], w[0]["h"]) if w else None
+
+
+def visible_on(win, p):
+    """Per display, the part of the window inside it (w, h), or None."""
+    return {s["name"]: overlap(rect(win), rect(s)) for s in p["screens"]}
+
+
+def main_screen(p=None):
+    return next(s for s in (p or probe())["screens"] if s["main"])
+
+
+def koko_overlays(p=None):
+    p = p or probe()
+    return [w for w in p["windows"] if w["owner"] == "koko.spaces" and w["onscreen"] and w["layer"] != 0]
+
+
+def ax():
+    return json.loads(tool("ax", BUNDLE) or "[]")
+
+
+def ax_window(title):
+    return next((w for w in ax() if w["title"] == title), None)
+
+
+def titles():
+    return [w["title"] for w in ax()]
+
+
+def press(window, button):
+    return tool("ax", BUNDLE, "press", window, button).strip()
+
+
+def drag(x1, y1, x2, y2):
+    tool("drag", x1, y1, x2, y2)
+
+
+def menu_click(title):
+    return osa(f'{MENU} to click menu bar item 1 of menu bar 2', "delay 0.6",
+               f'{MENU} to click menu item "{title}" of menu 1 of menu bar item 1 of menu bar 2')
+
+
+def move_window(process, x, y):
+    return osa(f'tell application "System Events" to tell process "{process}" to set position of window 1 to {{{x}, {y}}}')
+
+
+def click_alert_button(title):
+    return osa(MENU, "repeat with w in windows", f'if exists button "{title}" of w then click button "{title}" of w',
+               "end repeat", "end tell")
+
+
+def delete_active_workspace():
+    """Deletes the active workspace through the menu and confirms the alert."""
+    import subprocess
+    subprocess.Popen(["osascript", "-e", f'{MENU} to click menu bar item 1 of menu bar 2', "-e", "delay 0.6",
+                      "-e", f'{MENU} to click menu item "Delete workspace…" of menu 1 of menu bar item 1 of menu bar 2'],
+                     stdout=subprocess.DEVNULL)
+    shown = wait(lambda: any("Delete" in w["buttons"] for w in ax()), timeout=6, step=0.2)
+    time.sleep(0.5)
+    click_alert_button("Delete")
+    time.sleep(2)
+    return shown

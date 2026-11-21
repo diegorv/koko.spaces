@@ -1,0 +1,42 @@
+import AppKit
+import ApplicationServices
+// Usage: ax <bundle-id>. Prints each window's title and the text fields and buttons inside it.
+let bid = CommandLine.arguments[1]
+guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bid).first else { print("{}"); exit(0) }
+let root = AXUIElementCreateApplication(app.processIdentifier)
+func attr(_ e: AXUIElement, _ a: String) -> AnyObject? {
+    var v: AnyObject?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil
+}
+// Usage: ax <bundle-id> press <window title> <button title>: presses that button.
+if CommandLine.arguments.count == 5, CommandLine.arguments[2] == "press" {
+    func find(_ e: AXUIElement, _ t: String, _ d: Int = 0) -> AXUIElement? {
+        if d > 25 { return nil }
+        if (attr(e, kAXRoleAttribute) as? String) == kAXButtonRole,
+           ((attr(e, kAXTitleAttribute) as? String) ?? (attr(e, kAXDescriptionAttribute) as? String)) == t { return e }
+        for c in (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] { if let f = find(c, t, d + 1) { return f } }
+        return nil
+    }
+    for w in (attr(root, kAXWindowsAttribute) as? [AXUIElement]) ?? [] where (attr(w, kAXTitleAttribute) as? String) == CommandLine.arguments[3] {
+        if let b = find(w, CommandLine.arguments[4]) { print(AXUIElementPerformAction(b, kAXPressAction as CFString) == .success ? "pressed" : "failed"); exit(0) }
+    }
+    print("not found"); exit(1)
+}
+var out: [[String: Any]] = []
+func walk(_ e: AXUIElement, _ fields: inout [[String: Any]], _ buttons: inout [String], depth: Int = 0) {
+    if depth > 25 { return }
+    let role = attr(e, kAXRoleAttribute) as? String ?? ""
+    if role == kAXTextFieldRole {
+        fields.append(["value": attr(e, kAXValueAttribute) as? String ?? "",
+                       "selected": attr(e, kAXSelectedTextAttribute) as? String ?? "",
+                       "focused": attr(e, kAXFocusedAttribute) as? Bool ?? false])
+    } else if role == kAXButtonRole {
+        buttons.append((attr(e, kAXTitleAttribute) as? String) ?? (attr(e, kAXDescriptionAttribute) as? String) ?? "?")
+    }
+    for c in (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] { walk(c, &fields, &buttons, depth: depth + 1) }
+}
+for w in (attr(root, kAXWindowsAttribute) as? [AXUIElement]) ?? [] {
+    var f: [[String: Any]] = []; var b: [String] = []
+    walk(w, &f, &b)
+    out.append(["title": attr(w, kAXTitleAttribute) as? String ?? "", "fields": f, "buttons": b])
+}
+FileHandle.standardOutput.write(try! JSONSerialization.data(withJSONObject: out))
