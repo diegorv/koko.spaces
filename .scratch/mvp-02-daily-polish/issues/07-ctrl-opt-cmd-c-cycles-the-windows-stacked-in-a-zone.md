@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -13,6 +13,10 @@
 - "Next" means the member after the front one in that order; focusing it raises it (the existing focus effect).
 - Add C to the hotkey layer's known keys.
 
-- [ ] Test first (SW-20): reducer tests for a zone of three (cycles and wraps), a zone of one, a free front window.
-- [ ] Bindings table test: ⌃⌥⌘C maps to the new event.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first (SW-20): reducer tests for a zone of three (cycles and wraps), a zone of one, a free front window.
+- [x] Bindings table test: ⌃⌥⌘C maps to the new event.
+- [x] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-21, branch `issue/07-ctrl-opt-cmd-c-cycles-the-windows-stacked-in-a-zone`: the core cycles the windows stacked in the front window's zone (wraps; no-op for a zone of one or a free front window) and ⌃⌥⌘C is bound to it. Fix round: the cycleZone no-op test table got its own `leftAlone` column. Tests: `swift build --build-tests`, `scripts/lint.sh` and CycleZoneTests exit 0; full suite `swift test` at 944e8e4 exit 0 (168 + 365 tests, no failures). Reviews: round 1 APPROVED, round 2 APPROVED. Not hand-tested: a real key press and multiple displays.

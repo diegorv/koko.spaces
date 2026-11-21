@@ -21,6 +21,8 @@ package enum Event: Equatable, Sendable {
     case switchToNumber(Int)
     /// ⌃⌥⌘B: switch to `previous`, like `cd -`; with none, nothing changes.
     case switchToPrevious
+    /// ⌃⌥⌘C: focus the next window stacked in the front window's zone.
+    case cycleZone
     /// ⌃⌥⌘⇧ and a digit: move the front window to the workspace with that number.
     case sendFrontWindow(toNumber: Int)
     /// Create the next numbered, empty workspace and start building it.

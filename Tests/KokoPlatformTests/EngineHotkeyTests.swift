@@ -25,6 +25,8 @@ struct EngineHotkeyTests {
     private let zeroKeyCode: UInt32 = 0x1D
     /// `kVK_ANSI_B`.
     private let bKeyCode: UInt32 = 0x0B
+    /// `kVK_ANSI_C`.
+    private let cKeyCode: UInt32 = 0x08
     /// `kVK_Return`.
     private let returnKeyCode: UInt32 = 0x24
 
@@ -53,6 +55,7 @@ struct EngineHotkeyTests {
             switches + sends + [
                 Hotkey(keyCode: nKeyCode, modifiers: hyper), Hotkey(keyCode: mKeyCode, modifiers: hyper),
                 Hotkey(keyCode: zeroKeyCode, modifiers: hyper), Hotkey(keyCode: bKeyCode, modifiers: hyper),
+                Hotkey(keyCode: cKeyCode, modifiers: hyper),
             ])
     }
 
@@ -62,11 +65,11 @@ struct EngineHotkeyTests {
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
-        #expect(registry.calls.count == 22)
+        #expect(registry.calls.count == 23)
 
         trustSource.report(false)
         #expect(registry.registered == [])
-        #expect(registry.calls.count == 44)
+        #expect(registry.calls.count == 46)
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)

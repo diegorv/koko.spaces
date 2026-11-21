@@ -139,7 +139,7 @@ struct RandomEvents {
 
     /// Now and then a hotkey press: ⌃⌥⌘ and a digit, which may have no
     /// workspace behind it, ⌃⌥⌘⇧ and a digit, mostly another workspace's,
-    /// ⌃⌥⌘0, ⌃⌥⌘B, or a workspace deleted from the menu or the build-mode panel.
+    /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, or a workspace deleted from the menu or the build-mode panel.
     /// A send mostly comes right after the user focuses a shown member of the
     /// active workspace, so that there is a front window to send.
     private mutating func hotkeyPress(_ state: WorkspaceState) -> Event? {
@@ -152,7 +152,8 @@ struct RandomEvents {
             if roll < 0.07 { return buildModeEvent(state) }
             if roll < 0.08 { return .showAll }
             if roll < 0.085 { return deletion(state) }
-            return roll < 0.09 ? .switchToPrevious : nil
+            if roll < 0.09 { return .switchToPrevious }
+            return roll < 0.095 ? .cycleZone : nil
         }
         let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != state.desk.active })
         let members = Set(state.activeWorkspace?.members.values.compactMap(\.window) ?? [])

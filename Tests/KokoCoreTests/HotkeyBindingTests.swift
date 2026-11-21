@@ -17,8 +17,9 @@ struct HotkeyBindingTests {
         let buildMode = HotkeyBinding(keys: KeyCombination("M", modifiers: hyper), event: .toggleBuildMode)
         let showAll = HotkeyBinding(keys: KeyCombination("0", modifiers: hyper), event: .showAll)
         let back = HotkeyBinding(keys: KeyCombination("B", modifiers: hyper), event: .switchToPrevious)
+        let cycle = HotkeyBinding(keys: KeyCombination("C", modifiers: hyper), event: .cycleZone)
 
-        #expect(HotkeyBinding.table == switches + sends + [newWorkspace, buildMode, showAll, back])
+        #expect(HotkeyBinding.table == switches + sends + [newWorkspace, buildMode, showAll, back, cycle])
     }
 
     @Test func `⌃⌥⌘0 shows all`() throws {
@@ -31,6 +32,12 @@ struct HotkeyBindingTests {
         let binding = try #require(HotkeyBinding.table.first { $0.keys == KeyCombination("B", modifiers: hyper) })
 
         #expect(binding.event == .switchToPrevious)
+    }
+
+    @Test func `⌃⌥⌘C cycles the windows stacked in the front window's zone`() throws {
+        let binding = try #require(HotkeyBinding.table.first { $0.keys == KeyCombination("C", modifiers: hyper) })
+
+        #expect(binding.event == .cycleZone)
     }
 
     @Test func `⌃⌥⌘M toggles build mode`() throws {
@@ -53,7 +60,10 @@ struct HotkeyBindingTests {
     @Test func `the bindings are named as the user presses them`() {
         let names = HotkeyBinding.table.map(\.keys.name)
 
-        #expect(names == (1...9).map { "⌃⌥⌘\($0)" } + (1...9).map { "⌃⌥⌘⇧\($0)" } + ["⌃⌥⌘N", "⌃⌥⌘M", "⌃⌥⌘0", "⌃⌥⌘B"])
+        #expect(
+            names == (1...9).map { "⌃⌥⌘\($0)" } + (1...9).map { "⌃⌥⌘⇧\($0)" } + [
+                "⌃⌥⌘N", "⌃⌥⌘M", "⌃⌥⌘0", "⌃⌥⌘B", "⌃⌥⌘C",
+            ])
     }
 
     @Test func `no two bindings share a key combination`() {

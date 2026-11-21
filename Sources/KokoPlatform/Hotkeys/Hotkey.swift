@@ -30,7 +30,7 @@ package struct Hotkey: Hashable, Sendable {
     /// the keys the bindings use.
     private static let keyCodes: [Character: UInt32] = [
         "0": 0x1D, "1": 0x12, "2": 0x13, "3": 0x14, "4": 0x15, "5": 0x17, "6": 0x16, "7": 0x1A, "8": 0x1C, "9": 0x19,
-        "B": 0x0B, "N": 0x2D, "M": 0x2E, "⎋": 0x35,
+        "B": 0x0B, "C": 0x08, "N": 0x2D, "M": 0x2E, "⎋": 0x35,
     ]
 
     /// The hotkey for `keys`; nil for a key with no known key code.
