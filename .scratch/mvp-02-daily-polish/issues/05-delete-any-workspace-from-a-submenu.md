@@ -2,7 +2,7 @@
 
 **What to build:** The status menu's "Delete workspace…" becomes a "Delete ▸" submenu listing every workspace. Choosing one asks for confirmation (today's alert, naming the workspace) and deletes it. Deleting a workspace that is not active brings its windows into the active one, free at their last shown frames; deleting the active one keeps today's behaviour (switch to `previous` first). This is what MVP 01 Issue 20 and release gate item 15 asked for; the core path already exists and is tested.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

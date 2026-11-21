@@ -2,7 +2,7 @@
 
 **What to build:** ⌃⌥⌘B switches to the previous workspace; pressing it again comes back, like `cd -`. No history beyond one step.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

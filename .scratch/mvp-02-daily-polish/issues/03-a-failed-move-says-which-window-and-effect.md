@@ -2,7 +2,7 @@
 
 **What to build:** Every display change (unplug, plug, lid closed or opened) logs one `effect not carried out: AccessibilityError 0` (seen four times on 2026-11-20) with nothing visibly wrong. The line names only the error type and code, so nobody can tell which window failed or what koko was trying to do. Make the line say the effect kind (park, restore, focus, move…), the app's bundle id and the window key, so the next display change tells whether it matters.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

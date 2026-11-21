@@ -2,7 +2,7 @@
 
 **What to build:** After sending the front window to another workspace, the keyboard must never stay with a parked window. Sending already focuses the active workspace's next shown member; when none is left, nothing is focused and the sent window, now parked and invisible, keeps the keyboard (found by `scripts/smoke.sh prompts` on 2026-11-20). When no shown member is left, focus Finder (the desktop) instead.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

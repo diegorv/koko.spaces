@@ -2,7 +2,7 @@
 
 **What to build:** An app can open a window off every display while koko runs (for example at the coordinates where koko had parked the window before the app quit). Today that window joins no workspace, show all does not bring it back, and only the next koko launch rescues it. Rescue it as soon as it is observed: centre it on the main display and let it join the active workspace, free, like any new window.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

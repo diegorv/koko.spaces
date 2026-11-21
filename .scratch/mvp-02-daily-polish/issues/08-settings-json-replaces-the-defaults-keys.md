@@ -2,7 +2,7 @@
 
 **What to build:** User settings get their own file, `settings.json`, next to `state.json` (SW-34). On the first launch without it, koko copies the `focusBorderColor`, `focusBorderWidth` and `barTopInset` defaults keys into it once and reads only the file from then on. The focus border and the bar inset behave exactly as today, now read from the file.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

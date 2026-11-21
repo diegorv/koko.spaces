@@ -2,7 +2,7 @@
 
 **What to build:** Several windows can share a zone; the front one shows and the others hide behind it. ⌃⌥⌘C brings forward the next window of the zone the front window is in, wrapping around.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

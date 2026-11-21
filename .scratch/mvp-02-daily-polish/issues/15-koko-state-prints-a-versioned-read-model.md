@@ -2,7 +2,7 @@
 
 **What to build:** A `koko` command-line tool with one subcommand, `koko state`, that prints the desk as JSON for agents and scripts: `schemaVersion`, the active workspace, and per workspace its number, name, windows (app name, bundle id, title), zones and each window's placement (zone or free). It reads `state.json`; koko does not need to be running and no socket is involved. It never prints `state.json` itself: the output is its own versioned shape, so the runtime state can change without breaking readers.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

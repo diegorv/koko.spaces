@@ -2,7 +2,7 @@
 
 **What to build:** A parked window must not show on another display. Today koko always parks in the main display's bottom-right corner, and the 2026-11-20 check (`scripts/smoke.sh parking`) showed a parked window visible on an external display placed to the right (tops or bottoms aligned) or below (left-aligned or centred). Choose the parking corner of the main display so that no neighbouring display touches it, the way AeroSpace probes the points around each corner, and park there.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** ready-for-agent
 
