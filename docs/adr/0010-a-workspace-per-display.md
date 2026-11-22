@@ -29,7 +29,8 @@ AeroSpace keeps one global pool of workspaces. Each monitor shows one, a workspa
 ## Consequences
 
 - There are always at least as many workspaces as connected displays. koko can create an empty workspace for a display, and Delete is refused while workspaces ≤ displays.
-- No `state.json` migration, by owner decision (2026-11-21): the schema goes to 2 with the per-display desk and to 3 with one zone layout per arrangement, and each step refuses the older file. It is set aside as state.json.bad and koko starts from zero (a first launch); `settings.json` is kept. An MVP 02 build likewise sets a newer file aside and starts from zero.
+- No `state.json` migration, by owner decision (2026-11-21): the schema goes to 2 with the per-display desk and to 3 with one zone layout per arrangement, and each step refuses the older file. It is set aside as `state.json.bad` and koko starts from zero (a first launch); `settings.json` is kept. There is no backup file.
+- Rolling back is the same path: an MVP 02 build cannot read schema 2 or 3, so it sets the file aside as `state.json.bad` and starts from zero, with `settings.json` kept. The workspaces built with MVP 03 are lost.
 - Invariant 8 ("every window on the main display") is replaced by "every tracked window is on a connected display". Invariant 4 becomes per display. A new invariant says no workspace is shown on two displays.
 - The bar snapshot and `koko state` describe every display. The sketchybar side is updated in the dotfiles repo, and the old `active` field keeps working meanwhile.
 - A hotkey acts on the display you are working on. If focus drifts (a late activation, a click into a dialog), the wrong display switches. That is visible and recoverable, so it is accepted.
@@ -39,7 +40,7 @@ AeroSpace keeps one global pool of workspaces. Each monitor shows one, a workspa
 
 ## Owner answers, 2026-11-21
 
-The owner answered the fourteen questions of `docs/decisions/mvp-03-scope.md` ("Owner answers, 2026-11-21"):
+The owner answered the fourteen questions of `docs/decisions/mvp-03-scope.md` ("Owner answers, 2026-11-21"): nine, then five from the planning review.
 
 - What ⌃⌥⌘ + digit N does when workspace N is shown on the other display: move focus there, move nothing.
 - Which display a hotkey acts on: the focused display, not the display under the pointer.

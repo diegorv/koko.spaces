@@ -45,7 +45,7 @@ These gate several units at once. The first one matters most.
 | --- | --- | --- |
 | D1 | **Fill rule for a returning window**: exact title only (owner answer Q5 as it stands), or match by app (one missing member and one new window of the same app pair up whatever the titles; the title only breaks ties). | Whether reopened kitty, Terminal and Chrome windows ever fill their zones (their titles rarely match). Whether missing members pile up after every quit and reopen. Whether an already-running app gets offered as missing (Q-G). Whether launch claims, and with them MVP 02 Issues 04, 10, 11 and 14, are needed. Whether the reboot re-match needs Issues 08 and 09. Whether a template member stored by app can fill without a launch. |
 | D2 | **How hard should a reboot re-match?** Simple: records whose window is gone become missing members, and D1's rule fills them as apps restore their windows. Or the scored assignment (Issues 08 and 09: frame, document, normalized title, creation order, a `guessed` flag), with guessed windows parked out of sight (Q9). | MVP 02 Issues 03, 08, 09. Both rankings recommend the simple form first and a real reboot test before anything more. |
-| D3 | **Is a lid-open laptop plus an external display daily use?** | All of MVP 03 except the parking corner; MVP 02 Issues 06 and 15 (skip them if MVP 03 Issue 01 is coming); templates per display configuration. |
+| D3 | **Is a lid-open laptop plus an external display daily use?** Answered on 2026-11-21: daily dual-display use. | All of MVP 03 except the parking corner; MVP 02 Issues 06 and 15 (skip them, since `.scratch/mvp-03-multi-display/` Issues 04-06 replace them); templates per display configuration. |
 | D4 | **Should koko launch apps for you at all?** (an Open button, a reopen policy) | MVP 02 Issues 04 (reopen), 10, 11, 12 (the button), 14; templates applying apps; the CLI no-launch rule. The alternative is a reminder only: you reopen the app and D1's rule puts it back. |
 | D5 | **How often is a workspace built from scratch, or would you ask an agent to arrange one, once apps come back?** Also: apply a template only to an empty workspace, or merge, instead of decision 4b's replace. | Templates with apps; the whole CLI group; the MVP 04 zone editor. |
 | D6 | **Shared windows: is one frame shown in every workspace enough** (an "always visible" app list), or must each workspace place the window differently? | MVP 04 Issue 03. The app list is in no Issue yet. |
@@ -69,8 +69,8 @@ Both rankings agree on Tier 1 and on the order within it. Each entry names the c
 3. **After a reboot, windows go back to their workspaces** (MVP 02 Issue 03, simple form). Records whose window is gone become missing members, and item 1's rule fills them as apps restore their windows, including windows restored after koko launched at login.
    - Cheapest version: no Issue 08, no Issue 09, no `guessed` flag, no new saved field. Nearly free: drop the boot-session gate so a logout behaves the same.
    - Needs: item 1, D2. Then a real reboot test; only a miss justifies Issues 08 and 09.
-4. **Parked windows stop showing on the external display** (MVP 03 Issue 02, main display only). One pure function: bottom-right corner, else bottom-left, chosen so parked windows do not spill onto a neighbour.
-   - Independent of everything else, and does not need MVP 03 Issue 01.
+4. **Parked windows stop showing on the external display** (archived MVP 03 Issue 02, main display only). One pure function: bottom-right corner, else bottom-left, chosen so parked windows do not spill onto a neighbour.
+   - Independent of everything else, and does not need archived MVP 03 Issue 01.
    - Needs: hardening Issue 05 criteria 2 and 3 to show the spill, and a check that macOS accepts a bottom-left park.
 
 ### Tier 2: after that
@@ -83,7 +83,11 @@ Both rankings agree on Tier 1 and on the order within it. Each entry names the c
    - Cheapest version: fill by app instead of launch claims, one launch call per app, no queue, restore as soon as the window appears (no settle or re-check), one give-up timer per app.
    - Needs: item 5, D1, D4.
 
-The rankings place the rest differently; see the next section.
+The rankings place the rest differently; see [Where the rankings differ](#where-the-rankings-differ).
+
+### After MVP 03 (owner-requested)
+
+- **Move this workspace to the other monitor** (AeroSpace's move-workspace-to-monitor). The owner asked for it on 2026-11-21 (answer 9 in [`mvp-03-scope.md`](mvp-03-scope.md)). It stays out of MVP 03 and is the first candidate after it.
 
 ## Where the rankings differ
 
@@ -98,7 +102,7 @@ The rankings place the rest differently; see the next section.
 
 Both rankings put these in Tier 3, "only if a need shows up":
 
-- **Every display's windows become members** (MVP 03 Issue 01, cheap form: free placements only, no zones on the second display). The largest item in any plan: it removes an invariant, needs per-display mapping and seeding, and has never been hand-checked on two displays. Moves to Tier 2 only if D3 says daily. Then a template per display (MVP 03 Issue 03, picker follows the cursor's display) and zones on the second display with a per-display bar inset.
+- **Every display's windows become members** (archived MVP 03 Issue 01, cheap form: free placements only, no zones on the second display). The largest item in any plan: it removes an invariant, needs per-display mapping and seeding, and has never been hand-checked on two displays. Moves to Tier 2 only if D3 says daily. D3 said daily, so it is planned in `.scratch/mvp-03-multi-display/` (Issues 04-06). Then a template per display (archived MVP 03 Issue 03, picker follows the cursor's display) and zones on the second display.
 - **Scored reboot re-match** (MVP 02 Issues 08 and 09, simplified to exact title, then the only window of its app, then frame, then guess). Only if item 3's real reboot test puts windows in the wrong place.
 - **Missing zone shapes** (MVP 04 Issue 01's need). Cheapest version: add the shape to the built-in templates (one table entry, no UI). Split and delete in build mode only if many custom shapes are wanted (D9).
 - **Reopen on enter and the per-workspace policy picker** (MVP 02 Issue 04 reopen + Issue 01 picker). After item 6, if D4 and D8 say yes.
@@ -109,7 +113,7 @@ What happens if each is never built.
 
 **Apps come back (MVP 02)**
 
-- Window moved to another display (Issues 06 and 15, one decision): it leaves its workspace and rejoins the active one, free, when dragged back. Visible, fixed with one send or drag. MVP 03 Issue 01 would replace both.
+- Window moved to another display (Issues 06 and 15, one decision): it leaves its workspace and rejoins the active one, free, when dragged back. Visible, fixed with one send or drag. `.scratch/mvp-03-multi-display/` Issues 04-06 replace both.
 - Per-workspace policy picker (Issue 01): every workspace uses "show missing".
 - Restart or logout in the same boot: every window joins the active workspace, as today. Nearly free once item 3 lands.
 - The ~2 s quit grace: needed only if the ⌘Q probe shows the race.
@@ -129,7 +133,8 @@ What happens if each is never built.
 
 **Several displays (MVP 03)**
 
-- A per-display bar inset: a 54 pt band on a display without the bar. Becomes everyday once the second display has zones.
+- A per-display bar inset: closed. One global `barTopInset` already applies to every display (`Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:28-30`), and the bar shows on both of the owner's displays.
+- AeroSpace's summon-workspace, workspace-to-monitor force assignment and next/prev monitor: nobody requested them (answer 9, 2026-11-21). A hidden workspace already shows on the display you are working on when you switch to it.
 - Placements of a removed display: mapped onto the main display, as today.
 - Drawing every display's zones at once in build mode: zones show on one display at a time.
 - The "Arrange" HUD for a new display setup, settle steps, placeholder displays: a new setup is seeded silently, and ⌃⌥⌘M enters build mode. When a dock sends several display changes in a row, the limit of 3 re-parks per window per minute can leave parked windows visible; take a docking log before building anything.
@@ -189,4 +194,4 @@ These are flagged for the owner, not overridden:
 - **Q9, guessed windows parked out of sight.** A wrong guess after a reboot would hide a window in an inactive workspace; today every window at least stays on the current desk.
 - **Decision 4b, templates replace members.** Nothing says where removed windows go; "empty workspace only" or "merge" avoids the question.
 - **Roadmap order: templates and CLI before MVP 03.** Ranking A moves the parking corner up and templates and the CLI down; ranking B keeps templates and the CLI in Tier 2 but after the parking corner.
-- **B10: MVP 02 Issues 06 and 15 before MVP 03.** Both exist only until MVP 03 Issue 01; build them only if MVP 03 Issue 01 is far away.
+- **B10: MVP 02 Issues 06 and 15 before MVP 03.** Both exist only until `.scratch/mvp-03-multi-display/` Issues 04-06; build them only if those Issues are far away.

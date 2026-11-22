@@ -21,7 +21,7 @@ Main at f63ce5a already has `docs/adr/0010-a-workspace-per-display.md`, ADR-0007
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -31,12 +31,14 @@ Main at f63ce5a already has `docs/adr/0010-a-workspace-per-display.md`, ADR-0007
 - Docs only: no source or test file changes, so there is no test-first step (SW-20 covers application code). The typecheck check and the suite only confirm that nothing else moved.
 - Multiple displays: docs only. The ADR records that multi-display behaviour has not been checked by hand beyond the 2026-11-21 checks (MVP 02 Issues 22 and 23, `docs/spec/displays.md:219-229`).
 
-- [ ] `docs/adr/0010-a-workspace-per-display.md` exists with Status, Context, Decision and Consequences, names ADR-0007 as superseded, and records the owner's fourteen answers of 2026-11-21 (nine, then five from the planning review) under "Owner answers, 2026-11-21". Its Consequences say that multi-display behaviour has been hand-checked only in the 2026-11-21 checks (MVP 02 Issues 22 and 23) and that unplug, replug and the lid have not been checked by hand, and they give the rollback path through `state.json.bad`.
-- [ ] ADR-0007's Status line reads "Superseded by ADR-0010". In ADR-0003 (`:11`, `:13`, `:23`), the parking corner, the park point's edge and the top-corner clearance are on the display the window was last shown on, with the main display named only as the fallback, and its Status names ADR-0010.
-- [ ] `GLOSSARY.md`: all 18 entries listed above follow ADR-0010, as on main at f63ce5a plus the planning review's edits and this Issue's changes. Build mode says "the workspace shown on the build display", Effect "leaves the display's shown workspace no shown window", and Read model "the workspace each display shows". Switch states the collision rule. The intro line says entries citing ADR-0010 describe MVP 03's model and `docs/spec/` is the as-built behaviour until its Issues land. "Per-display workspace" is not under _Avoid_, the Missing app sentence about MVP 03 is gone, and no entry says "the active workspace" without a display.
-- [ ] In `docs/decisions/ux-decisions.md`, both clauses of UX-4 are marked superseded by ADR-0010 (the second from MVP 03 Issue 12), UX-8 and UX-11 are marked superseded from MVP 03 Issue 12 by ADR-0010, and UX-5 is unchanged.
-- [ ] `docs/decisions/future-candidates.md` marks D3 answered and closes the per-display inset candidate. A section `### After MVP 03 (owner-requested)` after Tier 2 lists the move-workspace-to-monitor command (answer 9, 2026-11-21). Summon-workspace, force assignment and next/prev monitor are corner cases under "**Several displays (MVP 03)**". Every reference to the archived plan says "archived MVP 03 Issue NN", and the Tier 3 membership entry is marked as planned in `.scratch/mvp-03-multi-display/`.
-- [ ] No file outside `docs/` and `GLOSSARY.md` changes.
-- [ ] The typecheck check and the full suite pass.
+- [x] `docs/adr/0010-a-workspace-per-display.md` exists with Status, Context, Decision and Consequences, names ADR-0007 as superseded, and records the owner's fourteen answers of 2026-11-21 (nine, then five from the planning review) under "Owner answers, 2026-11-21". Its Consequences say that multi-display behaviour has been hand-checked only in the 2026-11-21 checks (MVP 02 Issues 22 and 23) and that unplug, replug and the lid have not been checked by hand, and they give the rollback path through `state.json.bad`.
+- [x] ADR-0007's Status line reads "Superseded by ADR-0010". In ADR-0003 (`:11`, `:13`, `:23`), the parking corner, the park point's edge and the top-corner clearance are on the display the window was last shown on, with the main display named only as the fallback, and its Status names ADR-0010.
+- [x] `GLOSSARY.md`: all 18 entries listed above follow ADR-0010, as on main at f63ce5a plus the planning review's edits and this Issue's changes. Build mode says "the workspace shown on the build display", Effect "leaves the display's shown workspace no shown window", and Read model "the workspace each display shows". Switch states the collision rule. The intro line says entries citing ADR-0010 describe MVP 03's model and `docs/spec/` is the as-built behaviour until its Issues land. "Per-display workspace" is not under _Avoid_, the Missing app sentence about MVP 03 is gone, and no entry says "the active workspace" without a display.
+- [x] In `docs/decisions/ux-decisions.md`, both clauses of UX-4 are marked superseded by ADR-0010 (the second from MVP 03 Issue 12), UX-8 and UX-11 are marked superseded from MVP 03 Issue 12 by ADR-0010, and UX-5 is unchanged.
+- [x] `docs/decisions/future-candidates.md` marks D3 answered and closes the per-display inset candidate. A section `### After MVP 03 (owner-requested)` after Tier 2 lists the move-workspace-to-monitor command (answer 9, 2026-11-21). Summon-workspace, force assignment and next/prev monitor are corner cases under "**Several displays (MVP 03)**". Every reference to the archived plan says "archived MVP 03 Issue NN", and the Tier 3 membership entry is marked as planned in `.scratch/mvp-03-multi-display/`.
+- [x] No file outside `docs/` and `GLOSSARY.md` changes.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-22, branch `issue/01-adr-0010-a-workspace-per-display`: ADR-0010 added (supersedes ADR-0007, amends ADR-0003), GLOSSARY, ux-decisions and future-candidates follow it. Fix round after review 1: Tier 3 membership entry drops the per-display inset, ADR-0003 names the window's display, future-candidates points to Issues 04-06. Typecheck passed; full suite at db41f1c: 454 tests in 54 suites passed. Reviews: round 1 APPROVED, round 2 APPROVED.
