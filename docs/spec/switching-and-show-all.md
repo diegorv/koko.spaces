@@ -51,6 +51,14 @@ Switching to the active workspace puts the desk back in order: only windows out 
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24-26`, `SwitchTests` "switching to the active workspace with everything in place returns no effects", "switching to the active workspace with one member wrongly parked returns exactly one restore", `BuildModeTests` "a switch to the active workspace while building ends build mode too"
 
+### Switching to the workspace another display shows
+
+`core` · `tested` · `multi-display`
+
+Every connected display shows a workspace of its own (see [Displays](displays.md#every-connected-display-shows-a-workspace)). Switching the main display to the workspace another display shows (⌃⌥⌘ and its number, ⌃⌥⌘B when it is `previous`, its menu row or `koko://switch`) moves no window and only gives koko the keyboard. It acts like a switch to the main display's own workspace first: it ends show all and build mode, closes the name prompt (a new workspace stays), and puts the main display back in order; then koko is activated. Outside show all, build mode and the prompt it changes nothing. This is interim: until the other display's windows are tracked, its workspace is always empty, so there is nothing there to focus. MVP 03 Issue 09 replaces it with moving the keyboard to that display.
+
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:26-36`, `OtherDisplayWorkspaceTests."switching to the workspace shown on the AW2724HF only activates koko and changes nothing"`, `OtherDisplayWorkspaceTests."switching to the workspace shown on the AW2724HF ends the main display's mode as a switch to its own workspace does"`. Not checked by hand.
+
 ### A switch ends build mode and closes the name prompt
 
 `core` · `tested`
@@ -205,6 +213,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24`, `Sources/
 
 ## Multiple displays
 
+- **The other display's workspace.** Each other display shows an empty workspace of its own; switching the main display to it only activates koko (see above). Core-tested on the owner's arrangement A; not checked by hand.
 - **Windows on other displays.** A switch only moves windows koko tracks, and it tracks only windows centred on the main display (MVP 02 keeps this). Windows on any other display are never parked or restored and stay visible in every workspace. ADR-0007 says a switch changes every display at once; so far that only means the main display. See [Displays](displays.md). `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:117-119`. No dedicated switch test uses more than one display (see the random-sequence tests below). Hand-checked on 2026-11-21 with the MacBook main and the AW2724HF above: a tracked window moved onto the AW2724HF by Accessibility left its workspace and stayed visible there across switches; moved back onto the main display, it joined the active workspace, was parked by a switch away and came back with its workspace.
 - **Where restored windows go.** Zone placements are computed inside the main display's visible frame, whatever display the zone names. Free placements and last shown frames come from frames koko saw centred on the main display: a shown window's frame is only updated while its centre is there. Invariant 6 itself only requires a known display. `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:167`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:299-300`. No dedicated switch test uses more than one display; the random-sequence tests mix them with display setups: `RandomSequenceTests` (switches, show all, activations; one to three displays) and `EngineRandomSequenceTests` (menu switches, activations; one or two displays). They check the invariants and the Engine's own consistency checks, not where each window ends up.
 - **Where parked windows go.** A corner of the main display that no other display reaches, so a neighbour shows them only when every corner is reached. See [Parking and rescue](parking-and-rescue.md). The corner tables are core tests; no switch test checks it. ⌘-Tab with two displays is not recorded; focusing a window on another display was checked on 2026-11-21 (see [Displays](displays.md)).

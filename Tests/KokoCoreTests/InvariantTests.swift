@@ -6,9 +6,10 @@ struct InvariantTests {
     private let member = MemberID(rawValue: 1)
     private let frame = Frame(x: 100, y: 100, width: 800, height: 600)
 
-    /// Workspace 1 holding one shown Terminal window with a free placement: every invariant holds.
+    /// Workspace 1 holding one shown Terminal window with a free placement, on
+    /// the main display alone: every invariant holds.
     private var stateWithOneWindow: WorkspaceState {
-        var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        var state = Fixtures.launchedState()
         state.windows[key] = TrackedWindow(
             key: key, binding: LiveBinding(pid: 501, processStart: 1_000, windowID: 42),
             fingerprint: Fingerprint(app: terminal, title: "zsh"), display: Fixtures.mainDisplay.id,
@@ -55,7 +56,7 @@ struct InvariantTests {
         #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
     }
 
-    @Test func `the checker reports a shown workspace keyed by a display that is not the main display`() {
+    @Test func `the checker reports a desk whose main display shows nothing`() {
         var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
         state.desk.shown = [Fixtures.sideDisplay.id: state.workspaces[0].id]
 
@@ -66,8 +67,34 @@ struct InvariantTests {
         var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
         state.desk.shown[Fixtures.sideDisplay.id] = state.workspaces[0].id
 
-        #expect(
-            state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces, .noWorkspaceShownTwice])
+        #expect(state.invariantViolations().map(\.invariant) == [.noWorkspaceShownTwice])
+    }
+
+    @Test func `the checker reports a connected display without a shown workspace`() {
+        var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        state.desk.shown[Fixtures.sideDisplay.id] = nil
+
+        #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
+    }
+
+    @Test func `the checker reports a returning workspace keyed by a connected display`() {
+        var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        state.desk.returning[Fixtures.sideDisplay.id] = state.workspaces[0].id
+
+        #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
+    }
+
+    @Test func `the checker reports a member of a workspace shown on a display that is not the main display`() {
+        var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        state.windows[key] = TrackedWindow(
+            key: key, binding: LiveBinding(pid: 501, processStart: 1_000, windowID: 42),
+            fingerprint: Fingerprint(app: terminal, title: "zsh"), display: Fixtures.mainDisplay.id,
+            visibility: .parked(lastShown: frame), isLeftAlone: false)
+        state.workspaces[1].members[member] = Member(id: member, app: terminal, window: key, fingerprint: nil)
+        state.workspaces[1].arrangements[state.currentConfiguration]?.placements[member] =
+            .free(frame: frame, display: Fixtures.mainDisplay.id)
+
+        #expect(state.invariantViolations().map(\.invariant) == [.otherDisplaysShowEmptyWorkspaces])
     }
 
     @Test func `the checker reports a window that is a member of two workspaces`() {

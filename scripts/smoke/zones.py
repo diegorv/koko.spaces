@@ -1,10 +1,11 @@
 """Drags TextEdit into each half of the main display and back, and checks the
-focus border around it. Needs a two-zone layout such as Halves on workspace 1
-and a focusBorderColor; Calculator, a free window, gets no border."""
+focus border around it. Needs a two-zone layout such as Halves on HOME
+(kk.roles(), where setup put TextEdit) and a focusBorderColor; Calculator, a
+free window, gets no border."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
 
-kk.switch_and_wait(1)
+kk.switch_and_wait(kk.roles()[0])
 kk.activate("TextEdit")
 m = kk.main_screen()
 for name, fx in [("right", 0.75), ("left", 0.25)]:

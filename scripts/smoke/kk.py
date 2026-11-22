@@ -2,7 +2,9 @@
 
 Run through scripts/smoke.sh, which builds the Swift tools into
 KOKO_SMOKE_BIN. Workspaces are addressed by number; snapshot.json's `active`
-is a workspace id, so active_number() maps it.
+is a workspace id, so active_number() maps it. Every display shows a
+workspace of its own; the checks drive the main display's, so they pick
+their workspaces from main_numbers() through roles().
 """
 import json, os, re, subprocess, time
 
@@ -47,6 +49,35 @@ def active_number():
 
 def apps_by_number():
     return {w["number"]: [a["appName"] for a in w["apps"]] for w in snap()["workspaces"]}
+
+
+def state():
+    with open(STATE) as f:
+        return json.load(f)
+
+
+def display_key(display_id):
+    """A display's key in state.json's desk maps."""
+    return f"{display_id['uuid']}#{display_id['index']}"
+
+
+def main_numbers():
+    """The numbered workspaces not shown on a display other than the main one, in order."""
+    s = state()
+    main = {display_key(d["id"]) for d in s["displays"] if d["isMain"]}
+    elsewhere = {w for k, w in s["desk"]["shown"].items() if k not in main}
+    return sorted(w["number"] for w in s["workspaces"] if w.get("number") is not None and w["id"] not in elsewhere)
+
+
+def roles():
+    """(HOME, OTHER, EMPTY): the first two of main_numbers(), then the next
+    one with no windows, or None when there is none. setup opens its windows
+    in HOME and OTHER and leaves EMPTY empty."""
+    numbers = main_numbers()
+    apps = apps_by_number()
+    home, other = (numbers + [None, None])[:2]
+    empty = next((n for n in numbers[2:] if not apps.get(n)), None)
+    return home, other, empty
 
 
 def wait(pred, timeout=4.0, step=0.05):
@@ -157,6 +188,22 @@ def main_screen(p=None):
     return next(s for s in (p or probe())["screens"] if s["main"])
 
 
+def screens(p=None):
+    """The probe's screens, each with its state.json display `key` (None when
+    koko has not seen it yet). The probe prints no display id, so a screen is
+    matched to the display with the same frame (both in CG top-left space)."""
+    p = p or probe()
+    displays = state()["displays"]
+    result = []
+    for sc in p["screens"]:
+        match = next((d for d in displays
+                      if (d["frame"]["x"], d["frame"]["y"], d["frame"]["width"], d["frame"]["height"])
+                      == (sc["x"], sc["y"], sc["w"], sc["h"])), None)
+        result.append({**sc, "key": display_key(match["id"]) if match else None,
+                       "isMain": match["isMain"] if match else sc["main"]})
+    return result
+
+
 def koko_overlays(p=None):
     p = p or probe()
     return [w for w in p["windows"] if w["owner"] == "koko.spaces" and w["onscreen"] and w["layer"] != 0]
@@ -172,9 +219,13 @@ def ax_window(title):
 
 def parked_window_ids():
     """The CoreGraphics ids of the windows koko has parked, from its runtime state."""
-    with open(STATE) as f:
-        windows = json.load(f)["windows"].values()
+    windows = state()["windows"].values()
     return {w["binding"]["windowID"] for w in windows if "parked" in w["visibility"]}
+
+
+def tracked_window_ids():
+    """The CoreGraphics ids of every window koko tracks, from its runtime state."""
+    return {w["binding"]["windowID"] for w in state()["windows"].values()}
 
 
 def check_keyboard_not_parked(label):

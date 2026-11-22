@@ -6,8 +6,13 @@ extension WorkspaceState {
     /// tracked window is on it (invariant 8). No membership changes. The
     /// desk's `shown` and `previous` entries of the old main display move to
     /// the new main display's id, also when the old one is gone (a closed
-    /// lid); a desk that shows nothing yet (a first launch with no main
-    /// display) shows the first workspace on the new main display.
+    /// lid), after the new main display's own entries are dropped, so the
+    /// workspace it showed hides; a desk that shows nothing yet (a first
+    /// launch with no main display) shows the first workspace on the new
+    /// main display. A gone display other than the old main one keeps its
+    /// workspace as its `returning` one, and another display showing the
+    /// main display's workspace gives it up; `assignWorkspacesToDisplays`
+    /// then fills every display left without one.
     ///
     /// Each workspace's arrangement for the new display configuration is the
     /// one it stored there, or, for a configuration it has not seen, one
@@ -29,10 +34,21 @@ extension WorkspaceState {
         displays = observed.filter(\.isMain) + observed.filter { !$0.isMain }
         let configuration = currentConfiguration
         if let oldMain, oldMain.id != main.id {
+            desk.shown[main.id] = nil
+            desk.previous[main.id] = nil
             if let shown = desk.shown.removeValue(forKey: oldMain.id) { desk.shown[main.id] = shown }
             if let previous = desk.previous.removeValue(forKey: oldMain.id) { desk.previous[main.id] = previous }
         }
         if desk.shown.isEmpty, let first = workspaces.first { desk.shown[main.id] = first.id }
+        let connected = Set(displays.map(\.id))
+        for (display, workspace) in desk.shown where display != main.id {
+            if !connected.contains(display) {
+                desk.shown[display] = nil
+                desk.returning[display] = workspace
+            } else if workspace == desk.shown[main.id] {
+                desk.shown[display] = nil
+            }
+        }
 
         /// A frame whose centre is on no part of the new main display is
         /// centred on its visible frame.

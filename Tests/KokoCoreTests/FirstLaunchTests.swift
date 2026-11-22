@@ -143,7 +143,9 @@ struct FirstLaunchTests {
             ])
 
         let workspace = try #require(state.workspaces.first)
-        #expect(state.workspaces.count == 1)
+        // The side display shows an empty Workspace 2 of its own.
+        #expect(state.workspaces.map(\.name) == ["Workspace 1", "Workspace 2"])
+        #expect(state.workspaces.last?.members == [:])
         func member(_ id: Int, _ app: String) -> Member {
             Member(
                 id: MemberID(rawValue: id), app: BundleID(rawValue: app), window: WindowKey(rawValue: id),

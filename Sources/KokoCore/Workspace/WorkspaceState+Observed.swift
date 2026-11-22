@@ -74,6 +74,7 @@ extension WorkspaceState {
         } else {
             adoptDisplays(observation.displays)
         }
+        assignWorkspacesToDisplays()
         guard let main = mainDisplay else { return nil }
         // Until a display change's re-assert has run, the observation counts
         // as one after a change: no window leaves or escapes.

@@ -1,0 +1,232 @@
+import KokoCore
+import Testing
+
+/// The interim rules that keep the workspace shown on the AW2724HF empty
+/// until its windows are tracked: switching to it only gives koko the
+/// keyboard, sending to it is refused, it cannot be deleted, and the main
+/// display's own actions leave its desk entries alone.
+struct OtherDisplayWorkspaceTests {
+    private let macBook = Fixtures.macBookID
+    private let external = Fixtures.externalID
+    private let workspace1 = WorkspaceID(rawValue: 1)
+    private let workspace2 = WorkspaceID(rawValue: 2)
+    private let workspace3 = WorkspaceID(rawValue: 3)
+
+    /// Arrangement A: Workspace 1 on the MacBook with Terminal's window 11
+    /// (key and member 1), the front window; Workspace 2, empty, on the
+    /// AW2724HF; with `withHidden`, an empty, hidden Workspace 3 and
+    /// `previous[MacBook]` Workspace 3.
+    private func desk(withHidden: Bool = true) -> WorkspaceState {
+        let window = Fixtures.window(11, Frame(x: 40, y: 60, width: 800, height: 500))
+        let terminal = Fixtures.app(pid: 501, windows: [window])
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA, apps: [terminal])
+        if withHidden {
+            _ = state.handle(.newWorkspace)
+            _ = state.handle(.rename(workspace3, to: "Mail"))
+            _ = state.handle(.switchTo(workspace1))
+        }
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        return state
+    }
+
+    // MARK: Switch
+
+    @Test(arguments: ["number", "previous", "menu row"])
+    func `switching to the workspace shown on the AW2724HF only activates koko and changes nothing`(how: String) {
+        var state = desk()
+        state.desk.previous[macBook] = workspace2
+        let before = state
+
+        let event: Event =
+            switch how {
+            case "number": .switchToNumber(2)
+            case "previous": .switchToPrevious
+            default: .switchTo(workspace2)
+            }
+
+        let effects = state.handle(event)
+
+        expectInvariantsHold(state)
+        #expect(effects == [.activateKoko])
+        #expect(state == before)
+    }
+
+    @Test(arguments: ["show all", "build mode", "name prompt"])
+    func
+        `switching to the workspace shown on the AW2724HF ends the main display's mode as a switch to its own workspace does`(
+            mode: String
+        ) throws
+    {
+        var state = desk()
+        switch mode {
+        case "show all": _ = state.handle(.showAll)
+        case "build mode": _ = state.handle(.setBuildMode(true))
+        default: _ = state.handle(.newWorkspace)
+        }
+        let own = try #require(state.shownOnMainDisplay)
+        var expected = state
+        let ownEffects = expected.handle(.switchTo(own))
+
+        let effects = state.handle(.switchToNumber(2))
+
+        expectInvariantsHold(state)
+        #expect(effects == ownEffects + [.activateKoko])
+        #expect(state == expected)
+        #expect(state.desk.view == .normal)
+        #expect(state.namePrompt == nil)
+        #expect(state.desk.shown[external] == workspace2)
+        if mode == "name prompt" { #expect(state.workspaces.map(\.id).contains(own)) }
+    }
+
+    // MARK: Send
+
+    @Test func `sending the front window to the workspace shown on the AW2724HF only announces it`() {
+        var state = desk()
+        let before = state
+
+        let effects = state.handle(.sendFrontWindow(toNumber: 2))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.announce("Workspace 2 is on another display")])
+        #expect(state == before)
+    }
+
+    // MARK: Delete
+
+    @Test func `delete is refused while there are no more workspaces than connected displays`() throws {
+        var state = desk(withHidden: false)
+        let before = state
+
+        #expect(state.workspaces.count == state.displays.count)
+        #expect(state.deleteDestination(of: workspace1) == nil)
+        #expect(state.handle(.delete(workspace1)) == [])
+        #expect(state == before)
+        let menu = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+        let deleteMenu = try #require(
+            menu.items.compactMap { item -> (rows: [StatusMenuModel.DeleteRow], isEnabled: Bool)? in
+                guard case .deleteMenu(let rows, let isEnabled) = item else { return nil }
+                return (rows, isEnabled)
+            }.first)
+        #expect(!deleteMenu.isEnabled)
+        #expect(deleteMenu.rows.map(\.isEnabled) == [false, false])
+        _ = state.handle(.setBuildMode(true))
+        #expect(try #require(BuildModePanelModel(state)).canDelete == false)
+    }
+
+    @Test func `the workspace shown on the AW2724HF cannot be deleted, and the others can`() throws {
+        var state = desk()
+        let before = state
+
+        #expect(state.deleteDestination(of: workspace2) == nil)
+        #expect(state.handle(.delete(workspace2)) == [])
+        #expect(state == before)
+        let menu = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+        let deleteMenu = try #require(
+            menu.items.compactMap { item -> (rows: [StatusMenuModel.DeleteRow], isEnabled: Bool)? in
+                guard case .deleteMenu(let rows, let isEnabled) = item else { return nil }
+                return (rows, isEnabled)
+            }.first)
+        #expect(deleteMenu.isEnabled)
+        #expect(deleteMenu.rows.map(\.isEnabled) == [true, false, true])
+        _ = state.handle(.setBuildMode(true))
+        #expect(try #require(BuildModePanelModel(state)).canDelete)
+    }
+
+    @Test func `deleting the main display's workspace never switches to the one shown on the AW2724HF`() {
+        var state = desk()
+        state.desk.previous[macBook] = workspace2
+
+        _ = state.handle(.delete(workspace1))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace3, external: workspace2])
+    }
+
+    @Test(arguments: [false, true])
+    func `deleting a workspace clears every previous and returning entry that names it`(isShownOnMain: Bool) {
+        var state = desk()
+        if isShownOnMain { _ = state.handle(.switchTo(workspace3)) }
+        let gone = Fixtures.sideDisplay.id
+        state.desk.previous[external] = workspace3
+        state.desk.returning[gone] = workspace3
+        expectInvariantsHold(state)
+
+        _ = state.handle(.delete(workspace3))
+
+        expectInvariantsHold(state)
+        #expect(!state.workspaces.map(\.id).contains(workspace3))
+        #expect(!state.desk.previous.values.contains(workspace3))
+        #expect(state.desk.returning == [:])
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+    }
+
+    // MARK: The main display's own actions
+
+    /// The AW2724HF's `shown`, `previous` and `returning` entries.
+    private func externalEntries(_ state: WorkspaceState) -> [WorkspaceID?] {
+        [state.desk.shown[external], state.desk.previous[external], state.desk.returning[external]]
+    }
+
+    @Test(arguments: [false, true])
+    func `new workspace, its cancel or name, show all, build mode and rename leave the AW2724HF's entries alone`(
+        isUnplugged: Bool
+    ) throws {
+        var state = desk()
+        if isUnplugged {
+            _ = state.handle(.observed(Fixtures.observation(displays: [Fixtures.arrangementA[0]], apps: [])))
+            #expect(state.desk.returning == [external: workspace2])
+        } else {
+            state.desk.previous[external] = workspace3
+        }
+        expectInvariantsHold(state)
+        let entries = externalEntries(state)
+        let steps: [Event] = [
+            .newWorkspace, .cancelNewWorkspace, .newWorkspace, .rename(WorkspaceID(rawValue: 5), to: "Notes"),
+            .setBuildMode(false), .showAll, .switchTo(workspace1), .setBuildMode(true), .setBuildMode(false),
+            .rename(workspace1, to: "Code"),
+        ]
+
+        for step in steps {
+            _ = state.handle(step)
+            expectInvariantsHold(state)
+            #expect(externalEntries(state) == entries, "after \(step)")
+        }
+        #expect(state.workspaces.contains { $0.name == "Notes" })
+    }
+
+    @Test func `after a lid close and a lid open, cancel shows the lowest-numbered hidden workspace on the MacBook`()
+        throws
+    {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        let notesFrame = Frame(x: 200, y: 150, width: 600, height: 400)
+        _ = state.handle(.newWorkspace)
+        #expect(state.desk.shown == [macBook: workspace3, external: workspace2])
+        #expect(state.desk.previous == [macBook: workspace1])
+
+        _ = state.handle(.observed(Fixtures.observation(displays: Fixtures.lidClosed, apps: [])))
+        expectInvariantsHold(state)
+        _ = state.handle(.observed(Fixtures.observation(displays: Fixtures.arrangementA, apps: [])))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace3, external: workspace1])
+        #expect(state.desk.previous[macBook] == workspace1)
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: Fixtures.arrangementA,
+                    apps: [
+                        Fixtures.app(pid: 502, bundleID: "com.apple.Notes", windows: [Fixtures.window(21, notesFrame)])
+                    ])))
+        let notes = try #require(state.windows.keys.first)
+        #expect(state.workspaces.first { $0.id == workspace3 }?.members.values.map(\.window) == [notes])
+
+        _ = state.handle(.cancelNewWorkspace)
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace2, external: workspace1])
+        #expect(!state.workspaces.map(\.id).contains(workspace3))
+        #expect(state.workspaces.first { $0.id == workspace2 }?.members.values.map(\.window) == [notes])
+        #expect(state.namePrompt == nil)
+    }
+}

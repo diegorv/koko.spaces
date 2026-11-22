@@ -23,7 +23,7 @@ struct DisplayChangeTests {
     /// One point inside the bottom-right corner of the external display alone.
     private let externalParkPoint = CGPoint(x: 2559, y: 1439)
 
-    private let workspace2 = WorkspaceID(rawValue: 2)
+    private let notesWorkspace = WorkspaceID(rawValue: 3)
     private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
     private let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
     private let notes21 = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
@@ -64,20 +64,21 @@ struct DisplayChangeTests {
 
     /// The laptop with the external display beside it. Workspace 1, parked,
     /// holds Terminal's windows 11 at its free frame and 12 in the right half
-    /// (keys and members 1 and 2). Workspace 2, active in the normal view,
-    /// holds Notes' windows 21 at its free frame and 22 in the right half
-    /// (keys and members 3 and 4).
+    /// (keys and members 1 and 2). Workspace 2, empty, is the external
+    /// display's. Workspace 3, active in the normal view, holds Notes'
+    /// windows 21 at its free frame and 22 in the right half (keys and
+    /// members 3 and 4).
     private func twoWorkspaces() throws -> WorkspaceState {
         let displays = [laptop, externalBeside]
         var state = Fixtures.launchedState(displays: displays, apps: [terminal()])
         try placeInTheRightHalf(&state, workspace: 0, member: member(2))
         _ = state.handle(.newWorkspace)
         _ = state.handle(observed(displays))
-        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        let index = try #require(state.workspaces.firstIndex { $0.id == notesWorkspace })
         try placeInTheRightHalf(&state, workspace: index, member: member(4))
         _ = state.handle(.setBuildMode(false))
         expectInvariantsHold(state)
-        #expect(state.shownOnMainDisplay == workspace2)
+        #expect(state.shownOnMainDisplay == notesWorkspace)
         return state
     }
 
@@ -90,7 +91,7 @@ struct DisplayChangeTests {
         let before = state
         let previous = before.currentConfiguration
         let layout1 = try #require(before.workspaces[0].arrangements[previous]?.zoneLayouts[laptop.id])
-        let layout2 = try #require(before.workspaces[1].arrangements[previous]?.zoneLayouts[laptop.id])
+        let layout2 = try #require(before.workspaces[2].arrangements[previous]?.zoneLayouts[laptop.id])
 
         _ = state.handle(observed([externalAlone]))
 
@@ -105,7 +106,7 @@ struct DisplayChangeTests {
                         member(2): .zone(id: layout1.zones[1].id, display: externalAlone.id),
                     ]))
         #expect(
-            state.workspaces[1].arrangements[lidClosed]
+            state.workspaces[2].arrangements[lidClosed]
                 == Arrangement(
                     zoneLayouts: [externalAlone.id: layout2],
                     placements: [
@@ -123,7 +124,7 @@ struct DisplayChangeTests {
         _ = state.handle(observed([laptop]))
         let laptopAlone = DisplayConfigurationID(displays: [laptop.id])
         let movedFrame = Frame(x: 200, y: 100, width: 400, height: 300)
-        state.workspaces[1].arrangements[laptopAlone]?.placements[member(3)] = .free(
+        state.workspaces[2].arrangements[laptopAlone]?.placements[member(3)] = .free(
             frame: movedFrame, display: laptop.id)
 
         _ = state.handle(observed([externalAlone]))
@@ -131,7 +132,7 @@ struct DisplayChangeTests {
         expectInvariantsHold(state)
         let lidClosed = DisplayConfigurationID(displays: [externalAlone.id])
         #expect(
-            state.workspaces[1].arrangements[lidClosed]?.placements[member(3)]
+            state.workspaces[2].arrangements[lidClosed]?.placements[member(3)]
                 == .free(frame: onTheExternalDisplay(movedFrame), display: externalAlone.id))
     }
 
@@ -144,7 +145,7 @@ struct DisplayChangeTests {
         // Moved while the lid is closed: seeding back from here would put
         // Notes' window 21 elsewhere than its stored free frame.
         let lidClosed = DisplayConfigurationID(displays: [externalAlone.id])
-        state.workspaces[1].arrangements[lidClosed]?.placements[member(3)] = .free(
+        state.workspaces[2].arrangements[lidClosed]?.placements[member(3)] = .free(
             frame: Frame(x: 1000, y: 500, width: 400, height: 300), display: externalAlone.id)
 
         let effects = state.handle(observed([laptop, externalBeside]))
@@ -248,7 +249,7 @@ struct DisplayChangeTests {
     {
         var state = try twoWorkspaces()
         let configuration = state.currentConfiguration
-        let layout2 = try #require(state.workspaces[1].arrangements[configuration]?.zoneLayouts[laptop.id])
+        let layout2 = try #require(state.workspaces[2].arrangements[configuration]?.zoneLayouts[laptop.id])
         let externalMain = Display(
             id: externalBeside.id, frame: Frame(x: 0, y: 0, width: 2560, height: 1440),
             visibleFrame: Frame(x: 0, y: 0, width: 2560, height: 1440), isMain: true)
@@ -262,10 +263,10 @@ struct DisplayChangeTests {
         #expect(state.currentConfiguration == configuration)
         #expect(
             state.workspaces.map { $0.arrangements[configuration].map { Array($0.zoneLayouts.keys) } } == [
-                [externalMain.id], [externalMain.id],
+                [externalMain.id], [externalMain.id], [externalMain.id],
             ])
         #expect(
-            state.workspaces[1].arrangements[configuration]?.placements[member(4)]
+            state.workspaces[2].arrangements[configuration]?.placements[member(4)]
                 == .zone(id: layout2.zones[1].id, display: externalMain.id))
         #expect(
             effects.contains(

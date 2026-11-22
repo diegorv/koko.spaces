@@ -140,6 +140,14 @@ With a front window, a digit no workspace has shows "No workspace n" and changes
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:32-35`, `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:79-81`, `SendTests.sending to a number no workspace has announces it and changes nothing`, `SendTests.sending to the active workspace changes nothing`
 
+### Sending to the workspace another display shows
+
+`core` · `tested` · `multi-display`
+
+With a front window, the digit of the workspace another display shows (see [Displays](displays.md#every-connected-display-shows-a-workspace)) shows "Workspace n is on another display" and changes nothing: no window moves and no membership changes. This is interim, until that display's windows are tracked; MVP 03 Issue 10 lets a send go there.
+
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:37-38`, `OtherDisplayWorkspaceTests."sending the front window to the workspace shown on the AW2724HF only announces it"`. Not checked by hand.
+
 ### No front window, or a front window that is left alone
 
 `corner case` · `tested`
@@ -212,6 +220,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Cycle.swift:1-29`, `Sources
 
 ## Multiple displays
 
+- Sending to the workspace another display shows is refused with "Workspace n is on another display" (see above). Core-tested on the owner's arrangement A; not checked by hand.
 - The hotkeys themselves are system-wide and do not depend on displays; neither do recording, validation or Restore defaults. No test uses more than one display for registration. No hand check with multiple displays recorded.
 - Front window: only windows on the main display are tracked, so a window on another display can never be the front window. Focusing one leaves the previous main-display member as the front window, and ⌃⌥⌘⇧n sends that one. If you move the front window itself to another display (by dragging it there or otherwise), koko stops tracking it and the workspace has no front window, so ⌃⌥⌘⇧n and ⌃⌥⌘C do nothing until another main-display member gets focus. After a send, focus moves only to a main-display member. No test uses more than one display for this. No hand check with multiple displays recorded.
 - The sent window is parked at the main display's parking corner, chosen so no other display touches it (see [Parking](parking-and-rescue.md)). Its free placement in the target names the main display. No test uses more than one display for sending; the core random-sequence test sends under one-, two- and three-display setups but checks only the invariants. No hand check with multiple displays recorded.

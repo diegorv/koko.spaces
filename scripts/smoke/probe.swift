@@ -2,12 +2,15 @@ import AppKit
 import CoreGraphics
 import Foundation
 // Prints displays and windows as JSON, all in CG coordinates (top-left of the main display).
+// Each screen's visible frame (less the menu bar and the Dock) is under "visible".
 let mainH = NSScreen.screens.first!.frame.height
 var screens: [[String: Any]] = []
 for (i, s) in NSScreen.screens.enumerated() {
     let f = s.frame
+    let v = s.visibleFrame
     screens.append(["name": s.localizedName, "main": i == 0,
-                    "x": f.minX, "y": mainH - f.maxY, "w": f.width, "h": f.height])
+                    "x": f.minX, "y": mainH - f.maxY, "w": f.width, "h": f.height,
+                    "visible": ["x": v.minX, "y": mainH - v.maxY, "w": v.width, "h": v.height]])
 }
 let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as! [[String: Any]]
 var wins: [[String: Any]] = []

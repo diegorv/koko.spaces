@@ -29,7 +29,8 @@ package struct StatusMenuModel: Equatable, Sendable {
         package let number: Int?
         package let name: String
         /// False when the core would refuse the delete (`deleteDestination(of:)`
-        /// is nil), as for `previous` while the name prompt is open.
+        /// is nil), as for `previous` while the name prompt is open or for a
+        /// workspace shown on another display.
         package let isEnabled: Bool
 
         package init(id: WorkspaceID, number: Int?, name: String, isEnabled: Bool) {
@@ -65,7 +66,8 @@ package struct StatusMenuModel: Equatable, Sendable {
         case rename
         /// The "Delete" submenu, one row per workspace in the order of the
         /// workspace rows; a row asks to confirm deleting its workspace
-        /// (story 74). Disabled while only one workspace is left (OQ-5).
+        /// (story 74). Disabled while there are no more workspaces than
+        /// connected displays (OQ-5).
         case deleteMenu(rows: [DeleteRow], isEnabled: Bool)
         /// A disabled row naming a hotkey that failed to register, most
         /// likely because another app holds it.
@@ -185,7 +187,7 @@ package struct StatusMenuModel: Equatable, Sendable {
                         id: $0.id, number: $0.number, name: $0.name,
                         isEnabled: state.deleteDestination(of: $0.id) != nil)
                 },
-                isEnabled: state.workspaces.count > 1),
+                isEnabled: state.workspaces.count > state.displays.count),
         ]
         items += unavailableHotkeys.map(Item.unavailableHotkey)
         self.items = items + [.settings, .debug, .quit]

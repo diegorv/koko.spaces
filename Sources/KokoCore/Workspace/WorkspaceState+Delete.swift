@@ -1,20 +1,22 @@
 extension WorkspaceState {
     /// The workspace that takes `workspace`'s windows when it is deleted:
     /// the one shown on the main display, or, when it is `workspace`, the
-    /// main display's `previous`, else the lowest-numbered other workspace
-    /// (unnumbered ones last). Nil
-    /// when `workspace` is the only one (OQ-5) or does not exist, which
-    /// refuses the delete. Nil too for `previous` while the name prompt is
-    /// open: Cancel switches back to `previous`, so it must stay.
+    /// main display's `previous` if no display shows it, else the
+    /// lowest-numbered hidden workspace (unnumbered ones last). Nil, which
+    /// refuses the delete, while there are no more workspaces than
+    /// connected displays (OQ-5), for a workspace shown on another display
+    /// or one that does not exist. Nil too for `previous` while the name
+    /// prompt is open: Cancel switches back to `previous`, so it must stay.
     package func deleteDestination(of workspace: WorkspaceID) -> WorkspaceID? {
-        guard let active = shownOnMainDisplay, workspaces.count > 1, workspaces.contains(where: { $0.id == workspace })
+        guard let active = shownOnMainDisplay, workspaces.count > displays.count,
+            workspaces.contains(where: { $0.id == workspace })
         else { return nil }
         guard workspace == active else {
+            guard isHidden(workspace) else { return nil }
             return namePrompt != nil && workspace == previousOnMainDisplay ? nil : active
         }
-        if let previous = previousOnMainDisplay, previous != workspace { return previous }
-        return workspaces.filter { $0.id != workspace }
-            .min { ($0.number ?? .max, $0.id.rawValue) < ($1.number ?? .max, $1.id.rawValue) }?.id
+        if let previous = previousOnMainDisplay, previous != workspace, isHidden(previous) { return previous }
+        return lowestHiddenWorkspace()
     }
 
     /// The `delete` rule (the spec's "Core rules"): the workspace's members
@@ -24,8 +26,8 @@ extension WorkspaceState {
     /// members where they were last shown; during show all they are shown
     /// already. Deleting the active one switches to the destination, with
     /// the effects of a switch, and its members, already on screen, stay.
-    /// No display keeps the deleted workspace as its `previous` (invariant 1).
-    /// A refused delete changes nothing.
+    /// No display keeps the deleted workspace as its `previous` or
+    /// `returning` one (invariant 1). A refused delete changes nothing.
     mutating func delete(_ workspace: WorkspaceID) -> [Effect] {
         guard let main = mainDisplay, let destination = deleteDestination(of: workspace),
             let index = workspaces.firstIndex(where: { $0.id == workspace }),
@@ -45,12 +47,14 @@ extension WorkspaceState {
         }
         workspaces.remove(at: index)
 
-        guard workspace != desk.shown[main.id] else {
-            let effects = switchTo(destination)
-            desk.previous[main.id] = nil
-            return effects
+        let effects: [Effect]
+        if workspace == desk.shown[main.id] {
+            effects = switchTo(destination)
+        } else {
+            effects = desk.view == .showingAll ? [] : assertDesk(on: main)
         }
         desk.previous = desk.previous.filter { $0.value != workspace }
-        return desk.view == .showingAll ? [] : assertDesk(on: main)
+        desk.returning = desk.returning.filter { $0.value != workspace }
+        return effects
     }
 }

@@ -70,6 +70,14 @@ The first time koko launches (no runtime state on disk), it creates Workspace 1:
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:85-109`, `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-20`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:95-103`, `FirstLaunchTests.a first launch on one display creates Workspace 1 with Halves on the main display`, `FirstLaunchTests.a first launch makes exactly the managed main-display windows members of Workspace 1, moving nothing`, `FirstLaunchTests.at first launch an app that is not answering adds no member`, `FirstLaunchTests.every zone copied into Workspace 1 gets its own id`, `.scratch/mvp-01-one-display/issues/07-platform-check-on-this-mac.md:33`, release gate item 2
 
+### First launch with a second display: it shows an empty workspace of its own
+
+`core` · `tested` · `multi-display`
+
+Every other connected display gets a new, empty workspace at first launch, numbered and named as ⌃⌥⌘N would (with the AW2724HF connected, Workspace 1 shows on the MacBook with its windows and an empty Workspace 2 on the AW2724HF). Its windows are not taken in, so nothing moves on it. See [Displays](displays.md#every-connected-display-shows-a-workspace).
+
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:80-112`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift`, `DisplayAssignmentTests."a first launch in arrangement A shows Workspace 1 with its windows on the MacBook and an empty Workspace 2 on the AW2724HF"`, `FirstLaunchTests.a first launch makes exactly the managed main-display windows members of Workspace 1, moving nothing`. Not checked by hand.
+
 ### First launch: hidden, fullscreen and minimized windows
 
 `core` · `tested`
@@ -129,6 +137,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:85-109`, `Sour
 ## Multiple displays
 
 - First launch takes in only managed windows whose centre is on the main display (the one with the menu bar); windows centred on any other display are not tracked, are never parked and stay visible in every workspace. Tested with a second display: `FirstLaunchTests.a first launch makes exactly the managed main-display windows members of Workspace 1, moving nothing`. No hand check with multiple displays recorded.
+- Each other display shows a new, empty workspace of its own (above). Core-tested on the owner's arrangement A; not checked by hand.
 - Workspace 1 gets the Halves template on the main display only; no other display gets zones. The state lists the main display first. Tested with a second display: `FirstLaunchTests.the main display comes first among the displays the state keeps` (it checks the main display's layout comes first, not that the other display has none). No hand check with multiple displays recorded.
 - A window on another display at first launch is still decided by the eligibility rule (the check runs before the main-display check), so if you later drag it onto the main display it can join the active workspace even after the 5 seconds have passed. See [Windows come and go](windows-come-and-go.md). `ObservedTests.a new window on another display or an unmanaged one does not join` uses a second display, but only for the "does not join" half; no test drags such a window onto the main display later. No hand check with multiple displays recorded.
 - Rescue at first launch only moves windows centred on no display. A window that sits at the main display's park point but whose centre falls on another display (possible only when no parking corner is clear) counts as on a display: it is neither rescued nor taken in, and stays at the corner. No test uses more than one display for rescue. No hand check with multiple displays recorded.

@@ -6,7 +6,8 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
 import subprocess, time
 
-HOME, AWAY, APPS = 1, 3, ["TextEdit", "Calculator"]
+HOME, _, AWAY = kk.roles()
+APPS = ["TextEdit", "Calculator"]
 runs = 0
 for r in range(5):
     for delay in [0.0, 0.05, 0.15, 0.3]:

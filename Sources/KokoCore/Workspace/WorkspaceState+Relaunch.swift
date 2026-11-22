@@ -48,6 +48,11 @@ extension WorkspaceState {
         // parks every shown window out of place; so is a desk re-assert
         // pending on the left mouse button.
         _ = observe(observation)
+        // `observe` ignores a locked or display-less observation, and an
+        // unchanged display set skips `adoptDisplays`: the state's own
+        // displays still each need a workspace (a state written when only
+        // the main display had one).
+        assignWorkspacesToDisplays()
         isDeskReassertPending = false
         takeVisibilities(from: observation)
         guard let main = mainDisplay else { return rescue(observation) }

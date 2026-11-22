@@ -11,7 +11,9 @@ extension WorkspaceState {
     /// The `sendFrontWindow` rule (the spec's "Core rules"). The front window
     /// is the active workspace's most recently focused member; when it is
     /// not a shown window, nothing changes. A number no workspace has is
-    /// announced, and the active workspace's own number changes nothing.
+    /// announced, and the active workspace's own number changes nothing. A
+    /// workspace shown on another display is refused with an announcement:
+    /// its windows are not tracked yet.
     /// Otherwise the member moves to the workspace numbered `number` with a
     /// free placement at its current frame and becomes that workspace's most
     /// recently focused member, as it was the front window. The window is
@@ -33,6 +35,7 @@ extension WorkspaceState {
             return [Self.noWorkspace(number)]
         }
         guard target != source else { return [] }
+        guard isHidden(workspaces[target].id) else { return [.announce("Workspace \(number) is on another display")] }
 
         workspaces[source].members[memberID] = nil
         for configuration in workspaces[source].arrangements.keys {

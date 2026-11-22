@@ -15,8 +15,14 @@ extension WorkspaceState {
             }
         }
         let shownKeys = Set(desk.shown.keys)
-        if isLaunched, shownKeys != Set(mainDisplay.map { [$0.id] } ?? []) {
-            report(.deskRefersToExistingWorkspaces, "shown on \(shownKeys.map(\.key).sorted()), not the main display")
+        let connected = Set(displays.map(\.id))
+        if isLaunched, shownKeys != (mainDisplay == nil ? [] : connected) {
+            report(
+                .deskRefersToExistingWorkspaces,
+                "shown on \(shownKeys.map(\.key).sorted()), not on \(connected.map(\.key).sorted())")
+        }
+        for display in desk.returning.keys where connected.contains(display) {
+            report(.deskRefersToExistingWorkspaces, "returning on connected \(display.key)")
         }
 
         // 2
@@ -95,6 +101,13 @@ extension WorkspaceState {
         // 9
         if Set(desk.shown.values).count != desk.shown.count {
             report(.noWorkspaceShownTwice, "shown \(desk.shown.values.map(\.rawValue).sorted()) repeat")
+        }
+
+        // 10
+        for (display, id) in desk.shown where display != mainDisplay?.id {
+            if let workspace = workspaces.first(where: { $0.id == id }), !workspace.members.isEmpty {
+                report(.otherDisplaysShowEmptyWorkspaces, "\(id) on \(display.key) has members")
+            }
         }
 
         return violations

@@ -36,10 +36,11 @@ struct RandomSequenceTests {
     /// workspace, or in which build mode was never entered and left, no
     /// workspace renamed or no new workspace cancelled, or in which show all
     /// never restored a window and never ended, or no workspace, active or
-    /// not, was deleted and no last one refused, or in which no display was
-    /// plugged in or unplugged, no lid closed and no other display made main
-    /// while windows were tracked, would keep the invariants without testing
-    /// them.
+    /// not, was deleted and no delete refused for want of a spare workspace,
+    /// or in which no display was plugged in or unplugged, no lid closed and
+    /// no other display made main while windows were tracked, or no display
+    /// but the main one was ever given a workspace, would keep the
+    /// invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
         `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot, drop where they are dragged and follow a new template`(
@@ -84,10 +85,12 @@ struct RandomSequenceTests {
         var unplugs = 0
         var lidCloses = 0
         var mainDisplayChanges = 0
-        // Three times the other tests' length: drops on another display need
-        // a second display and a drag that ends there, which a thousand
-        // events do not reach for every seed.
-        for step in 1...3_000 {
+        var otherDisplayWorkspaces = 0
+        // Four times the other tests' length: drops on another display need
+        // a second display and a drag that ends there, and a template that
+        // moves a window needs a member in a zone, which a thousand events
+        // do not reach for every seed.
+        for step in 1...4_000 {
             let event = try events.next(after: state)
             let before = state
             let effects = state.handle(event)
@@ -180,13 +183,16 @@ struct RandomSequenceTests {
                 if state.workspaces.count < before.workspaces.count {
                     deletes += 1
                     if workspace == before.shownOnMainDisplay { activeDeletes += 1 }
-                } else if before.workspaces.count == 1, workspace == before.shownOnMainDisplay {
+                } else if before.workspaces.count <= before.displays.count, workspace == before.shownOnMainDisplay {
                     refusedLastDeletes += 1
                 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone:
                 break
             }
             if before.desk.view == .showingAll, state.desk.view != .showingAll { showAllEnds += 1 }
+            if state.desk.shown.keys.contains(where: { $0 != state.mainDisplay?.id && before.desk.shown[$0] == nil }) {
+                otherDisplayWorkspaces += 1
+            }
         }
 
         #expect(joins > 0, "seed \(seed)")
@@ -225,6 +231,7 @@ struct RandomSequenceTests {
         #expect(unplugs > 0, "seed \(seed)")
         #expect(lidCloses > 0, "seed \(seed)")
         #expect(mainDisplayChanges > 0, "seed \(seed)")
+        #expect(otherDisplayWorkspaces > 0, "seed \(seed)")
     }
 
     /// What an `activated` or `observed` event did, as the guard below counts it.

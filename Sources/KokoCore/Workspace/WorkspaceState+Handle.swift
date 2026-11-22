@@ -79,7 +79,8 @@ extension WorkspaceState {
 
     /// Workspace 1, shown on the main display in the normal view, with a
     /// copy of the default template there (OQ-6); with no main display it
-    /// is shown nowhere until one is observed (`adoptDisplays`). Every
+    /// is shown nowhere until one is observed (`adoptDisplays`). Every other
+    /// display gets an empty workspace (`assignWorkspacesToDisplays`). Every
     /// managed window whose centre is on the main display (invariant 8)
     /// becomes a tracked, shown member with a free placement at its observed
     /// frame, and nothing on screen moves; managed windows centred on no
@@ -107,6 +108,7 @@ extension WorkspaceState {
                 }
             }
         }
+        assignWorkspacesToDisplays()
         return rescue(observation)
     }
 }

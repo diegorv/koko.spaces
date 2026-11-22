@@ -16,7 +16,8 @@ package struct BuildModePanelModel: Equatable, Sendable {
     /// wins, so a template of yours with a built-in's zones never shows as
     /// current: the built-in does.
     package let current: Int?
-    /// "Delete workspace…" is enabled only while another workspace is left (OQ-5).
+    /// "Delete workspace…" is enabled only while there are more workspaces
+    /// than connected displays (OQ-5).
     package let canDelete: Bool
     /// "Save as template…", and overwriting one of yours, are enabled only
     /// while `display` has zones to save.
@@ -34,7 +35,7 @@ package struct BuildModePanelModel: Equatable, Sendable {
         display = main.id
         templates = BuiltInTemplates.all + userTemplates
         current = templates.firstIndex { $0.zones == rects }
-        canDelete = state.workspaces.count > 1
+        canDelete = state.workspaces.count > state.displays.count
         canSaveTemplate = !(rects ?? []).isEmpty
     }
 

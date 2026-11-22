@@ -11,9 +11,11 @@ extension WorkspaceState {
     ///
     /// Switching to the active workspace re-asserts the desk: it keeps
     /// `previous`, returns effects only for windows out of place, and focuses
-    /// nothing. Either way the name prompt closes. A workspace that does not
-    /// exist, or a switch before the first launch or with no main display,
-    /// changes nothing.
+    /// nothing. Switching to a workspace shown on another display does the
+    /// same and then activates koko: it moves no window until that display's
+    /// windows are tracked. Either way the name prompt closes. A workspace
+    /// that does not exist, or a switch before the first launch or with no
+    /// main display, changes nothing.
     mutating func switchTo(_ target: WorkspaceID) -> [Effect] {
         let (moves, focus) = switchDesk(to: target)
         return moves + focus
@@ -27,6 +29,7 @@ extension WorkspaceState {
         desk.view = .normal
         namePrompt = nil
         guard target != active else { return (assertDesk(on: main), []) }
+        guard isHidden(target) else { return (assertDesk(on: main), [.activateKoko]) }
         desk.previous[main.id] = active
         desk.shown[main.id] = target
         return (assertDesk(on: main), focusEffect())
@@ -48,6 +51,19 @@ extension WorkspaceState {
     /// so a double press still cancels back to the workspace before it.
     mutating func newWorkspace() -> [Effect] {
         guard let main = mainDisplay, let active = desk.shown[main.id], namePrompt == nil else { return [] }
+        let workspace = mintWorkspace()
+        desk.shown[main.id] = workspace
+        desk.previous[main.id] = active
+        desk.view = .building
+        namePrompt = workspace
+        return assertDesk(on: main)
+    }
+
+    /// Adds an empty workspace with the lowest free number from 1 to 9
+    /// (none when all nine are taken), named after it, with a copy of the
+    /// default template on the main display, and returns its id. It is
+    /// shown nowhere yet.
+    mutating func mintWorkspace() -> WorkspaceID {
         let taken = Set(workspaces.compactMap(\.number))
         let number = (1...9).first { !taken.contains($0) }
         let arrangement = mintDefaultArrangement()
@@ -58,24 +74,25 @@ extension WorkspaceState {
         let index =
             number.flatMap { number in workspaces.firstIndex { ($0.number ?? .max) > number } } ?? workspaces.endIndex
         workspaces.insert(workspace, at: index)
-        desk.shown[main.id] = workspace.id
-        desk.previous[main.id] = active
-        desk.view = .building
-        namePrompt = workspace.id
-        return assertDesk(on: main)
+        return workspace.id
     }
 
     /// The `cancelNewWorkspace` rule: while the name prompt is open, the new
-    /// workspace is deleted, which frees its number, and the desk switches to
-    /// `previous` in the normal view, with the effects of a switch. A window
-    /// that joined the new workspace meanwhile becomes a member of `previous`
-    /// with a free placement at its frame, so it stays shown (UX-20).
-    /// `previous` is then nil: the workspace before it is not remembered.
-    /// With no prompt open, or no `previous`, nothing changes.
+    /// workspace is deleted, which frees its number, and the main display
+    /// switches to its `previous` in the normal view, with the effects of a
+    /// switch; when no `previous` is hidden (a display change gave it to
+    /// another display), to the lowest-numbered hidden workspace instead. A
+    /// window that joined the new workspace meanwhile becomes a member of
+    /// that workspace with a free placement at its frame, so it stays shown
+    /// (UX-20). `previous` is then nil: the workspace before it is not
+    /// remembered. With no prompt open, or no hidden workspace, nothing
+    /// changes.
     mutating func cancelNewWorkspace() -> [Effect] {
+        let previous = previousOnMainDisplay.flatMap { isHidden($0) ? $0 : nil }
         guard let main = mainDisplay, let created = namePrompt, created == desk.shown[main.id],
             let index = workspaces.firstIndex(where: { $0.id == created }),
-            let target = workspaces.firstIndex(where: { $0.id == desk.previous[main.id] })
+            let destination = previous ?? lowestHiddenWorkspace(),
+            let target = workspaces.firstIndex(where: { $0.id == destination })
         else { return [] }
         let empty = Arrangement(zoneLayouts: [:], placements: [:])
         for member in workspaces[index].members.values {
