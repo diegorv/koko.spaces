@@ -29,7 +29,7 @@ A second run, with a drag: Terminal is on the AW in workspace 2. A click on its 
 - [x] Test first (SW-20): an Engine test that replays run 1 (launch, the platform's activation and scan order, the Accessibility move) fails before the fix and, after it, a send with the MacBook's number sends the Terminal window back.
 - [x] Test first: the same for run 2 (click, drag, drop on the other display), where the send sends the dragged window and not the other display's previous most recent member.
 - [x] docs/spec/send-and-hotkeys.md states what the rule reads, with its evidence.
-- [ ] Manual check after install (agent on the owner's Mac, arrangement A; recorded in Comments): runs 1 and 2 send Terminal back. `scripts/smoke.sh displays` passes in A and B.
+- [x] Manual check after install (agent on the owner's Mac, arrangement A; recorded in Comments): runs 1 and 2 send Terminal back. `scripts/smoke.sh displays` passes in A and B.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments
@@ -37,3 +37,5 @@ A second run, with a drag: Terminal is on the AW in workspace 2. A click on its 
 - 2026-11-22, branch `issue/21-issue-19-holds-on-the-real-mac`: Engine tests replay runs 1 and 2 and the send now targets the focused window after it crosses displays; docs/spec/send-and-hotkeys.md states what the rule reads. Full suite: 647 tests in 63 suites passed (exit 0). Reviews: round 1 CHANGES_REQUESTED (review.md), fix round ran, round 2 APPROVED (review-2.md). The manual check on the owner's Mac (runs 1 and 2, `scripts/smoke.sh displays` in A and B) is not yet done.
 
 - Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at fa62bd1 installed): run 1 (a new Terminal window moved onto the AW by Accessibility, then ⌃⌥⌘⇧3) and run 2 (the Terminal window dragged by its title bar onto the MacBook, then ⌃⌥⌘⇧1) each sent Terminal back, 3 times out of 3. `scripts/smoke.sh displays` sent the Chrome (A) and VS Code (B) windows to the other display's workspace; its only failure is the desktop-click step, which is Issue 22.
+
+- Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at 8cd19d8 installed), after Issue 22: `scripts/smoke.sh displays` passed in A and B.

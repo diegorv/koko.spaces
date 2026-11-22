@@ -19,9 +19,11 @@ Seen on 2026-11-22 with main at fa62bd1 installed (MacBook Air M4 main, AW2724HF
 - [x] Test first (SW-20): an Engine test with T3 Code's window focused on the MacBook, a pointer down and up on the AW's bare desktop, Finder's activation with no window and the post-scan activation in the platform's order: ⌃⌥⌘ and a hidden workspace's number then switches the AW only. It fails before the fix.
 - [x] The cases that work today keep working: a click on a window on either display, ⌘Tab, and a desktop click with Finder or koko in front.
 - [x] docs/spec/switching-and-show-all.md states the rule and its evidence.
-- [ ] Manual check after install (agent on the owner's Mac, arrangement A; recorded in Comments): with T3 Code focused on the MacBook, a click on the AW's bare desktop then ⌃⌥⌘ and a hidden number switches the AW only, 4 runs out of 4; `scripts/smoke.sh displays` passes in A and B.
+- [x] Manual check after install (agent on the owner's Mac, arrangement A; recorded in Comments): with T3 Code focused on the MacBook, a click on the AW's bare desktop then ⌃⌥⌘ and a hidden number switches the AW only, 4 runs out of 4; `scripts/smoke.sh displays` passes in A and B.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-22, branch issue/22-a-desktop-click-focuses-its-display: a click on a display's bare desktop now makes it the focused display; a later activation naming a window that lost the keyboard no longer moves it back. Full suite: 651 tests in 63 suites passed (exit 0). Reviews: round 1 CHANGES_REQUESTED, fix round ran, round 2 APPROVED. Manual check after install still open.
+
+- Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at 8cd19d8 installed): with T3 Code or Herdr focused on the MacBook (by activation, and by activation plus a click), a click on the AW's bare desktop then ⌃⌥⌘2 switched the AW only, 4 runs out of 4. `scripts/smoke.sh displays` passed in A and B.

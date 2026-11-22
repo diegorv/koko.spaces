@@ -32,7 +32,7 @@ Expected: TextEdit goes back to workspace 2 and shows on the AW. Seen: nothing c
 - [x] Test first: the same with the window moved by an observation only (no pointer events), as an Accessibility move by another app is seen.
 - [x] Test first: a window that crosses without being `focusedWindow` changes neither `lastFocused` nor `focusedDisplay`.
 - [x] docs/spec/send-and-hotkeys.md and docs/spec/displays.md state the rule and its evidence.
-- [ ] Manual check after install (agent or owner, arrangements A and B; recorded in Comments): the three steps above send TextEdit back to the AW's workspace, and `scripts/smoke.sh displays` passes in A and B.
+- [x] Manual check after install (agent or owner, arrangements A and B; recorded in Comments): the three steps above send TextEdit back to the AW's workspace, and `scripts/smoke.sh displays` passes in A and B.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments
@@ -42,3 +42,5 @@ Expected: TextEdit goes back to workspace 2 and shows on the AW. Seen: nothing c
 - Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at 3718b55 installed), with Terminal instead of TextEdit: failed. A Terminal window moved from the MacBook onto the AW by Accessibility joined workspace 2 in front, but ⌃⌥⌘⇧1 then did nothing; after a click and a drag of Terminal from the AW onto the MacBook, ⌃⌥⌘⇧2 sent GitHub Desktop (workspace 1's previous most recent member) instead. The core rule needs `focusedWindow` to be the crossing window, which the real event sequence apparently does not leave. Filed as Issue 21; this criterion stays open.
 
 - Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at fa62bd1 installed), after Issue 21: the focused window keeps the hotkeys across displays: Issue 21's runs 1 and 2 passed 3 times out of 3 each. This criterion stays open only for `scripts/smoke.sh displays`, which waits on Issue 22.
+
+- Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at 8cd19d8 installed), after Issues 21 and 22: `scripts/smoke.sh displays` passed in A and B.
