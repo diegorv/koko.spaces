@@ -6,7 +6,7 @@ First, before this Issue is launched, the owner runs the checks under "Checks to
 
 **Files:** docs/spec/, .scratch/mvp-03-multi-display/issues/17-two-display-hand-check-and-spec.md
 
-**Blocked by:** 15, 16, 18, 19, 20, 21, 22, 23, 24
+**Blocked by:** 15, 16, 18, 19, 20, 21, 22, 23, 24, 25
 
 **Status:** ready-for-human
 
