@@ -14,9 +14,12 @@ struct HotkeySettingsTests {
             HotkeyBinding(
                 keys: KeyCombination(digit, modifiers: hyper.union(.shift)), event: .sendFrontWindow(toNumber: number))
         }
+        let zones = zip(1..., KeyCombination.functionKeys).map { number, key in
+            HotkeyBinding(keys: KeyCombination(key, modifiers: hyper), event: .putFrontWindowInZone(number))
+        }
 
         #expect(
-            HotkeySettings().bindings == switches + sends + [
+            HotkeySettings().bindings == switches + sends + zones + [
                 HotkeyBinding(keys: KeyCombination("N", modifiers: hyper), event: .newWorkspace),
                 HotkeyBinding(keys: KeyCombination("M", modifiers: hyper), event: .toggleBuildMode),
                 HotkeyBinding(keys: KeyCombination("0", modifiers: hyper), event: .showAll),
@@ -29,6 +32,7 @@ struct HotkeySettingsTests {
     @Test func `a family's modifiers apply to all nine digits and each single binding keeps its own combination`() {
         let settings = HotkeySettings(
             switchModifiers: [.control, .option], sendModifiers: [.control, .option, .shift],
+            zoneModifiers: [.control, .option],
             newWorkspace: KeyCombination("T", modifiers: [.option, .command, .shift]),
             buildMode: KeyCombination("/", modifiers: [.control, .option]),
             showAll: KeyCombination("A", modifiers: [.control, .option]),
@@ -37,11 +41,14 @@ struct HotkeySettingsTests {
 
         #expect(
             settings.bindings.map(\.keys.name)
-                == (1...9).map { "⌃⌥\($0)" } + (1...9).map { "⌃⌥⇧\($0)" } + ["⌥⌘⇧T", "⌃⌥/", "⌃⌥A", "⌃`", "⌥⌘]"])
+                == (1...9).map { "⌃⌥\($0)" } + (1...9).map { "⌃⌥⇧\($0)" } + (1...9).map { "⌃⌥F\($0)" } + [
+                    "⌥⌘⇧T", "⌃⌥/", "⌃⌥A", "⌃`", "⌥⌘]",
+                ])
         #expect(
             settings.bindings.map(\.event)
                 == (1...9).map { Event.switchToNumber($0, display: nil) }
-                + (1...9).map { Event.sendFrontWindow(toNumber: $0) } + [
+                + (1...9).map { Event.sendFrontWindow(toNumber: $0) }
+                + (1...9).map { Event.putFrontWindowInZone($0) } + [
                     .newWorkspace, .toggleBuildMode, .showAll, .switchToPrevious, .cycleZone,
                 ])
         #expect(settings.problem == nil)
@@ -97,6 +104,18 @@ struct HotkeySettingsTests {
             HotkeySettings(sendModifiers: [.command, .shift]),
             .commandOnly(KeyCombination("1", modifiers: [.command, .shift]))
         ),
+        (
+            HotkeySettings(cycle: KeyCombination(KeyCombination.functionKeys[4], modifiers: [.control, .option])),
+            .unbindableKey(KeyCombination(KeyCombination.functionKeys[4], modifiers: [.control, .option]))
+        ),
+        (
+            HotkeySettings(zoneModifiers: [.shift]),
+            .noModifier(KeyCombination(KeyCombination.functionKeys[0], modifiers: [.shift]))
+        ),
+        (
+            HotkeySettings(zoneModifiers: [.command]),
+            .commandOnly(KeyCombination(KeyCombination.functionKeys[0], modifiers: [.command]))
+        ),
     ]
 
     @Test(arguments: invalidSets)
@@ -120,6 +139,13 @@ struct HotkeySettingsTests {
             switchModifiers: [.control, .option], showAll: KeyCombination("1", modifiers: Self.hyper))
 
         #expect(settings.problem == nil)
+    }
+
+    @Test func `the function keys are named F1 to F9`() {
+        #expect(
+            KeyCombination.functionKeys.map { KeyCombination($0, modifiers: [.control]).name }
+                == (1...9).map { "⌃F\($0)" })
+        #expect(KeyCombination.functionKeys.map(\.unicodeScalars.first?.value) == (0xF704...0xF70C).map { $0 })
     }
 
     @Test func `the bindable keys are the letters, the digits and the US punctuation keys`() {

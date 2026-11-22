@@ -27,6 +27,8 @@ package enum Event: Equatable, Sendable {
     case switchToPrevious
     /// ⌃⌥⌘C: focus the next window stacked in the front window's zone.
     case cycleZone
+    /// ⌃⌥⌘ and F1–F9: put the front window in zone n of the target display's workspace.
+    case putFrontWindowInZone(Int)
     /// ⌃⌥⌘⇧ and a digit: move the front window to the workspace with that number.
     case sendFrontWindow(toNumber: Int)
     /// Create the next numbered, empty workspace and start building it.

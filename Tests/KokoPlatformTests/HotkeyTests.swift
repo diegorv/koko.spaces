@@ -43,9 +43,19 @@ struct HotkeyTests {
     }
 
     @Test func `a key code with no character gives no key combination`() {
-        // `kVK_F1` and `kVK_LeftArrow`.
-        #expect(Hotkey(keyCode: 0x7A, modifiers: [.control]).keys == nil)
+        // `kVK_F10` and `kVK_LeftArrow`.
+        #expect(Hotkey(keyCode: 0x6D, modifiers: [.control]).keys == nil)
         #expect(Hotkey(keyCode: 0x7B, modifiers: [.control]).keys == nil)
+    }
+
+    /// `kVK_F1` to `kVK_F9`, from Carbon's Events.h.
+    @Test(
+        arguments: zip(KeyCombination.functionKeys, [0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65] as [UInt32]))
+    func `F1 to F9 map to their key codes and come back from them`(key: Character, keyCode: UInt32) {
+        let keys = KeyCombination(key, modifiers: [.control, .option, .command])
+
+        #expect(Hotkey(keys)?.keyCode == keyCode)
+        #expect(Hotkey(keyCode: keyCode, modifiers: [.control, .option, .command]).keys == keys)
     }
 
     @Test func `a key event's modifier flags become the hotkey's modifiers and other flags are ignored`() {

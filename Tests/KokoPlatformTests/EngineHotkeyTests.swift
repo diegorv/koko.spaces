@@ -17,6 +17,8 @@ struct EngineHotkeyTests {
     private let hyper: Hotkey.Modifiers = [.control, .option, .command]
     /// `kVK_ANSI_1` to `kVK_ANSI_9`, from Carbon's Events.h.
     private let digitKeyCodes: [UInt32] = [0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19]
+    /// `kVK_F1` to `kVK_F9`.
+    private let functionKeyCodes: [UInt32] = [0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65]
     /// `kVK_ANSI_N`.
     private let nKeyCode: UInt32 = 0x2D
     /// `kVK_ANSI_M`.
@@ -35,9 +37,12 @@ struct EngineHotkeyTests {
     }
 
     /// An Engine whose services are the hotkey service and the effect dispatcher.
-    private func makeEngine(settings: UserSettings = UserSettings()) -> Engine {
+    private func makeEngine(
+        settings: UserSettings = UserSettings(), windowSystem: FakeWindowSystem = FakeWindowSystem(),
+        displays: [Display]? = nil
+    ) -> Engine {
         let engine = Engine(
-            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: FakeWindowSystem(),
+            displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: windowSystem,
             runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
             trustSource: trustSource, nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [hotkeys], hud: hud, scheduler: FakeScheduler(), settings: settings)
@@ -50,8 +55,9 @@ struct EngineHotkeyTests {
     private var everyHotkey: Set<Hotkey> {
         let switches = digitKeyCodes.map { Hotkey(keyCode: $0, modifiers: hyper) }
         let sends = digitKeyCodes.map { Hotkey(keyCode: $0, modifiers: hyper.union(.shift)) }
+        let zones = functionKeyCodes.map { Hotkey(keyCode: $0, modifiers: hyper) }
         return Set(
-            switches + sends + [
+            switches + sends + zones + [
                 Hotkey(keyCode: nKeyCode, modifiers: hyper), Hotkey(keyCode: mKeyCode, modifiers: hyper),
                 Hotkey(keyCode: zeroKeyCode, modifiers: hyper), Hotkey(keyCode: bKeyCode, modifiers: hyper),
                 Hotkey(keyCode: cKeyCode, modifiers: hyper),
@@ -64,11 +70,11 @@ struct EngineHotkeyTests {
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
-        #expect(registry.calls.count == 23)
+        #expect(registry.calls.count == 32)
 
         trustSource.report(false)
         #expect(registry.registered == [])
-        #expect(registry.calls.count == 46)
+        #expect(registry.calls.count == 64)
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
@@ -88,6 +94,84 @@ struct EngineHotkeyTests {
         #expect(hud.announcements == [Engine.grantTip, "No workspace 5"])
         #expect(engine.state.workspaces.map(\.name) == ["Workspace 1", "Workspace 2"])
         #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 2))
+    }
+
+    /// Terminal's window 11 at `terminalFrame`, the one window of the desk.
+    private func terminalDesk() -> FakeWindowSystem {
+        FakeWindowSystem(apps: [
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 11,
+                        frame: Frame(x: 40, y: 60, width: 800, height: 500))
+                ]))
+        ])
+    }
+
+    @Test func `⌃⌥⌘F2 restores the front window to zone 2's frame through the window system`() async {
+        let windowSystem = terminalDesk()
+        let engine = makeEngine(windowSystem: windowSystem)
+        trustSource.report(true)
+        await engine.launching?.value
+        let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+        let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        registry.press(Hotkey(keyCode: functionKeyCodes[1], modifiers: hyper))
+        engine.finish()
+        await engine.run()
+
+        #expect(windowSystem.frame(of: 11) == rightHalf)
+        #expect(windowSystem.calls.suffix(2) == [.restore(terminal11, rightHalf), .focus(terminal11)])
+    }
+
+    @Test func `on arrangement A with focus on the AW2724HF, ⌃⌥⌘F1 restores the AW's front window alone`() async {
+        let macBookWindow = Frame(x: 40, y: 60, width: 800, height: 500)
+        let windowSystem = FakeWindowSystem(apps: [
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 11, frame: macBookWindow)
+                ])),
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.TextEdit"), pid: 502, processStart: 5_020,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 21,
+                        frame: Frame(x: -100, y: -900, width: 800, height: 500))
+                ])),
+        ])
+        let engine = makeEngine(windowSystem: windowSystem, displays: OwnerDisplays.arrangementA)
+        trustSource.report(true)
+        await engine.launching?.value
+        let textEdit21 = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+        let externalLeftHalf = Frame(x: -242, y: -1050, width: 960, height: 1050)
+
+        engine.send(.activated(pid: 502, focusedWindow: 21))
+        registry.press(Hotkey(keyCode: functionKeyCodes[0], modifiers: hyper))
+        engine.finish()
+        await engine.run()
+
+        #expect(windowSystem.frame(of: 21) == externalLeftHalf)
+        #expect(windowSystem.frame(of: 11) == macBookWindow)
+        #expect(windowSystem.calls.suffix(2) == [.restore(textEdit21, externalLeftHalf), .focus(textEdit21)])
+    }
+
+    @Test func `⌃⌥⌘F3 with Halves shows No zone 3`() async {
+        let engine = makeEngine(windowSystem: terminalDesk())
+        trustSource.report(true)
+        await engine.launching?.value
+
+        registry.press(Hotkey(keyCode: functionKeyCodes[2], modifiers: hyper))
+        engine.finish()
+        await engine.run()
+
+        #expect(hud.announcements == [Engine.grantTip, "No zone 3"])
     }
 
     @Test func `a hotkey that fails to register is listed as unavailable until the service stops`() {
@@ -334,7 +418,7 @@ struct EngineHotkeyTests {
         engine.finish()
         await loop.value
         let mainTableCalls = registry.calls.filter { $0 != .register(.escape) && $0 != .unregister(.escape) }
-        #expect(mainTableCalls.count == 23)
+        #expect(mainTableCalls.count == 32)
         #expect(registry.registered == everyHotkey)
     }
 

@@ -34,7 +34,7 @@ struct RandomSequenceTests {
     /// escaped and was parked again, was seen
     /// parked on a display other than the main one and kept its workspace, appeared off
     /// every display and was rescued, survived a crash, a quit or a reboot,
-    /// or was dragged, snapped or placed freely, changed workspace by
+    /// or was dragged, snapped, put in a zone by a hotkey or placed freely, changed workspace by
     /// crossing to another display, seen there or dropped there,
     /// or moved by a new template, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, never
@@ -90,6 +90,7 @@ struct RandomSequenceTests {
         var restores = 0
         var arms = 0
         var snaps = 0
+        var zonePuts = 0
         var freeDrops = 0
         var crossingsByObservation = 0
         var crossingsByDrop = 0
@@ -213,6 +214,8 @@ struct RandomSequenceTests {
                 {
                     refusedLastDeletes += 1
                 }
+            case .putFrontWindowInZone:
+                if state.workspaces.map(\.arrangements) != before.workspaces.map(\.arrangements) { zonePuts += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone:
                 break
             }
@@ -264,6 +267,7 @@ struct RandomSequenceTests {
         #expect(restores > 0, "seed \(seed)")
         #expect(arms > 0, "seed \(seed)")
         #expect(snaps > 0, "seed \(seed)")
+        #expect(zonePuts > 0, "seed \(seed)")
         #expect(freeDrops > 0, "seed \(seed)")
         #expect(crossingsByObservation > 0, "seed \(seed)")
         #expect(crossingsByDrop > 0, "seed \(seed)")
@@ -350,8 +354,8 @@ struct RandomSequenceTests {
                 }) {
                     outcomes[.comebackRestore, default: 0] += 1
                 }
-            case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .sendFrontWindow, .newWorkspace,
-                .cancelNewWorkspace,
+            case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
+                .sendFrontWindow, .newWorkspace, .cancelNewWorkspace,
                 .setBuildMode, .toggleBuildMode, .chooseTemplate, .rename, .showAll, .delete, .pointer, .quit,
                 .parkLanded:
                 break

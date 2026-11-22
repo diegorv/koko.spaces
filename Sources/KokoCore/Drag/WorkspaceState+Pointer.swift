@@ -86,10 +86,7 @@ extension WorkspaceState {
         {
             if target.id != own.id { cross(grab.window, to: target, at: zone.frame) }
             guard let owner = owner(of: grab.window) else { return [] }
-            workspaces[owner].arrangements[configuration]?.placements[member] = .zone(
-                id: zone.id, display: target.id)
-            windows[grab.window]?.visibility = .shown(frame: zone.frame)
-            return [.restore(window: grab.window, binding: window.binding, frame: zone.frame)]
+            return snap(grab.window, member: member, ofWorkspaceAt: owner, to: zone, on: target.id)
         }
         if case .moving = drag, let destination = underCursor, destination.id != own.id {
             guard destination.frame.rect.contains(grab.frame.center) else { return [] }

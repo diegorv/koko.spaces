@@ -16,7 +16,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// One hotkey row: its title is the row's, and a click records it.
     package struct HotkeyItem: Hashable, Sendable {
         package let row: HotkeyRow
-        /// The combination, as "⌃⌥⌘N"; a family's modifiers with the digits, as "⌃⌥⌘ 1–9".
+        /// The combination, as "⌃⌥⌘N"; a family's modifiers with its keys, as "⌃⌥⌘ 1–9" or "⌃⌥⌘ F1–F9".
         package let shortcut: String
         /// True when any of the row's combinations failed to register, as
         /// the menu's unavailable rows show.
@@ -46,7 +46,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// Shown in place of the combination while a row records.
     package static let recordingPrompt = "Press keys…"
     package static let hotkeysNote =
-        "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9 and take the modifiers you press."
+        "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9, zones keep F1–F9, and each takes the modifiers you press."
     package static let restoreDefaultsTitle = "Restore defaults"
     package static let restoreDefaultsQuestion = "Restore the default settings?"
     package static let restoreDefaultsDetail =
@@ -75,6 +75,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
                 switch row {
                 case .switchFamily: hotkeys.switchModifiers.symbols + " 1–9"
                 case .sendFamily: hotkeys.sendModifiers.symbols + " 1–9"
+                case .zoneFamily: hotkeys.zoneModifiers.symbols + " F1–F9"
                 case .newWorkspace, .buildMode, .showAll, .back, .cycle: combinations.map(\.name).joined()
                 }
             return HotkeyItem(

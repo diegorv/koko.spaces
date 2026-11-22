@@ -65,7 +65,7 @@ Where a member goes when its workspace is shown: either in a zone (snapped) or a
 _Avoid_: saved frame, position, home
 
 **Snap**:
-Dropping a dragged window on a zone. The window's frame becomes the zone's rectangle and its placement becomes that zone.
+Dropping a dragged window on a zone, or ⌃⌥⌘ and F1–F9 for the front window. The window's frame becomes the zone's rectangle and its placement becomes that zone.
 _Avoid_: tile, dock, apply
 
 **Free placement**:
@@ -253,7 +253,7 @@ A part of the shell that exists only while koko is trusted (AX observers, the mo
 _Avoid_: daemon, worker (a worker is the per-app AX thread)
 
 **Bindings table**:
-The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: the switch and send families (a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧) and the single bindings (new workspace, build mode, show all, back, cycle; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
+The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: three families, switch, send and zone (the switch and send families a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧; the zone family one pressed with F1–F9, by default ⌃⌥⌘, kept as `zoneModifiers`) and the single bindings (new workspace, build mode, show all, back, cycle; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
 _Avoid_: keymap, shortcuts config
 
 **Engine**:

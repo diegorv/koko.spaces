@@ -26,6 +26,26 @@ struct HotkeyRowTests {
         #expect(
             HotkeyRow.sendFamily.recording(KeyCombination("Q", modifiers: [.option, .shift]), in: HotkeySettings())
                 == .accepted(HotkeySettings(sendModifiers: [.option, .shift])))
+        #expect(
+            HotkeyRow.switchFamily.recording(
+                KeyCombination(KeyCombination.functionKeys[2], modifiers: [.control, .option]), in: HotkeySettings())
+                == .accepted(HotkeySettings(switchModifiers: [.control, .option])))
+    }
+
+    @Test func `⌃⌥F1 recorded on the zone row moves all nine zone hotkeys to ⌃⌥`() {
+        let recording = HotkeyRow.zoneFamily.recording(
+            KeyCombination(KeyCombination.functionKeys[0], modifiers: [.control, .option]), in: HotkeySettings())
+
+        #expect(recording == .accepted(HotkeySettings(zoneModifiers: [.control, .option])))
+        guard case .accepted(let hotkeys) = recording else { return }
+        #expect(HotkeyRow.zoneFamily.combinations(in: hotkeys).map(\.name) == (1...9).map { "⌃⌥F\($0)" })
+    }
+
+    @Test func `a function key recorded on a single row is refused`() {
+        #expect(
+            HotkeyRow.cycle.recording(
+                KeyCombination(KeyCombination.functionKeys[4], modifiers: [.control, .option]), in: HotkeySettings())
+                == .refused("⌃⌥F5 cannot be a hotkey."))
     }
 
     /// Combinations another row holds, and the message naming that row.
@@ -124,8 +144,8 @@ struct HotkeyRowTests {
     @Test func `the rows are listed in table order with their titles`() {
         #expect(
             HotkeyRow.allCases.map(\.title) == [
-                "Switch to workspace", "Send window to workspace", "New workspace", "Build mode", "Show all windows",
-                "Previous workspace", "Cycle stacked windows",
+                "Switch to workspace", "Send window to workspace", "Put window in zone", "New workspace", "Build mode",
+                "Show all windows", "Previous workspace", "Cycle stacked windows",
             ])
     }
 

@@ -23,6 +23,14 @@ struct HotkeyBindingTests {
         #expect(binding.event == .cycleZone)
     }
 
+    @Test func `⌃⌥⌘F1 … ⌃⌥⌘F9 put the front window in zones 1 to 9`() throws {
+        for (number, key) in zip(1..., KeyCombination.functionKeys) {
+            let binding = try #require(table.first { $0.keys == KeyCombination(key, modifiers: hyper) })
+
+            #expect(binding.event == .putFrontWindowInZone(number))
+        }
+    }
+
     @Test func `⌃⌥⌘M toggles build mode`() throws {
         let binding = try #require(table.first { $0.keys == KeyCombination("M", modifiers: hyper) })
         var state = Fixtures.launchedState()
@@ -44,7 +52,7 @@ struct HotkeyBindingTests {
         let names = table.map(\.keys.name)
 
         #expect(
-            names == (1...9).map { "⌃⌥⌘\($0)" } + (1...9).map { "⌃⌥⌘⇧\($0)" } + [
+            names == (1...9).map { "⌃⌥⌘\($0)" } + (1...9).map { "⌃⌥⌘⇧\($0)" } + (1...9).map { "⌃⌥⌘F\($0)" } + [
                 "⌃⌥⌘N", "⌃⌥⌘M", "⌃⌥⌘0", "⌃⌥⌘B", "⌃⌥⌘C",
             ])
     }

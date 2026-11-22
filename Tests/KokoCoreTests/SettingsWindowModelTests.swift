@@ -46,6 +46,7 @@ struct SettingsWindowModelTests {
             model.hotkeys == [
                 .init(row: .switchFamily, shortcut: "⌃⌥ 1–9", isUnavailable: false),
                 .init(row: .sendFamily, shortcut: "⌃⌥⌘⇧ 1–9", isUnavailable: false),
+                .init(row: .zoneFamily, shortcut: "⌃⌥⌘ F1–F9", isUnavailable: false),
                 .init(row: .newWorkspace, shortcut: "⌃⌥⌘N", isUnavailable: false),
                 .init(row: .buildMode, shortcut: "⌃⌥⌘M", isUnavailable: false),
                 .init(row: .showAll, shortcut: "⌃⌥⌘0", isUnavailable: false),
@@ -66,11 +67,21 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.unavailableHotkeyNote == "unavailable")
     }
 
+    @Test func `the zone row is unavailable when ⌃⌥⌘F4 failed to register`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, hotkeys: HotkeySettings(),
+            unavailableHotkeys: [
+                KeyCombination(KeyCombination.functionKeys[3], modifiers: [.control, .option, .command])
+            ])
+
+        #expect(model.hotkeys.filter(\.isUnavailable).map(\.row) == [.zoneFamily])
+    }
+
     @Test func `the hotkey and restore texts`() {
         #expect(SettingsWindowModel.recordingPrompt == "Press keys…")
         #expect(
             SettingsWindowModel.hotkeysNote
-                == "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9 and take the modifiers you press."
+                == "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9, zones keep F1–F9, and each takes the modifiers you press."
         )
         #expect(SettingsWindowModel.restoreDefaultsTitle == "Restore defaults")
         #expect(SettingsWindowModel.restoreDefaultsQuestion == "Restore the default settings?")

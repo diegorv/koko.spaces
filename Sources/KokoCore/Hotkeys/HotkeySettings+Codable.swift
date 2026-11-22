@@ -4,7 +4,7 @@ import Foundation
 /// combination. A missing entry takes its default (SW-35).
 extension HotkeySettings: Codable {
     private enum CodingKeys: String, CodingKey {
-        case switchModifiers, sendModifiers, newWorkspace, buildMode, showAll, back, cycle
+        case switchModifiers, sendModifiers, zoneModifiers, newWorkspace, buildMode, showAll, back, cycle
     }
 
     package init(from decoder: any Decoder) throws {
@@ -15,6 +15,8 @@ extension HotkeySettings: Codable {
                 ?? builtIn.switchModifiers,
             sendModifiers: try container.decodeIfPresent(KeyCombination.Modifiers.self, forKey: .sendModifiers)
                 ?? builtIn.sendModifiers,
+            zoneModifiers: try container.decodeIfPresent(KeyCombination.Modifiers.self, forKey: .zoneModifiers)
+                ?? builtIn.zoneModifiers,
             newWorkspace: try container.decodeIfPresent(KeyCombination.self, forKey: .newWorkspace)
                 ?? builtIn.newWorkspace,
             buildMode: try container.decodeIfPresent(KeyCombination.self, forKey: .buildMode) ?? builtIn.buildMode,
@@ -27,6 +29,7 @@ extension HotkeySettings: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(switchModifiers, forKey: .switchModifiers)
         try container.encode(sendModifiers, forKey: .sendModifiers)
+        try container.encode(zoneModifiers, forKey: .zoneModifiers)
         try container.encode(newWorkspace, forKey: .newWorkspace)
         try container.encode(buildMode, forKey: .buildMode)
         try container.encode(showAll, forKey: .showAll)

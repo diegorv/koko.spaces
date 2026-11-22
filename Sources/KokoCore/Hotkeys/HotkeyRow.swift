@@ -2,12 +2,13 @@
 /// family, whose modifiers are recorded, or a single binding, whose whole
 /// combination is.
 package enum HotkeyRow: CaseIterable, Hashable, Sendable {
-    case switchFamily, sendFamily, newWorkspace, buildMode, showAll, back, cycle
+    case switchFamily, sendFamily, zoneFamily, newWorkspace, buildMode, showAll, back, cycle
 
     package var title: String {
         switch self {
         case .switchFamily: "Switch to workspace"
         case .sendFamily: "Send window to workspace"
+        case .zoneFamily: "Put window in zone"
         case .newWorkspace: "New workspace"
         case .buildMode: "Build mode"
         case .showAll: "Show all windows"
@@ -17,7 +18,7 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
     }
 
     /// The combinations the row binds in `hotkeys`: a family's nine, digits
-    /// 1 to 9, or a single binding's one.
+    /// 1 to 9 or, for the zone family, F1 to F9, or a single binding's one.
     package func combinations(in hotkeys: HotkeySettings) -> [KeyCombination] {
         let family = { (modifiers: KeyCombination.Modifiers) in
             "123456789".map { KeyCombination($0, modifiers: modifiers) }
@@ -25,6 +26,7 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         return switch self {
         case .switchFamily: family(hotkeys.switchModifiers)
         case .sendFamily: family(hotkeys.sendModifiers)
+        case .zoneFamily: KeyCombination.functionKeys.map { KeyCombination($0, modifiers: hotkeys.zoneModifiers) }
         case .newWorkspace: [hotkeys.newWorkspace]
         case .buildMode: [hotkeys.buildMode]
         case .showAll: [hotkeys.showAll]
@@ -44,6 +46,7 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         switch self {
         case .switchFamily: recorded.switchModifiers = keys.modifiers
         case .sendFamily: recorded.sendModifiers = keys.modifiers
+        case .zoneFamily: recorded.zoneModifiers = keys.modifiers
         case .newWorkspace: recorded.newWorkspace = keys
         case .buildMode: recorded.buildMode = keys
         case .showAll: recorded.showAll = keys

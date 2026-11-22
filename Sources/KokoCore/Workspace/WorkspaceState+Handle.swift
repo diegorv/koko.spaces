@@ -55,6 +55,8 @@ extension WorkspaceState {
             return targetDisplay.map { switchToPrevious(on: $0) } ?? []
         case .cycleZone:
             return cycleZone()
+        case .putFrontWindowInZone(let number):
+            return putFrontWindowInZone(number)
         case .sendFrontWindow(let number):
             return sendFrontWindow(toNumber: number)
         case .newWorkspace:

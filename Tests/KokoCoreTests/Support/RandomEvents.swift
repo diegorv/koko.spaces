@@ -150,7 +150,8 @@ struct RandomEvents {
     /// Now and then a hotkey press: ⌃⌥⌘ and a digit, which may have no
     /// workspace behind it, or the switch URL with a display now and then,
     /// connected or gone (`switchDisplay`), ⌃⌥⌘⇧ and a digit, mostly another workspace's,
-    /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, or a workspace deleted from the menu or the build-mode panel.
+    /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘ and an F-key (`zoneNumber`), or a workspace
+    /// deleted from the menu or the build-mode panel.
     /// A send mostly comes right after the user focuses a shown member of the
     /// target display's workspace, so that there is a front window to send,
     /// and now and then goes to a workspace another display shows.
@@ -166,7 +167,8 @@ struct RandomEvents {
             if roll < 0.08 { return .showAll }
             if roll < 0.085 { return deletion(state) }
             if roll < 0.09 { return .switchToPrevious }
-            return roll < 0.095 ? .cycleZone : nil
+            if roll < 0.095 { return .cycleZone }
+            return roll < 0.1 ? .putFrontWindowInZone(zoneNumber(state)) : nil
         }
         let source = state.targetWorkspace
         var number = digit(mostlyOneOf: state.workspaces.filter { $0.id != source?.id })
@@ -281,6 +283,13 @@ struct RandomEvents {
         let roll = Double.random(in: 0..<1, using: &escapes)
         if roll < 0.2 { return state.displays.randomElement(using: &escapes)?.id }
         return roll < 0.3 ? DisplayID(uuid: "GONE", index: 0) : nil
+    }
+
+    /// Mostly the number of a zone the target workspace's layout has, else 9.
+    private mutating func zoneNumber(_ state: WorkspaceState) -> Int {
+        let count = state.targetWorkspace?.arrangements[state.currentConfiguration]?.zoneLayout?.zones.count ?? 0
+        guard count > 0, Double.random(in: 0..<1, using: &hotkeys) < 0.8 else { return 9 }
+        return Int.random(in: 1...count, using: &hotkeys)
     }
 
     /// Mostly the number of one of `workspaces`, else any digit.

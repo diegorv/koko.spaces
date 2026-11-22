@@ -21,7 +21,8 @@ package struct KeyCombination: Hashable, Sendable {
         }
     }
 
-    /// The character printed on the key: a digit, an uppercase letter, or ⎋ for Esc.
+    /// The character printed on the key: a digit, an uppercase letter, ⎋ for
+    /// Esc, or one of `functionKeys`.
     package let key: Character
     package let modifiers: Modifiers
 
@@ -38,10 +39,19 @@ package struct KeyCombination: Hashable, Sendable {
     /// on a US layout. The platform has a key code for each.
     package static let bindableKeys = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-=[];',./\\`")
 
+    /// F1 to F9, as AppKit's `NSF1FunctionKey` … `NSF9FunctionKey` characters
+    /// (U+F704 to U+F70C, NSEvent.h). Only the zone family binds them.
+    package static let functionKeys: [Character] = [
+        "\u{F704}", "\u{F705}", "\u{F706}", "\u{F707}", "\u{F708}", "\u{F709}", "\u{F70A}", "\u{F70B}", "\u{F70C}",
+    ]
+
     /// The key as a menu's key equivalent takes it: a letter in lowercase,
     /// since an uppercase one adds ⇧.
     package var keyEquivalent: Character { key.lowercased().first ?? key }
 
-    /// The modifier symbols in ⌃⌥⌘⇧ order, then the key, as "⌃⌥⌘⇧3".
-    package var name: String { modifiers.symbols + String(key) }
+    /// The modifier symbols in ⌃⌥⌘⇧ order, then the key, as "⌃⌥⌘⇧3" or "⌃⌥⌘F1".
+    package var name: String {
+        let keyName = Self.functionKeys.firstIndex(of: key).map { "F\($0 + 1)" } ?? String(key)
+        return modifiers.symbols + keyName
+    }
 }

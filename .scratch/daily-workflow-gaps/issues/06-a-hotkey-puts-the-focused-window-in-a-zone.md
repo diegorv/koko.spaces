@@ -8,7 +8,7 @@ By the owner's answers (Comments): ⌃⌥⌘F1 to ⌃⌥⌘F9 put the front wind
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -62,28 +62,28 @@ If the build gets too big: the hotkey plumbing (key codes, `HotkeySettings`, `Ho
 
 Multiple displays: the rule acts on the focused display, else the main one, and the zone is resolved in that display's visible frame. The front window is shown on that display (invariant 4), so no crossing is needed and the other display gets no effect. Status to record in the spec: core-tested on fixture A (both directions of focus) and Engine-tested on A; arrangement B not tested; hand-checked on arrangement A in this Issue's manual check. Three displays and unplug during a press are not tested.
 
-- [ ] Test first (SW-20): `PutInZoneTests."⌃⌥⌘F2 puts the front window in zone 2: its placement is that zone on that display, it is restored to the zone's frame and focused"`: in Halves on the MacBook, a free front window gets `.zone(id: zones[1].id, display: macBook)`, visibility `.shown(zoneFrame)`, and the effects are exactly `[.restore(window, binding, zoneFrame), .focus(window, binding)]`.
-- [ ] Test first: `PutInZoneTests."the hotkey leaves the same placement and frame as a drop on that zone"`: two copies of one state, one handled with `.putFrontWindowInZone(1)` and one with a drag dropped on zone 1, give the same `arrangements` and the same window visibility.
-- [ ] Test first: `PutInZoneTests."after the hotkey the focus border outlines the window at the zone's frame"`: `FocusBorderModel(state).frame` is the zone frame. Before, with the window free, it was nil.
-- [ ] Test first: `PutInZoneTests."a window put in a zone that holds another stacks there and ⌃⌥⌘C then goes to the other"`: both members keep the zone, and `cycleZone` focuses the one that was there first.
-- [ ] Test first: `PutInZoneTests."zone n is the n-th zone of the layout, the number build mode draws"`: in Priority, `.putFrontWindowInZone(3)` gives the bottom-right zone, whose index in `ZoneOverlayModel.numbers` is 3. After a divider move, zone 3 is still that zone, at its new frame.
-- [ ] Test first: `PutInZoneTests."with no zone n the HUD says No zone n and nothing changes"`: Halves with n = 3, and a workspace with no zone layout with n = 1, each return exactly `[.announce("No zone 3")]` (`"No zone 1"`), and the state is unchanged. With no front window and no zone 3, the HUD shows too.
-- [ ] Test first: `PutInZoneTests."with no front window, a front window left alone, or during show all, nothing changes"`: each returns `[]` and the state is unchanged.
-- [ ] Test first: `PutInZoneTests."before the first launch nothing changes"`.
-- [ ] Test first: `PutInZoneTests."in build mode the hotkey snaps as in the normal view"`.
-- [ ] Test first: `PutInZoneTests."on fixture A with focus on the AW2724HF, F1 puts the AW's front window in zone 1 of the AW's visible frame and leaves the MacBook alone"`: the placement names the AW, the frame is inside the AW's visible frame, no effect names a MacBook window, and with focus moved back to the MacBook the same press acts on the MacBook's front window.
-- [ ] Test first: `HotkeySettingsTests`: the default table is the switches, the sends, ⌃⌥⌘F1–F9 → `.putFrontWindowInZone(1...9)`, then the singles; `zoneModifiers` applies to all nine; a single binding with a function key is `.unbindableKey`; a zone family on ⇧ alone is `.noModifier` and on ⌘ alone is `.commandOnly`.
-- [ ] Test first: `HotkeyBindingTests."⌃⌥⌘F1 … ⌃⌥⌘F9 put the front window in zones 1 to 9"`, and `"the bindings are named as the user presses them"` names "⌃⌥⌘F1". `"no two bindings share a key combination"` still passes with the new family.
-- [ ] Test first: `HotkeyRowTests`: the rows are "Switch to workspace", "Send window to workspace", "Put window in zone", then the singles; ⌃⌥F1 recorded on the zone row is accepted and moves all nine to ⌃⌥; ⌃⌥F5 recorded on Cycle stacked windows is refused with "⌃⌥F5 cannot be a hotkey."; `"the rows' combinations together are the bindings table"` still passes.
-- [ ] Test first: `SettingsCodecTests`: `zoneModifiers` is written as modifier names after `sendModifiers`; a hotkeys entry without it reads ⌃⌥⌘; a written ⌃⌥ round-trips. `UserSettingsTests`' restore-defaults test still gives today's table, the zone family included.
-- [ ] Test first: `SettingsWindowModelTests`: the zone row shows "⌃⌥⌘ F1–F9", is unavailable when ⌃⌥⌘F4 failed to register, and the note names F1–F9.
-- [ ] Test first: `HotkeyTests` (platform): F1–F9 map to 0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65 and come back from their key code; `kVK_F10` (0x6D) and the left arrow still give no combination.
-- [ ] Test first: `EngineHotkeyTests."⌃⌥⌘F2 restores the front window to zone 2's frame through the window system"` (FakeHotkeyRegistry press, FakeWindowSystem frame) and `"⌃⌥⌘F3 with Halves shows No zone 3"` (FakeHUD). The grant registers 32 hotkeys.
-- [ ] `drop()` snaps through the shared `snap` helper and every `DropTests` case passes unchanged.
-- [ ] `RandomEvents` draws `.putFrontWindowInZone`, a `zonePuts` counter in `RandomSequenceTests` (a press that changed a placement) is > 0 for the three seeds, every other guard counter stays > 0, and the invariants hold at every step.
-- [ ] docs/spec/send-and-hotkeys.md, docs/spec/zones-drag-and-snap.md and GLOSSARY.md describe the zone family, "No zone n", `zoneModifiers` and the narrowed "Not covered" lines, each behavior with its multi-display status and its evidence (files and test names).
+- [x] Test first (SW-20): `PutInZoneTests."⌃⌥⌘F2 puts the front window in zone 2: its placement is that zone on that display, it is restored to the zone's frame and focused"`: in Halves on the MacBook, a free front window gets `.zone(id: zones[1].id, display: macBook)`, visibility `.shown(zoneFrame)`, and the effects are exactly `[.restore(window, binding, zoneFrame), .focus(window, binding)]`.
+- [x] Test first: `PutInZoneTests."the hotkey leaves the same placement and frame as a drop on that zone"`: two copies of one state, one handled with `.putFrontWindowInZone(1)` and one with a drag dropped on zone 1, give the same `arrangements` and the same window visibility.
+- [x] Test first: `PutInZoneTests."after the hotkey the focus border outlines the window at the zone's frame"`: `FocusBorderModel(state).frame` is the zone frame. Before, with the window free, it was nil.
+- [x] Test first: `PutInZoneTests."a window put in a zone that holds another stacks there and ⌃⌥⌘C then goes to the other"`: both members keep the zone, and `cycleZone` focuses the one that was there first.
+- [x] Test first: `PutInZoneTests."zone n is the n-th zone of the layout, the number build mode draws"`: in Priority, `.putFrontWindowInZone(3)` gives the bottom-right zone, whose index in `ZoneOverlayModel.numbers` is 3. After a divider move, zone 3 is still that zone, at its new frame.
+- [x] Test first: `PutInZoneTests."with no zone n the HUD says No zone n and nothing changes"`: Halves with n = 3, and a workspace with no zone layout with n = 1, each return exactly `[.announce("No zone 3")]` (`"No zone 1"`), and the state is unchanged. With no front window and no zone 3, the HUD shows too.
+- [x] Test first: `PutInZoneTests."with no front window, a front window left alone, or during show all, nothing changes"`: each returns `[]` and the state is unchanged.
+- [x] Test first: `PutInZoneTests."before the first launch nothing changes"`.
+- [x] Test first: `PutInZoneTests."in build mode the hotkey snaps as in the normal view"`.
+- [x] Test first: `PutInZoneTests."on fixture A with focus on the AW2724HF, F1 puts the AW's front window in zone 1 of the AW's visible frame and leaves the MacBook alone"`: the placement names the AW, the frame is inside the AW's visible frame, no effect names a MacBook window, and with focus moved back to the MacBook the same press acts on the MacBook's front window.
+- [x] Test first: `HotkeySettingsTests`: the default table is the switches, the sends, ⌃⌥⌘F1–F9 → `.putFrontWindowInZone(1...9)`, then the singles; `zoneModifiers` applies to all nine; a single binding with a function key is `.unbindableKey`; a zone family on ⇧ alone is `.noModifier` and on ⌘ alone is `.commandOnly`.
+- [x] Test first: `HotkeyBindingTests."⌃⌥⌘F1 … ⌃⌥⌘F9 put the front window in zones 1 to 9"`, and `"the bindings are named as the user presses them"` names "⌃⌥⌘F1". `"no two bindings share a key combination"` still passes with the new family.
+- [x] Test first: `HotkeyRowTests`: the rows are "Switch to workspace", "Send window to workspace", "Put window in zone", then the singles; ⌃⌥F1 recorded on the zone row is accepted and moves all nine to ⌃⌥; ⌃⌥F5 recorded on Cycle stacked windows is refused with "⌃⌥F5 cannot be a hotkey."; `"the rows' combinations together are the bindings table"` still passes.
+- [x] Test first: `SettingsCodecTests`: `zoneModifiers` is written as modifier names after `sendModifiers`; a hotkeys entry without it reads ⌃⌥⌘; a written ⌃⌥ round-trips. `UserSettingsTests`' restore-defaults test still gives today's table, the zone family included.
+- [x] Test first: `SettingsWindowModelTests`: the zone row shows "⌃⌥⌘ F1–F9", is unavailable when ⌃⌥⌘F4 failed to register, and the note names F1–F9.
+- [x] Test first: `HotkeyTests` (platform): F1–F9 map to 0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65 and come back from their key code; `kVK_F10` (0x6D) and the left arrow still give no combination.
+- [x] Test first: `EngineHotkeyTests."⌃⌥⌘F2 restores the front window to zone 2's frame through the window system"` (FakeHotkeyRegistry press, FakeWindowSystem frame) and `"⌃⌥⌘F3 with Halves shows No zone 3"` (FakeHUD). The grant registers 32 hotkeys.
+- [x] `drop()` snaps through the shared `snap` helper and every `DropTests` case passes unchanged.
+- [x] `RandomEvents` draws `.putFrontWindowInZone`, a `zonePuts` counter in `RandomSequenceTests` (a press that changed a placement) is > 0 for the three seeds, every other guard counter stays > 0, and the invariants hold at every step.
+- [x] docs/spec/send-and-hotkeys.md, docs/spec/zones-drag-and-snap.md and GLOSSARY.md describe the zone family, "No zone n", `zoneModifiers` and the narrowed "Not covered" lines, each behavior with its multi-display status and its evidence (files and test names).
 - [ ] Manual check after install (agent on the owner's Mac, MacBook Air main with the AW2724HF above, arrangement A, with the owner's real apps; recorded in Comments): on a workspace with Halves on the MacBook, focus a maximized Chrome window and press ⌃⌥⌘F1: Chrome fills the left half and the focus border outlines it. On the AW, with KokoBrain focused in a Halves workspace, ⌃⌥⌘F2 puts it in the right half of the AW and no MacBook window moves. ⌃⌥⌘F2 on VS Code, then on GitHub Desktop, stacks both in one zone, and ⌃⌥⌘C goes between them. ⌃⌥⌘F5 shows "No zone 5". In Settings, record ⌃⌥F1 on "Put window in zone", use ⌃⌥F1, then Restore defaults. Record whether the MacBook keyboard needs fn for F1–F9 (System Settings › Keyboard › "Use F1, F2, etc. keys as standard function keys"), and whether ⌃⌥⌘ with fn+F1 reaches koko or macOS takes it. Then the existing `scripts/smoke.sh` suite passes.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
@@ -93,3 +93,4 @@ Multiple displays: the rule acts on the focused display, else the main one, and 
   3. Recordable in Settings as a family row, "Put window in zone", that changes the modifiers of all nine, like the switch and send rows.
   4. A zone that already holds windows: the window joins it, stacked, as a drop would; in an accordion zone (Issue 05) it joins the accordion, in front.
   Every question is answered: next step, test-first criteria and ready-for-agent.
+- 2026-11-22, branch issue/06-a-hotkey-puts-the-focused-window-in-a-zone: ⌃⌥⌘F1–F9 put the front window in zone 1–9 of its display's layout, through the same snap a drop uses; "No zone n" HUD when the zone is missing; a recordable "Put window in zone" family row with `zoneModifiers`; F1–F9 key codes on the platform side; specs and glossary updated. Review fixes: an Engine test on arrangement A (focus on the AW moves only the AW's front window), header comment rewrapped. Tests: full suite (swift test) at cc7333c exit=0, 0 failures; targeted checks pass. Reviews: round 1 APPROVED, round 2 APPROVED (after a fix round). The manual check on the owner's Mac is still open.

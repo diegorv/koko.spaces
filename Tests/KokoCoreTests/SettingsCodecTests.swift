@@ -26,6 +26,7 @@ struct SettingsCodecTests {
         UserSettings(
             hotkeys: HotkeySettings(
                 switchModifiers: [.control, .option], sendModifiers: [.control, .option, .shift],
+                zoneModifiers: [.control, .option],
                 newWorkspace: KeyCombination("T", modifiers: [.command, .shift]),
                 buildMode: KeyCombination("/", modifiers: [.control, .option]),
                 showAll: KeyCombination("A", modifiers: [.control, .option]),
@@ -87,6 +88,7 @@ struct SettingsCodecTests {
 
         #expect(hotkeys["switchModifiers"] as? [String] == ["option", "command"])
         #expect(hotkeys["sendModifiers"] as? [String] == ["control", "option", "command", "shift"])
+        #expect(hotkeys["zoneModifiers"] as? [String] == ["control", "option", "command"])
         let newWorkspace = try #require(hotkeys["newWorkspace"] as? [String: Any])
         #expect(newWorkspace["key"] as? String == "T")
         #expect(newWorkspace["modifiers"] as? [String] == ["control", "shift"])
@@ -95,7 +97,8 @@ struct SettingsCodecTests {
         #expect(cycle["modifiers"] as? [String] == ["control", "option", "command"])
         #expect(
             Set(hotkeys.keys) == [
-                "switchModifiers", "sendModifiers", "newWorkspace", "buildMode", "showAll", "back", "cycle",
+                "switchModifiers", "sendModifiers", "zoneModifiers", "newWorkspace", "buildMode", "showAll", "back",
+                "cycle",
             ])
     }
 
@@ -111,6 +114,7 @@ struct SettingsCodecTests {
             try SettingsCodec.decode(data(root)).hotkeys
                 == HotkeySettings(
                     sendModifiers: [.control, .shift], back: KeyCombination("Z", modifiers: [.option, .command])))
+        #expect(try SettingsCodec.decode(data(root)).hotkeys.zoneModifiers == [.control, .option, .command])
     }
 
     @Test func `a letter written in lowercase is read as its key`() throws {
