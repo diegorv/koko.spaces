@@ -14,12 +14,16 @@ package enum Event: Equatable, Sendable {
     /// An app was activated (⌘Tab, the Dock, a click) or its focused window changed. `focusedWindow`
     /// is the CoreGraphics id of the app's focused window, nil when it has none.
     case activated(pid: Int32, focusedWindow: UInt32?)
-    /// Make a workspace the active one; for the active one, re-assert the desk.
+    /// Show a workspace on the target display (`WorkspaceState.targetDisplay`);
+    /// for the one it shows, re-assert the desk.
     case switchTo(WorkspaceID)
-    /// ⌃⌥⌘ and a digit: switch to the workspace with that number, or
-    /// announce that there is none.
-    case switchToNumber(Int)
-    /// ⌃⌥⌘B: switch to `previous`, like `cd -`; with none, nothing changes.
+    /// ⌃⌥⌘ and a digit, or `koko://switch`: switch `display` to the
+    /// workspace with that number, or announce that there is none. Nil, or a
+    /// display that is not connected, means the target display; the hotkeys
+    /// send nil.
+    case switchToNumber(Int, display: DisplayID?)
+    /// ⌃⌥⌘B: switch the target display to its `previous`, like `cd -`; with
+    /// none, nothing changes.
     case switchToPrevious
     /// ⌃⌥⌘C: focus the next window stacked in the front window's zone.
     case cycleZone

@@ -1,6 +1,7 @@
 extension WorkspaceState {
     /// The `cycleZone` rule. The front window is the active workspace's most
-    /// recently focused member, as for a send; its zone is its placement for
+    /// recently focused member, as for a send (the main display's workspace,
+    /// until MVP 03 Issue 10); its zone is its placement for
     /// the current display configuration. The zone's other members that are
     /// shown and not left alone are taken in ascending window key, a fixed
     /// order (members have no entry order), and the first one after the

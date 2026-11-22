@@ -244,8 +244,9 @@ extension WorkspaceState {
     /// (invariant 4). A window is in place when it is shown and its workspace
     /// is shown on its display, or parked and its workspace is hidden. A
     /// shown member of a hidden workspace, which a switch left in place while
-    /// it was left alone, switches the main display to its workspace and is
-    /// focused, as ⌘Tab would; with several, the lowest window key wins and
+    /// it was left alone, switches the target display (`targetDisplay`) to
+    /// its workspace and is focused, as ⌘Tab would, wherever it is shown;
+    /// with several, the lowest window key wins and
     /// the switch parks the others. Otherwise a member of a shown workspace
     /// that is parked, or shown on another display (a display change while
     /// it was left alone gave its workspace to another display), is restored
@@ -268,7 +269,7 @@ extension WorkspaceState {
         if let key = outOfPlace.first(where: { !isParked($0) && isOfAHiddenWorkspace($0) }), let owner = owner(of: key)
         {
             markFocused(key)
-            return mainDisplay.map { switchDesk(to: workspaces[owner].id, on: $0.id) } ?? ([], [])
+            return targetDisplay.map { switchDesk(to: workspaces[owner].id, on: $0) } ?? ([], [])
         }
         guard !outOfPlace.isEmpty else { return ([], []) }
         return (reassertEveryDisplay(), [])

@@ -7,7 +7,9 @@ package struct StatusMenuModel: Equatable, Sendable {
         package let id: WorkspaceID
         /// The name and the window count, as "Workspace 1 · 3 windows" (story 16).
         package let title: String
-        /// The active workspace has a checkmark.
+        /// The active workspace has a checkmark: the main display's, not the
+        /// focused display's, until the menu describes every display (MVP 03
+        /// Issue 11).
         package let isChecked: Bool
         package let number: Int?
         /// The hotkey that switches to this workspace: its number's digit with
@@ -116,7 +118,8 @@ package struct StatusMenuModel: Equatable, Sendable {
     package static let labelLimit = 12
 
     /// The active workspace's name, shortened past `labelLimit` characters;
-    /// "All windows" during show all.
+    /// "All windows" during show all. The main display's workspace, not the
+    /// focused display's, until MVP 03 Issue 11.
     package let label: String
     /// The label carries a warning glyph while koko is not trusted (story 19).
     package let showsWarning: Bool

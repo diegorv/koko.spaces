@@ -30,7 +30,8 @@ package struct NamePromptModel: Equatable, Sendable {
 
     /// Nil while no new workspace asks for its name, `renaming` is nil or
     /// names no workspace, no template is being named for the active
-    /// workspace and `renamingTemplate` is nil. A new workspace's prompt wins
+    /// workspace (the main display's, until MVP 03 Issue 14) and
+    /// `renamingTemplate` is nil. A new workspace's prompt wins
     /// over a rename, a rename over a template's name, and that over a
     /// template's new name.
     package init?(

@@ -55,7 +55,8 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
     /// that is not ready.
     package let ready: Bool
     /// The active workspace's id, not its number; nil, encoded as `null`,
-    /// while not ready or while no main display is known.
+    /// while not ready or while no main display is known. The main display's
+    /// workspace, not the focused display's, until MVP 03 Issue 11.
     package let active: Int?
     /// In the state's order: by number, then creation.
     package let workspaces: [Workspace]

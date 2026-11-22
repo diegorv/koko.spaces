@@ -12,11 +12,17 @@ onto the second display joins its (the main display's) workspace, and a
 window moved from the second display onto the MacBook joins the MacBook's
 workspace and stays there through a switch on the main display.
 
-Every switch acts on the main display, and every displayplacer change hides
-the second display's workspace and parks its windows (until MVP 03 Issues 07
-and 09), so each arrangement opens its own windows after its change. Needs
-exactly two displays, one of them the MacBook's, and two workspaces the main
-display can switch to (scripts/smoke.sh setup leaves them)."""
+In both, a click on the second display's bare desktop, then ⌃⌥⌘ and the
+number of a hidden workspace, switches only the second display (MVP 03
+Issue 09): the click changes no display's workspace, the MacBook's windows
+keep their frames, and the second display's old windows show on no display.
+The click needs "Click wallpaper to reveal desktop" set to "Only in Stage
+Manager"; with "Always" it slides every window aside, so the check exits 2.
+
+kk.switch acts on the main display, and each arrangement opens its own
+windows after its change. Needs exactly two displays, one of them the
+MacBook's, and two workspaces the main display can switch to plus a hidden
+one (scripts/smoke.sh setup leaves them)."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
 import re, subprocess
@@ -27,6 +33,9 @@ listing = subprocess.run(["displayplacer", "list"], capture_output=True, text=Tr
 specs = re.findall(r'"(id:[^"]+)"', listing.strip().splitlines()[-1])
 if len(specs) != 2:
     print("needs exactly two displays"); raise SystemExit(2)
+refusal = kk.pointer_check()
+if refusal:
+    print(refusal); raise SystemExit(2)
 # One block of `displayplacer list` per screen, each with its persistent id and type.
 built_in = {m.group(1) for block in listing.split("\n\n") if "Type: MacBook built in screen" in block
             for m in [re.search(r"Persistent screen id: (\S+)", block)] if m}
@@ -106,6 +115,67 @@ def switch_on_main_and_back(label, window_ids, screen):
     kk.switch_and_wait(current)
 
 
+def frames_on(screen, p=None):
+    """The shown layer-0 windows centred on `screen`, by CoreGraphics id."""
+    p = p or kk.probe()
+    return {w["id"]: (w["x"], w["y"], w["w"], w["h"]) for w in p["windows"]
+            if w["onscreen"] and w["layer"] == 0 and w["w"] > 80 and w["h"] > 80
+            and (kk.screen_of(w, p) or {}).get("key") == screen["key"]}
+
+
+def bare_point(screen, p=None):
+    """A point of `screen`'s visible frame that no shown window covers, or None."""
+    p = p or kk.probe()
+    sc = next(s for s in p["screens"] if (s["x"], s["y"]) == (screen["x"], screen["y"]))
+    v = sc["visible"]
+    windows = [kk.rect(w) for w in p["windows"] if w["onscreen"] and w["layer"] == 0]
+    for fy in (0.9, 0.5, 0.1):
+        for fx in (0.95, 0.05, 0.5, 0.75, 0.25):
+            x, y = v["x"] + v["w"] * fx, v["y"] + v["h"] * fy
+            if not any(r[0] <= x < r[2] and r[1] <= y < r[3] for r in windows):
+                return x, y
+    return None
+
+
+def switch_only_the_other_display(label, macbook, other):
+    """A click on `other`'s bare desktop, then ⌃⌥⌘ and the number of a
+    hidden workspace, switches `other` alone; ⌃⌥⌘ and its old number then
+    switches it back."""
+    s = kk.state()
+    shown_ids = set(s["desk"]["shown"].values())
+    hidden = [w["number"] for w in s["workspaces"] if w.get("number") is not None and w["id"] not in shown_ids]
+    old = kk.shown_on(other["key"])
+    point = bare_point(other)
+    kk.check(bool(hidden) and old is not None and point is not None,
+             f"{label}: a hidden workspace {hidden}, {other['name']}'s number ({old}) and a bare point {point}")
+    if not hidden or old is None or point is None:
+        return
+    target = hidden[0]
+    p = kk.probe()
+    macbook_frames = frames_on(macbook, p)
+    old_windows = set(frames_on(other, p)) & kk.tracked_window_ids()
+    before = kk.state()["desk"]["shown"]
+    kk.click(*point)
+    kk.sleep(1)
+    kk.check(kk.state()["desk"]["shown"] == before, f"{label}: the click on {other['name']} switched nothing")
+    kk.key(kk.DIGIT[target])
+    switched = kk.wait(lambda: kk.shown_on(other["key"]) == target)
+    kk.sleep(1)
+    kk.check(switched, f"{label}: ⌃⌥⌘{target} switched {other['name']} to {target} ({kk.shown_on(other['key'])})")
+    kk.check(kk.state()["desk"]["shown"].get(macbook["key"]) == before.get(macbook["key"]),
+             f"{label}: {macbook['name']} still shows its workspace")
+    p = kk.probe()
+    now = frames_on(macbook, p)
+    moved = [i for i, f in macbook_frames.items() if now.get(i) != f]
+    kk.check(not moved, f"{label}: {macbook['name']}'s windows kept their frames {moved or ''}")
+    shows = [w["id"] for w in p["windows"] if w["id"] in old_windows and w["onscreen"] and w["layer"] == 0
+             for v in kk.visible_on(w, p).values() if v and v[0] > 2 and v[1] > 2]
+    kk.check(not shows, f"{label}: {other['name']}'s old windows show on no display {shows or ''}")
+    kk.key(kk.DIGIT[old])
+    kk.wait(lambda: kk.shown_on(other["key"]) == old)
+    kk.sleep(1)
+
+
 try:
     place((0, 0), (-242, -1080))
     macbook, other = displays()
@@ -124,6 +194,7 @@ try:
         drag_title_bar(dragged, other)
         check_in(dragged, other, "A: dragged by its title bar")
     switch_on_main_and_back("A", [w for w in (moved, dragged) if w is not None], other)
+    switch_only_the_other_display("A", macbook, other)
 
     place((242, 1080), (0, 0))
     macbook, other = displays()
@@ -142,6 +213,7 @@ try:
         kk.sleep(3)
         check_in(moved, macbook, "B: moved onto the MacBook by Accessibility")
         switch_on_main_and_back("B", [moved], macbook)
+    switch_only_the_other_display("B", macbook, other)
 finally:
     place((0, 0), (-242, -1080))
     # TextEdit refuses `every document whose text is …` (error -1700), so

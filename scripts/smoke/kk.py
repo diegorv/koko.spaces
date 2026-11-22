@@ -12,7 +12,7 @@ state.json, koko's runtime state (schema 2): its `desk.shown` keyed by
 display key, its `displays` and its `windows`. They change with that schema
 until the snapshot describes every display.
 """
-import json, os, re, subprocess, time
+import json, os, re, subprocess, time, urllib.parse
 
 BIN = os.environ.get("KOKO_SMOKE_BIN", "")
 SNAP = os.path.expanduser("~/Library/Application Support/dev.diegorv.koko-spaces/snapshot.json")
@@ -119,8 +119,18 @@ def wait(pred, timeout=4.0, step=0.05):
     return False
 
 
-def switch(n):
-    subprocess.run(["open", f"koko://switch?number={n}"], check=True)
+def main_key():
+    """The main display's key in state.json's desk maps."""
+    return next(display_key(d["id"]) for d in state()["displays"] if d["isMain"])
+
+
+def switch(n, display=None):
+    """Opens koko://switch for workspace n on the display with this key, the
+    main display's when None, so the checks act on the main display wherever
+    the focus is. The key's # is percent-encoded: a raw one starts the URL's
+    fragment."""
+    key = display if display is not None else main_key()
+    subprocess.run(["open", f"koko://switch?number={n}&display={urllib.parse.quote(key, safe='')}"], check=True)
 
 
 def switch_and_wait(n):
@@ -289,6 +299,19 @@ def press(window, button):
 
 def drag(x1, y1, x2, y2):
     tool("drag", x1, y1, x2, y2)
+
+
+def pointer_check():
+    """None when the pointer tool may click the bare desktop, else why not
+    ("Click wallpaper to reveal desktop" must be "Only in Stage Manager")."""
+    r = subprocess.run([os.path.join(BIN, "pointer"), "check"], capture_output=True, text=True)
+    return None if r.returncode == 0 else r.stderr.strip()
+
+
+def click(x, y):
+    """Clicks at (x, y) in CG coordinates; on a bare desktop, that display
+    becomes koko's focused display."""
+    tool("pointer", x, y)
 
 
 def menu_click(title):

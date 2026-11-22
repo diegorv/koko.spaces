@@ -13,6 +13,15 @@ package struct DisplayID: Codable, Hashable, Sendable {
     /// The canonical string form, `<uuid>#<index>`.
     package var key: String { "\(uuid)#\(index)" }
 
+    /// The id whose `key` is `key`: the text after the last `#` is the
+    /// index. Nil when there is no `#` or no integer after it.
+    package init?(key: String) {
+        guard let separator = key.lastIndex(of: "#"),
+            let index = Int(key[key.index(after: separator)...])
+        else { return nil }
+        self.init(uuid: String(key[..<separator]), index: index)
+    }
+
     /// The ids of the connected displays, in the order given. Displays that
     /// report the same UUID are told apart by position: left to right, then
     /// top to bottom.
@@ -31,10 +40,6 @@ extension DisplayID: CodingKeyRepresentable {
     package var codingKey: any CodingKey { IdentifierCodingKey(key) }
 
     package init?<T: CodingKey>(codingKey: T) {
-        let key = codingKey.stringValue
-        guard let separator = key.lastIndex(of: "#"),
-            let index = Int(key[key.index(after: separator)...])
-        else { return nil }
-        self.init(uuid: String(key[..<separator]), index: index)
+        self.init(key: codingKey.stringValue)
     }
 }

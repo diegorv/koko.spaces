@@ -206,13 +206,13 @@ extension WorkspaceState {
     /// (`focusEffect`), so the keyboard never stays with a window just
     /// parked.
     mutating func reassertDeskOnNewDisplays() -> [Effect] {
-        guard mainDisplay != nil else { return [] }
+        guard let main = mainDisplay else { return [] }
         if desk.view == .showingAll { desk.view = .normal }
         let focused = focusedWindow
         let moves = displays.flatMap { assertDesk(on: $0, afterDisplayChange: true) }
         let parksTheFocusedWindow = moves.contains {
             if case .park(let window, _, _) = $0 { window == focused } else { false }
         }
-        return parksTheFocusedWindow ? moves + focusEffect() : moves
+        return parksTheFocusedWindow ? moves + focusEffect(on: main.id) : moves
     }
 }

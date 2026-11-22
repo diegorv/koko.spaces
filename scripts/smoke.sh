@@ -7,12 +7,12 @@
 # Usage: scripts/smoke.sh <check> [--lid]
 #   setup        open TextEdit and Calculator in one workspace and a Finder window in another, keep a third empty, and put a Finder window on the second display
 #   desk_check   each display's workspace, every tracked window, and whether any parked window shows
-#   parking      parked windows across six arrangements of a second display (needs displayplacer)
+#   parking      parked windows across six arrangements of a second display, and a window parked from the second display stays at its corner (needs displayplacer)
 #   race         an app activation followed at once by a switch: does the desk snap back?
 #   prompts      relaunch koko, then name prompt, Rename… and Esc, the keyboard after the last send and after a switch to an empty workspace, show all with a minimized window
 #   zones        drag snapping into both halves and the focus border (needs a two-zone layout such as Halves)
 #   unplug       you unplug and replug the second display (--lid: close and open the lid); the desk survives it
-#   displays     windows moved or dragged onto the other display join its workspace, in arrangements A and B (needs displayplacer)
+#   displays     windows moved or dragged onto the other display join its workspace, and a click there then ⌃⌥⌘ and a digit switches only that display, in arrangements A and B (needs displayplacer and "Click wallpaper to reveal desktop: Only in Stage Manager")
 #   teardown     close the windows setup opened
 #
 # Needs: koko running and trusted, three workspaces not shown on another
@@ -31,7 +31,7 @@ fi
 
 bin=.build/smoke
 mkdir -p "$bin"
-for tool in probe ax drag; do
+for tool in probe ax drag pointer; do
     if [ ! -x "$bin/$tool" ] || [ "scripts/smoke/$tool.swift" -nt "$bin/$tool" ]; then
         swiftc -O -o "$bin/$tool" "scripts/smoke/$tool.swift"
     fi

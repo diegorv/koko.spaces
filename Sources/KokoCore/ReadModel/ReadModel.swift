@@ -77,7 +77,8 @@ package struct ReadModel: Encodable, Equatable, Sendable {
     package let schemaVersion: Int
     /// The active workspace's id, not its number, since a number can be nil;
     /// nil, encoded as `null`, before the first launch or while no main
-    /// display is known.
+    /// display is known. The main display's workspace, not the focused
+    /// display's, until MVP 03 Issue 11.
     package let activeWorkspace: Int?
     /// In the state's order: by number, then creation.
     package let workspaces: [Workspace]

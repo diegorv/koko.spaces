@@ -2,8 +2,8 @@ import KokoCore
 import Testing
 
 /// The interim rules that keep the workspace shown on the AW2724HF empty
-/// until its windows are tracked: switching to it only gives koko the
-/// keyboard, sending to it is refused, it cannot be deleted, and the main
+/// until its windows are tracked: switching to it moves the focus there and
+/// activates koko, as it shows no window, sending to it is refused, it cannot be deleted, and the main
 /// display's own actions leave its desk entries alone.
 struct OtherDisplayWorkspaceTests {
     private let macBook = Fixtures.macBookID
@@ -34,14 +34,16 @@ struct OtherDisplayWorkspaceTests {
     // MARK: Switch
 
     @Test(arguments: ["number", "previous", "menu row"])
-    func `switching to the workspace shown on the AW2724HF only activates koko and changes nothing`(how: String) {
+    func `switching to the empty workspace shown on the AW2724HF only activates koko and moves the focus there`(
+        how: String
+    ) {
         var state = desk()
         state.desk.previous[macBook] = workspace2
         let before = state
 
         let event: Event =
             switch how {
-            case "number": .switchToNumber(2)
+            case "number": .switchToNumber(2, display: nil)
             case "previous": .switchToPrevious
             default: .switchTo(workspace2)
             }
@@ -50,12 +52,14 @@ struct OtherDisplayWorkspaceTests {
 
         expectInvariantsHold(state)
         #expect(effects == [.activateKoko])
-        #expect(state == before)
+        var expected = before
+        expected.focusedDisplay = external
+        #expect(state == expected)
     }
 
     @Test(arguments: ["show all", "build mode", "name prompt"])
     func
-        `switching to the workspace shown on the AW2724HF ends the main display's mode as a switch to its own workspace does`(
+        `switching to the workspace shown on the AW2724HF ends the main display's mode as a switch to its own workspace does, then moves the focus there`(
             mode: String
         ) throws
     {
@@ -68,8 +72,9 @@ struct OtherDisplayWorkspaceTests {
         let own = try #require(state.desk.shown[macBook])
         var expected = state
         let ownEffects = expected.handle(.switchTo(own))
+        expected.focusedDisplay = external
 
-        let effects = state.handle(.switchToNumber(2))
+        let effects = state.handle(.switchToNumber(2, display: nil))
 
         expectInvariantsHold(state)
         #expect(effects == ownEffects + [.activateKoko])

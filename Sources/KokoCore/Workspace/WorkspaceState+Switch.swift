@@ -5,20 +5,26 @@ extension WorkspaceState {
     /// workspace shown on `display` and the one it showed its
     /// `previous`, in the normal view, and every connected display is
     /// re-asserted (`reassertEveryDisplay`): its members come back to their
-    /// placements, the windows of the workspace it hid are parked, and other
-    /// displays' windows stay. Then its most recently focused member is focused, or,
-    /// when it is nil, not shown or left alone, its shown member with the
-    /// lowest window key; with no shown member, koko is activated.
+    /// placements, mapped into `display`, the windows of the workspace it
+    /// hid are parked at `display`'s corner, and other displays' windows
+    /// stay. Then its most recently focused member is focused, or, when it is
+    /// nil, not shown or left alone, its shown member with the lowest window
+    /// key; with no shown member, koko is activated (`focusEffect(on:)`).
     ///
-    /// Switching to the active workspace re-asserts the desk: it keeps
-    /// `previous`, returns effects only for windows out of place, and focuses
-    /// nothing. Switching to a workspace shown on another display does the
-    /// same and then activates koko: it moves no window until switching acts
-    /// on the focused display. Either way the name prompt closes, and
-    /// `display` becomes the focused display.
-    /// A workspace that does not exist, or a switch
-    /// before the first launch or on a display
-    /// that shows nothing, changes nothing.
+    /// Switching to the workspace `display` shows re-asserts the desk: it
+    /// keeps `previous`, returns effects only for windows out of place, and
+    /// focuses nothing. Either way the name prompt closes, and `display`
+    /// becomes the focused display.
+    ///
+    /// Switching to a workspace another display shows (owner question 1,
+    /// ADR-0010) moves no window and changes no `shown` or `previous` entry:
+    /// that display becomes the focused display and its front member is
+    /// focused, as `focusEffect(on:)` picks it. During show all, build mode
+    /// or the name prompt it still ends them, with the re-assert of every
+    /// display first.
+    ///
+    /// A workspace that does not exist, or a switch before the first launch
+    /// or on a display that shows nothing, changes nothing.
     mutating func switchTo(_ target: WorkspaceID, on display: DisplayID) -> [Effect] {
         let (moves, focus) = switchDesk(to: target, on: display)
         return moves + focus
@@ -29,14 +35,18 @@ extension WorkspaceState {
     mutating func switchDesk(to target: WorkspaceID, on display: DisplayID) -> (moves: [Effect], focus: [Effect]) {
         guard let active = desk.shown[display], workspaces.contains(where: { $0.id == target })
         else { return ([], []) }
-        focusedDisplay = display
+        let endsAMode = desk.view != .normal || namePrompt != nil
         desk.view = .normal
         namePrompt = nil
+        if let other = desk.shown.first(where: { $0.key != display && $0.value == target })?.key {
+            focusedDisplay = other
+            return (endsAMode ? reassertEveryDisplay() : [], focusEffect(on: other))
+        }
+        focusedDisplay = display
         guard target != active else { return (reassertEveryDisplay(), []) }
-        guard isHidden(target) else { return (reassertEveryDisplay(), [.activateKoko]) }
         desk.previous[display] = active
         desk.shown[display] = target
-        return (reassertEveryDisplay(), focusEffect())
+        return (reassertEveryDisplay(), focusEffect(on: display))
     }
 
     /// The `switchToPrevious` rule: a switch of `display` to its `previous`.
@@ -51,15 +61,18 @@ extension WorkspaceState {
     /// The `newWorkspace` rule: a workspace with the lowest free number from
     /// 1 to 9 (none when all nine are taken), named after it, with a copy of
     /// the default template on the main display and no members. The main
-    /// display shows it, every window of the workspace it hid is parked (and,
-    /// from show all, those of every hidden workspace), the view becomes building, and
-    /// the name prompt opens for it. While the prompt is open nothing changes,
-    /// so a double press still cancels back to the workspace before it.
+    /// display, not the focused one until MVP 03 Issue 14, shows it and
+    /// becomes the focused display, every window of the workspace it hid is
+    /// parked (and, from show all, those of every hidden workspace), the view
+    /// becomes building, and the name prompt opens for it. While the prompt
+    /// is open nothing changes, so a double press still cancels back to the
+    /// workspace before it.
     mutating func newWorkspace() -> [Effect] {
         guard let main = mainDisplay, let active = desk.shown[main.id], namePrompt == nil else { return [] }
         let workspace = mintWorkspace()
         desk.shown[main.id] = workspace
         desk.previous[main.id] = active
+        focusedDisplay = main.id
         desk.view = .building
         namePrompt = workspace
         return reassertEveryDisplay()
@@ -117,7 +130,7 @@ extension WorkspaceState {
         desk.view = .normal
         workspaces.remove(at: index)
         namePrompt = nil
-        return reassertEveryDisplay() + focusEffect()
+        return reassertEveryDisplay() + focusEffect(on: main.id)
     }
 
     /// An arrangement with a copy of the default template on the main
@@ -249,12 +262,16 @@ extension WorkspaceState {
     /// `frame` on `display`: a frame centred on another connected display is
     /// mapped proportionally from that display's visible frame into
     /// `display`'s; any other frame is kept. It goes by where the frame is,
-    /// not by a placement's display.
+    /// not by a placement's display. A centre outside the source's visible
+    /// frame (in its menu bar) can map off `display`; such a frame is centred
+    /// in `display`'s visible frame instead (`frame(_:keptOn:)`), so a window
+    /// never comes back centred on no display (invariant 6).
     func frame(_ frame: Frame, mappedOnto display: Display) -> Frame {
         guard !display.frame.rect.contains(frame.center),
             let source = displays.first(where: { $0.frame.rect.contains(frame.center) })
         else { return frame }
-        return Self.frame(frame, mappedFrom: source.visibleFrame, into: display.visibleFrame)
+        return Self.frame(
+            Self.frame(frame, mappedFrom: source.visibleFrame, into: display.visibleFrame), keptOn: display)
     }
 
     /// `frame` scaled and moved from the `from` area into the `to` area, so
@@ -266,14 +283,13 @@ extension WorkspaceState {
             width: frame.width * to.width / from.width, height: frame.height * to.height / from.height)
     }
 
-    /// Focus on the main display's workspace's most recently focused member, when
-    /// it is shown and not left alone; otherwise on its shown member with the
-    /// lowest window key, which becomes the most recently focused one. With no
-    /// shown member, koko is activated, so the keyboard never stays with a
-    /// window just parked.
-    mutating func focusEffect() -> [Effect] {
-        guard let main = mainDisplay, let index = workspaces.firstIndex(where: { $0.id == desk.shown[main.id] })
-        else { return [] }
+    /// Focus on the most recently focused member of the workspace `display`
+    /// shows, when it is shown and not left alone; otherwise on its shown
+    /// member with the lowest window key, which becomes the most recently
+    /// focused one. With no shown member, koko is activated, so the keyboard
+    /// never stays with a window just parked.
+    mutating func focusEffect(on display: DisplayID) -> [Effect] {
+        guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[display] }) else { return [] }
         let focus = focusShownMember(
             ofWorkspaceAt: index, preferring: workspaces[index].lastFocused.map { [$0] } ?? [])
         guard focus.isEmpty else { return focus }

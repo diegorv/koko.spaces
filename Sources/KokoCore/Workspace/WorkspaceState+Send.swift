@@ -11,7 +11,9 @@ extension WorkspaceState {
     }
 
     /// The `sendFrontWindow` rule (the spec's "Core rules"). The front window
-    /// is the active workspace's most recently focused member; when it is
+    /// is the active workspace's most recently focused member (the main
+    /// display's workspace, not the focused display's, until MVP 03 Issue
+    /// 10); when it is
     /// not a shown window, nothing changes. A number no workspace has is
     /// announced, and the active workspace's own number changes nothing. A
     /// workspace shown on another display is refused with an announcement:

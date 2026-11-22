@@ -12,12 +12,12 @@ The default hotkeys:
 
 | Keys | What it does | Described in |
 | --- | --- | --- |
-| ⌃⌥⌘1 … ⌃⌥⌘9 | Switch to the workspace with that number | [Switching](switching-and-show-all.md) |
+| ⌃⌥⌘1 … ⌃⌥⌘9 | Switch the focused display to the workspace with that number | [Switching](switching-and-show-all.md) |
 | ⌃⌥⌘⇧1 … ⌃⌥⌘⇧9 | Send the front window to the workspace with that number | this file |
 | ⌃⌥⌘N | Create a new workspace (name prompt, then build mode) | [Workspaces](workspaces.md) |
 | ⌃⌥⌘M | Enter build mode, or leave it while building | [Build mode](build-mode-and-templates.md) |
 | ⌃⌥⌘0 | Show all | [Switching](switching-and-show-all.md) |
-| ⌃⌥⌘B | Switch back to the previous workspace; again to come back | [Switching](switching-and-show-all.md) |
+| ⌃⌥⌘B | Switch the focused display back to its previous workspace; again to come back | [Switching](switching-and-show-all.md) |
 | ⌃⌥⌘C | Bring forward the next window stacked in the front window's zone | this file |
 | Esc (no modifier) | Leave build mode; registered only while building and no name prompt is open | below, and [Build mode](build-mode-and-templates.md) |
 
@@ -63,7 +63,7 @@ Evidence: `Sources/KokoPlatform/Engine/Engine+Settings.swift:29-44`, `Sources/Ko
 
 `core` · `hand-checked`
 
-The hotkeys are system-wide: they fire whatever app is in front. koko takes the key press, so the focused app never sees it. A press is queued for the Engine behind every event sent before it. The unit tests use a fake registry, so swallowing the key is checked only by hand: the platform check (⌃⌥⌘1 and bare Esc did not reach the focused app) and release-gate item 4 ("the digit never reaches the focused app").
+The hotkeys are system-wide: they fire whatever app is in front. koko takes the key press, so the focused app never sees it. A binding carries no display: ⌃⌥⌘ and a digit and ⌃⌥⌘B act on the focused display, the display of the window you are working in, the last click or the last switch, else the main display (see [Switching](switching-and-show-all.md#which-display-a-switch-acts-on)). A press is queued for the Engine behind every event sent before it. The unit tests use a fake registry, so swallowing the key is checked only by hand: the platform check (⌃⌥⌘1 and bare Esc did not reach the focused app) and release-gate item 4 ("the digit never reaches the focused app").
 
 Evidence: `Sources/KokoPlatform/Hotkeys/CarbonHotkeyRegistry.swift:53-63`, `Sources/KokoPlatform/Hotkeys/CarbonHotkeyRegistry.swift:97-101`, `Sources/KokoPlatform/Hotkeys/HotkeyService.swift:130-137`, `Sources/KokoPlatform/Engine/Engine.swift:191-193`, `EngineHotkeyTests.a pressed hotkey becomes its event in the stream`, `.scratch/mvp-01-one-display/issues/07-platform-check-on-this-mac.md:38`, `.scratch/mvp-01-one-display/spec.md:400`
 
@@ -221,8 +221,9 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Cycle.swift:1-29`, `Sources
 ## Multiple displays
 
 - Sending to the workspace another display shows is refused with "Workspace n is on another display" (see above). Core-tested on the owner's arrangement A; not checked by hand.
+- ⌃⌥⌘ and a digit and ⌃⌥⌘B act on the focused display, else the main one; the bindings send no display (`HotkeySettings.bindings`). Switching to the workspace the other display shows moves the keyboard there and moves no window. Core- and Engine-tested on arrangements A and B (`FocusedDisplaySwitchTests`, `EngineEveryDisplayTests` "a hotkey press after an activation on the other display switches that display alone"); not checked by hand yet. If the focused display drifts (a late activation, ⌘-Tab to a window koko does not track on the other display), the wrong display switches; see [Switching](switching-and-show-all.md#which-display-a-switch-acts-on).
 - The hotkeys themselves are system-wide and do not depend on displays; neither do recording, validation or Restore defaults. No test uses more than one display for registration. No hand check with multiple displays recorded.
-- Front window: hotkeys act on the main display until MVP 03 Issue 09, so the front window is always the active workspace's. A window on another display is a member of the workspace shown there; focusing it makes it that workspace's most recently focused member and leaves the active workspace's front window as it was, so ⌃⌥⌘⇧n sends the main display's one. If you move the front window itself to another display (by dragging it there or otherwise), it leaves the active workspace and joins the one shown there as a new member, so the active workspace has no front window and ⌃⌥⌘⇧n and ⌃⌥⌘C do nothing until another main-display member gets focus. After a send, focus moves only to a main-display member. No test uses more than one display for this. No hand check with multiple displays recorded.
+- Front window: send and cycle act on the main display until MVP 03 Issue 10, even while another display has the focus, so the front window is always the main display's workspace's (`MainDisplayReadsTests` "with the focus on the AW2724HF, send and cycle act on the MacBook's front window"). A window on another display is a member of the workspace shown there; focusing it makes it that workspace's most recently focused member and leaves the active workspace's front window as it was, so ⌃⌥⌘⇧n sends the main display's one. If you move the front window itself to another display (by dragging it there or otherwise), it leaves the active workspace and joins the one shown there as a new member, so the active workspace has no front window and ⌃⌥⌘⇧n and ⌃⌥⌘C do nothing until another main-display member gets focus. After a send, focus moves only to a main-display member. No test uses more than one display for this. No hand check with multiple displays recorded.
 - The sent window is parked at the main display's parking corner, chosen so no other display touches it (see [Parking](parking-and-rescue.md)). Its free placement in the target names the main display. No test uses more than one display for sending; the core random-sequence test sends under one-, two- and three-display setups but checks only the invariants. No hand check with multiple displays recorded.
 - The target gets a placement only for the current display configuration, while the window loses its placements in the source for every configuration. What the target then does with it under another display configuration is in [Displays](displays.md). No test uses more than one display configuration for sending. No hand check with multiple displays recorded.
 - koko's activation: koko shows no window, so no window on any display takes the keyboard. The tests use one display and the fake window system. Hand-checked on 2026-11-21 with the MacBook main and the AW2724HF above: with koko active on an empty workspace, its main menu was in the main display's menu bar.

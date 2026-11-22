@@ -1,6 +1,7 @@
 extension WorkspaceState {
     /// The workspace that takes `workspace`'s windows when it is deleted:
-    /// the one shown on the main display, or, when it is `workspace`, the
+    /// the one shown on the main display (not the focused display, until MVP
+    /// 03 Issue 10), or, when it is `workspace`, the
     /// main display's `previous` if no display shows it, else the
     /// lowest-numbered hidden workspace (unnumbered ones last). Nil, which
     /// refuses the delete, while there are no more workspaces than
@@ -26,7 +27,8 @@ extension WorkspaceState {
     /// workspace restores its members where they were last shown, mapped onto
     /// the display that shows the destination; during show all they are shown
     /// already. Deleting the active one switches to the destination, with
-    /// the effects of a switch, and its members, already on screen, stay.
+    /// the effects of a switch on the main display, and its members, already
+    /// on screen, stay.
     /// No display keeps the deleted workspace as its `previous` or
     /// `returning` one (invariant 1). A refused delete changes nothing.
     mutating func delete(_ workspace: WorkspaceID) -> [Effect] {

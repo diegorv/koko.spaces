@@ -333,7 +333,13 @@ struct MembersOnEveryDisplayTests {
         let effects = state.handle(.switchTo(workspace2))
 
         expectInvariantsHold(state)
-        #expect(effects == [.activateKoko])
+        // Only the focus moves, to a window of the AW2724HF's workspace.
+        #expect(effects.count == 1)
+        #expect(
+            effects.allSatisfy {
+                if case .focus(let window, _) = $0 { state.windows[window]?.display == external } else { false }
+            })
+        #expect(state.focusedDisplay == external)
         #expect(state.windows[notesKey]?.display == external)
         #expect(state.windows[mailKey]?.display == external)
     }

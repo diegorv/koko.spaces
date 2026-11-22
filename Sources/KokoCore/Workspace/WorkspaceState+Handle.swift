@@ -45,13 +45,14 @@ extension WorkspaceState {
             return []
         case .activated(let pid, let focusedWindow):
             return activate(pid: pid, focusedWindow: focusedWindow)
-        // Until switching acts on the focused display, every switch is the main display's.
         case .switchTo(let workspace):
-            return mainDisplay.map { switchTo(workspace, on: $0.id) } ?? []
-        case .switchToNumber(let number):
-            return switchTo(number: number, on: mainDisplay?.id)
+            return targetDisplay.map { switchTo(workspace, on: $0) } ?? []
+        case .switchToNumber(let number, let display):
+            // A display that is gone is no display to write `shown` for.
+            let connected = display.flatMap { id in displays.contains { $0.id == id } ? id : nil }
+            return switchTo(number: number, on: connected ?? targetDisplay)
         case .switchToPrevious:
-            return mainDisplay.map { switchToPrevious(on: $0.id) } ?? []
+            return targetDisplay.map { switchToPrevious(on: $0) } ?? []
         case .cycleZone:
             return cycleZone()
         case .sendFrontWindow(let number):

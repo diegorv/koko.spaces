@@ -114,4 +114,69 @@ struct EngineMenuTests {
             ])
         #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 1))
     }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func `a workspace row switches the focused display, the AW2724HF after an activation there`(
+        isTheExternalFocused: Bool
+    ) async throws {
+        let (macBook, external) = (OwnerDisplays.macBookID, OwnerDisplays.externalID)
+        let notes = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+        let windowSystem = FakeWindowSystem(apps: [
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 11, frame: terminalFrame)
+                ])),
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Notes"), pid: 502, processStart: 5_020,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 21,
+                        frame: Frame(x: -142, y: -950, width: 960, height: 630))
+                ])),
+        ])
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: OwnerDisplays.arrangementA), windowSystem: windowSystem,
+            runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: scheduler)
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        await waitUntil { engine.state.windows.count == 2 }
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        engine.send(
+            isTheExternalFocused
+                ? .activated(pid: 502, focusedWindow: 21) : .activated(pid: 501, focusedWindow: 11))
+        let focused = isTheExternalFocused ? external : macBook
+        await waitUntil {
+            engine.state.workspaces.count == 3 && engine.state.desk.shown[macBook] == WorkspaceID(rawValue: 1)
+                && engine.state.focusedDisplay == focused
+        }
+        await engine.waitForEffects()
+        let row = try #require(
+            menu(of: engine).first { item in
+                if case .workspace(let row) = item { row.id == WorkspaceID(rawValue: 3) } else { false }
+            })
+        let callsBefore = windowSystem.calls.count
+
+        engine.choose(row)
+        engine.finish()
+        await loop.value
+        await engine.waitForEffects()
+
+        let parksNotes = windowSystem.calls.dropFirst(callsBefore).contains {
+            if case .park(notes, _) = $0 { true } else { false }
+        }
+        #expect(engine.state.invariantViolations() == [])
+        #expect(
+            engine.state.desk.shown
+                == (isTheExternalFocused
+                    ? [macBook: WorkspaceID(rawValue: 1), external: WorkspaceID(rawValue: 3)]
+                    : [macBook: WorkspaceID(rawValue: 3), external: WorkspaceID(rawValue: 2)]))
+        #expect(parksNotes == isTheExternalFocused)
+    }
 }

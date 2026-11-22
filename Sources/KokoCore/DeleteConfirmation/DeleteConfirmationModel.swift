@@ -9,7 +9,8 @@ package struct DeleteConfirmationModel: Equatable, Sendable {
     package let destination: WorkspaceID
     package let message: String
     package let detail: String
-    /// The active workspace when the alert opened.
+    /// The active workspace when the alert opened: the main display's, as
+    /// `deleteDestination(of:)` reads it, until MVP 03 Issue 10.
     private let active: WorkspaceID?
 
     package init?(_ state: WorkspaceState, deleting workspace: WorkspaceID) {

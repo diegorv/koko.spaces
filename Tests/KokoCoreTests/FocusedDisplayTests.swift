@@ -4,7 +4,7 @@ import Testing
 
 /// The focused display (ADR-0010): the display of the last activated
 /// tracked window, the last mouse-down or the last switch. It is kept in the
-/// core, never saved, and read by nothing until switching acts on it.
+/// core and never saved. What acts on it is in `FocusedDisplaySwitchTests`.
 struct FocusedDisplayTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -78,7 +78,8 @@ struct FocusedDisplayTests {
 
     @Test(arguments: [
         "shown window on the AW2724HF", "shown window on the MacBook", "sibling", "bring-in while building",
-        "parked window of a hidden workspace", "switch", "switch by number", "switch back",
+        "switch by number naming the MacBook", "switch to the MacBook's workspace",
+        "switch by number to the MacBook's workspace", "new workspace",
     ])
     func `activating a tracked window or switching focuses the display it acts on`(how: String) {
         var state = desk()
@@ -94,10 +95,13 @@ struct FocusedDisplayTests {
         case "bring-in while building":
             _ = state.handle(.setBuildMode(true))
             _ = state.handle(.activated(pid: 503, focusedWindow: 31))
-        case "parked window of a hidden workspace": _ = state.handle(.activated(pid: 503, focusedWindow: 31))
-        case "switch": _ = state.handle(.switchTo(workspace3))
-        case "switch by number": _ = state.handle(.switchToNumber(3))
-        default: _ = state.handle(.switchToPrevious)
+        case "switch by number naming the MacBook": _ = state.handle(.switchToNumber(3, display: macBook))
+        // With the focus on the AW2724HF, a switch to the workspace the
+        // MacBook shows moves the focus there.
+        case "switch to the MacBook's workspace": _ = state.handle(.switchTo(workspace1))
+        // ⌃⌥⌘N shows the new workspace on the main display until Issue 14.
+        case "new workspace": _ = state.handle(.newWorkspace)
+        default: _ = state.handle(.switchToNumber(1, display: nil))
         }
 
         expectInvariantsHold(state)

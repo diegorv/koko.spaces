@@ -50,7 +50,7 @@ struct SendTests {
     @Test func `switching to a number before the first launch announces nothing and changes nothing`() {
         var unlaunched = WorkspaceState()
 
-        let effects = unlaunched.handle(.switchToNumber(3))
+        let effects = unlaunched.handle(.switchToNumber(3, display: nil))
 
         #expect(effects == [])
         #expect(unlaunched == WorkspaceState())
@@ -60,7 +60,7 @@ struct SendTests {
         var state = desk()
         let before = state
 
-        let effects = state.handle(.switchToNumber(3))
+        let effects = state.handle(.switchToNumber(3, display: nil))
 
         expectInvariantsHold(state)
         #expect(effects == [.announce("No workspace 3")])
@@ -71,7 +71,7 @@ struct SendTests {
         var state = desk(extraWorkspaces: 2)
         var switched = state
 
-        let effects = state.handle(.switchToNumber(3))
+        let effects = state.handle(.switchToNumber(3, display: nil))
         let switchEffects = switched.handle(.switchTo(workspace3))
 
         expectInvariantsHold(state)
@@ -261,12 +261,12 @@ struct SendTests {
         expectInvariantsHold(state)
 
         for _ in 1...2 {
-            let toTwo = state.handle(.switchToNumber(2))
+            let toTwo = state.handle(.switchToNumber(2, display: nil))
             expectInvariantsHold(state)
             #expect(toTwo.contains(.restore(window: key(1), binding: terminal11, frame: terminalFrame)))
             #expect(state.windows[key(2)]?.visibility == .parked(lastShown: vimFrame))
 
-            let toThree = state.handle(.switchToNumber(3))
+            let toThree = state.handle(.switchToNumber(3, display: nil))
             expectInvariantsHold(state)
             #expect(toThree.contains(.restore(window: key(2), binding: terminal12, frame: vimFrame)))
             #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))

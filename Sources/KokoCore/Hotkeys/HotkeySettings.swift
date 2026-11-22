@@ -57,7 +57,8 @@ package struct HotkeySettings: Equatable, Sendable {
     package var bindings: [HotkeyBinding] {
         let digits = (1...9).map { number in (number, Character(String(number))) }
         let switches = digits.map { number, digit in
-            HotkeyBinding(keys: KeyCombination(digit, modifiers: switchModifiers), event: .switchToNumber(number))
+            HotkeyBinding(
+                keys: KeyCombination(digit, modifiers: switchModifiers), event: .switchToNumber(number, display: nil))
         }
         let sends = digits.map { number, digit in
             HotkeyBinding(

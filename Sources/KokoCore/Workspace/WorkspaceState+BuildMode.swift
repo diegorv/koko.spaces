@@ -12,7 +12,9 @@ extension WorkspaceState {
     }
 
     /// The `setBuildMode` rule: entering sets the building view and leaving
-    /// it sets the normal one, and neither moves a window. Entering from show
+    /// it sets the normal one, and neither moves a window. Build mode works
+    /// on the main display's workspace, not the focused display's, until
+    /// MVP 03 Issue 14. Entering from show
     /// all ends it, so the windows of hidden workspaces are parked again on
     /// every display;
     /// leaving when not building changes nothing, so show all goes on.

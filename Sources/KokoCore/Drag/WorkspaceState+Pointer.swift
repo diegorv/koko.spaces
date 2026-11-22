@@ -163,7 +163,9 @@ extension WorkspaceState {
 
     /// Whether the grabbed window snaps, highlights zones and moves dividers:
     /// only on the main display, whose workspace's zones those are, until
-    /// zones work on every display.
+    /// zones work on every display (snap: MVP 03 Issue 13; dividers: Issue
+    /// 16). A zoned window a switch shows on another display is resized to a
+    /// free placement there.
     func isSnappable(_ grab: Grab) -> Bool {
         windows[grab.window]?.display == mainDisplay?.id
     }

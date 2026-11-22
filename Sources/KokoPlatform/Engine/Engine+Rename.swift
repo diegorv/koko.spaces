@@ -3,7 +3,8 @@ import KokoCore
 extension Engine {
     /// Rename…: opens the name prompt for the active workspace, pre-filled
     /// with its name, in place of an open template prompt; does nothing
-    /// while no workspace is active.
+    /// while no workspace is active. The main display's workspace, not the
+    /// focused display's, until MVP 03 Issue 11.
     package func openRename() {
         guard let main = state.mainDisplay, let active = state.desk.shown[main.id] else { return }
         isNamingTemplate = false

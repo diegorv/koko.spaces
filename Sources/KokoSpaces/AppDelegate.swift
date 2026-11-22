@@ -19,9 +19,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    /// Sends a switch URL's number as the ⌃⌥⌘N hotkey does, only while
-    /// trusted. Any local process can open the URL; it does no more than the
-    /// hotkey. The URL is logged private: it comes from outside koko.
+    /// Sends a switch URL's number, and the display it names if any, as the
+    /// ⌃⌥⌘N hotkey does, only while trusted. Any local process can open the
+    /// URL; it does no more than the hotkey. The URL is logged private: it
+    /// comes from outside koko.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             guard let number = SwitchURL.number(in: url) else {
@@ -32,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 logger.notice("dropped a switch URL while untrusted: \(url)")
                 continue
             }
-            engine.send(.switchToNumber(number))
+            engine.send(.switchToNumber(number, display: SwitchURL.display(in: url)))
         }
     }
 }

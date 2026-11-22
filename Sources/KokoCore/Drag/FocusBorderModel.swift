@@ -1,6 +1,7 @@
 /// What the focus border outlines: a projection of the state, never an
 /// effect. The focused window is outlined only while it is a shown member
-/// of the active workspace, not left alone, placed in a zone in the current
+/// of the active workspace (the main display's, not the focused display's,
+/// until MVP 03 Issue 13), not left alone, placed in a zone in the current
 /// display configuration, with the desk in the normal view and no drag
 /// under way.
 package struct FocusBorderModel: Equatable, Sendable {

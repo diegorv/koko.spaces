@@ -43,8 +43,9 @@ struct RandomSequenceTests {
     /// or in which no display was plugged in or unplugged, no lid closed and
     /// no other display made main while windows were tracked, no unplug hid
     /// a shown workspace with members and no replug showed it again, or no
-    /// display but the main one was ever given a workspace, would keep the
-    /// invariants without testing them.
+    /// display but the main one was ever given a workspace, or no switch
+    /// with two displays or more left the other displays untouched, would
+    /// keep the invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
         `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot, drop where they are dragged and follow a new template`(
@@ -95,11 +96,12 @@ struct RandomSequenceTests {
         var unplugHides = 0
         var replugRestores = 0
         var otherDisplayWorkspaces = 0
-        // Four times the other tests' length: crossings by a drop need a
+        var switchesLeavingTheOtherDisplays = 0
+        // Six times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, and a template that
         // moves a window needs a member in a zone, which a thousand events
         // do not reach for every seed.
-        for step in 1...4_000 {
+        for step in 1...6_000 {
             let event = try events.next(after: state)
             let before = state
             let effects = state.handle(event)
@@ -208,6 +210,11 @@ struct RandomSequenceTests {
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone:
                 break
             }
+            switch Self.switchLeftTheOtherDisplaysAlone(event: event, before: before, after: state, effects: effects) {
+            case true?: switchesLeavingTheOtherDisplays += 1
+            case false?: Issue.record("seed \(seed), step \(step), \(event): a switch touched another display")
+            case nil: break
+            }
             if before.desk.view == .showingAll, state.desk.view != .showingAll { showAllEnds += 1 }
             if state.desk.shown.keys.contains(where: { $0 != state.mainDisplay?.id && before.desk.shown[$0] == nil }) {
                 otherDisplayWorkspaces += 1
@@ -256,6 +263,7 @@ struct RandomSequenceTests {
         #expect(unplugHides > 0, "seed \(seed)")
         #expect(replugRestores > 0, "seed \(seed)")
         #expect(otherDisplayWorkspaces > 0, "seed \(seed)")
+        #expect(switchesLeavingTheOtherDisplays > 0, "seed \(seed)")
     }
 
     /// What an `activated` or `observed` event did, as the guard below counts it.
@@ -352,6 +360,39 @@ struct RandomSequenceTests {
     /// The workspace shown on `state`'s main display, whichever display that is.
     private static func shownOnTheMainDisplay(_ state: WorkspaceState) -> WorkspaceID? {
         state.mainDisplay.flatMap { state.desk.shown[$0.id] }
+    }
+
+    /// For a switch event outside show all, with two displays or more, that
+    /// changed `desk.shown`: whether it changed one display's entry alone and
+    /// left every window shown on another display where it was, with no
+    /// effect. Nil for any other step. Show all is left out: ending it parks
+    /// the windows it restored on every display. So is a switch while a desk
+    /// re-assert is pending after a display change: its re-assert of every
+    /// display puts in place the windows macOS moved onto another display.
+    private static func switchLeftTheOtherDisplaysAlone(
+        event: Event, before: WorkspaceState, after: WorkspaceState, effects: [Effect]
+    ) -> Bool? {
+        switch event {
+        case .switchTo, .switchToNumber, .switchToPrevious: break
+        default: return nil
+        }
+        guard before.desk.view != .showingAll, !before.isDeskReassertPending, before.displays.count > 1,
+            after.desk.shown != before.desk.shown
+        else { return nil }
+        let changed = after.desk.shown.keys.filter { after.desk.shown[$0] != before.desk.shown[$0] }
+        guard changed.count == 1, let switched = changed.first else { return false }
+        let touched = Set(
+            effects.compactMap { effect -> WindowKey? in
+                switch effect {
+                case .restore(let window, _, _), .park(let window, _, _), .focus(let window, _): window
+                case .activateKoko, .announce: nil
+                }
+            })
+        return before.windows.values.allSatisfy { window in
+            guard window.display != switched, case .shown = window.visibility else { return true }
+            return !touched.contains(window.key) && after.windows[window.key]?.visibility == window.visibility
+                && after.windows[window.key]?.display == window.display
+        }
     }
 
     /// The workspaces with members that a display gone in `after` showed in

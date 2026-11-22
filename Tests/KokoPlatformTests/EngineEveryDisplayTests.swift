@@ -1,12 +1,13 @@
 import CoreGraphics
+import Foundation
 import KokoCore
 import KokoPlatform
 import Testing
 
 /// The Engine on the owner's displays (ADR-0010): a window on the display
 /// other than the main one is a member of the workspace shown there, a
-/// window moved there becomes one, and a switch on the main display moves
-/// none of that display's windows.
+/// window moved there becomes one, a switch on the main display moves none
+/// of that display's windows, and a switch acts on the focused display.
 @MainActor
 struct EngineEveryDisplayTests {
     private let scheduler = FakeScheduler()
@@ -139,5 +140,105 @@ struct EngineEveryDisplayTests {
                 }
             })
         #expect(windowSystem.frame(of: 11) == arrangement.movedToOther)
+    }
+
+    /// An Engine on `arrangement` with Terminal's window 11 on the main
+    /// display (Workspace 1) and Notes' window 21 on the other one
+    /// (Workspace 2), and an empty, hidden Workspace 3.
+    private func withAHiddenWorkspace(
+        _ arrangement: Arrangement, _ windowSystem: FakeWindowSystem
+    ) async throws -> Engine {
+        let engine = await launchedEngine(arrangement, windowSystem)
+        await engine.process(.newWorkspace)
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.waitForEffects()
+        let main = try #require(arrangement.displays.first { $0.isMain })
+        let other = try #require(arrangement.displays.first { !$0.isMain })
+        #expect(engine.state.desk.shown == [main.id: WorkspaceID(rawValue: 1), other.id: WorkspaceID(rawValue: 2)])
+        #expect(engine.state.workspaces.count == 3)
+        return engine
+    }
+
+    /// After `focusing` puts the focus on the other display, ⌃⌥⌘3, as its
+    /// binding sends it, switches that display alone: Notes' window 21 parks
+    /// and Terminal's window 11 gets no call.
+    private func expectTheOtherDisplaySwitches(
+        _ arrangement: Arrangement, focusing: (Engine, Display) async -> Void, switching: Event
+    ) async throws {
+        let terminal = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+        let notes = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: arrangement.onMain),
+            Self.app(pid: 502, "com.apple.Notes", windowID: 21, frame: arrangement.onOther),
+        ])
+        let engine = try await withAHiddenWorkspace(arrangement, windowSystem)
+        let main = try #require(arrangement.displays.first { $0.isMain })
+        let other = try #require(arrangement.displays.first { !$0.isMain })
+        await focusing(engine, other)
+        #expect(engine.state.focusedDisplay == other.id)
+        let callsBefore = windowSystem.calls.count
+
+        await engine.process(switching)
+        await engine.waitForEffects()
+
+        let calls = windowSystem.calls.dropFirst(callsBefore)
+        #expect(engine.state.invariantViolations() == [])
+        #expect(engine.state.desk.shown == [main.id: WorkspaceID(rawValue: 1), other.id: WorkspaceID(rawValue: 3)])
+        #expect(calls.contains { if case .park(notes, _) = $0 { true } else { false } })
+        #expect(
+            !calls.contains { call in
+                switch call {
+                case .restore(let binding, _), .park(let binding, _), .focus(let binding): binding == terminal
+                case .activateKoko: false
+                }
+            })
+        #expect(windowSystem.frame(of: 11) == arrangement.onMain)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: arrangements)
+    func `a hotkey press after an activation on the other display switches that display alone`(
+        arrangement: Arrangement
+    ) async throws {
+        let hotkey = try #require(
+            HotkeySettings().bindings.first {
+                $0.keys == KeyCombination("3", modifiers: [.control, .option, .command])
+            })
+        try await expectTheOtherDisplaySwitches(
+            arrangement,
+            focusing: { engine, _ in await engine.process(.activated(pid: 502, focusedWindow: 21)) },
+            switching: hotkey.event)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: arrangements)
+    func `a mouse-down on the other display then a switch URL without a display switches that display alone`(
+        arrangement: Arrangement
+    ) async throws {
+        let url = try #require(URL(string: "koko://switch?number=3"))
+        let number = try #require(SwitchURL.number(in: url))
+        try await expectTheOtherDisplaySwitches(
+            arrangement,
+            focusing: { engine, other in
+                let bareDesktop = CGPoint(x: other.frame.x + other.frame.width - 20, y: other.frame.y + 20)
+                await engine.process(.pointer(.down(location: bareDesktop, window: nil)))
+            },
+            switching: .switchToNumber(number, display: SwitchURL.display(in: url)))
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: arrangements)
+    func `Rename… opens for the main display's workspace while the other display has the focus`(
+        arrangement: Arrangement
+    ) async throws {
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: arrangement.onMain),
+            Self.app(pid: 502, "com.apple.Notes", windowID: 21, frame: arrangement.onOther),
+        ])
+        let engine = await launchedEngine(arrangement, windowSystem)
+        let main = try #require(arrangement.displays.first { $0.isMain })
+        await engine.process(.activated(pid: 502, focusedWindow: 21))
+        #expect(engine.state.focusedDisplay != main.id)
+
+        engine.openRename()
+
+        #expect(engine.renaming == engine.state.desk.shown[main.id])
     }
 }

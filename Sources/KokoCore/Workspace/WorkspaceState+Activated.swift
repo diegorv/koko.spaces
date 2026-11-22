@@ -3,13 +3,17 @@ extension WorkspaceState {
     /// click or a click on an app, branch by branch:
     /// 1. A shown window becomes its workspace's most recently focused
     ///    member, and nothing moves.
-    /// 2. A parked window whose app has a shown member window in the active
-    ///    workspace: that one is focused instead, and nothing moves.
+    /// 2. A parked window whose app has a shown member window in a workspace
+    ///    some display shows: that one is focused instead, and nothing moves
+    ///    (`shownActiveMember`).
     /// 3. A parked window of a hidden workspace while building: it moves into
-    ///    the active workspace with a free placement at its last shown frame
-    ///    on its own display, and is restored on the main display (OQ-2).
-    /// 4. A parked window of another hidden workspace: the main display
-    ///    switches to its workspace and focuses it.
+    ///    the main display's workspace with a free placement at its last
+    ///    shown frame on its own display, and is restored on the main display
+    ///    (OQ-2). Build mode stays on the main display until MVP 03 Issue 14.
+    /// 4. A parked window of another hidden workspace: the target display
+    ///    (`targetDisplay`) switches to its workspace and focuses it, wherever
+    ///    the window was last shown; a workspace has no home display
+    ///    (ADR-0010).
     ///
     /// Each branch makes the window it focuses the focused window, and its
     /// display the focused display: branches 1 and 2 the focused window's,
@@ -48,7 +52,7 @@ extension WorkspaceState {
         }
         markFocused(window.key)
         self.focusedWindow = window.key
-        return mainDisplay.map { switchTo(workspaces[owner].id, on: $0.id) } ?? []
+        return targetDisplay.map { switchTo(workspaces[owner].id, on: $0) } ?? []
     }
 
     /// Makes the window's member its workspace's most recently focused one
@@ -63,20 +67,27 @@ extension WorkspaceState {
         }
     }
 
-    /// The main display's workspace's shown window of the app `pid` that is
-    /// not left alone, first in the focus history, else the one with the
-    /// lowest window key; nil when it has none.
+    /// A shown window of the app `pid` that is not left alone, in the
+    /// workspace the target display shows, else in those the other displays
+    /// show, in display order (main first): in the first of them that has
+    /// one, the one first in the focus history, else the one with the lowest
+    /// window key. Nil when no shown workspace has one.
     private func shownActiveMember(of pid: Int32) -> TrackedWindow? {
-        guard let main = mainDisplay, let workspace = shownWorkspace(on: main.id) else { return nil }
-        var shown: [MemberID: TrackedWindow] = [:]
-        for member in workspace.members.values {
-            guard let key = member.window, let window = windows[key], window.binding.pid == pid,
-                !window.isLeftAlone, case .shown = window.visibility
-            else { continue }
-            shown[member.id] = window
+        let target = targetDisplay
+        let order = (target.map { [$0] } ?? []) + displays.map(\.id).filter { $0 != target }
+        for display in order {
+            guard let workspace = shownWorkspace(on: display) else { continue }
+            var shown: [MemberID: TrackedWindow] = [:]
+            for member in workspace.members.values {
+                guard let key = member.window, let window = windows[key], window.binding.pid == pid,
+                    !window.isLeftAlone, case .shown = window.visibility
+                else { continue }
+                shown[member.id] = window
+            }
+            if let recent = focusHistory.first(where: { shown[$0] != nil }) { return shown[recent] }
+            if let lowest = shown.values.min(by: { $0.key.rawValue < $1.key.rawValue }) { return lowest }
         }
-        if let recent = focusHistory.first(where: { shown[$0] != nil }) { return shown[recent] }
-        return shown.values.min { $0.key.rawValue < $1.key.rawValue }
+        return nil
     }
 
     /// Branch 3: the member leaves the workspace at `source`, with its

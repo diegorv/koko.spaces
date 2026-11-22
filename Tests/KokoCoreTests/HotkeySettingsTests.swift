@@ -8,7 +8,7 @@ struct HotkeySettingsTests {
         let digits: [Character] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
         let hyper = Self.hyper
         let switches = zip(1..., digits).map { number, digit in
-            HotkeyBinding(keys: KeyCombination(digit, modifiers: hyper), event: .switchToNumber(number))
+            HotkeyBinding(keys: KeyCombination(digit, modifiers: hyper), event: .switchToNumber(number, display: nil))
         }
         let sends = zip(1..., digits).map { number, digit in
             HotkeyBinding(
@@ -40,7 +40,8 @@ struct HotkeySettingsTests {
                 == (1...9).map { "⌃⌥\($0)" } + (1...9).map { "⌃⌥⇧\($0)" } + ["⌥⌘⇧T", "⌃⌥/", "⌃⌥A", "⌃`", "⌥⌘]"])
         #expect(
             settings.bindings.map(\.event)
-                == (1...9).map(Event.switchToNumber) + (1...9).map { Event.sendFrontWindow(toNumber: $0) } + [
+                == (1...9).map { Event.switchToNumber($0, display: nil) }
+                + (1...9).map { Event.sendFrontWindow(toNumber: $0) } + [
                     .newWorkspace, .toggleBuildMode, .showAll, .switchToPrevious, .cycleZone,
                 ])
         #expect(settings.problem == nil)

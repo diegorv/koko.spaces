@@ -23,7 +23,9 @@ package struct BuildModePanelModel: Equatable, Sendable {
     /// while `display` has zones to save.
     package let canSaveTemplate: Bool
 
-    /// `userTemplates` are your own, from the settings, listed after the built-in ones.
+    /// `userTemplates` are your own, from the settings, listed after the
+    /// built-in ones. The panel shows the main display's workspace, not the
+    /// focused display's, until MVP 03 Issue 14.
     package init?(_ state: WorkspaceState, userTemplates: [Template] = []) {
         guard state.desk.view == .building, state.namePrompt == nil, let main = state.mainDisplay,
             let workspace = state.shownWorkspace(on: main.id)

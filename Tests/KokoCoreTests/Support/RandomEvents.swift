@@ -148,7 +148,8 @@ struct RandomEvents {
     }
 
     /// Now and then a hotkey press: ⌃⌥⌘ and a digit, which may have no
-    /// workspace behind it, ⌃⌥⌘⇧ and a digit, mostly another workspace's,
+    /// workspace behind it, or the switch URL with a display now and then,
+    /// connected or gone (`switchDisplay`), ⌃⌥⌘⇧ and a digit, mostly another workspace's,
     /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, or a workspace deleted from the menu or the build-mode panel.
     /// A send mostly comes right after the user focuses a shown member of the
     /// active workspace, so that there is a front window to send.
@@ -156,7 +157,7 @@ struct RandomEvents {
         if let prompt = promptAnswer(state) { return prompt }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
         if roll < 0.02 {
-            return .switchToNumber(digit(mostlyOneOf: state.workspaces))
+            return .switchToNumber(digit(mostlyOneOf: state.workspaces), display: switchDisplay(state))
         }
         guard roll < 0.04 else {
             if roll < 0.07 { return buildModeEvent(state) }
@@ -229,6 +230,15 @@ struct RandomEvents {
     /// The workspace shown on `state`'s main display, whichever display that is.
     private static func shownOnTheMainDisplay(_ state: WorkspaceState) -> WorkspaceID? {
         state.mainDisplay.flatMap { state.desk.shown[$0.id] }
+    }
+
+    /// The display a switch names: mostly none, as the hotkeys send it,
+    /// sometimes a connected display, sometimes one that is gone. Drawn from
+    /// `escapes`, so that it barely changes which other events a seed draws.
+    private mutating func switchDisplay(_ state: WorkspaceState) -> DisplayID? {
+        let roll = Double.random(in: 0..<1, using: &escapes)
+        if roll < 0.2 { return state.displays.randomElement(using: &escapes)?.id }
+        return roll < 0.3 ? DisplayID(uuid: "GONE", index: 0) : nil
     }
 
     /// Mostly the number of one of `workspaces`, else any digit.
