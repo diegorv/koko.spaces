@@ -8,6 +8,16 @@ extension WorkspaceState {
         -> WindowKey?
     {
         guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[display.id] }) else { return nil }
+        return joinWorkspace(at: index, on: display, candidate, of: app)
+    }
+
+    /// Tracks `candidate` as a shown window on `display` and makes it a
+    /// member of the workspace at `index`, shown there or not, with a free
+    /// placement on that display where it is now; nothing moves. Returns its
+    /// new window key.
+    mutating func joinWorkspace(at index: Int, on display: Display, _ candidate: WindowCandidate, of app: ObservedApp)
+        -> WindowKey
+    {
         let key = nextIDs.mintWindowKey()
         windows[key] = TrackedWindow(
             key: key,

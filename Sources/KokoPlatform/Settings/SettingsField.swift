@@ -13,6 +13,10 @@ package enum SettingsField: CaseIterable, Hashable, Sendable {
     case hotkeys
     /// Every numbered workspace's variants, written whole from the runtime state.
     case variants
+    /// The app rules as a list, in order.
+    case appRules
+    /// The preferred display of every numbered workspace.
+    case preferredDisplays
 }
 
 extension UserSettings {
@@ -27,6 +31,8 @@ extension UserSettings {
             case .templates: templates = other.templates
             case .hotkeys: hotkeys = other.hotkeys
             case .variants: variants = other.variants
+            case .appRules: appRules = other.appRules
+            case .preferredDisplays: preferredDisplays = other.preferredDisplays
             }
         }
     }

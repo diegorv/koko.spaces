@@ -217,6 +217,81 @@ struct SettingsCodecTests {
         #expect(decoded.barTopInset == 30)
     }
 
+    private static let chrome = BundleID(rawValue: "com.google.Chrome")
+    private static let spotify = BundleID(rawValue: "com.spotify.client")
+    private static let external = DisplayID(uuid: "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21", index: 0)
+
+    @Test func `app rules and preferred displays round-trip, and the schema version stays 1`() throws {
+        let settings = UserSettings(
+            appRules: [AppRule(app: Self.spotify, workspace: 5), AppRule(app: Self.chrome, workspace: 2)],
+            preferredDisplays: [4: Self.external, 2: DisplayID(uuid: "6B1F0C2E", index: 1)])
+
+        let encoded = try SettingsCodec.encode(settings)
+
+        #expect(try SettingsCodec.decode(encoded) == settings)
+        #expect(try object(encoded)["schemaVersion"] as? Int == 1)
+        #expect(SettingsCodec.currentSchemaVersion == 1)
+    }
+
+    @Test func `an app rule is written as its app and workspace, a preferred display as its key by number`() throws {
+        let settings = UserSettings(
+            appRules: [AppRule(app: Self.chrome, workspace: 2)], preferredDisplays: [4: Self.external])
+        let expected = try object(
+            Data(
+                #"""
+                {"appRules": [{"app": "com.google.Chrome", "workspace": 2}], "preferredDisplays": {"4": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0"}}
+                """#.utf8))
+
+        let encoded = try object(SettingsCodec.encode(settings))
+
+        #expect(encoded["appRules"] as? NSArray == expected["appRules"] as? NSArray)
+        #expect(encoded["preferredDisplays"] as? NSDictionary == expected["preferredDisplays"] as? NSDictionary)
+    }
+
+    @Test func `a file without app rules or preferred displays reads none`() throws {
+        let settings = try SettingsCodec.decode(Data(#"{"schemaVersion": 1}"#.utf8))
+
+        #expect(settings.appRules == [])
+        #expect(settings.preferredDisplays == [:])
+    }
+
+    @Test
+    func
+        `a rule outside 1 to 9, with no app or for an app ruled already is dropped, the first rule for an app winning`()
+        throws
+    {
+        let data = Data(
+            #"""
+            {"schemaVersion": 1, "appRules": [{"app": "com.google.Chrome", "workspace": 2}, {"app": "com.spotify.client", "workspace": 0}, {"app": "com.spotify.client", "workspace": 10}, {"app": "", "workspace": 3}, {"app": "com.google.Chrome", "workspace": 4}, {"app": 7, "workspace": 1}, {"app": "com.spotify.client", "workspace": 5}]}
+            """#.utf8)
+
+        #expect(
+            try SettingsCodec.decode(data).appRules == [
+                AppRule(app: Self.chrome, workspace: 2), AppRule(app: Self.spotify, workspace: 5),
+            ])
+    }
+
+    @Test func `a preferred display with a bad key or a number outside 1 to 9 is dropped, the rest read`() throws {
+        let data = Data(
+            #"""
+            {"schemaVersion": 1, "preferredDisplays": {"4": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0", "2": "no-index", "3": "D4E2#x", "0": "D4E2#0", "10": "D4E2#0", "four": "D4E2#0"}}
+            """#.utf8)
+
+        #expect(try SettingsCodec.decode(data).preferredDisplays == [4: Self.external])
+    }
+
+    @Test(arguments: [
+        #""appRules": {"app": "com.google.Chrome", "workspace": 2}"#, #""appRules": "Chrome""#,
+        #""preferredDisplays": ["D4E2#0"]"#, #""preferredDisplays": {"4": 3}"#,
+    ])
+    func `app rules or preferred displays of the wrong type are none, and the rest of the file is read`(entry: String)
+        throws
+    {
+        let data = Data(#"{"schemaVersion": 1, "barTopInset": 30, \#(entry)}"#.utf8)
+
+        #expect(try SettingsCodec.decode(data) == UserSettings(barTopInset: 30))
+    }
+
     @Test func `the accordion padding is written and read back, and the schema version stays 1`() throws {
         let encoded = try object(SettingsCodec.encode(UserSettings(accordionPadding: 18)))
 

@@ -51,6 +51,9 @@ package enum Event: Equatable, Sendable {
     /// The accordion padding setting, in points: sent before `launched` and
     /// on every change.
     case setAccordionPadding(Double)
+    /// The app rules and preferred displays of the settings: sent right after
+    /// `launched` and on every change, so the next observation uses them.
+    case appRulesChanged(rules: [AppRule], preferredDisplays: [Int: DisplayID])
     /// ⌃⌥⌘L: arrange the workspace on the target display by its next
     /// variant, after the last its first.
     case cycleVariant

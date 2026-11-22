@@ -90,4 +90,14 @@ struct UserSettingsTests {
         #expect(restored.accordionPadding == 30)
         #expect(restored.templates == [codeStack])
     }
+
+    @Test func `restoring defaults keeps the app rules and the preferred displays`() {
+        let rules = [AppRule(app: BundleID(rawValue: "com.google.Chrome"), workspace: 2)]
+        let preferred = [4: DisplayID(uuid: "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21", index: 0)]
+        let settings = UserSettings(barTopInset: 54, appRules: rules, preferredDisplays: preferred)
+
+        let restored = settings.withDefaultsRestored
+
+        #expect(restored == UserSettings(appRules: rules, preferredDisplays: preferred))
+    }
 }

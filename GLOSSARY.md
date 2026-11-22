@@ -68,6 +68,10 @@ _Avoid_: preset, library layout, shared layout
 An app a variant names for one of its zones, per display configuration. Snapping a window to a zone seats its app there; a seated app's window that opens in or joins the workspace goes to that zone, and a variant change gathers it from a hidden workspace. A seat outlives its window.
 _Avoid_: slot, pin, preset (alone)
 
+**App rule**:
+An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, and the desk follows it there. It never moves a window koko already tracks.
+_Avoid_: window rule, on-window-detected, home workspace
+
 **Placement**:
 Where a member goes when its workspace is shown: either in a zone (snapped) or at a free frame. Each member has one placement per variant and display configuration.
 _Avoid_: saved frame, position, home
@@ -130,6 +134,10 @@ _Avoid_: active display, current monitor
 The workspace a display that is gone gets back when it is plugged in again.
 _Avoid_: saved workspace, lost workspace
 
+**Preferred display**:
+The display a hidden workspace is shown on when a ruled app's new window opens for it, when that display is connected. Nothing else reads it: switches, ⌘Tab and display changes ignore it.
+_Avoid_: home display, force assignment, assigned monitor
+
 ## Switching
 
 **Switch**:
@@ -182,7 +190,7 @@ _Avoid_: ghost, dormant slot, placeholder
 
 **Closed-app policy**:
 A per-workspace setting for what happens to a member whose app quits: show as missing (default), reopen automatically, or forget. In MVP 01 every workspace behaves as "forget".
-_Avoid_: quit behaviour, app rule
+_Avoid_: quit behaviour
 
 **Fingerprint**:
 What koko remembers about a window to recognise it after the window's live identity is gone (after the app or the Mac restarts): bundle id and last non-empty title, plus more fields from MVP 02. It is never used while the live binding still works.

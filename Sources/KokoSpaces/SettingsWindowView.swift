@@ -6,8 +6,9 @@ import SwiftUI
 /// The Settings window's content, drawn from the Settings window model and
 /// the Engine's settings: the Launch at login checkbox, the approval row
 /// while one is pending, the hotkeys (recorded and applied at once), the
-/// focus border (applied at once), the bar top inset (applied after a
-/// relaunch), Restore defaults, and the version in the footer.
+/// app rules and each workspace's preferred display (applied from the next
+/// observation), the focus border (applied at once), the bar top inset
+/// (applied after a relaunch), Restore defaults, and the version in the footer.
 struct SettingsWindowView: View {
     let engine: Engine
     let hotkeys: HotkeyService
@@ -15,9 +16,18 @@ struct SettingsWindowView: View {
     let version: AppVersion
 
     var body: some View {
+        let settings = engine.settings
         let model = SettingsWindowModel(
-            loginItem: launchAtLogin.status, version: version, hotkeys: engine.settings.hotkeys,
-            unavailableHotkeys: hotkeys.unavailable)
+            loginItem: launchAtLogin.status, version: version, hotkeys: settings.hotkeys,
+            unavailableHotkeys: hotkeys.unavailable, appRules: settings.appRules,
+            workspaceNames: Dictionary(
+                engine.state.workspaces.compactMap { workspace in workspace.number.map { ($0, workspace.name) } },
+                uniquingKeysWith: { first, _ in first }),
+            appNames: Dictionary(
+                settings.appRules.compactMap { rule in AppDisplayName.of(rule.app).map { (rule.app, $0) } },
+                uniquingKeysWith: { first, _ in first }),
+            preferredDisplays: settings.preferredDisplays,
+            connectedDisplays: engine.state.displaysInReadingOrder.map(\.id), displayNames: LiveDisplayProvider.names())
         VStack(spacing: 0) {
             Form {
                 Section {
@@ -36,6 +46,8 @@ struct SettingsWindowView: View {
                     }
                 }
                 hotkeysSection(model.hotkeys)
+                appsSection(model)
+                workspaceDisplaysSection(model.workspaceDisplays)
                 focusBorderSection
                 Section {
                     // The Engine refuses a negative or non-finite inset.
@@ -127,6 +139,82 @@ struct SettingsWindowView: View {
             Text(SettingsWindowModel.hotkeysNote)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The app rule row selected for "−".
+    @State private var selectedApp: BundleID?
+
+    /// One row per app rule with a workspace picker from 1 to 9; "+" adds a
+    /// rule to workspace 1 for an app chosen in /Applications, or selects its
+    /// row when it has one, and "−" removes the selected rule.
+    private func appsSection(_ model: SettingsWindowModel) -> some View {
+        Section(SettingsWindowModel.appsTitle) {
+            // Rows, not a List: a List inside the grouped form gets a scroll
+            // view of its own. A click on a row selects it.
+            ForEach(model.appRules, id: \.app) { item in
+                Picker(
+                    item.name,
+                    selection: Binding(
+                        get: { item.workspace }, set: { engine.setAppRule(for: item.app, workspace: $0) })
+                ) {
+                    ForEach(Array(zip(AppRule.numbers, model.workspaceTitles)), id: \.0) { number, title in
+                        Text(title).tag(number)
+                    }
+                }
+                .padding(4)
+                .background(selectedApp == item.app ? Color.accentColor.opacity(0.2) : .clear)
+                .contentShape(Rectangle())
+                .onTapGesture { selectedApp = item.app }
+            }
+            HStack {
+                Button("+") { chooseApp(among: model.appRules) }
+                Button("−") {
+                    guard let app = selectedApp else { return }
+                    engine.setAppRule(for: app, workspace: nil)
+                    selectedApp = nil
+                }
+                .disabled(selectedApp == nil)
+            }
+            Text(SettingsWindowModel.appsNote)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Opens a panel on /Applications for one app. An app with a rule gets
+    /// its row selected, another one a rule to workspace 1; a bundle without
+    /// an id changes nothing.
+    private func chooseApp(among rules: [SettingsWindowModel.AppRuleItem]) {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(filePath: "/Applications", directoryHint: .isDirectory)
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url,
+            let id = Bundle(url: url)?.bundleIdentifier
+        else { return }
+        let app = BundleID(rawValue: id)
+        if !rules.contains(where: { $0.app == app }) { engine.setAppRule(for: app, workspace: 1) }
+        selectedApp = app
+    }
+
+    /// One pop-up per workspace number: any display, a connected display, or
+    /// the saved one while it is not connected.
+    private func workspaceDisplaysSection(_ rows: [SettingsWindowModel.WorkspaceDisplayItem]) -> some View {
+        Section(SettingsWindowModel.workspaceDisplaysTitle) {
+            ForEach(rows, id: \.number) { row in
+                Picker(
+                    row.title,
+                    selection: Binding(
+                        get: { row.selected },
+                        set: { engine.setPreferredDisplay($0.display, forWorkspace: row.number) })
+                ) {
+                    ForEach(row.choices, id: \.self) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+            }
         }
     }
 

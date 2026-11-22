@@ -134,7 +134,7 @@ What happens if each is never built.
 **Several displays (MVP 03)**
 
 - A per-display bar inset: closed. One global `barTopInset` already applies to every display (`Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:28-30`), and the bar shows on both of the owner's displays.
-- AeroSpace's summon-workspace, workspace-to-monitor force assignment and next/prev monitor: nobody requested them (answer 9, 2026-11-21). A hidden workspace already shows on the display you are working on when you switch to it.
+- AeroSpace's summon-workspace and next/prev monitor: nobody requested them (answer 9, 2026-11-21). A hidden workspace already shows on the display you are working on when you switch to it. Workspace-to-monitor force assignment came back as a preferred display, read only when a ruled app's window opens (daily-workflow-gaps Issue 03, [ADR-0011](../adr/0011-a-workspace-may-prefer-a-display.md)).
 - Placements of a removed display: mapped onto the main display, as today.
 - Drawing every display's zones at once in build mode: zones show on one display at a time.
 - The "Arrange" HUD for a new display setup, settle steps, placeholder displays: a new setup is seeded silently, and ⌃⌥⌘M enters build mode. When a dock sends several display changes in a row, the limit of 3 re-parks per window per minute can leave parked windows visible; take a docking log before building anything.

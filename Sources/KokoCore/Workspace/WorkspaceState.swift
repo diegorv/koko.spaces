@@ -66,6 +66,14 @@ package struct WorkspaceState: Equatable, Sendable {
     /// and on each change. Transient, never part of the runtime state, and
     /// kept by a launch.
     package var accordionPadding = AccordionPadding.defaultPoints
+    /// The app rules of the settings, as the last `appRulesChanged` sent
+    /// them: a new window of a ruled app joins the rule's workspace. Empty
+    /// until that event, so a launch applies none. Transient, never part of
+    /// the runtime state.
+    package var appRules: [AppRule] = []
+    /// The preferred display of each numbered workspace, as the last
+    /// `appRulesChanged` sent them. Transient, never part of the runtime state.
+    package var preferredDisplays: [Int: DisplayID] = [:]
 
     /// The state before the first `launched` event: no workspace yet.
     package init() {
@@ -112,8 +120,9 @@ package struct WorkspaceState: Equatable, Sendable {
 
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
 /// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
-/// `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`
-/// and `accordionPadding`, which a decoded state starts afresh.
+/// `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`,
+/// `accordionPadding`, `appRules` and `preferredDisplays`, which a decoded
+/// state starts afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs

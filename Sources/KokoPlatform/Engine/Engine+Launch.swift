@@ -17,7 +17,7 @@ extension Engine {
     /// Reads the runtime state, then sends the accordion padding of the
     /// settings and `launched` with the state, an observation, the boot
     /// session and the variants of the settings, so the launch lays out
-    /// accordion stacks with that padding.
+    /// accordion stacks with that padding, then the settings' app rules.
     private func launch() async {
         let persisted = await readRuntimeState()
         guard trust == .trusted else {
@@ -30,5 +30,8 @@ extension Engine {
         send(
             .launched(
                 persisted: persisted, observation: observation, bootSession: bootSession, variants: settings.variants))
+        // Queued right behind the launch, so no observation comes between
+        // them and the launch itself applies no rule.
+        sendAppRules()
     }
 }

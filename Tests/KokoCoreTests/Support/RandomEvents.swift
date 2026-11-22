@@ -6,7 +6,8 @@ import KokoCore
 /// close, move, swap native tabs, minimize and get retitled; apps launch,
 /// quit, hide and stop answering; displays are plugged, unplugged and made
 /// main; the session locks; koko quits, and relaunches from its runtime state
-/// in the same boot session or after a reboot; the user activates apps
+/// in the same boot session or after a reboot, each launch followed by the
+/// settings' app rules; the user activates apps
 /// (⌘Tab, the Dock), switches workspaces,
 /// creates new ones and confirms or cancels their name prompt, presses the
 /// switch, send and show-all hotkeys, enters and leaves build mode, picks
@@ -66,6 +67,9 @@ struct RandomEvents {
     private var hasLaunched = false
     /// After a quit the next event is a relaunch.
     private var hasQuit = false
+    /// After a launch the next event hands the core the settings' app rules,
+    /// as the Engine does.
+    private var hasRulesToSend = false
     /// Nil when no drag is in progress or the button went down over no window.
     private var drag: Drag?
     /// The left button is down from a mouse-down until its mouse-up.
@@ -120,6 +124,10 @@ struct RandomEvents {
     /// a launch. A relaunch hands the core `state` as read back from its
     /// runtime state, so the codec is part of every cycle.
     mutating func next(after state: WorkspaceState) throws -> Event {
+        if hasRulesToSend {
+            hasRulesToSend = false
+            return appRules()
+        }
         if let number = pendingSend {
             pendingSend = nil
             return .sendFrontWindow(toNumber: number)
@@ -404,9 +412,23 @@ struct RandomEvents {
 
     private mutating func launched() -> Event {
         hasLaunched = true
+        hasRulesToSend = true
         endDrag()
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
         return .launched(persisted: nil, observation: observation(), bootSession: bootSession)
+    }
+
+    /// The settings' app rules, sent after each launch: a rule for one of
+    /// the apps (`app.0` … `app.3`) to a number from 1 to 9, which no
+    /// workspace may have, and as that number's preferred display one of the
+    /// connected displays or none. Drawn from `escapes`, like
+    /// `templateWhileBuilding`.
+    private mutating func appRules() -> Event {
+        let app = BundleID(rawValue: "app.\(Int.random(in: 0..<4, using: &escapes))")
+        let number = Int.random(in: 1...9, using: &escapes)
+        let display = Bool.random(using: &escapes) ? Self.setups[setup].randomElement(using: &escapes)?.id : nil
+        return .appRulesChanged(
+            rules: [AppRule(app: app, workspace: number)], preferredDisplays: display.map { [number: $0] } ?? [:])
     }
 
     /// A relaunch after koko stopped: mostly in the same boot session, often
@@ -415,6 +437,7 @@ struct RandomEvents {
     private mutating func relaunched(from state: WorkspaceState) throws -> Event {
         hasQuit = false
         isSessionLocked = false
+        hasRulesToSend = true
         endDrag()
         let roll = Double.random(in: 0..<1, using: &generator)
         if roll < 0.15 { return launched() }

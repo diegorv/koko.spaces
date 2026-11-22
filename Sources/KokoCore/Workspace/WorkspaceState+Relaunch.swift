@@ -54,6 +54,9 @@ extension WorkspaceState {
         focusedDisplay = nil
         desktopClickDisplay = nil
         namePrompt = nil
+        // The Engine sends the settings' rules after the launch: none applies to it.
+        appRules = []
+        preferredDisplays = [:]
         // Show all is temporary: a relaunch resumes the active workspace.
         if desk.view == .showingAll { desk.view = .normal }
         // A file written before the build display existed names none; one

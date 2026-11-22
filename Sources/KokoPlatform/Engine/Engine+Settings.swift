@@ -45,14 +45,51 @@ extension Engine {
         writeSettings([.hotkeys])
     }
 
+    /// The Settings window's Apps section: a new window of `app` joins the
+    /// workspace numbered `workspace`; nil removes the app's rule. A rule for
+    /// a new app goes last, a ruled app's changes in place, and a number
+    /// outside `AppRule.numbers` changes and writes nothing. The rules are
+    /// written, and the core uses them from the next observation on.
+    package func setAppRule(for app: BundleID, workspace: Int?) {
+        if let workspace {
+            guard AppRule.numbers.contains(workspace) else { return }
+            if let index = settings.appRules.firstIndex(where: { $0.app == app }) {
+                settings.appRules[index].workspace = workspace
+            } else {
+                settings.appRules.append(AppRule(app: app, workspace: workspace))
+            }
+        } else {
+            settings.appRules.removeAll { $0.app == app }
+        }
+        writeSettings([.appRules])
+        sendAppRules()
+    }
+
+    /// The Settings window's Workspace displays section: the display the
+    /// workspace numbered `number` prefers; nil clears it. A number outside
+    /// `AppRule.numbers` changes and writes nothing. The preferred displays
+    /// are written, and the core uses them from the next observation on.
+    package func setPreferredDisplay(_ display: DisplayID?, forWorkspace number: Int) {
+        guard AppRule.numbers.contains(number) else { return }
+        settings.preferredDisplays[number] = display
+        writeSettings([.preferredDisplays])
+        sendAppRules()
+    }
+
+    /// Hands the settings' app rules and preferred displays to the core.
+    func sendAppRules() {
+        send(.appRulesChanged(rules: settings.appRules, preferredDisplays: settings.preferredDisplays))
+    }
+
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
     /// border, bar top inset and accordion padding, applied as each setter
-    /// applies its own (the inset after a relaunch); your templates and the
-    /// variants are kept. Those fields are written; the file keeps its
-    /// templates and variants.
+    /// applies its own (the inset after a relaunch); your templates, the
+    /// variants, the app rules and the preferred displays are kept. Those
+    /// fields are written; the file keeps the others.
     package func restoreDefaults() {
         settings = settings.withDefaultsRestored
-        writeSettings(Set(SettingsField.allCases).subtracting([.templates, .variants]))
+        writeSettings(
+            Set(SettingsField.allCases).subtracting([.templates, .variants, .appRules, .preferredDisplays]))
         send(.setAccordionPadding(settings.accordionPadding))
     }
 

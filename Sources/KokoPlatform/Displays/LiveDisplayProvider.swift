@@ -14,6 +14,26 @@ package struct LiveDisplayProvider: DisplayProvider {
     }
 
     package func currentDisplays() -> [Display] {
+        guard let main = NSScreen.screens.first else { return [] }
+        return Self.identifiedScreens().map { screen, id, frame in
+            let visible = Frame(CoordinateFlip.flip(screen.visibleFrame, mainDisplayHeight: main.frame.height))
+            let cut = visible.insetTop(by: topInset)
+            return Display(
+                id: id, frame: frame, visibleFrame: cut, isMain: screen == main, barTopInset: cut.y - visible.y)
+        }
+    }
+
+    /// The name macOS gives each connected display (`NSScreen.localizedName`),
+    /// by the id `currentDisplays()` gives it.
+    package static func names() -> [DisplayID: String] {
+        Dictionary(
+            identifiedScreens().map { screen, id, _ in (id, screen.localizedName) },
+            uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The screens that report a UUID, each with its id and its frame in the
+    /// core's coordinate space.
+    private static func identifiedScreens() -> [(screen: NSScreen, id: DisplayID, frame: Frame)] {
         // The first screen is the one that carries the menu bar, whatever has focus.
         let screens = NSScreen.screens
         guard let main = screens.first else { return [] }
@@ -22,14 +42,7 @@ package struct LiveDisplayProvider: DisplayProvider {
         let identified = screens.compactMap { screen in Self.uuid(of: screen).map { (uuid: $0, screen: screen) } }
         let frames = identified.map { Frame(CoordinateFlip.flip($0.screen.frame, mainDisplayHeight: mainHeight)) }
         let ids = DisplayID.identify(zip(identified, frames).map { (uuid: $0.uuid, frame: $1) })
-        return identified.indices.map { index in
-            let screen = identified[index].screen
-            let visible = Frame(CoordinateFlip.flip(screen.visibleFrame, mainDisplayHeight: mainHeight))
-            let cut = visible.insetTop(by: topInset)
-            return Display(
-                id: ids[index], frame: frames[index], visibleFrame: cut, isMain: screen == main,
-                barTopInset: cut.y - visible.y)
-        }
+        return identified.indices.map { (identified[$0].screen, ids[$0], frames[$0]) }
     }
 
     /// The screen's CoreGraphics UUID, nil when it reports none.

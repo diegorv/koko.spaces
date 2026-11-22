@@ -95,4 +95,64 @@ struct SettingsWindowModelTests {
                 == "The hotkeys, the focus border and the bar top inset go back to their defaults. The inset applies after koko relaunches."
         )
     }
+
+    // MARK: Apps and workspace displays
+
+    private let chrome = BundleID(rawValue: "com.google.Chrome")
+    private let spotify = BundleID(rawValue: "com.spotify.client")
+    private let macBook = DisplayID(uuid: "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13", index: 0)
+    private let external = DisplayID(uuid: "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21", index: 0)
+
+    @Test func `the apps rows follow the settings order with each app's name, else its bundle id, and its workspace`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version,
+            appRules: [AppRule(app: spotify, workspace: 5), AppRule(app: chrome, workspace: 2)],
+            appNames: [chrome: "Google Chrome"])
+
+        #expect(
+            model.appRules == [
+                SettingsWindowModel.AppRuleItem(app: spotify, name: "com.spotify.client", workspace: 5),
+                SettingsWindowModel.AppRuleItem(app: chrome, name: "Google Chrome", workspace: 2),
+            ])
+    }
+
+    @Test func `a workspace number reads with the name of the workspace that has it, else as Workspace n`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, workspaceNames: [2: "Web", 4: "Music"])
+
+        #expect(
+            model.workspaceTitles == [
+                "Workspace 1", "2 · Web", "Workspace 3", "4 · Music", "Workspace 5", "Workspace 6", "Workspace 7",
+                "Workspace 8", "Workspace 9",
+            ])
+        #expect(model.workspaceDisplays.map(\.title) == model.workspaceTitles)
+        #expect(model.workspaceDisplays.map(\.number) == Array(1...9))
+    }
+
+    @Test func `a workspace display row offers any display, each connected one by name, and a saved one not connected`()
+    {
+        let elsewhere = DisplayID(uuid: "0000AAAA", index: 0)
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, preferredDisplays: [2: external, 3: elsewhere],
+            connectedDisplays: [macBook, external],
+            displayNames: [macBook: "Built-in Retina Display", external: "AW2724HF"])
+
+        let any = SettingsWindowModel.DisplayChoice(display: nil, title: "Any display")
+        let builtIn = SettingsWindowModel.DisplayChoice(display: macBook, title: "Built-in Retina Display")
+        let aw = SettingsWindowModel.DisplayChoice(display: external, title: "AW2724HF")
+        let notConnected = SettingsWindowModel.DisplayChoice(display: elsewhere, title: "Not connected")
+        let rows = model.workspaceDisplays
+        #expect(rows[0].choices == [any, builtIn, aw])
+        #expect(rows[0].selected == any)
+        #expect(rows[1].choices == [any, builtIn, aw])
+        #expect(rows[1].selected == aw)
+        #expect(rows[2].choices == [any, builtIn, aw, notConnected])
+        #expect(rows[2].selected == notConnected)
+    }
+
+    @Test func `the apps and workspace displays texts`() {
+        #expect(SettingsWindowModel.appsTitle == "Apps")
+        #expect(SettingsWindowModel.appsNote == "A new window of each app opens in its workspace.")
+        #expect(SettingsWindowModel.workspaceDisplaysTitle == "Workspace displays")
+    }
 }

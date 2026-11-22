@@ -1,0 +1,20 @@
+# 11. A workspace may prefer a display
+
+Status: accepted, 2026-11-22. Amends [ADR-0010](0010-a-workspace-per-display.md).
+
+## Context
+
+ADR-0010 says a workspace has no home display: it is shown wherever a switch puts it, and AeroSpace's workspace-to-monitor force assignment is not built. The owner's AeroSpace setup routes each app's new windows to its workspace (`on-window-detected`), and the owner wants Spotify's workspace on the AW2724HF whichever display has the keyboard. App rules (`.scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md`, owner answers 4 and 5) need to know which display shows a hidden workspace when a ruled window opens for it.
+
+## Decision
+
+- Each numbered workspace may name a preferred display, kept in `settings.json` (`preferredDisplays`, from the workspace number to the display's `DisplayID.key`) and set in the Settings window.
+- It is read in one case only: a ruled app's new window opens for a workspace no display shows. The preferred display switches to it when it is connected; otherwise the focused display does. A workspace another display already shows stays there, and the window moves to it.
+- A preferred display that is not connected is ignored, and when it comes back nothing moves because of the preference: it gets its returning workspace, as ADR-0010 says.
+- Switches, ⌘Tab, comebacks and display changes keep ADR-0010's rules and never read it.
+
+## Consequences
+
+- "A workspace has no home display" still holds for everything but a ruled window's switch; the glossary names the exception **Preferred display**.
+- A ruled window can switch a display other than the one it opened on and other than the focused one. That is visible and recoverable with ⌃⌥⌘B on that display.
+- Moving a workspace that is already shown to another display stays a separate command (daily-workflow-gaps Issue 02); the preferred display never moves a shown workspace.

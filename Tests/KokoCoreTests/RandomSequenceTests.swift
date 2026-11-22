@@ -47,8 +47,9 @@ struct RandomSequenceTests {
     /// no other display made main while windows were tracked, no unplug hid
     /// a shown workspace with members and no replug showed it again, or no
     /// display but the main one was ever given a workspace, or no switch
-    /// with two displays or more left the other displays untouched, would
-    /// keep the invariants without testing them.
+    /// with two displays or more left the other displays untouched, or no
+    /// new window joined its app's rule's workspace and switched a display
+    /// to it, would keep the invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
         `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot, drop where they are dragged and follow a new template`(
@@ -107,6 +108,8 @@ struct RandomSequenceTests {
         var replugRestores = 0
         var otherDisplayWorkspaces = 0
         var switchesLeavingTheOtherDisplays = 0
+        var ruledJoins = 0
+        var ruledSwitches = 0
         // Six times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, and a template that
         // moves a window needs a member in a zone, which a thousand events
@@ -160,6 +163,9 @@ struct RandomSequenceTests {
                         }
                     }
                 }
+                let ruled = Self.ruledJoins(in: observation, before: before, after: state)
+                ruledJoins += ruled
+                if ruled > 0, state.desk.shown != before.desk.shown { ruledSwitches += 1 }
                 unplugHides += Self.workspacesHiddenAsReturning(before: before, after: state)
                 replugRestores += Self.returningWorkspacesShownAgain(before: before, after: state)
             case .activated:
@@ -227,7 +233,7 @@ struct RandomSequenceTests {
                 if active(state) != active(before) { variantChanges += 1 }
                 if Self.windowsThatChangedWorkspace(before: before, after: state) > 0 { gathers += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
-                .setAccordion, .setAccordionPadding:
+                .setAccordion, .setAccordionPadding, .appRulesChanged:
                 break
             }
             if Self.relaysOutAnAccordionStack(effects, before: before, after: state) { accordionRelayouts += 1 }
@@ -295,6 +301,8 @@ struct RandomSequenceTests {
         #expect(replugRestores > 0, "seed \(seed)")
         #expect(otherDisplayWorkspaces > 0, "seed \(seed)")
         #expect(switchesLeavingTheOtherDisplays > 0, "seed \(seed)")
+        #expect(ruledJoins > 0, "seed \(seed)")
+        #expect(ruledSwitches > 0, "seed \(seed)")
     }
 
     /// True when `effects` restore a window that stayed shown in the same
@@ -432,7 +440,7 @@ struct RandomSequenceTests {
                 .sendFrontWindow, .newWorkspace, .cancelNewWorkspace,
                 .setBuildMode, .toggleBuildMode, .chooseTemplate, .cycleVariant, .chooseVariant, .addVariant,
                 .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit, .parkLanded,
-                .setAccordion, .setAccordionPadding:
+                .setAccordion, .setAccordionPadding, .appRulesChanged:
                 break
             }
         }
@@ -515,6 +523,28 @@ struct RandomSequenceTests {
                     else { return false }
                     return true
                 }
+        }
+    }
+
+    /// The windows `observation` saw for the first time that joined their
+    /// app's rule's workspace while the display holding their centre showed
+    /// another one: a ruled join.
+    private static func ruledJoins(in observation: Observation, before: WorkspaceState, after: WorkspaceState) -> Int {
+        after.windows.values.count { window in
+            guard before.windows[window.key] == nil,
+                let rule = after.appRules.first(where: { $0.app == window.fingerprint.app }),
+                let owner = after.workspaces.first(where: { $0.members.values.contains { $0.window == window.key } }),
+                owner.number == rule.workspace,
+                let candidate = observation.apps.first(where: { $0.pid == window.binding.pid }).flatMap({ app in
+                    if case .answered(let candidates) = app.answer {
+                        candidates.first { $0.windowID == window.binding.windowID }
+                    } else {
+                        nil
+                    }
+                }),
+                let display = before.displays.first(where: { $0.frame.rect.contains(candidate.frame.center) })
+            else { return false }
+            return before.desk.shown[display.id] != owner.id
         }
     }
 

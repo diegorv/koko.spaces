@@ -194,10 +194,14 @@ extension WorkspaceState {
     /// display cross, comebacks are followed and, after a display change, the
     /// desk is re-asserted; then, once the left mouse button is up, newcomers
     /// join and, with `seatsNewcomers`, go to their app's seat
-    /// (`seatNewcomer`), escaped windows are parked again and, with the
-    /// displays settled, windows over the bar are moved below it
-    /// (`keepBelowBar`), their restores ahead of the rest. The seat restores
-    /// follow the other restores and come before every park.
+    /// (`seatNewcomer`); with the displays settled, a ruled newcomer
+    /// (`ruledWorkspace`) joins its rule's workspace instead and the desk
+    /// follows it (`followAppRules`). Then escaped windows are parked again
+    /// and, with the displays settled, windows over the bar are moved below
+    /// it (`keepBelowBar`), their restores ahead of the rest. The seat
+    /// restores follow the comeback's restores and come before its parks;
+    /// the rule's moves follow, then the re-parks, then one focus: the
+    /// rule's when it switched the desk, else the comeback's.
     private mutating func apply(_ decision: Decision, of observation: Observation, seatsNewcomers: Bool)
         -> [Effect]
     {
@@ -242,12 +246,18 @@ extension WorkspaceState {
         // Story 55: nothing is pulled from the user's hand.
         guard !observation.isLeftMouseDown else { return moves + comeback.focus }
         var seated: [Effect] = []
+        var ruled: [WindowKey] = []
         for newcomer in decision.newcomers {
+            if isSettled, let index = ruledWorkspace(of: newcomer.app, openedOn: newcomer.display) {
+                ruled.append(joinWorkspace(at: index, on: newcomer.display, newcomer.candidate, of: newcomer.app))
+                continue
+            }
             guard let key = joinWorkspace(shownOn: newcomer.display, newcomer.candidate, of: newcomer.app),
                 seatsNewcomers
             else { continue }
             seated += seatNewcomer(key, on: newcomer.display)
         }
+        let rule = followAppRules(ruled)
         // A relaunch's observation (no crossings) drops its effects: the
         // relaunch moves its windows below the bar itself.
         let belowBar =
@@ -259,8 +269,8 @@ extension WorkspaceState {
             return .park(window: key, binding: window.binding, position: parkPosition(of: window, on: display))
         }
         let isRestore = { (effect: Effect) in if case .restore = effect { true } else { false } }
-        return belowBar + moves.filter(isRestore) + seated + moves.filter { !isRestore($0) } + reparks
-            + comeback.focus
+        return belowBar + moves.filter(isRestore) + seated + moves.filter { !isRestore($0) } + rule.moves + reparks
+            + (rule.focus ?? comeback.focus)
     }
 
     /// No window sits over the bar (MVP 03 Issue 24): every tracked window

@@ -197,4 +197,82 @@ struct EngineTests {
         #expect(windowSystem.calls.contains(.restore(terminal(11), AccordionStack.frame(0, on: laptop, padding: 20))))
         #expect(windowSystem.calls.contains(.restore(terminal(12), AccordionStack.frame(1, on: laptop, padding: 20))))
     }
+
+    // MARK: App rules
+
+    private static let chrome = BundleID(rawValue: "com.google.Chrome")
+
+    private static func chromeWindow(_ windowID: UInt32) -> WindowCandidate {
+        WindowCandidate(
+            role: "AXWindow", subrole: "AXStandardWindow", windowID: windowID,
+            frame: Frame(x: 200, y: 100, width: 800, height: 500))
+    }
+
+    /// An Engine on arrangement A over `windows` with `settings.json` holding
+    /// Chrome → 2, launched and settled.
+    private func ruledEngine(_ windows: FakeWindowSystem, file: FakeRuntimeStateFile) async -> Engine {
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: OwnerDisplays.arrangementA), windowSystem: windows,
+            runtimeStateFile: file, bootSession: bootSession, trustSource: FakeTrustSource(initial: true),
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: scheduler, settings: UserSettings(appRules: [AppRule(app: Self.chrome, workspace: 2)]))
+        engine.start()
+        await engine.launching?.value
+        await settle(engine)
+        return engine
+    }
+
+    private func settle(_ engine: Engine) async {
+        await engine.scanning?.value
+        while engine.queuedEventCount > 0 { await Task.yield() }
+        await engine.waitForEffects()
+    }
+
+    /// Adds Chrome's window `windowID` on the MacBook, scans, and returns the workspace it joined.
+    private func openChrome(_ windowID: UInt32, in windows: FakeWindowSystem, engine: Engine) async throws
+        -> WorkspaceID?
+    {
+        let index = try #require(windows.apps.firstIndex { $0.pid == 601 })
+        guard case .answered(let open) = windows.apps[index].answer else { return nil }
+        windows.apps[index].answer = .answered(open + [Self.chromeWindow(windowID)])
+        engine.requestScan()
+        await settle(engine)
+        let key = try #require(engine.state.windows.values.first { $0.binding.windowID == windowID }?.key)
+        return engine.state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `with a rule in settings.json a launch and a relaunch move no window, and a new window follows the rule`()
+        async throws
+    {
+        let terminal = try #require(windowSystem.apps.first)
+        let windows = FakeWindowSystem(apps: [
+            terminal,
+            ObservedApp(
+                bundleID: Self.chrome, pid: 601, processStart: 6_010, activationPolicy: .regular, isKoko: false,
+                answer: .answered([Self.chromeWindow(31)])),
+        ])
+        let file = FakeRuntimeStateFile()
+
+        let first = await ruledEngine(windows, file: file)
+
+        #expect(windows.calls == [])
+        #expect(first.state.appRules == [AppRule(app: Self.chrome, workspace: 2)])
+        let chrome31 = try #require(first.state.windows.values.first { $0.binding.windowID == 31 }?.key)
+        #expect(first.state.workspaces.first { $0.members.values.contains { $0.window == chrome31 } }?.number == 1)
+        #expect(try await openChrome(32, in: windows, engine: first) == WorkspaceID(rawValue: 2))
+        #expect(first.state.focusedDisplay == OwnerDisplays.externalID)
+        #expect(first.state.invariantViolations() == [])
+        first.finish()
+
+        file.contents = try RuntimeStateCodec.encode(first.state)
+        let callsBefore = windows.calls.count
+        let relaunched = await ruledEngine(windows, file: file)
+
+        #expect(windows.calls.count == callsBefore)
+        #expect(relaunched.state.desk.shown == first.state.desk.shown)
+        #expect(try await openChrome(33, in: windows, engine: relaunched) == WorkspaceID(rawValue: 2))
+        #expect(relaunched.state.invariantViolations() == [])
+        relaunched.finish()
+    }
 }

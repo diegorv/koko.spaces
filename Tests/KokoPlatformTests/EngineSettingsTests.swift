@@ -30,7 +30,7 @@ struct EngineSettingsTests {
 
     /// A Settings window change, made through the Engine's setter.
     enum Change: CaseIterable {
-        case width, colour, off, inset, padding, hotkeys, restoreDefaults
+        case width, colour, off, inset, padding, hotkeys, appRule, preferredDisplay, restoreDefaults
     }
 
     private static let green = FocusBorderSettings.Color(red: 0, green: 1, blue: 0, alpha: 1)
@@ -38,11 +38,15 @@ struct EngineSettingsTests {
     private static let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
     private static let handEditedHotkeys = HotkeySettings(switchModifiers: [.control, .option])
     private static let recordedHotkeys = HotkeySettings(sendModifiers: [.option, .shift])
+    private static let chrome = BundleID(rawValue: "com.google.Chrome")
+    private static let handEditedRules = [AppRule(app: BundleID(rawValue: "com.spotify.client"), workspace: 5)]
+    private static let handEditedDisplays = [3: DisplayID(uuid: "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13", index: 0)]
+    private static let external = DisplayID(uuid: "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21", index: 0)
     /// `settings.json` as edited by hand after launch: every field differs
     /// from what koko read.
     private static let handEdited = UserSettings(
         focusBorderColor: purple, focusBorderWidth: 8, barTopInset: 40, accordionPadding: 12, templates: [mine],
-        hotkeys: handEditedHotkeys)
+        hotkeys: handEditedHotkeys, appRules: handEditedRules, preferredDisplays: handEditedDisplays)
 
     /// The file after `change`: its own value, and the hand edit to every other field.
     private static func written(by change: Change) -> UserSettings {
@@ -54,7 +58,10 @@ struct EngineSettingsTests {
         case .inset: file.barTopInset = 54
         case .padding: file.accordionPadding = 18
         case .hotkeys: file.hotkeys = recordedHotkeys
-        case .restoreDefaults: file = UserSettings(templates: [mine])
+        case .appRule: file.appRules = [AppRule(app: chrome, workspace: 2)]
+        case .preferredDisplay: file.preferredDisplays = [4: external]
+        case .restoreDefaults:
+            file = UserSettings(templates: [mine], appRules: handEditedRules, preferredDisplays: handEditedDisplays)
         }
         return file
     }
@@ -86,11 +93,107 @@ struct EngineSettingsTests {
         case .inset: engine.setBarTopInset(54)
         case .padding: engine.setAccordionPadding(18)
         case .hotkeys: engine.setHotkeys(Self.recordedHotkeys)
+        case .appRule: engine.setAppRule(for: Self.chrome, workspace: 2)
+        case .preferredDisplay: engine.setPreferredDisplay(Self.external, forWorkspace: 4)
         case .restoreDefaults: engine.restoreDefaults()
         }
         await engine.settingsWriting?.value
 
         #expect(try SettingsCodec.decode(Data(contentsOf: file.url)) == Self.written(by: change))
+    }
+
+    @Test func `a new app's rule goes last, a ruled app's changes in place, and nil removes it, each written`() async {
+        let saved = SavedSettings()
+        let spotify = BundleID(rawValue: "com.spotify.client")
+        let engine = engine(settings: UserSettings(appRules: [AppRule(app: spotify, workspace: 5)]), saved: saved)
+
+        engine.setAppRule(for: Self.chrome, workspace: 2)
+        engine.setAppRule(for: spotify, workspace: 4)
+        engine.setAppRule(for: Self.chrome, workspace: nil)
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings.appRules == [AppRule(app: spotify, workspace: 4)])
+        #expect(
+            saved.all.map(\.appRules) == [
+                [AppRule(app: spotify, workspace: 5), AppRule(app: Self.chrome, workspace: 2)],
+                [AppRule(app: spotify, workspace: 4), AppRule(app: Self.chrome, workspace: 2)],
+                [AppRule(app: spotify, workspace: 4)],
+            ])
+    }
+
+    @Test(arguments: [0, 10, -1])
+    func `a rule to a number outside 1 to 9 changes and writes nothing`(number: Int) async {
+        let saved = SavedSettings()
+        let engine = engine(saved: saved)
+
+        engine.setAppRule(for: Self.chrome, workspace: number)
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings.appRules == [])
+        #expect(saved.all == [])
+    }
+
+    @Test func `a preferred display is set and cleared, each written`() async {
+        let saved = SavedSettings()
+        let engine = engine(saved: saved)
+
+        engine.setPreferredDisplay(Self.external, forWorkspace: 4)
+        engine.setPreferredDisplay(nil, forWorkspace: 4)
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings.preferredDisplays == [:])
+        #expect(saved.all.map(\.preferredDisplays) == [[4: Self.external], [:]])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the next observation uses the rules set, and a rule removed no longer applies`() async throws {
+        let terminal = ObservedApp(
+            bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+            activationPolicy: .regular, isKoko: false,
+            answer: .answered([
+                WindowCandidate(
+                    role: "AXWindow", subrole: "AXStandardWindow", windowID: 11,
+                    frame: Frame(x: 40, y: 60, width: 600, height: 400))
+            ]))
+        let windowSystem = FakeWindowSystem(apps: [terminal])
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: OwnerDisplays.arrangementA), windowSystem: windowSystem,
+            runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true),
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: FakeScheduler(), saveSettings: { _, _ in })
+        engine.start()
+        await engine.launching?.value
+        func openChrome(_ windowID: UInt32) async throws -> WorkspaceID? {
+            let window = WindowCandidate(
+                role: "AXWindow", subrole: "AXStandardWindow", windowID: windowID,
+                frame: Frame(x: 200, y: 100, width: 800, height: 500))
+            if let index = windowSystem.apps.firstIndex(where: { $0.pid == 601 }),
+                case .answered(let windows) = windowSystem.apps[index].answer
+            {
+                windowSystem.apps[index].answer = .answered(windows + [window])
+            } else {
+                windowSystem.apps.append(
+                    ObservedApp(
+                        bundleID: Self.chrome, pid: 601, processStart: 6_010, activationPolicy: .regular,
+                        isKoko: false, answer: .answered([window])))
+            }
+            engine.requestScan()
+            await engine.scanning?.value
+            while engine.queuedEventCount > 0 { await Task.yield() }
+            let key = try #require(engine.state.windows.values.first { $0.binding.windowID == windowID }?.key)
+            return engine.state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id
+        }
+
+        engine.setAppRule(for: Self.chrome, workspace: 2)
+        engine.setPreferredDisplay(Self.external, forWorkspace: 4)
+        #expect(try await openChrome(31) == WorkspaceID(rawValue: 2))
+        #expect(engine.state.focusedDisplay == Self.external)
+        #expect(engine.state.preferredDisplays == [4: Self.external])
+
+        engine.setAppRule(for: Self.chrome, workspace: nil)
+        #expect(try await openChrome(32) == WorkspaceID(rawValue: 1))
+        engine.finish()
     }
 
     @Test func `a colour turns the border on and is written, keeping the other settings`() async {

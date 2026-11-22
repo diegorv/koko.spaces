@@ -22,14 +22,20 @@ package struct UserSettings: Equatable, Sendable {
     /// The variants of each numbered workspace, by number, in order: a copy
     /// of the runtime state's, which koko writes and reads back at launch.
     package var variants: [Int: [VariantDefinition]]
+    /// The app rules, in the order they were added, at most one per app.
+    package var appRules: [AppRule]
+    /// The display each numbered workspace prefers, by number: a hidden
+    /// workspace a ruled window opens for is shown there when it is connected.
+    package var preferredDisplays: [Int: DisplayID]
 
     /// The built-in settings by default: no border, a width of 4, no inset,
     /// an accordion padding of 30, no templates of your own, today's
-    /// hotkeys, no variants.
+    /// hotkeys, no variants, no app rules, no preferred displays.
     package init(
         focusBorderColor: FocusBorderSettings.Color? = nil, focusBorderWidth: Double = FocusBorderSettings.defaultWidth,
         barTopInset: Double = 0, accordionPadding: Double = AccordionPadding.defaultPoints, templates: [Template] = [],
-        hotkeys: HotkeySettings = HotkeySettings(), variants: [Int: [VariantDefinition]] = [:]
+        hotkeys: HotkeySettings = HotkeySettings(), variants: [Int: [VariantDefinition]] = [:],
+        appRules: [AppRule] = [], preferredDisplays: [Int: DisplayID] = [:]
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
@@ -38,6 +44,8 @@ package struct UserSettings: Equatable, Sendable {
         self.templates = templates
         self.hotkeys = hotkeys
         self.variants = variants
+        self.appRules = appRules
+        self.preferredDisplays = preferredDisplays
     }
 
     /// The border the focus border draws; nil without a colour, so no
@@ -48,8 +56,12 @@ package struct UserSettings: Equatable, Sendable {
 
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
     /// border, bar top inset and accordion padding, with your templates
-    /// (their accordions too) and the variants kept.
-    package var withDefaultsRestored: UserSettings { UserSettings(templates: templates, variants: variants) }
+    /// (their accordions too), the variants, the app rules and the preferred
+    /// displays kept.
+    package var withDefaultsRestored: UserSettings {
+        UserSettings(
+            templates: templates, variants: variants, appRules: appRules, preferredDisplays: preferredDisplays)
+    }
 
     /// The first-launch copy of the `focusBorderColor`, `focusBorderWidth`
     /// and `barTopInset` defaults keys' raw values, each nil when its key is

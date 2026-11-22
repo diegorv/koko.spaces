@@ -198,6 +198,48 @@ struct LiveSettingsFileTests {
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
     }
 
+    @Test func `a hand edit to the app rules made after launch survives a template save`() async throws {
+        defer { removeFolder() }
+        let file = LiveSettingsFile(folder: folder)
+        let atLaunch = file.load { _ in nil }
+        let rules = [AppRule(app: BundleID(rawValue: "com.google.Chrome"), workspace: 2)]
+        try writeFile(SettingsCodec.encode(UserSettings(appRules: rules)))
+        let wide = Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])
+        var withTemplate = atLaunch
+        withTemplate.templates = [wide]
+
+        await file.save(withTemplate, fields: [.templates])
+
+        #expect(
+            try SettingsCodec.decode(Data(contentsOf: settingsURL)) == UserSettings(templates: [wide], appRules: rules))
+    }
+
+    @Test func `setting a rule or a preferred display keeps a hand edit to the other entries`() async throws {
+        defer { removeFolder() }
+        let file = LiveSettingsFile(folder: folder)
+        let atLaunch = file.load { _ in nil }
+        let handRules = [AppRule(app: BundleID(rawValue: "com.spotify.client"), workspace: 5)]
+        let handDisplays = [3: DisplayID(uuid: "6B1F0C2E", index: 0)]
+        try writeFile(
+            SettingsCodec.encode(
+                UserSettings(barTopInset: 30, appRules: handRules, preferredDisplays: handDisplays)))
+        let rules = [AppRule(app: BundleID(rawValue: "com.google.Chrome"), workspace: 2)]
+        let displays = [4: DisplayID(uuid: "D4E2A7C9", index: 0)]
+        var withRule = atLaunch
+        withRule.appRules = rules
+        withRule.preferredDisplays = displays
+
+        await file.save(withRule, fields: [.appRules])
+        #expect(
+            try SettingsCodec.decode(Data(contentsOf: settingsURL))
+                == UserSettings(barTopInset: 30, appRules: rules, preferredDisplays: handDisplays))
+
+        await file.save(withRule, fields: [.preferredDisplays])
+        #expect(
+            try SettingsCodec.decode(Data(contentsOf: settingsURL))
+                == UserSettings(barTopInset: 30, appRules: rules, preferredDisplays: displays))
+    }
+
     private static let blue = FocusBorderSettings.Color(red: 0, green: 0, blue: 1, alpha: 1)
     private static let full = Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])
     private static let wide = Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])

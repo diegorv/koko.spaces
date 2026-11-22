@@ -85,6 +85,10 @@ extension WorkspaceState {
             return setAccordion(direction, zone: zone, on: display)
         case .setAccordionPadding(let points):
             return setAccordionPadding(points)
+        case .appRulesChanged(let rules, let preferredDisplays):
+            appRules = rules
+            self.preferredDisplays = preferredDisplays
+            return []
         case .cycleVariant:
             return cycleVariant()
         case .chooseVariant(let index, let display):
