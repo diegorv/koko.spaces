@@ -26,3 +26,7 @@
   1. Hotkey: ⌃⌥⌘→ and ⌃⌥⌘← move the focused display's workspace to the next display (cycling with more than two).
   2. The two workspaces swap displays: neither display is left empty.
   3. Three displays: next and previous in display order (follows from 1).
+
+- 2026-11-22, owner's answers to the remaining questions (survey):
+  4. The keyboard goes with the moved workspace: the same app keeps the focus on the other display.
+  Every question is answered: next step, test-first criteria and ready-for-agent.

@@ -26,3 +26,10 @@
   2. The divider sizes are remembered per variant.
   3. One hotkey cycles the focused workspace's variants without build mode (like AeroSpace's alt-shift-a); the key is to be proposed in the criteria.
   Issue 04 builds on the variants: a variant also names which apps go in which zone.
+
+- 2026-11-22, owner's answers to the remaining questions (survey):
+  4. Hotkey: ⌃⌥⌘L cycles the focused workspace's variants.
+  5. Variants are made both ways: in build mode ("New variant…" copies the current layout and asks a name; Rename… and Delete in its context menu, like templates) and by hand in settings.json.
+  6. Up to 9 variants per workspace; every workspace starts with one (today's layout); the first in the list is the default, the one a relaunch and a new workspace start on.
+  7. A variant always keeps the current state (zones, the apps in them, the divider): no Save button.
+  Every question is answered: next step, test-first criteria and ready-for-agent.

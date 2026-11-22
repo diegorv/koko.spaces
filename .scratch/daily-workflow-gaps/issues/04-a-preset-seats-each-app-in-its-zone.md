@@ -31,3 +31,5 @@
   4. Windows no zone names stay free ("keep").
   5. A hotkey that puts the focused window in zone N, without a preset, is its own Issue: 06.
   Blocked by 01 (variants).
+
+- 2026-11-22: every question is answered (see above). Next step, test-first criteria and ready-for-agent, after Issue 01 lands.

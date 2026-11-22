@@ -15,4 +15,4 @@ The owner's day: workspace 1 (Herdr, VS Code, GitHub Desktop: Herdr on one side,
 
 ## Owner decisions, 2026-11-22
 
-Order to build, after MVP 03: 06 (zone hotkey) → 01 (variants) → 05 (accordion zone) → 04 (presets, on top of 01) → 03 (app rules) → 02 (move a workspace to the other display). Each Issue's Comments hold the owner's answers; each still needs its remaining questions settled and test-first criteria before it is ready-for-agent.
+Order to build, after MVP 03: 06 (zone hotkey) → 01 (variants) → 05 (accordion zone) → 04 (presets, on top of 01) → 03 (app rules) → 02 (move a workspace to the other display). Each Issue's Comments hold the owner's answers; each still needs its remaining questions settled and test-first criteria before it is ready-for-agent. On 2026-11-22 the owner answered every open question; each Issue's Comments hold them.

@@ -17,3 +17,9 @@
 - [ ] The remaining questions are settled with the owner (recorded in Comments), then the Issue is set to ready-for-agent with test-first criteria.
 
 ## Comments
+
+- 2026-11-22, owner's answers to the remaining questions (survey):
+  1. The direction is chosen per zone when it is marked accordion: horizontal (edges left and right) or vertical (edges top and bottom), AeroSpace's h_accordion and v_accordion.
+  2. Focus (click, ⌘Tab, ⌃⌥⌘C) brings that window to the front: it takes the zone less the others' edges, and the order of the edges stays fixed; only which window is in front changes.
+  3. The accordion mark and its direction are part of the zone: saved with "Save as template…" and kept in each variant (Issue 01).
+  Every question is answered: next step, test-first criteria and ready-for-agent.

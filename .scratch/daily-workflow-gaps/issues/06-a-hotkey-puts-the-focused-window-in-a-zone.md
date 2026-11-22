@@ -17,3 +17,10 @@
 - [ ] The remaining questions are settled with the owner (recorded in Comments), then the Issue is set to ready-for-agent with test-first criteria.
 
 ## Comments
+
+- 2026-11-22, owner's answers to the remaining questions (survey):
+  1. Keys: ⌃⌥⌘ with F1 to F9, zone N in the template's numbered order (as build mode shows it).
+  2. A workspace with no zones, or no zone N: the HUD says "No zone N" (as "No workspace 9") and nothing moves.
+  3. Recordable in Settings as a family row, "Put window in zone", that changes the modifiers of all nine, like the switch and send rows.
+  4. A zone that already holds windows: the window joins it, stacked, as a drop would; in an accordion zone (Issue 05) it joins the accordion, in front.
+  Every question is answered: next step, test-first criteria and ready-for-agent.

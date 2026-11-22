@@ -27,3 +27,8 @@
   2. When the app's workspace is hidden, the focused display switches to it and shows the new window, with the keyboard on it.
   3. Rules are by app (bundle id) only; window titles may come later.
   4. A workspace may have a preferred display: when a ruled app's window opens, its workspace shows on that display (like AeroSpace's workspace-to-monitor-force-assignment). What happens when that display is gone (fallback to the focused display) is for the criteria.
+
+- 2026-11-22, owner's answers to the remaining questions (survey):
+  5. When a workspace's preferred display is not connected, the workspace shows on the focused display; when the preferred display comes back, nothing moves by itself.
+  6. Rules and preferred displays are edited in Settings (an "Apps" section, app → workspace; a preferred display per workspace) and saved in settings.json, which can also be edited by hand.
+  Every question is answered: next step, test-first criteria and ready-for-agent.
