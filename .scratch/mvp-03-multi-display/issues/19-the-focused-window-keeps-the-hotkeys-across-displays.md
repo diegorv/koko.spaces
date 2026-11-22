@@ -19,7 +19,7 @@ Expected: TextEdit goes back to workspace 2 and shows on the AW. Seen: nothing c
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -28,11 +28,13 @@ Expected: TextEdit goes back to workspace 2 and shows on the AW. Seen: nothing c
 - Owner answer 5 (after a send the keyboard stays on the source display) is not affected: this is about the window that moves by itself, not about a send.
 - Multiple displays: this is a two-display behaviour. The hand check below is on two displays, in arrangements A and B.
 
-- [ ] Test first (SW-20): the focused window dragged onto the other display joins the workspace shown there, becomes its `lastFocused`, and the new display becomes the focused display. ⌃⌥⌘⇧ with the old display's workspace number then sends it back.
-- [ ] Test first: the same with the window moved by an observation only (no pointer events), as an Accessibility move by another app is seen.
-- [ ] Test first: a window that crosses without being `focusedWindow` changes neither `lastFocused` nor `focusedDisplay`.
-- [ ] docs/spec/send-and-hotkeys.md and docs/spec/displays.md state the rule and its evidence.
+- [x] Test first (SW-20): the focused window dragged onto the other display joins the workspace shown there, becomes its `lastFocused`, and the new display becomes the focused display. ⌃⌥⌘⇧ with the old display's workspace number then sends it back.
+- [x] Test first: the same with the window moved by an observation only (no pointer events), as an Accessibility move by another app is seen.
+- [x] Test first: a window that crosses without being `focusedWindow` changes neither `lastFocused` nor `focusedDisplay`.
+- [x] docs/spec/send-and-hotkeys.md and docs/spec/displays.md state the rule and its evidence.
 - [ ] Manual check after install (agent or owner, arrangements A and B; recorded in Comments): the three steps above send TextEdit back to the AW's workspace, and `scripts/smoke.sh displays` passes in A and B.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-22, branch `issue/19-the-focused-window-keeps-the-hotkeys-across-displays`: `cross` now gives the keyboard to the focused window that moves to the other display (it joins the shown workspace as `lastFocused`, and that display becomes the focused display); a window crossing without the keyboard changes neither. Tests in `CrossingDisplaysTests` cover drag (⇧ drop and snap), observation-only move and the non-focused case, in arrangements A and B; specs updated. Review fixes: `focusedDisplay` doc comment, switching-and-show-all.md definition, a snap-branch test. Typecheck exit 0 (0 warnings), lint exit 0, full suite at ebc7051 exit 0 (0 failures). Reviews: round 1 APPROVED (3 findings, fixed), round 2 APPROVED (no findings). The manual check after install in arrangements A and B is still open.

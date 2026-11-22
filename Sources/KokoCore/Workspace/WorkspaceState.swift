@@ -27,8 +27,9 @@ package struct WorkspaceState: Equatable, Sendable {
     /// Transient, never part of the runtime state.
     package var focusedWindow: WindowKey?
     /// The display hotkeys and menu actions are to act on (ADR-0010): that
-    /// of the last activated tracked window, the last mouse-down or the last
-    /// switch. koko's own activation and untracked windows leave it alone,
+    /// of the last activated tracked window, the last mouse-down, the last
+    /// switch, or the display the focused window crossed to. koko's own
+    /// activation and untracked windows leave it alone,
     /// and it is nil once that display goes away. Transient, never part of
     /// the runtime state.
     package var focusedDisplay: DisplayID?

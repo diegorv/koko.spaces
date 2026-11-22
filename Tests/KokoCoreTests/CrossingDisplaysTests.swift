@@ -533,6 +533,163 @@ struct CrossingDisplaysTests {
         #expect(state.windows[moving]?.display == macBook)
     }
 
+    // MARK: The window with the keyboard
+
+    /// The other window focused first, then the one at `last`, as clicks on
+    /// each in turn: the workspace `last` moves to remembers the other one
+    /// as its most recently focused member.
+    private func focus(_ state: inout WorkspaceState, last: LiveBinding) {
+        for binding in [terminalBinding, notesBinding] where binding != last {
+            _ = state.handle(.activated(pid: binding.pid, focusedWindow: binding.windowID))
+        }
+        _ = state.handle(.activated(pid: last.pid, focusedWindow: last.windowID))
+        expectInvariantsHold(state)
+    }
+
+    /// Once the focused window `moving` has crossed from `from` to `to`: it
+    /// is the most recently focused member of the workspace shown on `to`
+    /// and the head of the focus history, `to` is the focused display, and
+    /// ⌃⌥⌘⇧ with the number of the workspace shown on `from` sends it back
+    /// there, restored on `from`.
+    private func expectTheKeyboardFollows(
+        _ state: inout WorkspaceState, _ moving: WindowKey, of binding: LiveBinding, from: DisplayID,
+        to: DisplayID, among displays: [Display]
+    ) throws {
+        let memberID = try #require(member(state, of: moving))
+        let target = try index(state, of: state.desk.shown[to])
+        #expect(owner(state, of: moving) == state.workspaces[target].id)
+        #expect(state.workspaces[target].lastFocused == memberID)
+        #expect(state.focusHistory.first == memberID)
+        #expect(state.focusedWindow == moving)
+        #expect(state.focusedDisplay == to)
+        let back = try #require(state.workspaces[try index(state, of: state.desk.shown[from])].number)
+
+        let effects = state.handle(.sendFrontWindow(toNumber: back))
+
+        expectInvariantsHold(state)
+        #expect(owner(state, of: moving) == state.desk.shown[from])
+        #expect(member(state, of: moving) == memberID)
+        #expect(state.windows[moving]?.display == from)
+        guard case .shown(let placed)? = state.windows[moving]?.visibility else {
+            Issue.record("not shown: \(String(describing: state.windows[moving]?.visibility))")
+            return
+        }
+        let sentBackTo = try #require(displays.first { $0.id == from })
+        #expect(sentBackTo.frame.rect.contains(placed.center))
+        #expect(effects.first == .restore(window: moving, binding: binding, frame: placed))
+    }
+
+    /// The Issue 19 steps: a click on one window, then on the other, which
+    /// is dragged by its title bar onto the other display. ⇧ makes the drop
+    /// free.
+    @Test(arguments: arrangements, [true, false])
+    func
+        `the focused window dragged onto the other display takes the keyboard there and is sent back by the old number`(
+            arrangement: OwnerDesk, toTheExternal: Bool
+        ) throws
+    {
+        try dragTheFocusedWindowAcross(arrangement, toTheExternal: toTheExternal, shift: true)
+    }
+
+    /// Without ⇧ the drop snaps into the other display's zone under the
+    /// cursor, which crosses through the snap branch of the drop.
+    @Test(arguments: arrangements, [true, false])
+    func
+        `the focused window snapped into the other display's zone takes the keyboard there and is sent back by the old number`(
+            arrangement: OwnerDesk, toTheExternal: Bool
+        ) throws
+    {
+        try dragTheFocusedWindowAcross(arrangement, toTheExternal: toTheExternal, shift: false)
+    }
+
+    private func dragTheFocusedWindowAcross(_ arrangement: OwnerDesk, toTheExternal: Bool, shift: Bool) throws {
+        var state = desk(arrangement)
+        let binding = toTheExternal ? terminalBinding : notesBinding
+        let moving = try key(state, binding)
+        let (from, to) = toTheExternal ? (macBook, external) : (external, macBook)
+        let start = toTheExternal ? arrangement.onTheMacBook : arrangement.onTheExternal
+        let moved = toTheExternal ? arrangement.movedToTheExternal : arrangement.movedToTheMacBook
+        focus(&state, last: binding)
+
+        let drop = dragAndDrop(
+            &state, binding.windowID, pid: binding.pid, at: start, by: CGPoint(x: start.x + 100, y: start.y + 10),
+            to: CGPoint(x: moved.x + 100, y: moved.y + 10), shift: shift)
+        // Only a snap restores the window at the drop: this tells the two branches apart.
+        #expect(drop.effects.isEmpty == shift)
+
+        try expectTheKeyboardFollows(
+            &state, moving, of: binding, from: from, to: to, among: arrangement.displays)
+    }
+
+    /// Another app moving the window by Accessibility: no pointer event,
+    /// only the next observation.
+    @Test(arguments: arrangements, [true, false])
+    func `the focused window seen on the other display takes the keyboard there and is sent back by the old number`(
+        arrangement: OwnerDesk, toTheExternal: Bool
+    ) throws {
+        var state = desk(arrangement)
+        let binding = toTheExternal ? terminalBinding : notesBinding
+        let moving = try key(state, binding)
+        let (from, to) = toTheExternal ? (macBook, external) : (external, macBook)
+        let apps =
+            toTheExternal
+            ? [terminal(arrangement.movedToTheExternal), notes(arrangement.onTheExternal)]
+            : [terminal(arrangement.onTheMacBook), notes(arrangement.movedToTheMacBook)]
+        focus(&state, last: binding)
+
+        _ = state.handle(.observed(Fixtures.observation(displays: arrangement.displays, apps: apps)))
+        expectInvariantsHold(state)
+
+        try expectTheKeyboardFollows(
+            &state, moving, of: binding, from: from, to: to, among: arrangement.displays)
+    }
+
+    /// The other window has the keyboard. By observation, a click on the
+    /// bare desktop of the moving window's display makes that display the
+    /// focused one first; a drag's own mouse-down does the same.
+    @Test(arguments: arrangements, [(true, false), (false, false), (true, true), (false, true)])
+    func
+        `a window that crosses without the keyboard changes neither the most recently focused member nor the focused display`(
+            arrangement: OwnerDesk, crossing: (toTheExternal: Bool, byDrag: Bool)
+        ) throws
+    {
+        let (toTheExternal, byDrag) = crossing
+        var state = desk(arrangement)
+        let (binding, other) = toTheExternal ? (terminalBinding, notesBinding) : (notesBinding, terminalBinding)
+        let moving = try key(state, binding)
+        let focused = try key(state, other)
+        let focusedMember = try #require(member(state, of: focused))
+        let (from, to) = toTheExternal ? (macBook, external) : (external, macBook)
+        let start = toTheExternal ? arrangement.onTheMacBook : arrangement.onTheExternal
+        let moved = toTheExternal ? arrangement.movedToTheExternal : arrangement.movedToTheMacBook
+        focus(&state, last: other)
+
+        if byDrag {
+            _ = dragAndDrop(
+                &state, binding.windowID, pid: binding.pid, at: start,
+                by: CGPoint(x: start.x + 100, y: start.y + 10), to: CGPoint(x: moved.x + 100, y: moved.y + 10),
+                shift: true)
+        } else {
+            let display = try #require(arrangement.displays.first { $0.id == from }).frame
+            let desktop = CGPoint(x: display.x + display.width - 5, y: display.y + display.height - 5)
+            _ = state.handle(.pointer(.down(location: desktop, window: nil)))
+            _ = state.handle(.pointer(.up(location: desktop, frame: start)))
+            let apps =
+                toTheExternal
+                ? [terminal(moved), notes(arrangement.onTheExternal)]
+                : [terminal(arrangement.onTheMacBook), notes(moved)]
+            _ = state.handle(.observed(Fixtures.observation(displays: arrangement.displays, apps: apps)))
+        }
+
+        expectInvariantsHold(state)
+        let target = try index(state, of: state.desk.shown[to])
+        #expect(owner(state, of: moving) == state.workspaces[target].id)
+        #expect(state.workspaces[target].lastFocused == focusedMember)
+        #expect(state.focusHistory.first == focusedMember)
+        #expect(state.focusedWindow == focused)
+        #expect(state.focusedDisplay == from)
+    }
+
     // MARK: During show all
 
     @Test(arguments: arrangements)

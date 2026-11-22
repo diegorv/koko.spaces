@@ -49,6 +49,10 @@ extension WorkspaceState {
     /// `frame` (ADR-0010). During show all a member of a workspace no
     /// display shows keeps its workspace, as does a member of the workspace
     /// `display` already shows: it only takes `display` and the free placement.
+    /// The focused window keeps the keyboard where it lands: it becomes the
+    /// most recently focused member of the workspace it is now a member of
+    /// and `display` the focused display, since no activation follows a
+    /// move that keeps the same app and window in front (MVP 03 Issue 19).
     mutating func cross(_ key: WindowKey, to display: Display, at frame: Frame) {
         guard let source = owner(of: key),
             let member = workspaces[source].members.values.first(where: { $0.window == key })?.id,
@@ -64,6 +68,10 @@ extension WorkspaceState {
             windows[key]?.display = display.id
         } else {
             moveMember(member, from: source, to: target, placement: placement, display: display.id)
+        }
+        if focusedWindow == key {
+            markFocused(key)
+            focusedDisplay = display.id
         }
     }
 
