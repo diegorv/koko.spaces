@@ -17,6 +17,8 @@ The owner's day, from their AeroSpace setup (`~/dotfiles/aerospace/.aerospace.to
 
 **Notes:**
 
+- Order (owner, 2026-11-22): this Issue runs after every Issue of `.scratch/daily-workflow-gaps/` (06, 01, 05, 04, 03, 02), just before Issue 17, not right after Issue 24. Then the scenarios also cover what the gaps add: ⌃⌥⌘F1-F9 into a zone (06), the variants and ⌃⌥⌘L (01), an accordion zone (05), presets that seat each app (04), app rules and preferred displays (03), and ⌃⌥⌘→/← moving a workspace (02); the matching `GAP` lines become checks.
+
 - Owner rules (Issue 20): move any app's windows, never close or quit Herdr or T3 Code, quit only the apps the check launched, close only the windows it opened, record them for teardown. Every label names the app it drove.
 - Scenarios, each its own section with its own label prefix, run in this order on arrangement A, and the whole check again on arrangement B (displayplacer, as `displays` does):
   1. Placing: each app sent to its workspace with ⌃⌥⌘⇧ and a digit after a real activation; each display then shows its two workspaces in turn.
