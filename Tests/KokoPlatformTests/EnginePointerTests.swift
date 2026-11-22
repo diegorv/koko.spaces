@@ -474,4 +474,66 @@ struct EnginePointerTests {
         let key = try #require(key(of: 11, in: engine))
         #expect(engine.state.shownWorkspace(on: external.id)?.members.values.contains { $0.window == key } == true)
     }
+
+    @Test func `on arrangement A a divider moved on the AW2724HF emits restores inside its visible frame only`()
+        async throws
+    {
+        let external = OwnerDisplays.arrangementA[1]
+        let mail = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
+        let windows = FakeWindowSystem(apps: [
+            Self.app(
+                pid: 502, "com.apple.Notes", windowID: 21, frame: Frame(x: -142, y: -950, width: 600, height: 400)),
+            Self.app(
+                pid: 501, "com.apple.Terminal", windowID: 11, frame: Frame(x: 600, y: -900, width: 600, height: 400)),
+            Self.app(pid: 503, "com.apple.mail", windowID: 31, frame: Self.terminalFrame),
+        ])
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: OwnerDisplays.arrangementA), windowSystem: windows,
+            runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: scheduler)
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        let leftHalf = Frame(x: -242, y: -1_050, width: 960, height: 1_050)
+        let rightHalf = Frame(x: 718, y: -1_050, width: 960, height: 1_050)
+        for (window, zone) in [(notes, leftHalf), (terminal, rightHalf)] {
+            let frame = try #require(windows.frame(of: window.windowID))
+            let titleBar = CGPoint(x: frame.x + 20, y: frame.y + 10)
+            let dropped = Frame(
+                x: frame.x + zone.center.x - titleBar.x, y: frame.y + zone.center.y - titleBar.y, width: frame.width,
+                height: frame.height)
+            let listed = WindowListEntry(windowID: window.windowID, pid: window.pid, layer: 0, bounds: frame)
+            engine.send(.pointer(.down(location: titleBar, window: listed)))
+            engine.send(.pointer(.dragged(location: zone.center, frame: dropped)))
+            engine.send(.pointer(.up(location: zone.center, frame: dropped)))
+        }
+        for _ in 0..<10_000 where engine.queuedEventCount > 0 { await Task.yield() }
+        await engine.waitForEffects()
+        #expect(windows.frame(of: 21) == leftHalf)
+        #expect(windows.frame(of: 11) == rightHalf)
+        let callsBefore = windows.calls.count
+
+        let resized = Frame(x: -242, y: -1_050, width: 1_100, height: 1_050)
+        let edge = CGPoint(x: resized.x + resized.width - 1, y: -500)
+        let listed = WindowListEntry(windowID: 21, pid: 502, layer: 0, bounds: leftHalf)
+        engine.send(.pointer(.down(location: CGPoint(x: 717, y: -500), window: listed)))
+        engine.send(.pointer(.dragged(location: edge, frame: resized)))
+        engine.send(.pointer(.up(location: edge, frame: resized)))
+        for _ in 0..<10_000 where engine.queuedEventCount > 0 { await Task.yield() }
+        await engine.waitForEffects()
+        engine.finish()
+        await loop.value
+
+        let restores = windows.calls.dropFirst(callsBefore).compactMap { call -> (LiveBinding, Frame)? in
+            if case .restore(let binding, let frame) = call { (binding, frame) } else { nil }
+        }
+        #expect(restores.map(\.0) == [notes, terminal])
+        #expect(restores.allSatisfy { external.visibleFrame.rect.contains($0.1.rect) })
+        #expect(!restores.contains { $0.0 == mail })
+        let neighbour = try #require(windows.frame(of: 11))
+        #expect(abs(neighbour.x - (-242 + 1_100)) < 1e-6)
+        #expect(abs(neighbour.width - (1_920 - 1_100)) < 1e-6)
+        #expect(windows.frame(of: 31) == Self.terminalFrame)
+    }
 }

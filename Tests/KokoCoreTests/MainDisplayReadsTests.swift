@@ -3,11 +3,11 @@ import KokoCore
 import Testing
 
 /// What still reads the main display while another display has the focus:
-/// the bar snapshot's `active`, which keeps that meaning for today's bar,
-/// and, until MVP 03 Issue 16 moves it, divider resize. The status menu
-/// describes every display, and the focus border outlines the focused
-/// window on whichever display shows its workspace. Delete, send and cycle
-/// act on the focused display; the tests here pin that on the same desk.
+/// the bar snapshot's `active`, which keeps that meaning for today's bar.
+/// The status menu describes every display, the focus border outlines the
+/// focused window on whichever display shows its workspace, and divider
+/// resize works on the display of the resized window. Delete, send and
+/// cycle act on the focused display; the tests here pin that on the same desk.
 struct MainDisplayReadsTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -170,11 +170,10 @@ struct MainDisplayReadsTests {
         return (effects, dropped)
     }
 
+    /// Replaces Issue 09's free placement on the AW2724HF: divider resize
+    /// works on every display (MVP 03 Issue 16, owner decision 2).
     @Test
-    func
-        `a resize by an edge of a zoned window on the AW2724HF records a free placement, and on the MacBook moves the divider`()
-        throws
-    {
+    func `a resize by an edge of a zoned window moves the divider on the AW2724HF and on the MacBook`() throws {
         var state = try desk()
         let configuration = state.currentConfiguration
         let before = state.workspaces
@@ -182,13 +181,15 @@ struct MainDisplayReadsTests {
         let onTheExternal = try resize(&state, key(3), notes21, toWidth: 1_100)
 
         let two = try #require(state.workspaces.first { $0.id == workspace2 })
+        let twoBefore = try #require(before.first { $0.id == workspace2 }?.arrangements[configuration])
         let note = try #require(two.members.values.first { $0.window == key(3) }?.id)
-        #expect(onTheExternal.effects == [])
-        #expect(
-            two.arrangements[configuration]?.zoneLayout
-                == before.first { $0.id == workspace2 }?.arrangements[configuration]?.zoneLayout)
-        #expect(
-            two.arrangements[configuration]?.placements[note] == .free(frame: onTheExternal.dropped, display: external))
+        let zones = try #require(two.arrangements[configuration]?.zoneLayout).zones
+        #expect(abs(zones[0].rect.w - 1_100.0 / 1_920) < 1e-9)
+        #expect(abs(zones[1].rect.x - 1_100.0 / 1_920) < 1e-9)
+        #expect(two.arrangements[configuration]?.placements[note] == twoBefore.placements[note])
+        let left = Frame(ZoneGeometry.frame(for: zones[0].rect.fraction, in: externalDisplay.visibleFrame.rect))
+        #expect(onTheExternal.effects == [.restore(window: key(3), binding: notes21, frame: left)])
+        #expect(externalDisplay.visibleFrame.rect.contains(left.rect))
 
         let onTheMacBook = try resize(&state, key(1), terminal11, toWidth: 900)
 

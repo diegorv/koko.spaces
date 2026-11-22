@@ -14,7 +14,7 @@ Make it work on the grabbed window's display:
 
 **Blocked by:** 13
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -25,14 +25,27 @@ Make it work on the grabbed window's display:
 - In Quarters the middle line is two dividers: the top-left and top-right zones' bottom edges only touch at a corner, so dragging the top-left zone's bottom edge moves only the left column (`ZoneResizeTests.swift:223-224`).
 - Multiple displays: this Issue brings divider resize to every display. Status to record in the spec: core- and Engine-tested on fixture A; hand-checked on the AW2724HF; the seam case core-tested only; three displays not checked.
 
-- [ ] Test first (SW-20): ZoneResizeTests parameterised by display run the Halves, Quarters, Priority, outer-edge, shift, left-alone, corner and 49% magnet cases on the AW2724HF of fixture A, with the same results as on the main display, each dropped frame written as a fraction of that display's visibleFrame.
-- [ ] Test first: a resize of the top-left zone of Quarters on the AW, whose bottom edge is dragged past y=0 so the cursor ends on the MacBook, keeps the window a member of the AW's workspace. The AW workspace's layout becomes (0,0,0.5,0.9), (0.5,0,0.5,0.5), (0,0.9,0.5,0.1) and (0.5,0.5,0.5,0.5) (`minimumZoneFraction` 0.1). The top-left and bottom-left windows are restored inside the AW's visibleFrame, and the MacBook workspace's layout and windows are unchanged.
-- [ ] Test first: a workspace snapped on the MacBook, switched onto the AW and resized there by an inner edge moves its divider and restores its neighbours inside the AW's visibleFrame.
-- [ ] Issue 09's test "a resize by an edge of a zoned window shown on the AW changes no zone rect and records a free placement…" is kept, with its AW half replaced by the new expectation, and the Comments record why.
-- [ ] Test first: a divider moved on the AW in arrangement A is still moved in the seeded AW-alone layout after a lid close, and in configuration A's layout after the lid open (DisplayChangeTests).
-- [ ] Test first: EnginePointerTests, two-display resize: the divider move on the AW emits restores at frames inside the AW's visibleFrame only.
+- [x] Test first (SW-20): ZoneResizeTests parameterised by display run the Halves, Quarters, Priority, outer-edge, shift, left-alone, corner and 49% magnet cases on the AW2724HF of fixture A, with the same results as on the main display, each dropped frame written as a fraction of that display's visibleFrame.
+- [x] Test first: a resize of the top-left zone of Quarters on the AW, whose bottom edge is dragged past y=0 so the cursor ends on the MacBook, keeps the window a member of the AW's workspace. The AW workspace's layout becomes (0,0,0.5,0.9), (0.5,0,0.5,0.5), (0,0.9,0.5,0.1) and (0.5,0.5,0.5,0.5) (`minimumZoneFraction` 0.1). The top-left and bottom-left windows are restored inside the AW's visibleFrame, and the MacBook workspace's layout and windows are unchanged.
+- [x] Test first: a workspace snapped on the MacBook, switched onto the AW and resized there by an inner edge moves its divider and restores its neighbours inside the AW's visibleFrame.
+- [x] Issue 09's test "a resize by an edge of a zoned window shown on the AW changes no zone rect and records a free placement…" is kept, with its AW half replaced by the new expectation, and the Comments record why.
+- [x] Test first: a divider moved on the AW in arrangement A is still moved in the seeded AW-alone layout after a lid close, and in configuration A's layout after the lid open (DisplayChangeTests).
+- [x] Test first: EnginePointerTests, two-display resize: the divider move on the AW emits restores at frames inside the AW's visibleFrame only.
 - [ ] Manual check after install (owner; recorded in Comments): in arrangement A, moving the divider between two snapped windows on the AW2724HF resizes both, and the MacBook's windows do not move.
-- [ ] docs/spec/zone-resize.md describes divider resize on any display, with its multi-display status. None of `:3`, `:88`, `:128`, `:155`, `:159-163` and `:186` still says that only the main display's layout changes, that a cross-display resize removes the window, or that other displays are untracked.
-- [ ] The typecheck check and the full suite pass.
+- [x] docs/spec/zone-resize.md describes divider resize on any display, with its multi-display status. None of `:3`, `:88`, `:128`, `:155`, `:159-163` and `:186` still says that only the main display's layout changes, that a cross-display resize removes the window, or that other displays are untracked.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+### 2026-11-22, branch issue/16-divider-resize-on-any-display (build)
+
+Red first: `ZoneResizeTests` parameterised by desk (main fixture, AW2724HF of arrangement A) for the Halves 62 %, 49 % magnet, Quarters top row, Priority, stacked top edge, left-alone, both corner, outer-edge and ⇧ cases, plus the new "a bottom edge of the AW2724HF's top-left quarter dragged past the seam onto the MacBook moves the AW2724HF's divider only" and "a workspace snapped on the MacBook, switched onto the AW2724HF and resized there by an inner edge moves its divider there" (committed failing in bc42972). `DisplayChangeTests` "a divider moved on the AW2724HF in arrangement A is kept in the lid-closed layout seeded from it and in arrangement A's after the lid opens" and `EnginePointerTests` "on arrangement A a divider moved on the AW2724HF emits restores inside its visible frame only" were checked red against the code without the fix before committing.
+
+Replaced under owner decision 2 (zones on the external display too), old name → new name:
+- Issue 09's `MainDisplayReadsTests` "a resize by an edge of a zoned window on the AW2724HF records a free placement, and on the MacBook moves the divider" → "a resize by an edge of a zoned window moves the divider on the AW2724HF and on the MacBook". Its AW half now expects the divider at 1100/1920, Notes' placement unchanged and one restore inside the AW2724HF's visible frame; the MacBook half is unchanged. (The Issue text names this test "a resize by an edge of a zoned window shown on the AW changes no zone rect and records a free placement…"; the name in the tree was the one above.)
+
+Manual check (owner, after install): not run yet.
+
+### 2026-11-22, branch issue/16-divider-resize-on-any-display (deliver)
+
+Divider resize now works on any display: a resize by an inner edge of a zoned window moves the divider of the workspace shown on that window's display, and restores its neighbours inside that display's visibleFrame. Fix round after review 1: removed the stale Not-covered bullet in `docs/spec/displays.md`, and corrected the evidence lines in `docs/spec/zone-resize.md`. Typecheck: `swift build --build-tests` exit 0, `scripts/lint.sh` exit 0. Full suite at b2b8266: `swift test` exit 0, 640 tests in 63 suites passed. Reviews: round 1 APPROVED (review.md, 1 minor, 2 nits, all fixed), round 2 APPROVED (review-2.md, 1 nit on `docs/spec/displays.md:263`, left for Issue 17's spec pass). Manual check (owner, after install): not run yet.

@@ -284,6 +284,66 @@ struct DisplayChangeTests {
                 .restore(window: key(4), binding: notes22, frame: Frame(x: -720, y: 0, width: 720, height: 900))))
     }
 
+    @Test
+    func
+        `a divider moved on the AW2724HF in arrangement A is kept in the lid-closed layout seeded from it and in arrangement A's after the lid opens`()
+        throws
+    {
+        let external = Fixtures.arrangementA[1]
+        let terminal = Fixtures.app(
+            pid: 501,
+            windows: [
+                Fixtures.window(11, Frame(x: -142, y: -950, width: 600, height: 400)),
+                Fixtures.window(12, Frame(x: 300, y: -900, width: 600, height: 400)),
+            ])
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA, apps: [terminal])
+        let arrangementA = state.currentConfiguration
+        let workspace = try #require(state.desk.shown[external.id])
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace })
+        let zones = try #require(state.workspaces[index].arrangements[arrangementA]?.zoneLayout).zones
+        for (window, zone) in [(1, zones[0]), (2, zones[1])] {
+            let member = try #require(state.workspaces[index].members.values.first { $0.window == key(window) }?.id)
+            state.workspaces[index].arrangements[arrangementA]?.placements[member] = .zone(
+                id: zone.id, display: external.id)
+            state.windows[key(window)]?.visibility = .shown(
+                frame: Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: external.visibleFrame.rect)))
+        }
+        expectInvariantsHold(state)
+        let start = Frame(x: -242, y: -1050, width: 960, height: 1050)
+        let resized = Frame(x: -242, y: -1050, width: 0.62 * 1920, height: 1050)
+        let edge = CGPoint(x: resized.x + resized.width - 1, y: -500)
+        _ = state.handle(
+            .pointer(.down(location: CGPoint(x: 717, y: -500), window: Fixtures.listed(11, pid: 501, bounds: start))))
+        _ = state.handle(.pointer(.dragged(location: edge, frame: resized)))
+        _ = state.handle(.pointer(.up(location: edge, frame: resized)))
+        expectInvariantsHold(state)
+        let moved = try #require(state.workspaces[index].arrangements[arrangementA]?.zoneLayout)
+        #expect(abs(moved.zones[0].rect.w - 0.62) < 1e-9)
+        let splitOnLidClosed = Frame(x: 0, y: 30, width: 0.62 * 1920, height: 1050)
+
+        let closing = state.handle(.observed(Fixtures.observation(displays: Fixtures.lidClosed, apps: [terminal])))
+
+        expectInvariantsHold(state)
+        let lidClosed = DisplayConfigurationID(displays: [external.id])
+        #expect(state.currentConfiguration == lidClosed)
+        #expect(state.desk.shown[external.id] == workspace)
+        #expect(state.workspaces[index].arrangements[lidClosed]?.zoneLayout == moved)
+        #expect(closing.contains(.restore(window: key(1), binding: terminal11, frame: splitOnLidClosed)))
+
+        let opening = state.handle(.observed(Fixtures.observation(displays: Fixtures.arrangementA, apps: [terminal])))
+
+        expectInvariantsHold(state)
+        #expect(state.currentConfiguration == arrangementA)
+        #expect(state.desk.shown[external.id] == workspace)
+        #expect(state.workspaces[index].arrangements[arrangementA]?.zoneLayout == moved)
+        #expect(
+            opening.contains(
+                .restore(
+                    window: key(1), binding: terminal11,
+                    frame: Frame(ZoneGeometry.frame(for: moved.zones[0].rect.fraction, in: external.visibleFrame.rect)))
+            ))
+    }
+
     // MARK: Build mode on the build display
 
     /// An observation of the two-display desk's apps, where they were, on `displays`.

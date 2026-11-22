@@ -47,8 +47,8 @@ extension WorkspaceState {
     /// member of (the one shown on that display while invariant 4 holds) and
     /// the window is restored to the zone's frame. A resize
     /// without ⇧ of a window placed in a zone by an edge inside the zone
-    /// layout moves that edge's divider (`moveDividers`), only for a window
-    /// on the main display until MVP 03 Issue 16. Any other move dropped
+    /// layout moves that edge's divider (`moveDividers`) on the window's own
+    /// display, wherever the cursor ends. Any other move dropped
     /// with the cursor on another display than the window's own crosses to
     /// the workspace shown there with a free placement at the dropped frame
     /// (`cross`), when that frame is centred there too; otherwise it changes
@@ -67,7 +67,7 @@ extension WorkspaceState {
         case .idle, .armed: return []
         case .moving, .resizing: break
         }
-        guard let grab = drag.grab, desk.view != .showingAll, let main = mainDisplay,
+        guard let grab = drag.grab, desk.view != .showingAll,
             let window = windows[grab.window], case .shown = window.visibility,
             let own = displays.first(where: { $0.id == window.display }),
             let workspace = owner(of: grab.window), !isHidden(workspaces[workspace].id),
@@ -92,8 +92,8 @@ extension WorkspaceState {
             }
             return []
         }
-        if window.display == main.id, !grab.isShiftDown, case .resizing = drag,
-            let restores = moveDividers(for: grab, of: member, in: workspace, on: main)
+        if !grab.isShiftDown, case .resizing = drag,
+            let restores = moveDividers(for: grab, of: member, in: workspace, on: own)
         {
             return restores
         }
@@ -106,24 +106,25 @@ extension WorkspaceState {
 
     /// The divider half of the drop rule for a resize of a member placed in a
     /// zone of its workspace's layout, whatever display the placement names,
-    /// on the main display: each edge of the window that moved and lies
+    /// on `display`, the grabbed window's own (it cannot change while the
+    /// button is down): each edge of the window that moved and lies
     /// inside the layout moves its divider to where it was dropped, left,
     /// right, top, bottom in turn, each on the zones the previous one left.
     /// Which zone edge a window edge is comes from the zone, so a window not
     /// exactly at its zone frame still resolves. The member keeps its zone,
     /// zone ids are kept, and the dropped window and every other shown member
-    /// placed in a zone whose rect changed are restored to their zones, in
-    /// window-key order. Nil when no edge inside the layout moved, which
-    /// leaves the drop a free placement.
+    /// placed in a zone whose rect changed are restored to their zones in
+    /// `display`'s visible frame, in window-key order. Nil when no edge
+    /// inside the layout moved, which leaves the drop a free placement.
     private mutating func moveDividers(
-        for grab: Grab, of member: MemberID, in workspace: Int, on main: Display
+        for grab: Grab, of member: MemberID, in workspace: Int, on display: Display
     ) -> [Effect]? {
         let configuration = currentConfiguration
         guard let arrangement = workspaces[workspace].arrangements[configuration],
             case .zone(let id, _) = arrangement.placements[member],
             let layout = arrangement.zoneLayout,
             let index = layout.zones.firstIndex(where: { $0.id == id }),
-            let dropped = ZoneGeometry.fraction(of: grab.frame.rect, in: main.visibleFrame.rect)
+            let dropped = ZoneGeometry.fraction(of: grab.frame.rect, in: display.visibleFrame.rect)
         else { return nil }
 
         let tolerance = DragTuning.standard.sizeTolerance
@@ -154,7 +155,7 @@ extension WorkspaceState {
                 let key = workspaces[workspace].members[placed]?.window,
                 let rect = newZones.first(where: { $0.id == zone })?.rect
             else { continue }
-            targets[key] = Frame(ZoneGeometry.frame(for: rect.fraction, in: main.visibleFrame.rect))
+            targets[key] = Frame(ZoneGeometry.frame(for: rect.fraction, in: display.visibleFrame.rect))
         }
         var restores: [Effect] = []
         for key in targets.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
