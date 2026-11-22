@@ -11,7 +11,8 @@ extension WorkspaceState {
         switch event {
         case .launched(let persisted, let observation, let bootSession):
             // A damaged state without its active workspace is no state to resume.
-            guard let persisted, persisted.activeWorkspace != nil else {
+            guard let persisted, let main = persisted.mainDisplay, persisted.shownWorkspace(on: main.id) != nil
+            else {
                 return firstLaunch(observation: observation, bootSession: bootSession)
             }
             return relaunch(from: persisted, observation: observation, bootSession: bootSession)
@@ -44,12 +45,13 @@ extension WorkspaceState {
             return []
         case .activated(let pid, let focusedWindow):
             return activate(pid: pid, focusedWindow: focusedWindow)
+        // Until switching acts on the focused display, every switch is the main display's.
         case .switchTo(let workspace):
-            return switchTo(workspace)
+            return mainDisplay.map { switchTo(workspace, on: $0.id) } ?? []
         case .switchToNumber(let number):
-            return switchTo(number: number)
+            return switchTo(number: number, on: mainDisplay?.id)
         case .switchToPrevious:
-            return switchToPrevious()
+            return mainDisplay.map { switchToPrevious(on: $0.id) } ?? []
         case .cycleZone:
             return cycleZone()
         case .sendFrontWindow(let number):

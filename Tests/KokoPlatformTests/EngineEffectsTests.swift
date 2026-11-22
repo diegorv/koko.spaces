@@ -157,7 +157,7 @@ struct EngineEffectsTests {
         #expect(afterFinderSend.last == .activateKoko)
         #expect(!afterFinderSend.contains { if case .restore(finder31, _) = $0 { true } else { false } })
         #expect(!afterFinderSend.contains(.focus(finder31)))
-        #expect(engine.state.shownOnMainDisplay == WorkspaceID(rawValue: 1))
+        #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 1))
         #expect(engine.state.focusedWindow == nil)
         #expect(
             engine.state.windows.values.first { $0.binding == finder31 }?.visibility == .parked(lastShown: notesFrame))

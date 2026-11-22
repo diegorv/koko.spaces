@@ -51,7 +51,7 @@ struct CycleZoneTests {
 
             expectInvariantsHold(state)
             #expect(effects == [.focus(window: key(next), binding: binding)])
-            #expect(state.activeWorkspace?.lastFocused == member(next))
+            #expect(state.shownWorkspace(on: main)?.lastFocused == member(next))
             #expect(state.focusHistory.first == member(next))
             #expect(state.windows == windows)
         }
@@ -64,7 +64,7 @@ struct CycleZoneTests {
 
         expectInvariantsHold(state)
         #expect(effects == [.focus(window: key(1), binding: terminal11)])
-        #expect(state.activeWorkspace?.lastFocused == member(1))
+        #expect(state.shownWorkspace(on: main)?.lastFocused == member(1))
     }
 
     @Test func `a window of the zone that is left alone is skipped`() throws {

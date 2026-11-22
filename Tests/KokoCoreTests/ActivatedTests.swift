@@ -131,11 +131,11 @@ struct ActivatedTests {
 
         expectInvariantsHold(state)
         #expect(effects == [.focus(window: key(3), binding: terminal12)])
-        #expect(state.shownOnMainDisplay == workspace2)
+        #expect(state.desk.shown[main] == workspace2)
         #expect(state.desk.view == (isBuilding ? .building : .normal))
         #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
         #expect(state.workspaces.map(\.members) == membership)
-        #expect(state.activeWorkspace?.lastFocused == member(3))
+        #expect(state.shownWorkspace(on: main)?.lastFocused == member(3))
     }
 
     @Test
@@ -185,7 +185,7 @@ struct ActivatedTests {
                 == Desk(
                     shown: [Fixtures.mainDisplay.id: workspace1], previous: [Fixtures.mainDisplay.id: workspace2],
                     view: .normal))
-        #expect(state.activeWorkspace?.lastFocused == member(2))
+        #expect(state.shownWorkspace(on: main)?.lastFocused == member(2))
     }
 
     @Test
@@ -208,11 +208,11 @@ struct ActivatedTests {
         #expect(memberWindows(of: workspace2, in: state) == [key(2), key(3)])
         #expect(memberWindows(of: workspace1, in: state) == [key(1)])
         #expect(
-            state.activeWorkspace?.arrangements[state.currentConfiguration]?.placements[member(2)]
+            state.shownWorkspace(on: main)?.arrangements[state.currentConfiguration]?.placements[member(2)]
                 == .free(frame: mailFrame, display: main))
         let placementsLeft = state.workspaces[0].arrangements.values.map(\.placements)
         #expect(placementsLeft.allSatisfy { $0[member(2)] == nil })
-        #expect(state.activeWorkspace?.lastFocused == member(2))
+        #expect(state.shownWorkspace(on: main)?.lastFocused == member(2))
     }
 
     @Test

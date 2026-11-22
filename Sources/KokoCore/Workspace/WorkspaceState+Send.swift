@@ -1,11 +1,13 @@
 extension WorkspaceState {
-    /// The `switchToNumber` rule: a switch to the workspace numbered
-    /// `number`; with no such workspace, the announcement alone (story 53).
-    mutating func switchTo(number: Int) -> [Effect] {
+    /// The `switchToNumber` rule: a switch of `display` to the workspace
+    /// numbered `number`; with no such workspace, the announcement alone
+    /// (story 53), even with no display to switch (nil).
+    mutating func switchTo(number: Int, on display: DisplayID?) -> [Effect] {
         guard let workspace = workspaces.first(where: { $0.number == number }) else {
             return [Self.noWorkspace(number)]
         }
-        return switchTo(workspace.id)
+        guard let display else { return [] }
+        return switchTo(workspace.id, on: display)
     }
 
     /// The `sendFrontWindow` rule (the spec's "Core rules"). The front window
@@ -25,7 +27,7 @@ extension WorkspaceState {
     /// focused: the window stays shown until show all ends.
     mutating func sendFrontWindow(toNumber number: Int) -> [Effect] {
         guard let main = mainDisplay,
-            let source = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }),
+            let source = workspaces.firstIndex(where: { $0.id == desk.shown[main.id] }),
             let memberID = workspaces[source].lastFocused,
             let member = workspaces[source].members[memberID],
             let key = member.window, let window = windows[key], !window.isLeftAlone,

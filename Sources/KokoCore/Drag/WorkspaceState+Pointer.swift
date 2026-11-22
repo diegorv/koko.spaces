@@ -4,10 +4,15 @@ extension WorkspaceState {
     /// The drag tracker: follows a drag from mouse-down to drop (idle, armed,
     /// moving, resizing). A mouse-down arms only over a shown member of a
     /// workspace shown on some display, never during show all (OQ-4); a
-    /// parked window is never armed. Mouse-up always returns to idle.
+    /// parked window is never armed. Mouse-up always returns to idle. Every
+    /// mouse-down, over a window or the bare desktop, makes the display under
+    /// it the focused display; one on no display leaves it.
     mutating func track(_ pointer: PointerEvent) -> [Effect] {
         switch pointer {
         case .down(let location, let window):
+            if let display = displays.first(where: { $0.frame.rect.contains(location) }) {
+                focusedDisplay = display.id
+            }
             drag = window.flatMap { grab(at: location, over: $0) }.map(DragState.armed) ?? .idle
             return []
         case .dragged(let location, let frame):
@@ -166,7 +171,7 @@ extension WorkspaceState {
     /// The zones of the active workspace on the main display, as global frames.
     func mainDisplayZones() -> [(id: ZoneID, frame: Frame)] {
         guard let main = mainDisplay,
-            let layout = activeWorkspace?.arrangements[currentConfiguration]?.zoneLayouts[main.id]
+            let layout = shownWorkspace(on: main.id)?.arrangements[currentConfiguration]?.zoneLayouts[main.id]
         else { return [] }
         return layout.zones.map {
             ($0.id, Frame(ZoneGeometry.frame(for: $0.rect.fraction, in: main.visibleFrame.rect)))

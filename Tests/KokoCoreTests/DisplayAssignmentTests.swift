@@ -76,7 +76,7 @@ struct DisplayAssignmentTests {
         }
         #expect(windowIDs(state.workspaces[0]) == [11])
         #expect(windowIDs(state.workspaces[1]) == [12])
-        #expect(state.activeWorkspace?.id == workspace1)
+        #expect(state.shownWorkspace(on: macBook)?.id == workspace1)
     }
 
     // MARK: The rule

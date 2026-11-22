@@ -84,8 +84,8 @@ struct NewWorkspaceTests {
         let unnumbered = state.workspaces.filter { $0.number == nil }
         #expect(unnumbered.map(\.name) == ["Workspace 10", "Workspace 11"])
         #expect(state.workspaces.suffix(2).map(\.name) == ["Workspace 10", "Workspace 11"])
-        #expect(state.shownOnMainDisplay == unnumbered.last?.id)
-        #expect(state.previousOnMainDisplay == unnumbered.first?.id)
+        #expect(state.desk.shown[main] == unnumbered.last?.id)
+        #expect(state.desk.previous[main] == unnumbered.first?.id)
         #expect(state.desk.view == .building)
     }
 
@@ -236,7 +236,7 @@ struct NewWorkspaceTests {
                     Fixtures.app(pid: 502, bundleID: "com.apple.Notes", windows: [Fixtures.window(21, notesFrame)]),
                 ])))
         let notes = WindowKey(rawValue: 3)
-        #expect(state.activeWorkspace?.members.values.map(\.window) == [notes])
+        #expect(state.shownWorkspace(on: main)?.members.values.map(\.window) == [notes])
 
         _ = state.handle(.cancelNewWorkspace)
 

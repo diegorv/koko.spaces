@@ -25,7 +25,7 @@ struct DropTests {
     }
 
     private func placement(_ state: WorkspaceState, _ member: Int) -> Placement? {
-        state.activeWorkspace?.arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: member)]
+        state.shownWorkspace(on: main)?.arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: member)]
     }
 
     /// Expects the window with key and member `number` to be a member of the
@@ -44,12 +44,14 @@ struct DropTests {
                 == .free(frame: frame, display: side), sourceLocation: sourceLocation)
         #expect(state.windows[key]?.display == side, sourceLocation: sourceLocation)
         #expect(state.windows[key]?.visibility == .shown(frame: frame), sourceLocation: sourceLocation)
-        #expect(state.activeWorkspace?.members[member] == nil, sourceLocation: sourceLocation)
+        #expect(state.shownWorkspace(on: main)?.members[member] == nil, sourceLocation: sourceLocation)
         #expect(placement(state, number) == nil, sourceLocation: sourceLocation)
     }
 
     private func rightZone(_ state: WorkspaceState) throws -> ZoneID {
-        try #require(state.activeWorkspace?.arrangements[state.currentConfiguration]?.zoneLayouts[main]).zones[1].id
+        try #require(state.shownWorkspace(on: main)?.arrangements[state.currentConfiguration]?.zoneLayouts[main]).zones[
+            1
+        ].id
     }
 
     /// Grabs window `windowID` (at `frame`) by `titleBar`, moves it by its
@@ -150,7 +152,7 @@ struct DropTests {
 
         #expect(drop.effects == [])
         expectCrossedToTheSideDisplay(state, 1, at: drop.frame)
-        #expect(state.activeWorkspace?.members[MemberID(rawValue: 2)]?.window == WindowKey(rawValue: 2))
+        #expect(state.shownWorkspace(on: main)?.members[MemberID(rawValue: 2)]?.window == WindowKey(rawValue: 2))
     }
 
     // MARK: Observed during a drag
@@ -192,7 +194,7 @@ struct DropTests {
         observe(&state, hangingOnSide, vimFrame)
 
         #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: terminalFrame))
-        #expect(state.activeWorkspace?.members[MemberID(rawValue: 1)]?.window == WindowKey(rawValue: 1))
+        #expect(state.shownWorkspace(on: main)?.members[MemberID(rawValue: 1)]?.window == WindowKey(rawValue: 1))
         let effects = state.handle(.pointer(.up(location: inRightHalf, frame: hangingOnSide)))
         expectInvariantsHold(state)
         #expect(effects == [.restore(window: WindowKey(rawValue: 1), binding: terminal11, frame: rightHalf)])
@@ -207,7 +209,7 @@ struct DropTests {
 
         observe(&state, hangingOnSide, onSide)
 
-        #expect(state.activeWorkspace?.members[MemberID(rawValue: 1)]?.window == WindowKey(rawValue: 1))
+        #expect(state.shownWorkspace(on: main)?.members[MemberID(rawValue: 1)]?.window == WindowKey(rawValue: 1))
         expectCrossedToTheSideDisplay(state, 2, at: onSide)
     }
 
@@ -266,7 +268,8 @@ struct DropTests {
     @Test
     func `a free drop that leaves the window's centre off the main display records nothing`() {
         var state = twoTerminalWindows()
-        let before = state
+        var before = state
+        before.focusedDisplay = main
 
         // Grabbed near its left edge, the window hangs mostly past the right edge of the only display.
         let drop = dragAndDrop(

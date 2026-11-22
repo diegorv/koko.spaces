@@ -64,7 +64,7 @@ struct ShowAllTests {
         expectInvariantsHold(state)
         #expect(effects == [.restore(window: key(2), binding: notes21, frame: notesFrame)])
         #expect(state.desk.view == .showingAll)
-        #expect(state.shownOnMainDisplay == workspace1)
+        #expect(state.desk.shown[main] == workspace1)
         #expect(state.workspaces == workspaces)
         #expect(state.windows[key(1)]?.visibility == .shown(frame: terminalFrame))
         #expect(state.windows[key(2)]?.visibility == .shown(frame: notesFrame))
@@ -108,7 +108,7 @@ struct ShowAllTests {
                     view: .normal))
         #expect(activeEffects == [.park(window: key(2), binding: notes21, position: parkPoint)])
         #expect(toActive.desk.view == .normal)
-        #expect(toActive.shownOnMainDisplay == workspace1)
+        #expect(toActive.desk.shown[main] == workspace1)
     }
 
     @Test func `entering build mode ends show all and parks the other workspaces' windows`() {
@@ -174,7 +174,7 @@ struct ShowAllTests {
         expectInvariantsHold(state)
         #expect(effects == [])
         #expect(state.desk.view == .showingAll)
-        let active = try #require(state.activeWorkspace)
+        let active = try #require(state.shownWorkspace(on: main))
         let member = try #require(active.members.values.first { $0.window == key(3) })
         #expect(active.id == workspace1)
         #expect(
@@ -229,7 +229,7 @@ struct ShowAllTests {
         expectInvariantsHold(state)
         #expect(effects == [])
         #expect(state.desk.view == .showingAll)
-        #expect(state.shownOnMainDisplay == workspace1)
+        #expect(state.desk.shown[main] == workspace1)
     }
 
     @Test func `a relaunch from show all resumes the active workspace in the normal view`() {
@@ -245,7 +245,7 @@ struct ShowAllTests {
         expectInvariantsHold(relaunched)
         #expect(effects == [.park(window: key(2), binding: notes21, position: parkPoint)])
         #expect(relaunched.desk.view == .normal)
-        #expect(relaunched.shownOnMainDisplay == workspace1)
+        #expect(relaunched.desk.shown[main] == workspace1)
     }
 
     @Test func `quitting during show all keeps every window on screen`() {

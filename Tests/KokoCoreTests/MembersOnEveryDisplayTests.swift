@@ -201,7 +201,8 @@ struct MembersOnEveryDisplayTests {
         var state = desk()
         let rightHalf = Frame(x: 735, y: 33, width: 735, height: 857)
         let rightZone = try #require(
-            state.activeWorkspace?.arrangements[state.currentConfiguration]?.zoneLayouts[macBook]?.zones[1].id)
+            state.shownWorkspace(on: macBook)?.arrangements[state.currentConfiguration]?.zoneLayouts[macBook]?.zones[1]
+                .id)
         let terminalMember = MemberID(rawValue: 1)
         state.workspaces[0].arrangements[state.currentConfiguration]?.placements[terminalMember] = .zone(
             id: rightZone, display: macBook)

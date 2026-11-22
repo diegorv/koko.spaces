@@ -97,7 +97,7 @@ struct LeftAloneComebackTests {
         #expect(state.namePrompt == nil)
         #expect(state.windows[key(2)]?.visibility == .shown(frame: mailFrame))
         #expect(state.windows[key(2)]?.isLeftAlone == false)
-        #expect(state.activeWorkspace?.lastFocused == member(2))
+        #expect(state.shownWorkspace(on: main)?.lastFocused == member(2))
     }
 
     @Test func `a minimized member of the active workspace observed restored stops being left alone, nothing moves`() {
@@ -141,7 +141,7 @@ struct LeftAloneComebackTests {
         expectInvariantsHold(state)
         #expect(effects == [.restore(window: key(2), binding: mail31, frame: rightHalf)])
         #expect(state.windows[key(2)]?.visibility == .shown(frame: rightHalf))
-        #expect(state.shownOnMainDisplay == workspace1)
+        #expect(state.desk.shown[main] == workspace1)
     }
 
     @Test func `a parked member of another workspace whose app is unhidden stays parked and switches nothing`() {

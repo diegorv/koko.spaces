@@ -89,7 +89,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
     /// `appName` gives the name macOS shows for an app, or nil when it cannot.
     package init(state: WorkspaceState, appName: (BundleID) -> String?) {
         schemaVersion = Self.currentSchemaVersion
-        activeWorkspace = state.shownOnMainDisplay?.rawValue
+        activeWorkspace = state.mainDisplay.flatMap { state.desk.shown[$0.id] }?.rawValue
         let configuration = state.currentConfiguration
         workspaces = state.workspaces.map { workspace in
             let arrangement = workspace.arrangements[configuration]

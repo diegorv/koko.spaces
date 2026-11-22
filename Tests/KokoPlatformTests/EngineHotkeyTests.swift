@@ -87,7 +87,7 @@ struct EngineHotkeyTests {
 
         #expect(hud.announcements == [Engine.grantTip, "No workspace 5"])
         #expect(engine.state.workspaces.map(\.name) == ["Workspace 1", "Workspace 2"])
-        #expect(engine.state.shownOnMainDisplay == WorkspaceID(rawValue: 2))
+        #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 2))
     }
 
     @Test func `a hotkey that fails to register is listed as unavailable until the service stops`() {

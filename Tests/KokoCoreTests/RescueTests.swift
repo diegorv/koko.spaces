@@ -65,9 +65,9 @@ struct RescueTests {
         #expect(effects == [.restore(window: key, binding: binding, frame: centred(size))])
         #expect(state.windows[key]?.visibility == .shown(frame: centred(size)))
         let member = MemberID(rawValue: 2)
-        #expect(state.activeWorkspace?.members[member]?.window == key)
+        #expect(state.shownWorkspace(on: main)?.members[member]?.window == key)
         #expect(
-            state.activeWorkspace?.arrangements[state.currentConfiguration]?.placements[member]
+            state.shownWorkspace(on: main)?.arrangements[state.currentConfiguration]?.placements[member]
                 == .free(frame: centred(size), display: main))
     }
 

@@ -66,7 +66,7 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
         protocolVersion = Self.currentProtocolVersion
         self.pid = pid
         ready = state.isLaunched
-        active = state.shownOnMainDisplay?.rawValue
+        active = state.mainDisplay.flatMap { state.desk.shown[$0.id] }?.rawValue
         workspaces = state.workspaces.map { workspace in
             let bundleIDs = Set(workspace.members.values.filter { $0.window != nil }.map(\.app))
             return Workspace(

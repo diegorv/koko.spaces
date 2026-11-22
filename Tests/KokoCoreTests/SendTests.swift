@@ -75,7 +75,7 @@ struct SendTests {
         let switchEffects = switched.handle(.switchTo(workspace3))
 
         expectInvariantsHold(state)
-        #expect(state.shownOnMainDisplay == workspace3)
+        #expect(state.desk.shown[main] == workspace3)
         #expect(effects == switchEffects)
         #expect(state == switched)
     }
@@ -107,7 +107,7 @@ struct SendTests {
             target.arrangements[state.currentConfiguration]?.placements
                 == [member(1): .free(frame: terminalFrame, display: main)])
         #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
-        #expect(state.shownOnMainDisplay == workspace1)
+        #expect(state.desk.shown[main] == workspace1)
     }
 
     @Test func `after a relaunch, which forgets the focus order, sending focuses the shown member with the lowest key`()
@@ -202,7 +202,7 @@ struct SendTests {
         let effects = state.handle(.activated(pid: activated.pid, focusedWindow: activated.window))
 
         expectInvariantsHold(state)
-        #expect(state.shownOnMainDisplay == workspace2)
+        #expect(state.desk.shown[main] == workspace2)
         #expect(
             effects.contains {
                 if case .focus(_, let binding) = $0 { binding.windowID == activated.window } else { false }

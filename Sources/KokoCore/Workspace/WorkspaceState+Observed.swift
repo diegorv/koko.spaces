@@ -268,7 +268,7 @@ extension WorkspaceState {
         if let key = outOfPlace.first(where: { !isParked($0) && isOfAHiddenWorkspace($0) }), let owner = owner(of: key)
         {
             markFocused(key)
-            return switchDesk(to: workspaces[owner].id)
+            return mainDisplay.map { switchDesk(to: workspaces[owner].id, on: $0.id) } ?? ([], [])
         }
         guard !outOfPlace.isEmpty else { return ([], []) }
         return (reassertEveryDisplay(), [])

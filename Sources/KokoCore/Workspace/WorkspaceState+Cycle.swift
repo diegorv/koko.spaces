@@ -8,7 +8,7 @@ extension WorkspaceState {
     /// the most recently focused member. Nothing changes when the front
     /// window is missing, not tracked, free, or alone in its zone.
     mutating func cycleZone() -> [Effect] {
-        guard let index = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }),
+        guard let main = mainDisplay, let index = workspaces.firstIndex(where: { $0.id == desk.shown[main.id] }),
             let front = workspaces[index].lastFocused,
             let frontKey = workspaces[index].members[front]?.window, windows[frontKey] != nil,
             let placements = workspaces[index].arrangements[currentConfiguration]?.placements,

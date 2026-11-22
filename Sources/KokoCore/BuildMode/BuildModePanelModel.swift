@@ -25,8 +25,8 @@ package struct BuildModePanelModel: Equatable, Sendable {
 
     /// `userTemplates` are your own, from the settings, listed after the built-in ones.
     package init?(_ state: WorkspaceState, userTemplates: [Template] = []) {
-        guard state.desk.view == .building, state.namePrompt == nil, let workspace = state.activeWorkspace,
-            let main = state.mainDisplay
+        guard state.desk.view == .building, state.namePrompt == nil, let main = state.mainDisplay,
+            let workspace = state.shownWorkspace(on: main.id)
         else { return nil }
         let rects = state.activeZonesOnMainDisplay
         self.workspace = workspace.id

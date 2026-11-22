@@ -148,7 +148,8 @@ package struct StatusMenuModel: Equatable, Sendable {
         state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool,
         hotkeys: HotkeySettings = HotkeySettings(), unavailableHotkeys: [KeyCombination] = []
     ) {
-        let name = state.activeWorkspace?.name ?? ""
+        let main = state.mainDisplay?.id
+        let name = main.flatMap(state.shownWorkspace(on:))?.name ?? ""
         label =
             state.desk.view == .showingAll
             ? Self.showAllLabel : name.count > Self.labelLimit ? name.prefix(Self.labelLimit - 1) + "…" : name
@@ -174,7 +175,7 @@ package struct StatusMenuModel: Equatable, Sendable {
             return .workspace(
                 WorkspaceRow(
                     id: $0.id, title: "\($0.name) · \(count) \(count == 1 ? "window" : "windows")",
-                    isChecked: $0.id == state.shownOnMainDisplay, number: $0.number,
+                    isChecked: $0.id == main.flatMap { state.desk.shown[$0] }, number: $0.number,
                     shortcut: $0.number.flatMap { String($0).first }.map {
                         KeyCombination($0, modifiers: hotkeys.switchModifiers)
                     }))

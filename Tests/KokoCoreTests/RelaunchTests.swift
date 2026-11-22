@@ -250,7 +250,7 @@ struct RelaunchTests {
                     window: WindowKey(rawValue: 2), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 12),
                     position: CGPoint(x: 1511, y: 981)),
             ])
-        #expect(state.shownOnMainDisplay == WorkspaceID(rawValue: 2))
+        #expect(state.desk.shown[main] == WorkspaceID(rawValue: 2))
         #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .parked(lastShown: terminalFrame))
         #expect(state.windows[WindowKey(rawValue: 2)]?.visibility == .parked(lastShown: notesFrame))
         // Chat's window 32, an active member already in place, gets nothing.

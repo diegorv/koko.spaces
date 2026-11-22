@@ -18,7 +18,7 @@ struct FocusBorderModelTests {
         var state = Fixtures.launchedState(apps: [
             Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame), Fixtures.window(12, vimFrame)])
         ])
-        let index = try #require(state.workspaces.firstIndex { $0.id == state.shownOnMainDisplay })
+        let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[Fixtures.mainDisplay.id] })
         let configuration = state.currentConfiguration
         let leftZone = try #require(
             state.workspaces[index].arrangements[configuration]?.zoneLayouts[Fixtures.mainDisplay.id]
@@ -73,12 +73,12 @@ struct FocusBorderModelTests {
     @Test func `a shown zoned member of a workspace that is not active has no border`() throws {
         // Invariant 4 parks such a window; the model does not rely on it.
         var state = try zonedTerminal()
-        let first = state.shownOnMainDisplay
+        let first = state.desk.shown[Fixtures.mainDisplay.id]
         _ = state.handle(.newWorkspace)
         _ = state.handle(.setBuildMode(false))
         state.windows[key(1)]?.visibility = .shown(frame: leftHalf)
 
-        #expect(state.shownOnMainDisplay != first)
+        #expect(state.desk.shown[Fixtures.mainDisplay.id] != first)
         #expect(FocusBorderModel(state) == none)
     }
 

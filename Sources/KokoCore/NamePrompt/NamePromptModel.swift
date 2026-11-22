@@ -44,9 +44,9 @@ package struct NamePromptModel: Equatable, Sendable {
         } else if let renaming, state.workspaces.contains(where: { $0.id == renaming }) {
             (kind, id) = (.rename, renaming)
         } else if isNamingTemplate {
-            (kind, id) = (.saveTemplate, state.shownOnMainDisplay)
+            (kind, id) = (.saveTemplate, state.mainDisplay.flatMap { state.desk.shown[$0.id] })
         } else if renamingTemplate != nil {
-            (kind, id) = (.renameTemplate, state.shownOnMainDisplay)
+            (kind, id) = (.renameTemplate, state.mainDisplay.flatMap { state.desk.shown[$0.id] })
         } else {
             return nil
         }

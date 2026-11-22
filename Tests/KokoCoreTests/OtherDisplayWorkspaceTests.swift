@@ -65,7 +65,7 @@ struct OtherDisplayWorkspaceTests {
         case "build mode": _ = state.handle(.setBuildMode(true))
         default: _ = state.handle(.newWorkspace)
         }
-        let own = try #require(state.shownOnMainDisplay)
+        let own = try #require(state.desk.shown[macBook])
         var expected = state
         let ownEffects = expected.handle(.switchTo(own))
 

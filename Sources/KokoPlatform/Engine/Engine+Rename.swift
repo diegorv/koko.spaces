@@ -5,7 +5,7 @@ extension Engine {
     /// with its name, in place of an open template prompt; does nothing
     /// while no workspace is active.
     package func openRename() {
-        guard let active = state.shownOnMainDisplay else { return }
+        guard let main = state.mainDisplay, let active = state.desk.shown[main.id] else { return }
         isNamingTemplate = false
         renamingTemplate = nil
         renaming = active

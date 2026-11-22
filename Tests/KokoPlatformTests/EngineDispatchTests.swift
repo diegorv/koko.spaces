@@ -124,7 +124,7 @@ struct EngineDispatchTests {
         windowSystem.releaseCalls()
         await engine.waitForEffects()
 
-        #expect(engine.state.shownOnMainDisplay == WorkspaceID(rawValue: 2))
+        #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 2))
         #expect(windowSystem.frame(of: 11) == Frame(x: 1511, y: 941, width: 800, height: 500))
         #expect(windowSystem.frame(of: 12) == Frame(x: 1511, y: 941, width: 800, height: 500))
         #expect(windowSystem.frame(of: 21) == notesFrame)
@@ -498,7 +498,7 @@ struct EngineDispatchTests {
         await engine.process(.observed(await observation()))
         await engine.waitForEffects()
 
-        #expect(engine.state.shownOnMainDisplay == WorkspaceID(rawValue: 1))
+        #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 1))
         #expect(windowSystem.frame(of: 12) == vimFrame)
         #expect(leftAtParkPoint.windows.isEmpty)
     }
@@ -536,7 +536,7 @@ struct EngineDispatchTests {
         await engine.waitForEffects()
 
         #expect(windowSystem.calls == calls)
-        #expect(engine.state.shownOnMainDisplay == WorkspaceID(rawValue: 1))
+        #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 1))
     }
 
     @Test
@@ -557,7 +557,7 @@ struct EngineDispatchTests {
         await engine.process(.observed(await observation()))
         await engine.waitForEffects()
 
-        #expect(engine.state.shownOnMainDisplay == WorkspaceID(rawValue: 1))
+        #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 1))
         #expect(
             windowSystem.calls == [
                 .park(terminal12, parkPoint), .restore(terminal12, vimFrame), .focus(terminal11),
@@ -587,7 +587,7 @@ struct EngineDispatchTests {
         await engine.process(.observed(await observation()))
         await engine.waitForEffects()
 
-        #expect(engine.state.shownOnMainDisplay == WorkspaceID(rawValue: 1))
+        #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 1))
         #expect(calls(of: 502).last.map { if case .park = $0 { true } else { false } } == true)
         #expect(windowSystem.frame(of: 21) != notesFrame)
         #expect(cappedReparks.windows.isEmpty)

@@ -2,7 +2,7 @@ import CoreGraphics
 
 extension WorkspaceState {
     /// The `switchTo` rule (the spec's "Core rules"): `target` becomes the
-    /// workspace shown on the main display and the one it showed its
+    /// workspace shown on `display` and the one it showed its
     /// `previous`, in the normal view, and every connected display is
     /// re-asserted (`reassertEveryDisplay`): its members come back to their
     /// placements, the windows of the workspace it hid are parked, and other
@@ -14,34 +14,38 @@ extension WorkspaceState {
     /// `previous`, returns effects only for windows out of place, and focuses
     /// nothing. Switching to a workspace shown on another display does the
     /// same and then activates koko: it moves no window until switching acts
-    /// on the focused display. Either way the name prompt closes. A workspace
-    /// that does not exist, or a switch before the first launch or with no
-    /// main display, changes nothing.
-    mutating func switchTo(_ target: WorkspaceID) -> [Effect] {
-        let (moves, focus) = switchDesk(to: target)
+    /// on the focused display. Either way the name prompt closes, and
+    /// `display` becomes the focused display.
+    /// A workspace that does not exist, or a switch
+    /// before the first launch or on a display
+    /// that shows nothing, changes nothing.
+    mutating func switchTo(_ target: WorkspaceID, on display: DisplayID) -> [Effect] {
+        let (moves, focus) = switchDesk(to: target, on: display)
         return moves + focus
     }
 
-    /// `switchTo`, with its restores and parks apart from its focus, so a
-    /// caller can add parks of its own before the focus.
-    mutating func switchDesk(to target: WorkspaceID) -> (moves: [Effect], focus: [Effect]) {
-        guard let main = mainDisplay, let active = desk.shown[main.id], workspaces.contains(where: { $0.id == target })
+    /// `switchTo(_:on:)`, with its restores and parks apart from its focus,
+    /// so a caller can add parks of its own before the focus.
+    mutating func switchDesk(to target: WorkspaceID, on display: DisplayID) -> (moves: [Effect], focus: [Effect]) {
+        guard let active = desk.shown[display], workspaces.contains(where: { $0.id == target })
         else { return ([], []) }
+        focusedDisplay = display
         desk.view = .normal
         namePrompt = nil
         guard target != active else { return (reassertEveryDisplay(), []) }
         guard isHidden(target) else { return (reassertEveryDisplay(), [.activateKoko]) }
-        desk.previous[main.id] = active
-        desk.shown[main.id] = target
+        desk.previous[display] = active
+        desk.shown[display] = target
         return (reassertEveryDisplay(), focusEffect())
     }
 
-    /// The `switchToPrevious` rule: a switch to `previous`. The switch makes
-    /// the workspace it left the new `previous`, so a second press comes
-    /// back; only one step is remembered. With no `previous`, nothing changes.
-    mutating func switchToPrevious() -> [Effect] {
-        guard let previous = previousOnMainDisplay else { return [] }
-        return switchTo(previous)
+    /// The `switchToPrevious` rule: a switch of `display` to its `previous`.
+    /// The switch makes the workspace it left the new `previous`, so a
+    /// second press comes back; only one step is remembered. With no
+    /// `previous`, nothing changes.
+    mutating func switchToPrevious(on display: DisplayID) -> [Effect] {
+        guard let previous = desk.previous[display] else { return [] }
+        return switchTo(previous, on: display)
     }
 
     /// The `newWorkspace` rule: a workspace with the lowest free number from
@@ -90,7 +94,7 @@ extension WorkspaceState {
     /// remembered. With no prompt open, or no hidden workspace, nothing
     /// changes.
     mutating func cancelNewWorkspace() -> [Effect] {
-        let previous = previousOnMainDisplay.flatMap { isHidden($0) ? $0 : nil }
+        let previous = mainDisplay.flatMap { desk.previous[$0.id] }.flatMap { isHidden($0) ? $0 : nil }
         guard let main = mainDisplay, let created = namePrompt, created == desk.shown[main.id],
             let index = workspaces.firstIndex(where: { $0.id == created }),
             let destination = previous ?? lowestHiddenWorkspace(),
@@ -268,7 +272,8 @@ extension WorkspaceState {
     /// shown member, koko is activated, so the keyboard never stays with a
     /// window just parked.
     mutating func focusEffect() -> [Effect] {
-        guard let index = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }) else { return [] }
+        guard let main = mainDisplay, let index = workspaces.firstIndex(where: { $0.id == desk.shown[main.id] })
+        else { return [] }
         let focus = focusShownMember(
             ofWorkspaceAt: index, preferring: workspaces[index].lastFocused.map { [$0] } ?? [])
         guard focus.isEmpty else { return focus }

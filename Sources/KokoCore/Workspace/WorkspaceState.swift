@@ -26,6 +26,12 @@ package struct WorkspaceState: Equatable, Sendable {
     /// left it; nil when the focused window is one koko does not track.
     /// Transient, never part of the runtime state.
     package var focusedWindow: WindowKey?
+    /// The display hotkeys and menu actions are to act on (ADR-0010): that
+    /// of the last activated tracked window, the last mouse-down or the last
+    /// switch. koko's own activation and untracked windows leave it alone,
+    /// and it is nil once that display goes away. Transient, never part of
+    /// the runtime state.
+    package var focusedDisplay: DisplayID?
     /// The new workspace the name prompt asks a name for, while the prompt
     /// is open: from `newWorkspace` until its name is confirmed, it is
     /// cancelled, a switch or build mode ends. Transient, never part of the
@@ -57,26 +63,22 @@ package struct WorkspaceState: Equatable, Sendable {
     /// After the first `launched` event there is always a workspace.
     package var isLaunched: Bool { !workspaces.isEmpty }
 
-    /// The workspace shown on the main display; nil before the first launch
-    /// and while no main display is known.
-    package var shownOnMainDisplay: WorkspaceID? {
-        mainDisplay.flatMap { desk.shown[$0.id] }
+    /// The workspace shown on `display`; nil when it shows none.
+    package func shownWorkspace(on display: DisplayID) -> Workspace? {
+        workspaces.first { $0.id == desk.shown[display] }
     }
 
-    /// The workspace the main display showed before its last switch.
-    package var previousOnMainDisplay: WorkspaceID? {
-        mainDisplay.flatMap { desk.previous[$0.id] }
-    }
+    /// The display hotkeys and menu actions are to act on: the focused
+    /// display, else the main display; nil while no main display is known.
+    package var targetDisplay: DisplayID? { focusedDisplay ?? mainDisplay?.id }
 
-    /// The workspace shown on the main display.
-    package var activeWorkspace: Workspace? {
-        workspaces.first { $0.id == shownOnMainDisplay }
-    }
+    /// The workspace shown on `targetDisplay`.
+    package var targetWorkspace: Workspace? { targetDisplay.flatMap(shownWorkspace(on:)) }
 }
 
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
-/// transient `drag`, `eligibility`, `focusHistory` and `focusedWindow`, which
-/// a decoded state starts afresh.
+/// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow` and
+/// `focusedDisplay`, which a decoded state starts afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs

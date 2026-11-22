@@ -19,12 +19,12 @@ package struct DeleteConfirmationModel: Equatable, Sendable {
         else { return nil }
         self.workspace = workspace
         self.destination = destination
-        active = state.shownOnMainDisplay
+        active = state.mainDisplay.flatMap { state.desk.shown[$0.id] }
         message = "Delete “\(deleted.name)”?"
         // The active workspace's windows are on screen, and during show all
         // every workspace's are; otherwise another one's are parked until the delete.
         detail =
-            workspace == state.shownOnMainDisplay || state.desk.view == .showingAll
+            workspace == active || state.desk.view == .showingAll
             ? "Its windows stay on screen and move to “\(target.name)”."
             : "Its windows come back on screen and move to “\(target.name)”."
     }
@@ -33,6 +33,7 @@ package struct DeleteConfirmationModel: Equatable, Sendable {
     /// while the alert is open: after a switch the windows would go
     /// somewhere the alert did not name, and the workspace may be gone.
     package func isCurrent(in state: WorkspaceState) -> Bool {
-        state.shownOnMainDisplay == active && state.deleteDestination(of: workspace) == destination
+        state.mainDisplay.flatMap { state.desk.shown[$0.id] } == active
+            && state.deleteDestination(of: workspace) == destination
     }
 }

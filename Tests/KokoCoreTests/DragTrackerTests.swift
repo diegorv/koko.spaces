@@ -27,7 +27,8 @@ struct DragTrackerTests {
 
     private func leftZone(_ state: WorkspaceState) throws -> ZoneID {
         try #require(
-            state.activeWorkspace?.arrangements[state.currentConfiguration]?.zoneLayouts[Fixtures.mainDisplay.id]
+            state.shownWorkspace(on: Fixtures.mainDisplay.id)?.arrangements[state.currentConfiguration]?.zoneLayouts[
+                Fixtures.mainDisplay.id]
         )
         .zones[0].id
     }
@@ -160,7 +161,8 @@ struct DragTrackerTests {
     @Test
     func `a click without a move changes nothing`() {
         var state = twoTerminalWindows()
-        let before = state
+        var before = state
+        before.focusedDisplay = Fixtures.mainDisplay.id
 
         _ = state.handle(.pointer(.down(location: titleBar, window: entry(11, bounds: terminalFrame))))
         let effects = state.handle(.pointer(.up(location: titleBar, frame: terminalFrame)))

@@ -78,7 +78,7 @@ struct DisplayChangeTests {
         try placeInTheRightHalf(&state, workspace: index, member: member(4))
         _ = state.handle(.setBuildMode(false))
         expectInvariantsHold(state)
-        #expect(state.shownOnMainDisplay == notesWorkspace)
+        #expect(state.desk.shown[laptop.id] == notesWorkspace)
         return state
     }
 

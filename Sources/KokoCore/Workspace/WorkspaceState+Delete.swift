@@ -8,14 +8,14 @@ extension WorkspaceState {
     /// or one that does not exist. Nil too for `previous` while the name
     /// prompt is open: Cancel switches back to `previous`, so it must stay.
     package func deleteDestination(of workspace: WorkspaceID) -> WorkspaceID? {
-        guard let active = shownOnMainDisplay, workspaces.count > displays.count,
+        guard let main = mainDisplay?.id, let active = desk.shown[main], workspaces.count > displays.count,
             workspaces.contains(where: { $0.id == workspace })
         else { return nil }
         guard workspace == active else {
             guard isHidden(workspace) else { return nil }
-            return namePrompt != nil && workspace == previousOnMainDisplay ? nil : active
+            return namePrompt != nil && workspace == desk.previous[main] ? nil : active
         }
-        if let previous = previousOnMainDisplay, previous != workspace, isHidden(previous) { return previous }
+        if let previous = desk.previous[main], previous != workspace, isHidden(previous) { return previous }
         return lowestHiddenWorkspace()
     }
 
@@ -50,7 +50,7 @@ extension WorkspaceState {
 
         let effects: [Effect]
         if workspace == desk.shown[main.id] {
-            effects = switchTo(destination)
+            effects = switchTo(destination, on: main.id)
         } else {
             effects = desk.view == .showingAll ? [] : reassertEveryDisplay()
         }

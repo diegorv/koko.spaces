@@ -11,7 +11,9 @@ extension WorkspaceState {
     /// 4. A parked window of another hidden workspace: the main display
     ///    switches to its workspace and focuses it.
     ///
-    /// Each branch makes the window it focuses the focused window.
+    /// Each branch makes the window it focuses the focused window, and its
+    /// display the focused display: branches 1 and 2 the focused window's,
+    /// branch 3 the main display, branch 4 through its switch.
     ///
     /// An untracked window changes nothing but clear the focused window, and
     /// a parked member of a workspace shown on any display changes nothing:
@@ -31,11 +33,13 @@ extension WorkspaceState {
         guard case .parked(let lastShown) = window.visibility else {
             markFocused(window.key)
             self.focusedWindow = window.key
+            focusedDisplay = window.display
             return []
         }
         if let sibling = shownActiveMember(of: pid) {
             markFocused(sibling.key)
             self.focusedWindow = sibling.key
+            focusedDisplay = sibling.display
             return [.focus(window: sibling.key, binding: sibling.binding)]
         }
         guard let owner = owner(of: window.key), isHidden(workspaces[owner].id) else { return [] }
@@ -44,7 +48,7 @@ extension WorkspaceState {
         }
         markFocused(window.key)
         self.focusedWindow = window.key
-        return switchTo(workspaces[owner].id)
+        return mainDisplay.map { switchTo(workspaces[owner].id, on: $0.id) } ?? []
     }
 
     /// Makes the window's member its workspace's most recently focused one
@@ -59,11 +63,11 @@ extension WorkspaceState {
         }
     }
 
-    /// The active workspace's shown window of the app `pid` that is not left
-    /// alone, first in the focus history, else the one with the lowest
-    /// window key; nil when it has none.
+    /// The main display's workspace's shown window of the app `pid` that is
+    /// not left alone, first in the focus history, else the one with the
+    /// lowest window key; nil when it has none.
     private func shownActiveMember(of pid: Int32) -> TrackedWindow? {
-        guard let workspace = activeWorkspace else { return nil }
+        guard let main = mainDisplay, let workspace = shownWorkspace(on: main.id) else { return nil }
         var shown: [MemberID: TrackedWindow] = [:]
         for member in workspace.members.values {
             guard let key = member.window, let window = windows[key], window.binding.pid == pid,
@@ -85,7 +89,7 @@ extension WorkspaceState {
     private mutating func bringIntoActiveWorkspace(_ window: TrackedWindow, from source: Int, at frame: Frame)
         -> [Effect]
     {
-        guard let main = mainDisplay, let target = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }),
+        guard let main = mainDisplay, let target = workspaces.firstIndex(where: { $0.id == desk.shown[main.id] }),
             let member = workspaces[source].members.values.first(where: { $0.window == window.key })
         else { return [] }
         moveMember(
@@ -95,6 +99,7 @@ extension WorkspaceState {
         windows[window.key]?.visibility = .shown(frame: restored)
         markFocused(window.key)
         focusedWindow = window.key
+        focusedDisplay = main.id
         return [.restore(window: window.key, binding: window.binding, frame: restored)]
     }
 }

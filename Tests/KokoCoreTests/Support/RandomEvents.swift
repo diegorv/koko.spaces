@@ -165,8 +165,9 @@ struct RandomEvents {
             if roll < 0.09 { return .switchToPrevious }
             return roll < 0.095 ? .cycleZone : nil
         }
-        let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != state.shownOnMainDisplay })
-        let members = Set(state.activeWorkspace?.members.values.compactMap(\.window) ?? [])
+        let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != Self.shownOnTheMainDisplay(state) })
+        let members = Set(
+            state.mainDisplay.flatMap { state.shownWorkspace(on: $0.id) }?.members.values.compactMap(\.window) ?? [])
         let shown = state.windows.values.filter { window in
             guard members.contains(window.key), !window.isLeftAlone, case .shown = window.visibility else {
                 return false
@@ -220,9 +221,14 @@ struct RandomEvents {
     /// send it, else of any workspace or of one that is gone.
     private mutating func deletion(_ state: WorkspaceState) -> Event {
         let roll = Double.random(in: 0..<1, using: &hotkeys)
-        if roll < 0.6, let active = state.shownOnMainDisplay { return .delete(active) }
+        if roll < 0.6, let active = Self.shownOnTheMainDisplay(state) { return .delete(active) }
         if roll < 0.9, let workspace = state.workspaces.randomElement(using: &hotkeys) { return .delete(workspace.id) }
         return .delete(WorkspaceID(rawValue: Int.random(in: 1...20, using: &hotkeys)))
+    }
+
+    /// The workspace shown on `state`'s main display, whichever display that is.
+    private static func shownOnTheMainDisplay(_ state: WorkspaceState) -> WorkspaceID? {
+        state.mainDisplay.flatMap { state.desk.shown[$0.id] }
     }
 
     /// Mostly the number of one of `workspaces`, else any digit.
@@ -294,7 +300,8 @@ struct RandomEvents {
     /// workspace, else any window of a running app (shown, untracked or
     /// none), sometimes an app koko never saw.
     private mutating func activated(_ state: WorkspaceState) -> Event {
-        let active = Set(state.activeWorkspace?.members.values.compactMap(\.window) ?? [])
+        let active = Set(
+            state.mainDisplay.flatMap { state.shownWorkspace(on: $0.id) }?.members.values.compactMap(\.window) ?? [])
         let shownHere = Set(
             state.windows.values.filter { window in
                 guard active.contains(window.key), !window.isLeftAlone, case .shown = window.visibility else {

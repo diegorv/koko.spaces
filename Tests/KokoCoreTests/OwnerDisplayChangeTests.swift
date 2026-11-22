@@ -50,7 +50,7 @@ struct OwnerDisplayChangeTests {
         try placeInTheRightHalf(&state, workspace: index, member: MemberID(rawValue: 4))
         _ = state.handle(.setBuildMode(false))
         expectInvariantsHold(state)
-        #expect(state.shownOnMainDisplay == notes)
+        #expect(state.mainDisplay.flatMap { state.desk.shown[$0.id] } == notes)
         #expect(notes == WorkspaceID(rawValue: displays.count + 1))
         return state
     }
@@ -149,7 +149,7 @@ struct OwnerDisplayChangeTests {
         throws
     {
         var state = try ownerDesk(on: Fixtures.arrangementA)
-        let notes = try #require(state.shownOnMainDisplay)
+        let notes = try #require(state.desk.shown[Fixtures.macBookID])
         let external = Fixtures.externalID
         let workspace2 = WorkspaceID(rawValue: 2)
         #expect(state.desk.shown == [Fixtures.macBookID: notes, external: workspace2])
@@ -172,7 +172,7 @@ struct OwnerDisplayChangeTests {
 
     @Test func `a relaunch from the state saved after a lid close resumes every workspace`() throws {
         var state = try ownerDesk(on: Fixtures.arrangementA)
-        let notes = try #require(state.shownOnMainDisplay)
+        let notes = try #require(state.desk.shown[Fixtures.macBookID])
         _ = state.handle(.observed(observation(Fixtures.lidClosed)))
         let saved = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
 
@@ -191,7 +191,7 @@ struct OwnerDisplayChangeTests {
         throws
     {
         let state = try ownerDesk(on: Fixtures.arrangementA)
-        let notes = try #require(state.shownOnMainDisplay)
+        let notes = try #require(state.desk.shown[Fixtures.macBookID])
         let saved = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
 
         var relaunched = WorkspaceState()

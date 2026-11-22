@@ -275,12 +275,13 @@ struct EnginePointerTests {
     }
 
     private func arrangement(in engine: Engine) throws -> Arrangement {
-        try #require(engine.state.activeWorkspace?.arrangements[engine.state.currentConfiguration])
+        try #require(engine.state.shownWorkspace(on: laptop.id)?.arrangements[engine.state.currentConfiguration])
     }
 
     private func placement(of window: LiveBinding, in engine: Engine) throws -> Placement? {
         let key = try #require(key(of: window.windowID, in: engine))
-        let member = try #require(engine.state.activeWorkspace?.members.values.first { $0.window == key }?.id)
+        let member = try #require(
+            engine.state.shownWorkspace(on: laptop.id)?.members.values.first { $0.window == key }?.id)
         return try arrangement(in: engine).placements[member]
     }
 

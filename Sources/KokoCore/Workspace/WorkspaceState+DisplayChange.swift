@@ -40,6 +40,8 @@ extension WorkspaceState {
     /// elsewhere) gets a free placement at its window's frame, on its
     /// window's display.
     ///
+    /// A focused display that is gone is no longer focused.
+    ///
     /// Observed displays with no main display are not adopted.
     mutating func adoptDisplays(_ observed: [Display]) {
         guard let main = observed.first(where: \.isMain) else { return }
@@ -50,6 +52,7 @@ extension WorkspaceState {
         let configuration = currentConfiguration
         let connected = Set(displays.map(\.id))
         let gone = old.filter { !connected.contains($0.id) }
+        if let focused = focusedDisplay, !connected.contains(focused) { focusedDisplay = nil }
 
         if desk.shown.isEmpty, let first = workspaces.first { desk.shown[main.id] = first.id }
         var lost: [WorkspaceID] = []

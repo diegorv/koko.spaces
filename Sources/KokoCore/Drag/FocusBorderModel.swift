@@ -15,7 +15,7 @@ package struct FocusBorderModel: Equatable, Sendable {
         guard state.drag == .idle, state.desk.view == .normal,
             let key = state.focusedWindow, let window = state.windows[key],
             !window.isLeftAlone, case .shown(let frame) = window.visibility,
-            let workspace = state.activeWorkspace,
+            let main = state.mainDisplay, let workspace = state.shownWorkspace(on: main.id),
             let member = workspace.members.values.first(where: { $0.window == key }),
             case .zone = workspace.arrangements[state.currentConfiguration]?.placements[member.id]
         else {

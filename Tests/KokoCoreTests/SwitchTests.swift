@@ -320,7 +320,7 @@ struct SwitchTests {
         let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
 
         expectInvariantsHold(state)
-        #expect(state.shownOnMainDisplay == workspace2)
+        #expect(state.desk.shown[main] == workspace2)
         #expect(effects.contains(.focus(window: key(2), binding: finder31)))
     }
 
@@ -363,7 +363,7 @@ struct SwitchTests {
         #expect(unlaunched == WorkspaceState())
 
         var launched = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame)])])
-        #expect(launched.previousOnMainDisplay == nil)
+        #expect(launched.desk.previous[main] == nil)
         let beforeLaunched = launched
         #expect(launched.handle(.switchToPrevious) == [])
         #expect(launched == beforeLaunched)
@@ -371,7 +371,7 @@ struct SwitchTests {
         var deleted = try twoWorkspaces()
         _ = deleted.handle(.delete(workspace2))
         expectInvariantsHold(deleted)
-        #expect(deleted.previousOnMainDisplay == nil)
+        #expect(deleted.desk.previous[main] == nil)
         let beforeDeleted = deleted
         #expect(deleted.handle(.switchToPrevious) == [])
         #expect(deleted == beforeDeleted)

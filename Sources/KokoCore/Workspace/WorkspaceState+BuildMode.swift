@@ -8,7 +8,7 @@ extension WorkspaceState {
     /// workspace has no layout there.
     package var activeZonesOnMainDisplay: [ZoneRect]? {
         guard let main = mainDisplay else { return nil }
-        return activeWorkspace?.arrangements[currentConfiguration]?.zoneLayouts[main.id]?.zones.map(\.rect)
+        return shownWorkspace(on: main.id)?.arrangements[currentConfiguration]?.zoneLayouts[main.id]?.zones.map(\.rect)
     }
 
     /// The `setBuildMode` rule: entering sets the building view and leaving
@@ -40,7 +40,7 @@ extension WorkspaceState {
     /// with no zones, or a display not observed, changes nothing.
     mutating func chooseTemplate(_ template: Template, on display: DisplayID) -> [Effect] {
         guard !template.zones.isEmpty, let target = displays.first(where: { $0.id == display }),
-            let workspace = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay })
+            let main = mainDisplay, let workspace = workspaces.firstIndex(where: { $0.id == desk.shown[main.id] })
         else { return [] }
         let configuration = currentConfiguration
         let empty = Arrangement(zoneLayouts: [:], placements: [:])

@@ -636,7 +636,7 @@ struct DisplayChangeKeepsWorkspacesTests {
         world.shift([11, 21, 31], by: shift)
         _ = observe(&state, Fixtures.arrangementB, &world)
         _ = state.handle(.setBuildMode(true))
-        #expect(state.shownOnMainDisplay == workspace2)
+        #expect(state.desk.shown[external] == workspace2)
 
         #expect(ZoneOverlayModel(state).zones == [])
 
@@ -705,7 +705,7 @@ struct DisplayChangeKeepsWorkspacesTests {
         _ = observe(&relaunched, Fixtures.arrangementA, &world)
         _ = relaunched.handle(.setBuildMode(true))
 
-        let shown = try #require(relaunched.activeWorkspace)
+        let shown = try #require(relaunched.shownWorkspace(on: macBook))
         #expect(shown.arrangements[arrangement]?.zoneLayouts[macBook] == nil)
         #expect(ZoneOverlayModel(relaunched).zones == [])
     }
