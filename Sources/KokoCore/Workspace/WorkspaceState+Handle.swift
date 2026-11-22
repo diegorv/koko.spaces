@@ -91,6 +91,8 @@ extension WorkspaceState {
             return []
         case .cycleVariant:
             return cycleVariant()
+        case .moveShownWorkspace(let direction):
+            return moveShownWorkspace(direction)
         case .chooseVariant(let index, let display):
             return chooseVariant(index, on: display)
         case .addVariant(let name, let display):

@@ -144,6 +144,10 @@ _Avoid_: home display, force assignment, assigned monitor
 Showing a workspace on one display: its members come back to their placements there, that display's previous workspace is parked, and its zone layout takes effect there. The other displays are untouched. Switching to a workspace another display already shows only moves focus there; no window moves (ADR-0010).
 _Avoid_: launch, load, restore (for the whole operation), apply
 
+**Workspace move**:
+⌃⌥⌘→ or ⌃⌥⌘←: the focused display and the next (previous) display swap their shown workspaces; the keyboard goes with the moved one. Not a send, which moves one window's membership.
+_Avoid_: move-workspace-to-monitor, summon
+
 **Park / parked**:
 Moving a window so that only a one-point sliver stays inside a corner of its display, which keeps it out of sight without minimizing or hiding it (AeroSpace's technique). A parked window remembers its last shown frame. "Unpark" means putting it back.
 _Avoid_: hide (that is ⌘H), minimize, stash, off-screen (as a verb)
@@ -273,7 +277,7 @@ A part of the shell that exists only while koko is trusted (AX observers, the mo
 _Avoid_: daemon, worker (a worker is the per-app AX thread)
 
 **Bindings table**:
-The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: three families, switch, send and zone (the switch and send families a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧; the zone family one pressed with F1–F9, by default ⌃⌥⌘, kept as `zoneModifiers`) and the single bindings (new workspace, build mode, show all, back, cycle, cycle variants; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘L). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
+The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: three families, switch, send and zone (the switch and send families a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧; the zone family one pressed with F1–F9, by default ⌃⌥⌘, kept as `zoneModifiers`) and the single bindings (new workspace, build mode, show all, back, cycle, cycle variants, move workspace to the next and previous display; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘L, ⌃⌥⌘→, ⌃⌥⌘←). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
 _Avoid_: keymap, shortcuts config
 
 **Engine**:

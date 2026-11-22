@@ -18,6 +18,17 @@ struct HotkeyRowTests {
                 == .accepted(HotkeySettings(cycleVariant: recorded)))
     }
 
+    @Test func `⌃⌥→ recorded on the next display row becomes its binding`() {
+        let recorded = KeyCombination("→", modifiers: [.control, .option])
+
+        #expect(
+            HotkeyRow.moveToNextDisplay.recording(recorded, in: HotkeySettings())
+                == .accepted(HotkeySettings(moveWorkspaceToNextDisplay: recorded)))
+        #expect(
+            HotkeyRow.moveToPreviousDisplay.recording(recorded, in: HotkeySettings())
+                == .accepted(HotkeySettings(moveWorkspaceToPreviousDisplay: recorded)))
+    }
+
     @Test func `a family keeps only the recorded modifiers and moves all nine bindings`() {
         let recording = HotkeyRow.switchFamily.recording(
             KeyCombination("4", modifiers: [.control, .option]), in: HotkeySettings())
@@ -56,6 +67,14 @@ struct HotkeyRowTests {
         (.newWorkspace, KeyCombination("C", modifiers: hyper), "⌃⌥⌘C is already used by Cycle stacked windows."),
         (.cycle, KeyCombination("L", modifiers: hyper), "⌃⌥⌘L is already used by Cycle variants."),
         (.cycleVariant, KeyCombination("M", modifiers: hyper), "⌃⌥⌘M is already used by Build mode."),
+        (
+            .showAll, KeyCombination("→", modifiers: hyper),
+            "⌃⌥⌘→ is already used by Move workspace to next display."
+        ),
+        (
+            .moveToNextDisplay, KeyCombination("←", modifiers: hyper),
+            "⌃⌥⌘← is already used by Move workspace to previous display."
+        ),
         (.showAll, KeyCombination("3", modifiers: hyper), "⌃⌥⌘3 is already used by Switch to workspace."),
         (
             .back, KeyCombination("7", modifiers: hyper.union(.shift)),
@@ -151,6 +170,7 @@ struct HotkeyRowTests {
             HotkeyRow.allCases.map(\.title) == [
                 "Switch to workspace", "Send window to workspace", "Put window in zone", "New workspace", "Build mode",
                 "Show all windows", "Previous workspace", "Cycle stacked windows", "Cycle variants",
+                "Move workspace to next display", "Move workspace to previous display",
             ])
     }
 

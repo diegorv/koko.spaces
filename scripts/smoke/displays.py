@@ -23,6 +23,12 @@ click and back after (kk.aside_bare_point), and the label says so. The click
 needs "Click wallpaper to reveal desktop" set to "Only in Stage Manager";
 with "Always" it slides every window aside, so the check exits 2.
 
+In both, ⌃⌥⌘→ with a tracked window of the MacBook in front swaps the two
+displays' workspaces (daily-workflow-gaps Issue 02): the window keeps the
+keyboard and shows on the second display, and the second display's old
+windows show on the MacBook; ⌃⌥⌘← swaps them back, every window within 2
+points of its frame before.
+
 In both, ⌃⌥⌘⇧ and the number of the workspace the second display shows,
 pressed with a window of the MacBook in front (Chrome in A, VS Code in B),
 sends that window there: it shows on the second display, a member of its
@@ -166,6 +172,49 @@ def switch_only_the_other_display(label, macbook, other):
     undo()
 
 
+def centred_on(window_id, screen, p):
+    w = kk.window(window_id, p)
+    return w is not None and w["onscreen"] and (kk.screen_of(w, p) or {}).get("key") == screen["key"]
+
+
+def move_the_shown_workspace(label, macbook, other):
+    """With a tracked window of `macbook`'s workspace focused, ⌃⌥⌘→ swaps the
+    workspaces `macbook` and `other` show: the window keeps the keyboard and
+    shows on `other`, and `other`'s old windows show on `macbook`. ⌃⌥⌘←
+    swaps them back, each window within 2 points of its frame before."""
+    before = kk.state()["desk"]["shown"]
+    mine, theirs = before.get(macbook["key"]), before.get(other["key"])
+    p = kk.probe()
+    tracked = kk.tracked_window_ids()
+    frames = {i: f for screen in (macbook, other) for i, f in frames_on(screen, p).items() if i in tracked}
+    on_other = [i for i in frames if centred_on(i, other, p)]
+    front = next((i for i in sorted(frames) if centred_on(i, macbook, p)), None)
+    kk.check(mine is not None and theirs is not None and front is not None,
+             f"{label}: a workspace on each display ({mine}, {theirs}) and a tracked window on {macbook['name']}")
+    if mine is None or theirs is None or front is None or not kk.focus(front):
+        return
+    app = kk.focused().get("app")
+    kk.key(124)
+    swapped = kk.wait(lambda: kk.state()["desk"]["shown"] == {**before, macbook["key"]: theirs, other["key"]: mine})
+    kk.sleep(1)
+    kk.check(swapped, f"{label}: ⌃⌥⌘→ swapped the workspaces of {macbook['name']} and {other['name']}")
+    now = kk.focused()
+    kk.check(now.get("app") == app and now.get("window") == front,
+             f"{label}: {app}'s window {front} keeps the keyboard ({now})")
+    p = kk.probe()
+    kk.check(centred_on(front, other, p), f"{label}: {app}'s window {front} shows on {other['name']}")
+    stray = [i for i in on_other if not centred_on(i, macbook, p)]
+    kk.check(not stray, f"{label}: {other['name']}'s old windows show on {macbook['name']} {stray or ''}")
+    kk.key(123)
+    back = kk.wait(lambda: kk.state()["desk"]["shown"] == before)
+    kk.sleep(1)
+    kk.check(back, f"{label}: ⌃⌥⌘← swapped them back")
+    p = kk.probe()
+    off = [i for i, f in frames.items()
+           if (now_frame := kk.frame(i, p)) is None or any(abs(a - b) > 2 for a, b in zip(now_frame, f))]
+    kk.check(not off, f"{label}: every window is back within 2 points of its frame {off or ''}")
+
+
 def send_to_the_other_display(label, app, macbook, other):
     """Opens a window of `app` on `macbook` and sends it with ⌃⌥⌘⇧ and the
     number of the workspace `other` shows; it must then show on `other`."""
@@ -205,6 +254,7 @@ try:
     switch_on_main_and_back("A", [(app, w) for app, w in (("VS Code", moved), ("iTerm", dragged)) if w is not None],
                             other)
     switch_only_the_other_display("A", macbook, other)
+    move_the_shown_workspace("A", macbook, other)
     send_to_the_other_display("A", "Google Chrome", macbook, other)
 
     place((242, 1080), (0, 0))
@@ -223,6 +273,7 @@ try:
         check_in(moved, macbook, "B: the iTerm window moved onto the MacBook by Accessibility")
         switch_on_main_and_back("B", [("iTerm", moved)], macbook)
     switch_only_the_other_display("B", macbook, other)
+    move_the_shown_workspace("B", macbook, other)
     send_to_the_other_display("B", "Visual Studio Code", macbook, other)
 finally:
     place((0, 0), (-242, -1080))

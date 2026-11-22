@@ -43,9 +43,22 @@ struct HotkeyTests {
     }
 
     @Test func `a key code with no character gives no key combination`() {
-        // `kVK_F10` and `kVK_LeftArrow`.
+        // `kVK_F10` and `kVK_UpArrow`.
         #expect(Hotkey(keyCode: 0x6D, modifiers: [.control]).keys == nil)
-        #expect(Hotkey(keyCode: 0x7B, modifiers: [.control]).keys == nil)
+        #expect(Hotkey(keyCode: 0x7E, modifiers: [.control]).keys == nil)
+    }
+
+    /// `kVK_RightArrow` and `kVK_LeftArrow`, from Carbon's Events.h.
+    @Test(arguments: [(Character("→"), UInt32(0x7C)), ("←", 0x7B)])
+    func `the right and left arrows map to their key codes`(key: Character, keyCode: UInt32) {
+        #expect(Hotkey(KeyCombination(key, modifiers: [.control, .option, .command]))?.keyCode == keyCode)
+    }
+
+    @Test func `an arrow key-down, which carries the Fn and numeric pad flags, gives back ⌃⌥⌘→`() {
+        let hotkey = Hotkey(keyCode: 0x7C, eventFlags: [.control, .option, .command, .function, .numericPad])
+
+        #expect(hotkey.keys == KeyCombination("→", modifiers: [.control, .option, .command]))
+        #expect(hotkey.keys?.name == "⌃⌥⌘→")
     }
 
     /// `kVK_F1` to `kVK_F9`, from Carbon's Events.h.

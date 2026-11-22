@@ -55,7 +55,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:173-184`, `Sou
 
 `core` · `tested`
 
-⌃⌥⌘B switches the target display to its `previous`, the workspace it showed before its last switch, exactly as choosing it would, and leaves the other displays alone: the same restores, parks and focus, and it ends build mode and show all and closes an open name prompt (a workspace just created with ⌃⌥⌘N stays, under its pre-filled name). The switch makes the workspace it left the new `previous`, so pressing it again comes back, like `cd -`. Only one step is remembered. With no `previous` (the first launch, after Cancel at the name prompt, or after `previous` was deleted) it does nothing and shows nothing, and so it does before the first launch. A switch to the active workspace keeps `previous`, so it does not change where ⌃⌥⌘B goes.
+⌃⌥⌘B switches the target display to its `previous`, the workspace it showed before its last switch, exactly as choosing it would, and leaves the other displays alone: the same restores, parks and focus, and it ends build mode and show all and closes an open name prompt (a workspace just created with ⌃⌥⌘N stays, under its pre-filled name). The switch makes the workspace it left the new `previous`, so pressing it again comes back, like `cd -`. Only one step is remembered. With no `previous` (the first launch, after Cancel at the name prompt, or after `previous` was deleted) it does nothing and shows nothing, and so it does before the first launch. A switch to the active workspace keeps `previous`, so it does not change where ⌃⌥⌘B goes. A workspace move (⌃⌥⌘→, ⌃⌥⌘←) leaves `previous` as it was on both displays, since it hides no workspace, so ⌃⌥⌘B on each display goes on toggling its own history (see [Displays](displays.md#moving-the-shown-workspace-to-the-next-display); `MoveWorkspaceTests."a move leaves previous and returning alone, and ⌃⌥⌘B on the AW then goes to the AW's own previous"`).
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:22-38`, `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:51-52`, `SwitchTests` "switching to the previous workspace does what switching to it does, and a second press comes back", `FocusedDisplaySwitchTests` "⌃⌥⌘B on the AW2724HF toggles its previous workspace and leaves the MacBook alone", "switching to the previous workspace with none, or before the first launch, changes nothing", "switching to the previous workspace while the name prompt is open closes it and keeps the new workspace", "switching to the previous workspace during show all or build mode does what switching to it does", `HotkeyBindingTests` "⌃⌥⌘B switches to the previous workspace". Not pressed on the real Mac (Issue 07 Comments name the missing key press for ⌃⌥⌘C; no hand check of ⌃⌥⌘B is recorded either).
 
@@ -79,7 +79,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:35-50`, `Focus
 
 `core` · `tested`
 
-Any switch, to another workspace or to the active one, sets the normal view: build mode ends and an open name prompt closes. A workspace just created with ⌃⌥⌘N stays, under its pre-filled name. See [Build mode and templates](build-mode-and-templates.md).
+Any switch, to another workspace or to the active one, sets the normal view: build mode ends and an open name prompt closes. A workspace just created with ⌃⌥⌘N stays, under its pre-filled name. A workspace move (⌃⌥⌘→, ⌃⌥⌘←) ends them the same way (`MoveWorkspaceTests."a move in build mode with the name prompt open ends both and keeps the new workspace"`; see [Displays](displays.md#moving-the-shown-workspace-to-the-next-display)). See [Build mode and templates](build-mode-and-templates.md).
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24-25`, `BuildModeTests` "a switch while building ends build mode", `NewWorkspaceTests` "switching from a workspace being built returns to the normal view", "a switch or leaving build mode closes the prompt and keeps the new workspace"
 
@@ -216,6 +216,7 @@ Show all ends, and windows are parked again on every display according to the wo
 - you enter build mode (⌃⌥⌘M or the menu); ⌃⌥⌘N also enters build mode and parks everything;
 - you delete a workspace a display shows, the active one or the one another display shows, which switches that display (untested from show all; see [Workspaces](workspaces.md#left-alone-windows-and-a-delete-during-show-all));
 - the display configuration changes (see [Displays](displays.md));
+- you move the shown workspace to another display (⌃⌥⌘→, ⌃⌥⌘←), which swaps two displays' workspaces and parks the hidden workspaces' windows (`MoveWorkspaceTests."from show all a move ends it, parks the hidden workspace's windows and swaps"`; see [Displays](displays.md#moving-the-shown-workspace-to-the-next-display));
 - koko relaunches: it resumes the active workspace in the normal view.
 
 Leaving build mode while not building does not end it (untested). Quitting during show all leaves every window on screen (see [Persistence and recovery](persistence-and-recovery.md)).

@@ -21,8 +21,8 @@ package struct KeyCombination: Hashable, Sendable {
         }
     }
 
-    /// The character printed on the key: a digit, an uppercase letter, ⎋ for
-    /// Esc, or one of `functionKeys`.
+    /// The character printed on the key: a digit, an uppercase letter, ← or →
+    /// for an arrow, ⎋ for Esc, or one of `functionKeys`.
     package let key: Character
     package let modifiers: Modifiers
 
@@ -36,8 +36,9 @@ package struct KeyCombination: Hashable, Sendable {
 
     /// The keys a hotkey in the settings can use: the uppercase letters, the
     /// digits and the US punctuation keys, the keys that print one character
-    /// on a US layout. The platform has a key code for each.
-    package static let bindableKeys = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-=[];',./\\`")
+    /// on a US layout, and the left and right arrows (U+2190, U+2192). The
+    /// platform has a key code for each.
+    package static let bindableKeys = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-=[];',./\\`←→")
 
     /// F1 to F9, as AppKit's `NSF1FunctionKey` … `NSF9FunctionKey` characters
     /// (U+F704 to U+F70C, NSEvent.h). Only the zone family binds them.

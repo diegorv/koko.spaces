@@ -32,7 +32,8 @@ struct SettingsCodecTests {
                 showAll: KeyCombination("A", modifiers: [.control, .option]),
                 back: KeyCombination("`", modifiers: [.control]),
                 cycle: KeyCombination("]", modifiers: [.option, .command]),
-                cycleVariant: KeyCombination("V", modifiers: [.control, .option]))),
+                cycleVariant: KeyCombination("V", modifiers: [.control, .option]),
+                moveWorkspaceToNextDisplay: KeyCombination("→", modifiers: [.option, .shift]))),
         UserSettings(variants: [
             3: [
                 VariantDefinition(name: "side by side", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)]),
@@ -401,10 +402,16 @@ struct SettingsCodecTests {
         let cycleVariant = try #require(hotkeys["cycleVariant"] as? [String: Any])
         #expect(cycleVariant["key"] as? String == "L")
         #expect(cycleVariant["modifiers"] as? [String] == ["control", "option", "command"])
+        let next = try #require(hotkeys["moveWorkspaceToNextDisplay"] as? [String: Any])
+        #expect(next["key"] as? String == "→")
+        #expect(next["modifiers"] as? [String] == ["control", "option", "command"])
+        let previous = try #require(hotkeys["moveWorkspaceToPreviousDisplay"] as? [String: Any])
+        #expect(previous["key"] as? String == "←")
+        #expect(previous["modifiers"] as? [String] == ["control", "option", "command"])
         #expect(
             Set(hotkeys.keys) == [
                 "switchModifiers", "sendModifiers", "zoneModifiers", "newWorkspace", "buildMode", "showAll", "back",
-                "cycle", "cycleVariant",
+                "cycle", "cycleVariant", "moveWorkspaceToNextDisplay", "moveWorkspaceToPreviousDisplay",
             ])
     }
 
@@ -424,6 +431,12 @@ struct SettingsCodecTests {
         #expect(
             try SettingsCodec.decode(data(root)).hotkeys.cycleVariant
                 == KeyCombination("L", modifiers: [.control, .option, .command]))
+        #expect(
+            try SettingsCodec.decode(data(root)).hotkeys.moveWorkspaceToNextDisplay
+                == KeyCombination("→", modifiers: [.control, .option, .command]))
+        #expect(
+            try SettingsCodec.decode(data(root)).hotkeys.moveWorkspaceToPreviousDisplay
+                == KeyCombination("←", modifiers: [.control, .option, .command]))
     }
 
     @Test func `a letter written in lowercase is read as its key`() throws {

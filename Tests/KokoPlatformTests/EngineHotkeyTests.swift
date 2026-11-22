@@ -33,6 +33,10 @@ struct EngineHotkeyTests {
     private let lKeyCode: UInt32 = 0x25
     /// `kVK_Return`.
     private let returnKeyCode: UInt32 = 0x24
+    /// `kVK_RightArrow`.
+    private let rightArrowKeyCode: UInt32 = 0x7C
+    /// `kVK_LeftArrow`.
+    private let leftArrowKeyCode: UInt32 = 0x7B
 
     init() {
         hotkeys = HotkeyService(registry: registry, buildModeBindings: HotkeyBinding.buildMode)
@@ -41,13 +45,15 @@ struct EngineHotkeyTests {
     /// An Engine whose services are the hotkey service and the effect dispatcher.
     private func makeEngine(
         settings: UserSettings = UserSettings(), windowSystem: FakeWindowSystem = FakeWindowSystem(),
-        displays: [Display]? = nil
+        displays: [Display]? = nil, runtimeStateFile: FakeRuntimeStateFile = FakeRuntimeStateFile(),
+        barSnapshotFile: FakeBarSnapshotFile? = nil
     ) -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: windowSystem,
-            runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
+            runtimeStateFile: runtimeStateFile, bootSession: BootSessionID(rawValue: 1),
             trustSource: trustSource, nativeTilingDetector: FakeNativeTilingDetector(initial: false),
-            services: [hotkeys], hud: hud, scheduler: FakeScheduler(), settings: settings)
+            services: [hotkeys], hud: hud, scheduler: FakeScheduler(), barSnapshotFile: barSnapshotFile,
+            settings: settings)
         hotkeys.engine = engine
         engine.watchTrustAndTiling()
         return engine
@@ -63,6 +69,8 @@ struct EngineHotkeyTests {
                 Hotkey(keyCode: nKeyCode, modifiers: hyper), Hotkey(keyCode: mKeyCode, modifiers: hyper),
                 Hotkey(keyCode: zeroKeyCode, modifiers: hyper), Hotkey(keyCode: bKeyCode, modifiers: hyper),
                 Hotkey(keyCode: cKeyCode, modifiers: hyper), Hotkey(keyCode: lKeyCode, modifiers: hyper),
+                Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper),
+                Hotkey(keyCode: leftArrowKeyCode, modifiers: hyper),
             ])
     }
 
@@ -72,11 +80,11 @@ struct EngineHotkeyTests {
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
-        #expect(registry.calls.count == 33)
+        #expect(registry.calls.count == 35)
 
         trustSource.report(false)
         #expect(registry.registered == [])
-        #expect(registry.calls.count == 66)
+        #expect(registry.calls.count == 70)
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
@@ -179,6 +187,63 @@ struct EngineHotkeyTests {
         #expect(windowSystem.frame(of: 21) == externalLeftHalf)
         #expect(windowSystem.frame(of: 11) == macBookWindow)
         #expect(windowSystem.calls.suffix(2) == [.restore(textEdit21, externalLeftHalf), .focus(textEdit21)])
+    }
+
+    @Test
+    func
+        `on arrangement A, ⌃⌥⌘→ writes the swapped desk before the restores, moves each window to the other display and keeps the keyboard with the moved one`()
+        async throws
+    {
+        let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+        let textEditFrame = Frame(x: -100, y: -900, width: 800, height: 500)
+        let windowSystem = FakeWindowSystem(apps: [
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 11, frame: terminalFrame)
+                ])),
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.TextEdit"), pid: 502, processStart: 5_020,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 21, frame: textEditFrame)
+                ])),
+        ])
+        let file = FakeRuntimeStateFile()
+        let snapshotFile = FakeBarSnapshotFile()
+        let (macBook, external) = (OwnerDisplays.arrangementA[0], OwnerDisplays.arrangementA[1])
+        let engine = makeEngine(
+            windowSystem: windowSystem, displays: OwnerDisplays.arrangementA, runtimeStateFile: file,
+            barSnapshotFile: snapshotFile)
+        trustSource.report(true)
+        await engine.launching?.value
+        // Armed after the launch, so the first restore it sees is the move's.
+        var shownAtFirstRestore: [DisplayID: WorkspaceID]?
+        windowSystem.willCall = { call in
+            guard case .restore = call, shownAtFirstRestore == nil else { return }
+            shownAtFirstRestore = try? file.writtenState()?.desk.shown
+        }
+        let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        registry.press(Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper))
+        engine.finish()
+        await engine.run()
+        await engine.writing?.value
+        await engine.snapshotWriting?.value
+
+        // The launch shows Workspace 1 on the main display and Workspace 2 on the AW.
+        let swapped = [macBook.id: WorkspaceID(rawValue: 2), external.id: WorkspaceID(rawValue: 1)]
+        #expect(engine.state.desk.shown == swapped)
+        #expect(shownAtFirstRestore == swapped)
+        #expect(external.frame.rect.contains(try #require(windowSystem.frame(of: 11)).center))
+        #expect(macBook.frame.rect.contains(try #require(windowSystem.frame(of: 21)).center))
+        #expect(windowSystem.calls.last == .focus(terminal11))
+        let displays = try #require(snapshotFile.written.last?.displays)
+        #expect(
+            Dictionary(uniqueKeysWithValues: displays.map { ($0.id, $0.active) })
+                == [macBook.id.key: 2, external.id.key: 1])
     }
 
     @Test func `⌃⌥⌘F3 with Halves shows No zone 3`() async {
@@ -437,7 +502,7 @@ struct EngineHotkeyTests {
         engine.finish()
         await loop.value
         let mainTableCalls = registry.calls.filter { $0 != .register(.escape) && $0 != .unregister(.escape) }
-        #expect(mainTableCalls.count == 33)
+        #expect(mainTableCalls.count == 35)
         #expect(registry.registered == everyHotkey)
     }
 

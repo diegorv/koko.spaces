@@ -26,6 +26,8 @@ struct HotkeySettingsTests {
                 HotkeyBinding(keys: KeyCombination("B", modifiers: hyper), event: .switchToPrevious),
                 HotkeyBinding(keys: KeyCombination("C", modifiers: hyper), event: .cycleZone),
                 HotkeyBinding(keys: KeyCombination("L", modifiers: hyper), event: .cycleVariant),
+                HotkeyBinding(keys: KeyCombination("→", modifiers: hyper), event: .moveShownWorkspace(.next)),
+                HotkeyBinding(keys: KeyCombination("←", modifiers: hyper), event: .moveShownWorkspace(.previous)),
             ])
         #expect(HotkeySettings().problem == nil)
     }
@@ -39,12 +41,14 @@ struct HotkeySettingsTests {
             showAll: KeyCombination("A", modifiers: [.control, .option]),
             back: KeyCombination("`", modifiers: [.control]),
             cycle: KeyCombination("]", modifiers: [.option, .command]),
-            cycleVariant: KeyCombination("V", modifiers: [.control, .option]))
+            cycleVariant: KeyCombination("V", modifiers: [.control, .option]),
+            moveWorkspaceToNextDisplay: KeyCombination("→", modifiers: [.option, .command]),
+            moveWorkspaceToPreviousDisplay: KeyCombination("←", modifiers: [.option, .command]))
 
         #expect(
             settings.bindings.map(\.keys.name)
                 == (1...9).map { "⌃⌥\($0)" } + (1...9).map { "⌃⌥⇧\($0)" } + (1...9).map { "⌃⌥F\($0)" } + [
-                    "⌥⌘⇧T", "⌃⌥/", "⌃⌥A", "⌃`", "⌥⌘]", "⌃⌥V",
+                    "⌥⌘⇧T", "⌃⌥/", "⌃⌥A", "⌃`", "⌥⌘]", "⌃⌥V", "⌥⌘→", "⌥⌘←",
                 ])
         #expect(
             settings.bindings.map(\.event)
@@ -52,6 +56,7 @@ struct HotkeySettingsTests {
                 + (1...9).map { Event.sendFrontWindow(toNumber: $0) }
                 + (1...9).map { Event.putFrontWindowInZone($0) } + [
                     .newWorkspace, .toggleBuildMode, .showAll, .switchToPrevious, .cycleZone, .cycleVariant,
+                    .moveShownWorkspace(.next), .moveShownWorkspace(.previous),
                 ])
         #expect(settings.problem == nil)
     }
@@ -150,12 +155,13 @@ struct HotkeySettingsTests {
         #expect(KeyCombination.functionKeys.map(\.unicodeScalars.first?.value) == (0xF704...0xF70C).map { $0 })
     }
 
-    @Test func `the bindable keys are the letters, the digits and the US punctuation keys`() {
+    @Test func `the bindable keys are the letters, the digits, the US punctuation keys and the left and right arrows`()
+    {
         let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { $0 }
         let digits = "0123456789".map { $0 }
         let punctuation = "-=[];',./\\`".map { $0 }
 
-        #expect(KeyCombination.bindableKeys == Set(letters + digits + punctuation))
+        #expect(KeyCombination.bindableKeys == Set(letters + digits + punctuation + ["←", "→"]))
     }
 
     @Test(arguments: [

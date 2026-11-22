@@ -160,8 +160,9 @@ struct RandomEvents {
     /// Now and then a hotkey press: ⌃⌥⌘ and a digit, which may have no
     /// workspace behind it, or the switch URL with a display now and then,
     /// connected or gone (`switchDisplay`), ⌃⌥⌘⇧ and a digit, mostly another workspace's,
-    /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘ and an F-key (`zoneNumber`), or a workspace
-    /// deleted from the menu or the build-mode panel.
+    /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘ and an F-key (`zoneNumber`), ⌃⌥⌘→ or ⌃⌥⌘←
+    /// (`workspaceMove`), or a workspace deleted from the menu or the
+    /// build-mode panel.
     /// A send mostly comes right after the user focuses a shown member of the
     /// target display's workspace, so that there is a front window to send,
     /// and now and then goes to a workspace another display shows.
@@ -169,6 +170,7 @@ struct RandomEvents {
         if let prompt = promptAnswer(state) { return prompt }
         if let template = templateWhileBuilding(state) { return template }
         if let variant = variantEvent(state) { return variant }
+        if let move = workspaceMove() { return move }
         if let gather = gatherWhileBuilding(state) { return gather }
         if let accordion = accordionWhileBuilding(state) { return accordion }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
@@ -222,6 +224,13 @@ struct RandomEvents {
         else { return nil }
         return .chooseTemplate(
             BuiltInTemplates.all[Int.random(in: BuiltInTemplates.all.indices, using: &escapes)], on: build)
+    }
+
+    /// Now and then ⌃⌥⌘→ or ⌃⌥⌘←, from any view. Drawn from `escapes`,
+    /// like `templateWhileBuilding`.
+    private mutating func workspaceMove() -> Event? {
+        guard Double.random(in: 0..<1, using: &escapes) < 0.012 else { return nil }
+        return .moveShownWorkspace(Bool.random(using: &escapes) ? .next : .previous)
     }
 
     /// Now and then ⌃⌥⌘L, and while building with the panel up a variant

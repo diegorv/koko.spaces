@@ -5,7 +5,7 @@ import Foundation
 extension HotkeySettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case switchModifiers, sendModifiers, zoneModifiers, newWorkspace, buildMode, showAll, back, cycle,
-            cycleVariant
+            cycleVariant, moveWorkspaceToNextDisplay, moveWorkspaceToPreviousDisplay
     }
 
     package init(from decoder: any Decoder) throws {
@@ -25,7 +25,12 @@ extension HotkeySettings: Codable {
             back: try container.decodeIfPresent(KeyCombination.self, forKey: .back) ?? builtIn.back,
             cycle: try container.decodeIfPresent(KeyCombination.self, forKey: .cycle) ?? builtIn.cycle,
             cycleVariant: try container.decodeIfPresent(KeyCombination.self, forKey: .cycleVariant)
-                ?? builtIn.cycleVariant)
+                ?? builtIn.cycleVariant,
+            moveWorkspaceToNextDisplay: try container.decodeIfPresent(
+                KeyCombination.self, forKey: .moveWorkspaceToNextDisplay) ?? builtIn.moveWorkspaceToNextDisplay,
+            moveWorkspaceToPreviousDisplay: try container.decodeIfPresent(
+                KeyCombination.self, forKey: .moveWorkspaceToPreviousDisplay) ?? builtIn.moveWorkspaceToPreviousDisplay
+        )
     }
 
     package func encode(to encoder: any Encoder) throws {
@@ -39,5 +44,7 @@ extension HotkeySettings: Codable {
         try container.encode(back, forKey: .back)
         try container.encode(cycle, forKey: .cycle)
         try container.encode(cycleVariant, forKey: .cycleVariant)
+        try container.encode(moveWorkspaceToNextDisplay, forKey: .moveWorkspaceToNextDisplay)
+        try container.encode(moveWorkspaceToPreviousDisplay, forKey: .moveWorkspaceToPreviousDisplay)
     }
 }

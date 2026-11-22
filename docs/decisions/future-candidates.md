@@ -87,7 +87,7 @@ The rankings place the rest differently; see [Where the rankings differ](#where-
 
 ### After MVP 03 (owner-requested)
 
-- **Move this workspace to the other monitor** (AeroSpace's move-workspace-to-monitor). The owner asked for it on 2026-11-21 (answer 9 in [`mvp-03-scope.md`](mvp-03-scope.md)). It stays out of MVP 03 and is the first candidate after it.
+- **Move this workspace to the other monitor** (AeroSpace's move-workspace-to-monitor). The owner asked for it on 2026-11-21 (answer 9 in [`mvp-03-scope.md`](mvp-03-scope.md)). Built after MVP 03 by daily-workflow-gaps Issue 02, as the owner answered it on 2026-11-22: ⌃⌥⌘→ and ⌃⌥⌘← swap the focused display's workspace with the next or previous display's, and the keyboard goes with it (see [Displays](../spec/displays.md#moving-the-shown-workspace-to-the-next-display)). Summon, force assignment and next/prev monitor focus stay candidates (below); a workspace's preferred display (daily-workflow-gaps Issue 03) is a separate feature.
 
 ## Where the rankings differ
 

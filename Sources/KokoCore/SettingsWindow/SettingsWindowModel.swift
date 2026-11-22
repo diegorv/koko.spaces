@@ -141,7 +141,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
                 case .switchFamily: hotkeys.switchModifiers.symbols + " 1–9"
                 case .sendFamily: hotkeys.sendModifiers.symbols + " 1–9"
                 case .zoneFamily: hotkeys.zoneModifiers.symbols + " F1–F9"
-                case .newWorkspace, .buildMode, .showAll, .back, .cycle, .cycleVariant:
+                case .newWorkspace, .buildMode, .showAll, .back, .cycle, .cycleVariant, .moveToNextDisplay,
+                    .moveToPreviousDisplay:
                     combinations.map(\.name).joined()
                 }
             return HotkeyItem(

@@ -57,6 +57,9 @@ package enum Event: Equatable, Sendable {
     /// ⌃⌥⌘L: arrange the workspace on the target display by its next
     /// variant, after the last its first.
     case cycleVariant
+    /// ⌃⌥⌘→ or ⌃⌥⌘←: the target display and the next (or previous) display
+    /// swap their shown workspaces.
+    case moveShownWorkspace(DisplayDirection)
     /// The build-mode panel's variant row: arrange the workspace on the
     /// build display `display` by its variant at that index.
     case chooseVariant(Int, on: DisplayID)

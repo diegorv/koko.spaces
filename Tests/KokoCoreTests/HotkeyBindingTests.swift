@@ -27,7 +27,15 @@ struct HotkeyBindingTests {
         let binding = try #require(table.first { $0.keys == KeyCombination("L", modifiers: hyper) })
 
         #expect(binding.event == .cycleVariant)
-        #expect(table.last == binding)
+        #expect(table.dropLast(2).last == binding)
+    }
+
+    @Test func `⌃⌥⌘→ and ⌃⌥⌘← move the shown workspace to the next and previous display, last in the table`() {
+        #expect(
+            table.suffix(2) == [
+                HotkeyBinding(keys: KeyCombination("→", modifiers: hyper), event: .moveShownWorkspace(.next)),
+                HotkeyBinding(keys: KeyCombination("←", modifiers: hyper), event: .moveShownWorkspace(.previous)),
+            ])
     }
 
     @Test func `⌃⌥⌘F1 … ⌃⌥⌘F9 put the front window in zones 1 to 9`() throws {
@@ -60,7 +68,7 @@ struct HotkeyBindingTests {
 
         #expect(
             names == (1...9).map { "⌃⌥⌘\($0)" } + (1...9).map { "⌃⌥⌘⇧\($0)" } + (1...9).map { "⌃⌥⌘F\($0)" } + [
-                "⌃⌥⌘N", "⌃⌥⌘M", "⌃⌥⌘0", "⌃⌥⌘B", "⌃⌥⌘C", "⌃⌥⌘L",
+                "⌃⌥⌘N", "⌃⌥⌘M", "⌃⌥⌘0", "⌃⌥⌘B", "⌃⌥⌘C", "⌃⌥⌘L", "⌃⌥⌘→", "⌃⌥⌘←",
             ])
     }
 

@@ -110,6 +110,7 @@ struct RandomSequenceTests {
         var switchesLeavingTheOtherDisplays = 0
         var ruledJoins = 0
         var ruledSwitches = 0
+        var workspaceMoves = 0
         // Six times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, and a template that
         // moves a window needs a member in a zone, which a thousand events
@@ -232,6 +233,8 @@ struct RandomSequenceTests {
                 let active = { (state: WorkspaceState) in state.workspaces.map { [$0.id.rawValue, $0.activeVariant] } }
                 if active(state) != active(before) { variantChanges += 1 }
                 if Self.windowsThatChangedWorkspace(before: before, after: state) > 0 { gathers += 1 }
+            case .moveShownWorkspace:
+                if Self.twoDisplaysSwapped(before: before, after: state) { workspaceMoves += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
                 .setAccordion, .setAccordionPadding, .appRulesChanged:
                 break
@@ -303,6 +306,7 @@ struct RandomSequenceTests {
         #expect(switchesLeavingTheOtherDisplays > 0, "seed \(seed)")
         #expect(ruledJoins > 0, "seed \(seed)")
         #expect(ruledSwitches > 0, "seed \(seed)")
+        #expect(workspaceMoves > 0, "seed \(seed)")
     }
 
     /// True when `effects` restore a window that stayed shown in the same
@@ -440,7 +444,7 @@ struct RandomSequenceTests {
                 .sendFrontWindow, .newWorkspace, .cancelNewWorkspace,
                 .setBuildMode, .toggleBuildMode, .chooseTemplate, .cycleVariant, .chooseVariant, .addVariant,
                 .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit, .parkLanded,
-                .setAccordion, .setAccordionPadding, .appRulesChanged:
+                .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace:
                 break
             }
         }
@@ -490,6 +494,16 @@ struct RandomSequenceTests {
             guard window.display != switched, case .shown = window.visibility else { return true }
             return !touched.contains(window.key) && after.windows[window.key]?.visibility == window.visibility
                 && after.windows[window.key]?.display == window.display
+        }
+    }
+
+    /// True when two displays' `desk.shown` entries in `before` are swapped
+    /// in `after`: a workspace move.
+    private static func twoDisplaysSwapped(before: WorkspaceState, after: WorkspaceState) -> Bool {
+        before.desk.shown.contains { display, workspace in
+            before.desk.shown.contains { other, otherWorkspace in
+                other != display && after.desk.shown[display] == otherWorkspace && after.desk.shown[other] == workspace
+            }
         }
     }
 

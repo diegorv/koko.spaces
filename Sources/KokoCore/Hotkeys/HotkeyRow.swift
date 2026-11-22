@@ -2,7 +2,8 @@
 /// family, whose modifiers are recorded, or a single binding, whose whole
 /// combination is.
 package enum HotkeyRow: CaseIterable, Hashable, Sendable {
-    case switchFamily, sendFamily, zoneFamily, newWorkspace, buildMode, showAll, back, cycle, cycleVariant
+    case switchFamily, sendFamily, zoneFamily, newWorkspace, buildMode, showAll, back, cycle, cycleVariant,
+        moveToNextDisplay, moveToPreviousDisplay
 
     package var title: String {
         switch self {
@@ -15,6 +16,8 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         case .back: "Previous workspace"
         case .cycle: "Cycle stacked windows"
         case .cycleVariant: "Cycle variants"
+        case .moveToNextDisplay: "Move workspace to next display"
+        case .moveToPreviousDisplay: "Move workspace to previous display"
         }
     }
 
@@ -34,6 +37,8 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         case .back: [hotkeys.back]
         case .cycle: [hotkeys.cycle]
         case .cycleVariant: [hotkeys.cycleVariant]
+        case .moveToNextDisplay: [hotkeys.moveWorkspaceToNextDisplay]
+        case .moveToPreviousDisplay: [hotkeys.moveWorkspaceToPreviousDisplay]
         }
     }
 
@@ -55,6 +60,8 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         case .back: recorded.back = keys
         case .cycle: recorded.cycle = keys
         case .cycleVariant: recorded.cycleVariant = keys
+        case .moveToNextDisplay: recorded.moveWorkspaceToNextDisplay = keys
+        case .moveToPreviousDisplay: recorded.moveWorkspaceToPreviousDisplay = keys
         }
         switch recorded.problem {
         case nil:
