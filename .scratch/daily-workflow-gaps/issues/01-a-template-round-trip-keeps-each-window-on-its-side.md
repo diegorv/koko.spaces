@@ -74,7 +74,7 @@ Spec files to update:
 - docs/spec/workspaces.md: a new workspace starts with one variant, "Variant 1".
 - docs/spec/zone-resize.md: "The new split is kept for that workspace on that display" says the split is kept in the active variant.
 - docs/spec/displays.md: each variant keeps one arrangement per display configuration.
-- GLOSSARY.md: a **Variant** entry, after Arrangement. Drop "variant" from Workspace's _Avoid_ list (`GLOSSARY.md:11`). Arrangement becomes "everything a variant remembers for one display configuration". Placement becomes "one placement per variant and display configuration".
+- GLOSSARY.md: a **Variant** entry, after Arrangement. The Bindings entry lists ⌃⌥⌘L. Drop "variant" from Workspace's _Avoid_ list (`GLOSSARY.md:11`). Arrangement becomes "everything a variant remembers for one display configuration". Placement becomes "one placement per variant and display configuration".
 
 Random tests: `Tests/KokoCoreTests/Support/RandomEvents.swift` draws `cycleVariant`, plus `addVariant`, `chooseVariant` and `deleteVariant` while building, from the third `SplitMix64` (MVP 03 Issue 03). A `variantChanges` counter in `RandomSequenceTests` (counted by `activeVariant` changing) must be > 0 for the three seeds. Seeds may draw different events once the state differs. If a guard counter drops to 0, raise the run length or that event's weight and say so in the Comments. Never remove a counter or change a seed.
 
