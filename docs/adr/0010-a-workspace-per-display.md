@@ -29,7 +29,7 @@ AeroSpace keeps one global pool of workspaces. Each monitor shows one, a workspa
 ## Consequences
 
 - There are always at least as many workspaces as connected displays. koko can create an empty workspace for a display, and Delete is refused while workspaces ≤ displays.
-- state.json gets its first migration (schema 1 → 2), and a second one in the zones stage (2 → 3). An MVP 02 build cannot read schema 2: it moves state.json aside to state.json.bad and starts with no workspaces. The file can be restored from there until the next set-aside overwrites it: quit koko, rename state.json.bad back to state.json and reinstall the MVP 03 build. Rolling back to an earlier MVP 03 build of the same schema is unsupported; move state.json aside by hand first.
+- No `state.json` migration, by owner decision (2026-11-21): the schema goes to 2 with the per-display desk and to 3 with one zone layout per arrangement, and each step refuses the older file. It is set aside as state.json.bad and koko starts from zero (a first launch); `settings.json` is kept. An MVP 02 build likewise sets a newer file aside and starts from zero.
 - Invariant 8 ("every window on the main display") is replaced by "every tracked window is on a connected display". Invariant 4 becomes per display. A new invariant says no workspace is shown on two displays.
 - The bar snapshot and `koko state` describe every display. The sketchybar side is updated in the dotfiles repo, and the old `active` field keeps working meanwhile.
 - A hotkey acts on the display you are working on. If focus drifts (a late activation, a click into a dialog), the wrong display switches. That is visible and recoverable, so it is accepted.

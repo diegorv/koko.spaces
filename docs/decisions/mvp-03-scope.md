@@ -36,7 +36,7 @@ KokoCore stays the source of truth and `WorkspaceState` stays a pure reducer (AD
 - **Parking**: a hidden window parks at the corner of the display it was last shown on, or of the main display when that one is gone. This amends ADR-0003.
 - **Display changes**: a display that goes away hides its workspace, keeps its memberships and keeps it as its returning workspace. A survivor whose workspace has no members takes the lost display's workspace until the lost display comes back. A display that appears gets its returning workspace back, taking it from another display that shows it (that display goes back to its previous workspace when hidden, else gets one by the assignment rule). Without a returning workspace it gets the lowest-numbered empty hidden workspace, else a new empty one. A main-display change with the same displays switches nothing.
 - **Arrangements stay per display configuration** (UX-5). From the zones stage on, a workspace has one zone layout per configuration, and the layout follows the workspace to whichever display shows it.
-- **Persistence**: `state.json` gets its first migration (schema 1 → 2) when the desk becomes per display, and a second (2 → 3) when zone layouts collapse to one per arrangement. No backup file. Going back to an MVP 02 build sets the file aside as `state.json.bad` and starts with no workspaces; the file can be restored from there by hand (ADR-0010).
+- **Persistence**: no migration. The owner chose on 2026-11-21 to start `state.json` from zero. The schema goes to 2 when the desk becomes per display and to 3 when zone layouts collapse to one per arrangement; each step refuses the older file, which is set aside as `state.json.bad`, and koko runs a first launch (every open window joins Workspace 1). `settings.json` (hotkeys, border, inset, your templates) is kept. No backup file. Going back to an MVP 02 build likewise sets the file aside and starts from zero (ADR-0010).
 
 Consequences the owner sees:
 
@@ -48,7 +48,7 @@ Consequences the owner sees:
 In this order, each step usable for daily work when merged (owner decision 2: membership first, zones after). Step N is Issue N in `.scratch/mvp-03-multi-display/issues/`.
 
 1. ADR-0010 and the glossary.
-2. The desk becomes per display, with the first `state.json` migration and no behaviour change.
+2. The desk becomes per display, with `state.json` schema 2 (an MVP 02 file starts from zero) and no other behaviour change.
 3. Every connected display shows a workspace. The external gets its own empty workspace while its windows are still untracked.
 4. Windows on every display become members with free placements. Hidden windows still park at the main display's corner. A window moved to another display still leaves its workspace, as in MVP 02.
 5. Hidden windows park at their own display's corner.
@@ -93,7 +93,7 @@ Each Issue states these per behaviour in the spec:
 - **Per-display show all and per-display build mode**, and building both displays at once. Show all stays global; build mode works on one display at a time.
 - **Per-display template lists or aspect hints.** Templates are fractions.
 - **More surfaces**: a workspace-name HUD, a per-display HUD, a status item per display, a second focus border, clipping the border at a display edge unless the hand check shows a spill.
-- **A `state.json` backup** before migrating. The rollback loss is documented instead.
+- **A `state.json` migration or backup**: the owner chose to start `state.json` from zero (2026-11-21). The loss is documented instead.
 - **Tuning the re-park cap** (3 per 60 s) without a docking log.
 - **Three or more displays**, identical twin monitors, mirroring, and displays without a UUID beyond today's handling.
 - **The sketchybar change** in the dotfiles repo (read `displays`, send `display=`). It is a follow-up there; the additive snapshot keeps today's bar working.
@@ -130,7 +130,7 @@ The planning review of 2026-11-21 raised five more questions; the owner answered
 `scripts/smoke.sh` drives the installed app. The owner plugs, unplugs and moves the lid; the scripts do the rest.
 
 - **Every Issue from the desk refactor on**: the existing suite (setup, desk_check, parking, zones, prompts, race) passes in arrangement A, with its workspaces chosen among those shown on no other display. From step 9, `kk.switch(n)` without a display sends the main display's id (`#` as `%23`), so the suite keeps acting on the main display wherever focus is.
-- **Migration** (desk refactor): install the branch build over the owner's MVP 02 `state.json`. Every workspace, name, zone layout and parked window survives, and `koko state` succeeds.
+- **Fresh start** (desk refactor): install the branch build over the owner's MVP 02 `state.json`. The old file is in `state.json.bad`, koko starts from zero with every open window in Workspace 1, `settings.json` is unchanged, and `koko state` succeeds.
 - **`unplug`** (new, human-driven, steps 3 and 7): prints what to do, waits for the screen count to change, and asserts desk_check, "no tracked window lost" and "every parked window shows on no display" before and after. It scans the `dev.diegorv.koko-spaces` log since the script started for `effect not carried out`, tolerating only the known Calculator restore line. `--lid` waits for the MacBook to disappear, so the AW becomes main. From step 7 it also asserts the AW gets its workspace back on replug and that no tracked window changed workspace across the replug (each workspace's member window keys in `state.json` before the unplug and 10 s after the replug).
 - **`displays`** (new in step 6, extended in steps 9 and 10): an Accessibility move or a drag onto the AW joins the AW's workspace; a switch on the MacBook leaves the AW's windows in place; from step 9, a click on the AW's bare desktop then a ⌃⌥⌘ + digit hotkey switches only the AW, a switch on the AW leaves the MacBook untouched and its old windows park on no display; from step 10, a send to the AW's workspace restores the window there. Runs in arrangements A and B; displayplacer restores A at the end.
 - **`parking`** (steps 5 and 9): parked windows of both displays show on no display, in arrangements A and B and the six existing arrangements. A window parked at the AW's bottom-right corner (y clamped to -32) stays parked and is not rescued.
