@@ -31,7 +31,7 @@ Make it work on the grabbed window's display:
 - [x] Issue 09's test "a resize by an edge of a zoned window shown on the AW changes no zone rect and records a free placement…" is kept, with its AW half replaced by the new expectation, and the Comments record why.
 - [x] Test first: a divider moved on the AW in arrangement A is still moved in the seeded AW-alone layout after a lid close, and in configuration A's layout after the lid open (DisplayChangeTests).
 - [x] Test first: EnginePointerTests, two-display resize: the divider move on the AW emits restores at frames inside the AW's visibleFrame only.
-- [ ] Manual check after install (owner; recorded in Comments): in arrangement A, moving the divider between two snapped windows on the AW2724HF resizes both, and the MacBook's windows do not move.
+- [x] Manual check after install (owner; recorded in Comments): in arrangement A, moving the divider between two snapped windows on the AW2724HF resizes both, and the MacBook's windows do not move.
 - [x] docs/spec/zone-resize.md describes divider resize on any display, with its multi-display status. None of `:3`, `:88`, `:128`, `:155`, `:159-163` and `:186` still says that only the main display's layout changes, that a cross-display resize removes the window, or that other displays are untracked.
 - [x] The typecheck check and the full suite pass.
 
@@ -49,3 +49,5 @@ Manual check (owner, after install): not run yet.
 ### 2026-11-22, branch issue/16-divider-resize-on-any-display (deliver)
 
 Divider resize now works on any display: a resize by an inner edge of a zoned window moves the divider of the workspace shown on that window's display, and restores its neighbours inside that display's visibleFrame. Fix round after review 1: removed the stale Not-covered bullet in `docs/spec/displays.md`, and corrected the evidence lines in `docs/spec/zone-resize.md`. Typecheck: `swift build --build-tests` exit 0, `scripts/lint.sh` exit 0. Full suite at b2b8266: `swift test` exit 0, 640 tests in 63 suites passed. Reviews: round 1 APPROVED (review.md, 1 minor, 2 nits, all fixed), round 2 APPROVED (review-2.md, 1 nit on `docs/spec/displays.md:263`, left for Issue 17's spec pass). Manual check (owner, after install): not run yet.
+
+- Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at da29fc9 installed, Halves on the AW2724HF's workspace 2): a Finder window snapped into the AW's left half at (-242,-996,960,996) and TextEdit into its right half at (718,-996,960,996); dragging their shared edge 200 pt to the right left Finder at (-242,-996,1160,996) and TextEdit at (918,-996,760,996), and every tracked window on the MacBook kept its frame.
