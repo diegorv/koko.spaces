@@ -177,4 +177,45 @@ struct ZoneOverlayModelTests {
         expectInvariantsHold(state)
         #expect(ZoneOverlayModel(state) == hidden)
     }
+
+    @Test func `a drag of a window on the AW2724HF shows no zones over either display and its drop snaps nowhere`()
+        throws
+    {
+        let notesFrame = Frame(x: -142, y: -950, width: 960, height: 630)
+        let grip = CGPoint(x: 300, y: -940)
+        var state = Fixtures.launchedState(
+            displays: Fixtures.arrangementA,
+            apps: [
+                Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame)]),
+                Fixtures.app(pid: 502, bundleID: "com.apple.Notes", windows: [Fixtures.window(21, notesFrame)]),
+            ])
+        _ = state.handle(.pointer(.down(location: grip, window: Fixtures.listed(21, pid: 502, bounds: notesFrame))))
+        expectInvariantsHold(state)
+        func moved(to cursor: CGPoint) -> Frame {
+            Frame(
+                x: notesFrame.x + cursor.x - grip.x, y: notesFrame.y + cursor.y - grip.y, width: notesFrame.width,
+                height: notesFrame.height)
+        }
+
+        for cursor in [CGPoint(x: 600, y: -500), CGPoint(x: 1_000, y: 300), CGPoint(x: 700, y: -400)] {
+            _ = state.handle(.pointer(.dragged(location: cursor, frame: moved(to: cursor))))
+            expectInvariantsHold(state)
+            #expect(ZoneOverlayModel(state) == hidden, "cursor at \(cursor)")
+            guard case .moving(_, let highlighted) = state.drag else {
+                Issue.record("not moving at \(cursor)")
+                continue
+            }
+            #expect(highlighted == nil, "cursor at \(cursor)")
+        }
+        let cursor = CGPoint(x: 700, y: -400)
+        let effects = state.handle(.pointer(.up(location: cursor, frame: moved(to: cursor))))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        let workspace = try #require(state.workspaces.first { $0.id == state.desk.shown[Fixtures.externalID] })
+        let member = try #require(workspace.members.values.first { $0.window == WindowKey(rawValue: 2) })
+        #expect(
+            workspace.arrangements[state.currentConfiguration]?.placements[member.id]
+                == .free(frame: moved(to: cursor), display: Fixtures.externalID))
+    }
 }

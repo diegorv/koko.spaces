@@ -12,13 +12,17 @@ extension WorkspaceState {
     /// pid, so a not-answering app keeps its windows. In another boot session
     /// no binding is valid. Unmatched records are forgotten (MVP 01), and the
     /// `observed` rule then refreshes the matched windows and has the unknown
-    /// managed main-display windows join the active workspace.
+    /// managed windows join the workspace shown on their display.
     ///
     /// Then the desk resumes (ADR-0005), after a crash and after a quit
-    /// alike: a matched window is taken as shown when CoreGraphics lists it
-    /// centred on the main display and as parked otherwise, so only windows
-    /// out of place get an effect. Unknown windows centred on no display are
-    /// rescued.
+    /// alike: a matched window is taken as shown on the display CoreGraphics
+    /// lists it centred on, and as parked when that is no connected display.
+    /// A shown member of a workspace shown on another display is forgotten,
+    /// so the next observation adds it to the workspace shown where it is,
+    /// as a window moved there would be. Every connected display is then
+    /// re-asserted, so only windows out of place get an effect: the windows
+    /// of hidden workspaces that `quit` put back on screen are parked again.
+    /// Unknown windows centred on no display are rescued.
     mutating func relaunch(
         from persisted: WorkspaceState, observation: Observation, bootSession: BootSessionID
     ) -> [Effect] {
@@ -55,40 +59,57 @@ extension WorkspaceState {
         assignWorkspacesToDisplays()
         isDeskReassertPending = false
         takeVisibilities(from: observation)
-        guard let main = mainDisplay else { return rescue(observation) }
-        return rescue(observation) + assertDesk(on: main)
+        forgetShownMembersOnAnotherDisplay()
+        return rescue(observation) + reassertEveryDisplay()
     }
 
     /// Sets each tracked window's visibility from where CoreGraphics lists
-    /// it: centred on the main display is shown there, anywhere else is
-    /// parked from the frame koko last showed it at. A window left alone
-    /// keeps its visibility, as a switch leaves it in place. The main display is the
-    /// one the state knows, so both frames stay on a known display
-    /// (invariant 6) even when the displays changed while koko was stopped.
+    /// it: centred on a connected display is shown there, and that display
+    /// becomes its display; anywhere else is parked from the frame koko last
+    /// showed it at. A window left alone keeps its visibility, as a switch
+    /// leaves it in place. The displays are the ones the state knows, so both
+    /// frames stay on a known display (invariant 6) even when the displays
+    /// changed while koko was stopped.
     private mutating func takeVisibilities(from observation: Observation) {
-        guard let main = mainDisplay, !observation.displays.isEmpty else { return }
+        guard mainDisplay != nil, !observation.displays.isEmpty else { return }
         for entry in observation.windowList {
             guard
                 let window = windows.values.first(where: {
                     $0.binding.pid == entry.pid && $0.binding.windowID == entry.windowID
                 }), !window.isLeftAlone
             else { continue }
-            let isOnMain = main.frame.rect.contains(entry.bounds.center)
-            switch (window.visibility, isOnMain) {
-            case (.shown(let frame), false):
+            let display = displays.first { $0.frame.rect.contains(entry.bounds.center) }
+            switch (window.visibility, display) {
+            case (.shown(let frame), nil):
                 windows[window.key]?.visibility = .parked(lastShown: frame)
-            case (.parked, true):
+            case (.parked, let display?):
                 windows[window.key]?.visibility = .shown(frame: entry.bounds)
-            case (.shown, true), (.parked, false):
+                windows[window.key]?.display = display.id
+            case (.shown, let display?):
+                windows[window.key]?.display = display.id
+            case (.parked, nil):
                 break
             }
+        }
+    }
+
+    /// Forgets every shown window, not left alone, whose workspace is shown
+    /// on a display other than its own: the MVP 02 leave of a window moved
+    /// to another display.
+    private mutating func forgetShownMembersOnAnotherDisplay() {
+        for key in windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let window = windows[key], !window.isLeftAlone, case .shown = window.visibility,
+                let owner = owner(of: key), let shownOn = display(showing: workspaces[owner].id),
+                shownOn.id != window.display
+            else { continue }
+            forgetWindow(key)
         }
     }
 
     /// The rescue of every `launched` row, and of `observed` once the
     /// observed rule has run: a managed window koko does not track that is
     /// off every observed display is centred on the main display's visible
-    /// frame, joins the active workspace there and is restored there. Apps
+    /// frame, joins the workspace shown there and is restored there. Apps
     /// that restore window positions, after a reboot or when reopened while
     /// koko runs, would otherwise reopen at the park point for good. At
     /// launch a window is off every display when its centre is on none;
@@ -119,7 +140,7 @@ extension WorkspaceState {
                     x: visible.x + (visible.width - candidate.frame.width) / 2,
                     y: visible.y + (visible.height - candidate.frame.height) / 2,
                     width: candidate.frame.width, height: candidate.frame.height)
-                guard let key = joinActiveWorkspace(rescued, of: app, on: main), let window = windows[key] else {
+                guard let key = joinWorkspace(shownOn: main, rescued, of: app), let window = windows[key] else {
                     continue
                 }
                 restores.append(.restore(window: key, binding: window.binding, frame: rescued.frame))

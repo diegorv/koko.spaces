@@ -2,9 +2,10 @@ import CoreGraphics
 
 extension WorkspaceState {
     /// The `observed` rule (the spec's "Core rules"): diffs the observation
-    /// against the state. New managed main-display windows join the active
-    /// workspace once the left mouse button is up, gone windows and windows
-    /// moved to another display leave unless shown at their own park point,
+    /// against the state. New managed windows join the workspace shown on the
+    /// display that holds their centre once the left mouse button is up,
+    /// gone windows and windows moved to a display other than their own
+    /// (`TrackedWindow.display`) leave unless shown at their own park point,
     /// still being moved by koko or held by koko's drag, a native-tab swap re-binds its window
     /// key (ADR-0004), and titles and left-alone states refresh. A window
     /// whose left-alone state ends out of place takes the desk with it (see
@@ -41,19 +42,26 @@ extension WorkspaceState {
         /// Tracked windows CoreGraphics no longer lists, or whose app is no
         /// longer running, that no tab swap explains.
         let gone: Set<WindowKey>
-        /// Tracked windows now centred on another display (`Refresh.leaves`),
-        /// kept apart from gone ones.
+        /// Tracked windows now centred on a display other than their own
+        /// (`Refresh.leaves`), kept apart from gone ones.
         let leftForAnotherDisplay: Set<WindowKey>
         /// A gone window and the one new window of its app that is the same
         /// window with a new id (ADR-0004).
         let tabSwaps: [(window: WindowKey, candidate: WindowCandidate)]
-        /// New managed windows centred on the main display, in observation
-        /// order; tab swaps are not among them.
-        let newcomers: [(app: ObservedApp, candidate: WindowCandidate)]
+        /// New managed windows centred on a display, with that display, in
+        /// observation order; tab swaps are not among them.
+        let newcomers: [Newcomer]
         /// Parked windows seen centred on the main display again. A tab
         /// swap's escape is not here: `apply` finds it when it refreshes the
         /// swapped window.
         let escaped: Set<WindowKey>
+    }
+
+    /// A new managed window and the display that holds its centre.
+    private struct Newcomer {
+        let app: ObservedApp
+        let candidate: WindowCandidate
+        let display: Display
     }
 
     /// The first step of `observe`: adopts the observation's displays,
@@ -94,7 +102,7 @@ extension WorkspaceState {
             windows.values.map { (Sighting(pid: $0.binding.pid, windowID: $0.binding.windowID), $0.key) },
             uniquingKeysWith: { first, _ in first })
 
-        var joining: [(app: ObservedApp, candidate: WindowCandidate)] = []
+        var joining: [Newcomer] = []
         var strays: [(app: ObservedApp, candidate: WindowCandidate)] = []
         var leftForAnotherDisplay: Set<WindowKey> = []
         var escaped: Set<WindowKey> = []
@@ -116,8 +124,8 @@ extension WorkspaceState {
                             isSettled: isSettled),
                         of: key)
                 } else if eligibility.isManaged(candidate, of: app, at: observation.time) {
-                    if main.frame.rect.contains(candidate.frame.center) {
-                        joining.append((app, candidate))
+                    if let display = displays.first(where: { $0.frame.rect.contains(candidate.frame.center) }) {
+                        joining.append(Newcomer(app: app, candidate: candidate, display: display))
                     } else if Self.liesOnNoDisplay(candidate.frame, among: observation.displays) {
                         strays.append((app, candidate))
                     }
@@ -128,8 +136,8 @@ extension WorkspaceState {
         // A native-tab swap: exactly one window of an app gone and exactly one
         // new in the same observation is the same window with a new id. A
         // parked window's new id sits at its park point, on no display: with
-        // no new window of the app on the main display, its one stray is the
-        // swap, which stays parked instead of being rescued.
+        // no new window of the app on a display, its one stray is the swap,
+        // which stays parked instead of being rescued.
         let goneByPID = Dictionary(grouping: goneWindows.filter { observation.runningPIDs.contains($0.binding.pid) }) {
             $0.binding.pid
         }
@@ -204,8 +212,8 @@ extension WorkspaceState {
         // still down; it joins on the first observation after the drop (story 68).
         // Story 55: nothing is pulled from the user's hand.
         guard !observation.isLeftMouseDown else { return moves + comeback.focus }
-        for entry in decision.newcomers {
-            joinActiveWorkspace(entry.candidate, of: entry.app, on: main)
+        for newcomer in decision.newcomers {
+            joinWorkspace(shownOn: newcomer.display, newcomer.candidate, of: newcomer.app)
         }
         // A comeback's switch may have restored an escaped window already.
         let reparks = escaped.sorted(by: { $0.rawValue < $1.rawValue }).compactMap { key -> Effect? in
@@ -217,34 +225,36 @@ extension WorkspaceState {
 
     /// The desk follows windows whose left-alone state just ended (restored
     /// from the Dock, their app unhidden), so that none stays out of place
-    /// (invariant 4). A shown member of another workspace, which a switch
-    /// left in place while it was left alone, switches the desk to its
-    /// workspace and is focused, as ⌘Tab would; with several, the lowest
-    /// window key wins and the switch parks the others. Otherwise a parked
-    /// member of the active workspace is restored to its placement. Windows
-    /// already in place change nothing, and during show all every window is.
+    /// (invariant 4). A window is in place when it is shown and its workspace
+    /// is shown on some display, or parked and its workspace is hidden. A
+    /// shown member of a hidden workspace, which a switch left in place while
+    /// it was left alone, switches the main display to its workspace and is
+    /// focused, as ⌘Tab would; with several, the lowest window key wins and
+    /// the switch parks the others. Otherwise a parked member of a shown
+    /// workspace is restored on the display that shows it. Windows already in
+    /// place change nothing, and during show all every window is.
     private mutating func followComebacks(_ keys: [WindowKey]) -> (moves: [Effect], focus: [Effect]) {
         guard desk.view != .showingAll else { return ([], []) }
-        let active = Set(activeWorkspace?.members.values.compactMap(\.window) ?? [])
+        func isParked(_ key: WindowKey) -> Bool {
+            if case .parked = windows[key]?.visibility { true } else { false }
+        }
         let outOfPlace = keys.sorted(by: { $0.rawValue < $1.rawValue }).filter { key in
-            guard let window = windows[key] else { return false }
-            let isParked = if case .parked = window.visibility { true } else { false }
-            return active.contains(key) == isParked
+            guard windows[key] != nil, let owner = owner(of: key) else { return false }
+            return isHidden(workspaces[owner].id) != isParked(key)
         }
-        if let key = outOfPlace.first(where: { !active.contains($0) }),
-            let owner = workspaces.first(where: { $0.members.values.contains { $0.window == key } })
-        {
+        // Out of place and shown: a member of a hidden workspace.
+        if let key = outOfPlace.first(where: { !isParked($0) }), let owner = owner(of: key) {
             markFocused(key)
-            return switchDesk(to: owner.id)
+            return switchDesk(to: workspaces[owner].id)
         }
-        guard !outOfPlace.isEmpty, let main = mainDisplay else { return ([], []) }
-        return (assertDesk(on: main), [])
+        guard !outOfPlace.isEmpty else { return ([], []) }
+        return (reassertEveryDisplay(), [])
     }
 
     /// What an observation means for one tracked window.
     private enum Refresh {
         case stays
-        /// It is now centred on another display, with the displays settled, and not a shown
+        /// It is now centred on a display other than its own, with the displays settled, and not a shown
         /// window at its own park point, one koko is still moving, or one koko's drag holds.
         case leaves
         /// It is parked, yet centred on the main display again.
@@ -263,17 +273,19 @@ extension WorkspaceState {
     /// A parked window keeps its visibility and last shown frame, and records
     /// the top-left macOS reports for it (`TrackedWindow.parkedTopLeft`) when
     /// it is not left alone, its centre is not on the main display and koko
-    /// is not still moving it; a window seen shown on the main display
+    /// is not still moving it; a window seen shown on its own display
     /// forgets that position. A parked window escaped
     /// when its centre is on the main display again while it is not left
     /// alone and the displays are settled (unchanged, with no re-assert
     /// pending); one that shows on another display (when no parking corner
     /// is clear, or macOS put the park elsewhere) is not on the main display, so it causes no re-park loop, and after a
     /// display change only the desk re-assert moves windows. A shown window's
-    /// frame follows the answer only while its centre is on the main display,
-    /// so a frame on no display is never kept, and never while koko is still
-    /// moving it (`Observation.windowsBeingMoved`), when it stays whatever its position.
-    /// A shown window koko's drag holds (`drag`) stays while centred on another display; the drop decides.
+    /// frame follows the answer only while its centre is on its own display
+    /// (`TrackedWindow.display`), so a frame on no display is never kept,
+    /// and never while koko is still moving it (`Observation.windowsBeingMoved`),
+    /// when it stays whatever its position. A shown window centred on another
+    /// connected display leaves, unless it is at its own park point or koko's
+    /// drag holds it (`drag`), when the drop decides.
     private mutating func refresh(
         _ key: WindowKey, from candidate: WindowCandidate, main: Display, observation: Observation,
         isSettled: Bool
@@ -298,7 +310,7 @@ extension WorkspaceState {
         // The answer may predate koko's move of this window: its position
         // says nothing yet, so the recorded frame stands.
         if observation.windowsBeingMoved.contains(key) { return .stays }
-        if main.frame.rect.contains(centre) {
+        if displays.first(where: { $0.id == window.display })?.frame.rect.contains(centre) == true {
             window.visibility = .shown(frame: candidate.frame)
             // Out of its park position for good: a stale one must not match a later frame.
             window.parkedTopLeft = nil
@@ -316,7 +328,9 @@ extension WorkspaceState {
         // A tall window dragged by its title can have its centre on a
         // neighbour display before the cursor: the drop decides, by the cursor.
         if drag.grab?.window == key { return .stays }
-        let isOnAnotherDisplay = observation.displays.contains { !$0.isMain && $0.frame.rect.contains(centre) }
+        let isOnAnotherDisplay = observation.displays.contains {
+            $0.id != window.display && $0.frame.rect.contains(centre)
+        }
         return isSettled && isOnAnotherDisplay ? .leaves : .stays
     }
 

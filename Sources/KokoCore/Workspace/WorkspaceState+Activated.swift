@@ -5,17 +5,18 @@ extension WorkspaceState {
     ///    member, and nothing moves.
     /// 2. A parked window whose app has a shown member window in the active
     ///    workspace: that one is focused instead, and nothing moves.
-    /// 3. A parked window of another workspace while building: it moves into
-    ///    the active workspace with a free placement at its last shown frame
-    ///    and is restored there (OQ-2).
-    /// 4. Otherwise the desk switches to the window's workspace and focuses it.
+    /// 3. A parked window of a hidden workspace while building: it moves into
+    ///    the active workspace with a free placement at its last shown frame,
+    ///    mapped onto the main display, and is restored there (OQ-2).
+    /// 4. A parked window of another hidden workspace: the main display
+    ///    switches to its workspace and focuses it.
     ///
     /// Each branch makes the window it focuses the focused window.
     ///
     /// An untracked window changes nothing but clear the focused window, and
-    /// a parked member of the active workspace changes nothing: it is parked
-    /// only while left alone, and the `observed` rule restores it once that
-    /// ends. koko's own focus effects name shown windows, so they take branch
+    /// a parked member of a workspace shown on any display changes nothing:
+    /// it is parked only while left alone, and the `observed` rule restores
+    /// it once that ends. koko's own focus effects name shown windows, so they take branch
     /// 1 and start no switch. koko's own activation (`activateKoko`) is that
     /// of an app with no tracked window: it starts no switch either.
     mutating func activate(pid: Int32, focusedWindow: UInt32?) -> [Effect] {
@@ -37,9 +38,7 @@ extension WorkspaceState {
             self.focusedWindow = sibling.key
             return [.focus(window: sibling.key, binding: sibling.binding)]
         }
-        guard let owner = workspaces.firstIndex(where: { $0.members.values.contains { $0.window == window.key } }),
-            workspaces[owner].id != shownOnMainDisplay
-        else { return [] }
+        guard let owner = owner(of: window.key), isHidden(workspaces[owner].id) else { return [] }
         if desk.view == .building {
             return bringIntoActiveWorkspace(window, from: owner, at: lastShown)
         }
@@ -78,7 +77,8 @@ extension WorkspaceState {
 
     /// Branch 3: the member leaves the workspace at `source`, with its
     /// placements, and joins the active one with a free placement at
-    /// `frame`, where the window is restored. It keeps its member id, and
+    /// `frame` mapped onto the main display, where the window is restored
+    /// and which becomes its display. It keeps its member id, and
     /// becomes the active workspace's most recently focused member. The app
     /// is already active with this window focused, so no focus is returned.
     private mutating func bringIntoActiveWorkspace(_ window: TrackedWindow, from source: Int, at frame: Frame)
@@ -92,10 +92,12 @@ extension WorkspaceState {
             workspaces[source].arrangements[configuration]?.placements[member.id] = nil
         }
         if workspaces[source].lastFocused == member.id { workspaces[source].lastFocused = nil }
+        let frame = self.frame(frame, mappedOnto: main)
         workspaces[target].members[member.id] = member
         workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayouts: [:], placements: [:])]
             .placements[member.id] = .free(frame: frame, display: main.id)
         windows[window.key]?.visibility = .shown(frame: frame)
+        windows[window.key]?.display = main.id
         markFocused(window.key)
         focusedWindow = window.key
         return [.restore(window: window.key, binding: window.binding, frame: frame)]

@@ -4,7 +4,9 @@ Start in arrangement A: --lid takes the main display at the start to be the
 MacBook's.
 It says what to do and waits for the screens to change. Before, between and
 after, desk_check passes, no tracked window is lost and every parked window
-shows on no display. Then koko's log since the start must hold no
+shows on no display. Until display changes keep each display's workspace,
+the second display's windows park on the unplug or lid close and stay
+parked, in a hidden workspace, after the replug or lid open. Then koko's log since the start must hold no
 "effect not carried out" line but the known Calculator restore one (a
 fixed-size window, MVP 02 Issue 03)."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

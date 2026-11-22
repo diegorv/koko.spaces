@@ -55,7 +55,7 @@ Tooling:
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -71,26 +71,44 @@ Tooling:
 - During a run nothing parks a window at the AW's corner in this Issue, so the parking smoke check covers main-display parking only (Issue 05 and Issue 09 extend it).
 - Multiple displays: from this Issue windows on both displays are members with free placements. Parking, crossing displays, zones, snap and the overlay remain as in MVP 02 or main-only. Status after it: core- and Engine-tested on fixtures A and B; `desk_check` smoke-checked by the owner in A with windows on both displays; lid closed core-tested only.
 
-- [ ] `Tests/KokoCoreTests/Support/Fixtures.swift` and `Tests/KokoPlatformTests/Support/OwnerDisplays.swift` give the MacBook's visibleFrame in B and the AW2724HF's with the lid closed as pasted in Issue 03's Comments, or the Comments say why the estimates stay.
-- [ ] Test first (SW-20): on fixture A, a new managed window on the AW2724HF joins the workspace shown on the AW, with a free placement naming the AW. On fixture B, a new managed window on the MacBook (not main there) joins the workspace shown on the MacBook. Nothing moves on screen.
-- [ ] Test first: first launch on fixture A makes the managed windows on each display members of that display's workspace.
-- [ ] Test first: a shown window moved by hand within the AW records its new frame and keeps its workspace. A mouse-down over a shown member of the AW's workspace arms a grab, and a free drop that stays on the AW records `.free(droppedFrame, display: AW)` in the AW's workspace.
-- [ ] Test first: a window moved from the MacBook to the AW (a settled observation, and a drop with the cursor on the AW) still leaves its workspace as in MVP 02. At the next button-up observation it rejoins as a new member of the AW's workspace, with a new MemberID and no zone placement.
-- [ ] Test first: a switch on the MacBook restores and parks only MacBook windows. The AW's windows produce no effect.
-- [ ] Test first: a switch on the MacBook to a hidden workspace holding free placements on the AW restores each window inside the MacBook's visibleFrame at the proportionally mapped frame and sets its `display` to the MacBook. The same holds for ⌘Tab to such a parked window, for deleting such a hidden workspace, and for the bring-in while building. The invariants hold after each.
-- [ ] Test first: unplug and replug the AW, then switch the MacBook to the AW's former workspace. Every window is restored inside the MacBook's visibleFrame.
-- [ ] Test first: on fixture A, ending show all with a switch on the MacBook, with `setBuildMode(true)` and with ⌃⌥⌘N parks the AW's hidden windows, and the invariants hold after each. During show all, deleting a hidden workspace whose windows are on the AW, then switching on the MacBook, restores those windows on the MacBook, and the invariants hold.
-- [ ] Test first: quit with the AW showing E and a hidden H last shown on the AW, then relaunch with the same displays. The launch effects park each H window and give E's windows no effect. A shown member of the MacBook's workspace found centred on the AW at relaunch is forgotten and joins the AW's workspace at the next observation, and the invariants hold.
-- [ ] Test first: un-minimizing a shown member of the AW's workspace (its left-alone state ends) yields no effect and no `.activateKoko`. Un-hiding the app of a parked, left-alone member of the MacBook's workspace whose display is the AW restores it inside the MacBook's visibleFrame.
-- [ ] Test first: ⌘H, then ⌘Tab to a parked member of the AW's workspace, yields no effect and no `.activateKoko`.
-- [ ] Test first (interim): on fixture A, unplugging the AW, a frame change of the AW with the AW still connected, and a lid close each hide the AW's workspace, park its windows on the new main and keep every member. After the lid close, the MacBook's workspace shows on the AW.
-- [ ] Test first: an AW frame change observed with the left button down keeps every other invariant, and the button-up observation parks the AW workspace's windows.
-- [ ] Test first: `InvariantTests` has "the checker reports" tests for invariant 8 (a window on a display that is not connected) and for the per-display invariant 4 (a member of the AW's workspace parked, and a window whose `display` is not the display showing its workspace).
-- [ ] Test first: `ZoneOverlayModelTests`: a drag of a window whose display is the AW shows no zones with the cursor on either display, and its drop highlights no zone.
-- [ ] The main-only tests listed in Notes are replaced by their per-display versions, and the Comments record why.
-- [ ] RandomEvents and RandomEngineRun put windows and pointers on any display. A new guard counter for "a new window on a non-main display joined its workspace" fails if no run ever exercises it, and every guard counter stays > 0 under the rule in Notes.
-- [ ] The listed docs/spec files state the new rules, the interim behaviours in Notes, and each behaviour's multi-display status. They no longer say that windows on another display are untracked, never parked, never grabbed or missing from `koko state` (for example `switching-and-show-all.md:208`, `zones-drag-and-snap.md:205`, `koko-state.md:55`, `focus-border.md:166` and `:170`).
+- [x] `Tests/KokoCoreTests/Support/Fixtures.swift` and `Tests/KokoPlatformTests/Support/OwnerDisplays.swift` give the MacBook's visibleFrame in B and the AW2724HF's with the lid closed as pasted in Issue 03's Comments, or the Comments say why the estimates stay.
+- [x] Test first (SW-20): on fixture A, a new managed window on the AW2724HF joins the workspace shown on the AW, with a free placement naming the AW. On fixture B, a new managed window on the MacBook (not main there) joins the workspace shown on the MacBook. Nothing moves on screen.
+- [x] Test first: first launch on fixture A makes the managed windows on each display members of that display's workspace.
+- [x] Test first: a shown window moved by hand within the AW records its new frame and keeps its workspace. A mouse-down over a shown member of the AW's workspace arms a grab, and a free drop that stays on the AW records `.free(droppedFrame, display: AW)` in the AW's workspace.
+- [x] Test first: a window moved from the MacBook to the AW (a settled observation, and a drop with the cursor on the AW) still leaves its workspace as in MVP 02. At the next button-up observation it rejoins as a new member of the AW's workspace, with a new MemberID and no zone placement.
+- [x] Test first: a switch on the MacBook restores and parks only MacBook windows. The AW's windows produce no effect.
+- [x] Test first: a switch on the MacBook to a hidden workspace holding free placements on the AW restores each window inside the MacBook's visibleFrame at the proportionally mapped frame and sets its `display` to the MacBook. The same holds for ⌘Tab to such a parked window, for deleting such a hidden workspace, and for the bring-in while building. The invariants hold after each.
+- [x] Test first: unplug and replug the AW, then switch the MacBook to the AW's former workspace. Every window is restored inside the MacBook's visibleFrame.
+- [x] Test first: on fixture A, ending show all with a switch on the MacBook, with `setBuildMode(true)` and with ⌃⌥⌘N parks the AW's hidden windows, and the invariants hold after each. During show all, deleting a hidden workspace whose windows are on the AW, then switching on the MacBook, restores those windows on the MacBook, and the invariants hold.
+- [x] Test first: quit with the AW showing E and a hidden H last shown on the AW, then relaunch with the same displays. The launch effects park each H window and give E's windows no effect. A shown member of the MacBook's workspace found centred on the AW at relaunch is forgotten and joins the AW's workspace at the next observation, and the invariants hold.
+- [x] Test first: un-minimizing a shown member of the AW's workspace (its left-alone state ends) yields no effect and no `.activateKoko`. Un-hiding the app of a parked, left-alone member of the MacBook's workspace whose display is the AW restores it inside the MacBook's visibleFrame.
+- [x] Test first: ⌘H, then ⌘Tab to a parked member of the AW's workspace, yields no effect and no `.activateKoko`.
+- [x] Test first (interim): on fixture A, unplugging the AW, a frame change of the AW with the AW still connected, and a lid close each hide the AW's workspace, park its windows on the new main and keep every member. After the lid close, the MacBook's workspace shows on the AW.
+- [x] Test first: an AW frame change observed with the left button down keeps every other invariant, and the button-up observation parks the AW workspace's windows.
+- [x] Test first: `InvariantTests` has "the checker reports" tests for invariant 8 (a window on a display that is not connected) and for the per-display invariant 4 (a member of the AW's workspace parked, and a window whose `display` is not the display showing its workspace).
+- [x] Test first: `ZoneOverlayModelTests`: a drag of a window whose display is the AW shows no zones with the cursor on either display, and its drop highlights no zone.
+- [x] The main-only tests listed in Notes are replaced by their per-display versions, and the Comments record why.
+- [x] RandomEvents and RandomEngineRun put windows and pointers on any display. A new guard counter for "a new window on a non-main display joined its workspace" fails if no run ever exercises it, and every guard counter stays > 0 under the rule in Notes.
+- [x] The listed docs/spec files state the new rules, the interim behaviours in Notes, and each behaviour's multi-display status. They no longer say that windows on another display are untracked, never parked, never grabbed or missing from `koko state` (for example `switching-and-show-all.md:208`, `zones-drag-and-snap.md:205`, `koko-state.md:55`, `focus-border.md:166` and `:170`).
 - [ ] Manual check after install (owner, MacBook plus AW2724HF in arrangement A; recorded in Comments): `scripts/smoke.sh desk_check` passes with windows shown on both displays, and setup, parking, zones, prompts and race pass. A window opened on the AW stays visible after a switch on the MacBook, and `command koko state` lists it in the workspace `kk.shown_on(<AW key>)` names.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+### 2026-11-22, branch issue/04-windows-on-every-display-are-members (build)
+
+Fixtures: Issue 03's Comments hold no pasted visibleFrames (the owner has not measured the MacBook in arrangement B nor the AW2724HF with the lid closed yet), so `Fixtures.swift` and `OwnerDisplays.swift` keep their estimates (the menu bar alone taken off); `docs/spec/displays.md` says so.
+
+Replaced main-only tests, per owner decisions 1-2 of 2026-11-21, each by its per-display version: `ObservedTests` "a new window on another display joins the workspace shown there, and an unmanaged one does not join"; `RescueTests` "a new window centred on another display is not rescued but joins the workspace shown there" and "a side window left at its coordinates by an unplug is parked on the main display and never rescued"; `FirstLaunchTests` "a first launch makes exactly the managed windows members of the workspace shown on their display, moving nothing"; `InvariantTests` "the checker reports a tracked window on a display that is not connected" (it now also breaks the per-display invariant 4). Issue 03's temporary invariant 10 and its checker test are removed. Two Issue 03 tests that pinned the AW2724HF's workspace as empty now expect its window there: `DisplayAssignmentTests` first launch in arrangement A, and the relaunch from an Issue 02 state (the window joins unless the session is locked, whose observation is ignored).
+
+Invariant 4 is not checked while `isDeskReassertPending` is true: a display change seen with the button down hides the AW2724HF's workspace before the deferred re-assert parks its windows (story 55).
+
+Random tests: no guard counter dropped to 0 and no run length changed. New guards: `RandomSequenceTests` `joinsOnAnotherDisplay` and `EngineRandomSequenceTests` `joinsOnAnotherDisplay`. `RandomEvents` already put windows and pointers on any display and needed no new draw; `RandomEngineRun` now draws the display of new frames and pointer moves from a second `SplitMix64` (`~seed`).
+
+Smoke: `desk_check` and `parking` count a window as parked by its `state.json` visibility; `setup` puts a Finder window on the second display; `kk` gains `screen_of` and `shown_on`. Besides the listed docs, `zone-resize.md`, `menu-bar-and-login.md` and `persistence-and-recovery.md` lost their "windows on another display are not tracked" lines. The owner's manual check after install is still open.
+
+### 2026-11-22, branch issue/04-windows-on-every-display-are-members (deliver)
+
+Review round 1: APPROVED with six findings, all fixed in 230a4bd (minimized-window exception documented and pinned; spec README and zone-resize wording; exact unplug `.park`; extra invariant checks; ⌘H/⌘Tab test). Review round 2: APPROVED. Left-alone exception until Issue 07: a minimized AW2724HF window loses its workspace on a resolution change and rejoins the workspace shown on its display; whether a left-alone window should keep its display stays open for the owner. Round 2's minor note on `docs/spec/displays.md` (drag status line) was not applied in this delivery.
+
+Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; `MembersOnEveryDisplayTests` and `RescueTests` exit 0. Full suite `swift test` at 230a4bd: exit=0, 227 tests in 36 suites and 506 tests in 58 suites passed, no failures (log `test-logs/mvp-03-multi-display/04-deliver.log`).

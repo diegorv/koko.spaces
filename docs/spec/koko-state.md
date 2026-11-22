@@ -52,7 +52,7 @@ Evidence: `Package.swift:13-16`, `:36-40`, `scripts/bundle.sh:11`, `:19`, `:22`,
 
 ## Multiple displays
 
-- Only windows on the main display are tracked, so a window on another display never appears. Zones exist only on the main display in practice, but the output would list another display's zones after the main display's if the state held any. The read-model tests use the main display only. No hand check with multiple displays recorded.
+- Windows on every display are tracked, so a window on another display appears in the workspace that display shows (`command koko state` lists every workspace's windows). Which display shows which workspace is not in the output yet (MVP 03 Issue 11). Not checked by hand. Zones exist only on the main display in practice, but the output would list another display's zones after the main display's if the state held any. The read-model tests use the main display only. No hand check with multiple displays recorded.
 - A window's `placement` and the `zones` are those of the current display configuration in the file; the arrangements koko keeps for other configurations are not printed. Not tested with more than one configuration.
 
 ## Fixed values

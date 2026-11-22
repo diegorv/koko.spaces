@@ -3,16 +3,17 @@ extension WorkspaceState {
     /// unplug, a closed lid, another main display, or a frame changing
     /// alone), the state's displays, so that every frame the state keeps
     /// ends up centred on the new main display (invariant 6) and every
-    /// tracked window is on it (invariant 8). No membership changes. The
+    /// tracked window takes it as its display. No membership changes. The
     /// desk's `shown` and `previous` entries of the old main display move to
     /// the new main display's id, also when the old one is gone (a closed
     /// lid), after the new main display's own entries are dropped, so the
     /// workspace it showed hides; a desk that shows nothing yet (a first
     /// launch with no main display) shows the first workspace on the new
     /// main display. A gone display other than the old main one keeps its
-    /// workspace as its `returning` one, and another display showing the
-    /// main display's workspace gives it up; `assignWorkspacesToDisplays`
-    /// then fills every display left without one.
+    /// workspace as its `returning` one, and every other display still
+    /// connected gives its workspace up, which hides it: its windows are
+    /// on the new main display now, and the desk re-assert parks them.
+    /// `assignWorkspacesToDisplays` then fills every display left without one.
     ///
     /// Each workspace's arrangement for the new display configuration is the
     /// one it stored there, or, for a configuration it has not seen, one
@@ -42,12 +43,8 @@ extension WorkspaceState {
         if desk.shown.isEmpty, let first = workspaces.first { desk.shown[main.id] = first.id }
         let connected = Set(displays.map(\.id))
         for (display, workspace) in desk.shown where display != main.id {
-            if !connected.contains(display) {
-                desk.shown[display] = nil
-                desk.returning[display] = workspace
-            } else if workspace == desk.shown[main.id] {
-                desk.shown[display] = nil
-            }
+            desk.shown[display] = nil
+            if !connected.contains(display) { desk.returning[display] = workspace }
         }
 
         /// A frame whose centre is on no part of the new main display is
@@ -68,13 +65,7 @@ extension WorkspaceState {
                 return ontoMain(frame)
             }
             if source.isMain, source.id == main.id, main.frame.rect.contains(frame.center) { return frame }
-            let from = source.visibleFrame
-            let to = main.visibleFrame
-            return ontoMain(
-                Frame(
-                    x: to.x + (frame.x - from.x) * to.width / from.width,
-                    y: to.y + (frame.y - from.y) * to.height / from.height,
-                    width: frame.width * to.width / from.width, height: frame.height * to.height / from.height))
+            return ontoMain(Self.frame(frame, mappedFrom: source.visibleFrame, into: main.visibleFrame))
         }
 
         for key in windows.keys {
@@ -111,7 +102,8 @@ extension WorkspaceState {
                 arrangement = stored
                 arrangement.placements = arrangement.placements.mapValues { placement in
                     guard case .free(let frame, let display) = placement else { return placement }
-                    return .free(frame: ontoMain(frame), display: display)
+                    let moved = ontoMain(frame)
+                    return .free(frame: moved, display: moved == frame ? display : main.id)
                 }
             } else if let last = arrangements[outgoing] {
                 let layout = oldMain.flatMap { last.zoneLayouts[$0.id] }

@@ -58,7 +58,7 @@ struct DisplayAssignmentTests {
 
     @Test
     func
-        `a first launch in arrangement A shows Workspace 1 with its windows on the MacBook and an empty Workspace 2 on the AW2724HF`()
+        `a first launch in arrangement A shows Workspace 1 on the MacBook and Workspace 2 on the AW2724HF, each with its display's window`()
         throws
     {
         var state = WorkspaceState()
@@ -71,9 +71,11 @@ struct DisplayAssignmentTests {
         #expect(state.workspaces.map(\.number) == [1, 2])
         let workspace2 = try #require(state.workspaces.last?.id)
         #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
-        #expect(state.workspaces[0].members.values.map(\.app) == [terminal])
-        #expect(state.workspaces[1].members == [:])
-        #expect(state.windows.values.map(\.binding.windowID) == [11])
+        func windowIDs(_ workspace: Workspace) -> [UInt32?] {
+            workspace.members.values.map { $0.window.flatMap { state.windows[$0]?.binding.windowID } }
+        }
+        #expect(windowIDs(state.workspaces[0]) == [11])
+        #expect(windowIDs(state.workspaces[1]) == [12])
         #expect(state.activeWorkspace?.id == workspace1)
     }
 
@@ -168,7 +170,10 @@ struct DisplayAssignmentTests {
     }
 
     @Test(arguments: [false, true])
-    func `a relaunch from an Issue 02 state gives the AW2724HF a workspace and moves no window`(isLocked: Bool)
+    func
+        `a relaunch from an Issue 02 state gives the AW2724HF a workspace, which its window joins, and moves no window`(
+            isLocked: Bool
+        )
         throws
     {
         var state = WorkspaceState()
@@ -184,7 +189,8 @@ struct DisplayAssignmentTests {
         let minted = try #require(state.workspaces.last)
         #expect(state.workspaces.count == 2)
         #expect(minted.name == "Workspace 2")
-        #expect(minted.members == [:])
+        // A locked session's observation is ignored: the window joins at the next one.
+        #expect(minted.members.values.map(\.window) == (isLocked ? [] : [WindowKey(rawValue: 2)]))
         #expect(state.desk.shown == [macBook: workspace1, external: minted.id])
         #expect(
             !effects.contains {

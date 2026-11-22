@@ -71,19 +71,19 @@ struct RescueTests {
                 == .free(frame: centred(size), display: main))
     }
 
-    @Test func `a new window centred on another display is neither rescued nor tracked`() {
+    @Test func `a new window centred on another display is not rescued but joins the workspace shown there`() throws {
         let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
         var state = Fixtures.launchedState(displays: displays)
+        let frame = Frame(x: 1800, y: 100, width: 900, height: 700)
 
         let effects = state.handle(
-            .observed(
-                Fixtures.observation(
-                    displays: displays,
-                    apps: [notes([Fixtures.window(21, Frame(x: 1800, y: 100, width: 900, height: 700))])])))
+            .observed(Fixtures.observation(displays: displays, apps: [notes([Fixtures.window(21, frame)])])))
 
         expectInvariantsHold(state)
         #expect(effects == [])
-        #expect(state.windows.isEmpty)
+        let window = try #require(state.windows[WindowKey(rawValue: 1)])
+        #expect(window.visibility == .shown(frame: frame))
+        #expect(window.display == Fixtures.sideDisplay.id)
     }
 
     @Test func `a window pushed past the side display's outer edge, partly on it, is neither rescued nor tracked`() {
@@ -101,26 +101,28 @@ struct RescueTests {
         #expect(state.windows.isEmpty)
     }
 
-    @Test func `a side window left at its coordinates by an unplug is rescued only on the next settled observation`() {
+    @Test func `a side window left at its coordinates by an unplug is parked on the main display and never rescued`() {
         let side = Frame(x: 2000, y: 100, width: 900, height: 700)
         let apps = [notes([Fixtures.window(21, side, title: "Groceries")])]
         var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay], apps: apps)
+        let key = WindowKey(rawValue: 1)
+        let binding = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+        #expect(state.windows[key]?.display == Fixtures.sideDisplay.id)
 
         let onUnplug = state.handle(.observed(Fixtures.observation(apps: apps)))
 
         expectInvariantsHold(state)
-        #expect(onUnplug == [])
-        #expect(state.windows.isEmpty)
+        guard case .parked = state.windows[key]?.visibility else {
+            Issue.record("not parked: \(String(describing: state.windows[key]))")
+            return
+        }
+        #expect(onUnplug == [.park(window: key, binding: binding, position: CGPoint(x: 1511, y: 981))])
 
         let settled = state.handle(.observed(Fixtures.observation(apps: apps)))
 
         expectInvariantsHold(state)
-        #expect(
-            settled == [
-                .restore(
-                    window: WindowKey(rawValue: 1), binding: LiveBinding(pid: 502, processStart: 5_020, windowID: 21),
-                    frame: centred(Frame(x: 0, y: 0, width: 900, height: 700)))
-            ])
+        #expect(settled == [])
+        #expect(state.windows.count == 1)
     }
 
     @Test func `a stray waits past the desk re-assert of a display change made while the button was down`() {

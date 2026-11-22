@@ -2,9 +2,9 @@ import CoreGraphics
 
 extension WorkspaceState {
     /// The drag tracker: follows a drag from mouse-down to drop (idle, armed,
-    /// moving, resizing). A mouse-down arms only over a shown member of the
-    /// active workspace, never during show all (OQ-4); a parked window is
-    /// never armed. Mouse-up always returns to idle.
+    /// moving, resizing). A mouse-down arms only over a shown member of a
+    /// workspace shown on some display, never during show all (OQ-4); a
+    /// parked window is never armed. Mouse-up always returns to idle.
     mutating func track(_ pointer: PointerEvent) -> [Effect] {
         switch pointer {
         case .down(let location, let window):
@@ -34,17 +34,21 @@ extension WorkspaceState {
         }
     }
 
-    /// The `pointer` drop rule (the spec's "Core rules"). A move onto a
-    /// highlighted zone without ⇧ snaps: the placement becomes the zone and
-    /// the window is restored to its frame. A resize without ⇧ of a window
-    /// placed in a zone by an edge inside the zone layout moves that edge's
-    /// divider (`moveDividers`). A move with ⇧ or outside every zone, or any
-    /// other resize, records a free placement at the dropped frame. A
-    /// drop with the cursor on another display takes the window out of every
+    /// The `pointer` drop rule (the spec's "Core rules"), in the workspace
+    /// the grabbed window is a member of. A move onto a highlighted zone
+    /// without ⇧ snaps: the placement becomes the zone and the window is
+    /// restored to its frame. A resize without ⇧ of a window placed in a
+    /// zone by an edge inside the zone layout moves that edge's divider
+    /// (`moveDividers`). Both only for a window on the main display
+    /// (`isSnappable`). A move with ⇧ or outside every zone, or any other
+    /// resize, records a free placement at the dropped frame on the window's
+    /// own display (`TrackedWindow.display`). A drop with the cursor on
+    /// another display than the window's own takes the window out of every
     /// workspace. A click that never moved changes nothing.
     ///
-    /// A free frame whose centre is not on the main display is not recorded
-    /// (invariant 6); the next observation decides where the window belongs.
+    /// A free frame whose centre is not on the window's own display is not
+    /// recorded (invariant 6); the next observation decides where the window
+    /// belongs.
     private mutating func drop() -> [Effect] {
         switch drag {
         case .idle, .armed: return []
@@ -52,16 +56,17 @@ extension WorkspaceState {
         }
         guard let grab = drag.grab, desk.view != .showingAll, let main = mainDisplay,
             let window = windows[grab.window], case .shown = window.visibility,
-            let workspace = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }),
+            let own = displays.first(where: { $0.id == window.display }),
+            let workspace = owner(of: grab.window), !isHidden(workspaces[workspace].id),
             let member = workspaces[workspace].members.values.first(where: { $0.window == grab.window })?.id
         else { return [] }
 
-        if displays.contains(where: { !$0.isMain && $0.frame.rect.contains(grab.cursor) }) {
+        if displays.contains(where: { $0.id != own.id && $0.frame.rect.contains(grab.cursor) }) {
             forgetWindow(grab.window)
             return []
         }
         let configuration = currentConfiguration
-        if !grab.isShiftDown, case .moving(_, let highlighted?) = drag,
+        if isSnappable(grab), !grab.isShiftDown, case .moving(_, let highlighted?) = drag,
             let zone = mainDisplayZones().first(where: { $0.id == highlighted })
         {
             workspaces[workspace].arrangements[configuration]?.placements[member] = .zone(
@@ -69,14 +74,14 @@ extension WorkspaceState {
             windows[grab.window]?.visibility = .shown(frame: zone.frame)
             return [.restore(window: grab.window, binding: window.binding, frame: zone.frame)]
         }
-        if !grab.isShiftDown, case .resizing = drag,
+        if isSnappable(grab), !grab.isShiftDown, case .resizing = drag,
             let restores = moveDividers(for: grab, of: member, in: workspace, on: main)
         {
             return restores
         }
-        guard main.frame.rect.contains(grab.frame.center) else { return [] }
+        guard own.frame.rect.contains(grab.frame.center) else { return [] }
         workspaces[workspace].arrangements[configuration]?.placements[member] = .free(
-            frame: grab.frame, display: main.id)
+            frame: grab.frame, display: own.id)
         windows[grab.window]?.visibility = .shown(frame: grab.frame)
         return []
     }
@@ -143,6 +148,13 @@ extension WorkspaceState {
         return restores
     }
 
+    /// Whether the grabbed window snaps, highlights zones and moves dividers:
+    /// only on the main display, whose workspace's zones those are, until
+    /// zones work on every display.
+    func isSnappable(_ grab: Grab) -> Bool {
+        windows[grab.window]?.display == mainDisplay?.id
+    }
+
     /// The zones of the active workspace on the main display, as global frames.
     func mainDisplayZones() -> [(id: ZoneID, frame: Frame)] {
         guard let main = mainDisplay,
@@ -160,7 +172,7 @@ extension WorkspaceState {
                 $0.binding.pid == entry.pid && $0.binding.windowID == entry.windowID
             }),
             !window.isLeftAlone, case .shown = window.visibility,
-            activeWorkspace?.members.values.contains(where: { $0.window == window.key }) == true
+            let owner = owner(of: window.key), !isHidden(workspaces[owner].id)
         else { return nil }
         return Grab(
             window: window.key, startFrame: entry.bounds, frame: entry.bounds, cursor: location, isShiftDown: false)
@@ -183,14 +195,15 @@ extension WorkspaceState {
             {
                 drag = .resizing(grab)
             } else if abs(frame.x - start.x) >= tuning.moveThreshold || abs(frame.y - start.y) >= tuning.moveThreshold {
-                drag = .moving(grab, highlighted: highlight(at: location, replacing: nil))
+                drag = .moving(grab, highlighted: isSnappable(grab) ? highlight(at: location, replacing: nil) : nil)
             } else {
                 drag = .armed(grab)
             }
         case .moving(var grab, let highlighted):
             grab.cursor = location
             grab.frame = frame
-            drag = .moving(grab, highlighted: highlight(at: location, replacing: highlighted))
+            drag = .moving(
+                grab, highlighted: isSnappable(grab) ? highlight(at: location, replacing: highlighted) : nil)
         case .resizing(var grab):
             grab.cursor = location
             grab.frame = frame

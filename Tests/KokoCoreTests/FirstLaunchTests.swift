@@ -102,7 +102,9 @@ struct FirstLaunchTests {
                 == halvesBefore.zones)
     }
 
-    @Test func `a first launch makes exactly the managed main-display windows members of Workspace 1, moving nothing`()
+    @Test
+    func
+        `a first launch makes exactly the managed windows members of the workspace shown on their display, moving nothing`()
         throws
     {
         let terminal = Frame(x: 40, y: 60, width: 800, height: 500)
@@ -126,26 +128,30 @@ struct FirstLaunchTests {
         expectInvariantsHold(state)
         #expect(effects == [])
         let main = Fixtures.mainDisplay.id
-        func tracked(_ key: Int, pid: Int32, _ windowID: UInt32, _ app: String, _ title: String?, _ frame: Frame)
-            -> TrackedWindow
-        {
+        let side = Fixtures.sideDisplay.id
+        func tracked(
+            _ key: Int, pid: Int32, _ windowID: UInt32, _ app: String, _ title: String?, _ frame: Frame,
+            on display: DisplayID
+        ) -> TrackedWindow {
             TrackedWindow(
                 key: WindowKey(rawValue: key),
                 binding: LiveBinding(pid: pid, processStart: Double(pid) * 10, windowID: windowID),
-                fingerprint: Fingerprint(app: BundleID(rawValue: app), title: title), display: main,
+                fingerprint: Fingerprint(app: BundleID(rawValue: app), title: title), display: display,
                 visibility: .shown(frame: frame), isLeftAlone: false)
         }
         #expect(
             state.windows == [
-                WindowKey(rawValue: 1): tracked(1, pid: 501, 11, "com.apple.Terminal", "~", terminal),
-                WindowKey(rawValue: 2): tracked(2, pid: 502, 21, "com.apple.Notes", nil, notes),
-                WindowKey(rawValue: 3): tracked(3, pid: 503, 31, "com.google.Chrome", nil, browser),
+                WindowKey(rawValue: 1): tracked(1, pid: 501, 11, "com.apple.Terminal", "~", terminal, on: main),
+                WindowKey(rawValue: 2): tracked(2, pid: 501, 12, "com.apple.Terminal", nil, onSideDisplay, on: side),
+                WindowKey(rawValue: 3): tracked(3, pid: 502, 21, "com.apple.Notes", nil, notes, on: main),
+                WindowKey(rawValue: 4): tracked(4, pid: 503, 31, "com.google.Chrome", nil, browser, on: main),
             ])
 
         let workspace = try #require(state.workspaces.first)
-        // The side display shows an empty Workspace 2 of its own.
+        let sideWorkspace = try #require(state.workspaces.last)
+        // The side display shows Workspace 2, which the launch gave it.
         #expect(state.workspaces.map(\.name) == ["Workspace 1", "Workspace 2"])
-        #expect(state.workspaces.last?.members == [:])
+        #expect(state.desk.shown == [main: workspace.id, side: sideWorkspace.id])
         func member(_ id: Int, _ app: String) -> Member {
             Member(
                 id: MemberID(rawValue: id), app: BundleID(rawValue: app), window: WindowKey(rawValue: id),
@@ -154,14 +160,19 @@ struct FirstLaunchTests {
         #expect(
             workspace.members == [
                 MemberID(rawValue: 1): member(1, "com.apple.Terminal"),
-                MemberID(rawValue: 2): member(2, "com.apple.Notes"),
-                MemberID(rawValue: 3): member(3, "com.google.Chrome"),
+                MemberID(rawValue: 3): member(3, "com.apple.Notes"),
+                MemberID(rawValue: 4): member(4, "com.google.Chrome"),
             ])
         #expect(
             workspace.arrangements[state.currentConfiguration]?.placements == [
                 MemberID(rawValue: 1): .free(frame: terminal, display: main),
-                MemberID(rawValue: 2): .free(frame: notes, display: main),
-                MemberID(rawValue: 3): .free(frame: browser, display: main),
+                MemberID(rawValue: 3): .free(frame: notes, display: main),
+                MemberID(rawValue: 4): .free(frame: browser, display: main),
+            ])
+        #expect(sideWorkspace.members == [MemberID(rawValue: 2): member(2, "com.apple.Terminal")])
+        #expect(
+            sideWorkspace.arrangements[state.currentConfiguration]?.placements == [
+                MemberID(rawValue: 2): .free(frame: onSideDisplay, display: side)
             ])
     }
 

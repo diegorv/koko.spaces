@@ -3,7 +3,7 @@ import CoreGraphics
 /// Where the drag tracker is in a drag. Transient: never part of the runtime state.
 package enum DragState: Equatable, Sendable {
     case idle
-    /// The button went down over a shown member of the active workspace,
+    /// The button went down over a shown member of a workspace some display shows,
     /// which has not yet moved or changed size enough to tell which.
     case armed(Grab)
     /// The window moves at its own size. `highlighted` is the zone a drop

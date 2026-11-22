@@ -1,0 +1,575 @@
+import CoreGraphics
+import KokoCore
+import Testing
+
+/// A window on any display is a member of the workspace shown there, with a
+/// free placement on that display (ADR-0010). Until later Issues hidden
+/// windows park at the main display's corner, a window moved to another
+/// display leaves its workspace, and a display change hides the external
+/// display's workspace.
+struct MembersOnEveryDisplayTests {
+    private let macBook = Fixtures.macBookID
+    private let external = Fixtures.externalID
+    private let workspace1 = WorkspaceID(rawValue: 1)
+    private let workspace2 = WorkspaceID(rawValue: 2)
+    private let workspace3 = WorkspaceID(rawValue: 3)
+    private let terminalKey = WindowKey(rawValue: 1)
+    private let notesKey = WindowKey(rawValue: 2)
+    private let mailKey = WindowKey(rawValue: 3)
+
+    private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+    /// Notes' and Mail's frames on the AW2724HF in arrangement A.
+    private let notesFrame = Frame(x: -142, y: -950, width: 960, height: 630)
+    private let mailFrame = Frame(x: 500, y: -700, width: 600, height: 400)
+    /// Those frames mapped proportionally from the AW2724HF's visible frame into the MacBook's.
+    private let notesOnTheMacBook = Frame(x: 76.5625, y: 114.61904761904762, width: 735, height: 514.2)
+    private let mailOnTheMacBook = Frame(
+        x: 568.09375, y: 318.6666666666667, width: 459.375, height: 326.4761904761905)
+
+    private let terminalBinding = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private let notesBinding = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+    private let mailBinding = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
+    /// Where a window parks on the MacBook in arrangement A.
+    private let macBookCorner = CGPoint(x: 1469, y: 889)
+
+    private func terminal(_ frame: Frame? = nil) -> ObservedApp {
+        Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: [Fixtures.window(11, frame ?? terminalFrame)])
+    }
+
+    private func notes(_ frame: Frame? = nil, isMinimized: Bool = false, isAppHidden: Bool = false) -> ObservedApp {
+        Fixtures.app(
+            pid: 502, bundleID: "com.apple.Notes",
+            windows: [Fixtures.window(21, frame ?? notesFrame, isMinimized: isMinimized, isAppHidden: isAppHidden)])
+    }
+
+    private func mail(_ frame: Frame? = nil) -> ObservedApp {
+        Fixtures.app(pid: 503, bundleID: "com.apple.mail", windows: [Fixtures.window(31, frame ?? mailFrame)])
+    }
+
+    private func observe(_ state: inout WorkspaceState, _ apps: [ObservedApp], isLeftMouseDown: Bool = false)
+        -> [Effect]
+    {
+        var observation = Fixtures.observation(displays: Fixtures.arrangementA, apps: apps)
+        observation.isLeftMouseDown = isLeftMouseDown
+        let effects = state.handle(.observed(observation))
+        expectInvariantsHold(state)
+        return effects
+    }
+
+    /// Arrangement A after a first launch: Workspace 1 on the MacBook with
+    /// Terminal (key and member 1), Workspace 2 on the AW2724HF with Notes
+    /// and Mail (keys and members 2 and 3).
+    private func desk() -> WorkspaceState {
+        let state = Fixtures.launchedState(displays: Fixtures.arrangementA, apps: [terminal(), notes(), mail()])
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        return state
+    }
+
+    /// `desk()` with Workspace 2 hidden while it holds Notes and Mail, parked,
+    /// with free placements on the AW2724HF, and the empty Workspace 3 shown
+    /// there. No event reaches this state while a display change maps every
+    /// frame onto the main display, so the test puts the desk in it.
+    private func hiddenOnTheExternalDisplay() -> WorkspaceState {
+        var state = desk()
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.switchTo(workspace1))
+        state.desk.shown[external] = workspace3
+        state.windows[notesKey]?.visibility = .parked(lastShown: notesFrame)
+        state.windows[mailKey]?.visibility = .parked(lastShown: mailFrame)
+        expectInvariantsHold(state)
+        #expect(placement(state, of: notesKey) == .free(frame: notesFrame, display: external))
+        return state
+    }
+
+    private func owner(_ state: WorkspaceState, of key: WindowKey) -> WorkspaceID? {
+        state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id
+    }
+
+    private func placement(_ state: WorkspaceState, of key: WindowKey) -> Placement? {
+        guard let workspace = state.workspaces.first(where: { $0.members.values.contains { $0.window == key } }),
+            let member = workspace.members.values.first(where: { $0.window == key })
+        else { return nil }
+        return workspace.arrangements[state.currentConfiguration]?.placements[member.id]
+    }
+
+    private func memberships(_ state: WorkspaceState) -> [WindowKey: WorkspaceID] {
+        var memberships: [WindowKey: WorkspaceID] = [:]
+        for workspace in state.workspaces {
+            for member in workspace.members.values { member.window.map { memberships[$0] = workspace.id } }
+        }
+        return memberships
+    }
+
+    private func isInsideTheMacBook(_ frame: Frame) -> Bool {
+        Fixtures.arrangementA[0].visibleFrame.rect.contains(frame.rect)
+    }
+
+    // MARK: Joining
+
+    struct Newcomer: Sendable, CustomTestStringConvertible {
+        let name: String
+        let displays: [Display]
+        /// The display the new window opens on, not the main one.
+        let display: DisplayID
+        let frame: Frame
+
+        var testDescription: String { name }
+    }
+
+    static let newcomers = [
+        Newcomer(
+            name: "on the AW2724HF in arrangement A", displays: Fixtures.arrangementA, display: Fixtures.externalID,
+            frame: Frame(x: -142, y: -950, width: 960, height: 630)),
+        Newcomer(
+            name: "on the MacBook in arrangement B", displays: Fixtures.arrangementB, display: Fixtures.macBookID,
+            frame: Frame(x: 400, y: 1200, width: 600, height: 400)),
+    ]
+
+    @Test(arguments: newcomers)
+    func `a new managed window on a display other than the main one joins the workspace shown there, moving nothing`(
+        newcomer: Newcomer
+    ) throws {
+        var state = Fixtures.launchedState(displays: newcomer.displays, apps: [terminal()])
+        let shownThere = try #require(state.desk.shown[newcomer.display])
+
+        let effects = state.handle(
+            .observed(Fixtures.observation(displays: newcomer.displays, apps: [terminal(), notes(newcomer.frame)])))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.windows[notesKey]?.display == newcomer.display)
+        #expect(state.windows[notesKey]?.visibility == .shown(frame: newcomer.frame))
+        #expect(owner(state, of: notesKey) == shownThere)
+        #expect(placement(state, of: notesKey) == .free(frame: newcomer.frame, display: newcomer.display))
+    }
+
+    @Test func `a first launch makes the managed windows on each display members of that display's workspace`() {
+        let state = desk()
+
+        #expect(memberships(state) == [terminalKey: workspace1, notesKey: workspace2, mailKey: workspace2])
+        #expect(state.windows.mapValues(\.display) == [terminalKey: macBook, notesKey: external, mailKey: external])
+        #expect(placement(state, of: notesKey) == .free(frame: notesFrame, display: external))
+        #expect(placement(state, of: terminalKey) == .free(frame: terminalFrame, display: macBook))
+    }
+
+    // MARK: Moving and dragging on the AW2724HF
+
+    @Test func `a shown window moved by hand within the AW2724HF records its new frame and keeps its workspace`() {
+        var state = desk()
+        let moved = Frame(x: 200, y: -1000, width: 960, height: 630)
+
+        let effects = observe(&state, [terminal(), notes(moved), mail()])
+
+        #expect(effects == [])
+        #expect(state.windows[notesKey]?.visibility == .shown(frame: moved))
+        #expect(owner(state, of: notesKey) == workspace2)
+    }
+
+    @Test func `a free drop that stays on the AW2724HF records the dropped frame there in its workspace`() throws {
+        var state = desk()
+        let titleBar = CGPoint(x: 300, y: -940)
+        let cursor = CGPoint(x: 600, y: -840)
+        let dropped = Frame(x: 158, y: -850, width: 960, height: 630)
+
+        _ = state.handle(.pointer(.down(location: titleBar, window: Fixtures.listed(21, pid: 502, bounds: notesFrame))))
+        expectInvariantsHold(state)
+        #expect(state.drag.grab?.window == notesKey)
+        _ = state.handle(.pointer(.dragged(location: cursor, frame: dropped)))
+        expectInvariantsHold(state)
+        let effects = state.handle(.pointer(.up(location: cursor, frame: dropped)))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(owner(state, of: notesKey) == workspace2)
+        #expect(placement(state, of: notesKey) == .free(frame: dropped, display: external))
+        #expect(state.windows[notesKey]?.visibility == .shown(frame: dropped))
+    }
+
+    // MARK: Crossing displays (until Issue 06)
+
+    @Test(arguments: [false, true])
+    func `a window moved from the MacBook to the AW2724HF leaves its workspace and rejoins there as a new member`(
+        byDrag: Bool
+    ) throws {
+        var state = desk()
+        let rightHalf = Frame(x: 735, y: 33, width: 735, height: 857)
+        let rightZone = try #require(
+            state.activeWorkspace?.arrangements[state.currentConfiguration]?.zoneLayouts[macBook]?.zones[1].id)
+        let terminalMember = MemberID(rawValue: 1)
+        state.workspaces[0].arrangements[state.currentConfiguration]?.placements[terminalMember] = .zone(
+            id: rightZone, display: macBook)
+        state.windows[terminalKey]?.visibility = .shown(frame: rightHalf)
+        expectInvariantsHold(state)
+        let onTheExternal = Frame(x: 300, y: -600, width: 735, height: 857)
+
+        if byDrag {
+            let titleBar = CGPoint(x: 1_000, y: 40)
+            let cursor = CGPoint(x: 565, y: -593)
+            _ = state.handle(
+                .pointer(.down(location: titleBar, window: Fixtures.listed(11, pid: 501, bounds: rightHalf))))
+            _ = state.handle(.pointer(.dragged(location: cursor, frame: onTheExternal)))
+            _ = state.handle(.pointer(.up(location: cursor, frame: onTheExternal)))
+            expectInvariantsHold(state)
+        } else {
+            _ = observe(&state, [terminal(onTheExternal), notes(), mail()])
+        }
+
+        #expect(state.windows[terminalKey] == nil)
+        #expect(state.workspaces[0].members.isEmpty)
+
+        _ = observe(&state, [terminal(onTheExternal), notes(), mail()])
+
+        let key = try #require(state.windows.first { $0.value.binding == terminalBinding }?.key)
+        #expect(key != terminalKey)
+        #expect(owner(state, of: key) == workspace2)
+        let member = try #require(state.workspaces[1].members.values.first { $0.window == key }?.id)
+        #expect(member != terminalMember)
+        #expect(placement(state, of: key) == .free(frame: onTheExternal, display: external))
+        #expect(state.windows[key]?.display == external)
+    }
+
+    // MARK: Switching on the MacBook
+
+    @Test func `a switch on the MacBook restores and parks only MacBook windows`() {
+        var state = desk()
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.switchTo(workspace1))
+        expectInvariantsHold(state)
+
+        let away = state.handle(.switchTo(workspace3))
+
+        expectInvariantsHold(state)
+        #expect(away == [.park(window: terminalKey, binding: terminalBinding, position: macBookCorner), .activateKoko])
+
+        let back = state.handle(.switchTo(workspace1))
+
+        expectInvariantsHold(state)
+        #expect(
+            back == [
+                .restore(window: terminalKey, binding: terminalBinding, frame: terminalFrame),
+                .focus(window: terminalKey, binding: terminalBinding),
+            ])
+    }
+
+    private var restoredOnTheMacBook: [Effect] {
+        [
+            .restore(window: notesKey, binding: notesBinding, frame: notesOnTheMacBook),
+            .restore(window: mailKey, binding: mailBinding, frame: mailOnTheMacBook),
+        ]
+    }
+
+    @Test(arguments: ["switch", "⌘Tab", "delete", "bring-in"])
+    func `windows of a hidden workspace placed on the AW2724HF come back on the MacBook at mapped frames`(how: String)
+        throws
+    {
+        var state = hiddenOnTheExternalDisplay()
+        let parkTerminal = Effect.park(window: terminalKey, binding: terminalBinding, position: macBookCorner)
+        let focusNotes = Effect.focus(window: notesKey, binding: notesBinding)
+
+        let effects: [Effect]
+        switch how {
+        case "switch":
+            effects = state.handle(.switchTo(workspace2))
+            #expect(effects == restoredOnTheMacBook + [parkTerminal, focusNotes])
+        case "⌘Tab":
+            effects = state.handle(.activated(pid: 502, focusedWindow: 21))
+            #expect(effects == restoredOnTheMacBook + [parkTerminal, focusNotes])
+        case "delete":
+            effects = state.handle(.delete(workspace2))
+            #expect(effects == restoredOnTheMacBook)
+        default:
+            _ = state.handle(.setBuildMode(true))
+            expectInvariantsHold(state)
+            effects = state.handle(.activated(pid: 502, focusedWindow: 21))
+            #expect(effects == [restoredOnTheMacBook[0]])
+            #expect(placement(state, of: notesKey) == .free(frame: notesOnTheMacBook, display: macBook))
+        }
+
+        expectInvariantsHold(state)
+        for effect in effects {
+            guard case .restore(let key, _, let frame) = effect else { continue }
+            #expect(isInsideTheMacBook(frame))
+            #expect(state.windows[key]?.display == macBook)
+        }
+    }
+
+    @Test func `after an unplug and a replug a switch to the external display's former workspace stays on the MacBook`()
+        throws
+    {
+        var state = desk()
+        let elsewhere = Frame(x: 5_000, y: 5_000, width: 100, height: 100)
+        let apps = [terminal(), notes(elsewhere), mail(elsewhere)]
+        _ = state.handle(.observed(Fixtures.observation(displays: [Fixtures.arrangementA[0]], apps: apps)))
+        expectInvariantsHold(state)
+        _ = state.handle(.observed(Fixtures.observation(displays: Fixtures.arrangementA, apps: apps)))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[external] != workspace2)
+
+        let effects = state.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        let restored = effects.compactMap { effect -> (WindowKey, Frame)? in
+            guard case .restore(let key, _, let frame) = effect else { return nil }
+            return (key, frame)
+        }
+        #expect(restored.map(\.0) == [notesKey, mailKey])
+        for (key, frame) in restored {
+            #expect(isInsideTheMacBook(frame), "\(key) at \(frame)")
+            #expect(state.windows[key]?.display == macBook)
+        }
+    }
+
+    // MARK: Show all
+
+    @Test(arguments: ["switch", "build mode", "new workspace"])
+    func `ending show all on the MacBook parks the AW2724HF's hidden windows`(how: String) {
+        var state = hiddenOnTheExternalDisplay()
+        let shown = state.handle(.showAll)
+        expectInvariantsHold(state)
+        #expect(
+            shown == [
+                .restore(window: notesKey, binding: notesBinding, frame: notesFrame),
+                .restore(window: mailKey, binding: mailBinding, frame: mailFrame),
+            ])
+
+        let effects: [Effect] =
+            switch how {
+            case "switch": state.handle(.switchTo(workspace1))
+            case "build mode": state.handle(.setBuildMode(true))
+            default: state.handle(.newWorkspace)
+            }
+
+        expectInvariantsHold(state)
+        #expect(effects.contains(.park(window: notesKey, binding: notesBinding, position: macBookCorner)))
+        #expect(effects.contains(.park(window: mailKey, binding: mailBinding, position: macBookCorner)))
+        #expect(state.windows[notesKey]?.visibility == .parked(lastShown: notesFrame))
+    }
+
+    @Test func `a hidden workspace deleted during show all while its windows are on the AW2724HF comes to the MacBook`()
+    {
+        var state = hiddenOnTheExternalDisplay()
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+
+        let deleted = state.handle(.delete(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(deleted == [])
+        #expect(memberships(state)[notesKey] == workspace1)
+
+        let effects = state.handle(.switchTo(workspace1))
+
+        expectInvariantsHold(state)
+        #expect(effects == restoredOnTheMacBook)
+        #expect(state.windows[notesKey]?.display == macBook)
+    }
+
+    // MARK: Relaunch
+
+    @Test func `a relaunch after a quit parks the hidden workspace's windows and leaves the AW2724HF's alone`() throws {
+        var state = hiddenOnTheExternalDisplay()
+        let previewFrame = Frame(x: 900, y: -800, width: 500, height: 300)
+        let preview = Fixtures.app(
+            pid: 504, bundleID: "com.apple.Preview", windows: [Fixtures.window(41, previewFrame)])
+        let parkedAt = Frame(x: macBookCorner.x, y: macBookCorner.y, width: 960, height: 630)
+        _ = observe(&state, [terminal(), notes(parkedAt), mail(parkedAt), preview])
+        let previewKey = WindowKey(rawValue: 4)
+        #expect(owner(state, of: previewKey) == workspace3)
+        _ = state.handle(.quit)
+        let saved = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
+
+        var relaunched = WorkspaceState()
+        let effects = relaunched.handle(
+            .launched(
+                persisted: saved,
+                observation: Fixtures.observation(
+                    displays: Fixtures.arrangementA, apps: [terminal(), notes(), mail(), preview]),
+                bootSession: Fixtures.bootSession))
+
+        expectInvariantsHold(relaunched)
+        #expect(
+            effects == [
+                .park(window: notesKey, binding: notesBinding, position: macBookCorner),
+                .park(window: mailKey, binding: mailBinding, position: macBookCorner),
+            ])
+        #expect(relaunched.desk.shown == [macBook: workspace1, external: workspace3])
+        #expect(memberships(relaunched) == memberships(state))
+    }
+
+    @Test
+    func `a MacBook member found on the AW2724HF at a relaunch is forgotten and joins the AW2724HF's workspace next`()
+        throws
+    {
+        let state = desk()
+        let saved = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
+        let onTheExternal = Frame(x: 100, y: -600, width: 800, height: 500)
+        let apps = [terminal(onTheExternal), notes(), mail()]
+
+        var relaunched = WorkspaceState()
+        let effects = relaunched.handle(
+            .launched(
+                persisted: saved, observation: Fixtures.observation(displays: Fixtures.arrangementA, apps: apps),
+                bootSession: Fixtures.bootSession))
+
+        expectInvariantsHold(relaunched)
+        #expect(effects == [])
+        #expect(relaunched.windows[terminalKey] == nil)
+
+        _ = observe(&relaunched, apps)
+
+        let key = try #require(relaunched.windows.first { $0.value.binding == terminalBinding }?.key)
+        #expect(owner(relaunched, of: key) == workspace2)
+        #expect(relaunched.windows[key]?.display == external)
+    }
+
+    // MARK: Comebacks and ⌘Tab
+
+    @Test func `un-minimizing a shown member of the AW2724HF's workspace changes nothing`() {
+        var state = desk()
+        _ = observe(&state, [terminal(), notes(isMinimized: true), mail()])
+        let before = state.desk
+
+        let effects = observe(&state, [terminal(), notes(), mail()])
+
+        #expect(effects == [])
+        #expect(state.desk == before)
+    }
+
+    @Test func `un-hiding a parked member of the MacBook's workspace whose display is the AW2724HF restores it there`()
+        throws
+    {
+        var state = hiddenOnTheExternalDisplay()
+        let parkedAt = Frame(x: macBookCorner.x, y: macBookCorner.y, width: 960, height: 630)
+        _ = observe(&state, [terminal(), notes(parkedAt, isAppHidden: true), mail(parkedAt)])
+        _ = state.handle(.switchTo(workspace2))
+        expectInvariantsHold(state)
+        #expect(state.windows[notesKey]?.visibility == .parked(lastShown: notesFrame))
+        let terminalParkedAt = Frame(x: macBookCorner.x, y: macBookCorner.y, width: 800, height: 500)
+
+        let effects = observe(&state, [terminal(terminalParkedAt), notes(parkedAt), mail(mailOnTheMacBook)])
+
+        #expect(effects == [.restore(window: notesKey, binding: notesBinding, frame: notesOnTheMacBook)])
+        #expect(state.windows[notesKey]?.display == macBook)
+        #expect(isInsideTheMacBook(notesOnTheMacBook))
+    }
+
+    @Test func `⌘Tab to a parked member of the AW2724HF's workspace left alone changes nothing`() {
+        var state = desk()
+        state.windows[mailKey]?.isLeftAlone = true
+        state.windows[mailKey]?.visibility = .parked(lastShown: mailFrame)
+        expectInvariantsHold(state)
+        let before = state.desk
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk == before)
+    }
+
+    @Test func `⌘H, then ⌘Tab to a shown member of the AW2724HF's workspace changes nothing`() {
+        var state = desk()
+        _ = observe(&state, [terminal(), notes(isAppHidden: true), mail()])
+        #expect(state.windows[notesKey]?.isLeftAlone == true)
+        #expect(state.windows[notesKey]?.visibility == .shown(frame: notesFrame))
+        let before = state.desk
+
+        let effects = state.handle(.activated(pid: 502, focusedWindow: 21))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk == before)
+    }
+
+    // MARK: Display changes (until Issue 07)
+
+    /// Arrangement A with the AW2724HF at a higher resolution: its frame changes alone.
+    private static let externalResized = [
+        Fixtures.arrangementA[0],
+        Display(
+            id: Fixtures.externalID, frame: Frame(x: -242, y: -1440, width: 2560, height: 1440),
+            visibleFrame: Frame(x: -242, y: -1410, width: 2560, height: 1410), isMain: false),
+    ]
+
+    @Test(arguments: ["unplug", "resolution", "lid close"])
+    func `a display change hides the AW2724HF's workspace, parks its windows and keeps every member`(change: String)
+        throws
+    {
+        var state = desk()
+        let before = memberships(state)
+        let displays: [Display] =
+            switch change {
+            case "unplug": [Fixtures.arrangementA[0]]
+            case "resolution": Self.externalResized
+            default: Fixtures.lidClosed
+            }
+
+        let effects = state.handle(
+            .observed(Fixtures.observation(displays: displays, apps: [terminal(), notes(), mail()])))
+
+        expectInvariantsHold(state)
+        #expect(!state.desk.shown.values.contains(workspace2))
+        #expect(memberships(state) == before)
+        let parked = effects.compactMap { effect -> WindowKey? in
+            guard case .park(let key, _, _) = effect else { return nil }
+            return key
+        }
+        #expect(parked == [notesKey, mailKey])
+        #expect(state.windows.values.allSatisfy { $0.display == state.mainDisplay?.id })
+        if change == "lid close" { #expect(state.desk.shown[external] == workspace1) }
+    }
+
+    /// Interim, until Issue 07: a left-alone window is not parked, so after
+    /// its display became the main one it is found on the AW2724HF and leaves.
+    @Test func `a minimized AW2724HF window loses its workspace on a resolution change and rejoins the new one there`()
+        throws
+    {
+        var state = desk()
+        _ = observe(&state, [terminal(), notes(isMinimized: true), mail()])
+        let minimized = [terminal(), notes(isMinimized: true), mail()]
+
+        let effects = state.handle(.observed(Fixtures.observation(displays: Self.externalResized, apps: minimized)))
+
+        expectInvariantsHold(state)
+        #expect(!effects.contains { if case .park(notesKey, _, _) = $0 { true } else { false } })
+        #expect(owner(state, of: notesKey) == workspace2)
+        #expect(state.windows[notesKey]?.display == macBook)
+
+        _ = state.handle(.observed(Fixtures.observation(displays: Self.externalResized, apps: minimized)))
+
+        expectInvariantsHold(state)
+        #expect(state.windows[notesKey] == nil)
+
+        _ = state.handle(
+            .observed(Fixtures.observation(displays: Self.externalResized, apps: [terminal(), notes(), mail()])))
+
+        expectInvariantsHold(state)
+        let key = try #require(state.windows.first { $0.value.binding == notesBinding }?.key)
+        #expect(key != notesKey)
+        #expect(state.windows[key]?.display == external)
+        let shownOnTheExternal = try #require(state.desk.shown[external])
+        #expect(shownOnTheExternal != workspace2)
+        #expect(owner(state, of: key) == shownOnTheExternal)
+    }
+
+    @Test func `a resolution change seen with the button down parks the AW2724HF's windows once the button is up`() {
+        var state = desk()
+        var buttonDown = Fixtures.observation(displays: Self.externalResized, apps: [terminal(), notes(), mail()])
+        buttonDown.isLeftMouseDown = true
+
+        let held = state.handle(.observed(buttonDown))
+
+        expectInvariantsHold(state)
+        #expect(held == [])
+        #expect(state.isDeskReassertPending)
+
+        let effects = state.handle(
+            .observed(Fixtures.observation(displays: Self.externalResized, apps: [terminal(), notes(), mail()])))
+
+        expectInvariantsHold(state)
+        #expect(effects.contains { if case .park(notesKey, _, _) = $0 { true } else { false } })
+        #expect(effects.contains { if case .park(mailKey, _, _) = $0 { true } else { false } })
+        #expect(state.windows[notesKey].map { if case .parked = $0.visibility { true } else { false } } == true)
+    }
+}

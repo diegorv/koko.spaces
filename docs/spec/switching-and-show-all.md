@@ -1,6 +1,6 @@
 # Switching workspaces and show all
 
-A switch makes another workspace the active one: its windows come back, every other managed window is parked, and one of its windows gets focus. The desk also follows the user: ⌘-Tab, a Dock click or a click on an app with no window shown in the active workspace takes the desk to the activated window's workspace. Show all is the escape hatch: every parked window comes back for a while, and the next switch ends it. A switch starts from ⌃⌥⌘1–9, ⌃⌥⌘B (back to the previous workspace), a workspace row in the menu or the `koko://switch?number=n` URL (the keys are the defaults; they can be changed in Settings) (see [Send and hotkeys](send-and-hotkeys.md), [Menu bar and login](menu-bar-and-login.md) and [Bar bridge](bar-bridge.md)); show all starts from ⌃⌥⌘0 or "Show all windows" in the menu. While koko lacks the Accessibility permission none of these can start (see [Permissions and setup](permissions-and-setup.md)). How a window is parked and what happens when an app fights it is in [Parking and rescue](parking-and-rescue.md).
+A switch makes another workspace the active one, the one the main display shows: its windows come back, the windows of the workspace it hid are parked, and one of its windows gets focus. The other display's windows, members of the workspace shown there, stay where they are. The desk also follows the user: ⌘-Tab, a Dock click or a click on an app with no window shown in the active workspace takes the desk to the activated window's workspace. Show all is the escape hatch: every parked window comes back for a while, and the next switch ends it. A switch starts from ⌃⌥⌘1–9, ⌃⌥⌘B (back to the previous workspace), a workspace row in the menu or the `koko://switch?number=n` URL (the keys are the defaults; they can be changed in Settings) (see [Send and hotkeys](send-and-hotkeys.md), [Menu bar and login](menu-bar-and-login.md) and [Bar bridge](bar-bridge.md)); show all starts from ⌃⌥⌘0 or "Show all windows" in the menu. While koko lacks the Accessibility permission none of these can start (see [Permissions and setup](permissions-and-setup.md)). How a window is parked and what happens when an app fights it is in [Parking and rescue](parking-and-rescue.md).
 
 ## Behaviors
 
@@ -10,8 +10,8 @@ A switch makes another workspace the active one: its windows come back, every ot
 
 When you switch to another workspace, koko:
 
-- brings each parked member of the target back to its placement: a zone placement becomes that zone's rectangle on the main display, a free placement its saved frame;
-- parks every other shown managed window and remembers the frame it had as its last shown frame;
+- brings each parked member of the target back to its placement: a zone placement becomes that zone's rectangle on the main display, a free placement its saved frame, mapped onto the main display when it lies on another display (see [Displays](displays.md#a-frame-from-another-display-is-mapped-onto-the-display-that-restores-it));
+- parks every shown window whose workspace no display shows now, at the main display's corner, and remembers the frame it had as its last shown frame; windows of the workspace another display shows are left alone;
 - leaves a member that is already on screen where it is, even if you moved it away from its placement;
 - then focuses one window of the target (see the next behavior).
 
@@ -55,7 +55,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24-26`, `Switc
 
 `core` · `tested` · `multi-display`
 
-Every connected display shows a workspace of its own (see [Displays](displays.md#every-connected-display-shows-a-workspace)). Switching the main display to the workspace another display shows (⌃⌥⌘ and its number, ⌃⌥⌘B when it is `previous`, its menu row or `koko://switch`) moves no window and only gives koko the keyboard. It acts like a switch to the main display's own workspace first: it ends show all and build mode, closes the name prompt (a new workspace stays), and puts the main display back in order; then koko is activated. Outside show all, build mode and the prompt it changes nothing. This is interim: until the other display's windows are tracked, its workspace is always empty, so there is nothing there to focus. MVP 03 Issue 09 replaces it with moving the keyboard to that display.
+Every connected display shows a workspace of its own (see [Displays](displays.md#every-connected-display-shows-a-workspace)). Switching the main display to the workspace another display shows (⌃⌥⌘ and its number, ⌃⌥⌘B when it is `previous`, its menu row or `koko://switch`) moves no window and only gives koko the keyboard. It acts like a switch to the main display's own workspace first: it ends show all and build mode, closes the name prompt (a new workspace stays), and puts the main display back in order; then koko is activated. Outside show all, build mode and the prompt it changes nothing. This is interim: MVP 03 Issue 09 replaces it with moving the keyboard to that display. The other display's windows are not moved.
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:26-36`, `OtherDisplayWorkspaceTests."switching to the workspace shown on the AW2724HF only activates koko and changes nothing"`, `OtherDisplayWorkspaceTests."switching to the workspace shown on the AW2724HF ends the main display's mode as a switch to its own workspace does"`. Not checked by hand.
 
@@ -97,20 +97,20 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:130`, `SwitchT
 
 When a left-alone window comes back (restored from the Dock, its app unhidden, out of fullscreen):
 
-- a shown member of another workspace switches the desk to its workspace, as ⌘-Tab would, and is focused; this also ends build mode and closes the name prompt. With several at once, the lowest window key wins and the switch parks the others (no test covers this case). It happens even while the mouse button is down.
-- a parked member of the active workspace is restored to its placement.
-- a parked member of another workspace stays parked and nothing switches.
-- a shown member of the active workspace just stops being left alone; nothing moves.
+- a shown member of a workspace no display shows switches the main display to its workspace, as ⌘-Tab would, and is focused; this also ends build mode and closes the name prompt. With several at once, the lowest window key wins and the switch parks the others (no test covers this case). It happens even while the mouse button is down.
+- a parked member of a workspace some display shows is restored to its placement on that display (one last shown on the AW2724HF whose workspace the MacBook now shows comes back inside the MacBook's visible frame).
+- a parked member of a workspace no display shows stays parked and nothing switches.
+- a shown member of a workspace some display shows just stops being left alone; nothing moves, on the main display or the other one, and koko does not take the keyboard.
 
 During show all none of this moves anything. Release gate item 9 (minimize on 1, switch to 2, restore from the Dock: koko switches to 1) checked the first case.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:196`, `:205`, `:225-240`, `LeftAloneComebackTests` (all four tests), `ShowAllTests` "a window of another workspace back from being left alone during show all switches nothing", `EngineDispatchTests` "a window restored from the Dock takes the desk to its workspace even when the parks before it landed late"
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:196`, `:205`, `:225-240`, `LeftAloneComebackTests` (all four tests), `MembersOnEveryDisplayTests` "un-minimizing a shown member of the AW2724HF's workspace changes nothing", "un-hiding a parked member of the MacBook's workspace whose display is the AW2724HF restores it there", `ShowAllTests` "a window of another workspace back from being left alone during show all switches nothing", `EngineDispatchTests` "a window restored from the Dock takes the desk to its workspace even when the parks before it landed late"
 
 ### ⌘-Tab, the Dock or a click on a window that is shown
 
 `core` · `tested`
 
-When you activate an app (⌘-Tab, Dock, click) and its focused window is on screen, nothing moves. That window becomes its workspace's most recently focused member. An activation whose window koko does not track (an app with no window, a window on another display, an ignored window) changes nothing.
+When you activate an app (⌘-Tab, Dock, click) and its focused window is on screen, nothing moves. That window becomes its workspace's most recently focused member. This holds for a window of the other display too: it becomes the most recently focused member of the workspace shown there. An activation whose window koko does not track (an app with no window, an ignored window) changes nothing.
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:21-34`, `ActivatedTests` "activated for a shown member only makes it its workspace's most recently focused member", "activated for a window koko does not track changes nothing but the focused window"
 
@@ -126,15 +126,15 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:35-39`, `:6
 
 `core` · `tested` · `hand-checked`
 
-When the activated window is parked and its app has no shown window here, koko switches to the workspace that owns the window, with every effect of a normal switch, and focuses that window. Release gate item 6 (close Chrome on 2, ⌘-Tab: koko switches to 1) checked it. In build mode the desk does not follow; see the next behavior.
+When the activated window is parked and its app has no shown window here, koko switches the main display to the workspace that owns the window, with every effect of a normal switch, and focuses that window. A window last shown on another display comes back on the main display at its mapped frame (until MVP 03 Issue 09 shows it on the focused display). When the owner is shown on some display (a parked member of the other display's workspace, parked only while left alone), nothing happens and koko does not take the keyboard. Release gate item 6 (close Chrome on 2, ⌘-Tab: koko switches to 1) checked it. In build mode the desk does not follow; see the next behavior.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:40-48`, `ActivatedTests` "activating a parked window whose app has no shown window here switches to its workspace, then focuses that window"
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:39-48`, `ActivatedTests` "activating a parked window whose app has no shown window here switches to its workspace, then focuses that window", `MembersOnEveryDisplayTests` "windows of a hidden workspace placed on the AW2724HF come back on the MacBook at mapped frames" (⌘Tab), "⌘Tab to a parked member of the AW2724HF's workspace left alone changes nothing"
 
 ### In build mode, ⌘-Tab brings the window into the workspace
 
 `core` · `tested`
 
-While building, activating a parked window of another workspace moves it into the workspace being built, with a free placement at its last shown frame, and restores it there. It leaves its old workspace (and stops being its most recently focused member). No switch happens. See [Build mode and templates](build-mode-and-templates.md).
+While building, activating a parked window of a workspace no display shows moves it into the workspace being built, with a free placement at its last shown frame (mapped onto the main display when it was last shown on another one), and restores it there. It leaves its old workspace (and stops being its most recently focused member). No switch happens. See [Build mode and templates](build-mode-and-templates.md).
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:43-45`, `:84-102`, `ActivatedTests` "in the building view, activating a parked window of another workspace brings it into the active one at its last shown frame", "a window brought into the building view is no longer its old workspace's most recently focused member"
 
@@ -190,17 +190,17 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:46`, `Sources/Ko
 
 `core` · `tested`
 
-Show all ends, and windows are parked again according to the workspace shown, when:
+Show all ends, and windows are parked again on every display according to the workspace each display shows, when:
 
 - you switch to any workspace. Switching to the active one parks the other workspaces' windows and focuses nothing; switching to another one also focuses as usual. Members already on screen stay where they are.
-- you enter build mode (⌃⌥⌘M or the menu); ⌃⌥⌘N also enters build mode and parks everything (untested from show all);
+- you enter build mode (⌃⌥⌘M or the menu); ⌃⌥⌘N also enters build mode and parks everything;
 - you delete the active workspace, which switches (untested from show all);
 - the display configuration changes (see [Displays](displays.md));
 - koko relaunches: it resumes the active workspace in the normal view.
 
 Leaving build mode while not building does not end it (untested). Quitting during show all leaves every window on screen (see [Persistence and recovery](persistence-and-recovery.md)).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:20-30`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:58-60`, `Sources/KokoCore/Workspace/WorkspaceState+Delete.swift:45-49`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:126`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:35`, `ShowAllTests` "a switch after show all parks again according to the target", "entering build mode ends show all and parks the other workspaces' windows", "a relaunch from show all resumes the active workspace in the normal view", "quitting during show all keeps every window on screen", `DisplayChangeTests` "a display change during show all ends it and parks the other workspaces' windows again"
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:20-30`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:58-60`, `Sources/KokoCore/Workspace/WorkspaceState+Delete.swift:45-49`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:126`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:35`, `ShowAllTests` "a switch after show all parks again according to the target", "entering build mode ends show all and parks the other workspaces' windows", "a relaunch from show all resumes the active workspace in the normal view", "quitting during show all keeps every window on screen", `DisplayChangeTests` "a display change during show all ends it and parks the other workspaces' windows again", `MembersOnEveryDisplayTests` "ending show all on the MacBook parks the AW2724HF's hidden windows" (a switch, build mode, ⌃⌥⌘N), "a hidden workspace deleted during show all while its windows are on the AW2724HF comes to the MacBook"
 
 ## Not covered
 
@@ -213,15 +213,15 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24`, `Sources/
 
 ## Multiple displays
 
-- **The other display's workspace.** Each other display shows an empty workspace of its own; switching the main display to it only activates koko (see above). Core-tested on the owner's arrangement A; not checked by hand.
-- **Windows on other displays.** A switch only moves windows koko tracks, and it tracks only windows centred on the main display (MVP 02 keeps this). Windows on any other display are never parked or restored and stay visible in every workspace. ADR-0007 says a switch changes every display at once; so far that only means the main display. See [Displays](displays.md). `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:117-119`. No dedicated switch test uses more than one display (see the random-sequence tests below). Hand-checked on 2026-11-21 with the MacBook main and the AW2724HF above: a tracked window moved onto the AW2724HF by Accessibility left its workspace and stayed visible there across switches; moved back onto the main display, it joined the active workspace, was parked by a switch away and came back with its workspace.
-- **Where restored windows go.** Zone placements are computed inside the main display's visible frame, whatever display the zone names. Free placements and last shown frames come from frames koko saw centred on the main display: a shown window's frame is only updated while its centre is there. Invariant 6 itself only requires a known display. `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:167`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:299-300`. No dedicated switch test uses more than one display; the random-sequence tests mix them with display setups: `RandomSequenceTests` (switches, show all, activations; one to three displays) and `EngineRandomSequenceTests` (menu switches, activations; one or two displays). They check the invariants and the Engine's own consistency checks, not where each window ends up.
+- **The other display's workspace.** Each other display shows a workspace of its own, whose members are its windows; switching the main display to it only activates koko (see above). Core-tested on the owner's arrangement A; not checked by hand.
+- **Windows on other displays.** A switch on the main display re-asserts every display: it restores and parks only the main display's windows, and the other display's windows, members of the workspace shown there, get no effect and stay where they are. ADR-0010 replaces ADR-0007's one desk across displays. See [Displays](displays.md). Core-tested on arrangement A (`MembersOnEveryDisplayTests."a switch on the MacBook restores and parks only MacBook windows"`), Engine-tested on A and B (`EngineEveryDisplayTests`). The owner's check after install (a window opened on the AW2724HF stays visible after a switch on the MacBook, and `command koko state` lists it in the AW2724HF's workspace) is still open. Hand-checked on 2026-11-21, before those windows were members, with the MacBook main and the AW2724HF above: a tracked window moved onto the AW2724HF by Accessibility left its workspace and stayed visible there across switches; moved back onto the main display, it joined the active workspace.
+- **Where restored windows go.** Zone placements are computed inside the main display's visible frame, whatever display the zone names. A free placement or last shown frame centred on another display is mapped proportionally into the main display's visible frame. Invariant 6 itself only requires a known display. `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:211-249`. Core-tested on arrangement A (`MembersOnEveryDisplayTests`); the random-sequence tests mix display setups: `RandomSequenceTests` (switches, show all, activations; one to three displays) and `EngineRandomSequenceTests` (menu switches, activations; one or two displays). They check the invariants and the Engine's own consistency checks, not where each window ends up.
 - **Where parked windows go.** A corner of the main display that no other display reaches, so a neighbour shows them only when every corner is reached. See [Parking and rescue](parking-and-rescue.md). The corner tables are core tests; no switch test checks it. ⌘-Tab with two displays is not recorded; focusing a window on another display was checked on 2026-11-21 (see [Displays](displays.md)).
 - **koko's activation after a switch to an empty workspace.** koko shows no window, so no window on any display takes the keyboard. The tests use one display. Hand-checked on 2026-11-21 with the MacBook main and the AW2724HF above: with koko active on an empty workspace, its main menu was in the main display's menu bar.
 - **Back to the previous workspace.** A switch like any other; no test uses more than one display, and the random-sequence tests send ⌃⌥⌘B under one to three displays, checking the invariants only. Not hand-checked.
 - **HUD.** "No workspace n" appears on the screen under the mouse pointer, which can be a secondary display. `Sources/KokoPlatform/HUD/LiveHUD.swift:68-74`. No test covers the HUD panel. Hand-checked on 2026-11-21 with the MacBook main and the AW2724HF above: it appeared on whichever display held the pointer.
 - **Show all and display changes.** A display configuration change during show all ends it. `DisplayChangeTests` "a display change during show all ends it and parks the other workspaces' windows again" starts with two displays (laptop and an external one beside it) and changes to the external one alone. No hand check with multiple displays recorded for show all.
-- **⌘-Tab to a window on another display.** That window is untracked, so the activation changes nothing. `ActivatedTests` covers untracked windows with one display only. Not checked by hand (not run on 2026-11-21).
+- **⌘-Tab to a window on another display.** A shown window there becomes its workspace's most recently focused member and nothing moves; a parked member of that display's workspace (left alone) changes nothing and koko does not take the keyboard. Core-tested on arrangement A (`MembersOnEveryDisplayTests`). Not checked by hand.
 - **Clicking a parked window that shows on a secondary display.** A parked window that spills onto another display (when no parking corner is clear) is still tracked and parked, so when macOS reports the click as a focus change or app activation, koko handles it as an activation of a parked window: koko focuses a shown window of the same app here, or switches to the window's workspace (in build mode it brings the window in). `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:35-48`. No test activates a parked window with more than one display. No hand check with multiple displays recorded; release gate item 5 only dragged such a window.
 
 ## Fixed values

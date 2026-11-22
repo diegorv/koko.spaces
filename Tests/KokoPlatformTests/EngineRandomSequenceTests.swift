@@ -44,8 +44,9 @@ struct EngineRandomSequenceTests {
 
     /// Guards the generator: a sequence without a grant, a revocation, an
     /// observation trigger, an activation, a menu switch, a pointer drag, a
-    /// hung or failing call, a title-only change or a clock advance past the
-    /// title-write debounce would pass the checks without testing them.
+    /// hung or failing call, a title-only change, a clock advance past the
+    /// title-write debounce or a window joining on another display than the
+    /// main one would pass the checks without testing them.
     @Test(.timeLimit(.minutes(2)), arguments: [1, 42, 20_261_117] as [UInt64])
     func
         `random steps grant, revoke, trigger scans, activate, switch, drag, hang or fail calls, retitle and pass the debounce`(
@@ -87,5 +88,6 @@ struct EngineRandomSequenceTests {
             #expect(inputs.contains(where: matches), "seed \(seed): no \(name)")
         }
         #expect(run.heldOrFailedCallCount > 0, "seed \(seed): no hung or failing call")
+        #expect(run.joinsOnAnotherDisplay > 0, "seed \(seed): no window joined on another display")
     }
 }

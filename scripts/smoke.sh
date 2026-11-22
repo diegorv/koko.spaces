@@ -5,8 +5,8 @@
 # reports what they left behind.
 #
 # Usage: scripts/smoke.sh <check> [--lid]
-#   setup        open TextEdit and Calculator in one workspace and a Finder window in another, and keep a third empty
-#   desk_check   displays, workspaces, and whether any parked window shows
+#   setup        open TextEdit and Calculator in one workspace and a Finder window in another, keep a third empty, and put a Finder window on the second display
+#   desk_check   each display's workspace, every tracked window, and whether any parked window shows
 #   parking      parked windows across six arrangements of a second display (needs displayplacer)
 #   race         an app activation followed at once by a switch: does the desk snap back?
 #   prompts      relaunch koko, then name prompt, Rename… and Esc, the keyboard after the last send and after a switch to an empty workspace, show all with a minimized window

@@ -67,21 +67,32 @@ struct ObservedTests {
         #expect(state.workspaces.first?.members.count == 2)
     }
 
-    @Test func `a new window on another display or an unmanaged one does not join`() {
+    @Test func `a new window on another display joins the workspace shown there, and an unmanaged one does not join`()
+        throws
+    {
         let side = Frame(x: 1800, y: 100, width: 900, height: 700)
         let dialog = WindowCandidate(
             role: "AXWindow", subrole: "AXDialog", windowID: 22, frame: Frame(x: 500, y: 400, width: 300, height: 200))
         var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        let sideWorkspace = try #require(state.desk.shown[Fixtures.sideDisplay.id])
 
-        _ = state.handle(
+        let effects = state.handle(
             .observed(
                 Fixtures.observation(
                     displays: [Fixtures.mainDisplay, Fixtures.sideDisplay],
                     apps: [notes([Fixtures.window(21, side), dialog])])))
 
         expectInvariantsHold(state)
-        #expect(state.windows.isEmpty)
+        #expect(effects == [])
+        #expect(state.windows.count == 1)
+        let key = WindowKey(rawValue: 1)
+        #expect(state.windows[key]?.display == Fixtures.sideDisplay.id)
         #expect(state.workspaces.first?.members.isEmpty == true)
+        let workspace = try #require(state.workspaces.first { $0.id == sideWorkspace })
+        #expect(workspace.members.values.map(\.window) == [key])
+        #expect(
+            workspace.arrangements[state.currentConfiguration]?.placements.values.first
+                == .free(frame: side, display: Fixtures.sideDisplay.id))
     }
 
     @Test

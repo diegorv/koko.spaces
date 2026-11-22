@@ -3,8 +3,14 @@
 Run through scripts/smoke.sh, which builds the Swift tools into
 KOKO_SMOKE_BIN. Workspaces are addressed by number; snapshot.json's `active`
 is a workspace id, so active_number() maps it. Every display shows a
-workspace of its own; the checks drive the main display's, so they pick
-their workspaces from main_numbers() through roles().
+workspace of its own, and the windows on it are its members; the checks
+drive the main display's, so they pick their workspaces from main_numbers()
+through roles().
+
+main_numbers(), screens(), shown_on() and the window-id helpers read
+state.json, koko's runtime state (schema 2): its `desk.shown` keyed by
+display key, its `displays` and its `windows`. They change with that schema
+until the snapshot describes every display.
 """
 import json, os, re, subprocess, time
 
@@ -67,6 +73,17 @@ def main_numbers():
     main = {display_key(d["id"]) for d in s["displays"] if d["isMain"]}
     elsewhere = {w for k, w in s["desk"]["shown"].items() if k not in main}
     return sorted(w["number"] for w in s["workspaces"] if w.get("number") is not None and w["id"] not in elsewhere)
+
+
+def shown_on(key):
+    """The number of the workspace state.json's desk shows on the display
+    with this key, or None for a display koko does not know or an unnumbered
+    workspace."""
+    s = state()
+    if key not in {display_key(d["id"]) for d in s["displays"]}:
+        return None
+    workspace = s["desk"]["shown"].get(key)
+    return next((w.get("number") for w in s["workspaces"] if w["id"] == workspace), None)
 
 
 def roles():
@@ -202,6 +219,13 @@ def screens(p=None):
         result.append({**sc, "key": display_key(match["id"]) if match else None,
                        "isMain": match["isMain"] if match else sc["main"]})
     return result
+
+
+def screen_of(window, p=None):
+    """The screen (as screens() gives it) that holds the centre of a probe
+    window, or None when it is on no screen."""
+    x, y = window["x"] + window["w"] / 2, window["y"] + window["h"] / 2
+    return next((s for s in screens(p) if s["x"] <= x < s["x"] + s["w"] and s["y"] <= y < s["y"] + s["h"]), None)
 
 
 def koko_overlays(p=None):

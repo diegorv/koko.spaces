@@ -27,7 +27,8 @@ struct RandomSequenceTests {
         #expect(tracked.contains { $0.isLeftAlone }, "seed \(seed)")
     }
 
-    /// Guards the generator: a sequence in which no window ever joined, left,
+    /// Guards the generator: a sequence in which no window ever joined, on
+    /// the main display or another one, left,
     /// swapped a tab, got focus, was parked and restored by a switch, was
     /// sent to another workspace, escaped and was parked again, appeared off
     /// every display and was rescued, survived a crash, a quit or a reboot,
@@ -50,6 +51,7 @@ struct RandomSequenceTests {
         var events = RandomEvents(seed: seed)
         var state = WorkspaceState()
         var joins = 0
+        var joinsOnAnotherDisplay = 0
         var leaves = 0
         var tabSwaps = 0
         var focuses = 0
@@ -116,6 +118,9 @@ struct RandomSequenceTests {
                     if case .restore(let window, _, _) = $0 { before.windows[window] == nil } else { false }
                 }
                 joins += state.windows.keys.count { before.windows[$0] == nil }
+                joinsOnAnotherDisplay += state.windows.values.count {
+                    before.windows[$0.key] == nil && $0.display != state.mainDisplay?.id
+                }
                 leaves += before.windows.keys.count { state.windows[$0] == nil }
                 tabSwaps += state.windows.values.count {
                     before.windows[$0.key].map(\.binding.windowID) ?? $0.binding.windowID != $0.binding.windowID
@@ -196,6 +201,7 @@ struct RandomSequenceTests {
         }
 
         #expect(joins > 0, "seed \(seed)")
+        #expect(joinsOnAnotherDisplay > 0, "seed \(seed)")
         #expect(leaves > 0, "seed \(seed)")
         #expect(tabSwaps > 0, "seed \(seed)")
         #expect(focuses > 0, "seed \(seed)")

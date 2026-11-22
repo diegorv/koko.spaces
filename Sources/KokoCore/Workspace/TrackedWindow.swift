@@ -6,6 +6,9 @@ package struct TrackedWindow: Codable, Equatable, Sendable {
     package let key: WindowKey
     package var binding: LiveBinding
     package var fingerprint: Fingerprint
+    /// The display the window is shown on, or was last shown on while
+    /// parked: where it joined, was restored or was found at a relaunch. A
+    /// display change makes it the new main display.
     package var display: DisplayID
     package var visibility: Visibility
     /// Minimized, app hidden, or in native fullscreen right now.
@@ -15,7 +18,7 @@ package struct TrackedWindow: Codable, Equatable, Sendable {
     /// from the requested park point: macOS may refuse a park's y. Kept
     /// outside `visibility` so that it outlives the switch that restores the
     /// window, since a failed or in-flight restore leaves it there. Nil
-    /// before either, and once the window is seen shown on the main display;
+    /// before either, and once the window is seen shown on its own display;
     /// a state saved without it loads as nil.
     package var parkedTopLeft: CGPoint?
 

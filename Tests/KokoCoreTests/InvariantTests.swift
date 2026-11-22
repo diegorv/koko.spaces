@@ -84,17 +84,45 @@ struct InvariantTests {
         #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
     }
 
-    @Test func `the checker reports a member of a workspace shown on a display that is not the main display`() {
+    /// Workspace 2, shown on the side display, holding one shown window
+    /// there with a free placement: every invariant holds.
+    private var stateWithOneSideWindow: WorkspaceState {
         var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        let sideFrame = Frame(x: 2_000, y: 100, width: 800, height: 600)
         state.windows[key] = TrackedWindow(
             key: key, binding: LiveBinding(pid: 501, processStart: 1_000, windowID: 42),
-            fingerprint: Fingerprint(app: terminal, title: "zsh"), display: Fixtures.mainDisplay.id,
-            visibility: .parked(lastShown: frame), isLeftAlone: false)
+            fingerprint: Fingerprint(app: terminal, title: "zsh"), display: Fixtures.sideDisplay.id,
+            visibility: .shown(frame: sideFrame), isLeftAlone: false)
         state.workspaces[1].members[member] = Member(id: member, app: terminal, window: key, fingerprint: nil)
         state.workspaces[1].arrangements[state.currentConfiguration]?.placements[member] =
-            .free(frame: frame, display: Fixtures.mainDisplay.id)
+            .free(frame: sideFrame, display: Fixtures.sideDisplay.id)
+        return state
+    }
 
-        #expect(state.invariantViolations().map(\.invariant) == [.otherDisplaysShowEmptyWorkspaces])
+    @Test func `a shown member of the workspace shown on the side display breaks no invariant`() {
+        #expect(stateWithOneSideWindow.invariantViolations() == [])
+    }
+
+    @Test func `the checker reports a parked member of the workspace shown on the side display`() {
+        var state = stateWithOneSideWindow
+        state.windows[key]?.visibility = .parked(lastShown: Frame(x: 2_000, y: 100, width: 800, height: 600))
+
+        #expect(state.invariantViolations().map(\.invariant) == [.deskShowsTheActiveWorkspace])
+    }
+
+    @Test func `the checker reports a shown window whose display is not the one showing its workspace`() {
+        var state = stateWithOneSideWindow
+        state.windows[key]?.display = Fixtures.mainDisplay.id
+
+        #expect(state.invariantViolations().map(\.invariant) == [.deskShowsTheActiveWorkspace])
+    }
+
+    @Test func `while a desk re-assert is pending the checker leaves a window out of place alone`() {
+        var state = stateWithOneSideWindow
+        state.windows[key]?.visibility = .parked(lastShown: Frame(x: 2_000, y: 100, width: 800, height: 600))
+        state.isDeskReassertPending = true
+
+        #expect(state.invariantViolations() == [])
     }
 
     @Test func `the checker reports a window that is a member of two workspaces`() {
@@ -192,10 +220,11 @@ struct InvariantTests {
         #expect(state.invariantViolations().map(\.invariant) == [.numbersUniqueAndInRange])
     }
 
-    @Test func `the checker reports a tracked window on another display`() {
+    @Test func `the checker reports a tracked window on a display that is not connected`() {
         var state = stateWithOneWindow
         state.windows[key]?.display = Fixtures.sideDisplay.id
 
-        #expect(state.invariantViolations().map(\.invariant) == [.windowsOnTheMainDisplay])
+        #expect(
+            state.invariantViolations().map(\.invariant) == [.deskShowsTheActiveWorkspace, .windowsOnAConnectedDisplay])
     }
 }

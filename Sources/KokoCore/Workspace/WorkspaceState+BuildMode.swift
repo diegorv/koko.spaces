@@ -13,7 +13,8 @@ extension WorkspaceState {
 
     /// The `setBuildMode` rule: entering sets the building view and leaving
     /// it sets the normal one, and neither moves a window. Entering from show
-    /// all ends it, so the windows of other workspaces are parked again;
+    /// all ends it, so the windows of hidden workspaces are parked again on
+    /// every display;
     /// leaving when not building changes nothing, so show all goes on.
     /// Leaving closes the name prompt and keeps the new workspace.
     /// Before the first launch nothing changes.
@@ -26,8 +27,8 @@ extension WorkspaceState {
         }
         let wasShowingAll = desk.view == .showingAll
         desk.view = .building
-        guard wasShowingAll, let main = mainDisplay else { return [] }
-        return assertDesk(on: main)
+        guard wasShowingAll else { return [] }
+        return reassertEveryDisplay()
     }
 
     /// The `chooseTemplate` rule: a copy of `template` with new zone ids

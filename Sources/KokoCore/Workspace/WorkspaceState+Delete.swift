@@ -51,7 +51,7 @@ extension WorkspaceState {
         if workspace == desk.shown[main.id] {
             effects = switchTo(destination)
         } else {
-            effects = desk.view == .showingAll ? [] : assertDesk(on: main)
+            effects = desk.view == .showingAll ? [] : reassertEveryDisplay()
         }
         desk.previous = desk.previous.filter { $0.value != workspace }
         desk.returning = desk.returning.filter { $0.value != workspace }

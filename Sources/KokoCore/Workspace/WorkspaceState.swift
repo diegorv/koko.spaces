@@ -9,7 +9,7 @@ package struct WorkspaceState: Equatable, Sendable {
     /// By number, then creation order.
     package var workspaces: [Workspace]
     package var desk: Desk
-    /// Managed windows on the main display (MVP 01).
+    /// Managed windows on every display.
     package var windows: [WindowKey: TrackedWindow]
     /// As last observed, main display first.
     package var displays: [Display]

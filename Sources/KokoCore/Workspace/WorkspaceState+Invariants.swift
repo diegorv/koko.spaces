@@ -53,14 +53,22 @@ extension WorkspaceState {
 
         // 4 and 5. Invariant 4 holds while koko runs: after `quit` every
         // window is shown on purpose.
-        let activeMembers = Set(activeWorkspace?.members.values.compactMap(\.window) ?? [])
+        var shownOn: [WindowKey: DisplayID] = [:]
+        for (display, id) in desk.shown {
+            guard let workspace = workspaces.first(where: { $0.id == id }) else { continue }
+            for member in workspace.members.values { member.window.map { shownOn[$0] = display } }
+        }
         for window in windows.values {
             let isParked = if case .parked = window.visibility { true } else { false }
             switch desk.view {
             case .normal, .building:
-                guard !window.isLeftAlone, !cleanShutdown else { continue }
-                if activeMembers.contains(window.key) == isParked {
+                guard !window.isLeftAlone, !cleanShutdown, !isDeskReassertPending else { continue }
+                if (shownOn[window.key] != nil) == isParked {
                     report(.deskShowsTheActiveWorkspace, "\(window.key) is \(isParked ? "parked" : "shown")")
+                } else if let display = shownOn[window.key], display != window.display {
+                    report(
+                        .deskShowsTheActiveWorkspace,
+                        "\(window.key) is on \(window.display.key), its workspace on \(display.key)")
                 }
             case .showingAll:
                 if isParked { report(.showAllParksNothing, "\(window.key) is parked") }
@@ -94,20 +102,13 @@ extension WorkspaceState {
         }
 
         // 8
-        for window in windows.values where window.display != mainDisplay?.id {
-            report(.windowsOnTheMainDisplay, "\(window.key) is on \(window.display.key)")
+        for window in windows.values where !connected.contains(window.display) {
+            report(.windowsOnAConnectedDisplay, "\(window.key) is on \(window.display.key)")
         }
 
         // 9
         if Set(desk.shown.values).count != desk.shown.count {
             report(.noWorkspaceShownTwice, "shown \(desk.shown.values.map(\.rawValue).sorted()) repeat")
-        }
-
-        // 10
-        for (display, id) in desk.shown where display != mainDisplay?.id {
-            if let workspace = workspaces.first(where: { $0.id == id }), !workspace.members.isEmpty {
-                report(.otherDisplaysShowEmptyWorkspaces, "\(id) on \(display.key) has members")
-            }
         }
 
         return violations

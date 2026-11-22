@@ -77,8 +77,14 @@ final class RandomEngineRun {
     private(set) var failures: [String] = []
     /// The restores, parks and focuses that were held or made to fail.
     private(set) var heldOrFailedCallCount = 0
+    /// The windows that joined a workspace on a display other than the main one.
+    private(set) var joinsOnAnotherDisplay = 0
 
     private var rng: SplitMix64
+    /// Draws which display a new frame or the pointer lands on apart from
+    /// `rng`, so that adding that draw barely changes which other inputs a
+    /// seed draws.
+    private var displayDraws: SplitMix64
     private let scheduler = FakeScheduler()
     private let trustSource: FakeTrustSource
     private let displayProvider = FakeDisplayProvider(displays: [laptop])
@@ -125,6 +131,7 @@ final class RandomEngineRun {
     init(seed: UInt64) {
         self.seed = seed
         rng = SplitMix64(seed: seed)
+        displayDraws = SplitMix64(seed: ~seed)
         // Even seeds launch already trusted, odd ones wait for a grant.
         trustSource = FakeTrustSource(initial: seed % 2 == 0)
         windowSystem = FakeWindowSystem(apps: [
@@ -290,12 +297,19 @@ final class RandomEngineRun {
         windowSystem.apps[index].answer = .answered(windows)
     }
 
-    private var mainArea: Frame {
-        (displayProvider.displays.first(where: \.isMain) ?? Self.laptop).visibleFrame
+    /// The visible frame of a display of the current setup: mostly the main
+    /// one, else another one when there is one.
+    private func randomArea() -> Frame {
+        let main = displayProvider.displays.first(where: \.isMain) ?? Self.laptop
+        let others = displayProvider.displays.filter { !$0.isMain }
+        guard displayDraws.next() % 100 >= 60, let other = others.randomElement(using: &displayDraws) else {
+            return main.visibleFrame
+        }
+        return other.visibleFrame
     }
 
     private func randomFrame() -> Frame {
-        let area = mainArea
+        let area = randomArea()
         let width = Double(number(in: 300...800))
         let height = Double(number(in: 200...600))
         return Frame(
@@ -403,7 +417,7 @@ final class RandomEngineRun {
         switch number(in: 0...9) {
         case 0...2:
             let target = windows.randomElement(using: &rng)
-            let area = mainArea
+            let area = randomArea()
             cursor =
                 chance(70) && target != nil
                 ? target?.window.frame.center ?? cursor
@@ -557,6 +571,10 @@ final class RandomEngineRun {
 
     private func handled(_ event: Event, _ effects: [Effect]) {
         if case .launched = event { hasLaunched = true }
+        let state = engine.state
+        joinsOnAnotherDisplay += state.windows.values.count {
+            handled.last?.windows[$0.key] == nil && $0.display != state.mainDisplay?.id
+        }
         let index = handled.count
         handled.append(Self.persisted(engine.state))
         for call in effects.compactMap(Self.call) {

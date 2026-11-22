@@ -9,9 +9,11 @@ package enum Invariant: Equatable, Sendable, CaseIterable {
     case everyWindowInExactlyOneWorkspace
     /// 3. Every member has a placement in its workspace's arrangement for the current display configuration.
     case everyMemberPlaced
-    /// 4. In the normal and building views, the active workspace's members are shown and every other
-    ///    tracked window is parked; windows left alone are exempt. It holds while koko runs: after `quit`
-    ///    (the clean-shutdown flag set) every window is shown.
+    /// 4. In the normal and building views, a tracked window is shown exactly when its workspace is
+    ///    shown on some display, and then its display is that one; windows left alone are exempt. It
+    ///    holds while koko runs: after `quit` (the clean-shutdown flag set) every window is shown. It
+    ///    waits while a desk re-assert is pending (`WorkspaceState.isDeskReassertPending`): a display
+    ///    change seen with the button down hides a workspace before its windows are parked.
     case deskShowsTheActiveWorkspace
     /// 5. In the showingAll view, no window is parked.
     case showAllParksNothing
@@ -19,11 +21,8 @@ package enum Invariant: Equatable, Sendable, CaseIterable {
     case framesOnAKnownDisplay
     /// 7. Workspace numbers are unique and between 1 and 9.
     case numbersUniqueAndInRange
-    /// 8. Every tracked window's display is the main display.
-    case windowsOnTheMainDisplay
+    /// 8. Every tracked window's display is a connected display.
+    case windowsOnAConnectedDisplay
     /// 9. No workspace is shown on two displays: the values of `desk.shown` are distinct.
     case noWorkspaceShownTwice
-    /// 10. A workspace shown on a display other than the main display has no members: windows there
-    ///     are not tracked yet. Temporary, until they are.
-    case otherDisplaysShowEmptyWorkspaces
 }

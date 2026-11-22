@@ -1,6 +1,8 @@
 """Moves the second display around the main one with displayplacer and checks,
-for each arrangement, that no window of an inactive workspace shows on it.
-Restores the starting arrangement at the end. Needs exactly two displays."""
+for each arrangement, that no window koko's runtime state holds as parked
+shows on it. Windows park at the main display's corner, and each move of the
+second display hides its workspace and parks its windows too. Restores the
+starting arrangement at the end. Needs exactly two displays."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
 import re, subprocess
@@ -20,9 +22,7 @@ arrangements = [
     ("below, left edges aligned", 0, mh), ("below, centred", (mw - ow) // 2, mh),
     ("left", -ow, 0), ("above, centred", (mw - ow) // 2, -oh),
 ]
-active = kk.active_number()
-parked = {a for n, names in kk.apps_by_number().items() if n != active for a in names}
-if not parked:
+if not kk.parked_window_ids():
     print("no parked window: run setup first"); raise SystemExit(2)
 
 
@@ -35,7 +35,9 @@ def place(x, y):
 for name, x, y in arrangements:
     place(x, y)
     p = kk.probe()
-    shows = [f"{app} {v[0]}x{v[1]}" for app in parked for w in kk.app_windows(app, p) if w["onscreen"]
+    parked = kk.parked_window_ids()
+    shows = [f"{w['owner']} {v[0]}x{v[1]}" for w in p["windows"]
+             if w["id"] in parked and w["onscreen"] and w["layer"] == 0
              for k, v in kk.visible_on(w, p).items() if v and k != kk.main_screen(p)["name"] and v[0] > 2 and v[1] > 2]
     kk.check(not shows, f"{name}: no parked window shows on the other display {shows or ''}")
 place(*start)

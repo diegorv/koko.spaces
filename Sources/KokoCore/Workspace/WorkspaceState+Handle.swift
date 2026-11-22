@@ -81,10 +81,10 @@ extension WorkspaceState {
     /// copy of the default template there (OQ-6); with no main display it
     /// is shown nowhere until one is observed (`adoptDisplays`). Every other
     /// display gets an empty workspace (`assignWorkspacesToDisplays`). Every
-    /// managed window whose centre is on the main display (invariant 8)
-    /// becomes a tracked, shown member with a free placement at its observed
-    /// frame, and nothing on screen moves; managed windows centred on no
-    /// display are rescued.
+    /// managed window whose centre is on a display becomes a tracked, shown
+    /// member of the workspace shown there, with a free placement on that
+    /// display at its observed frame, and nothing on screen moves; managed
+    /// windows centred on no display are rescued.
     private mutating func firstLaunch(observation: Observation, bootSession: BootSessionID) -> [Effect] {
         self = WorkspaceState()
         self.bootSession = bootSession
@@ -96,19 +96,17 @@ extension WorkspaceState {
             arrangements: [currentConfiguration: arrangement])
         workspaces = [workspace]
 
-        if let main = mainDisplay {
-            desk.shown[main.id] = workspace.id
-            for app in observation.apps {
-                guard case .answered(let candidates) = app.answer else { continue }
-                for candidate in candidates
-                where eligibility.isManaged(candidate, of: app, at: observation.time)
-                    && main.frame.rect.contains(candidate.frame.center)
-                {
-                    joinActiveWorkspace(candidate, of: app, on: main)
+        if let main = mainDisplay { desk.shown[main.id] = workspace.id }
+        assignWorkspacesToDisplays()
+        for app in observation.apps {
+            guard case .answered(let candidates) = app.answer else { continue }
+            for candidate in candidates where eligibility.isManaged(candidate, of: app, at: observation.time) {
+                guard let display = displays.first(where: { $0.frame.rect.contains(candidate.frame.center) }) else {
+                    continue
                 }
+                joinWorkspace(shownOn: display, candidate, of: app)
             }
         }
-        assignWorkspacesToDisplays()
         return rescue(observation)
     }
 }

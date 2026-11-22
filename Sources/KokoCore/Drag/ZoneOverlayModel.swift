@@ -1,8 +1,9 @@
 /// What the zone overlay draws: a projection of the state and its drag,
 /// never an effect. The active workspace's zones on the main display show
-/// all through build mode, and otherwise while a shown window moves on the
-/// main display without ⇧. Such a move highlights the zone a drop would
-/// snap to. Show all shows nothing (OQ-4).
+/// all through build mode, and otherwise while a shown window of the main
+/// display moves on it without ⇧. Such a move highlights the zone a drop
+/// would snap to. A drag of another display's window shows no zones, and
+/// show all shows nothing (OQ-4).
 package struct ZoneOverlayModel: Equatable, Sendable {
     /// Global frames (SW-41), in zone layout order.
     package var zones: [Frame]
@@ -18,7 +19,7 @@ package struct ZoneOverlayModel: Equatable, Sendable {
         var isSnapping = false
         var highlighted: ZoneID?
         if case .moving(let grab, let zone) = state.drag, !grab.isShiftDown,
-            case .shown = state.windows[grab.window]?.visibility,
+            case .shown = state.windows[grab.window]?.visibility, state.isSnappable(grab),
             state.mainDisplay?.frame.rect.contains(grab.cursor) == true
         {
             isSnapping = true

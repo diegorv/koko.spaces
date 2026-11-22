@@ -3,17 +3,18 @@ import CoreGraphics
 extension WorkspaceState {
     /// The `switchTo` rule (the spec's "Core rules"): `target` becomes the
     /// workspace shown on the main display and the one it showed its
-    /// `previous`, in the normal view.
-    /// Its members come back to their placements, every other tracked window
-    /// is parked, and then its most recently focused member is focused, or,
+    /// `previous`, in the normal view, and every connected display is
+    /// re-asserted (`reassertEveryDisplay`): its members come back to their
+    /// placements, the windows of the workspace it hid are parked, and other
+    /// displays' windows stay. Then its most recently focused member is focused, or,
     /// when it is nil, not shown or left alone, its shown member with the
     /// lowest window key; with no shown member, koko is activated.
     ///
     /// Switching to the active workspace re-asserts the desk: it keeps
     /// `previous`, returns effects only for windows out of place, and focuses
     /// nothing. Switching to a workspace shown on another display does the
-    /// same and then activates koko: it moves no window until that display's
-    /// windows are tracked. Either way the name prompt closes. A workspace
+    /// same and then activates koko: it moves no window until switching acts
+    /// on the focused display. Either way the name prompt closes. A workspace
     /// that does not exist, or a switch before the first launch or with no
     /// main display, changes nothing.
     mutating func switchTo(_ target: WorkspaceID) -> [Effect] {
@@ -28,11 +29,11 @@ extension WorkspaceState {
         else { return ([], []) }
         desk.view = .normal
         namePrompt = nil
-        guard target != active else { return (assertDesk(on: main), []) }
-        guard isHidden(target) else { return (assertDesk(on: main), [.activateKoko]) }
+        guard target != active else { return (reassertEveryDisplay(), []) }
+        guard isHidden(target) else { return (reassertEveryDisplay(), [.activateKoko]) }
         desk.previous[main.id] = active
         desk.shown[main.id] = target
-        return (assertDesk(on: main), focusEffect())
+        return (reassertEveryDisplay(), focusEffect())
     }
 
     /// The `switchToPrevious` rule: a switch to `previous`. The switch makes
@@ -46,7 +47,8 @@ extension WorkspaceState {
     /// The `newWorkspace` rule: a workspace with the lowest free number from
     /// 1 to 9 (none when all nine are taken), named after it, with a copy of
     /// the default template on the main display and no members. The main
-    /// display shows it, every tracked window is parked, the view becomes building, and
+    /// display shows it, every window of the workspace it hid is parked (and,
+    /// from show all, those of every hidden workspace), the view becomes building, and
     /// the name prompt opens for it. While the prompt is open nothing changes,
     /// so a double press still cancels back to the workspace before it.
     mutating func newWorkspace() -> [Effect] {
@@ -56,7 +58,7 @@ extension WorkspaceState {
         desk.previous[main.id] = active
         desk.view = .building
         namePrompt = workspace
-        return assertDesk(on: main)
+        return reassertEveryDisplay()
     }
 
     /// Adds an empty workspace with the lowest free number from 1 to 9
@@ -111,7 +113,7 @@ extension WorkspaceState {
         desk.view = .normal
         workspaces.remove(at: index)
         namePrompt = nil
-        return assertDesk(on: main) + focusEffect()
+        return reassertEveryDisplay() + focusEffect()
     }
 
     /// An arrangement with a copy of the default template on the main
@@ -135,39 +137,62 @@ extension WorkspaceState {
         return "Workspace \(next)"
     }
 
-    /// Puts every tracked window in place: a parked member of the workspace
-    /// shown on `display` is restored to its placement there, and any other
-    /// shown window is parked on `display`, keeping the frame it was shown
-    /// at as its last shown frame.
+    /// Puts the windows of `display` in place: each member of the workspace
+    /// shown there that is parked, or shown with another display as its own
+    /// (`TrackedWindow.display`), is restored to its placement mapped into
+    /// `display` and takes it as its display. Each window shown on `display`
+    /// whose workspace no display shows is parked at the main display's
+    /// corner, keeping the frame it was shown at as its last shown frame. A
+    /// window shown on `display` whose workspace another display shows is
+    /// left to that display's re-assert.
     /// A shown member stays where it is, wherever the user moved it, and
     /// windows left alone are neither parked nor restored. Returns every
     /// restore, then every park, each in window-key order.
     mutating func assertDesk(on display: Display) -> [Effect] {
-        guard let workspace = workspaces.first(where: { $0.id == desk.shown[display.id] }) else { return [] }
+        guard let main = mainDisplay, let workspace = workspaces.first(where: { $0.id == desk.shown[display.id] })
+        else { return [] }
         let arrangement = workspace.arrangements[currentConfiguration]
         let members = Dictionary(
             workspace.members.values.compactMap { member in member.window.map { ($0, member.id) } },
             uniquingKeysWith: { first, _ in first })
+        let shownWorkspaces = Set(desk.shown.values)
+        var owners: [WindowKey: WorkspaceID] = [:]
+        for workspace in workspaces {
+            for member in workspace.members.values { member.window.map { owners[$0] = workspace.id } }
+        }
 
         var restores: [Effect] = []
         var parks: [Effect] = []
         for key in windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
             guard let window = windows[key], !window.isLeftAlone else { continue }
             switch (members[key], window.visibility) {
-            case (let member?, .parked(let lastShown)):
+            case (let member?, .parked(let current)), (let member?, .shown(let current)):
+                if case .shown = window.visibility, window.display == display.id { continue }
                 let placement = arrangement?.placements[member]
-                let frame = placement.flatMap { frame(of: $0, in: arrangement, on: display) } ?? lastShown
+                let frame =
+                    placement.flatMap { frame(of: $0, in: arrangement, on: display) }
+                    ?? self.frame(current, mappedOnto: display)
                 windows[key]?.visibility = .shown(frame: frame)
+                windows[key]?.display = display.id
                 restores.append(.restore(window: key, binding: window.binding, frame: frame))
             case (nil, .shown(let frame)):
+                guard window.display == display.id, !(owners[key].map(shownWorkspaces.contains) ?? false) else {
+                    continue
+                }
                 windows[key]?.visibility = .parked(lastShown: frame)
-                parks.append(
-                    .park(window: key, binding: window.binding, position: parkPosition(of: window, on: display)))
-            case (.some, .shown), (nil, .parked):
+                parks.append(.park(window: key, binding: window.binding, position: parkPosition(of: window, on: main)))
+            case (nil, .parked):
                 break
             }
         }
         return restores + parks
+    }
+
+    /// `assertDesk(on:)` for every connected display, main first. Each window
+    /// gets at most one effect, since each display handles only its own
+    /// workspace's members and the windows shown on it.
+    mutating func reassertEveryDisplay() -> [Effect] {
+        displays.flatMap { assertDesk(on: $0) }
     }
 
     /// Where `window` is parked on `main` (ADR-0003). A left corner's park
@@ -183,10 +208,11 @@ extension WorkspaceState {
             in: main.visibleFrame, of: main.frame, corner: corner, app: window.fingerprint.app, width: frame.width)
     }
 
-    /// Where a placement puts a window: a zone, looked up in the layout of
-    /// the placement's display, becomes the zone's frame within `display`'s
-    /// visible frame, and a free placement keeps its frame. Nil when the
-    /// zone is not in the arrangement.
+    /// Where a placement puts a window on `display`: a zone, looked up in the
+    /// layout of the placement's display, becomes the zone's frame within
+    /// `display`'s visible frame, and a free placement's frame is mapped onto
+    /// `display` (`frame(_:mappedOnto:)`). Nil when the zone is not in the
+    /// arrangement.
     func frame(of placement: Placement, in arrangement: Arrangement?, on display: Display) -> Frame? {
         switch placement {
         case .zone(let id, let layoutDisplay):
@@ -195,8 +221,29 @@ extension WorkspaceState {
             }
             return Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: display.visibleFrame.rect))
         case .free(let frame, _):
-            return frame
+            return self.frame(frame, mappedOnto: display)
         }
+    }
+
+    /// `frame` on `display`: a frame centred on another connected display is
+    /// mapped proportionally from that display's visible frame into
+    /// `display`'s; any other frame is kept. It goes by where the frame is,
+    /// not by a placement's display, which a display change can leave behind
+    /// (`adoptDisplays` moves stored free frames without mapping them).
+    func frame(_ frame: Frame, mappedOnto display: Display) -> Frame {
+        guard !display.frame.rect.contains(frame.center),
+            let source = displays.first(where: { $0.frame.rect.contains(frame.center) })
+        else { return frame }
+        return Self.frame(frame, mappedFrom: source.visibleFrame, into: display.visibleFrame)
+    }
+
+    /// `frame` scaled and moved from the `from` area into the `to` area, so
+    /// that it covers the same share of it.
+    static func frame(_ frame: Frame, mappedFrom from: Frame, into to: Frame) -> Frame {
+        Frame(
+            x: to.x + (frame.x - from.x) * to.width / from.width,
+            y: to.y + (frame.y - from.y) * to.height / from.height,
+            width: frame.width * to.width / from.width, height: frame.height * to.height / from.height)
     }
 
     /// Focus on the main display's workspace's most recently focused member, when
