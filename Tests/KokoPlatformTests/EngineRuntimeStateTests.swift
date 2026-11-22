@@ -186,6 +186,26 @@ struct EngineRuntimeStateTests {
     }
 
     @Test
+    func `a runtime state from before seats, schema 5, is set aside and koko runs a first launch`() async throws {
+        _ = await launch(with: file)
+        let written = try #require(file.contents)
+        var root = try #require(try JSONSerialization.jsonObject(with: written) as? [String: Any])
+        root["schemaVersion"] = 5
+        let bytes = try JSONSerialization.data(withJSONObject: root)
+        let version5 = FakeRuntimeStateFile(contents: bytes)
+
+        let engine = await launch(with: version5)
+
+        #expect(version5.badContents == bytes)
+        var expected = WorkspaceState()
+        _ = expected.handle(
+            .launched(persisted: nil, observation: try #require(windowSystem.lastObservation), bootSession: bootSession)
+        )
+        #expect(engine.state == expected)
+        #expect(try version5.writtenState()?.workspaces == expected.workspaces)
+    }
+
+    @Test
     func `a runtime state with no variants, schema 3, is set aside and koko runs a first launch`() async throws {
         _ = await launch(with: file)
         let written = try #require(file.contents)

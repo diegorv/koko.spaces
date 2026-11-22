@@ -34,7 +34,8 @@ extension WorkspaceState {
     /// Every workspace is then arranged by its first variant
     /// (`activateVariant`): the shown ones' windows are restored to its
     /// placements before any park, and a hidden one's next switch restores
-    /// them there. Unknown windows centred on no display are rescued, and
+    /// them there. No window goes to its app's seat for joining here, and
+    /// that variant change gathers nothing. Unknown windows centred on no display are rescued, and
     /// shown windows over the bar are moved below it (`keepBelowBar`).
     mutating func relaunch(
         from persisted: WorkspaceState, observation: Observation, bootSession: BootSessionID,
@@ -74,7 +75,7 @@ extension WorkspaceState {
         // The re-parks `observe` returns are left to `assertDesk`, which
         // parks every shown window out of place; so is a desk re-assert
         // pending on the left mouse button.
-        _ = observe(observation, allowsCrossings: false)
+        _ = observe(observation, allowsCrossings: false, seatsNewcomers: false)
         // `observe` ignores a locked or display-less observation, and an
         // unchanged display set skips `adoptDisplays`: the state's own
         // displays still each need a workspace (a state written when only
@@ -89,7 +90,7 @@ extension WorkspaceState {
         for index in workspaces.indices {
             let id = workspaces[index].id
             guard workspaces[index].activeVariant != 0 || adopted.keys.contains(id) else { continue }
-            activations += activateVariant(0, ofWorkspaceAt: index, outgoing: adopted[id] ?? nil)
+            activations += activateVariant(0, ofWorkspaceAt: index, outgoing: adopted[id] ?? nil, gathers: false)
         }
         let moves = activations + rescue(observation) + reassertEveryDisplay()
         // After the moves, which put their windows below the bar already;
@@ -138,8 +139,10 @@ extension WorkspaceState {
     /// launch a window is off every display when its centre is on none;
     /// `whileRunning`, only when it lies on no display at all
     /// (`liesOnNoDisplay`), so a window the user pushed partly past a
-    /// display's edge stays where it is. Other windows, and windows left
-    /// alone (a native fullscreen window must not be moved), get no effect.
+    /// display's edge stays where it is. `whileRunning`, a window whose app
+    /// the main display's workspace seats goes to that zone instead
+    /// (`seatNewcomer`). Other windows, and windows left alone (a native
+    /// fullscreen window must not be moved), get no effect.
     mutating func rescue(_ observation: Observation, whileRunning: Bool = false) -> [Effect] {
         guard let main = mainDisplay, !observation.displays.isEmpty else { return [] }
         let visible = main.visibleFrame
@@ -167,7 +170,9 @@ extension WorkspaceState {
                 guard let key = joinWorkspace(shownOn: main, rescued, of: app), let window = windows[key] else {
                     continue
                 }
-                restores.append(.restore(window: key, binding: window.binding, frame: rescued.frame))
+                let seated = whileRunning ? seatNewcomer(key, on: main) : []
+                restores +=
+                    seated.isEmpty ? [.restore(window: key, binding: window.binding, frame: rescued.frame)] : seated
             }
         }
         return restores

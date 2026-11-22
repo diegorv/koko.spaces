@@ -692,4 +692,43 @@ struct EngineEveryDisplayTests {
 
         #expect(engine.renaming == engine.state.desk.shown[other.id])
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func
+        `on arrangement A a seated app's new window on the AW2724HF is restored to its zone inside the AW's visible frame`()
+        async throws
+    {
+        let arrangement = Self.arrangements[0]
+        var notes = Self.app(pid: 502, "com.apple.Notes", windowID: 21, frame: arrangement.onOther)
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: arrangement.onMain), notes,
+        ])
+        let engine = await launchedEngine(arrangement, windowSystem)
+        let other = try #require(arrangement.displays.first { !$0.isMain })
+        await engine.process(.activated(pid: 502, focusedWindow: 21))
+        await engine.process(.putFrontWindowInZone(1))
+        await engine.waitForEffects()
+        let zoneFrame = try #require(windowSystem.frame(of: 21))
+        #expect(zoneFrame != arrangement.onOther)
+
+        notes.answer = .answered([
+            WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 21, frame: zoneFrame),
+            WindowCandidate(
+                role: "AXWindow", subrole: "AXStandardWindow", windowID: 22, frame: arrangement.movedToOther),
+        ])
+        windowSystem.apps[1] = notes
+        await engine.process(
+            .observed(await windowSystem.observe(displays: arrangement.displays, time: .seconds(1))))
+        await engine.waitForEffects()
+
+        #expect(engine.state.invariantViolations() == [])
+        #expect(windowSystem.frame(of: 22) == zoneFrame)
+        let visible = other.visibleFrame
+        #expect(zoneFrame.x >= visible.x && zoneFrame.x + zoneFrame.width <= visible.x + visible.width)
+        #expect(zoneFrame.y >= visible.y && zoneFrame.y + zoneFrame.height <= visible.y + visible.height)
+        let newcomer = try #require(engine.state.windows.values.first { $0.binding.windowID == 22 })
+        #expect(newcomer.display == other.id)
+        #expect(windowSystem.frame(of: 11) == arrangement.onMain)
+        #expect(!windowSystem.calls.contains(.focus(newcomer.binding)))
+    }
 }

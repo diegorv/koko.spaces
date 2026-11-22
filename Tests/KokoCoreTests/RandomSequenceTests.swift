@@ -94,6 +94,8 @@ struct RandomSequenceTests {
         var zonePuts = 0
         var variantChanges = 0
         var accordionRelayouts = 0
+        var seatedJoins = 0
+        var gathers = 0
         var freeDrops = 0
         var crossingsByObservation = 0
         var crossingsByDrop = 0
@@ -137,6 +139,7 @@ struct RandomSequenceTests {
                     if case .restore(let window, _, _) = $0 { before.windows[window] == nil } else { false }
                 }
                 joins += state.windows.keys.count { before.windows[$0] == nil }
+                seatedJoins += Self.newWindowsInAZone(before: before, after: state)
                 joinsOnAnotherDisplay += state.windows.values.count {
                     before.windows[$0.key] == nil && $0.display != state.mainDisplay?.id
                 }
@@ -222,6 +225,7 @@ struct RandomSequenceTests {
             case .cycleVariant, .chooseVariant, .addVariant, .renameVariant, .deleteVariant:
                 let active = { (state: WorkspaceState) in state.workspaces.map { [$0.id.rawValue, $0.activeVariant] } }
                 if active(state) != active(before) { variantChanges += 1 }
+                if Self.windowsThatChangedWorkspace(before: before, after: state) > 0 { gathers += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
                 .setAccordion, .setAccordionPadding:
                 break
@@ -278,6 +282,8 @@ struct RandomSequenceTests {
         #expect(zonePuts > 0, "seed \(seed)")
         #expect(variantChanges > 0, "seed \(seed)")
         #expect(accordionRelayouts > 0, "seed \(seed)")
+        #expect(seatedJoins > 0, "seed \(seed)")
+        #expect(gathers > 0, "seed \(seed)")
         #expect(freeDrops > 0, "seed \(seed)")
         #expect(crossingsByObservation > 0, "seed \(seed)")
         #expect(crossingsByDrop > 0, "seed \(seed)")
@@ -495,6 +501,20 @@ struct RandomSequenceTests {
         before.desk.returning.count { display, workspace in
             after.desk.shown[display] == workspace
                 && after.workspaces.first { $0.id == workspace }?.members.isEmpty == false
+        }
+    }
+
+    /// The windows `after` tracks and `before` did not whose member is
+    /// placed in a zone: a newcomer that went to its app's seat.
+    private static func newWindowsInAZone(before: WorkspaceState, after: WorkspaceState) -> Int {
+        after.workspaces.reduce(0) { count, workspace in
+            count
+                + workspace.members.values.count { member in
+                    guard let key = member.window, before.windows[key] == nil,
+                        case .zone? = workspace.arrangements[after.currentConfiguration]?.placements[member.id]
+                    else { return false }
+                    return true
+                }
         }
     }
 

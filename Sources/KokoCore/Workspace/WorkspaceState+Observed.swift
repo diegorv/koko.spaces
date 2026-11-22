@@ -23,14 +23,18 @@ extension WorkspaceState {
     /// A locked session, an observation with no display (sleep and wake
     /// glitches) or one before the first launch is ignored entirely. Without
     /// `allowsCrossings` (a relaunch's) no window crosses: the relaunch puts
-    /// it back on the display that shows its workspace.
+    /// it back on the display that shows its workspace. Without
+    /// `seatsNewcomers` (a relaunch's, which drops the effects) a newcomer
+    /// keeps its free placement instead of going to its app's seat.
     ///
     /// It first decides what each sighting means (`decide`), then applies
     /// that decision (`apply`).
-    mutating func observe(_ observation: Observation, allowsCrossings: Bool = true) -> [Effect] {
+    mutating func observe(_ observation: Observation, allowsCrossings: Bool = true, seatsNewcomers: Bool = true)
+        -> [Effect]
+    {
         guard isLaunched, !observation.isSessionLocked, !observation.displays.isEmpty else { return [] }
         guard let decision = decide(observation, allowsCrossings: allowsCrossings) else { return [] }
-        return apply(decision, of: observation)
+        return apply(decision, of: observation, seatsNewcomers: seatsNewcomers)
     }
 
     /// What an observation means for the tracked windows and for the new
@@ -189,10 +193,14 @@ extension WorkspaceState {
     /// forgotten, the frontmost window takes the focus, windows on another
     /// display cross, comebacks are followed and, after a display change, the
     /// desk is re-asserted; then, once the left mouse button is up, newcomers
-    /// join, escaped windows are parked again and, with the displays settled,
-    /// windows over the bar are moved below it (`keepBelowBar`), their
-    /// restores ahead of the rest.
-    private mutating func apply(_ decision: Decision, of observation: Observation) -> [Effect] {
+    /// join and, with `seatsNewcomers`, go to their app's seat
+    /// (`seatNewcomer`), escaped windows are parked again and, with the
+    /// displays settled, windows over the bar are moved below it
+    /// (`keepBelowBar`), their restores ahead of the rest. The seat restores
+    /// follow the other restores and come before every park.
+    private mutating func apply(_ decision: Decision, of observation: Observation, seatsNewcomers: Bool)
+        -> [Effect]
+    {
         let main = decision.main
         let isSettled = decision.isSettled
         var escaped = decision.escaped
@@ -233,8 +241,12 @@ extension WorkspaceState {
         // still down; it joins on the first observation after the drop (story 68).
         // Story 55: nothing is pulled from the user's hand.
         guard !observation.isLeftMouseDown else { return moves + comeback.focus }
+        var seated: [Effect] = []
         for newcomer in decision.newcomers {
-            joinWorkspace(shownOn: newcomer.display, newcomer.candidate, of: newcomer.app)
+            guard let key = joinWorkspace(shownOn: newcomer.display, newcomer.candidate, of: newcomer.app),
+                seatsNewcomers
+            else { continue }
+            seated += seatNewcomer(key, on: newcomer.display)
         }
         // A relaunch's observation (no crossings) drops its effects: the
         // relaunch moves its windows below the bar itself.
@@ -246,7 +258,9 @@ extension WorkspaceState {
             let display = parkingDisplay(of: window, main: main)
             return .park(window: key, binding: window.binding, position: parkPosition(of: window, on: display))
         }
-        return belowBar + moves + reparks + comeback.focus
+        let isRestore = { (effect: Effect) in if case .restore = effect { true } else { false } }
+        return belowBar + moves.filter(isRestore) + seated + moves.filter { !isRestore($0) } + reparks
+            + comeback.focus
     }
 
     /// No window sits over the bar (MVP 03 Issue 24): every tracked window

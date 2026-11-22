@@ -295,6 +295,37 @@ struct InvariantTests {
         #expect(state.invariantViolations().map(\.invariant) == [.variantsWellFormed])
     }
 
+    /// The three ways a seat breaks invariant 12, in a second variant's
+    /// arrangement for another configuration, so every arrangement is checked.
+    enum BadSeats: CaseIterable {
+        case unknownZone, emptyList, appInTwoZones
+    }
+
+    @Test(arguments: BadSeats.allCases)
+    func `the checker reports a seat on a zone the layout does not have, an empty list, and an app seated in two zones`(
+        bad: BadSeats
+    ) throws {
+        var state = stateWithOneWindow
+        let configuration = state.currentConfiguration
+        let zones = try #require(state.workspaces[0].arrangements[configuration]?.zoneLayout?.zones)
+        state.workspaces[0].arrangements[configuration]?.seats = [zones[0].id: [terminal]]
+        var stacked = Variant(name: "stacked", arrangements: state.workspaces[0].arrangements)
+        var elsewhere = Arrangement(zoneLayout: ZoneLayout(zones: zones), placements: [:])
+        elsewhere.seats = [zones[1].id: [terminal]]
+        stacked.arrangements[DisplayConfigurationID(rawValue: "elsewhere")] = elsewhere
+        state.workspaces[0].variants.append(stacked)
+        #expect(state.invariantViolations() == [])
+
+        switch bad {
+        case .unknownZone: elsewhere.seats = [ZoneID(rawValue: 99): [terminal]]
+        case .emptyList: elsewhere.seats = [zones[1].id: []]
+        case .appInTwoZones: elsewhere.seats = [zones[0].id: [terminal], zones[1].id: [terminal]]
+        }
+        state.workspaces[0].variants[1].arrangements[DisplayConfigurationID(rawValue: "elsewhere")] = elsewhere
+
+        #expect(state.invariantViolations().map(\.invariant) == [.seatsInTheLayout])
+    }
+
     @Test func `the checker reports a tracked window on a display that is not connected`() {
         var state = stateWithOneWindow
         state.windows[key]?.display = Fixtures.sideDisplay.id

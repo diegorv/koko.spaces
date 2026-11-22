@@ -15,6 +15,11 @@ struct VariantDefinitionsTests {
     private let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
     private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
     private let vimFrame = Frame(x: 800, y: 200, width: 600, height: 500)
+    /// The seats `desk()` leaves, as koko writes them: Terminal in the right
+    /// half of "side by side", where window 12 was put last, and in the one
+    /// zone of "stacked".
+    private let sideBySideSeats = [VariantSeat(zone: 2, apps: [BundleID(rawValue: "com.apple.Terminal")])]
+    private let stackedSeats = [VariantSeat(zone: 1, apps: [BundleID(rawValue: "com.apple.Terminal")])]
 
     private func key(_ rawValue: Int) -> WindowKey { WindowKey(rawValue: rawValue) }
     private func member(_ rawValue: Int) -> MemberID { MemberID(rawValue: rawValue) }
@@ -97,8 +102,8 @@ struct VariantDefinitionsTests {
         #expect(
             state.variantDefinitions == [
                 1: [
-                    VariantDefinition(name: "side by side", zones: halves),
-                    VariantDefinition(name: "stacked", zones: full),
+                    VariantDefinition(name: "side by side", zones: halves, seats: sideBySideSeats),
+                    VariantDefinition(name: "stacked", zones: full, seats: stackedSeats),
                     VariantDefinition(name: "free", zones: []),
                 ]
             ])
@@ -114,6 +119,16 @@ struct VariantDefinitionsTests {
             state.variantDefinitions[1]?.map(\.accordions) == [[TemplateAccordion(zone: 2, direction: .vertical)], []])
     }
 
+    @Test func `the definitions list each variant's seats by zone number, in the current configuration`() throws {
+        var state = try desk()
+        let elsewhere = DisplayConfigurationID(rawValue: "elsewhere")
+        var other = try #require(state.workspaces[0].variants[0].arrangements[state.currentConfiguration])
+        other.seats = [:]
+        state.workspaces[0].variants[0].arrangements[elsewhere] = other
+
+        #expect(state.variantDefinitions[1]?.map(\.seats) == [sideBySideSeats, stackedSeats])
+    }
+
     // MARK: adoptVariantDefinitions on a relaunch
 
     @Test func `a variant matched by name, ignoring case, keeps its placements and takes the entry's name`() throws {
@@ -123,8 +138,8 @@ struct VariantDefinitionsTests {
             before,
             variants: [
                 1: [
-                    VariantDefinition(name: "SIDE BY SIDE", zones: halves),
-                    VariantDefinition(name: "Stacked", zones: full),
+                    VariantDefinition(name: "SIDE BY SIDE", zones: halves, seats: sideBySideSeats),
+                    VariantDefinition(name: "Stacked", zones: full, seats: stackedSeats),
                 ]
             ])
 
@@ -145,8 +160,8 @@ struct VariantDefinitionsTests {
                 1: [
                     VariantDefinition(
                         name: "side by side", zones: halves,
-                        accordions: [TemplateAccordion(zone: 1, direction: .horizontal)]),
-                    VariantDefinition(name: "stacked", zones: full),
+                        accordions: [TemplateAccordion(zone: 1, direction: .horizontal)], seats: sideBySideSeats),
+                    VariantDefinition(name: "stacked", zones: full, seats: stackedSeats),
                 ]
             ])
 
@@ -158,6 +173,37 @@ struct VariantDefinitionsTests {
         #expect(
             variant.arrangements[state.currentConfiguration]?.placements[member(1)]
                 == .zone(id: layout.zones[0].id, display: main))
+        #expect(state.workspaces.first?.variants[1] == before.workspaces[0].variants[1])
+    }
+
+    @Test
+    func `hand-edited seats replace the variant's seats in every configuration, zone n being its n-th zone`() throws {
+        var before = try desk()
+        let elsewhere = DisplayConfigurationID(rawValue: "elsewhere")
+        before.workspaces[0].variants[0].arrangements[elsewhere] = Arrangement(
+            zoneLayout: ZoneLayout(zones: [Zone(id: ZoneID(rawValue: 90), rect: ZoneRect(0, 0, 1, 1))]),
+            placements: [:])
+        expectInvariantsHold(before)
+        let chrome = BundleID(rawValue: "com.google.Chrome")
+        let notes = BundleID(rawValue: "com.apple.Notes")
+
+        let (state, _) = relaunched(
+            before,
+            variants: [
+                1: [
+                    VariantDefinition(
+                        name: "side by side", zones: halves,
+                        seats: [VariantSeat(zone: 2, apps: [chrome]), VariantSeat(zone: 1, apps: [notes])]),
+                    VariantDefinition(name: "stacked", zones: full, seats: stackedSeats),
+                ]
+            ])
+
+        expectInvariantsHold(state)
+        let variant = try #require(state.workspaces.first?.variants.first)
+        let zones = try #require(variant.arrangements[state.currentConfiguration]?.zoneLayout).zones
+        #expect(
+            variant.arrangements[state.currentConfiguration]?.seats == [zones[1].id: [chrome], zones[0].id: [notes]])
+        #expect(variant.arrangements[elsewhere]?.seats == [ZoneID(rawValue: 90): [notes]])
         #expect(state.workspaces.first?.variants[1] == before.workspaces[0].variants[1])
     }
 

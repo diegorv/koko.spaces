@@ -91,14 +91,18 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         /// `"horizontal"` or `"vertical"` for an accordion zone; nil, encoded
         /// as `null`, for an ordinary one.
         package let accordion: AccordionDirection?
+        /// The bundle ids of the apps seated in the zone, in seat order;
+        /// always an array.
+        package let apps: [String]
 
         private enum CodingKeys: String, CodingKey {
-            case display, id, x, y, width, height, accordion
+            case display, id, x, y, width, height, accordion, apps
         }
 
         package func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(accordion, forKey: .accordion)
+            try container.encode(apps, forKey: .apps)
             try container.encode(display, forKey: .display)
             try container.encode(id, forKey: .id)
             try container.encode(x, forKey: .x)
@@ -134,7 +138,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
-    package static let currentSchemaVersion = 4
+    package static let currentSchemaVersion = 5
 
     package let schemaVersion: Int
     /// Every connected display, the main display first, then the others by
@@ -180,7 +184,8 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             let zones = (arrangement?.zoneLayout?.zones ?? []).map {
                 Zone(
                     display: shownOn, id: $0.id.rawValue, x: $0.rect.x, y: $0.rect.y, width: $0.rect.w,
-                    height: $0.rect.h, accordion: $0.accordion)
+                    height: $0.rect.h, accordion: $0.accordion,
+                    apps: (arrangement?.seats[$0.id] ?? []).map(\.rawValue))
             }
             return Workspace(
                 id: workspace.id.rawValue, number: workspace.number, name: workspace.name, windows: windows,

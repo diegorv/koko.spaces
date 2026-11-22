@@ -7,7 +7,9 @@ extension WorkspaceState {
     ///
     /// 1. Each member the incoming variant places keeps that placement: the
     ///    variant's memory.
-    /// 2. A member it does not place (it joined while another variant was
+    /// 2. A member it does not place whose app it seats takes that seat's
+    ///    zone, on its window's display.
+    /// 3. Any other member it does not place (it joined while another variant was
     ///    active) takes its placement in `outgoing` (by default the active
     ///    variant's arrangement), mapped: a zone goes to the incoming zone
     ///    that overlaps it most, the first on a tie, as a template choice
@@ -15,18 +17,21 @@ extension WorkspaceState {
     ///    incoming variant, or no placement to map, it gets a free placement
     ///    at its window's current frame (shown, else last shown) on its
     ///    window's display.
-    /// 3. The variant becomes the active one. When a display shows the
+    /// 4. The variant becomes the active one. When a display shows the
     ///    workspace, every shown member that is not left alone is restored,
     ///    in window-key order, to its placement in that display's visible
     ///    frame; a left-alone member gets its placement and is not moved. A
     ///    hidden workspace gets no effect: its next switch restores its
     ///    windows at the new placements.
-    /// 4. Focus, `lastFocused` and every other display stay as they are.
+    /// 5. With `gathers` (all but a relaunch's), the workspace shown on a
+    ///    display gathers each app the variant seats and it has no window of
+    ///    from a hidden workspace (`gatherSeatedApps`), after those restores.
+    /// 6. Focus, `lastFocused` and every other display stay as they are.
     ///
     /// An index the workspace has no variant at changes nothing.
-    mutating func activateVariant(_ index: Int, ofWorkspaceAt workspace: Int, outgoing: Arrangement? = nil)
-        -> [Effect]
-    {
+    mutating func activateVariant(
+        _ index: Int, ofWorkspaceAt workspace: Int, outgoing: Arrangement? = nil, gathers: Bool = true
+    ) -> [Effect] {
         guard workspaces[workspace].variants.indices.contains(index) else { return [] }
         let configuration = currentConfiguration
         let outgoing = outgoing ?? workspaces[workspace].arrangements[configuration]
@@ -34,6 +39,14 @@ extension WorkspaceState {
             workspaces[workspace].variants[index].arrangements[configuration]
             ?? Arrangement(zoneLayout: nil, placements: [:])
         for (id, member) in workspaces[workspace].members where incoming.placements[id] == nil {
+            if let seat = incoming.zoneLayout?.zones.first(where: {
+                incoming.seats[$0.id]?.contains(member.app) == true
+            }),
+                let display = member.window.flatMap({ windows[$0]?.display })
+            {
+                incoming.placements[id] = .zone(id: seat.id, display: display)
+                continue
+            }
             switch outgoing?.placements[id] {
             case .zone(let zone, let display)?:
                 if let from = outgoing?.zoneLayout?.zones.first(where: { $0.id == zone }),
@@ -72,7 +85,8 @@ extension WorkspaceState {
             windows[key]?.visibility = .shown(frame: frame)
             restores.append(.restore(window: key, binding: window.binding, frame: frame))
         }
-        return restores
+        guard gathers else { return restores }
+        return restores + gatherSeatedApps(intoWorkspaceAt: workspace, on: display)
     }
 
     /// The `cycleVariant` rule (⌃⌥⌘L): the workspace shown on the target

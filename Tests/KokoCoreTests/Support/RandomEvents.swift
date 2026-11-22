@@ -161,6 +161,7 @@ struct RandomEvents {
         if let prompt = promptAnswer(state) { return prompt }
         if let template = templateWhileBuilding(state) { return template }
         if let variant = variantEvent(state) { return variant }
+        if let gather = gatherWhileBuilding(state) { return gather }
         if let accordion = accordionWhileBuilding(state) { return accordion }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
         if roll < 0.02 {
@@ -233,6 +234,33 @@ struct RandomEvents {
         default:
             return .deleteVariant(Int.random(in: 0..<count, using: &escapes), on: build)
         }
+    }
+
+    /// When the workspace on the build display (else the target display)
+    /// seats an app it has no window of and a hidden workspace has a parked
+    /// window of that app, now and then ⌃⌥⌘M and then its active variant
+    /// chosen again in the panel, which gathers that window: the variant
+    /// draws alone seldom meet that desk. Drawn from `escapes`, like
+    /// `templateWhileBuilding`, and only then, so that it barely changes
+    /// which other events a seed draws.
+    private mutating func gatherWhileBuilding(_ state: WorkspaceState) -> Event? {
+        guard state.namePrompt == nil, let display = state.desk.buildDisplay ?? state.targetDisplay,
+            let workspace = state.shownWorkspace(on: display),
+            let seats = workspace.arrangements[state.currentConfiguration]?.seats
+        else { return nil }
+        let present = Set(workspace.members.values.map(\.app))
+        let shown = Set(state.desk.shown.values)
+        let gatherable = state.workspaces.filter { !shown.contains($0.id) }.flatMap(\.members.values).contains {
+            member in
+            guard seats.values.contains(where: { $0.contains(member.app) }), !present.contains(member.app),
+                let window = member.window.flatMap({ state.windows[$0] }), !window.isLeftAlone,
+                case .parked = window.visibility
+            else { return false }
+            return true
+        }
+        guard gatherable, Double.random(in: 0..<1, using: &escapes) < 0.5 else { return nil }
+        guard let build = state.desk.buildDisplay else { return .setBuildMode(true) }
+        return .chooseVariant(workspace.activeVariant, on: build)
     }
 
     /// While building with the panel up, now and then an Accordion row: a

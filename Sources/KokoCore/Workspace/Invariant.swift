@@ -31,4 +31,8 @@ package enum Invariant: Equatable, Sendable, CaseIterable {
     ///     trimmed, not blank and unique ignoring case. No variant, in any configuration, places a member
     ///     the workspace does not have.
     case variantsWellFormed
+    /// 12. In every arrangement of every workspace (every variant, every configuration), each key of
+    ///     `seats` is a zone of that arrangement's layout, no list is empty, and an app appears at most
+    ///     once across the arrangement's lists.
+    case seatsInTheLayout
 }

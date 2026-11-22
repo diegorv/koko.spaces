@@ -8,7 +8,7 @@ When you resize a window by dragging its edge with the mouse, koko notices once 
 
 `core` · `tested` · `hand-checked`
 
-When you drag the edge of a zoned window that lies inside the zone layout (not on the border of the visible frame) and drop it without ⇧, koko moves that edge's divider to where you dropped the edge. On Halves, dragging the left window's right edge to 62 % makes the split 0.62/0.38. The window keeps its zone, every zone keeps its id, and no placement changes. koko moves nothing while you drag (only macOS resizes the window you hold). The other windows follow only after you release the mouse (the hand check saw the neighbour move 27–33 ms after mouse-up).
+When you drag the edge of a zoned window that lies inside the zone layout (not on the border of the visible frame) and drop it without ⇧, koko moves that edge's divider to where you dropped the edge. On Halves, dragging the left window's right edge to 62 % makes the split 0.62/0.38. The window keeps its zone, every zone keeps its id, and no placement or seat changes. koko moves nothing while you drag (only macOS resizes the window you hold). The other windows follow only after you release the mouse (the hand check saw the neighbour move 27–33 ms after mouse-up).
 
 Evidence: `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:95-99`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:119-150`, `` ZoneResizeTests.`resizing the middle edge of Halves to 62 percent moves the split and restores both windows` `` (on the main fixture and on the AW2724HF of arrangement A), `` EnginePointerTests.`a resize grabbed 2 points outside a zoned window's shared edge, over its neighbour, moves the divider` ``; hand check: `.scratch/zone-resize/issues/03-divider-resize-on-this-mac.md` check 1.
 
@@ -61,9 +61,9 @@ Evidence: `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:105-121`, `` ZoneR
 
 `core` · `tested` · `hand-checked`
 
-An edge that lies on the border of the visible frame (the screen's edge, the menu bar, the Dock side) has no divider. When only such edges moved, the window gets a free placement at the frame you dropped it at, the zone layout does not change, and no other window moves. On the Full template every edge is on the border, so any resize of a window there makes it free.
+An edge that lies on the border of the visible frame (the screen's edge, the menu bar, the Dock side) has no divider. When only such edges moved, the window gets a free placement at the frame you dropped it at, the zone layout does not change, and no other window moves. Like a ⇧-drop, it removes the app's seat unless another window of the app still sits in a zone of the workspace. On the Full template every edge is on the border, so any resize of a window there makes it free.
 
-Evidence: `Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:53-55`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:115-121`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:77-80`, `` ZoneResizeTests.`a resize by an outer edge makes a free placement and leaves the layout as it was` ``, `` ZoneDividerTests.`an edge on the border of the visible frame has no divider to move` ``; hand check: check 4.
+Evidence: `Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:53-55`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:115-121`, `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:77-80`, `` ZoneResizeTests.`a resize by an outer edge makes a free placement and leaves the layout as it was` ``, `SeatsTests."snapping the app's window to another zone moves its seat; a shift-drop or an outer-edge resize removes it unless another window of the app is in a zone"`, `SeatsTests."choosing a template moves each seat to the new zone that overlaps its old one most, and a divider move keeps the seats"` (the divider move), `` ZoneDividerTests.`an edge on the border of the visible frame has no divider to move` ``; hand check: check 4.
 
 ### Resizing with ⇧ makes the window free
 

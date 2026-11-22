@@ -26,10 +26,10 @@ struct EngineObservingTests {
     }
 
     /// An Engine trusted from the start, after its launch observation.
-    private func launchedEngine() async -> Engine {
+    private func launchedEngine(runtimeStateFile: FakeRuntimeStateFile = FakeRuntimeStateFile()) async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
-            runtimeStateFile: FakeRuntimeStateFile(),
+            runtimeStateFile: runtimeStateFile,
             bootSession: BootSessionID(rawValue: 1), trustSource: trustSource,
             nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
             scheduler: scheduler)
@@ -107,6 +107,49 @@ struct EngineObservingTests {
         let workspace = engine.state.workspaces.first
         let focused = workspace?.lastFocused.flatMap { workspace?.members[$0]?.window }
         #expect(focused.flatMap { engine.state.windows[$0]?.binding.windowID } == 21)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a new window of a seated app is restored to its zone through the window system after the state is written`()
+        async throws
+    {
+        let file = FakeRuntimeStateFile()
+        let engine = await launchedEngine(runtimeStateFile: file)
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        engine.send(.putFrontWindowInZone(1))
+        let leftHalf = Frame(x: 0, y: 33, width: 756, height: 949)
+        var terminal = Self.app(pid: 501, "com.apple.Terminal", windowID: 11)
+        terminal.answer = .answered([
+            WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 11, frame: leftHalf),
+            WindowCandidate(
+                role: "AXWindow", subrole: "AXStandardWindow", windowID: 12,
+                frame: Frame(x: 600, y: 200, width: 800, height: 500)),
+        ])
+        windowSystem.apps = [terminal]
+        var writtenAtRestore: Placement?
+        windowSystem.willCall = { call in
+            guard case .restore(let binding, _) = call, binding.windowID == 12,
+                let written = try? file.writtenState(),
+                let key = written.windows.values.first(where: { $0.binding.windowID == 12 })?.key,
+                let member = written.workspaces[0].members.values.first(where: { $0.window == key })
+            else { return }
+            writtenAtRestore = written.workspaces[0].arrangements[written.currentConfiguration]?.placements[member.id]
+        }
+
+        engine.requestScan()
+        await engine.scanning?.value
+        engine.finish()
+        await engine.run()
+
+        let zone = try #require(
+            engine.state.workspaces[0].arrangements[engine.state.currentConfiguration]?.zoneLayout?.zones.first)
+        #expect(
+            engine.state.workspaces[0].arrangements[engine.state.currentConfiguration]?.seats == [
+                zone.id: [BundleID(rawValue: "com.apple.Terminal")]
+            ])
+        #expect(windowSystem.frame(of: 12) == leftHalf)
+        #expect(writtenAtRestore == .zone(id: zone.id, display: laptop.id))
+        #expect(engine.state.invariantViolations() == [])
     }
 
     @Test func `the window-id set check asks for a scan only when the set changed`() async {

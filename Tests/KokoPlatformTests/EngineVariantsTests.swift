@@ -174,10 +174,16 @@ struct EngineVariantsTests {
         #expect(record.fields.count == 4)
         #expect(record.settings.last?.variants == [1: [VariantDefinition(name: "Variant 1", zones: halves)]])
 
-        // A divider move: Terminal snapped to the left half, then resized to 60 percent.
+        // A divider move: Terminal snapped to the left half, which seats it
+        // there and so writes the variants, then resized to 60 percent.
         await send(engine, .setBuildMode(false))
         await send(engine, .activated(pid: 501, focusedWindow: 11))
         await send(engine, .putFrontWindowInZone(1))
+        #expect(record.fields.count == 5)
+        #expect(
+            record.settings.last?.variants[1]?.first?.seats == [
+                VariantSeat(zone: 1, apps: [BundleID(rawValue: "com.apple.Terminal")])
+            ])
         let start = Frame(x: 0, y: 33, width: 756, height: 949)
         let wider = Frame(x: 0, y: 33, width: 907.2, height: 949)
         let corner = CGPoint(x: wider.x + wider.width - 1, y: wider.y + wider.height - 1)
@@ -185,7 +191,7 @@ struct EngineVariantsTests {
         await send(engine, .pointer(.down(location: CGPoint(x: 755, y: 500), window: listed)))
         await send(engine, .pointer(.dragged(location: corner, frame: wider)))
         await send(engine, .pointer(.up(location: corner, frame: wider)))
-        #expect(record.fields.count == 5)
+        #expect(record.fields.count == 6)
         #expect(record.fields.allSatisfy { $0 == [.variants] })
         let zones = try #require(record.settings.last?.variants[1]?.first?.zones)
         #expect(abs(zones[0].w - 0.6) < 1e-9)

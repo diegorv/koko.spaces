@@ -5,10 +5,24 @@ package struct Arrangement: Codable, Equatable, Sendable {
     /// reference (UX-8); nil when the workspace has no zones.
     package var zoneLayout: ZoneLayout?
     package var placements: [MemberID: Placement]
+    /// The apps seated in each zone, in the order they were seated: a window
+    /// of one that opens in or joins the workspace goes to that zone. Kept
+    /// here, not in the zone, so a template saved from the layout holds zones
+    /// only. An app sits in at most one zone of an arrangement (invariant 12).
+    package var seats: [ZoneID: [BundleID]]
 
-    package init(zoneLayout: ZoneLayout?, placements: [MemberID: Placement]) {
+    package init(zoneLayout: ZoneLayout?, placements: [MemberID: Placement], seats: [ZoneID: [BundleID]] = [:]) {
         self.zoneLayout = zoneLayout
         self.placements = placements
+        self.seats = seats
+    }
+
+    /// Takes `app` out of every zone's list; a list left empty goes.
+    package mutating func unseat(_ app: BundleID) {
+        for (zone, apps) in seats where apps.contains(app) {
+            let rest = apps.filter { $0 != app }
+            seats[zone] = rest.isEmpty ? nil : rest
+        }
     }
 
     /// The overlap rule: a layout of `rects`, each zone with a new id from
@@ -16,8 +30,9 @@ package struct Arrangement: Codable, Equatable, Sendable {
     /// marks do not carry over), replaces the zone layout, and each member in
     /// a zone, whatever display its placement names, moves to the new zone
     /// that overlaps its old one most (the first of them on a tie), keeping
-    /// that display. Free placements stay. Returns the new zone of each
-    /// member that moved.
+    /// that display. Free placements stay. Each seated zone's apps move the
+    /// same way; old zones that land on one new zone join their lists, in
+    /// the old layout's order. Returns the new zone of each member that moved.
     @discardableResult
     package mutating func replaceZones(
         with rects: [ZoneRect], accordions: [TemplateAccordion], ids: inout IDCounters
@@ -33,6 +48,12 @@ package struct Arrangement: Codable, Equatable, Sendable {
             placements[member] = .zone(id: to.id, display: display)
             moved[member] = to
         }
+        var remapped: [ZoneID: [BundleID]] = [:]
+        for from in old {
+            guard let apps = seats[from.id], let to = layout.zone(overlappingMost: from.rect) else { continue }
+            remapped[to.id, default: []] += apps
+        }
+        seats = remapped
         return moved
     }
 }

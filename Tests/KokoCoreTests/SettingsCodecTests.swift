@@ -154,6 +154,57 @@ struct SettingsCodecTests {
         #expect((unmarked["variants"] as? [String: [[String: Any]]])?["2"]?.first?.keys.sorted() == ["name", "zones"])
     }
 
+    @Test
+    func `a variant definition's seats round-trip as zone numbers and apps in order, and none leaves the key out`()
+        throws
+    {
+        let chrome = BundleID(rawValue: "com.google.Chrome")
+        let notes = BundleID(rawValue: "com.apple.Notes")
+        let seated = VariantDefinition(
+            name: "side by side", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)],
+            seats: [
+                VariantSeat(zone: 2, apps: [notes, chrome]),
+                VariantSeat(zone: 1, apps: [BundleID(rawValue: "com.microsoft.VSCode")]),
+            ])
+        let encoded = try object(SettingsCodec.encode(UserSettings(variants: [2: [seated]])))
+        let entry = try #require((encoded["variants"] as? [String: [[String: Any]]])?["2"]?.first)
+        let seats = try #require(entry["seats"] as? [[String: Any]])
+        let plain = Data(
+            #"{"schemaVersion": 1, "variants": {"2": [{"name": "stacked", "zones": [{"x": 0, "y": 0, "w": 1, "h": 1}]}]}}"#
+                .utf8)
+
+        #expect(seats.map { $0["zone"] as? Int } == [2, 1])
+        #expect(seats.first?["apps"] as? [String] == ["com.apple.Notes", "com.google.Chrome"])
+        #expect(
+            try SettingsCodec.decode(SettingsCodec.encode(UserSettings(variants: [2: [seated]]))).variants == [
+                2: [seated]
+            ])
+        #expect(try SettingsCodec.decode(plain).variants[2]?.first?.seats == [])
+        let unseated = try object(
+            SettingsCodec.encode(
+                UserSettings(variants: [2: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]])))
+        #expect((unseated["variants"] as? [String: [[String: Any]]])?["2"]?.first?.keys.sorted() == ["name", "zones"])
+    }
+
+    @Test
+    func
+        `a seat past the variant's zones, one with no apps and an app named twice are dropped, the first naming winning`()
+        throws
+    {
+        let data = Data(
+            #"""
+            {"schemaVersion": 1, "variants": {"1": [{"name": "side by side", "zones": [{"x": 0, "y": 0, "w": 0.5, "h": 1}, {"x": 0.5, "y": 0, "w": 0.5, "h": 1}], "seats": [{"zone": 3, "apps": ["com.apple.Notes"]}, {"zone": 0, "apps": ["com.apple.Notes"]}, {"zone": 1, "apps": []}, {"zone": 2, "apps": ["com.google.Chrome", "com.google.Chrome"]}, {"zone": 1, "apps": ["com.google.Chrome", "com.apple.Notes"]}, {"zone": "two"}]}]}}
+            """#.utf8)
+
+        let seats = try SettingsCodec.decode(data).variants[1]?.first?.seats
+
+        #expect(
+            seats == [
+                VariantSeat(zone: 2, apps: [BundleID(rawValue: "com.google.Chrome")]),
+                VariantSeat(zone: 1, apps: [BundleID(rawValue: "com.apple.Notes")]),
+            ])
+    }
+
     @Test(arguments: [
         #""#, #", "accordionPadding": -4"#, #", "accordionPadding": "Infinity""#, #", "accordionPadding": 1e999"#,
     ])

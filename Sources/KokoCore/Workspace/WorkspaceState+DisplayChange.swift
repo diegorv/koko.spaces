@@ -103,9 +103,10 @@ extension WorkspaceState {
 
         /// `last`, the arrangement for the outgoing configuration, seeded
         /// into the new one: its one zone layout is copied with its zone ids,
-        /// so every zone placement keeps its zone; one that names a gone
-        /// display names the main display instead. Free frames follow their
-        /// display, a gone display's landing on the main display.
+        /// so every zone placement keeps its zone and every seat its app;
+        /// one that names a gone display names the main display instead.
+        /// Free frames follow their display, a gone display's landing on the
+        /// main display.
         func seeded(from last: Arrangement) -> Arrangement {
             let placements = last.placements.mapValues { placement -> Placement in
                 switch placement {
@@ -116,7 +117,7 @@ extension WorkspaceState {
                     return .free(frame: moved.frame, display: moved.display)
                 }
             }
-            return Arrangement(zoneLayout: last.zoneLayout, placements: placements)
+            return Arrangement(zoneLayout: last.zoneLayout, placements: placements, seats: last.seats)
         }
 
         for key in windows.keys {

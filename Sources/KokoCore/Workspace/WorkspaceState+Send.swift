@@ -21,7 +21,11 @@ extension WorkspaceState {
     /// frame on its own display and is parked at that display's corner. To
     /// the workspace shown on another display it is restored there, at its
     /// frame mapped into that display (`frame(_:mappedOnto:)`), with a free
-    /// placement there, and stays shown.
+    /// placement there, and stays shown. When the target workspace seats the
+    /// window's app, the placement is that zone instead, and a restore on
+    /// another display puts it at its `zoneFrame` there; a parked one is
+    /// restored to the zone by the next switch. The app's seat in the source
+    /// goes when this was its last window in a zone there (`moveMember`).
     /// Then the next most recently focused member of the source workspace is
     /// focused; with no shown member left, koko is activated rather than
     /// leave the keyboard with the window sent away. The focused display
@@ -44,10 +48,17 @@ extension WorkspaceState {
         guard target != source else { return [] }
 
         let shownOn = displays.first { desk.shown[$0.id] == workspaces[target].id }
-        let placed = shownOn.map { self.frame(frame, mappedOnto: $0) } ?? frame
+        var placed = shownOn.map { self.frame(frame, mappedOnto: $0) } ?? frame
         let display = shownOn?.id ?? window.display
-        moveMember(
-            memberID, from: source, to: target, placement: .free(frame: placed, display: display), display: display)
+        let placement =
+            seatedZone(of: member.app, inWorkspaceAt: target).map { Placement.zone(id: $0, display: display) }
+            ?? .free(frame: placed, display: display)
+        moveMember(memberID, from: source, to: target, placement: placement, display: display)
+        if let shownOn, case .zone = placement,
+            let zoned = self.frame(of: placement, window: key, in: workspaces[target], on: shownOn)
+        {
+            placed = zoned
+        }
         workspaces[target].lastFocused = memberID
         let move: Effect
         if shownOn != nil {

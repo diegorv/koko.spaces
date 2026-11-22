@@ -26,13 +26,19 @@ extension WorkspaceState {
     /// to `zone` of `display`'s layout: its placement for the current display
     /// configuration becomes that zone, naming `display`, and it is shown and
     /// restored at its `zoneFrame` there, which in an accordion zone is its
-    /// place in the stack it joins. A drop on a zone and ⌃⌥⌘F-n both snap here.
+    /// place in the stack it joins. A drop on a zone and ⌃⌥⌘F-n both snap
+    /// here, and `recordsSeat` seats the member's app in the zone
+    /// (`seatApp`); a window that goes to its app's seat already keeps the
+    /// seat as it is.
     mutating func snap(
         _ key: WindowKey, member: MemberID, ofWorkspaceAt index: Int, to zone: (id: ZoneID, frame: Frame),
-        on display: DisplayID
+        on display: DisplayID, recordsSeat: Bool = true
     ) -> [Effect] {
         guard let binding = windows[key]?.binding else { return [] }
         workspaces[index].arrangements[currentConfiguration]?.placements[member] = .zone(id: zone.id, display: display)
+        if recordsSeat, let app = workspaces[index].members[member]?.app {
+            seatApp(app, in: zone.id, ofWorkspaceAt: index)
+        }
         let frame =
             workspaces[index].arrangements[currentConfiguration]?.zoneLayout?.zones.first { $0.id == zone.id }
             .flatMap { placed in

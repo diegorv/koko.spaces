@@ -61,8 +61,12 @@ The set of zones a workspace uses, one per display configuration: it follows the
 _Avoid_: zone set, preset, grid, bare "layout"
 
 **Template**:
-A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template…" (MVP 02) adds the user's own, zones only (with their accordion marks: a template keeps its zones' marks), kept in `settings.json` and listed after the built-ins; each of them can be renamed or overwritten with the zones being built from its context menu in the build-mode panel. Built-in templates are never renamed or overwritten. In a later MVP a user template may also hold an app per zone, per display configuration.
+A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template…" (MVP 02) adds the user's own, zones only (with their accordion marks: a template keeps its zones' marks), kept in `settings.json` and listed after the built-ins; each of them can be renamed or overwritten with the zones being built from its context menu in the build-mode panel. Built-in templates are never renamed or overwritten. Apps per zone are seats of a workspace's variant, not part of a template.
 _Avoid_: preset, library layout, shared layout
+
+**Seat**:
+An app a variant names for one of its zones, per display configuration. Snapping a window to a zone seats its app there; a seated app's window that opens in or joins the workspace goes to that zone, and a variant change gathers it from a hidden workspace. A seat outlives its window.
+_Avoid_: slot, pin, preset (alone)
 
 **Placement**:
 Where a member goes when its workspace is shown: either in a zone (snapped) or at a free frame. Each member has one placement per variant and display configuration.

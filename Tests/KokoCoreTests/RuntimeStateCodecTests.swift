@@ -7,7 +7,8 @@ struct RuntimeStateCodecTests {
     private let side = Fixtures.sideDisplay
 
     /// Two workspaces with a member each, both placement kinds, two display
-    /// configurations, one parked window, and a vertical accordion zone.
+    /// configurations, one parked window, a vertical accordion zone, and
+    /// Terminal seated in that zone.
     private var state: WorkspaceState {
         var state = WorkspaceState()
         state.bootSession = Fixtures.bootSession
@@ -41,7 +42,8 @@ struct RuntimeStateCodecTests {
                 arrangements: [
                     laptopOnly: Arrangement(
                         zoneLayout: halves,
-                        placements: [MemberID(rawValue: 1): .zone(id: ZoneID(rawValue: 2), display: main.id)]),
+                        placements: [MemberID(rawValue: 1): .zone(id: ZoneID(rawValue: 2), display: main.id)],
+                        seats: [ZoneID(rawValue: 2): [terminal]]),
                     withSide: Arrangement(
                         zoneLayout: halves,
                         placements: [MemberID(rawValue: 1): .free(frame: shownFrame, display: main.id)]),
@@ -115,7 +117,8 @@ struct RuntimeStateCodecTests {
             }
             return []
         }
-        #expect(arrayKeys(in: try object(data), under: "") == ["workspaces", "displays", "variants", "zones"])
+        // "2" is the seated zone's list of apps, a value of the `seats` object.
+        #expect(arrayKeys(in: try object(data), under: "") == ["workspaces", "displays", "variants", "zones", "2"])
         #expect(!text.contains("\"_0\""))
 
         let root = try object(data)
@@ -263,7 +266,7 @@ struct RuntimeStateCodecTests {
         #expect(decoded.workspaces.first?.name == "Workspace 1")
     }
 
-    @Test(arguments: [0, 1, 2, 3, 4, 6, 99])
+    @Test(arguments: [0, 1, 2, 3, 4, 5, 7, 99])
     func `a schema version other than the current one, with no migration to it, is undecodable`(version: Int) throws {
         var root = try object(RuntimeStateCodec.encode(state))
         root["schemaVersion"] = version
@@ -336,15 +339,38 @@ struct RuntimeStateCodecTests {
         }
     }
 
-    @Test func `this build writes schema 5, and a schema 4 file, from before accordion zones, is undecodable`() throws {
-        #expect(RuntimeStateCodec.currentSchemaVersion == 5)
-        #expect(try object(RuntimeStateCodec.encode(state))["schemaVersion"] as? Int == 5)
+    @Test func `a schema 4 file, from before accordion zones, is undecodable`() throws {
         var root = try object(RuntimeStateCodec.encode(state))
         root["schemaVersion"] = 4
 
         #expect(throws: RuntimeStateError.unsupportedSchemaVersion(4)) {
             try RuntimeStateCodec.decode(data(root))
         }
+    }
+
+    @Test func `this build writes schema 6, and a schema 5 file, from before seats, is undecodable`() throws {
+        #expect(RuntimeStateCodec.currentSchemaVersion == 6)
+        #expect(try object(RuntimeStateCodec.encode(state))["schemaVersion"] as? Int == 6)
+        var root = try object(RuntimeStateCodec.encode(state))
+        root["schemaVersion"] = 5
+
+        #expect(throws: RuntimeStateError.unsupportedSchemaVersion(5)) {
+            try RuntimeStateCodec.decode(data(root))
+        }
+    }
+
+    @Test func `seats are written as zone id to bundle ids, an empty object when nothing is seated`() throws {
+        let root = try object(RuntimeStateCodec.encode(state))
+        let workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        func arrangements(_ index: Int) throws -> [String: Any] {
+            let variants = try #require(workspaces[index]["variants"] as? [[String: Any]])
+            return try #require(variants.first?["arrangements"] as? [String: Any])
+        }
+        let laptopOnly = try #require(try arrangements(0)[main.id.key] as? [String: Any])
+        #expect(laptopOnly["seats"] as? [String: [String]] == ["2": ["com.apple.Terminal"]])
+        let withSide = try #require(try arrangements(1)["\(main.id.key),\(side.id.key)"] as? [String: Any])
+        #expect(withSide["seats"] as? [String: [String]] == [:])
+        #expect(try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state)) == state)
     }
 
     @Test func `an accordion zone writes its direction and an ordinary zone has no accordion key`() throws {
@@ -387,7 +413,7 @@ struct RuntimeStateCodecTests {
         #expect(variants.map { $0["name"] as? String } == ["Variant 1", "stacked"])
     }
 
-    @Test func `a schema 5 state round-trips with one zone layout per arrangement`() throws {
+    @Test func `a schema 6 state round-trips with one zone layout per arrangement`() throws {
         let data = try RuntimeStateCodec.encode(state)
         let workspaces = try #require(try object(data)["workspaces"] as? [[String: Any]])
         let arrangements = try workspaces.flatMap { workspace in

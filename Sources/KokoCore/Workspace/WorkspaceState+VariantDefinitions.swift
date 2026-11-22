@@ -4,17 +4,20 @@ extension WorkspaceState {
     /// The copy of the variants koko writes to `settings.json`: each
     /// numbered workspace's variants, in order, with their names, their
     /// zone rects in the current display configuration (none for a variant
-    /// with no zones) and those zones' accordion marks. Unnumbered workspaces keep their variants in the
-    /// runtime state only.
+    /// with no zones), those zones' accordion marks and the apps seated in
+    /// them. Unnumbered workspaces keep their variants in the runtime state
+    /// only.
     package var variantDefinitions: [Int: [VariantDefinition]] {
         let configuration = currentConfiguration
         var definitions: [Int: [VariantDefinition]] = [:]
         for workspace in workspaces {
             guard let number = workspace.number else { continue }
             definitions[number] = workspace.variants.map { variant in
-                let zones = variant.arrangements[configuration]?.zoneLayout?.zones ?? []
+                let arrangement = variant.arrangements[configuration]
+                let zones = arrangement?.zoneLayout?.zones ?? []
                 return VariantDefinition(
-                    name: variant.name, zones: zones.map(\.rect), accordions: TemplateAccordion.marks(of: zones))
+                    name: variant.name, zones: zones.map(\.rect), accordions: TemplateAccordion.marks(of: zones),
+                    seats: arrangement.map(VariantSeat.seats(of:)) ?? [])
             }
         }
         return definitions
@@ -34,8 +37,11 @@ extension WorkspaceState {
     /// `saved`, they were edited by hand and replace its layout and marks in
     /// every configuration it has, by the overlap rule
     /// (`Arrangement.replaceZones`; no zones leave its members to be placed
-    /// when it is activated). A definition no variant matches becomes a new
-    /// variant, with a layout of its zones and marks in the current
+    /// when it is activated). Seats that differ from its own in `saved` were
+    /// edited by hand too and replace its seats in every configuration, zone
+    /// n being that configuration's n-th zone (a number past its zones is
+    /// dropped there). A definition no variant matches becomes a new
+    /// variant, with a layout of its zones, marks and seats in the current
     /// configuration and no placements. A variant the entry does
     /// not list is removed. The matched active variant stays active;
     /// otherwise the first is. Keys outside 1...9 or with no workspace of
@@ -72,21 +78,27 @@ extension WorkspaceState {
                     let layout =
                         definition.zones.isEmpty
                         ? nil : ZoneLayout(rects: definition.zones, accordions: definition.accordions, ids: &nextIDs)
+                    let seats = VariantSeat.arrangementSeats(definition.seats, on: layout?.zones ?? [])
                     variants.append(
                         Variant(
                             name: definition.name,
-                            arrangements: [configuration: Arrangement(zoneLayout: layout, placements: [:])]))
+                            arrangements: [
+                                configuration: Arrangement(zoneLayout: layout, placements: [:], seats: seats)
+                            ]))
                     continue
                 }
                 var variant = old[match]
                 variant.name = definition.name
                 let savedZones = saved.flatMap { variant.arrangements[$0] }.map { $0.zoneLayout?.zones ?? [] }
+                // Read before a zone edit remaps them.
+                let savedSeats = saved.flatMap { variant.arrangements[$0] }.map(VariantSeat.seats(of:))
                 if savedZones?.map(\.rect) != definition.zones
                     || savedZones.map(TemplateAccordion.marks(of:)) != definition.accordions
                 {
                     for (key, var arrangement) in variant.arrangements {
                         if definition.zones.isEmpty {
                             arrangement.zoneLayout = nil
+                            arrangement.seats = [:]
                             arrangement.placements = arrangement.placements.filter {
                                 if case .free = $0.value { true } else { false }
                             }
@@ -94,6 +106,13 @@ extension WorkspaceState {
                             arrangement.replaceZones(
                                 with: definition.zones, accordions: definition.accordions, ids: &nextIDs)
                         }
+                        variant.arrangements[key] = arrangement
+                    }
+                }
+                if savedSeats != definition.seats {
+                    for (key, var arrangement) in variant.arrangements {
+                        arrangement.seats = VariantSeat.arrangementSeats(
+                            definition.seats, on: arrangement.zoneLayout?.zones ?? [])
                         variant.arrangements[key] = arrangement
                     }
                 }
@@ -124,7 +143,9 @@ extension WorkspaceState {
                     && zone.y + zone.h <= 1 + slack
             }
             guard !name.isEmpty, fits, seen.insert(name.lowercased()).inserted else { continue }
-            cleaned.append(VariantDefinition(name: name, zones: definition.zones, accordions: definition.accordions))
+            var kept = definition
+            kept.name = name
+            cleaned.append(kept)
         }
         return cleaned
     }

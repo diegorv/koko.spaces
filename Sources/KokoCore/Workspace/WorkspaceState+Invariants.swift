@@ -150,6 +150,24 @@ extension WorkspaceState {
             }
         }
 
+        // 12
+        for workspace in workspaces {
+            for variant in workspace.variants {
+                for (key, arrangement) in variant.arrangements {
+                    let label = "\(workspace.id) variant \"\(variant.name)\" in \(key.rawValue)"
+                    let zones = Set(arrangement.zoneLayout?.zones.map(\.id) ?? [])
+                    var seated: Set<BundleID> = []
+                    for (zone, apps) in arrangement.seats.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
+                        if !zones.contains(zone) { report(.seatsInTheLayout, "\(label) seats zone \(zone.rawValue)") }
+                        if apps.isEmpty { report(.seatsInTheLayout, "\(label) seats no app in \(zone.rawValue)") }
+                        for app in apps where !seated.insert(app).inserted {
+                            report(.seatsInTheLayout, "\(label) seats \(app.rawValue) twice")
+                        }
+                    }
+                }
+            }
+        }
+
         return violations
     }
 }

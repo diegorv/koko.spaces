@@ -1,0 +1,111 @@
+extension WorkspaceState {
+    /// Seats `app` in `zone` of the arrangement in use of the workspace at
+    /// `index`: it leaves every other list and goes last in that zone's, so
+    /// an app sits in one zone per arrangement and the last snap wins. Only
+    /// the arrangement in use changes; the variant's other configurations and
+    /// the other variants keep their seats.
+    mutating func seatApp(_ app: BundleID, in zone: ZoneID, ofWorkspaceAt index: Int) {
+        let configuration = currentConfiguration
+        guard var arrangement = workspaces[index].arrangements[configuration] else { return }
+        arrangement.unseat(app)
+        arrangement.seats[zone, default: []].append(app)
+        workspaces[index].arrangements[configuration] = arrangement
+    }
+
+    /// After a window of `app` takes a free placement in the workspace at
+    /// `index`, or leaves it while it stays open: when another member of
+    /// `app` there sits in a zone of the arrangement in use, the app's seat
+    /// becomes that member's zone (the lowest member id's), keeping its place
+    /// in the list when it is seated there already; otherwise the app is
+    /// unseated. An app the arrangement does not seat stays unseated: only a
+    /// snap creates a seat. A closed window or a quit app does not come here:
+    /// a seat outlives its window.
+    mutating func reseat(_ app: BundleID, ofWorkspaceAt index: Int) {
+        let configuration = currentConfiguration
+        guard var arrangement = workspaces[index].arrangements[configuration],
+            arrangement.seats.values.contains(where: { $0.contains(app) })
+        else { return }
+        let layout = Set(arrangement.zoneLayout?.zones.map(\.id) ?? [])
+        let zone = workspaces[index].members.values.filter { $0.app == app }
+            .sorted { $0.id.rawValue < $1.id.rawValue }
+            .lazy.compactMap { member -> ZoneID? in
+                guard case .zone(let id, _)? = arrangement.placements[member.id], layout.contains(id) else {
+                    return nil
+                }
+                return id
+            }
+            .first
+        if let zone, arrangement.seats[zone]?.contains(app) == true { return }
+        arrangement.unseat(app)
+        if let zone { arrangement.seats[zone, default: []].append(app) }
+        workspaces[index].arrangements[configuration] = arrangement
+    }
+
+    /// The zone of the arrangement in use of the workspace at `index` that
+    /// seats `app`, when that zone is in its layout.
+    func seatedZone(of app: BundleID, inWorkspaceAt index: Int) -> ZoneID? {
+        guard let arrangement = workspaces[index].arrangements[currentConfiguration] else { return nil }
+        return arrangement.zoneLayout?.zones.first { arrangement.seats[$0.id]?.contains(app) == true }?.id
+    }
+
+    /// A window that just joined the workspace shown on `display` with a free
+    /// placement goes to its app's seat there: its placement becomes that
+    /// zone, and a shown window that is not left alone is snapped there
+    /// (`snap`), which returns its restore. A left-alone window gets the
+    /// placement and no effect. With no seat for its app it keeps its free
+    /// placement and gets no effect.
+    mutating func seatNewcomer(_ key: WindowKey, on display: Display) -> [Effect] {
+        guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[display.id] }),
+            let member = workspaces[index].members.values.first(where: { $0.window == key }),
+            let zone = seatedZone(of: member.app, inWorkspaceAt: index), let window = windows[key]
+        else { return [] }
+        guard !window.isLeftAlone, case .shown = window.visibility,
+            let target = zones(on: display.id).first(where: { $0.id == zone })
+        else {
+            workspaces[index].arrangements[currentConfiguration]?.placements[member.id] = .zone(
+                id: zone, display: display.id)
+            return []
+        }
+        return snap(key, member: member.id, ofWorkspaceAt: index, to: target, on: display.id, recordsSeat: false)
+    }
+
+    /// The gather of a variant change into the workspace at `index`, shown on
+    /// `display`: for each app its arrangement in use seats, in layout and
+    /// seat order, that has no member in this workspace, one window of that
+    /// app is taken from a hidden workspace (shown on no display; a gone
+    /// display's `returning` one counts): parked, not left alone, the lowest
+    /// window key. Never from the workspace another display shows. It moves
+    /// here with its member id (`moveMember`), placed in the seat's zone on
+    /// `display`, and is snapped there. Nothing is focused. Returns the
+    /// gathered windows' restores.
+    mutating func gatherSeatedApps(intoWorkspaceAt index: Int, on display: Display) -> [Effect] {
+        guard let arrangement = workspaces[index].arrangements[currentConfiguration],
+            let layout = arrangement.zoneLayout
+        else { return [] }
+        let present = Set(workspaces[index].members.values.map(\.app))
+        let targets = zones(on: display.id)
+        var restores: [Effect] = []
+        for zone in layout.zones {
+            guard let target = targets.first(where: { $0.id == zone.id }) else { continue }
+            for app in arrangement.seats[zone.id] ?? [] where !present.contains(app) {
+                let candidates = workspaces.indices.filter { isHidden(workspaces[$0].id) }.flatMap { source in
+                    workspaces[source].members.values.compactMap { member -> (WindowKey, Int, MemberID)? in
+                        guard member.app == app, let key = member.window, let window = windows[key],
+                            !window.isLeftAlone, case .parked = window.visibility
+                        else { return nil }
+                        return (key, source, member.id)
+                    }
+                }
+                guard let (key, source, member) = candidates.min(by: { $0.0.rawValue < $1.0.rawValue }) else {
+                    continue
+                }
+                moveMember(
+                    member, from: source, to: index, placement: .zone(id: zone.id, display: display.id),
+                    display: display.id)
+                restores += snap(
+                    key, member: member, ofWorkspaceAt: index, to: target, on: display.id, recordsSeat: false)
+            }
+        }
+        return restores
+    }
+}

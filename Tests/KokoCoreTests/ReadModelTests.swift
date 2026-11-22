@@ -69,6 +69,11 @@ struct ReadModelTests {
                         placements: [
                             MemberID(rawValue: 1): .free(frame: shown, display: main.id),
                             MemberID(rawValue: 3): .zone(id: ZoneID(rawValue: 2), display: main.id),
+                        ],
+                        seats: [
+                            ZoneID(rawValue: 2): [
+                                BundleID(rawValue: "com.apple.Terminal"), BundleID(rawValue: "com.apple.Notes"),
+                            ]
                         ])
                 ]),
             Workspace(
@@ -90,7 +95,8 @@ struct ReadModelTests {
     /// Pins the read model's keys and values: a renamed field, a dropped
     /// `null`, or a change in order fails here, and so does a projection of
     /// the main display alone. A zone names the display showing its
-    /// workspace, `null` for the hidden one.
+    /// workspace, `null` for the hidden one, and lists its seated apps in
+    /// seat order, an empty array when it seats none.
     @Test func `two displays, a zoned and a free window, an empty and a hidden workspace encode to the exact JSON`()
         throws
     {
@@ -138,7 +144,7 @@ struct ReadModelTests {
                       }
                     }
                   ],
-                  "schemaVersion" : 4,
+                  "schemaVersion" : 5,
                   "workspaces" : [
                     {
                       "id" : 1,
@@ -165,6 +171,9 @@ struct ReadModelTests {
                       "zones" : [
                         {
                           "accordion" : null,
+                          "apps" : [
+
+                          ],
                           "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                           "height" : 1,
                           "id" : 1,
@@ -174,6 +183,10 @@ struct ReadModelTests {
                         },
                         {
                           "accordion" : "vertical",
+                          "apps" : [
+                            "com.apple.Terminal",
+                            "com.apple.Notes"
+                          ],
                           "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                           "height" : 1,
                           "id" : 2,
@@ -193,6 +206,9 @@ struct ReadModelTests {
                       "zones" : [
                         {
                           "accordion" : null,
+                          "apps" : [
+
+                          ],
                           "display" : "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21#0",
                           "height" : 1,
                           "id" : 3,
@@ -219,6 +235,9 @@ struct ReadModelTests {
                       "zones" : [
                         {
                           "accordion" : null,
+                          "apps" : [
+
+                          ],
                           "display" : null,
                           "height" : 1,
                           "id" : 4,
@@ -243,7 +262,7 @@ struct ReadModelTests {
                   "displays" : [
 
                   ],
-                  "schemaVersion" : 4,
+                  "schemaVersion" : 5,
                   "workspaces" : [
 
                   ]

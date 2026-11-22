@@ -94,8 +94,9 @@ extension WorkspaceState {
     /// Branch 3: the member leaves the workspace at `source`, with its
     /// placements, and joins the workspace shown on the build display with
     /// a free placement there at `frame` mapped onto that display
-    /// (`frame(_:mappedOnto:)`, for a window last shown on another one). The
-    /// window is restored at that frame and the build display becomes its
+    /// (`frame(_:mappedOnto:)`, for a window last shown on another one), or
+    /// in its app's seat there, at its `zoneFrame`, when that workspace seats
+    /// it. The window is restored at that frame and the build display becomes its
     /// display, so a later observation keeps its membership. It keeps its
     /// member id, and becomes that workspace's most recently focused member.
     /// The app is already active with this window focused, so no focus is
@@ -107,10 +108,16 @@ extension WorkspaceState {
             let target = workspaces.firstIndex(where: { $0.id == desk.shown[build.id] }),
             let member = workspaces[source].members.values.first(where: { $0.window == window.key })
         else { return [] }
-        let restored = self.frame(frame, mappedOnto: build)
-        moveMember(
-            member.id, from: source, to: target, placement: .free(frame: restored, display: build.id),
-            display: build.id)
+        var restored = self.frame(frame, mappedOnto: build)
+        let placement =
+            seatedZone(of: member.app, inWorkspaceAt: target).map { Placement.zone(id: $0, display: build.id) }
+            ?? .free(frame: restored, display: build.id)
+        moveMember(member.id, from: source, to: target, placement: placement, display: build.id)
+        if case .zone = placement,
+            let zoned = self.frame(of: placement, window: window.key, in: workspaces[target], on: build)
+        {
+            restored = zoned
+        }
         windows[window.key]?.visibility = .shown(frame: restored)
         markFocused(window.key)
         focusedWindow = window.key
