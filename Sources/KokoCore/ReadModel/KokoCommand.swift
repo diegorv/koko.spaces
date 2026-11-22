@@ -14,10 +14,11 @@ package enum KokoCommand {
     package static let help = """
         usage: koko state
 
-        Prints koko's desk as JSON for agents and scripts: the active workspace and,
-        per workspace, its number, name, windows (app, bundle id, title), zones and
-        where each window goes (a zone, or free). The JSON has its own schemaVersion;
-        it is not the runtime state file, whose shape can change.
+        Prints koko's desk as JSON for agents and scripts: the displays and the
+        workspace each display shows and, per workspace, its number, name, windows
+        (app, bundle id, display, title), zones and where each window goes (a zone,
+        or free). The JSON has its own schemaVersion; it is not the runtime state
+        file, whose shape can change.
 
         It reads state.json in koko's Application Support folder, so koko does not
         need to be running, and it never writes anything. The data can lag the live

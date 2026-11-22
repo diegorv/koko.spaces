@@ -16,17 +16,18 @@ Evidence: `Sources/KokoPlatform/BarSnapshot/LiveBarSnapshotFile.swift:10`, `:15`
 
 `core` · `tested`
 
-The file is pretty-printed JSON with sorted keys. It always has the same five top-level keys:
+The file is pretty-printed JSON with sorted keys. It always has the same six top-level keys:
 
 - `protocolVersion`: always `1`.
 - `pid`: koko's process id.
 - `ready`: `true` once koko has launched, `false` before.
-- `active`: the active workspace's **id** (not its number), or `null` when not ready or while no main display is known (a first launch that observed no main display).
+- `active`: the **id** (not the number) of the workspace the main display shows, or `null` when not ready or while no main display is known (a first launch that observed no main display). Today's bar lights the workspace it names, so it keeps this meaning with several displays.
+- `displays`: one object per connected display, the main display first, then the others by frame (x, then y); an empty array before koko has launched. Each has exactly `id` (the display's key, `<uuid>#<index>`, which the switch URL's `display=` takes), `frame` (`{x, y, width, height}` in points, origin at the main display's top-left, y growing downward), `isMain` and `active` (the **id** of the workspace the display shows, or `null` when it shows none). `displays` was added within `protocolVersion` 1: a bar that ignores unknown keys keeps working unchanged.
 - `workspaces`: one object per workspace, in koko's order (by number, then creation; unnumbered workspaces last), each with exactly `id` (integer), `number` (integer 1 to 9, or `null` for an unnumbered workspace; the key is always present), `name` (string), and `apps`.
 
-`id`, `number` and `name` are independent: a workspace with id 4 can sit on ⌃⌥⌘2 and be named "Workspace 3". `apps` lists each distinct app among the workspace's members that have a window, one entry per bundle id, sorted by bundle id, as `{ "appName": ..., "bundleId": ... }`. Two windows of one app give one entry. An unchanged desk always encodes to the same bytes.
+`id`, `number` and `name` are independent: a workspace with id 4 can sit on ⌃⌥⌘2 and be named "Workspace 3". `apps` lists each distinct app among the workspace's members that have a window, one entry per bundle id, sorted by bundle id, as `{ "appName": ..., "bundleId": ... }`. Two windows of one app give one entry. An unchanged desk always encodes to the same bytes, whatever order macOS listed the displays in.
 
-Evidence: `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:40-46`, `:49`, `:64-77`, `:80-94`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:54-57`, `BarSnapshotTests.the Contract's example keeps id, number and name apart and gives the active workspace's id`, `BarSnapshotTests.two windows of one app give one app entry, and apps are ordered by bundle id`, `BarSnapshotTests.a small state encodes to the Contract's JSON with null for an unnumbered workspace`, `BarSnapshotTests.the state before the first launched event is not ready and has no workspaces`
+Evidence: `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:40-46`, `:49-92`, `:95`, `:117-147`, `Sources/KokoCore/Workspace/WorkspaceState.swift:59-66`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:54-57`, `BarSnapshotTests."with two displays the snapshot lists both, main first, and active stays the main display's"`, `BarSnapshotTests."in arrangement B the AW2724HF is main, so it comes first and gives active"`, `BarSnapshotTests."the same desk encodes to the same bytes, whatever order the displays were observed in"`, `BarSnapshotTests.the Contract's example keeps id, number and name apart and gives the active workspace's id`, `BarSnapshotTests.two windows of one app give one app entry, and apps are ordered by bundle id`, `BarSnapshotTests.a small state encodes to the Contract's JSON with null for an unnumbered workspace`, `BarSnapshotTests.the state before the first launched event is not ready and has no workspaces`
 
 ### The app name
 
@@ -34,15 +35,15 @@ Evidence: `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:40-46`, `:49`, `:64-77
 
 `appName` is the name macOS shows for the app: the running app's localized name (what `lsappinfo` reports as `LSDisplayName`), else the installed bundle's `CFBundleDisplayName`, else its `CFBundleName`. When none of these is found, `appName` is the bundle id. The name is looked up each time the snapshot is built. The owner checked that every app in use shows its own logo in the bar; WhatsApp's name carries a leading U+200E that the bar strips.
 
-Evidence: `Sources/KokoPlatform/Apps/AppDisplayName.swift:4-20`, `Sources/KokoSpaces/KokoSpacesApp.swift:57`, `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:74`, `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:98`, `BarSnapshotTests.an app whose name the lookup cannot give uses its bundle id as its name` (fallback only; the live lookup has no test), Issue 05 check 7 and Comments
+Evidence: `Sources/KokoPlatform/Apps/AppDisplayName.swift:4-20`, `Sources/KokoSpaces/KokoSpacesApp.swift:57`, `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:133`, `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:98`, `BarSnapshotTests.an app whose name the lookup cannot give uses its bundle id as its name` (fallback only; the live lookup has no test), Issue 05 check 7 and Comments
 
 ### When the snapshot is written
 
 `core` · `tested` · `hand-checked`
 
-After every event that changes the saved state in a way other than window titles (a switch, a new, deleted or renamed workspace, a window joining or leaving, a window sent to another workspace, a window moved or resized), koko builds the snapshot. It writes the file only when the snapshot differs from the last one it wrote successfully. So focus changes inside a workspace and title changes build nothing, and show all, build mode, moving a window, or a second window of an app the workspace already lists write nothing, because none of them changes what the snapshot holds. The owner measured pill 2 lighting 89 ms after koko wrote the snapshot for ⌃⌥⌘2.
+After every event that changes the saved state in a way other than window titles (a switch on any display, a new, deleted or renamed workspace, a window joining or leaving, a window sent to another workspace, a window moved or resized, a display change), koko builds the snapshot. It writes the file only when the snapshot differs from the last one it wrote successfully. So focus changes inside a workspace and title changes build nothing, and show all, build mode, moving a window, or a second window of an app the workspace already lists write nothing, because none of them changes what the snapshot holds. The owner measured pill 2 lighting 89 ms after koko wrote the snapshot for ⌃⌥⌘2.
 
-Evidence: `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:37-53`, `:92-110`, `Sources/KokoCore/RuntimeState/RuntimeStateChange.swift:16-30`, `Sources/KokoCore/Workspace/WorkspaceState+ShowAll.swift:9-14`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:20-30`, `EngineBarSnapshotTests.a switch writes a snapshot whose active is the new workspace, after state.json and before the post`, `EngineBarSnapshotTests.a title-only change writes no snapshot and posts nothing`, `EngineBarSnapshotTests.a focus change within the workspace leaves the snapshot as it was and posts nothing`, Issue 05 checks 3 and 5 (show all and build mode not writing are read from the code; no test)
+Evidence: `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:37-53`, `:92-110`, `Sources/KokoCore/RuntimeState/RuntimeStateChange.swift:16-30`, `Sources/KokoCore/Workspace/WorkspaceState+ShowAll.swift:9-14`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:20-30`, `EngineBarSnapshotTests.a switch writes a snapshot whose active is the new workspace, after state.json and before the post`, `EngineBarSnapshotTests.a title-only change writes no snapshot and posts nothing`, `EngineBarSnapshotTests."a switch on the AW2724HF writes one snapshot that differs only in the AW's active, and posts once"`, `EngineBarSnapshotTests.a focus change within the workspace leaves the snapshot as it was and posts nothing`, Issue 05 checks 3 and 5 (show all and build mode not writing are read from the code; no test)
 
 ### A new workspace shows up before it is named
 
@@ -96,7 +97,7 @@ Evidence: `Sources/KokoPlatform/Engine/Engine.swift:205-210`, `Sources/KokoCore/
 
 `core` · `tested` · `hand-checked`
 
-Opening `koko://switch?number=N`, with N from 1 to 9, sends the same event as ⌃⌥⌘N: it switches the focused display (else the main one) to the workspace numbered N, or shows the "No workspace N" announcement when there is none. An optional `display=<uuid>%23<index>` names the display to switch by its key (`DisplayID.key`, `<uuid>#<index>`, as `koko state` and `state.json` list it). The `#` must be sent percent-encoded as `%23`: a raw `#` starts the URL's fragment, which leaves the value without its index. A display that is not connected, or a malformed key, falls back to the focused display, as no `display` does. The bar's pills send no display until the dotfiles follow-up (MVP 03 Issue 11); a pill click is a mouse-down on that bar's display, so it switches the bar's display once koko has handled the mouse-down (the window list is read first, so the order is not guaranteed). The snapshot's per-display fields come in MVP 03 Issue 11. The scheme `koko` is declared in the app bundle. Several URLs in one open are handled in order. The owner checked that a click on a pill switches in about 70 to 300 ms without bringing koko to the front (the code does nothing to activate koko). What the switch itself does is in [Switching](switching-and-show-all.md).
+Opening `koko://switch?number=N`, with N from 1 to 9, sends the same event as ⌃⌥⌘N: it switches the focused display (else the main one) to the workspace numbered N, or shows the "No workspace N" announcement when there is none. An optional `display=<uuid>%23<index>` names the display to switch by its key (`DisplayID.key`, `<uuid>#<index>`, as `koko state` and `state.json` list it). The `#` must be sent percent-encoded as `%23`: a raw `#` starts the URL's fragment, which leaves the value without its index. A display that is not connected, or a malformed key, falls back to the focused display, as no `display` does. The bar's pills send no display until the dotfiles follow-up, in which each bar reads the snapshot's `displays`, matches itself to its display by frame and sends `koko://switch?number=N&display=<uuid>%23<index>`; until then a pill click is a mouse-down on that bar's display, so it switches the bar's display once koko has handled the mouse-down (the window list is read first, so the order is not guaranteed). The scheme `koko` is declared in the app bundle. Several URLs in one open are handled in order. The owner checked that a click on a pill switches in about 70 to 300 ms without bringing koko to the front (the code does nothing to activate koko). What the switch itself does is in [Switching](switching-and-show-all.md).
 
 Evidence: `Bundle/Info.plist:21-28`, `Sources/KokoSpaces/AppDelegate.swift:25-37`, `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:4-9`, `SwitchURLTests.a switch URL gives its workspace number, and anything else gives nil`, `SwitchURLTests."a switch URL's display key gives that display, and a raw #, a malformed key or none gives nil"`, `Sources/KokoCore/Events/SwitchURL.swift:28-32`, `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:50-53`, `FocusedDisplaySwitchTests."a switch naming a display shows the workspace there, and one naming a display that is gone acts as none"`, `EngineEveryDisplayTests."a mouse-down on the other display then a switch URL without a display switches that display alone"`, `SendTests.switching to a number does what switching to its workspace does`, `SendTests.switching to a number no workspace has announces it and changes nothing`, Issue 05 check 4 and Comments
 
@@ -160,7 +161,7 @@ Evidence: `Sources/KokoPlatform/HUD/LiveHUD.swift:13`, `:58`, `:68-74`, `Sources
 
 A bar can:
 
-- read which workspaces exist, their ids, numbers and names, which one is active, and the distinct apps in each (by bundle id and display name);
+- read which workspaces exist, their ids, numbers and names, which one the main display shows, the connected displays with their keys, frames and the workspace each shows, and the distinct apps in each workspace (by bundle id and display name);
 - learn that the desk changed, as soon as the file is written;
 - tell that koko is not running (dead `pid`);
 - switch to a workspace numbered 1 to 9, while koko holds the Accessibility permission.
@@ -169,7 +170,7 @@ A bar cannot:
 
 - switch to an unnumbered workspace, or by id or name;
 - create, rename, delete or reorder workspaces, send a window, change zones, start show all or build mode, or quit koko;
-- read windows, window counts per app, titles, zones or placements, the focused window, show all or build mode state, displays, or whether koko holds the Accessibility permission;
+- read windows, window counts per app, titles, zones or placements, the focused window or display, show all or build mode state, displays' visible frames, or whether koko holds the Accessibility permission;
 - get a reply to a switch URL: a dropped or failed URL only shows in koko's log;
 - tell from the file alone that koko quit cleanly: it relies on the `pid` check, and a reused `pid` would look alive.
 
@@ -179,7 +180,7 @@ A bar cannot:
 - Moving free windows out of the bar's band. A free window that overlaps the bar stays there. (Why: Issue 05 check 1, accepted by the owner as a known limit.)
 - Changing `barTopInset` without a relaunch, from the Settings window too. The value is read once at launch. (Why: Issue 01, by design; MVP 02 Issue 13 kept the relaunch, since a live change would recompute every zone.)
 - An inset per display, or only on the display that shows the bar. The same inset applies to every display. (Why: not built.)
-- A per-display snapshot. There is one desk. (Why: ADR-0007; bar-bridge spec, Out of Scope.)
+- A snapshot file per display. There is one file; its `displays` say what each display shows. (Why: ADR-0010 keeps one pool of workspaces.)
 - Apps of members whose app is not running. Only members with a window are listed; in this build every member has one. (Why: missing apps are not built.)
 - Authentication of the URL. Any local process can switch workspaces through it, as the hotkey can. (Why: ADR-0009.)
 - Switching through a URL that launches koko. The click starts koko, which opens on the saved workspace and does not switch. (Why: the URL arrives before the launch is handled, see [A click that launches koko does not switch](#a-click-that-launches-koko-does-not-switch); Issue 05 Comments.)
@@ -188,7 +189,7 @@ A bar cannot:
 
 ## Multiple displays
 
-- Snapshot: it has no display information and is the same whatever is connected; it describes the one desk. No test uses more than one display. No hand check with multiple displays recorded.
+- Snapshot: `displays` lists every connected display with the workspace it shows, main display first; `active` stays the main display's workspace. Until the dotfiles follow-up, the AW2724HF's bar lights the main display's workspace, because it reads `active`: a known limit. A display change changes `displays`, so it writes the snapshot and posts once (read from the code; no test changes the displays). Core-tested on arrangements A and B (`BarSnapshotTests`) and Engine-tested on A (`EngineBarSnapshotTests`); with the lid closed `displays` holds the AW2724HF alone, read from the code only. Not yet hand-checked: the owner checks that both sketchybar bars still light their pills and switch with the six-key snapshot after installing MVP 03 Issue 11.
 - Top inset: one value for every display, whether set in the Settings window or the file; applied to every connected display's visible frame, including displays with no bar; there is no way to set it for one display only. Zones, the drag overlay, build mode templates, the rescue and the park point all use the main display's (the one with the macOS menu bar) visible frame. On another display the inset only matters after a display change, when koko maps a window from that display's visible frame proportionally onto the main display's. Outside a display change, a window with a free placement on a secondary display is never moved by the inset. No test uses more than one display with an inset, and the live display provider has no test. No hand check with multiple displays recorded (the owner's check ran in clamshell mode with one external display).
 - koko's own panels: the announcement appears on the display under the pointer, at the top of macOS's visible frame there, whatever the inset; the build mode panel and the name prompt are on the main display. Untested. Hand-checked on 2026-11-21 with the MacBook main and the AW2724HF above: "No workspace 9" appeared on whichever display held the pointer, and with the pointer on the AW2724HF the name prompt and the build mode panel opened on the main display. Their position against the inset was not checked.
 - Switch URL: switches one display, the one `display=` names, else the focused display, else the main one; the other displays keep their workspaces (see [Switching](switching-and-show-all.md#which-display-a-switch-acts-on)). Core-tested on arrangement A and Engine-tested on A and B; `scripts/smoke.sh parking` switches the second display by its key on the real Mac. `kk.switch` without a display sends the main display's key, so the other smoke checks act on the main display wherever the focus is. No hand check with multiple displays recorded.
@@ -200,8 +201,8 @@ A bar cannot:
 | --- | --- | --- |
 | `snapshot.json` in `~/Library/Application Support/<bundle id>/` | Snapshot file location | `Sources/KokoPlatform/BarSnapshot/LiveBarSnapshotFile.swift:10`, `:15` |
 | `dev.diegorv.koko-spaces` | Bundle id fallback, defaults domain, folder name | `Sources/KokoSpaces/KokoSpacesMain.swift:12`, `Bundle/Info.plist` |
-| `1` | `protocolVersion` | `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:49` |
-| Pretty-printed, sorted keys | JSON formatting of the snapshot | `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:92` |
+| `1` | `protocolVersion` | `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:95` |
+| Pretty-printed, sorted keys | JSON formatting of the snapshot | `Sources/KokoCore/BarSnapshot/BarSnapshot.swift:152` |
 | `dev.diegorv.koko-spaces.deskChanged` | Notification name | `Sources/KokoPlatform/BarSnapshot/LiveDeskChangeNotifier.swift:8` |
 | `koko` scheme, `switch` host, `number` 1...9, optional `display=<uuid>%23<index>` | Switch URL format | `Sources/KokoCore/Events/SwitchURL.swift:12-17`, `:28-32`, `Sources/KokoCore/Displays/DisplayID.swift:16-24`, `Bundle/Info.plist:21-28` |
 | `barTopInset`, default 0 points | Top inset entry of `settings.json`; the defaults key of the same name is read once, on the first launch without the file | `Sources/KokoCore/Settings/UserSettings+Codable.swift:22`, `Sources/KokoCore/Settings/UserSettings.swift:24`, `Sources/KokoCore/Displays/BarTopInset.swift:11` |

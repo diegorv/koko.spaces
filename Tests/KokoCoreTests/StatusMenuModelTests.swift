@@ -418,4 +418,74 @@ struct StatusMenuModelTests {
 
         #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · 1 window"])
     }
+
+    /// The owner's two displays in `displays` (arrangement A or B): workspace
+    /// 1 on the MacBook and workspace 2 on the AW2724HF, whatever the main
+    /// display, numbered and named as given, plus an empty, hidden workspace 3.
+    private func twoDisplays(
+        _ displays: [Display], macBook: (number: Int?, name: String), external: (number: Int?, name: String)
+    ) throws -> WorkspaceState {
+        var state = Fixtures.launchedState(displays: displays)
+        state.workspaces.append(
+            Workspace(
+                id: WorkspaceID(rawValue: 3), number: 3, name: "Spare",
+                arrangements: [state.currentConfiguration: Arrangement(zoneLayouts: [:], placements: [:])]))
+        state.desk.shown = [
+            Fixtures.macBookID: WorkspaceID(rawValue: 1), Fixtures.externalID: WorkspaceID(rawValue: 2),
+        ]
+        for (id, part) in [(1, macBook), (2, external)] {
+            let index = try #require(state.workspaces.firstIndex { $0.id == WorkspaceID(rawValue: id) })
+            state.workspaces[index].number = part.number
+            state.workspaces[index].name = part.name
+        }
+        return state
+    }
+
+    @Test(
+        arguments: [
+            (Fixtures.arrangementA, (1, "Dev"), (2, "Ai"), "1 Dev | 2 Ai"),
+            (Fixtures.arrangementB, (1, "Dev"), (2, "Ai"), "2 Ai | 1 Dev"),
+            (Fixtures.arrangementA, (1, "Code"), (2, "Mail"), "1 | 2"),
+            (Fixtures.arrangementB, (1, "Code"), (2, "Mail"), "2 | 1"),
+            (Fixtures.arrangementA, (1, "Workspace 1"), (2, "Workspace 2"), "1 | 2"),
+        ] as [([Display], (Int?, String), (Int?, String), String)])
+    func `with two displays the label lists both workspaces, main display first, as numbers past the limit`(
+        displays: [Display], macBook: (Int?, String), external: (Int?, String), label: String
+    ) throws {
+        let state = try twoDisplays(displays, macBook: macBook, external: external)
+        expectInvariantsHold(state)
+
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+
+        #expect(model.label == label)
+        #expect(model.label.count <= StatusMenuModel.labelLimit)
+    }
+
+    @Test(
+        arguments: [
+            (Fixtures.arrangementA, (1, "Code"), (nil, "Overflow box"), "1 | Overflo…"),
+            (Fixtures.arrangementB, (1, "Code"), (nil, "Overflow box"), "Overflo… | 1"),
+            (Fixtures.arrangementA, (nil, "Scratch pad"), (nil, "Ab"), "Scratc… | Ab"),
+        ] as [([Display], (Int?, String), (Int?, String), String)])
+    func `past the limit an unnumbered workspace shows its name shortened so the whole label fits`(
+        displays: [Display], macBook: (Int?, String), external: (Int?, String), label: String
+    ) throws {
+        let state = try twoDisplays(displays, macBook: macBook, external: external)
+        expectInvariantsHold(state)
+
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+
+        #expect(model.label == label)
+        #expect(model.label.count == StatusMenuModel.labelLimit)
+    }
+
+    @Test(arguments: [Fixtures.arrangementA, Fixtures.arrangementB])
+    func `with two displays the workspace each display shows is checked`(displays: [Display]) throws {
+        let state = try twoDisplays(displays, macBook: (1, "Dev"), external: (2, "Ai"))
+        expectInvariantsHold(state)
+
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+
+        #expect(workspaceRows(model).filter(\.isChecked).map(\.id) == [1, 2].map(WorkspaceID.init(rawValue:)))
+    }
 }

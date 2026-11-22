@@ -7,9 +7,7 @@ package struct StatusMenuModel: Equatable, Sendable {
         package let id: WorkspaceID
         /// The name and the window count, as "Workspace 1 · 3 windows" (story 16).
         package let title: String
-        /// The active workspace has a checkmark: the main display's, not the
-        /// focused display's, until the menu describes every display (MVP 03
-        /// Issue 11).
+        /// Every workspace shown on some display has a checkmark.
         package let isChecked: Bool
         package let number: Int?
         /// The hotkey that switches to this workspace: its number's digit with
@@ -59,12 +57,13 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// "New workspace" with its hotkey, which gives an empty desk (story 22).
         case newWorkspace
         /// "Arrange this workspace" with the build-mode hotkey, which enters
-        /// build mode for the active workspace (story 38).
+        /// build mode for the main display's workspace (story 38).
         case arrangeWorkspace
         /// "Show all windows" with its hotkey, which brings every parked
         /// window back until the next switch (story 61).
         case showAll
-        /// "Rename…", which opens the name prompt for the active workspace (story 73).
+        /// "Rename…", which opens the name prompt for the workspace shown on
+        /// the target display (story 73).
         case rename
         /// The "Delete" submenu, one row per workspace in the order of the
         /// workspace rows; a row asks to confirm deleting its workspace
@@ -117,9 +116,9 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// never hides the icon (story 15).
     package static let labelLimit = 12
 
-    /// The active workspace's name, shortened past `labelLimit` characters;
-    /// "All windows" during show all. The main display's workspace, not the
-    /// focused display's, until MVP 03 Issue 11.
+    /// The workspaces the displays show, main display first: with one
+    /// display its name, shortened past `labelLimit` characters; with more,
+    /// see `label(for:)`. "All windows" during show all.
     package let label: String
     /// The label carries a warning glyph while koko is not trusted (story 19).
     package let showsWarning: Bool
@@ -142,6 +141,40 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// The shortcut the Show all windows row shows: the show-all hotkey.
     package let showAllShortcut: KeyCombination
 
+    /// The label for the workspaces shown, in the displays' reading order
+    /// (owner answers 7 and 14). One workspace: its name, shortened past
+    /// `labelLimit`. More: "N Name" parts, or "Name" for an unnumbered one,
+    /// joined by " | " when the whole fits `labelLimit`, as "1 Dev | 2 Ai";
+    /// else each numbered part is its number and the unnumbered ones share
+    /// what is left, shorter names first, each shortened with "…", as
+    /// "1 | Overflo…".
+    private static func label(for shown: [Workspace]) -> String {
+        guard shown.count > 1 else { return shortened(shown.first?.name ?? "", to: labelLimit) }
+        let separator = " | "
+        let joined = shown.map { workspace in workspace.number.map { "\($0) \(workspace.name)" } ?? workspace.name }
+            .joined(separator: separator)
+        guard joined.count > labelLimit else { return joined }
+        let unnumbered = shown.indices.filter { shown[$0].number == nil }
+            .sorted { shown[$0].name.count < shown[$1].name.count }
+        let numbers = shown.compactMap(\.number).map { String($0).count }.reduce(0, +)
+        var left = labelLimit - separator.count * (shown.count - 1) - numbers
+        var widths: [Int: Int] = [:]
+        for (offset, index) in unnumbered.enumerated() {
+            let width = min(shown[index].name.count, left / (unnumbered.count - offset))
+            widths[index] = width
+            left -= width
+        }
+        return shown.indices.map { index in
+            shown[index].number.map(String.init) ?? shortened(shown[index].name, to: widths[index] ?? 0)
+        }.joined(separator: separator)
+    }
+
+    /// `name` when it has at most `width` characters, else its first
+    /// `width - 1` and "…".
+    private static func shortened(_ name: String, to width: Int) -> String {
+        name.count > width ? String(name.prefix(max(width - 1, 0))) + "…" : name
+    }
+
     /// The title of the row for a hotkey that failed to register.
     package static func unavailableHotkeyTitle(_ keys: KeyCombination) -> String {
         "\(keys.name) is unavailable"
@@ -151,11 +184,8 @@ package struct StatusMenuModel: Equatable, Sendable {
         state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool,
         hotkeys: HotkeySettings = HotkeySettings(), unavailableHotkeys: [KeyCombination] = []
     ) {
-        let main = state.mainDisplay?.id
-        let name = main.flatMap(state.shownWorkspace(on:))?.name ?? ""
-        label =
-            state.desk.view == .showingAll
-            ? Self.showAllLabel : name.count > Self.labelLimit ? name.prefix(Self.labelLimit - 1) + "…" : name
+        let shown = state.displaysInReadingOrder.compactMap { state.shownWorkspace(on: $0.id) }
+        label = state.desk.view == .showingAll ? Self.showAllLabel : Self.label(for: shown)
         showsWarning = trust != .trusted
         canSwitch = trust == .trusted
         newWorkspaceShortcut = hotkeys.newWorkspace
@@ -178,7 +208,7 @@ package struct StatusMenuModel: Equatable, Sendable {
             return .workspace(
                 WorkspaceRow(
                     id: $0.id, title: "\($0.name) · \(count) \(count == 1 ? "window" : "windows")",
-                    isChecked: $0.id == main.flatMap { state.desk.shown[$0] }, number: $0.number,
+                    isChecked: shown.map(\.id).contains($0.id), number: $0.number,
                     shortcut: $0.number.flatMap { String($0).first }.map {
                         KeyCombination($0, modifiers: hotkeys.switchModifiers)
                     }))

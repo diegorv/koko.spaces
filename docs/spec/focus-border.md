@@ -144,7 +144,7 @@ Evidence: `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:31-42`, `Sources/K
 
 Which window has focus is never written to the runtime state file, a focus change alone does not trigger a write, and after a relaunch (as on a fresh launch) koko starts with no focused window (no border until the next focus change).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState.swift:25-28`, `Sources/KokoCore/Workspace/WorkspaceState.swift:62-69`, `Sources/KokoCore/RuntimeState/RuntimeStateChange.swift:22-27`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:32`, `RuntimeStateCodecTests.the focused window is not in the JSON and a decoded state has none`, `RuntimeStateCodecTests.a change to the focused window alone is no runtime state change`, `RelaunchTests.a relaunch starts with no focused window`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState.swift:25-28`, `Sources/KokoCore/Workspace/WorkspaceState.swift:88-95`, `Sources/KokoCore/RuntimeState/RuntimeStateChange.swift:22-27`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:32`, `RuntimeStateCodecTests.the focused window is not in the JSON and a decoded state has none`, `RuntimeStateCodecTests.a change to the focused window alone is no runtime state change`, `RelaunchTests.a relaunch starts with no focused window`
 
 ### Only while koko has Accessibility permission
 

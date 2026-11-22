@@ -2,11 +2,12 @@ import CoreGraphics
 import KokoCore
 import Testing
 
-/// What still acts on the main display while another display has the focus,
-/// until its own Issue moves it (MVP 03 Issues 11, 13 and 16): the status
-/// menu's label and checkmarks, the bar snapshot's `active`, the focus
-/// border and divider resize. Delete, send and cycle act on the focused
-/// display; the tests here pin that on the same desk.
+/// What still reads the main display while another display has the focus:
+/// the bar snapshot's `active`, which keeps that meaning for today's bar,
+/// and, until their own Issues move them (MVP 03 Issues 13 and 16), the
+/// focus border and divider resize. The status menu describes every
+/// display. Delete, send and cycle act on the focused display; the tests
+/// here pin that on the same desk.
 struct MainDisplayReadsTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -79,7 +80,7 @@ struct MainDisplayReadsTests {
 
     @Test
     func
-        `with the focus on the AW2724HF, the menu, the bar's active workspace and the focus border follow the MacBook`()
+        `with the focus on the AW2724HF, the bar's active workspace and the focus border follow the MacBook, and the menu both displays`()
         throws
     {
         let state = try desk()
@@ -88,8 +89,8 @@ struct MainDisplayReadsTests {
         let checked = menu.items.compactMap { item -> WorkspaceID? in
             if case .workspace(let row) = item, row.isChecked { row.id } else { nil }
         }
-        #expect(menu.label == "Workspace 1")
-        #expect(checked == [workspace1])
+        #expect(menu.label == "1 | 2")
+        #expect(checked == [workspace1, workspace2])
         #expect(BarSnapshot(state: state, pid: 1, appName: { _ in nil }).active == workspace1.rawValue)
         #expect(FocusBorderModel(state).frame == (try shownFrame(state, key(1))))
     }

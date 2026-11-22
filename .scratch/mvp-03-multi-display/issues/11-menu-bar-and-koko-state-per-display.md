@@ -30,7 +30,7 @@ The Issue's Comments describe the follow-up in the owner's dotfiles repo: the ba
 
 **Blocked by:** 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -45,15 +45,17 @@ The Issue's Comments describe the follow-up in the owner's dotfiles repo: the ba
 - docs/spec/menu-bar-and-login.md (`:51`) says that clicking a checked row shown on the other display moves focus there (Issue 09).
 - Multiple displays: these surfaces describe both displays from this Issue. Status after it: core- and Engine-tested on fixtures A and B; the label in both menu bars hand-checked by the owner; the bar's per-display pills wait for the dotfiles follow-up; lid closed core-tested only.
 
-- [ ] Test first (SW-20): StatusMenuModelTests, two displays showing different workspaces: the label lists both, main first ("1 Dev | 2 Ai", exactly 12 characters), falls back to numbers past `labelLimit` ("1 Code | 2 Mail" shows "1 | 2"), and both workspace rows are checked. On fixture B the AW2724HF's workspace comes first. With one display the label and checkmarks are as before.
-- [ ] Test first: StatusMenuModelTests pins the label when a shown workspace is unnumbered and the joined label is past `labelLimit`: numbered parts show their number, the unnumbered part its name shortened with … so the label fits `labelLimit` ("1 | Work…").
-- [ ] Test first: BarSnapshotTests golden JSON with two displays: `displays` lists both with id, frame, isMain and active in the stable order; on fixture B the AW2724HF comes first; `active` is the main display's workspace; equal desks encode to the same bytes; before launch `displays` is empty and `ready` false.
-- [ ] Test first: ReadModelTests golden JSON (schemaVersion 2) built from a two-display fixture whose displays show distinct workspaces, so a single-display projection cannot pass. Windows and zones carry `display`, and frames are `{x, y, width, height}`.
-- [ ] Test first: EngineBarSnapshotTests: a switch on the AW2724HF writes one snapshot that differs from the last only in the AW's `active`, and posts one notification.
-- [ ] Test first: EngineMenuTests: after an activation on the AW, Rename… opens the prompt for the AW's workspace, and a `.down` in the MacBook's menu bar (window nil) followed by Rename… opens it for the MacBook's workspace. Issue 09's row test still passes.
-- [ ] KokoCommandTests' help assertions still hold, unweakened.
-- [ ] docs/spec/menu-bar-and-login.md, docs/spec/bar-bridge.md and docs/spec/koko-state.md state the new label, the menu-bar click rule, the snapshot and read-model shapes, each with its multi-display status.
+- [x] Test first (SW-20): StatusMenuModelTests, two displays showing different workspaces: the label lists both, main first ("1 Dev | 2 Ai", exactly 12 characters), falls back to numbers past `labelLimit` ("1 Code | 2 Mail" shows "1 | 2"), and both workspace rows are checked. On fixture B the AW2724HF's workspace comes first. With one display the label and checkmarks are as before.
+- [x] Test first: StatusMenuModelTests pins the label when a shown workspace is unnumbered and the joined label is past `labelLimit`: numbered parts show their number, the unnumbered part its name shortened with … so the label fits `labelLimit` ("1 | Work…").
+- [x] Test first: BarSnapshotTests golden JSON with two displays: `displays` lists both with id, frame, isMain and active in the stable order; on fixture B the AW2724HF comes first; `active` is the main display's workspace; equal desks encode to the same bytes; before launch `displays` is empty and `ready` false.
+- [x] Test first: ReadModelTests golden JSON (schemaVersion 2) built from a two-display fixture whose displays show distinct workspaces, so a single-display projection cannot pass. Windows and zones carry `display`, and frames are `{x, y, width, height}`.
+- [x] Test first: EngineBarSnapshotTests: a switch on the AW2724HF writes one snapshot that differs from the last only in the AW's `active`, and posts one notification.
+- [x] Test first: EngineMenuTests: after an activation on the AW, Rename… opens the prompt for the AW's workspace, and a `.down` in the MacBook's menu bar (window nil) followed by Rename… opens it for the MacBook's workspace. Issue 09's row test still passes.
+- [x] KokoCommandTests' help assertions still hold, unweakened.
+- [x] docs/spec/menu-bar-and-login.md, docs/spec/bar-bridge.md and docs/spec/koko-state.md state the new label, the menu-bar click rule, the snapshot and read-model shapes, each with its multi-display status.
 - [ ] Manual check after install (owner, MacBook plus AW2724HF in arrangement A; recorded in Comments): the label and checkmarks are right in both menu bars; Rename… opened from each menu bar renames that display's workspace; both sketchybar bars still light their pills and switch with the six-key snapshot (if not, see Notes); `command koko state` lists both displays with their workspaces; `scripts/smoke.sh` setup, desk_check, parking, zones, prompts, race and displays pass in A.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-22, branch `issue/11-menu-bar-and-koko-state-per-display`. Deliver. The status label lists every display's workspace, main first, falling back to numbers past `labelLimit`; checkmarks, Rename… and the menu-bar click follow the display the menu belongs to; the bar snapshot gains `displays` (id, frame, isMain, active); `koko state` moves to schema 2 with `display` on windows and zones. Label reading for the owner to confirm in the manual check: an unnumbered name keeps as much of itself as fits ("1 | Overflo…"), not the literal "1 | Work…" of the criterion. Changed goldens: BarSnapshotTests gains `displays`; both ReadModelTests goldens move to schema 2. Renamed or replaced tests: ReadModelTests (two), MainDisplayReadsTests, EngineEveryDisplayTests. Review round 1: APPROVED (citations renumbered, three-display order test, spec wording fixed); round 2: APPROVED (Comments items done here). Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; full suite at 35f7aee exit 0, 235 tests in 36 suites and 586 tests in 63 suites passed. The manual check is still open for the owner.

@@ -10,7 +10,7 @@ struct StatusMenu: View {
     let openSetup: () -> Void
     /// Settings…: opens the Settings window.
     let openSettings: () -> Void
-    /// Rename…: opens the name prompt for the active workspace.
+    /// Rename…: opens the name prompt for the workspace shown on the target display.
     let rename: () -> Void
     let quit: () -> Void
 
@@ -29,8 +29,10 @@ struct StatusMenu: View {
             case .nativeTilingOn:
                 Button(StatusMenuModel.nativeTilingTitle, action: openSetup)
             case .workspace(let row):
-                // The checkmark follows the state; a click on any row, the checked
-                // one too, switches to it (on the active one it re-asserts the desk).
+                // The checkmarks follow the state; a click on any row, a checked one
+                // too, switches the target display to it (on the workspace that
+                // display shows it re-asserts the desk; on one the other display
+                // shows it moves the focus there).
                 let toggle = Toggle(
                     row.title, isOn: Binding(get: { row.isChecked }, set: { _ in engine.choose(item) }))
                 Group {

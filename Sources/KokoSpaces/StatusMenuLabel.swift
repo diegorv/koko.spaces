@@ -3,7 +3,7 @@ import KokoPlatform
 import SwiftUI
 
 /// The menu bar item: koko's glyph, or a warning glyph while untrusted, next
-/// to the active workspace's name.
+/// to the workspaces the displays show, main display first.
 struct StatusMenuLabel: View {
     let engine: Engine
 

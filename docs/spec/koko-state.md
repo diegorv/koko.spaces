@@ -1,6 +1,6 @@
 # koko state
 
-`koko state` is a command-line tool that prints koko's desk as JSON for agents and scripts: the workspaces, their windows and zones, and which one is active. It reads the runtime state file and never changes anything. Its output has its own versioned shape, so the runtime state can change without breaking readers. The runtime state file itself is in [Persistence and recovery](persistence-and-recovery.md); the bar's own snapshot, a different file with a different shape, is in [Bar bridge](bar-bridge.md).
+`koko state` is a command-line tool that prints koko's desk as JSON for agents and scripts: the displays and the workspace each one shows, and the workspaces with their windows and zones. It reads the runtime state file and never changes anything. Its output has its own versioned shape, so the runtime state can change without breaking readers. The runtime state file itself is in [Persistence and recovery](persistence-and-recovery.md); the bar's own snapshot, a different file with a different shape, is in [Bar bridge](bar-bridge.md).
 
 ## Behaviors
 
@@ -10,13 +10,13 @@
 
 `koko state` prints pretty-printed JSON with sorted keys and a trailing newline. It always has three top-level keys:
 
-- `schemaVersion`: always `1`.
-- `activeWorkspace`: the active workspace's **id** (not its number, which can be missing), or `null` before koko's first launch.
+- `schemaVersion`: always `2`. Version 1 had a top-level `activeWorkspace` (the main display's workspace) in place of `displays`, and no `display` on windows and zones.
+- `displays`: one object per connected display, the main display first, then the others by frame (x, then y), the same order as the bar snapshot's `displays`; an empty array before koko's first launch. Each has exactly `id` (the display's key, `<uuid>#<index>`, as `koko://switch`'s `display=` takes it), `isMain`, `frame` and `visibleFrame` (each `{x, y, width, height}` in points, origin at the main display's top-left, y growing downward; the visible frame leaves out the menu bar and the Dock) and `activeWorkspace` (the **id**, not the number, of the workspace the display shows, or `null` when it shows none).
 - `workspaces`: one object per workspace, in koko's order (by number, then creation; unnumbered workspaces last), each with exactly `id`, `number` (`null` for an unnumbered workspace), `name`, `windows` and `zones`.
 
-Each window has exactly `app` (the name macOS shows for the app, or `null` when it cannot be found), `bundleId`, `title` (the last non-empty title koko saw, or `null` before any), `placement` (`"zone"`, `"free"`, or `null` when the workspace has no placement for it in the current display configuration) and `zone` (the zone's id for a zone placement, else `null`). Windows are listed in the order they joined the workspace (member id), and only members with a tracked window appear. `zones` lists the zones of the current display configuration, display by display in the state's display order (main display first), each as `id`, `x`, `y`, `width` and `height`, fractions of the display's visible frame with the origin top-left. Every key is always present: a missing value is `null`, a list is always an array. Nothing of `state.json` is printed as is.
+Each window has exactly `app` (the name macOS shows for the app, or `null` when it cannot be found), `bundleId`, `display` (the key of the display the window is shown on, or was last shown on while parked), `title` (the last non-empty title koko saw, or `null` before any), `placement` (`"zone"`, `"free"`, or `null` when the workspace has no placement for it in the current display configuration) and `zone` (the zone's id for a zone placement, else `null`). Windows are listed in the order they joined the workspace (member id), and only members with a tracked window appear. `zones` lists the zones of the current display configuration, display by display in the state's display order (main display first), each as `display` (the key of the display whose layout it comes from), `id`, `x`, `y`, `width` and `height`, fractions of the display's visible frame with the origin top-left. Every key is always present: a missing value is `null`, a list is always an array. Nothing of `state.json` is printed as is.
 
-Evidence: `Sources/KokoCore/ReadModel/ReadModel.swift:1-136`, `Sources/KokoCore/ReadModel/KokoCommand.swift:51-73`, `Sources/KokoPlatform/Apps/AppDisplayName.swift:4-20`, `ReadModelTests."a zoned and a free window and an empty workspace encode to the exact JSON"`, `ReadModelTests."the state before the first launched event has no active workspace, encoded as null"`, `KokoCommandTests."koko state prints the read model of the state file, decoded with the runtime state's codec"`
+Evidence: `Sources/KokoCore/ReadModel/ReadModel.swift:1-192`, `Sources/KokoCore/Workspace/WorkspaceState.swift:59-66`, `Sources/KokoCore/ReadModel/KokoCommand.swift:51-73`, `Sources/KokoPlatform/Apps/AppDisplayName.swift:4-20`, `ReadModelTests."two displays, a zoned and a free window and an empty workspace encode to the exact JSON"`, `ReadModelTests."the state before the first launched event has no displays, encoded as an empty array"`, `KokoCommandTests."koko state prints the read model of the state file, decoded with the runtime state's codec"`
 
 ### It reads the state file and never writes
 
@@ -45,22 +45,22 @@ Evidence: `Package.swift:13-16`, `:36-40`, `scripts/bundle.sh:11`, `:19`, `:22`,
 ## Not covered
 
 - Changing anything from the command line: switching, sending, creating or deleting workspaces. There is only `koko state`. (Why: out of MVP 02 scope, "a CLI that changes anything", `docs/decisions/mvp-02-scope.md:52`.)
-- Where each window is on screen, whether it is shown or parked, which window has focus, the displays, show all or build mode, the settings or the hotkeys. None of it is in the output. (Why: Issue 15 asks for workspaces, windows, zones and placements only.)
+- Where each window is on screen, whether it is shown or parked, which window or display has focus, show all or build mode, the settings or the hotkeys. None of it is in the output. (Why: Issue 15 asks for workspaces, windows, zones and placements only; MVP 03 Issue 11 adds the displays and what each shows.)
 - The live desk. The output is the last state koko wrote (see above), never asked of the running app. (Why: no socket, by design, Issue 15.)
 - A notification when the output would change. The tool has none of its own; the bar bridge's `deskChanged` notification follows only the changes the bar snapshot holds (see [Bar bridge](bar-bridge.md)).
 - The bundle id as the app name when the app cannot be found, as the bar snapshot does. `app` is `null` instead.
 
 ## Multiple displays
 
-- Windows on every display are tracked, so a window on another display appears in the workspace that display shows (`command koko state` lists every workspace's windows). Which display shows which workspace is not in the output yet (MVP 03 Issue 11). Not checked by hand. Zones exist only on the main display in practice, but the output would list another display's zones after the main display's if the state held any. The read-model tests use the main display only. No hand check with multiple displays recorded.
+- `displays` lists every connected display with the workspace it shows, and each window and zone names its display. Windows on every display are tracked, so a window on another display appears in the workspace that display shows. Zones are listed display by display, main display first. Core-tested on two displays showing different workspaces, with a window and a zone on the second display (`ReadModelTests`). Not yet hand-checked: the owner runs `command koko state` with the MacBook and the AW2724HF in arrangement A after installing MVP 03 Issue 11. With the lid closed `displays` holds the AW2724HF alone, read from the code only.
 - A window's `placement` and the `zones` are those of the current display configuration in the file; the arrangements koko keeps for other configurations are not printed. Not tested with more than one configuration.
 
 ## Fixed values
 
 | Value | What it controls | Where |
 | --- | --- | --- |
-| `1` | `schemaVersion` of the output | `Sources/KokoCore/ReadModel/ReadModel.swift:75` |
-| Pretty-printed, sorted keys | JSON formatting | `Sources/KokoCore/ReadModel/ReadModel.swift:131-135` |
+| `2` | `schemaVersion` of the output | `Sources/KokoCore/ReadModel/ReadModel.swift:117` |
+| Pretty-printed, sorted keys | JSON formatting | `Sources/KokoCore/ReadModel/ReadModel.swift:179-184` |
 | 0, 1, 2 | Exit status: printed; no file, unreadable or undecodable; usage | `Sources/KokoCore/ReadModel/KokoCommand.swift:27`, `:38-48`, `:75-77` |
 | `dev.diegorv.koko-spaces` | Folder the tool reads `state.json` from | `Sources/KokoCLI/KokoCLI.swift:12` |
 | `~/.local/bin/koko` | Where `scripts/install.sh` links the tool | `scripts/install.sh:16-17` |

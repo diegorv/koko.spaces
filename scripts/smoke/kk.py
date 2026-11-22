@@ -7,10 +7,10 @@ workspace of its own, and the windows on it are its members; the checks
 drive the main display's, so they pick their workspaces from main_numbers()
 through roles().
 
-main_numbers(), screens(), shown_on(), workspace_of() and the window-id helpers read
-state.json, koko's runtime state (schema 2): its `desk.shown` keyed by
-display key, its `displays` and its `windows`. They change with that schema
-until the snapshot describes every display.
+shown_on() reads the snapshot's `displays`. main_numbers(), screens(),
+workspace_of() and the window-id helpers read state.json, koko's runtime
+state (schema 2): its `desk.shown` keyed by display key, its `displays` and
+its `windows`. They change with that schema.
 """
 import json, os, re, subprocess, time, urllib.parse
 
@@ -76,14 +76,12 @@ def main_numbers():
 
 
 def shown_on(key):
-    """The number of the workspace state.json's desk shows on the display
-    with this key, or None for a display koko does not know or an unnumbered
-    workspace."""
-    s = state()
-    if key not in {display_key(d["id"]) for d in s["displays"]}:
-        return None
-    workspace = s["desk"]["shown"].get(key)
-    return next((w.get("number") for w in s["workspaces"] if w["id"] == workspace), None)
+    """The number of the workspace the snapshot's `displays` says the display
+    with this key shows, or None for a display the snapshot does not list or
+    an unnumbered workspace."""
+    d = snap()
+    workspace = next((x["active"] for x in d["displays"] if x["id"] == key), None)
+    return next((w["number"] for w in d["workspaces"] if w["id"] == workspace), None)
 
 
 def workspace_of(window_id):

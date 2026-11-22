@@ -179,4 +179,55 @@ struct EngineMenuTests {
                     : [macBook: WorkspaceID(rawValue: 3), external: WorkspaceID(rawValue: 2)]))
         #expect(parksNotes == isTheExternalFocused)
     }
+
+    @Test
+    func
+        `Rename… opens for the AW2724HF's workspace after an activation there, and for the MacBook's after a click in its menu bar`()
+        async throws
+    {
+        let (macBook, external) = (OwnerDisplays.macBookID, OwnerDisplays.externalID)
+        let windowSystem = FakeWindowSystem(apps: [
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 11, frame: terminalFrame)
+                ])),
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Notes"), pid: 502, processStart: 5_020,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 21,
+                        frame: Frame(x: -142, y: -950, width: 960, height: 630))
+                ])),
+        ])
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: OwnerDisplays.arrangementA), windowSystem: windowSystem,
+            runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: scheduler)
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        await engine.process(
+            .launched(
+                persisted: nil,
+                observation: await windowSystem.observe(displays: OwnerDisplays.arrangementA, time: scheduler.now),
+                bootSession: BootSessionID(rawValue: 1)))
+        let onMacBook = try #require(engine.state.desk.shown[macBook])
+        let onExternal = try #require(engine.state.desk.shown[external])
+        #expect(onMacBook != onExternal)
+
+        await engine.process(.activated(pid: 502, focusedWindow: 21))
+        engine.openRename()
+        #expect(engine.renaming == onExternal)
+        engine.cancelRename()
+
+        // The MacBook's menu bar: above its visible frame, which starts at y 33.
+        await engine.process(.pointer(.down(location: CGPoint(x: 700, y: 10), window: nil)))
+        engine.openRename()
+
+        #expect(engine.state.focusedDisplay == macBook)
+        #expect(engine.renaming == onMacBook)
+    }
 }

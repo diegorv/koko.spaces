@@ -61,9 +61,9 @@ struct EngineBarSnapshotTests {
             ]))
     }
 
-    private func makeEngine() -> Engine {
+    private func makeEngine(displays: [Display]? = nil) -> Engine {
         Engine(
-            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: windowSystem,
             runtimeStateFile: file, bootSession: bootSession, trustSource: FakeTrustSource(initial: true),
             nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
             scheduler: scheduler, barSnapshotFile: snapshotFile, deskChangeNotifier: notifier)
@@ -245,5 +245,43 @@ struct EngineBarSnapshotTests {
 
         #expect(snapshotFile.written.last?.workspaces.count == 2)
         #expect(notifier.postCount == 2)
+    }
+
+    @Test func `a switch on the AW2724HF writes one snapshot that differs only in the AW's active, and posts once`()
+        async throws
+    {
+        let displays = OwnerDisplays.arrangementA
+        let engine = makeEngine(displays: displays)
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        await engine.process(
+            .launched(
+                persisted: nil, observation: await windowSystem.observe(displays: displays, time: scheduler.now),
+                bootSession: bootSession))
+        await engine.process(.newWorkspace)
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await settle(engine)
+        let before = try #require(snapshotFile.written.last)
+        #expect(before.displays.map(\.id) == [OwnerDisplays.macBookID.key, OwnerDisplays.externalID.key])
+        #expect(before.displays.map(\.active) == [1, 2])
+        let (writes, posts) = (snapshotFile.written.count, notifier.postCount)
+
+        await engine.process(.switchToNumber(3, display: OwnerDisplays.externalID))
+        await settle(engine)
+
+        let after = try #require(snapshotFile.written.last)
+        #expect(snapshotFile.written.count == writes + 1)
+        #expect(notifier.postCount == posts + 1)
+        #expect(
+            after.displays == [
+                before.displays[0],
+                BarSnapshot.Display(
+                    id: before.displays[1].id, frame: before.displays[1].frame, isMain: false, active: 3),
+            ])
+        #expect(after.active == before.active)
+        #expect(after.workspaces == before.workspaces)
+        #expect(
+            [after.protocolVersion, Int(after.pid)] == [before.protocolVersion, Int(before.pid)]
+                && after.ready == before.ready)
     }
 }

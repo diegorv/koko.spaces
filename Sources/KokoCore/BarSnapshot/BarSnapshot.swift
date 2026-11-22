@@ -46,6 +46,52 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
         }
     }
 
+    /// A rectangle in the core's top-left space (SW-41), in a shape of the
+    /// snapshot's own so the runtime `Frame` can change without changing
+    /// the Contract.
+    package struct Frame: Codable, Equatable, Sendable {
+        package let x: Double
+        package let y: Double
+        package let width: Double
+        package let height: Double
+
+        package init(x: Double, y: Double, width: Double, height: Double) {
+            self.x = x
+            self.y = y
+            self.width = width
+            self.height = height
+        }
+    }
+
+    /// One connected display and the workspace it shows.
+    package struct Display: Codable, Equatable, Sendable {
+        /// The display's key, `<uuid>#<index>` (`DisplayID.key`), which
+        /// `koko://switch`'s `display=` takes, percent-encoded.
+        package let id: String
+        package let frame: Frame
+        /// The display that carries the menu bar.
+        package let isMain: Bool
+        /// The id of the workspace the display shows; nil, encoded as
+        /// `null`, when it shows none.
+        package let active: Int?
+
+        package init(id: String, frame: Frame, isMain: Bool, active: Int?) {
+            self.id = id
+            self.frame = frame
+            self.isMain = isMain
+            self.active = active
+        }
+
+        /// Writes `null` for a nil `active`; the synthesized encoder would leave the key out.
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(id, forKey: .id)
+            try container.encode(frame, forKey: .frame)
+            try container.encode(isMain, forKey: .isMain)
+            try container.encode(active, forKey: .active)
+        }
+    }
+
     package static let currentProtocolVersion = 1
 
     package let protocolVersion: Int
@@ -54,12 +100,17 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
     /// False until the first `launched` event; the bar ignores a snapshot
     /// that is not ready.
     package let ready: Bool
-    /// The active workspace's id, not its number; nil, encoded as `null`,
-    /// while not ready or while no main display is known. The main display's
-    /// workspace, not the focused display's, until MVP 03 Issue 11.
+    /// The id, not the number, of the workspace the main display shows;
+    /// nil, encoded as `null`, while not ready or while no main display is
+    /// known. Today's bar lights the workspace it names, so it keeps this
+    /// meaning; `displays` tells what each display shows.
     package let active: Int?
     /// In the state's order: by number, then creation.
     package let workspaces: [Workspace]
+    /// Every connected display, the main display first, then the others by
+    /// frame (x, then y); empty before the first launch. Added within
+    /// protocol version 1: a bar that ignores unknown keys reads on.
+    package let displays: [Display]
 
     /// `appName` gives the name macOS shows for an app, or nil when it cannot;
     /// the app's bundle id stands in for a missing name.
@@ -68,6 +119,12 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
         self.pid = pid
         ready = state.isLaunched
         active = state.mainDisplay.flatMap { state.desk.shown[$0.id] }?.rawValue
+        displays = state.displaysInReadingOrder.map {
+            Display(
+                id: $0.id.key,
+                frame: Frame(x: $0.frame.x, y: $0.frame.y, width: $0.frame.width, height: $0.frame.height),
+                isMain: $0.isMain, active: state.desk.shown[$0.id]?.rawValue)
+        }
         workspaces = state.workspaces.map { workspace in
             let bundleIDs = Set(workspace.members.values.filter { $0.window != nil }.map(\.app))
             return Workspace(
@@ -86,6 +143,7 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
         try container.encode(ready, forKey: .ready)
         try container.encode(active, forKey: .active)
         try container.encode(workspaces, forKey: .workspaces)
+        try container.encode(displays, forKey: .displays)
     }
 
     /// The bytes of `snapshot.json`, with sorted keys (SW-32).

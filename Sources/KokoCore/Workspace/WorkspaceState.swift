@@ -56,6 +56,15 @@ package struct WorkspaceState: Equatable, Sendable {
 
     package var mainDisplay: Display? { displays.first(where: \.isMain) }
 
+    /// The displays in the order the menu label, the bar snapshot and
+    /// `koko state` list them: the main display first, then the others by
+    /// frame, left to right, then top to bottom.
+    package var displaysInReadingOrder: [Display] {
+        displays.sorted {
+            ($0.isMain ? 0 : 1, $0.frame.x, $0.frame.y) < ($1.isMain ? 0 : 1, $1.frame.x, $1.frame.y)
+        }
+    }
+
     package var currentConfiguration: DisplayConfigurationID {
         DisplayConfigurationID(displays: displays.map(\.id))
     }

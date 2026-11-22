@@ -4,16 +4,19 @@ import Testing
 
 struct ReadModelTests {
     private let main = Fixtures.mainDisplay
+    private let side = Fixtures.sideDisplay
 
     private func appName(_ bundleID: BundleID) -> String? {
         ["com.apple.Terminal": "Terminal", "com.apple.Notes": "Notes"][bundleID.rawValue]
     }
 
-    private func tracked(_ key: Int, app: String, title: String?, visibility: Visibility) -> TrackedWindow {
+    private func tracked(
+        _ key: Int, app: String, title: String?, visibility: Visibility, display: DisplayID
+    ) -> TrackedWindow {
         TrackedWindow(
             key: WindowKey(rawValue: key),
             binding: LiveBinding(pid: Int32(500 + key), processStart: 10, windowID: UInt32(10 + key)),
-            fingerprint: Fingerprint(app: BundleID(rawValue: app), title: title), display: main.id,
+            fingerprint: Fingerprint(app: BundleID(rawValue: app), title: title), display: display,
             visibility: visibility, isLeftAlone: false)
     }
 
@@ -26,20 +29,27 @@ struct ReadModelTests {
         )
     }
 
-    /// "Code" (active) holds a free Notes window and a zoned Terminal window;
-    /// "Empty" has a zone and no window; the unnumbered "Overflow" holds a
-    /// parked, untitled window of an app whose name is unknown.
+    /// Two displays showing different workspaces: "Code" on the main
+    /// display holds a free Notes window and a zoned Terminal window;
+    /// "Empty" on the side display has a zone there and no window; the
+    /// unnumbered, hidden "Overflow" holds a window of an app whose name is
+    /// unknown, untitled and parked from the side display.
     private var state: WorkspaceState {
         var state = WorkspaceState()
         state.bootSession = Fixtures.bootSession
-        state.displays = [main]
+        state.displays = [main, side]
         let configuration = state.currentConfiguration
         let shown = Frame(x: 40, y: 60, width: 800, height: 500)
+        let shownOnSide = Frame(x: 1552, y: 60, width: 800, height: 500)
         state.windows = Dictionary(
             uniqueKeysWithValues: [
-                tracked(1, app: "com.apple.Notes", title: "Groceries", visibility: .shown(frame: shown)),
-                tracked(2, app: "org.example.Unnamed", title: nil, visibility: .parked(lastShown: shown)),
-                tracked(3, app: "com.apple.Terminal", title: "~ — zsh", visibility: .shown(frame: shown)),
+                tracked(
+                    1, app: "com.apple.Notes", title: "Groceries", visibility: .shown(frame: shown), display: main.id),
+                tracked(
+                    2, app: "org.example.Unnamed", title: nil, visibility: .parked(lastShown: shownOnSide),
+                    display: side.id),
+                tracked(
+                    3, app: "com.apple.Terminal", title: "~ — zsh", visibility: .shown(frame: shown), display: main.id),
             ].map { ($0.key, $0) })
         let halves = ZoneLayout(zones: [
             Zone(id: ZoneID(rawValue: 1), rect: ZoneRect(0, 0, 0.5, 1)),
@@ -63,23 +73,24 @@ struct ReadModelTests {
                 ]),
             Workspace(
                 id: WorkspaceID(rawValue: 3), number: 2, name: "Empty",
-                arrangements: [configuration: Arrangement(zoneLayouts: [main.id: full], placements: [:])]),
+                arrangements: [configuration: Arrangement(zoneLayouts: [side.id: full], placements: [:])]),
             Workspace(
                 id: WorkspaceID(rawValue: 2), number: nil, name: "Overflow",
                 members: Dictionary(uniqueKeysWithValues: [member(2, app: "org.example.Unnamed", window: 2)]),
                 arrangements: [
                     configuration: Arrangement(
                         zoneLayouts: [:],
-                        placements: [MemberID(rawValue: 2): .free(frame: shown, display: main.id)])
+                        placements: [MemberID(rawValue: 2): .free(frame: shownOnSide, display: side.id)])
                 ]),
         ]
-        state.desk = Desk(shown: [main.id: WorkspaceID(rawValue: 1)], view: .normal)
+        state.desk = Desk(shown: [main.id: WorkspaceID(rawValue: 1), side.id: WorkspaceID(rawValue: 3)], view: .normal)
         return state
     }
 
     /// Pins the read model's keys and values: a renamed field, a dropped
-    /// `null`, or a change in order fails here.
-    @Test func `a zoned and a free window and an empty workspace encode to the exact JSON`() throws {
+    /// `null`, or a change in order fails here, and so does a projection of
+    /// the main display alone.
+    @Test func `two displays, a zoned and a free window and an empty workspace encode to the exact JSON`() throws {
         let state = state
         expectInvariantsHold(state)
 
@@ -88,8 +99,43 @@ struct ReadModelTests {
         #expect(
             String(decoding: data, as: UTF8.self) == """
                 {
-                  "activeWorkspace" : 1,
-                  "schemaVersion" : 1,
+                  "displays" : [
+                    {
+                      "activeWorkspace" : 1,
+                      "frame" : {
+                        "height" : 982,
+                        "width" : 1512,
+                        "x" : 0,
+                        "y" : 0
+                      },
+                      "id" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
+                      "isMain" : true,
+                      "visibleFrame" : {
+                        "height" : 949,
+                        "width" : 1512,
+                        "x" : 0,
+                        "y" : 33
+                      }
+                    },
+                    {
+                      "activeWorkspace" : 3,
+                      "frame" : {
+                        "height" : 1440,
+                        "width" : 2560,
+                        "x" : 1512,
+                        "y" : 0
+                      },
+                      "id" : "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21#0",
+                      "isMain" : false,
+                      "visibleFrame" : {
+                        "height" : 1415,
+                        "width" : 2560,
+                        "x" : 1512,
+                        "y" : 0
+                      }
+                    }
+                  ],
+                  "schemaVersion" : 2,
                   "workspaces" : [
                     {
                       "id" : 1,
@@ -99,6 +145,7 @@ struct ReadModelTests {
                         {
                           "app" : "Notes",
                           "bundleId" : "com.apple.Notes",
+                          "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                           "placement" : "free",
                           "title" : "Groceries",
                           "zone" : null
@@ -106,6 +153,7 @@ struct ReadModelTests {
                         {
                           "app" : "Terminal",
                           "bundleId" : "com.apple.Terminal",
+                          "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                           "placement" : "zone",
                           "title" : "~ — zsh",
                           "zone" : 2
@@ -113,6 +161,7 @@ struct ReadModelTests {
                       ],
                       "zones" : [
                         {
+                          "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                           "height" : 1,
                           "id" : 1,
                           "width" : 0.5,
@@ -120,6 +169,7 @@ struct ReadModelTests {
                           "y" : 0
                         },
                         {
+                          "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                           "height" : 1,
                           "id" : 2,
                           "width" : 0.5,
@@ -137,6 +187,7 @@ struct ReadModelTests {
                       ],
                       "zones" : [
                         {
+                          "display" : "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21#0",
                           "height" : 1,
                           "id" : 3,
                           "width" : 1,
@@ -153,6 +204,7 @@ struct ReadModelTests {
                         {
                           "app" : null,
                           "bundleId" : "org.example.Unnamed",
+                          "display" : "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21#0",
                           "placement" : "free",
                           "title" : null,
                           "zone" : null
@@ -167,15 +219,17 @@ struct ReadModelTests {
                 """)
     }
 
-    @Test func `the state before the first launched event has no active workspace, encoded as null`() throws {
+    @Test func `the state before the first launched event has no displays, encoded as an empty array`() throws {
         // The invariants hold from the first `launched` event on; this state comes before it.
         let data = try ReadModel(state: WorkspaceState(), appName: appName).encoded()
 
         #expect(
             String(decoding: data, as: UTF8.self) == """
                 {
-                  "activeWorkspace" : null,
-                  "schemaVersion" : 1,
+                  "displays" : [
+
+                  ],
+                  "schemaVersion" : 2,
                   "workspaces" : [
 
                   ]

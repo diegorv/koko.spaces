@@ -225,7 +225,7 @@ struct EngineEveryDisplayTests {
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: arrangements)
-    func `Rename… opens for the main display's workspace while the other display has the focus`(
+    func `Rename… opens for the workspace of the other display while that display has the focus`(
         arrangement: Arrangement
     ) async throws {
         let windowSystem = FakeWindowSystem(apps: [
@@ -233,12 +233,12 @@ struct EngineEveryDisplayTests {
             Self.app(pid: 502, "com.apple.Notes", windowID: 21, frame: arrangement.onOther),
         ])
         let engine = await launchedEngine(arrangement, windowSystem)
-        let main = try #require(arrangement.displays.first { $0.isMain })
+        let other = try #require(arrangement.displays.first { !$0.isMain })
         await engine.process(.activated(pid: 502, focusedWindow: 21))
-        #expect(engine.state.focusedDisplay != main.id)
+        #expect(engine.state.focusedDisplay == other.id)
 
         engine.openRename()
 
-        #expect(engine.renaming == engine.state.desk.shown[main.id])
+        #expect(engine.renaming == engine.state.desk.shown[other.id])
     }
 }
