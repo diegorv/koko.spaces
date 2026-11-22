@@ -30,9 +30,9 @@ package struct StatusMenuModel: Equatable, Sendable {
         package let id: WorkspaceID
         package let number: Int?
         package let name: String
-        /// False when the core would refuse the delete (`deleteDestination(of:)`
-        /// is nil), as for `previous` while the name prompt is open or for a
-        /// workspace shown on another display.
+        /// False when the core would refuse the delete on the target display
+        /// (`deleteDestination(of:on:)` is nil), as for `previous` while the
+        /// name prompt is open.
         package let isEnabled: Bool
 
         package init(id: WorkspaceID, number: Int?, name: String, isEnabled: Bool) {
@@ -186,10 +186,11 @@ package struct StatusMenuModel: Equatable, Sendable {
         items += [
             .newWorkspace, .arrangeWorkspace, .showAll, .rename,
             .deleteMenu(
-                rows: ordered.map {
+                rows: ordered.map { workspace in
                     DeleteRow(
-                        id: $0.id, number: $0.number, name: $0.name,
-                        isEnabled: state.deleteDestination(of: $0.id) != nil)
+                        id: workspace.id, number: workspace.number, name: workspace.name,
+                        isEnabled: state.targetDisplay.flatMap { state.deleteDestination(of: workspace.id, on: $0) }
+                            != nil)
                 },
                 isEnabled: state.workspaces.count > state.displays.count),
         ]

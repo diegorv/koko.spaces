@@ -19,6 +19,11 @@ keep their frames, and the second display's old windows show on no display.
 The click needs "Click wallpaper to reveal desktop" set to "Only in Stage
 Manager"; with "Always" it slides every window aside, so the check exits 2.
 
+In both, ⌃⌥⌘⇧ and the number of the workspace the second display shows,
+pressed with a TextEdit window of the MacBook in front, sends that window
+there: it shows on the second display, a member of its workspace (MVP 03
+Issue 10).
+
 kk.switch acts on the main display, and each arrangement opens its own
 windows after its change. Needs exactly two displays, one of them the
 MacBook's, and two workspaces the main display can switch to plus a hidden
@@ -176,6 +181,26 @@ def switch_only_the_other_display(label, macbook, other):
     kk.sleep(1)
 
 
+def send_to_the_other_display(label, macbook, other):
+    """Opens a TextEdit window on `macbook` and sends it with ⌃⌥⌘⇧ and the
+    number of the workspace `other` shows; it must then show on `other`."""
+    number = kk.shown_on(other["key"])
+    sent = open_window(macbook)
+    kk.check(number is not None and sent is not None,
+             f"{label}: {other['name']}'s number ({number}) and a TextEdit window on {macbook['name']}")
+    if number is None or sent is None:
+        return
+    check_in(sent, macbook, f"{label}: the window to send")
+    kk.activate("TextEdit")
+    kk.key(kk.DIGIT[number], kk.SHIFT_MODS)
+    def arrived():
+        w = window(sent)
+        return w is not None and (kk.screen_of(w) or {}).get("key") == other["key"]
+    kk.wait(arrived)
+    kk.sleep(1)
+    check_in(sent, other, f"{label}: sent with ⌃⌥⌘⇧{number}")
+
+
 try:
     place((0, 0), (-242, -1080))
     macbook, other = displays()
@@ -195,6 +220,7 @@ try:
         check_in(dragged, other, "A: dragged by its title bar")
     switch_on_main_and_back("A", [w for w in (moved, dragged) if w is not None], other)
     switch_only_the_other_display("A", macbook, other)
+    send_to_the_other_display("A", macbook, other)
 
     place((242, 1080), (0, 0))
     macbook, other = displays()
@@ -214,6 +240,7 @@ try:
         check_in(moved, macbook, "B: moved onto the MacBook by Accessibility")
         switch_on_main_and_back("B", [moved], macbook)
     switch_only_the_other_display("B", macbook, other)
+    send_to_the_other_display("B", macbook, other)
 finally:
     place((0, 0), (-242, -1080))
     # TextEdit refuses `every document whose text is …` (error -1700), so

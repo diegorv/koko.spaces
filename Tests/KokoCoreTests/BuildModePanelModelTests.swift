@@ -62,6 +62,19 @@ struct BuildModePanelModelTests {
         #expect(try #require(BuildModePanelModel(state)).canDelete)
     }
 
+    @Test func `on two displays Delete workspace is offered only once a third workspace is left`() throws {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        _ = state.handle(.setBuildMode(true))
+        expectInvariantsHold(state)
+        #expect(try #require(BuildModePanelModel(state)).canDelete == false)
+
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.rename(WorkspaceID(rawValue: 3), to: "Mail"))
+        expectInvariantsHold(state)
+
+        #expect(try #require(BuildModePanelModel(state)).canDelete)
+    }
+
     @Test func `choosing Thirds marks Thirds`() throws {
         var state = building()
         _ = state.handle(.chooseTemplate(BuiltInTemplates.all[2], on: main))

@@ -270,7 +270,7 @@ struct EngineHotkeyTests {
 
         engine.openRename()
         await waitUntil { !registry.registered.contains(.escape) }
-        engine.send(.delete(renamed))
+        engine.send(.delete(renamed, display: nil))
         engine.send(.setBuildMode(true))
         await waitUntil { registry.registered.contains(.escape) }
         #expect(!engine.state.workspaces.contains { $0.id == renamed })

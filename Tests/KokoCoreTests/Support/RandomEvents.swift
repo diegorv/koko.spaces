@@ -152,7 +152,8 @@ struct RandomEvents {
     /// connected or gone (`switchDisplay`), ⌃⌥⌘⇧ and a digit, mostly another workspace's,
     /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, or a workspace deleted from the menu or the build-mode panel.
     /// A send mostly comes right after the user focuses a shown member of the
-    /// active workspace, so that there is a front window to send.
+    /// target display's workspace, so that there is a front window to send,
+    /// and now and then goes to a workspace another display shows.
     private mutating func hotkeyPress(_ state: WorkspaceState) -> Event? {
         if let prompt = promptAnswer(state) { return prompt }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
@@ -166,9 +167,10 @@ struct RandomEvents {
             if roll < 0.09 { return .switchToPrevious }
             return roll < 0.095 ? .cycleZone : nil
         }
-        let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != Self.shownOnTheMainDisplay(state) })
-        let members = Set(
-            state.mainDisplay.flatMap { state.shownWorkspace(on: $0.id) }?.members.values.compactMap(\.window) ?? [])
+        let source = state.targetWorkspace
+        var number = digit(mostlyOneOf: state.workspaces.filter { $0.id != source?.id })
+        if let shownElsewhere = sendToAnotherDisplay(state) { number = shownElsewhere }
+        let members = Set(source?.members.values.compactMap(\.window) ?? [])
         let shown = state.windows.values.filter { window in
             guard members.contains(window.key), !window.isLeftAlone, case .shown = window.visibility else {
                 return false
@@ -218,13 +220,36 @@ struct RandomEvents {
         }
     }
 
+    /// Now and then the number of a workspace shown on another display than
+    /// the target one, for a send there. Drawn from `escapes`, so that it
+    /// barely changes which other events a seed draws.
+    private mutating func sendToAnotherDisplay(_ state: WorkspaceState) -> Int? {
+        guard Double.random(in: 0..<1, using: &escapes) < 0.3, let target = state.targetDisplay else { return nil }
+        return state.desk.shown.filter { $0.key != target }.values.sorted { $0.rawValue < $1.rawValue }
+            .compactMap { id in state.workspaces.first { $0.id == id }?.number }.randomElement(using: &escapes)
+    }
+
     /// A delete, mostly of the active workspace, as the menu and the panel
     /// send it, else of any workspace or of one that is gone.
     private mutating func deletion(_ state: WorkspaceState) -> Event {
         let roll = Double.random(in: 0..<1, using: &hotkeys)
-        if roll < 0.6, let active = Self.shownOnTheMainDisplay(state) { return .delete(active) }
-        if roll < 0.9, let workspace = state.workspaces.randomElement(using: &hotkeys) { return .delete(workspace.id) }
-        return .delete(WorkspaceID(rawValue: Int.random(in: 1...20, using: &hotkeys)))
+        let display = deletionDisplay(state)
+        if roll < 0.6, let active = Self.shownOnTheMainDisplay(state) { return .delete(active, display: display) }
+        if roll < 0.9, let workspace = state.workspaces.randomElement(using: &hotkeys) {
+            return .delete(workspace.id, display: display)
+        }
+        return .delete(WorkspaceID(rawValue: Int.random(in: 1...20, using: &hotkeys)), display: display)
+    }
+
+    /// The delete's recorded display: mostly none (the target display),
+    /// now and then any connected display, as after a click on another
+    /// display before the alert's Delete, or one that is gone. Drawn from
+    /// `escapes`, so that it barely changes which other events a seed draws.
+    private mutating func deletionDisplay(_ state: WorkspaceState) -> DisplayID? {
+        let roll = Double.random(in: 0..<1, using: &escapes)
+        if roll < 0.2 { return state.displays.randomElement(using: &escapes)?.id }
+        if roll < 0.3 { return DisplayID(uuid: "gone", index: 0) }
+        return nil
     }
 
     /// The workspace shown on `state`'s main display, whichever display that is.

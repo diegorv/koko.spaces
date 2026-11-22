@@ -369,7 +369,7 @@ struct SwitchTests {
         #expect(launched == beforeLaunched)
 
         var deleted = try twoWorkspaces()
-        _ = deleted.handle(.delete(workspace2))
+        _ = deleted.handle(.delete(workspace2, display: nil))
         expectInvariantsHold(deleted)
         #expect(deleted.desk.previous[main] == nil)
         let beforeDeleted = deleted

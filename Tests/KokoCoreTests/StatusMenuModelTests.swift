@@ -1,3 +1,4 @@
+import CoreGraphics
 import KokoCore
 import Testing
 
@@ -273,6 +274,37 @@ struct StatusMenuModelTests {
                 .deleteMenu(
                     rows: [deleteRow(1, "Workspace 1", number: 1), deleteRow(2, "Workspace 2", number: 2)],
                     isEnabled: true)))
+    }
+
+    @Test(arguments: [false, true])
+    func `on two displays the Delete submenu is refused with two workspaces, and with three every row is enabled`(
+        isTheExternalFocused: Bool
+    ) {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        if isTheExternalFocused { _ = state.handle(.pointer(.down(location: CGPoint(x: 1500, y: -100), window: nil))) }
+        let two = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+        for step: Event in [.newWorkspace, .rename(WorkspaceID(rawValue: 3), to: "Mail"), .setBuildMode(false)] {
+            _ = state.handle(step)
+            expectInvariantsHold(state)
+        }
+        if isTheExternalFocused { _ = state.handle(.pointer(.down(location: CGPoint(x: 1500, y: -100), window: nil))) }
+        #expect(state.focusedDisplay == (isTheExternalFocused ? Fixtures.externalID : Fixtures.macBookID))
+        let three = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+
+        #expect(
+            two.items.contains(
+                .deleteMenu(
+                    rows: [
+                        deleteRow(1, "Workspace 1", number: 1, isEnabled: false),
+                        deleteRow(2, "Workspace 2", number: 2, isEnabled: false),
+                    ], isEnabled: false)))
+        #expect(
+            three.items.contains(
+                .deleteMenu(
+                    rows: [
+                        deleteRow(1, "Workspace 1", number: 1), deleteRow(2, "Workspace 2", number: 2),
+                        deleteRow(3, "Mail", number: 3),
+                    ], isEnabled: true)))
     }
 
     @Test func `while the name prompt is open the Delete row for the workspace it returns to is disabled`() {

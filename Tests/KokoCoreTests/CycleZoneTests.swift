@@ -102,4 +102,43 @@ struct CycleZoneTests {
         #expect(unlaunched.handle(.cycleZone) == [])
         #expect(unlaunched == WorkspaceState())
     }
+
+    /// Arrangement A: Terminal's windows 11 and 12 (keys 1 and 2) on the
+    /// MacBook in Workspace 1 and Notes' windows 21 and 22 (keys 3 and 4) on
+    /// the AW2724HF in Workspace 2, each pair stacked in one zone of its
+    /// workspace, 12 and then 21 focused last.
+    @Test func `on the AW2724HF it cycles the AW2724HF workspace's zone and leaves the MacBook's windows alone`() throws
+    {
+        let onTheExternal = Frame(x: -142, y: -950, width: 960, height: 630)
+        var state = Fixtures.launchedState(
+            displays: Fixtures.arrangementA,
+            apps: [
+                Fixtures.app(
+                    pid: 501, bundleID: "com.apple.Terminal",
+                    windows: [11, 12].map { Fixtures.window($0, terminalFrame) }),
+                Fixtures.app(
+                    pid: 502, bundleID: "com.apple.Notes", windows: [21, 22].map { Fixtures.window($0, onTheExternal) }),
+            ])
+        let configuration = state.currentConfiguration
+        for (index, stacked) in [(0, [1, 2]), (1, [3, 4])] {
+            let zone = try #require(
+                state.workspaces[index].arrangements[configuration]?.zoneLayouts[Fixtures.macBookID]?.zones.first?.id)
+            for rawValue in stacked {
+                state.workspaces[index].arrangements[configuration]?.placements[member(rawValue)] = .zone(
+                    id: zone, display: Fixtures.macBookID)
+            }
+        }
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+        expectInvariantsHold(state)
+        #expect(state.focusedDisplay == Fixtures.externalID)
+        let macBookWorkspace = state.workspaces[0]
+
+        let effects = state.handle(.cycleZone)
+
+        expectInvariantsHold(state)
+        #expect(effects == [.focus(window: key(4), binding: LiveBinding(pid: 502, processStart: 5_020, windowID: 22))])
+        #expect(state.shownWorkspace(on: Fixtures.externalID)?.lastFocused == member(4))
+        #expect(state.workspaces[0] == macBookWorkspace)
+    }
 }

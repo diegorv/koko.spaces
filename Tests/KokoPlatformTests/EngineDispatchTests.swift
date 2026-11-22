@@ -681,4 +681,73 @@ struct EngineDispatchTests {
         #expect(written.windows.values.allSatisfy { if case .parked = $0.visibility { true } else { false } })
         #expect(written.windows.count == 2)
     }
+
+    // MARK: Two displays
+
+    @Test(.timeLimit(.minutes(1)))
+    func
+        `a send to the AW2724HF's workspace then a switch on the MacBook keeps one pending move per window and dispatches one focus`()
+        async throws
+    {
+        let displays = OwnerDisplays.arrangementA
+        windowSystem.apps.append(
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Notes"), pid: 502, processStart: 5_020,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 21,
+                        frame: Frame(x: -142, y: -950, width: 960, height: 630))
+                ])))
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: displays), windowSystem: windowSystem,
+            runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: scheduler)
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        await engine.process(
+            .launched(
+                persisted: nil, observation: await windowSystem.observe(displays: displays, time: scheduler.now),
+                bootSession: BootSessionID(rawValue: 1)))
+        // A hidden Workspace 3 for the MacBook to switch to, then Terminal 11 in front.
+        await engine.process(.newWorkspace)
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.process(.activated(pid: 501, focusedWindow: 12))
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        await engine.waitForEffects()
+        let terminalKey = try #require(engine.state.windows.values.first { $0.binding == terminal11 }?.key)
+        let beforeTheRestore = await windowSystem.observe(displays: displays, time: scheduler.now)
+        let callsBefore = windowSystem.calls.count
+        windowSystem.holdsCalls = true
+
+        // Terminal 11 goes to the AW2724HF and Terminal 12 gets the focus;
+        // then the MacBook switches to Workspace 3, which parks Terminal 12
+        // and, with no window there, activates koko.
+        await engine.process(.sendFrontWindow(toNumber: 2))
+        await engine.process(.switchToNumber(3, display: nil))
+        await yield { windowSystem.heldCallCount == 1 }
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+
+        // Terminal 11's frame mapped from the MacBook's visible frame into the AW2724HF's.
+        let mapped = Frame(
+            x: -242 + 40 * 1920 / 1470, y: -1050 + (60 - 33) * 1050 / 857, width: 800 * 1920 / 1470,
+            height: 500 * 1050 / 857)
+        let batch = Array(windowSystem.calls.dropFirst(callsBefore))
+        #expect(batch.count { if case .restore(terminal11, _) = $0 { true } else { false } } == 1)
+        #expect(batch.count { if case .park(terminal12, _) = $0 { true } else { false } } == 1)
+        #expect(batch.contains(.restore(terminal11, mapped)))
+        #expect(batch.count { if case .focus = $0 { true } else { $0 == .activateKoko } } == 1)
+        #expect(batch.contains(.activateKoko))
+        #expect(engine.state.invariantViolations() == [])
+
+        await engine.process(.observed(beforeTheRestore))
+
+        #expect(engine.state.windows[terminalKey]?.display == OwnerDisplays.externalID)
+        #expect(
+            engine.state.workspaces.first { $0.id == engine.state.desk.shown[OwnerDisplays.externalID] }?.members
+                .values.contains { $0.window == terminalKey } == true)
+        #expect(recordedFrame(of: terminal11, in: engine) == mapped)
+    }
 }

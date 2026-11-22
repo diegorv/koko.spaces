@@ -34,7 +34,7 @@ Smoke: `scripts/smoke/displays.py` gains a ⌃⌥⌘⇧n send to the AW's worksp
 
 **Blocked by:** 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -48,21 +48,30 @@ Smoke: `scripts/smoke/displays.py` gains a ⌃⌥⌘⇧n send to the AW's worksp
 - Random tests: seeds may draw different events once the state differs. Every guard counter stays > 0 for the three seeds; if one drops to 0, raise the run length or that event's weight and say so in the Comments, and never remove a counter or change a seed. Each new draw uses the third `SplitMix64` (Issue 03).
 - Multiple displays: send and delete work across displays from this Issue. Status after it: core- and Engine-tested on fixture A; a cross-display send hand-checked by the owner in A and B; the delete alert's display not checked (left to AppKit). Lid closed is core-tested only.
 
-- [ ] Test first (SW-20): on fixture A, sending the front MacBook window to the workspace shown on the AW2724HF yields one `.restore` inside the AW's visibleFrame and nothing else for that window. The member moves with its MemberID, the window's display becomes the AW, its visibility is `.shown` at that mapped frame, its placement is `.free(frame: <that mapped frame>, display: AW)`, and focus goes to the next MacBook member.
-- [ ] Test first: sending the last shown MacBook window to the AW's workspace yields `.activateKoko` even though the AW still shows windows, and `focusedDisplay` stays the MacBook.
-- [ ] Test first: sending a window from the AW to a hidden workspace parks it at the AW's bottom-right corner, with a free placement naming the AW.
-- [ ] Test first: after a cross-display send, an observation that sees the window centred on the AW leaves its membership and placement as they are.
-- [ ] Test first: during show all, a send to a hidden workspace moves only membership (no effect), and a send to the AW's workspace gives one `.restore` into the AW with display AW. After the next settled observation and the end of show all, that window is still in the AW's workspace on the AW.
-- [ ] Test first: with `focusedDisplay` on the MacBook, deleting the workspace shown on the AW is no longer refused. It shows `previous[AW]` on the AW (or the lowest-numbered hidden workspace when `previous[AW]` is unset or shown elsewhere), with the deleted workspace's members staying on the AW. The MacBook gets no effect, the AW gets no focus effect, and `focusedDisplay` stays the MacBook.
-- [ ] Test first: with `focusedDisplay` on the AW, deleting a hidden workspace whose members were last shown on both displays moves them to the AW's workspace and restores them inside the AW's visibleFrame, and the MacBook gets no effect, and the invariants hold. During show all, the same delete restores at once, into the AW, each member whose display is not the AW.
-- [ ] Test first: the delete destination is never a workspace shown on another display (DeleteTests).
-- [ ] Test first: the refusal at `workspaces.count == displays.count` still passes in StatusMenuModelTests and BuildModePanelModelTests, and with more workspaces than displays the Delete row of the AW's workspace is enabled.
-- [ ] Test first: DeleteConfirmationModel's isCurrent is false when either display's shown workspace changed while the alert was open, and its detail says the windows stay on screen for a workspace shown on the AW. A pointer `.down` on the AW before Delete, with the alert opened from the MacBook, keeps `isCurrent` true and restores on the MacBook.
-- [ ] Test first: cycleZone on the AW cycles the AW workspace's zone and leaves the MacBook's windows alone (CycleZoneTests).
-- [ ] Test first: EngineDispatchTests: a two-display batch (a cross-display send, then a switch on the MacBook) keeps one pending move per window and dispatches one focus.
-- [ ] Test first: RandomEvents draws sends to workspaces shown on another display. A `crossDisplaySends` counter in RandomSequenceTests is expected > 0 for every seed, like the existing `sends` counter.
-- [ ] docs/spec/send-and-hotkeys.md, docs/spec/workspaces.md and docs/spec/displays.md state the per-display send, delete and cycle rules, each with its multi-display status. No spec file still says that sending to or deleting the external's workspace is refused.
+- [x] Test first (SW-20): on fixture A, sending the front MacBook window to the workspace shown on the AW2724HF yields one `.restore` inside the AW's visibleFrame and nothing else for that window. The member moves with its MemberID, the window's display becomes the AW, its visibility is `.shown` at that mapped frame, its placement is `.free(frame: <that mapped frame>, display: AW)`, and focus goes to the next MacBook member.
+- [x] Test first: sending the last shown MacBook window to the AW's workspace yields `.activateKoko` even though the AW still shows windows, and `focusedDisplay` stays the MacBook.
+- [x] Test first: sending a window from the AW to a hidden workspace parks it at the AW's bottom-right corner, with a free placement naming the AW.
+- [x] Test first: after a cross-display send, an observation that sees the window centred on the AW leaves its membership and placement as they are.
+- [x] Test first: during show all, a send to a hidden workspace moves only membership (no effect), and a send to the AW's workspace gives one `.restore` into the AW with display AW. After the next settled observation and the end of show all, that window is still in the AW's workspace on the AW.
+- [x] Test first: with `focusedDisplay` on the MacBook, deleting the workspace shown on the AW is no longer refused. It shows `previous[AW]` on the AW (or the lowest-numbered hidden workspace when `previous[AW]` is unset or shown elsewhere), with the deleted workspace's members staying on the AW. The MacBook gets no effect, the AW gets no focus effect, and `focusedDisplay` stays the MacBook.
+- [x] Test first: with `focusedDisplay` on the AW, deleting a hidden workspace whose members were last shown on both displays moves them to the AW's workspace and restores them inside the AW's visibleFrame, and the MacBook gets no effect, and the invariants hold. During show all, the same delete restores at once, into the AW, each member whose display is not the AW.
+- [x] Test first: the delete destination is never a workspace shown on another display (DeleteTests).
+- [x] Test first: the refusal at `workspaces.count == displays.count` still passes in StatusMenuModelTests and BuildModePanelModelTests, and with more workspaces than displays the Delete row of the AW's workspace is enabled.
+- [x] Test first: DeleteConfirmationModel's isCurrent is false when either display's shown workspace changed while the alert was open, and its detail says the windows stay on screen for a workspace shown on the AW. A pointer `.down` on the AW before Delete, with the alert opened from the MacBook, keeps `isCurrent` true and restores on the MacBook.
+- [x] Test first: cycleZone on the AW cycles the AW workspace's zone and leaves the MacBook's windows alone (CycleZoneTests).
+- [x] Test first: EngineDispatchTests: a two-display batch (a cross-display send, then a switch on the MacBook) keeps one pending move per window and dispatches one focus.
+- [x] Test first: RandomEvents draws sends to workspaces shown on another display. A `crossDisplaySends` counter in RandomSequenceTests is expected > 0 for every seed, like the existing `sends` counter.
+- [x] docs/spec/send-and-hotkeys.md, docs/spec/workspaces.md and docs/spec/displays.md state the per-display send, delete and cycle rules, each with its multi-display status. No spec file still says that sending to or deleting the external's workspace is refused.
 - [ ] Manual check after install (owner, MacBook plus AW2724HF; recorded in Comments): in arrangement A, ⌃⌥⌘⇧n twice from the MacBook sends two windows to the AW's workspace, both appear on the AW, and the keyboard stays on the MacBook. `scripts/smoke.sh prompts` and `race` pass in A, and `displays` passes in A and B.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- Build (2026-11-22): Issue 03's refusal tests and the main-display reads they relied on are replaced, not deleted:
+  - `OtherDisplayWorkspaceTests` "sending the front window to the workspace shown on the AW2724HF only announces it" → "sending the front window to the empty workspace shown on the AW2724HF moves it there".
+  - `OtherDisplayWorkspaceTests` "the workspace shown on the AW2724HF cannot be deleted, and the others can" → "with a spare workspace, the workspace shown on the AW2724HF can be deleted, as the others can".
+  - `MainDisplayReadsTests` "with the focus on the AW2724HF, deleting the MacBook's workspace shows its destination on the MacBook" → "... shows its destination on the MacBook and keeps the focus".
+  - `MainDisplayReadsTests` "with the focus on the AW2724HF, send and cycle act on the MacBook's front window" → "with the focus on the AW2724HF, send and cycle act on its front window and leave the MacBook's alone".
+  - `MembersOnEveryDisplayTests` "a hidden workspace deleted during show all while its windows are on the AW2724HF comes to the MacBook" → "... brings them to the MacBook at once".
+- Build: random tests. `RandomEvents` draws sends to the workspace another display shows from the third `SplitMix64` (`escapes`); the new `crossDisplaySends` counter in `RandomSequenceTests` is above 0 for the three seeds. No counter dropped to 0, so no run length or weight was raised, and no counter or seed changed. Fix round 1 also has random deletes name a recorded display now and then (a connected one, or one that is gone), drawn from `escapes`; every counter stays above 0.
+- Deliver (2026-11-22, branch `issue/10-send-delete-and-cycle-per-display`): send, delete and cycle now act on the focused display; sending to or deleting the workspace another display shows is no longer refused. Fix round 1 corrected `menu-bar-and-login.md` and `switching-and-show-all.md`, named the replaced tests here, and had random deletes name a display. Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED (its one nit, stale line citations in `menu-bar-and-login.md` pre-existing on `main`, left for a later docs pass). Full suite: 579 tests in 63 suites passed, exit 0. The owner's manual check after install is still open.

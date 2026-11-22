@@ -30,7 +30,8 @@ struct RandomSequenceTests {
     /// Guards the generator: a sequence in which no window ever joined, on
     /// the main display or another one, left,
     /// swapped a tab, got focus, was parked and restored by a switch, was
-    /// sent to another workspace, escaped and was parked again, was seen
+    /// sent to another workspace, hidden or shown on another display,
+    /// escaped and was parked again, was seen
     /// parked on a display other than the main one and kept its workspace, appeared off
     /// every display and was rescued, survived a crash, a quit or a reboot,
     /// or was dragged, snapped or placed freely, changed workspace by
@@ -71,6 +72,7 @@ struct RandomSequenceTests {
         var numberSwitches = 0
         var missingNumbers = 0
         var sends = 0
+        var crossDisplaySends = 0
         var newWorkspaces = 0
         var cancels = 0
         var buildModeEntries = 0
@@ -175,6 +177,8 @@ struct RandomSequenceTests {
                 }
             case .sendFrontWindow:
                 if effects.contains(where: { if case .park = $0 { true } else { false } }) { sends += 1 }
+                // Only a send to a workspace another display shows restores the window.
+                if effects.contains(where: { if case .restore = $0 { true } else { false } }) { crossDisplaySends += 1 }
             case .newWorkspace:
                 newWorkspaces += 1
             case .cancelNewWorkspace:
@@ -198,7 +202,7 @@ struct RandomSequenceTests {
                 }
             case .showAll:
                 if !effects.isEmpty { showAlls += 1 }
-            case .delete(let workspace):
+            case .delete(let workspace, _):
                 if state.workspaces.count < before.workspaces.count {
                     deletes += 1
                     if workspace == Self.shownOnTheMainDisplay(before) { activeDeletes += 1 }
@@ -238,6 +242,7 @@ struct RandomSequenceTests {
         #expect(numberSwitches > 0, "seed \(seed)")
         #expect(missingNumbers > 0, "seed \(seed)")
         #expect(sends > 0, "seed \(seed)")
+        #expect(crossDisplaySends > 0, "seed \(seed)")
         #expect(newWorkspaces > 0, "seed \(seed)")
         #expect(cancels > 0, "seed \(seed)")
         #expect(buildModeEntries > 0, "seed \(seed)")

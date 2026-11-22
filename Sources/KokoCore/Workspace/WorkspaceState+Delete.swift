@@ -1,42 +1,52 @@
 extension WorkspaceState {
-    /// The workspace that takes `workspace`'s windows when it is deleted:
-    /// the one shown on the main display (not the focused display, until MVP
-    /// 03 Issue 10), or, when it is `workspace`, the
-    /// main display's `previous` if no display shows it, else the
-    /// lowest-numbered hidden workspace (unnumbered ones last). Nil, which
-    /// refuses the delete, while there are no more workspaces than
-    /// connected displays (OQ-5), for a workspace shown on another display
-    /// or one that does not exist. Nil too for `previous` while the name
-    /// prompt is open: Cancel switches back to `previous`, so it must stay.
-    package func deleteDestination(of workspace: WorkspaceID) -> WorkspaceID? {
-        guard let main = mainDisplay?.id, let active = desk.shown[main], workspaces.count > displays.count,
+    /// The workspace that takes `workspace`'s windows when it is deleted
+    /// from `display`, the delete's display. For a workspace a display
+    /// shows, that display's `previous` if no display shows it, else the
+    /// lowest-numbered hidden workspace (unnumbered ones last), never one
+    /// another display shows. For a hidden workspace, the one `display`
+    /// shows. Nil, which refuses the delete, while there are no more
+    /// workspaces than connected displays (OQ-5), for a workspace that does
+    /// not exist, or when `display` shows nothing. Nil too for the main
+    /// display's `previous` while the name prompt is open: Cancel switches
+    /// the main display back to it, so it must stay.
+    package func deleteDestination(of workspace: WorkspaceID, on display: DisplayID) -> WorkspaceID? {
+        guard let main = mainDisplay?.id, let here = desk.shown[display], workspaces.count > displays.count,
             workspaces.contains(where: { $0.id == workspace })
         else { return nil }
-        guard workspace == active else {
-            guard isHidden(workspace) else { return nil }
-            return namePrompt != nil && workspace == desk.previous[main] ? nil : active
+        guard let shownOn = desk.shown.first(where: { $0.value == workspace })?.key else {
+            return namePrompt != nil && workspace == desk.previous[main] ? nil : here
         }
-        if let previous = desk.previous[main], previous != workspace, isHidden(previous) { return previous }
+        if let previous = desk.previous[shownOn], previous != workspace, isHidden(previous) { return previous }
         return lowestHiddenWorkspace()
     }
 
-    /// The `delete` rule (the spec's "Core rules"): the workspace's members
-    /// join its delete destination, keeping their member ids, with free
-    /// placements at their last shown frames (their frames, when shown) on
-    /// their own displays, and the workspace is removed. Deleting another
-    /// workspace restores its members where they were last shown, mapped onto
-    /// the display that shows the destination; during show all they are shown
-    /// already. Deleting the active one switches to the destination, with
-    /// the effects of a switch on the main display, and its members, already
-    /// on screen, stay.
+    /// The `delete` rule (the spec's "Core rules"), from `display`, the
+    /// delete's display: the workspace's members join its delete
+    /// destination, keeping their member ids, with free placements at their
+    /// last shown frames (their frames, when shown) on their own displays,
+    /// and the workspace is removed.
+    ///
+    /// Deleting a hidden workspace restores its members on `display`, at
+    /// their last shown frames mapped into it when they were last shown on
+    /// another display; during show all they are shown already, and only
+    /// those on another display are restored, at once, into `display`.
+    ///
+    /// Deleting the workspace a display shows switches that display alone to
+    /// the destination, with the restores and parks of a switch there, and
+    /// its members, already on screen, stay. When that display is `display`
+    /// the switch focuses as a switch does; otherwise nothing is focused and
+    /// the focused display stays (owner answer 12).
+    ///
     /// No display keeps the deleted workspace as its `previous` or
     /// `returning` one (invariant 1). A refused delete changes nothing.
-    mutating func delete(_ workspace: WorkspaceID) -> [Effect] {
-        guard let main = mainDisplay, let destination = deleteDestination(of: workspace),
+    mutating func delete(_ workspace: WorkspaceID, on display: DisplayID) -> [Effect] {
+        guard let here = displays.first(where: { $0.id == display }),
+            let destination = deleteDestination(of: workspace, on: display),
             let index = workspaces.firstIndex(where: { $0.id == workspace }),
             let target = workspaces.firstIndex(where: { $0.id == destination })
         else { return [] }
         let empty = Arrangement(zoneLayouts: [:], placements: [:])
+        let moved = workspaces[index].members.values.compactMap(\.window).sorted { $0.rawValue < $1.rawValue }
         for member in workspaces[index].members.values {
             guard let key = member.window, let window = windows[key] else { continue }
             let frame =
@@ -51,13 +61,34 @@ extension WorkspaceState {
         workspaces.remove(at: index)
 
         let effects: [Effect]
-        if workspace == desk.shown[main.id] {
-            effects = switchTo(destination, on: main.id)
+        if let shownOn = desk.shown.first(where: { $0.value == workspace })?.key {
+            if shownOn == display {
+                effects = switchTo(destination, on: shownOn)
+            } else {
+                let focused = focusedDisplay
+                effects = switchDesk(to: destination, on: shownOn).moves
+                focusedDisplay = focused
+            }
+        } else if desk.view == .showingAll {
+            effects = moved.compactMap { bringOnto(here, $0) }
         } else {
-            effects = desk.view == .showingAll ? [] : reassertEveryDisplay()
+            effects = reassertEveryDisplay()
         }
         desk.previous = desk.previous.filter { $0.value != workspace }
         desk.returning = desk.returning.filter { $0.value != workspace }
         return effects
+    }
+
+    /// During show all: the shown window `key`, when it is on another
+    /// display than `display` and not left alone, is restored onto
+    /// `display` at its frame mapped there, which becomes its display.
+    private mutating func bringOnto(_ display: Display, _ key: WindowKey) -> Effect? {
+        guard let window = windows[key], !window.isLeftAlone, window.display != display.id,
+            case .shown(let frame) = window.visibility
+        else { return nil }
+        let mapped = self.frame(frame, mappedOnto: display)
+        windows[key]?.visibility = .shown(frame: mapped)
+        windows[key]?.display = display.id
+        return .restore(window: key, binding: window.binding, frame: mapped)
     }
 }

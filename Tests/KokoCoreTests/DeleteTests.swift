@@ -70,7 +70,7 @@ struct DeleteTests {
             id: zone.id, display: main)
         expectInvariantsHold(state)
 
-        let effects = state.handle(.delete(workspace1))
+        let effects = state.handle(.delete(workspace1, display: nil))
 
         expectInvariantsHold(state)
         #expect(effects == [.restore(window: key(1), binding: terminal11, frame: terminalFrame)])
@@ -91,7 +91,7 @@ struct DeleteTests {
     @Test func `deleting the active workspace switches to previous first and takes its windows along`() throws {
         var state = threeWorkspaces()
 
-        let effects = state.handle(.delete(workspace3))
+        let effects = state.handle(.delete(workspace3, display: nil))
 
         expectInvariantsHold(state)
         #expect(
@@ -115,12 +115,12 @@ struct DeleteTests {
     {
         var state = threeWorkspaces()
 
-        _ = state.handle(.delete(workspace2))
+        _ = state.handle(.delete(workspace2, display: nil))
 
         expectInvariantsHold(state)
         #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: workspace3], view: .normal))
 
-        let effects = state.handle(.delete(workspace3))
+        let effects = state.handle(.delete(workspace3, display: nil))
 
         expectInvariantsHold(state)
         #expect(state.workspaces.map(\.id) == [workspace1])
@@ -139,8 +139,8 @@ struct DeleteTests {
         var three = threeWorkspaces()
         let threeBefore = three
 
-        #expect(only.handle(.delete(workspace1)) == [])
-        #expect(three.handle(.delete(WorkspaceID(rawValue: 9))) == [])
+        #expect(only.handle(.delete(workspace1, display: nil)) == [])
+        #expect(three.handle(.delete(WorkspaceID(rawValue: 9), display: nil)) == [])
 
         expectInvariantsHold(only)
         expectInvariantsHold(three)
@@ -154,7 +154,7 @@ struct DeleteTests {
         expectInvariantsHold(state)
         #expect(state.namePrompt == WorkspaceID(rawValue: 4))
 
-        _ = state.handle(.delete(WorkspaceID(rawValue: 4)))
+        _ = state.handle(.delete(WorkspaceID(rawValue: 4), display: nil))
 
         expectInvariantsHold(state)
         #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: workspace3], view: .normal))
@@ -168,8 +168,8 @@ struct DeleteTests {
         expectInvariantsHold(state)
         let prompting = state
 
-        #expect(state.deleteDestination(of: workspace3) == nil)
-        #expect(state.handle(.delete(workspace3)) == [])
+        #expect(state.deleteDestination(of: workspace3, on: main) == nil)
+        #expect(state.handle(.delete(workspace3, display: nil)) == [])
         #expect(state == prompting)
 
         _ = state.handle(.cancelNewWorkspace)
@@ -184,7 +184,7 @@ struct DeleteTests {
         _ = state.handle(.showAll)
         expectInvariantsHold(state)
 
-        let effects = state.handle(.delete(workspace1))
+        let effects = state.handle(.delete(workspace1, display: nil))
 
         expectInvariantsHold(state)
         #expect(effects == [])
@@ -195,8 +195,141 @@ struct DeleteTests {
     @Test func `the windows of a deleted workspace go to the workspace its delete would switch to`() {
         let state = threeWorkspaces()
 
-        #expect(state.deleteDestination(of: workspace1) == workspace3)
-        #expect(state.deleteDestination(of: workspace3) == workspace2)
-        #expect(Fixtures.launchedState().deleteDestination(of: workspace1) == nil)
+        #expect(state.deleteDestination(of: workspace1, on: main) == workspace3)
+        #expect(state.deleteDestination(of: workspace3, on: main) == workspace2)
+        #expect(Fixtures.launchedState().deleteDestination(of: workspace1, on: main) == nil)
+    }
+
+    // MARK: Per display (ADR-0010)
+
+    private let macBook = Fixtures.macBookID
+    private let external = Fixtures.externalID
+    private let workspace4 = WorkspaceID(rawValue: 4)
+    private let notesOnTheExternal = Frame(x: -142, y: -950, width: 960, height: 630)
+    private let safariOnTheExternal = Frame(x: 500, y: -700, width: 600, height: 400)
+    private let mail31 = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
+    private let safari41 = LiveBinding(pid: 504, processStart: 5_040, windowID: 41)
+
+    /// `frame`, on the MacBook, mapped proportionally from the MacBook's
+    /// visible frame into the AW2724HF's, in arrangement A.
+    private func onTheExternal(_ frame: Frame) -> Frame {
+        Frame(
+            x: -242 + (frame.x - 0) * 1920 / 1470, y: -1050 + (frame.y - 33) * 1050 / 857,
+            width: frame.width * 1920 / 1470, height: frame.height * 1050 / 857)
+    }
+
+    /// Arrangement A: Workspace 1 on the MacBook with Terminal's window 11
+    /// (key 1), Workspace 2 on the AW2724HF with Notes' window 21 (key 2),
+    /// Workspace 3 "Spare", hidden, with Mail's window 31 (key 3) last shown
+    /// on the MacBook and Safari's window 41 (key 4) last shown on the
+    /// AW2724HF, each sent there from its own display, and Workspace 4
+    /// "Later", hidden and empty. Terminal has the focus, on the MacBook.
+    private func twoDisplays() throws -> WorkspaceState {
+        let apps = [
+            terminal,
+            Fixtures.app(pid: 502, bundleID: "com.apple.Notes", windows: [Fixtures.window(21, notesOnTheExternal)]),
+            Fixtures.app(pid: 503, bundleID: "com.apple.mail", windows: [Fixtures.window(31, notesFrame)]),
+            Fixtures.app(pid: 504, bundleID: "com.apple.Safari", windows: [Fixtures.window(41, safariOnTheExternal)]),
+        ]
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA, apps: apps)
+        for (id, name) in [(workspace3, "Spare"), (workspace4, "Later")] {
+            _ = state.handle(.newWorkspace)
+            _ = state.handle(.rename(id, to: name))
+            _ = state.handle(.switchTo(workspace1))
+        }
+        for (pid, window) in [(Int32(503), UInt32(31)), (504, 41)] {
+            _ = state.handle(.activated(pid: pid, focusedWindow: window))
+            _ = state.handle(.sendFrontWindow(toNumber: 3))
+        }
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        #expect(state.focusedDisplay == macBook)
+        #expect(try workspace(workspace3, in: state).members.count == 2)
+        #expect(state.windows[key(3)]?.display == macBook)
+        #expect(state.windows[key(4)]?.display == external)
+        return state
+    }
+
+    @Test(arguments: [(previous: Int?.none, destination: 3), (4, 4), (1, 3)])
+    func
+        `with the focus on the MacBook, deleting the AW2724HF's workspace shows its previous there, else the lowest-numbered hidden one, and leaves the MacBook and the focus alone`(
+            previous: Int?, destination: Int
+        ) throws
+    {
+        var state = try twoDisplays()
+        state.desk.previous[external] = previous.map(WorkspaceID.init(rawValue:))
+        expectInvariantsHold(state)
+        let shown = WorkspaceID(rawValue: destination)
+
+        let effects = state.handle(.delete(workspace2, display: nil))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: shown])
+        #expect(state.focusedDisplay == macBook)
+        // Spare's windows come onto the AW2724HF; Later has none.
+        #expect(
+            effects
+                == (destination == 3
+                    ? [
+                        .restore(window: key(3), binding: mail31, frame: onTheExternal(notesFrame)),
+                        .restore(window: key(4), binding: safari41, frame: safariOnTheExternal),
+                    ] : []))
+        #expect(try workspace(shown, in: state).members.values.contains { $0.window == key(2) })
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: notesOnTheExternal))
+        #expect(state.windows[key(2)]?.display == external)
+        #expect(!state.workspaces.map(\.id).contains(workspace2))
+    }
+
+    @Test(arguments: [false, true])
+    func
+        `with the focus on the AW2724HF, deleting a hidden workspace last shown on both displays brings its windows onto the AW2724HF`(
+            isShowingAll: Bool
+        ) throws
+    {
+        var state = try twoDisplays()
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+        #expect(state.focusedDisplay == external)
+        if isShowingAll {
+            _ = state.handle(.showAll)
+            expectInvariantsHold(state)
+        }
+
+        let effects = state.handle(.delete(workspace3, display: nil))
+
+        expectInvariantsHold(state)
+        let mail = Effect.restore(window: key(3), binding: mail31, frame: onTheExternal(notesFrame))
+        let safari = Effect.restore(window: key(4), binding: safari41, frame: safariOnTheExternal)
+        // During show all Safari's window is on the AW2724HF already.
+        #expect(effects == (isShowingAll ? [mail] : [mail, safari]))
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        let notes = try workspace(workspace2, in: state)
+        for window in [key(3), key(4)] {
+            #expect(notes.members.values.contains { $0.window == window })
+            #expect(state.windows[window]?.display == external)
+        }
+        #expect(state.windows[key(3)]?.visibility == .shown(frame: onTheExternal(notesFrame)))
+        #expect(state.windows[key(4)]?.visibility == .shown(frame: safariOnTheExternal))
+        #expect(state.focusedDisplay == external)
+    }
+
+    @Test func `the delete destination is never a workspace shown on another display`() throws {
+        var state = try twoDisplays()
+        state.desk.previous[macBook] = workspace2
+        state.desk.previous[external] = workspace1
+        expectInvariantsHold(state)
+
+        for display in [macBook, external] {
+            #expect(state.deleteDestination(of: workspace1, on: display) == workspace3)
+            #expect(state.deleteDestination(of: workspace2, on: display) == workspace3)
+            #expect(state.deleteDestination(of: workspace4, on: display) == state.desk.shown[display])
+        }
+        var deleted = state
+        _ = deleted.handle(.delete(workspace1, display: nil))
+        expectInvariantsHold(deleted)
+        #expect(deleted.desk.shown == [macBook: workspace3, external: workspace2])
+        _ = state.handle(.delete(workspace2, display: nil))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace3])
     }
 }

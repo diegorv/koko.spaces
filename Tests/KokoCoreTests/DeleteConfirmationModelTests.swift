@@ -1,3 +1,4 @@
+import CoreGraphics
 import KokoCore
 import Testing
 
@@ -69,7 +70,7 @@ struct DeleteConfirmationModelTests {
         let model = try #require(DeleteConfirmationModel(state, deleting: workspace1))
         #expect(model.isCurrent(in: state))
 
-        let effects = state.handle(.delete(model.workspace))
+        let effects = state.handle(.delete(model.workspace, display: nil))
 
         expectInvariantsHold(state)
         #expect(
@@ -103,9 +104,88 @@ struct DeleteConfirmationModelTests {
         var state = threeWorkspaces()
         let model = try #require(DeleteConfirmationModel(state, deleting: workspace1))
 
-        _ = state.handle(.delete(workspace1))
+        _ = state.handle(.delete(workspace1, display: nil))
 
         expectInvariantsHold(state)
         #expect(!model.isCurrent(in: state))
+    }
+
+    // MARK: Per display (ADR-0010)
+
+    private let macBook = Fixtures.macBookID
+    private let external = Fixtures.externalID
+    private let notesKey = WindowKey(rawValue: 2)
+
+    /// Arrangement A: Workspace 1 on the MacBook with Terminal's window 11
+    /// (key 1), Workspace 2 on the AW2724HF, Workspace 3 "Mail", hidden,
+    /// with Notes' window 21 (key 2), sent there from the AW2724HF, and
+    /// Workspace 4 "Web", hidden and empty. Terminal has the focus, on the
+    /// MacBook.
+    private func twoDisplays() -> WorkspaceState {
+        let terminal = Fixtures.app(
+            pid: 501, bundleID: "com.apple.Terminal", windows: [Fixtures.window(11, terminalFrame)])
+        let notes = Fixtures.app(
+            pid: 502, bundleID: "com.apple.Notes",
+            windows: [Fixtures.window(21, Frame(x: -142, y: -950, width: 960, height: 630))])
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA, apps: [terminal, notes])
+        for (id, name) in [(workspace3, "Mail"), (WorkspaceID(rawValue: 4), "Web")] {
+            _ = state.handle(.newWorkspace)
+            _ = state.handle(.rename(id, to: name))
+            _ = state.handle(.switchTo(workspace1))
+        }
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+        _ = state.handle(.sendFrontWindow(toNumber: 3))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        #expect(state.focusedDisplay == macBook)
+        #expect(state.windows[notesKey]?.display == external)
+        return state
+    }
+
+    @Test(arguments: [true, false])
+    func `a switch on either display while the alert is open makes Delete do nothing`(onTheExternal: Bool) throws {
+        var state = twoDisplays()
+        let model = try #require(DeleteConfirmationModel(state, deleting: workspace3))
+        #expect(model.destination == workspace1)
+
+        _ = state.handle(.switchToNumber(4, display: onTheExternal ? external : macBook))
+
+        expectInvariantsHold(state)
+        #expect(!model.isCurrent(in: state))
+    }
+
+    @Test func `deleting the workspace shown on the AW2724HF says its windows stay on screen`() throws {
+        let model = try #require(DeleteConfirmationModel(twoDisplays(), deleting: workspace2))
+
+        #expect(model.destination == workspace3)
+        #expect(model.display == macBook)
+        #expect(model.detail == "Its windows stay on screen and move to “Mail”.")
+    }
+
+    @Test
+    func
+        `a click on the AW2724HF before Delete, with the alert opened from the MacBook, keeps Delete current and restores on the MacBook`()
+        throws
+    {
+        var state = twoDisplays()
+        let model = try #require(DeleteConfirmationModel(state, deleting: workspace3))
+        #expect(model.detail == "Its windows come back on screen and move to “Workspace 1”.")
+
+        _ = state.handle(.pointer(.down(location: CGPoint(x: 1500, y: -100), window: nil)))
+        #expect(state.focusedDisplay == external)
+        #expect(model.isCurrent(in: state))
+        let effects = state.handle(.delete(model.workspace, display: model.display))
+
+        expectInvariantsHold(state)
+        #expect(effects.count == 1)
+        guard case .restore(notesKey, _, let frame)? = effects.first else {
+            Issue.record("the delete does not restore Notes' window: \(effects)")
+            return
+        }
+        #expect(Fixtures.arrangementA[0].visibleFrame.rect.contains(frame.rect))
+        #expect(state.windows[notesKey]?.display == macBook)
+        #expect(
+            state.workspaces.first { $0.id == workspace1 }?.members.values.contains { $0.window == notesKey } == true)
     }
 }

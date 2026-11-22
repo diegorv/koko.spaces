@@ -283,7 +283,7 @@ struct MembersOnEveryDisplayTests {
             effects = state.handle(.activated(pid: 502, focusedWindow: 21))
             #expect(effects == restoredOnTheMacBook + [parkTerminal, focusNotes])
         case "delete":
-            effects = state.handle(.delete(workspace2))
+            effects = state.handle(.delete(workspace2, display: nil))
             #expect(effects == restoredOnTheMacBook)
             #expect(placement(state, of: notesKey) == .free(frame: notesFrame, display: external))
             #expect(placement(state, of: mailKey) == .free(frame: mailFrame, display: external))
@@ -371,22 +371,25 @@ struct MembersOnEveryDisplayTests {
         #expect(state.windows[notesKey]?.display == external)
     }
 
-    @Test func `a hidden workspace deleted during show all while its windows are on the AW2724HF comes to the MacBook`()
+    @Test
+    func
+        `a hidden workspace deleted during show all while its windows are on the AW2724HF brings them to the MacBook at once`()
     {
         var state = hiddenOnTheExternalDisplay()
         _ = state.handle(.showAll)
         expectInvariantsHold(state)
 
-        let deleted = state.handle(.delete(workspace2))
+        let deleted = state.handle(.delete(workspace2, display: nil))
 
         expectInvariantsHold(state)
-        #expect(deleted == [])
+        #expect(deleted == restoredOnTheMacBook)
         #expect(memberships(state)[notesKey] == workspace1)
+        #expect(state.windows[notesKey]?.display == macBook)
 
         let effects = state.handle(.switchTo(workspace1))
 
         expectInvariantsHold(state)
-        #expect(effects == restoredOnTheMacBook)
+        #expect(effects == [])
         #expect(state.windows[notesKey]?.display == macBook)
     }
 

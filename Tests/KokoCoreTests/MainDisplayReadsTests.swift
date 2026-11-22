@@ -3,9 +3,10 @@ import KokoCore
 import Testing
 
 /// What still acts on the main display while another display has the focus,
-/// until its own Issue moves it (MVP 03 Issues 10, 11, 13 and 16): the
-/// status menu, the bar snapshot's `active`, the focus border, delete, send,
-/// cycle and divider resize.
+/// until its own Issue moves it (MVP 03 Issues 11, 13 and 16): the status
+/// menu's label and checkmarks, the bar snapshot's `active`, the focus
+/// border and divider resize. Delete, send and cycle act on the focused
+/// display; the tests here pin that on the same desk.
 struct MainDisplayReadsTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -13,7 +14,6 @@ struct MainDisplayReadsTests {
     private let workspace2 = WorkspaceID(rawValue: 2)
     private let workspace3 = WorkspaceID(rawValue: 3)
     private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
-    private let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
     private let notes21 = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
 
     private var macBookDisplay: Display { Fixtures.arrangementA[0] }
@@ -94,20 +94,29 @@ struct MainDisplayReadsTests {
         #expect(FocusBorderModel(state).frame == (try shownFrame(state, key(1))))
     }
 
-    @Test func `with the focus on the AW2724HF, deleting the MacBook's workspace shows its destination on the MacBook`()
+    @Test
+    func
+        `with the focus on the AW2724HF, deleting the MacBook's workspace shows its destination on the MacBook and keeps the focus`()
         throws
     {
         var state = try desk()
 
-        let effects = state.handle(.delete(workspace1))
+        let effects = state.handle(.delete(workspace1, display: nil))
 
         expectInvariantsHold(state)
         #expect(state.desk.shown == [macBook: workspace3, external: workspace2])
         #expect(!effects.contains { if case .park(_, notes21, _) = $0 { true } else { false } })
+        #expect(!effects.contains { if case .restore = $0 { false } else { true } })
+        #expect(state.focusedDisplay == external)
     }
 
-    @Test func `with the focus on the AW2724HF, send and cycle act on the MacBook's front window`() throws {
+    /// Send and cycle act on the focused display (`SendTests`, `CycleZoneTests`).
+    @Test func `with the focus on the AW2724HF, send and cycle act on its front window and leave the MacBook's alone`()
+        throws
+    {
         var sent = try desk()
+        _ = sent.handle(.activated(pid: 502, focusedWindow: 21))
+        #expect(sent.focusedDisplay == external)
         var cycled = sent
 
         let sending = sent.handle(.sendFrontWindow(toNumber: 3))
@@ -115,10 +124,11 @@ struct MainDisplayReadsTests {
 
         expectInvariantsHold(sent)
         expectInvariantsHold(cycled)
-        #expect(sent.workspaces.first { $0.id == workspace3 }?.members.values.contains { $0.window == key(1) } == true)
-        #expect(sending.contains { if case .park(_, terminal11, _) = $0 { true } else { false } })
-        #expect(!sending.contains { if case .park(_, notes21, _) = $0 { true } else { false } })
-        #expect(cycling == [.focus(window: key(2), binding: terminal12)])
+        #expect(sent.workspaces.first { $0.id == workspace3 }?.members.values.contains { $0.window == key(3) } == true)
+        #expect(sending.contains { if case .park(_, notes21, _) = $0 { true } else { false } })
+        #expect(!sending.contains { if case .park(_, terminal11, _) = $0 { true } else { false } })
+        // Notes' window is alone in its zone on the AW2724HF.
+        #expect(cycling == [])
     }
 
     /// Resizes the window by its right edge to `width` and drops it.

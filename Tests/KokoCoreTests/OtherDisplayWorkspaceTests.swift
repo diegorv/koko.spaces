@@ -1,10 +1,10 @@
 import KokoCore
 import Testing
 
-/// The interim rules that keep the workspace shown on the AW2724HF empty
-/// until its windows are tracked: switching to it moves the focus there and
-/// activates koko, as it shows no window, sending to it is refused, it cannot be deleted, and the main
-/// display's own actions leave its desk entries alone.
+/// The empty workspace shown on the AW2724HF: switching to it moves the
+/// focus there and activates koko, as it shows no window, sending to it
+/// moves the window there, it can be deleted while a spare workspace is
+/// left, and the main display's own actions leave its desk entries alone.
 struct OtherDisplayWorkspaceTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -87,15 +87,26 @@ struct OtherDisplayWorkspaceTests {
 
     // MARK: Send
 
-    @Test func `sending the front window to the workspace shown on the AW2724HF only announces it`() {
+    /// `SendTests` holds the per-display send rules; this pins that the
+    /// empty workspace on the AW2724HF takes a window too.
+    @Test func `sending the front window to the empty workspace shown on the AW2724HF moves it there`() {
         var state = desk()
         let before = state
+        let key = WindowKey(rawValue: 1)
 
         let effects = state.handle(.sendFrontWindow(toNumber: 2))
 
         expectInvariantsHold(state)
-        #expect(effects == [.announce("Workspace 2 is on another display")])
-        #expect(state == before)
+        #expect(effects.count == 2)
+        guard case .restore(key, _, _)? = effects.first else {
+            Issue.record("the send does not start with window 1's restore: \(effects)")
+            return
+        }
+        #expect(effects.last == .activateKoko)
+        #expect(state.workspaces.first { $0.id == workspace2 }?.members.values.map(\.window) == [key])
+        #expect(state.windows[key]?.display == external)
+        #expect(state.desk == before.desk)
+        #expect(state.focusedDisplay == macBook)
     }
 
     // MARK: Delete
@@ -105,8 +116,8 @@ struct OtherDisplayWorkspaceTests {
         let before = state
 
         #expect(state.workspaces.count == state.displays.count)
-        #expect(state.deleteDestination(of: workspace1) == nil)
-        #expect(state.handle(.delete(workspace1)) == [])
+        #expect(state.deleteDestination(of: workspace1, on: macBook) == nil)
+        #expect(state.handle(.delete(workspace1, display: nil)) == [])
         #expect(state == before)
         let menu = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
         let deleteMenu = try #require(
@@ -120,13 +131,12 @@ struct OtherDisplayWorkspaceTests {
         #expect(try #require(BuildModePanelModel(state)).canDelete == false)
     }
 
-    @Test func `the workspace shown on the AW2724HF cannot be deleted, and the others can`() throws {
+    /// `DeleteTests` holds the per-display delete rules.
+    @Test func `with a spare workspace, the workspace shown on the AW2724HF can be deleted, as the others can`() throws
+    {
         var state = desk()
-        let before = state
 
-        #expect(state.deleteDestination(of: workspace2) == nil)
-        #expect(state.handle(.delete(workspace2)) == [])
-        #expect(state == before)
+        #expect(state.deleteDestination(of: workspace2, on: macBook) == workspace3)
         let menu = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
         let deleteMenu = try #require(
             menu.items.compactMap { item -> (rows: [StatusMenuModel.DeleteRow], isEnabled: Bool)? in
@@ -134,7 +144,7 @@ struct OtherDisplayWorkspaceTests {
                 return (rows, isEnabled)
             }.first)
         #expect(deleteMenu.isEnabled)
-        #expect(deleteMenu.rows.map(\.isEnabled) == [true, false, true])
+        #expect(deleteMenu.rows.map(\.isEnabled) == [true, true, true])
         _ = state.handle(.setBuildMode(true))
         #expect(try #require(BuildModePanelModel(state)).canDelete)
     }
@@ -143,7 +153,7 @@ struct OtherDisplayWorkspaceTests {
         var state = desk()
         state.desk.previous[macBook] = workspace2
 
-        _ = state.handle(.delete(workspace1))
+        _ = state.handle(.delete(workspace1, display: nil))
 
         expectInvariantsHold(state)
         #expect(state.desk.shown == [macBook: workspace3, external: workspace2])
@@ -158,7 +168,7 @@ struct OtherDisplayWorkspaceTests {
         state.desk.returning[gone] = workspace3
         expectInvariantsHold(state)
 
-        _ = state.handle(.delete(workspace3))
+        _ = state.handle(.delete(workspace3, display: nil))
 
         expectInvariantsHold(state)
         #expect(!state.workspaces.map(\.id).contains(workspace3))

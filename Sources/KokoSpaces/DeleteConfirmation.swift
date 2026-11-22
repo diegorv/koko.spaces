@@ -18,6 +18,6 @@ enum DeleteConfirmation {
         alert.window.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 2)
         NSApp.activate()
         guard alert.runModal() == .alertFirstButtonReturn, model.isCurrent(in: engine.state) else { return }
-        engine.send(.delete(model.workspace))
+        engine.send(.delete(model.workspace, display: model.display))
     }
 }
