@@ -9,11 +9,19 @@ extension Engine {
     /// flight is cancelled and never reaches the core, so only the newer
     /// observation does, even when the older one finishes last.
     ///
-    /// With `pid`, an `activated` for that app and the observation's
-    /// frontmost window follows the observation, from whichever scan sends
-    /// one next. A window focused as it opens is tracked only by that
-    /// observation, and the frontmost window is read only from an app that
-    /// answered the scan, so a hung app delays no other trigger.
+    /// With `pid`, an `activated` follows the observation, from whichever
+    /// scan sends one next: for the app frontmost at that scan and its
+    /// focused window, else for `pid` with no window. A window focused as it
+    /// opens is tracked only by that observation, and the frontmost window
+    /// is read only from an app that answered the scan, so a hung app delays
+    /// no other trigger.
+    ///
+    /// The app that asked last may not be the one in front: an app losing
+    /// the focus can post its own focus change after the next app's
+    /// activation (Finder does, with no window, on the real Mac), and its
+    /// request replaces the activated app's. Pairing that pid with the new
+    /// app's window would match no tracked window and lose the activation
+    /// (MVP 03 Issue 18).
     package func requestScan(thenActivate pid: Int32? = nil) {
         if let pid { activationAfterScan = pid }
         scanning?.cancel()
@@ -29,7 +37,7 @@ extension Engine {
             send(.observed(observation))
             if let pid = activationAfterScan {
                 activationAfterScan = nil
-                send(.activated(pid: pid, focusedWindow: observation.frontmostWindow))
+                send(.activated(pid: observation.frontmostPID ?? pid, focusedWindow: observation.frontmostWindow))
             }
         }
     }

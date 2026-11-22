@@ -92,7 +92,7 @@ Evidence: `Sources/KokoCore/Parking/ParkingGeometry.swift:12-44`, `Sources/KokoC
 
 koko reads the connected displays at the start of every scan, and macOS's screen-parameters notification asks for a scan. Any other scan (a window event, an app launch or wake, or the 2-second window-id check when it finds the window ids changed) therefore also picks up a display change. A newer scan cancels one in flight, so only the newest view reaches koko. There is no extra delay to wait for macOS to finish reconfiguring.
 
-Evidence: `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:46-60`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:17-40`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:47-52`
+Evidence: `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:46-60`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:25-48`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:55-60`
 
 ### What counts as a display change
 

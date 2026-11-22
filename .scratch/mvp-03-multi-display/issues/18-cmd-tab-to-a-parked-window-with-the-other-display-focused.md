@@ -14,7 +14,7 @@ Expected: the AW shows workspace 1, with TextEdit and Calculator mapped onto it,
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -23,10 +23,12 @@ Expected: the AW shows workspace 1, with TextEdit and Calculator mapped onto it,
 - Reproduce with an Engine test (fixture A, the events in the order the platform sends them), not only a core test that calls `activate` directly. That direct test already passes.
 - Multiple displays: this is a two-display behaviour. The hand check below is on two displays, in arrangement A.
 
-- [ ] Test first (SW-20): a test that fails before the fix reproduces the steps above, with the events and the window ids the platform sends, and after the fix shows workspace 1 on the AW, TextEdit restored on the AW and focused.
-- [ ] With the MacBook focused, the same steps still show workspace 1 on the MacBook (existing tests keep passing).
-- [ ] docs/spec/switching-and-show-all.md states the rule and its evidence. If the cause is a platform event order, the spec says so.
+- [x] Test first (SW-20): a test that fails before the fix reproduces the steps above, with the events and the window ids the platform sends, and after the fix shows workspace 1 on the AW, TextEdit restored on the AW and focused.
+- [x] With the MacBook focused, the same steps still show workspace 1 on the MacBook (existing tests keep passing).
+- [x] docs/spec/switching-and-show-all.md states the rule and its evidence. If the cause is a platform event order, the spec says so.
 - [ ] Manual check after install (agent or owner, arrangement A; recorded in Comments): the three steps above show workspace 1 on the AW with TextEdit in front and not parked. `scripts/smoke.sh displays` and `prompts` still pass.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-22, branch `issue/18-cmd-tab-to-a-parked-window-with-the-other-display-focused`: ⌘Tab to a parked window now shows its workspace on the focused display (AW) instead of the MacBook; Engine test SW-20 reproduces the platform event order; spec records the rule and the frontmost-app activation window. Fix round: comment rewrap in LiveWindowSystem.swift and spec tidy. Tests: `swift build --build-tests` exit 0, 0 warnings; `scripts/lint.sh` exit 0; full suite at e2d95ac exit=0 (253 tests in 38 suites, 640 tests in 63 suites). Reviews: round 1 APPROVED, round 2 APPROVED (fix round ran). The manual check after install is still open for the owner.

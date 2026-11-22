@@ -224,6 +224,122 @@ struct EngineEveryDisplayTests {
             switching: .switchToNumber(number, display: SwitchURL.display(in: url)))
     }
 
+    /// What has the focus before ⌘Tab to TextEdit, and what that app posts
+    /// once TextEdit is in front. On the real Mac (2026-11-22, arrangement
+    /// A) an activation from one app to another posts only NSWorkspace's
+    /// activation when the activated app keeps its focused window, and
+    /// Finder, losing the focus, then posts a focus change with no window.
+    /// koko is not watched, so it posts nothing; TextEdit, activated from
+    /// koko, posts its own focus change.
+    enum FrontBeforeTab: CaseIterable, CustomTestStringConvertible {
+        /// Finder activated, then its window on the AW2724HF clicked.
+        case finderClickedOnTheExternal
+        /// Finder activated with no focused window: the focus stays on the MacBook.
+        case finderWithNoWindow
+        /// koko, after the MacBook's switch to an empty workspace.
+        case koko
+
+        var testDescription: String {
+            switch self {
+            case .finderClickedOnTheExternal: "Finder clicked on the AW2724HF"
+            case .finderWithNoWindow: "Finder with no focused window"
+            case .koko: "koko"
+            }
+        }
+    }
+
+    /// The Issue's steps on arrangement A: Workspace 1 (TextEdit's window
+    /// 11, Calculator's window 12) is hidden, parked at the MacBook's corner,
+    /// because the MacBook switched to the empty Workspace 3, and the
+    /// AW2724HF shows Workspace 2 (Finder's window 21). Then `front` takes
+    /// the focus and TextEdit is activated, with the triggers in the order
+    /// the platform sends them. The target display shows Workspace 1, with
+    /// TextEdit restored there and focused.
+    @Test(.timeLimit(.minutes(1)), arguments: FrontBeforeTab.allCases)
+    func `⌘Tab to a parked window shows its workspace on the focused display whatever app was in front`(
+        front: FrontBeforeTab
+    ) async throws {
+        let arrangement = Self.arrangements[0]
+        let (textEdit, finder): (Int32, Int32) = (601, 603)
+        let textEdit11 = LiveBinding(pid: textEdit, processStart: 6_010, windowID: 11)
+        let finderFrame = arrangement.onOther
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: textEdit, "com.apple.TextEdit", windowID: 11, frame: arrangement.onMain),
+            Self.app(
+                pid: 602, "com.apple.calculator", windowID: 12, frame: Frame(x: 900, y: 400, width: 300, height: 400)),
+            Self.app(pid: finder, "com.apple.finder", windowID: 21, frame: finderFrame),
+        ])
+        // The loop runs, as in the app: a scan's `observed` and `activated`
+        // reach the core only through it, in the order they were sent.
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: arrangement.displays), windowSystem: windowSystem,
+            runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: scheduler)
+        engine.start()
+        await engine.launching?.value
+        func settle() async {
+            while engine.queuedEventCount > 0 { await Task.yield() }
+            await engine.waitForEffects()
+        }
+        defer { engine.finish() }
+        let (macBook, external) = (OwnerDisplays.macBookID, OwnerDisplays.externalID)
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        engine.send(.switchToNumber(3, display: nil))
+        await settle()
+        let textEditKey = try #require(engine.state.windows.values.first { $0.binding == textEdit11 }?.key)
+        #expect(engine.state.desk.shown == [macBook: WorkspaceID(rawValue: 3), external: WorkspaceID(rawValue: 2)])
+        #expect(engine.state.windows[textEditKey]?.visibility == .parked(lastShown: arrangement.onMain))
+
+        switch front {
+        case .finderClickedOnTheExternal:
+            engine.send(.activated(pid: finder, focusedWindow: 21))
+            let inside = CGPoint(x: finderFrame.x + 100, y: finderFrame.y + 100)
+            let underCursor = WindowListEntry(windowID: 21, pid: finder, layer: 0, bounds: finderFrame)
+            engine.send(.pointer(.down(location: inside, window: underCursor)))
+        case .finderWithNoWindow:
+            engine.send(.activated(pid: finder, focusedWindow: nil))
+        case .koko:
+            break
+        }
+        await settle()
+        let target = front == .finderClickedOnTheExternal ? external : macBook
+        #expect(engine.state.focusedDisplay == target)
+        let callsBefore = windowSystem.calls.count
+
+        windowSystem.frontmostWindow = 11
+        engine.requestScan(thenActivate: textEdit)
+        switch front {
+        case .finderClickedOnTheExternal, .finderWithNoWindow:
+            engine.send(.activated(pid: finder, focusedWindow: nil))
+            engine.requestScan(thenActivate: finder)
+        case .koko:
+            engine.send(.activated(pid: textEdit, focusedWindow: 11))
+            engine.requestScan(thenActivate: textEdit)
+        }
+        await engine.scanning?.value
+        await settle()
+
+        let calls = windowSystem.calls.dropFirst(callsBefore)
+        let untouched = target == external ? (macBook, WorkspaceID(rawValue: 3)) : (external, WorkspaceID(rawValue: 2))
+        #expect(engine.state.invariantViolations() == [])
+        #expect(engine.state.desk.shown[target] == WorkspaceID(rawValue: 1))
+        #expect(engine.state.desk.shown[untouched.0] == untouched.1)
+        let display = try #require(arrangement.displays.first { $0.id == target })
+        let restored = try #require(windowSystem.frame(of: 11))
+        #expect(display.frame.rect.contains(restored.center))
+        // Each window's calls run on its own queue: only TextEdit's own order is fixed.
+        let textEditCalls = calls.filter { call in
+            switch call {
+            case .restore(let binding, _), .park(let binding, _), .focus(let binding): binding == textEdit11
+            case .activateKoko: false
+            }
+        }
+        #expect(textEditCalls.last == .focus(textEdit11))
+        #expect(engine.state.focusedWindow == textEditKey)
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: arrangements)
     func `Rename… opens for the workspace of the other display while that display has the focus`(
         arrangement: Arrangement

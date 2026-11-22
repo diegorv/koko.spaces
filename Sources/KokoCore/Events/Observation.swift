@@ -9,6 +9,9 @@ package struct Observation: Equatable, Sendable {
     package var runningPIDs: Set<Int32>
     /// The CoreGraphics window id of the frontmost window, nil when there is none.
     package var frontmostWindow: UInt32?
+    /// The pid of the frontmost app, whose focused window `frontmostWindow`
+    /// is; nil when no app is frontmost.
+    package var frontmostPID: Int32?
     package var isSessionLocked: Bool
     package var isLeftMouseDown: Bool
     /// Monotonic time passed in by the Engine, so the core reads no clock (SW-43).
@@ -20,14 +23,16 @@ package struct Observation: Equatable, Sendable {
 
     package init(
         displays: [Display], windowList: [WindowListEntry] = [], apps: [ObservedApp] = [],
-        runningPIDs: Set<Int32> = [], frontmostWindow: UInt32? = nil, isSessionLocked: Bool = false,
-        isLeftMouseDown: Bool = false, time: Duration = .zero, windowsBeingMoved: Set<WindowKey> = []
+        runningPIDs: Set<Int32> = [], frontmostWindow: UInt32? = nil, frontmostPID: Int32? = nil,
+        isSessionLocked: Bool = false, isLeftMouseDown: Bool = false, time: Duration = .zero,
+        windowsBeingMoved: Set<WindowKey> = []
     ) {
         self.displays = displays
         self.windowList = windowList
         self.apps = apps
         self.runningPIDs = runningPIDs
         self.frontmostWindow = frontmostWindow
+        self.frontmostPID = frontmostPID
         self.isSessionLocked = isSessionLocked
         self.isLeftMouseDown = isLeftMouseDown
         self.time = time

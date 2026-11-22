@@ -22,7 +22,9 @@ final class FakeWindowSystem: WindowSystem {
     private(set) var observationTimes: [Duration] = []
     private(set) var lastObservation: Observation?
     var observationCount: Int { observationTimes.count }
-    /// The CoreGraphics id of the window the observations report as frontmost.
+    /// The CoreGraphics id of the window the observations report as
+    /// frontmost. The app the table lists it under is the frontmost app;
+    /// with no such window, no app is.
     var frontmostWindow: UInt32?
     /// Every position write, in order, refused ones included.
     private(set) var positionWrites: [PositionWrite] = []
@@ -91,7 +93,8 @@ final class FakeWindowSystem: WindowSystem {
         }
         let observation = Observation(
             displays: displays, windowList: windowList, apps: observedApps, runningPIDs: Set(apps.map(\.pid)),
-            frontmostWindow: frontmostWindow, time: time)
+            frontmostWindow: frontmostWindow,
+            frontmostPID: frontmostWindow.flatMap { id in windowList.first { $0.windowID == id }?.pid }, time: time)
         lastObservation = observation
         return observation
     }

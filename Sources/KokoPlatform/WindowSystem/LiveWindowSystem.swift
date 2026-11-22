@@ -52,10 +52,13 @@ package final class LiveWindowSystem: WindowSystem {
                 answer: answer)
         }
         let answersByPID = Dictionary(zip(apps.map(\.processIdentifier), answers)) { first, _ in first }
-        let frontmost = await frontmostWindow(answers: answersByPID)
+        // Read once, so the window is the focused window of the pid reported with it.
+        let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let frontmost = await focusedWindow(of: frontmostPID, answers: answersByPID)
         return Observation(
             displays: displays, windowList: windowList, apps: observedApps,
             runningPIDs: Set(running.map(\.processIdentifier)), frontmostWindow: frontmost,
+            frontmostPID: frontmostPID,
             isSessionLocked: Self.isSessionLocked, isLeftMouseDown: NSEvent.pressedMouseButtons & 1 != 0, time: time)
     }
 
@@ -123,17 +126,17 @@ package final class LiveWindowSystem: WindowSystem {
         return worker
     }
 
-    /// The focused window of the frontmost app; nil when it has none or the
-    /// read fails, which the core treats alike. It is read only when that app
-    /// answered this scan, so the read never queues behind a hung one on the
-    /// app's thread. It runs after the scan, outside its deadline: an app that
-    /// answered and then stops answering adds up to the messaging timeout
-    /// (SW-6) to that observation, which is accepted over a second deadline
-    /// for one call. The CoreGraphics list is not used instead: it is read
+    /// The focused window of the frontmost app `pid`; nil when there is no
+    /// frontmost app, it has none or the read fails, which the core treats
+    /// alike. It is read only when that app answered this scan, so the read
+    /// never queues behind a hung one on the app's thread. It runs after the
+    /// scan, outside its deadline: an app that answered and then stops
+    /// answering adds up to the messaging timeout (SW-6) to that observation,
+    /// which is accepted over a second deadline for one call. The
+    /// CoreGraphics list is not used instead: it is read
     /// with `optionAll`, whose order Apple does not document as front to back.
-    private func frontmostWindow(answers: [Int32: AppAnswer]) async -> UInt32? {
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-            case .answered = answers[pid], let worker = workers[pid]
+    private func focusedWindow(of pid: Int32?, answers: [Int32: AppAnswer]) async -> UInt32? {
+        guard let pid, case .answered = answers[pid], let worker = workers[pid]
         else { return nil }
         return try? await worker.focusedWindowID()
     }

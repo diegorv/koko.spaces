@@ -82,7 +82,9 @@ package final class Engine {
     /// True from a scan request until its observation is sent; the window-id
     /// check waits while it is true.
     @ObservationIgnored var isScanInFlight = false
-    /// The app whose `activated` follows the next observation sent; nil when none is asked.
+    /// The app that last asked for an `activated` after the next observation
+    /// sent, which names the frontmost app instead when it has one
+    /// (`requestScan(thenActivate:)`); nil when none is asked.
     @ObservationIgnored var activationAfterScan: Int32?
     /// The next tick of the window-id check; nil while the check is stopped.
     @ObservationIgnored var windowListTimer: (any ScheduledCall)?

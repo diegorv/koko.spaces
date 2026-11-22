@@ -184,7 +184,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:18-29`, `Sourc
 | 3 re-parks per 60 s | Re-park cap per window | `Sources/KokoPlatform/Engine/EffectDispatcher.swift:22-23` |
 | 1 s | Accessibility messaging timeout for each call into an app | `Sources/KokoPlatform/Accessibility/AccessibilityWorker.swift:16` |
 | 3 s | How long an app's window read may take in a scan before it counts as not answering | `Sources/KokoPlatform/WindowSystem/WindowScan.swift:14` |
-| 2 s | Window-id check interval; it scans only when window ids changed, so it does not by itself catch an escaped or failed park | `Sources/KokoPlatform/Engine/Engine+Observing.swift:6`, `:76-90` |
+| 2 s | Window-id check interval; it scans only when window ids changed, so it does not by itself catch an escaped or failed park | `Sources/KokoPlatform/Engine/Engine+Observing.swift:6`, `:84-98` |
 
 ## Divergences
 
