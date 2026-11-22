@@ -1,0 +1,32 @@
+# 18: ⌘Tab to a parked window works with the other display focused
+
+**What to build:** Issue 09 says that ⌘Tab (or a Dock click) to a parked window of a hidden workspace shows that workspace on the focused display (branch 4 of `activate`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift`). On the real Mac it works only when the MacBook (main) is the focused display. With the AW2724HF focused, nothing changes: the app comes to the front with its window still parked, so the keyboard is with a window nobody can see. `state.json` does not change either, so the core makes no switch. `FocusedDisplaySwitchTests` passes for the same case, so the gap is between the real events and the core: the events koko gets, their order, or their contents. Find the cause, reproduce it in a test, and fix it.
+
+Seen on 2026-11-22 with main at 613f31a installed (MacBook Air M4 main at (0,0), AW2724HF above at (-242,-1080), arrangement A), every time, five runs:
+
+1. The MacBook shows workspace 4 (empty), so workspace 1 (TextEdit "koko smoke", Calculator) is hidden and its windows are parked at the MacBook's corner, TextEdit at (1469,858). The AW shows workspace 2 (a Finder window, Herdr).
+2. `tell application "Finder" to activate`, then a click (`scripts/smoke/pointer.swift`) inside the Finder window on the AW. The AW is now focused: ⌃⌥⌘4 at this point switches only the AW, as Issue 09 wants.
+3. `tell application "TextEdit" to activate`.
+
+Expected: the AW shows workspace 1, with TextEdit and Calculator mapped onto it, and the keyboard is with TextEdit. Seen: the desk stays (4, 2), TextEdit is the front app, and its window stays parked at (1469,858). Polling `state.json` every 50 ms for 4 s shows no change at all. It is the same with step 2 done by `activate` alone (Finder's focused window was then nil). With the MacBook focused (koko front, after the switch to the empty workspace 4), step 3 shows workspace 1 on the MacBook within a second.
+
+**Files:** Sources/KokoCore/, Sources/KokoPlatform/, Tests/KokoCoreTests/, Tests/KokoPlatformTests/, docs/spec/
+
+**Blocked by:** none
+
+**Status:** ready-for-agent
+
+**Notes:**
+
+- Start where the real event path leaves what `FocusedDisplaySwitchTests` covers. An activation reaches the core twice: at once from the Accessibility focus notification (`LiveObservationTriggers.handle`, `.focusChanged`), and again after the scan with the observation's `frontmostWindow` (`Engine.requestScan(thenActivate:)`). Each can arrive with a different window, or nil, and the scan's `observed` comes before the second one. Also check what the click in step 2 leaves behind (`WorkspaceState+Pointer.swift`, the drag state), and whether a hidden workspace's window parked at the MacBook's corner is seen differently once the AW is the target, for example by `followComebacks` or the park-point rule.
+- The fix must keep Issue 09's rule: the target display (`focusedDisplay ?? main`) switches, and a window of a workspace already shown on some display switches nothing.
+- Reproduce with an Engine test (fixture A, the events in the order the platform sends them), not only a core test that calls `activate` directly. That direct test already passes.
+- Multiple displays: this is a two-display behaviour. The hand check below is on two displays, in arrangement A.
+
+- [ ] Test first (SW-20): a test that fails before the fix reproduces the steps above, with the events and the window ids the platform sends, and after the fix shows workspace 1 on the AW, TextEdit restored on the AW and focused.
+- [ ] With the MacBook focused, the same steps still show workspace 1 on the MacBook (existing tests keep passing).
+- [ ] docs/spec/switching-and-show-all.md states the rule and its evidence. If the cause is a platform event order, the spec says so.
+- [ ] Manual check after install (agent or owner, arrangement A; recorded in Comments): the three steps above show workspace 1 on the AW with TextEdit in front and not parked. `scripts/smoke.sh displays` and `prompts` still pass.
+- [ ] The typecheck check and the full suite pass.
+
+## Comments
