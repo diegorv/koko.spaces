@@ -8,6 +8,13 @@ drive the main display's, so they pick their workspaces from main_numbers()
 through roles(). prompts and race take a display (chosen_display()) and
 lend it those roles with free_roles().
 
+The checks drive the owner's own apps (APPS), which the owner also uses
+while they run: open_window() records every window the smoke opens, and
+whether it launched the app, in OWNED; role() gives a check setup's window
+for a role, and release() closes and quits only what that record holds.
+Every action on a window goes by its CoreGraphics id (window_action()), never
+by an app's front window, which may be the owner's.
+
 shown_on() reads the snapshot's `displays`. main_numbers(), screens(),
 workspace_of() and the window-id helpers read state.json, koko's runtime
 state (schema 2): its `desk.shown` keyed by display key, its `displays` and
@@ -28,6 +35,38 @@ SHIFT_MODS = "{control down, option down, command down, shift down}"
 DIGIT = {1: 18, 2: 19, 3: 20, 4: 21, 5: 23, 6: 22, 7: 26, 8: 28, 9: 25, 0: 29}
 KEY_N, KEY_M, KEY_ESC, KEY_RETURN = 45, 46, 53, 36
 MENU = 'tell application "System Events" to tell process "KokoSpaces"'
+# The owner's apps the checks drive: each one's bundle id, where it is
+# installed, and how to open one more window of it. `open` opens one whether
+# or not the app runs; `more` only while it runs (otherwise `open -a` launches
+# it with its first window); an app with neither is used only when the smoke
+# launches it. `blank` is in the title of the window `open` gives, which tells
+# it from the windows a launch restores. Calculator and TextEdit are not
+# among them: a fixed-size single-window app and a plain AppKit document app
+# miss what breaks in the owner's real use, Electron, Chrome and terminal
+# windows.
+APPS = {
+    "Terminal": {"bundle": "com.apple.Terminal", "path": "/System/Applications/Utilities/Terminal.app",
+                 "more": ["osascript", "-e", 'tell application id "com.apple.Terminal" to do script ""']},
+    "iTerm": {"bundle": "com.googlecode.iterm2", "path": "/Applications/iTerm.app",
+              "more": ["osascript", "-e",
+                       'tell application id "com.googlecode.iterm2" to create window with default profile']},
+    "Google Chrome": {"bundle": "com.google.Chrome", "path": "/Applications/Google Chrome.app",
+                      "open": ["open", "-na", "Google Chrome", "--args", "--new-window", "about:blank"],
+                      "blank": "about:blank"},
+    "Visual Studio Code": {"bundle": "com.microsoft.VSCode", "path": "/Applications/Visual Studio Code.app",
+                           "open": ["/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code", "-n"]},
+    "Finder": {"bundle": "com.apple.finder", "path": "/System/Library/CoreServices/Finder.app"},
+    "Spotify": {"bundle": "com.spotify.client", "path": "/Applications/Spotify.app"},
+    "WhatsApp": {"bundle": "net.whatsapp.WhatsApp", "path": "/Applications/WhatsApp.app"},
+    "KokoBrain": {"bundle": "com.diegorv.kokobrain", "path": "/Applications/KokoBrain.app"},
+    "Claude": {"bundle": "com.anthropic.claudefordesktop", "path": "/Applications/Claude.app"},
+    "GitHub Desktop": {"bundle": "com.github.GitHubClient", "path": "/Applications/GitHub Desktop.app"},
+}
+# Single-window apps: setup launches the first one installed and not running for race.
+SOLO_APPS = ["Spotify", "WhatsApp", "KokoBrain", "Claude", "GitHub Desktop"]
+# The record of what the smoke opened: [{app, id, pid, role, launched}], one per
+# window; pid is the window's owner when it opened, the app's own when launched.
+OWNED = os.path.join(BIN, "owned.json")
 
 failures = []
 
@@ -91,17 +130,17 @@ def shown_zones(key, desk=None):
     return (workspace["number"], workspace["zones"]) if workspace else (None, [])
 
 
-def snap_into(app, screen, fx, fy=0.55):
-    """Drags the app's shown window by its title bar until the cursor is at
-    (fx, fy) of the screen's visible frame, and returns its frame after the
-    drop, or None when it shows nowhere."""
-    f = shown_frame(app)
+def snap_into(window_id, screen, fx, fy=0.55):
+    """Drags the shown window with this CoreGraphics id by its title bar until
+    the cursor is at (fx, fy) of the screen's visible frame, and returns its
+    frame after the drop, or None when it shows nowhere."""
+    f = frame(window_id)
     if f is None:
         return None
     v = screen["visible"]
     drag(f[0] + f[2] / 2, f[1] + 12, v["x"] + v["w"] * fx, v["y"] + v["h"] * fy)
     sleep(2)
-    return shown_frame(app)
+    return frame(window_id)
 
 
 def display_key(display_id):
@@ -261,21 +300,160 @@ def type_text(text):
     return osa(f'tell application "System Events" to keystroke "{text}"')
 
 
-def front():
-    asn = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True).stdout.strip()
-    out = subprocess.run(["lsappinfo", "info", "-only", "name", asn], capture_output=True, text=True).stdout
-    m = re.search(r'"LSDisplayName"="([^"]*)"', out)
-    return m.group(1) if m else ""
-
-
-def activate(app):
-    osa(f'tell application "{app}" to activate')
-    wait(lambda: front() == app)
-    time.sleep(0.8)
-
-
 def tool(name, *args):
     return subprocess.run([os.path.join(BIN, name), *map(str, args)], capture_output=True, text=True).stdout
+
+
+def window_action(window_id, action, *args):
+    """Runs `ax window` on the window with this CoreGraphics id: move x y,
+    close, focus, minimize, unminimize, minimized or title. Prints ok, failed,
+    not found, for minimized true or false, or the title."""
+    return tool("ax", "window", window_id, action, *args).strip()
+
+
+def focused():
+    """The front app's name and bundle id and its focused window's id (`ax focused`)."""
+    return json.loads(tool("ax", "focused") or "{}")
+
+
+def focus(window_id):
+    """Gives the keyboard to the window with this CoreGraphics id: raises it
+    and brings its app to the front, so the owner's other windows of the same
+    app stay where they are. Waits until it is the focused window and checks
+    that it is, naming its app from OWNED. Returns whether it is, so a caller
+    presses no key that would reach the owner's window instead."""
+    window_action(window_id, "focus")
+    ok = wait(lambda: focused().get("window") == window_id)
+    app = next((e["app"] for e in owned() if e["id"] == window_id), "smoke's")
+    check(ok, f"the {app} window {window_id} has the keyboard")
+    time.sleep(0.8)
+    return ok
+
+
+def move(window_id, x, y):
+    return window_action(window_id, "move", round(x), round(y))
+
+
+def move_onto(window_id, screen, fx=0.05):
+    """Moves the window by Accessibility onto `screen`'s visible frame, as far
+    in as its size allows, its left edge at fx of the visible width: its centre
+    is then on that display, which decides its workspace."""
+    w = window(window_id)
+    if w is None:
+        return
+    v = screen["visible"]
+    move(window_id, max(v["x"], min(v["x"] + v["w"] * fx, v["x"] + v["w"] - w["w"])),
+         max(v["y"], min(v["y"] + 40, v["y"] + v["h"] - w["h"])))
+
+
+def running(bundle):
+    return osa(f'application id "{bundle}" is running') == "true"
+
+
+def pids(bundle):
+    out = osa(f'tell application "System Events" to get unix id of every process whose bundle identifier is "{bundle}"')
+    return set() if out.startswith("ERROR") else {int(n) for n in re.findall(r"\d+", out)}
+
+
+def windows_of(app, p=None):
+    """The layer-0 windows bigger than 80 pt of `app` (a key of APPS), by its processes' pids."""
+    owners = pids(APPS[app]["bundle"])
+    p = p or probe()
+    return [w for w in p["windows"] if w["pid"] in owners and w["layer"] == 0 and w["w"] > 80 and w["h"] > 80]
+
+
+def owned():
+    try:
+        with open(OWNED) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return []
+
+
+def write_owned(entries):
+    with open(OWNED, "w") as f:
+        json.dump(entries, f, indent=1)
+
+
+def open_window(app, role, command=None):
+    """Opens one more window of `app` (a key of APPS), with `command` when
+    given (Finder opens a folder), records it in OWNED with its role and
+    whether this launched the app, and returns its CoreGraphics id. None,
+    after a failed check naming the app, when it is not installed or no new
+    window shows within 20 s. An app launched here may also restore the
+    owner's last session: when it has a `blank`, or with more than one new
+    window, the smoke's is the one whose title holds that `blank`; with no
+    such single one, the check fails and records none, so no restored window
+    is driven or closed."""
+    spec = APPS[app]
+    if not os.path.exists(spec["path"]):
+        check(False, f"{app} is installed at {spec['path']}")
+        return None
+    launched = not running(spec["bundle"])
+    before = {w["id"] for w in windows_of(app)}
+    command = command or spec.get("open") or (["open", "-a", spec["path"]] if launched else spec.get("more"))
+    if command is None:
+        check(False, f"{app} opens a window: it already runs and the smoke opens no second one")
+        return None
+    subprocess.run(command, capture_output=True)
+    new = []
+
+    def appeared():
+        new[:] = [w for w in windows_of(app) if w["onscreen"] and w["id"] not in before]
+        return bool(new)
+    if not wait(appeared, timeout=20, step=0.5):
+        check(False, f"a new {app} window opens")
+        return None
+    time.sleep(2)
+    appeared()
+    if not new:
+        check(False, f"the new {app} window is still open 2 s after it showed")
+        return None
+    if (launched and spec.get("blank")) or len(new) > 1:
+        blank = spec.get("blank")
+        new[:] = [w for w in new if blank and blank in window_action(w["id"], "title")]
+        if len(new) != 1:
+            check(False, f"one new {app} window opens, or one titled {blank!r} among them: the smoke cannot "
+                         "tell its own from the owner's restored ones")
+            return None
+    write_owned(owned() + [{"app": app, "id": new[0]["id"], "pid": new[0]["pid"], "role": role,
+                            "launched": launched}])
+    return new[0]["id"]
+
+
+def role(name, required=True):
+    """(app, window id) of the window setup last recorded for this role: doc,
+    free, other, second or solo. With none, None, or for a required role a
+    message and exit 2."""
+    entry = next((e for e in reversed(owned()) if e["role"] == name), None)
+    if entry is None and required:
+        print(f"no {name} window in {OWNED}: run setup first"); raise SystemExit(2)
+    return (entry["app"], entry["id"]) if entry else None
+
+
+def release(ids):
+    """Closes the recorded windows with these ids, quits each app the smoke
+    launched for them once no other recorded window of it is left, and drops
+    them from OWNED. A window or app not in the record is never touched. A
+    record can be stale (teardown skipped, the owner quitting and opening the
+    app again, a reboot reusing window ids), so a window closes only while
+    its recorded pid still owns it, and an app quits only while its recorded
+    pid still runs. Returns the dropped entries, each with `closed`, and the
+    apps it quit."""
+    entries = owned()
+    gone = [e for e in entries if e["id"] in ids]
+    kept = [e for e in entries if e["id"] not in ids]
+    p = probe()
+    for e in gone:
+        w = window(e["id"], p)
+        e["closed"] = w is not None and w["pid"] == e.get("pid") and window_action(e["id"], "close") == "ok"
+    left = {e["app"] for e in kept}
+    quits = {e["app"] for e in gone if e["launched"] and e["app"] not in left
+             and e.get("pid") in pids(APPS[e["app"]]["bundle"])}
+    for app in quits:
+        osa(f'tell application id "{APPS[app]["bundle"]}" to quit')
+    write_owned(kept)
+    return gone, quits
 
 
 def probe():
@@ -292,14 +470,15 @@ def overlap(a, b):
     return (w, h) if w > 0 and h > 0 else None
 
 
-def app_windows(owner, p=None):
-    p = p or probe()
-    return [w for w in p["windows"] if w["owner"] == owner and w["layer"] == 0 and w["w"] > 80 and w["h"] > 80]
+def window(window_id, p=None):
+    """The probe's window with this CoreGraphics id, or None."""
+    return next((w for w in (p or probe())["windows"] if w["id"] == window_id), None)
 
 
-def shown_frame(app, p=None):
-    w = [w for w in app_windows(app, p) if w["onscreen"]]
-    return (w[0]["x"], w[0]["y"], w[0]["w"], w[0]["h"]) if w else None
+def frame(window_id, p=None):
+    """(x, y, w, h) of the window with this id while it shows, else None."""
+    w = window(window_id, p)
+    return (w["x"], w["y"], w["w"], w["h"]) if w and w["onscreen"] else None
 
 
 def visible_on(win, p):
@@ -416,15 +595,51 @@ def bare_point(screen, p=None):
     return None
 
 
+def covers(w, x, y):
+    return w["onscreen"] and w["layer"] == 0 and w["x"] <= x < w["x"] + w["w"] and w["y"] <= y < w["y"] + w["h"]
+
+
+def aside_bare_point(screen):
+    """(point, moved, undo): a bare point of `screen` (bare_point), or None.
+    When the owner's windows cover the whole display, the shown windows over
+    the point 24 pt inside its visible frame's bottom-right corner move left
+    by Accessibility until it is bare, on that display, so they keep their
+    workspace; a window the smoke did not open is moved, never closed.
+    `moved` names them for a label ("" when none moved), and undo() moves
+    them back."""
+    p = probe()
+    point = bare_point(screen, p)
+    if point is not None:
+        return point, "", lambda: None
+    v = next(s for s in p["screens"] if (s["x"], s["y"]) == (screen["x"], screen["y"]))["visible"]
+    x, y = v["x"] + v["w"] - 24, v["y"] + v["h"] - 24
+    over = [w for w in p["windows"] if covers(w, x, y)]
+    for w in over:
+        move(w["id"], x - 24 - w["w"], w["y"])
+    time.sleep(1.5)
+
+    def undo():
+        for w in over:
+            move(w["id"], w["x"], w["y"])
+        time.sleep(1)
+    bare = not any(covers(w, x, y) for w in probe()["windows"])
+    moved = ", after moving " + ", ".join(f"{w['owner']} {w['id']}" for w in over) + " aside"
+    return ((x, y) if bare else None), moved, undo
+
+
 def click_bare_desktop(key):
-    """Clicks a bare point of the display with this key, which makes it koko's
-    focused display. The point clicked, or None when it found none."""
+    """Clicks a bare point of the display with this key (aside_bare_point),
+    which makes it koko's focused display, then moves back any window moved
+    aside for it. (the point clicked or None, the moved windows for a label)."""
     screen = screen_with(key)
-    point = bare_point(screen) if screen else None
+    if screen is None:
+        return None, ""
+    point, moved, undo = aside_bare_point(screen)
     if point is not None:
         click(*point)
         time.sleep(1)
-    return point
+    undo()
+    return point, moved
 
 
 def inside(frame, screen):
@@ -436,10 +651,6 @@ def inside(frame, screen):
 def menu_click(title):
     return osa(f'{MENU} to click menu bar item 1 of menu bar 2', "delay 0.6",
                f'{MENU} to click menu item "{title}" of menu 1 of menu bar item 1 of menu bar 2')
-
-
-def move_window(process, x, y):
-    return osa(f'tell application "System Events" to tell process "{process}" to set position of window 1 to {{{x}, {y}}}')
 
 
 def click_alert_button(title):

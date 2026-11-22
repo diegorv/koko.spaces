@@ -1,9 +1,14 @@
-"""Closes the windows setup opened, without saving."""
+"""Closes the windows the smoke opened and quits the apps it launched, as
+kk.OWNED records them (kk.release); every other window and app, the owner's,
+is left as it is."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
 
-kk.osa('tell application "TextEdit" to close every document saving no', 'tell application "TextEdit" to quit')
-kk.osa('tell application "Calculator" to quit')
-kk.osa('tell application "Finder" to close every Finder window')
+gone, quits = kk.release([e["id"] for e in kk.owned()])
+for e in gone:
+    print(f"closed {e['app']} window {e['id']}" if e["closed"]
+          else f"left {e['app']} window {e['id']}: no longer the smoke's, or it did not close")
+for app in quits:
+    print(f"quit {app} (launched by the smoke)")
 kk.sleep(4)
 print("workspaces:", kk.apps_by_number())

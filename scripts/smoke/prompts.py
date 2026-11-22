@@ -1,8 +1,9 @@
 """The name prompt, Rename… and Esc, focus after the last send and after a
 switch to an empty workspace, and show all with a minimized window, on one
 display: `main` (the default) or `other` (kk.chosen_display()). Expects
-setup's windows (kk.roles(): TextEdit and Calculator in HOME, a Finder window
-parked in OTHER, EMPTY empty), HOME on the main display. Relaunches koko
+setup's windows (kk.roles() and kk.role(): its doc and free windows, a
+Terminal and a Chrome window, in HOME, a Finder window parked in OTHER, EMPTY
+empty), HOME on the main display. Relaunches koko
 first: the first prompt after a launch is the one whose name selection has
 failed before.
 
@@ -11,13 +12,17 @@ desktop makes it the focused display before ⌃⌥⌘N and ⌃⌥⌘M, and the n
 prompt and the build panel must sit inside its frame (ax's window frames).
 After each step the other display still shows its workspace. With `other`,
 the main display shows HOME, so kk.free_roles first lends the roles to the
-other display, which then shows HOME with TextEdit and Calculator, and puts
-both displays back at the end. The click needs "Click wallpaper to reveal
-desktop" set to "Only in Stage Manager"; otherwise the check exits 2."""
+other display, which then shows HOME with those two windows, and puts both
+displays back at the end. When the owner's windows cover that display, the
+click's step moves them aside and back (kk.click_bare_desktop). The click
+needs "Click wallpaper to reveal desktop" set to "Only in Stage Manager";
+otherwise the check exits 2. Every label about a window names its app."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
 
 HOME, OTHER, EMPTY = kk.roles()
+DOC_APP, DOC = kk.role("doc")
+FREE_APP, FREE = kk.role("free")
 KEY, REST = kk.chosen_display(sys.argv)
 refusal = kk.pointer_check()
 if refusal:
@@ -44,12 +49,17 @@ def switch(n):
     return kk.switch_and_wait(n, KEY)
 
 
+def click_bare_desktop():
+    point, moved = kk.click_bare_desktop(KEY)
+    kk.check(point is not None, f"a click on {NAME}'s bare desktop{moved}")
+
+
 try:
     switch(HOME)
     count = len(kk.snap()["workspaces"])
 
     # The first prompt after launch: on this display, the pre-filled name is selected, typing replaces it, Esc cancels.
-    kk.check(kk.click_bare_desktop(KEY) is not None, f"a click on {NAME}'s bare desktop")
+    click_bare_desktop()
     kk.key(kk.KEY_N); kk.sleep(1.5)
     on_this_display("New workspace", "the name prompt opens")
     w = kk.ax_window("New workspace")
@@ -64,7 +74,7 @@ try:
     rest_unchanged("after Esc")
 
     # Rename… in build mode: the first Esc closes only the prompt, the second leaves build mode.
-    kk.check(kk.click_bare_desktop(KEY) is not None, f"a click on {NAME}'s bare desktop")
+    click_bare_desktop()
     kk.key(kk.KEY_M); kk.sleep(1.5)
     on_this_display("Build mode", "the build panel opens")
     kk.menu_click("Rename…"); kk.sleep(1.2)
@@ -76,7 +86,7 @@ try:
     rest_unchanged("after build mode")
 
     # Rename… while the new workspace prompt is open: no second prompt after Create.
-    kk.check(kk.click_bare_desktop(KEY) is not None, f"a click on {NAME}'s bare desktop")
+    click_bare_desktop()
     kk.key(kk.KEY_N); kk.sleep(1.5)
     kk.menu_click("Rename…"); kk.sleep(1.2)
     kk.plain_key(kk.KEY_RETURN); kk.sleep(2.5)
@@ -93,22 +103,29 @@ try:
     rest_unchanged("after the delete")
 
     # Sending the last shown window away leaves no invisible window with the keyboard.
-    kk.activate("Calculator"); kk.key(kk.DIGIT[EMPTY], kk.SHIFT_MODS); kk.sleep(1.2)
-    kk.activate("TextEdit"); kk.key(kk.DIGIT[EMPTY], kk.SHIFT_MODS); kk.sleep(1.5)
-    kk.check(kk.apps_by_number().get(HOME) == [], f"both windows sent to workspace {EMPTY}")
-    kk.check(kk.front() not in ("TextEdit", "Calculator"), f"after the last send the front app is not a parked one: {kk.front()}")
+    for window_id in (FREE, DOC):
+        if kk.focus(window_id):
+            kk.key(kk.DIGIT[EMPTY], kk.SHIFT_MODS); kk.sleep(1.5)
+    kk.check(kk.apps_by_number().get(HOME) == [], f"{FREE_APP} and {DOC_APP} sent to workspace {EMPTY}")
+    # The owner's windows of the same apps may show on the other display, so
+    # the front app may be Chrome or Terminal legitimately: the sent windows
+    # are what must not have the keyboard.
+    kk.check(kk.focused().get("window") not in (DOC, FREE),
+             f"after the last send neither sent window ({DOC_APP} {DOC}, {FREE_APP} {FREE}) has the keyboard: {kk.focused()}")
     kk.check_keyboard_not_parked("after the last send")
     kk.check(kk.shown_on(KEY) == HOME,
              f"after the last send {NAME} stays on workspace {HOME}: {kk.shown_on(KEY)}")
     rest_unchanged("after the last send")
     switch(EMPTY)
-    for app in ["Calculator", "TextEdit"]:
-        kk.activate(app); kk.key(kk.DIGIT[HOME], kk.SHIFT_MODS); kk.sleep(1.2)
+    for window_id in (FREE, DOC):
+        if kk.focus(window_id):
+            kk.key(kk.DIGIT[HOME], kk.SHIFT_MODS); kk.sleep(1.2)
     switch(HOME)
 
     # A switch to an empty workspace leaves no invisible window with the keyboard.
-    kk.activate("TextEdit")
-    kk.check(switch(EMPTY) and kk.apps_by_number().get(EMPTY) == [], f"switch {NAME} to the empty workspace {EMPTY}")
+    kk.focus(DOC)
+    kk.check(switch(EMPTY) and kk.apps_by_number().get(EMPTY) == [],
+             f"switch {NAME} to the empty workspace {EMPTY} from the {DOC_APP} window")
     kk.sleep(1)
     kk.check_keyboard_not_parked("after a switch to an empty workspace")
     kk.check(kk.shown_on(KEY) == EMPTY,
@@ -117,14 +134,14 @@ try:
     switch(HOME)
 
     # Show all brings parked windows back but leaves a minimized one minimized.
-    kk.osa('tell application "TextEdit" to set miniaturized of window 1 to true'); kk.sleep(1.5)
+    kk.window_action(DOC, "minimize"); kk.sleep(1.5)
     switch(OTHER)
     kk.key(kk.DIGIT[0]); kk.sleep(2)
-    kk.check(kk.shown_frame("Calculator") is not None, "show all brings the parked Calculator back")
-    kk.check(kk.osa('tell application "TextEdit" to get miniaturized of window 1') == "true", "show all leaves minimized TextEdit minimized")
+    kk.check(kk.frame(FREE) is not None, f"show all brings the parked {FREE_APP} window back")
+    kk.check(kk.window_action(DOC, "minimized") == "true", f"show all leaves the minimized {DOC_APP} window minimized")
     switch(HOME)
-    kk.osa('tell application "TextEdit" to set miniaturized of window 1 to false'); kk.sleep(1.5)
-    kk.check("TextEdit" in kk.apps_by_number().get(HOME, []), f"TextEdit is still in workspace {HOME} once restored")
+    kk.window_action(DOC, "unminimize"); kk.sleep(1.5)
+    kk.check(kk.workspace_of(DOC) == HOME, f"the {DOC_APP} window is still in workspace {HOME} once restored")
     rest_unchanged("after show all")
 finally:
     give_back()

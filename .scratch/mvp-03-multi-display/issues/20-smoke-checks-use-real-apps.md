@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -20,10 +20,12 @@
 - In docs/spec/, change only the lines that name the smoke apps.
 - Multiple displays: no behaviour of koko changes. The checks run on both displays as they do today.
 
-- [ ] No smoke check opens, drives or quits Calculator or TextEdit (`grep -n "Calculator\|TextEdit" scripts/smoke` finds nothing but a comment saying why).
-- [ ] `setup` records what it launched and opened, and `teardown` closes only those windows and quits only those apps. A run started with Herdr, T3 Code and Chrome already open leaves all three running with their windows.
-- [ ] Every check's labels name the app they drove.
+- [x] No smoke check opens, drives or quits Calculator or TextEdit (`grep -n "Calculator\|TextEdit" scripts/smoke` finds nothing but a comment saying why).
+- [x] `setup` records what it launched and opened, and `teardown` closes only those windows and quits only those apps. A run started with Herdr, T3 Code and Chrome already open leaves all three running with their windows.
+- [x] Every check's labels name the app they drove.
 - [ ] Manual check (agent on the owner's Mac, arrangement A; recorded in Comments): `scripts/smoke.sh` setup, desk_check, parking, zones, inset, prompts main and other, race main and other, and displays pass, then teardown, with Herdr and T3 Code still running afterwards.
-- [ ] `python3 -m py_compile` passes on every changed script, and the typecheck check and the full suite pass.
+- [x] `python3 -m py_compile` passes on every changed script, and the typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-22, branch `issue/20-smoke-checks-use-real-apps`: the smoke checks drive terminal, Chrome, VS Code and Finder windows instead of Calculator and TextEdit; `setup` records the windows and apps it opened (with their pid) and `teardown` closes and quits only those; labels name the app; a restored-window launch fails instead of guessing. Tests: `python3 -m py_compile scripts/smoke/*.py`, `swift build --build-tests` and `scripts/lint.sh` exit 0; full suite at 770e51a exit 0, 644 tests in 63 suites passed, 0 failed. Reviews: round 1 CHANGES_REQUESTED (six findings, all fixed), round 2 APPROVED (three minor findings, fixed), round 3 APPROVED. The manual run on the owner's Mac is still open.

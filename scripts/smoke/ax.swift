@@ -19,6 +19,41 @@ if bid == "focused" {
     FileHandle.standardOutput.write(try! JSONSerialization.data(withJSONObject: ["app": front?.localizedName ?? "", "bundle": front?.bundleIdentifier ?? "", "window": window]))
     exit(0)
 }
+// Usage: ax window <CoreGraphics id> move <x> <y> | close | focus | minimize | unminimize | minimized | title:
+// acts on that one window, whatever app owns it, and prints ok, failed or not found
+// (minimized prints true or false, title its title). The owner's own windows of the same app are never
+// addressed by an app's "window 1". focus raises the window, makes it its app's main
+// window and brings the app to the front.
+if bid == "window", CommandLine.arguments.count >= 4, let id = CGWindowID(CommandLine.arguments[2]) {
+    let args = CommandLine.arguments
+    let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]])?.first
+    guard let pid = info?[kCGWindowOwnerPID as String] as? pid_t else { print("not found"); exit(1) }
+    let owner = AXUIElementCreateApplication(pid)
+    let windows = (attr(owner, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+    guard let w = windows.first(where: { var wid: CGWindowID = 0; return _AXUIElementGetWindow($0, &wid) == .success && wid == id })
+    else { print("not found"); exit(1) }
+    func set(_ e: AXUIElement, _ a: String, _ v: AnyObject) -> Bool { AXUIElementSetAttributeValue(e, a as CFString, v) == .success }
+    var ok = false
+    switch args[3] {
+    case "move" where args.count == 6:
+        var p = CGPoint(x: Double(args[4]) ?? 0, y: Double(args[5]) ?? 0)
+        ok = set(w, kAXPositionAttribute, AXValueCreate(.cgPoint, &p)!)
+    case "close":
+        if let b = attr(w, kAXCloseButtonAttribute) { ok = AXUIElementPerformAction(b as! AXUIElement, kAXPressAction as CFString) == .success }
+    case "focus":
+        ok = AXUIElementPerformAction(w, kAXRaiseAction as CFString) == .success
+        _ = set(w, kAXMainAttribute, kCFBooleanTrue)
+        ok = set(owner, kAXFrontmostAttribute, kCFBooleanTrue) && ok
+    case "minimize", "unminimize":
+        ok = set(w, kAXMinimizedAttribute, args[3] == "minimize" ? kCFBooleanTrue : kCFBooleanFalse)
+    case "minimized":
+        print((attr(w, kAXMinimizedAttribute) as? Bool) == true); exit(0)
+    case "title":
+        print(attr(w, kAXTitleAttribute) as? String ?? ""); exit(0)
+    default: break
+    }
+    print(ok ? "ok" : "failed"); exit(ok ? 0 : 1)
+}
 guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bid).first else { print("{}"); exit(0) }
 let root = AXUIElementCreateApplication(app.processIdentifier)
 // Usage: ax <bundle-id> press <window title> <button title>: presses that button.

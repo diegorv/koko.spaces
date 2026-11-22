@@ -13,15 +13,13 @@ tracked window changes workspace across the change: each workspace's member
 window keys in state.json before it and 10 s after the replug or lid open
 are the same, which also catches macOS moving a window back to its old
 display after koko's settled scan. Then koko's log since the start must hold
-no "effect not carried out" line but the known Calculator restore one (a
-fixed-size window, MVP 02 Issue 03)."""
+no "effect not carried out" line."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
-import re, subprocess, time
+import subprocess, time
 
 LID = "--lid" in sys.argv[1:]
 TIMEOUT = 180
-KNOWN = re.compile(r"effect not carried out: restore of window \d+ \(com\.apple\.calculator\)")
 start = time.strftime("%Y-%m-%d %H:%M:%S")
 tracked = kk.tracked_window_ids()
 
@@ -110,8 +108,8 @@ else:
 
 log = subprocess.run(["/usr/bin/log", "show", "--predicate", 'subsystem == "dev.diegorv.koko-spaces"', "--start", start],
                      capture_output=True, text=True).stdout
-failed = [line for line in log.splitlines() if "effect not carried out" in line and not KNOWN.search(line)]
+failed = [line for line in log.splitlines() if "effect not carried out" in line]
 for line in failed:
     print("  ", line)
-kk.check(not failed, f"no effect failed since {start} but the known Calculator restore")
+kk.check(not failed, f"no effect failed since {start}")
 kk.finish()

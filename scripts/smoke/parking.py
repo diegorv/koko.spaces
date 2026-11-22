@@ -69,8 +69,10 @@ def switch_the_second_display(name):
     tracked = kk.tracked_window_ids()
     windows = [w["id"] for w in p["windows"] if w["id"] in tracked and w["onscreen"] and w["layer"] == 0
                and (kk.screen_of(w, p) or {}).get("key") == second["key"]]
+    owners = {w["id"]: w["owner"] for w in p["windows"]}
     kk.check(bool(hidden) and old is not None and bool(windows),
-             f"{name}: a hidden workspace {hidden}, the second display's number ({old}) and its windows {windows}")
+             f"{name}: a hidden workspace {hidden}, the second display's number ({old}) and its windows "
+             f"{[f'{owners[i]} {i}' for i in windows]}")
     if not hidden or old is None or not windows:
         return
     kk.switch(hidden[0], display=second["key"])
@@ -83,7 +85,7 @@ def switch_the_second_display(name):
         sc = next(x for x in p["screens"] if (x["x"], x["y"]) == (second["x"], second["y"]))
         frames = [kk.rect(x) for x in p["screens"]]
         placed = {w["id"]: w for w in p["windows"] if w["id"] in windows and w["layer"] == 0}
-        off = [f"{i} at ({placed[i]['x']},{placed[i]['y']})" if i in placed else f"{i} gone"
+        off = [f"{owners[i]} {i} at ({placed[i]['x']},{placed[i]['y']})" if i in placed else f"{owners[i]} {i} gone"
                for i in windows if i not in placed or not parked_at_corner(placed[i], sc, frames)]
         kk.check(not off, f"{name}: the second display's windows {label} at its {corner(kk.rect(sc), frames)} {off or ''}")
     kk.switch(old, display=second["key"])

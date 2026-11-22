@@ -5,7 +5,7 @@
 # reports what they left behind.
 #
 # Usage: scripts/smoke.sh <check> [--lid | main | other]
-#   setup        open TextEdit and Calculator in one workspace and a Finder window in another, keep a third empty, and put a Finder window on the second display
+#   setup        open a Terminal and a Chrome window in one workspace, a Finder window and a single-window app it launches (Spotify, WhatsApp…) in another, keep a third empty, put a Finder window on the second display, and record them in .build/smoke/owned.json
 #   desk_check   each display's workspace, every tracked window, and whether any parked window shows
 #   parking      parked windows across six arrangements of a second display, and a window parked from the second display stays at its corner (needs displayplacer)
 #   race         [main|other] on that display (main by default), an app activation followed at once by a switch: does the desk snap back? (needs "Click wallpaper to reveal desktop: Only in Stage Manager")
@@ -13,12 +13,13 @@
 #   zones        on every display, a drag there snaps into both halves and the focus border shows (needs a two-zone layout such as Halves on every display)
 #   inset        on every display, a snapped window's top is at the visible frame top plus barTopInset (needs a two-zone layout on every display)
 #   unplug       you unplug and replug the second display (--lid: close and open the lid); the desk survives it
-#   displays     windows moved or dragged onto the other display join its workspace, and a click there then ⌃⌥⌘ and a digit switches only that display, in arrangements A and B (needs displayplacer and "Click wallpaper to reveal desktop: Only in Stage Manager")
-#   teardown     close the windows setup opened
+#   displays     VS Code, iTerm and Chrome windows moved or dragged onto the other display join its workspace, and a click there then ⌃⌥⌘ and a digit switches only that display, in arrangements A and B (needs displayplacer and "Click wallpaper to reveal desktop: Only in Stage Manager")
+#   teardown     close the windows the smoke opened and quit the apps it launched (owned.json); the owner's own windows and apps stay
 #
-# Needs: koko running and trusted, three workspaces not shown on another
-# display, one of them empty, and the Accessibility permission for the
-# terminal that runs this (keys, clicks and drags are synthesized). The
+# Needs: koko running and trusted, Terminal, Google Chrome, iTerm and Visual
+# Studio Code installed, three workspaces not shown on another display, one
+# of them empty, and the Accessibility permission for the terminal that runs
+# this (keys, clicks and drags are synthesized). The
 # checks switch workspaces, move the pointer and press keys: run them when
 # the Mac is not in use.
 set -eu

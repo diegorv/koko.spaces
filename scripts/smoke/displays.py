@@ -5,35 +5,40 @@ above it at (-242,-1080)) and in arrangement B (the second display main, the
 MacBook below it at (242,1080)) with displayplacer, and restores A at the
 end, whatever happens.
 
-In A: a TextEdit window moved onto the second display by Accessibility, and
-another dragged there by its title bar, join its workspace, and a switch on
-the MacBook leaves both in place. In B: a window dragged from the MacBook
-onto the second display joins its (the main display's) workspace, and a
-window moved from the second display onto the MacBook joins the MacBook's
-workspace and stays there through a switch on the main display.
+In A: a VS Code window moved onto the second display by Accessibility, and
+an iTerm window dragged there by its title bar, join its workspace, and a
+switch on the MacBook leaves both in place. In B: a Chrome window dragged
+from the MacBook onto the second display joins its (the main display's)
+workspace, and an iTerm window moved from the second display onto the
+MacBook joins the MacBook's workspace and stays there through a switch on
+the main display. The apps rotate so a quirk of one shows, and every label
+names the app it drove.
 
 In both, a click on the second display's bare desktop, then ⌃⌥⌘ and the
 number of a hidden workspace, switches only the second display (MVP 03
 Issue 09): the click changes no display's workspace, the MacBook's windows
 keep their frames, and the second display's old windows show on no display.
-The click needs "Click wallpaper to reveal desktop" set to "Only in Stage
-Manager"; with "Always" it slides every window aside, so the check exits 2.
+When the owner's windows cover the second display, they move aside for the
+click and back after (kk.aside_bare_point), and the label says so. The click
+needs "Click wallpaper to reveal desktop" set to "Only in Stage Manager";
+with "Always" it slides every window aside, so the check exits 2.
 
 In both, ⌃⌥⌘⇧ and the number of the workspace the second display shows,
-pressed with a TextEdit window of the MacBook in front, sends that window
-there: it shows on the second display, a member of its workspace (MVP 03
-Issue 10).
+pressed with a window of the MacBook in front (Chrome in A, VS Code in B),
+sends that window there: it shows on the second display, a member of its
+workspace (MVP 03 Issue 10).
 
 kk.switch acts on the main display, and each arrangement opens its own
-windows after its change. Needs exactly two displays, one of them the
-MacBook's, and two workspaces the main display can switch to plus a hidden
-one (scripts/smoke.sh setup leaves them)."""
+windows after its change (kk.open_window); the check closes them at the end
+and quits the apps it launched for them (kk.release), nothing else. Needs
+exactly two displays, one of them the MacBook's, and two workspaces the main
+display can switch to plus a hidden one (scripts/smoke.sh setup leaves
+them)."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
 import re, subprocess
 
-TEXT = "koko displays"
-
+opened = []
 listing = subprocess.run(["displayplacer", "list"], capture_output=True, text=True).stdout
 specs = re.findall(r'"(id:[^"]+)"', listing.strip().splitlines()[-1])
 if len(specs) != 2:
@@ -65,31 +70,22 @@ def displays():
     return macbook, next(s for s in screens if s is not macbook)
 
 
-def text_edit_ids():
-    return {w["id"] for w in kk.app_windows("TextEdit")}
-
-
-def open_window(screen):
-    """Opens a TextEdit window, moves it onto `screen` by Accessibility and
-    returns its CoreGraphics id, or None when none appeared."""
-    before = text_edit_ids()
-    kk.activate("TextEdit")
-    kk.osa(f'tell application "TextEdit" to make new document with properties {{text:"{TEXT}"}}')
-    kk.sleep(2)
-    kk.move_window("TextEdit", screen["x"] + 100, screen["y"] + 120)
+def open_window(app, screen):
+    """Opens a window of `app` (kk.open_window), moves it onto `screen` by
+    Accessibility and returns its CoreGraphics id, or None when none appeared."""
+    window_id = kk.open_window(app, "displays")
+    if window_id is None:
+        return None
+    opened.append(window_id)
+    kk.move_onto(window_id, screen)
     kk.sleep(3)
-    new = text_edit_ids() - before
-    return next(iter(new), None)
-
-
-def window(window_id):
-    return next((w for w in kk.app_windows("TextEdit") if w["id"] == window_id), None)
+    return window_id
 
 
 def check_in(window_id, screen, label):
     """Checks that the window is shown, centred on `screen` and a member of
     the workspace koko shows there."""
-    w = window(window_id)
+    w = kk.window(window_id)
     on = (kk.screen_of(w) or {}).get("key") if w else None
     shown = kk.shown_on(screen["key"]) if screen["key"] else None
     member = kk.workspace_of(window_id)
@@ -98,16 +94,17 @@ def check_in(window_id, screen, label):
 
 
 def drag_title_bar(window_id, screen):
-    w = window(window_id)
+    w = kk.window(window_id)
     if w is None:
         return
     kk.drag(w["x"] + w["w"] / 2, w["y"] + 12, screen["x"] + screen["w"] / 2, screen["y"] + screen["h"] / 2)
     kk.sleep(3)
 
 
-def switch_on_main_and_back(label, window_ids, screen):
+def switch_on_main_and_back(label, windows, screen):
     """Switches the main display to another workspace and back, checking
-    after the first switch that each window stays where it is."""
+    after the first switch that each window, an (app, id) pair, stays where
+    it is."""
     main = next(s for s in kk.screens() if s["isMain"])
     current = kk.shown_on(main["key"])
     target = next((n for n in kk.main_numbers() if n != current), None)
@@ -115,8 +112,8 @@ def switch_on_main_and_back(label, window_ids, screen):
     if target is None:
         return
     kk.switch_and_wait(target)
-    for window_id in window_ids:
-        check_in(window_id, screen, f"{label}, after a switch on {main['name']}")
+    for app, window_id in windows:
+        check_in(window_id, screen, f"{label}: the {app} window, after a switch on {main['name']}")
     kk.switch_and_wait(current)
 
 
@@ -136,10 +133,11 @@ def switch_only_the_other_display(label, macbook, other):
     shown_ids = set(s["desk"]["shown"].values())
     hidden = [w["number"] for w in s["workspaces"] if w.get("number") is not None and w["id"] not in shown_ids]
     old = kk.shown_on(other["key"])
-    point = kk.bare_point(other)
+    point, moved, undo = kk.aside_bare_point(other)
     kk.check(bool(hidden) and old is not None and point is not None,
-             f"{label}: a hidden workspace {hidden}, {other['name']}'s number ({old}) and a bare point {point}")
+             f"{label}: a hidden workspace {hidden}, {other['name']}'s number ({old}) and a bare point {point}{moved}")
     if not hidden or old is None or point is None:
+        undo()
         return
     target = hidden[0]
     p = kk.probe()
@@ -165,75 +163,68 @@ def switch_only_the_other_display(label, macbook, other):
     kk.key(kk.DIGIT[old])
     kk.wait(lambda: kk.shown_on(other["key"]) == old)
     kk.sleep(1)
+    undo()
 
 
-def send_to_the_other_display(label, macbook, other):
-    """Opens a TextEdit window on `macbook` and sends it with ⌃⌥⌘⇧ and the
+def send_to_the_other_display(label, app, macbook, other):
+    """Opens a window of `app` on `macbook` and sends it with ⌃⌥⌘⇧ and the
     number of the workspace `other` shows; it must then show on `other`."""
     number = kk.shown_on(other["key"])
-    sent = open_window(macbook)
+    sent = open_window(app, macbook)
     kk.check(number is not None and sent is not None,
-             f"{label}: {other['name']}'s number ({number}) and a TextEdit window on {macbook['name']}")
+             f"{label}: {other['name']}'s number ({number}) and a {app} window on {macbook['name']}")
     if number is None or sent is None:
         return
-    check_in(sent, macbook, f"{label}: the window to send")
-    kk.activate("TextEdit")
+    check_in(sent, macbook, f"{label}: the {app} window to send")
+    if not kk.focus(sent):
+        return
     kk.key(kk.DIGIT[number], kk.SHIFT_MODS)
     def arrived():
-        w = window(sent)
+        w = kk.window(sent)
         return w is not None and (kk.screen_of(w) or {}).get("key") == other["key"]
     kk.wait(arrived)
     kk.sleep(1)
-    check_in(sent, other, f"{label}: sent with ⌃⌥⌘⇧{number}")
+    check_in(sent, other, f"{label}: the {app} window sent with ⌃⌥⌘⇧{number}")
 
 
 try:
     place((0, 0), (-242, -1080))
     macbook, other = displays()
     kk.check(macbook["isMain"], f"arrangement A: {macbook['name']} is main")
-    moved = open_window(macbook)
-    kk.check(moved is not None, "A: a TextEdit window opened")
+    moved = open_window("Visual Studio Code", macbook)
     if moved is not None:
-        check_in(moved, macbook, "A: the new window")
-        kk.move_window("TextEdit", other["x"] + 200, other["y"] + 150)
+        check_in(moved, macbook, "A: the new VS Code window")
+        kk.move_onto(moved, other, 0.1)
         kk.sleep(3)
-        check_in(moved, other, "A: moved by Accessibility")
-    dragged = open_window(macbook)
-    kk.check(dragged is not None, "A: a second TextEdit window opened")
+        check_in(moved, other, "A: the VS Code window moved by Accessibility")
+    dragged = open_window("iTerm", macbook)
     if dragged is not None:
-        check_in(dragged, macbook, "A: the second window")
+        check_in(dragged, macbook, "A: the new iTerm window")
         drag_title_bar(dragged, other)
-        check_in(dragged, other, "A: dragged by its title bar")
-    switch_on_main_and_back("A", [w for w in (moved, dragged) if w is not None], other)
+        check_in(dragged, other, "A: the iTerm window dragged by its title bar")
+    switch_on_main_and_back("A", [(app, w) for app, w in (("VS Code", moved), ("iTerm", dragged)) if w is not None],
+                            other)
     switch_only_the_other_display("A", macbook, other)
-    send_to_the_other_display("A", macbook, other)
+    send_to_the_other_display("A", "Google Chrome", macbook, other)
 
     place((242, 1080), (0, 0))
     macbook, other = displays()
     kk.check(other["isMain"], f"arrangement B: {other['name']} is main")
-    dragged = open_window(macbook)
-    kk.check(dragged is not None, "B: a TextEdit window opened")
+    dragged = open_window("Google Chrome", macbook)
     if dragged is not None:
-        check_in(dragged, macbook, "B: the new window")
+        check_in(dragged, macbook, "B: the new Chrome window")
         drag_title_bar(dragged, other)
-        check_in(dragged, other, "B: dragged onto the main display")
-    moved = open_window(other)
-    kk.check(moved is not None, "B: a second TextEdit window opened")
+        check_in(dragged, other, "B: the Chrome window dragged onto the main display")
+    moved = open_window("iTerm", other)
     if moved is not None:
-        check_in(moved, other, "B: the second window")
-        kk.move_window("TextEdit", macbook["x"] + 150, macbook["y"] + 150)
+        check_in(moved, other, "B: the new iTerm window")
+        kk.move_onto(moved, macbook, 0.1)
         kk.sleep(3)
-        check_in(moved, macbook, "B: moved onto the MacBook by Accessibility")
-        switch_on_main_and_back("B", [moved], macbook)
+        check_in(moved, macbook, "B: the iTerm window moved onto the MacBook by Accessibility")
+        switch_on_main_and_back("B", [("iTerm", moved)], macbook)
     switch_only_the_other_display("B", macbook, other)
-    send_to_the_other_display("B", macbook, other)
+    send_to_the_other_display("B", "Visual Studio Code", macbook, other)
 finally:
     place((0, 0), (-242, -1080))
-    # TextEdit refuses `every document whose text is …` (error -1700), so
-    # each document is compared in a loop.
-    kk.osa('tell application "TextEdit"',
-           'repeat with d in (get every document)',
-           f'if (text of d as text) is "{TEXT}" then close d saving no',
-           'end repeat',
-           'end tell')
+    kk.release(opened)
 kk.finish()
