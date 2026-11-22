@@ -213,6 +213,40 @@ struct EngineBarSnapshotTests {
         #expect(notifier.postCount == 1)
     }
 
+    /// A click on the AW2724HF's bare desktop changes only the focused
+    /// display, which state.json does not hold: the bar still learns that
+    /// the AW's workspace is now the focused one.
+    @Test
+    func `a click that only moves the focus to the other display writes a snapshot with its workspace as focused`()
+        async throws
+    {
+        let displays = OwnerDisplays.arrangementA
+        let engine = makeEngine(displays: displays)
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        await engine.process(
+            .launched(
+                persisted: nil, observation: await windowSystem.observe(displays: displays, time: scheduler.now),
+                bootSession: bootSession))
+        await settle(engine)
+        let before = try #require(snapshotFile.written.last)
+        let awWorkspace = try #require(before.displays.first { $0.id == OwnerDisplays.externalID.key }?.active)
+        #expect(before.focused == before.active)
+        let (calls, writes, posts) = (log.calls.count, snapshotFile.written.count, notifier.postCount)
+
+        let bareDesktop = CGPoint(x: displays[1].frame.x + 1700, y: displays[1].frame.y + 900)
+        await engine.process(.pointer(.down(location: bareDesktop, window: nil)))
+        await settle(engine)
+
+        let after = try #require(snapshotFile.written.last)
+        #expect(snapshotFile.written.count == writes + 1)
+        #expect(notifier.postCount == posts + 1)
+        #expect(Array(log.calls[calls...]) == [.snapshotWritten, .deskChangePosted])
+        #expect(after.focused == awWorkspace)
+        #expect(after.active == before.active)
+        #expect(after.displays == before.displays)
+    }
+
     @Test func `a failed snapshot write posts nothing, and the next change writes and posts again`() async {
         let engine = await launchedEngine()
         snapshotFile.error = WriteFailed()

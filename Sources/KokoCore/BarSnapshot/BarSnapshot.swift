@@ -105,6 +105,12 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
     /// known. Today's bar lights the workspace it names, so it keeps this
     /// meaning; `displays` tells what each display shows.
     package let active: Int?
+    /// The id of the workspace the focused display shows (`targetWorkspace`:
+    /// the main display's while no display is focused); nil, encoded as
+    /// `null`, when that display shows none. The bar lights it on every
+    /// display, as AeroSpace's focused workspace. Added within protocol
+    /// version 1.
+    package let focused: Int?
     /// In the state's order: by number, then creation.
     package let workspaces: [Workspace]
     /// Every connected display, the main display first, then the others by
@@ -119,6 +125,7 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
         self.pid = pid
         ready = state.isLaunched
         active = state.mainDisplay.flatMap { state.desk.shown[$0.id] }?.rawValue
+        focused = state.targetWorkspace?.id.rawValue
         displays = state.displaysInReadingOrder.map {
             Display(
                 id: $0.id.key,
@@ -135,13 +142,14 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
         }
     }
 
-    /// Writes `null` for a nil `active`; the synthesized encoder would leave the key out.
+    /// Writes `null` for a nil `active` or `focused`; the synthesized encoder would leave the key out.
     package func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(protocolVersion, forKey: .protocolVersion)
         try container.encode(pid, forKey: .pid)
         try container.encode(ready, forKey: .ready)
         try container.encode(active, forKey: .active)
+        try container.encode(focused, forKey: .focused)
         try container.encode(workspaces, forKey: .workspaces)
         try container.encode(displays, forKey: .displays)
     }

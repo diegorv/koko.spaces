@@ -128,6 +128,7 @@ struct BarSnapshotTests {
                       "isMain" : true
                     }
                   ],
+                  "focused" : 1,
                   "pid" : 68444,
                   "protocolVersion" : 1,
                   "ready" : true,
@@ -209,6 +210,7 @@ struct BarSnapshotTests {
                       "isMain" : false
                     }
                   ],
+                  "focused" : 1,
                   "pid" : 68444,
                   "protocolVersion" : 1,
                   "ready" : true,
@@ -238,6 +240,20 @@ struct BarSnapshotTests {
         #expect(
             try JSONDecoder().decode(BarSnapshot.self, from: data)
                 == BarSnapshot(state: state, pid: 68444, appName: appName))
+    }
+
+    /// The bar lights one workspace on every display, as AeroSpace's does:
+    /// the one the focused display shows.
+    @Test func `focused names the workspace the focused display shows, the main display's when none is focused`() {
+        var state = twoDisplays
+        #expect(state.focusedDisplay == nil)
+        #expect(BarSnapshot(state: state, pid: 68444, appName: appName).focused == 1)
+
+        state.focusedDisplay = Fixtures.externalID
+        let snapshot = BarSnapshot(state: state, pid: 68444, appName: appName)
+
+        #expect(snapshot.focused == 2)
+        #expect(snapshot.active == 1)
     }
 
     @Test func `in arrangement B the AW2724HF is main, so it comes first and gives active`() {

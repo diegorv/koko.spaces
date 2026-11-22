@@ -33,7 +33,9 @@ extension Engine {
     /// changed. A title-only change is written after `titleWriteDelay`, or
     /// as soon as the session locks or another write comes first. Only a
     /// change other than titles is followed by the bar's snapshot: titles
-    /// are not in it.
+    /// are not in it. A change state.json does not hold that moves the
+    /// focused display's workspace (a click on the other display) writes
+    /// the snapshot alone, since the bar lights that workspace.
     func persist(after event: Event, from before: WorkspaceState) async {
         switch before.runtimeStateChange(to: state) {
         case .other:
@@ -45,7 +47,15 @@ extension Engine {
                 self?.startWrite()
             }
         case .none:
-            break
+            if before.targetWorkspace?.id != state.targetWorkspace?.id {
+                let previous = writing
+                startSnapshotWrite(
+                    of: state,
+                    after: Task {
+                        await previous?.value
+                        return true
+                    })
+            }
         }
         if titleWrite != nil, case .observed(let observation) = event, observation.isSessionLocked {
             await writeRuntimeState()
