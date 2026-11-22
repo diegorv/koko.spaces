@@ -57,6 +57,7 @@ extension WorkspaceState {
         let connected = Set(displays.map(\.id))
         let gone = old.filter { !connected.contains($0.id) }
         if let focused = focusedDisplay, !connected.contains(focused) { focusedDisplay = nil }
+        if let clicked = desktopClickDisplay, !connected.contains(clicked) { desktopClickDisplay = nil }
 
         let builtBefore = desk.buildDisplay.flatMap { desk.shown[$0] }
         if desk.shown.isEmpty, let first = workspaces.first { desk.shown[main.id] = first.id }

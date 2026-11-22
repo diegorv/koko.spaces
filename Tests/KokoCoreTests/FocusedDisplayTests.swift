@@ -130,6 +130,104 @@ struct FocusedDisplayTests {
         #expect(state.focusedDisplay == (isTheExternalFocused ? nil : macBook))
     }
 
+    /// Finder, in front with no window after a click on the bare desktop: an app koko tracks no window of.
+    private let finder: Int32 = 950
+
+    /// After a click on the AW2724HF's bare desktop, a reading can still name
+    /// Terminal's window 11, which had the keyboard before it: an activation,
+    /// or an observation whose frontmost app is still Terminal once Finder's
+    /// activation has cleared the focused window.
+    @Test(arguments: ["activation", "observation"])
+    func `after a click on a bare desktop, an activation of no tracked window takes the focus back to its display`(
+        late: String
+    ) {
+        var state = desk()
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        pointerDown(&state, at: onTheExternal)
+        #expect(state.focusedDisplay == external)
+
+        if late == "activation" {
+            _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        } else {
+            _ = state.handle(.activated(pid: finder, focusedWindow: nil))
+            var observation = Fixtures.observation(
+                displays: Fixtures.arrangementA, apps: [terminal(), notes(), mail()])
+            observation.frontmostPID = 501
+            observation.frontmostWindow = 11
+            _ = state.handle(.observed(observation))
+        }
+        #expect(state.focusedDisplay == macBook)
+        _ = state.handle(.activated(pid: finder, focusedWindow: nil))
+
+        expectInvariantsHold(state)
+        #expect(state.focusedWindow == nil)
+        #expect(state.focusedDisplay == external)
+    }
+
+    @Test(arguments: ["a mouse-down on a window on the MacBook", "a switch to the MacBook's workspace", "an unplug"])
+    func `a click on a window, a switch or an unplug ends a bare-desktop click`(then: String) {
+        var state = desk()
+        pointerDown(&state, at: onTheExternal)
+
+        switch then {
+        case "a mouse-down on a window on the MacBook":
+            let window = Fixtures.listed(11, pid: 501, bounds: Frame(x: 40, y: 60, width: 800, height: 500))
+            _ = state.handle(.pointer(.down(location: CGPoint(x: 100, y: 100), window: window)))
+        case "a switch to the MacBook's workspace":
+            _ = state.handle(.switchTo(workspace1))
+        default:
+            _ = state.handle(
+                .observed(
+                    Fixtures.observation(
+                        displays: Fixtures.arrangementA.filter(\.isMain), apps: [terminal(), notes(), mail()])))
+        }
+        let expected = then == "an unplug" ? nil : macBook
+        #expect(state.focusedDisplay == expected)
+        _ = state.handle(.activated(pid: finder, focusedWindow: nil))
+
+        expectInvariantsHold(state)
+        #expect(state.focusedDisplay == expected)
+    }
+
+    /// A settled observation of arrangement A whose frontmost app is `pid`
+    /// with its focused window `window`.
+    private func scan(front pid: Int32, window: UInt32?) -> Observation {
+        var observation = Fixtures.observation(displays: Fixtures.arrangementA, apps: [terminal(), notes(), mail()])
+        observation.frontmostPID = pid
+        observation.frontmostWindow = window
+        return observation
+    }
+
+    /// After a click on the AW2724HF's bare desktop, its scan finds Finder
+    /// in front with no window. ⌘Tab then focuses Terminal's window 11 on
+    /// the MacBook, and the scan after it names that window in front: the
+    /// click's readings are over. A dialog of Terminal, or koko's activation
+    /// after a send that empties Workspace 1, leaves the MacBook focused
+    /// (owner answer 5).
+    @Test(arguments: ["a dialog", "a send"])
+    func `after a bare-desktop click and ⌘Tab to a tracked window, an untracked activation keeps its display`(
+        then: String
+    ) {
+        var state = desk()
+        pointerDown(&state, at: onTheExternal)
+        _ = state.handle(.activated(pid: finder, focusedWindow: nil))
+        _ = state.handle(.observed(scan(front: finder, window: nil)))
+        #expect(state.focusedDisplay == external)
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        _ = state.handle(.observed(scan(front: 501, window: 11)))
+        #expect(state.focusedDisplay == macBook)
+
+        if then == "a dialog" {
+            _ = state.handle(.activated(pid: 501, focusedWindow: 999))
+        } else {
+            #expect(state.handle(.sendFrontWindow(toNumber: 3)).contains(.activateKoko))
+            _ = state.handle(.activated(pid: Fixtures.kokoPID, focusedWindow: nil))
+        }
+
+        expectInvariantsHold(state)
+        #expect(state.focusedDisplay == macBook)
+    }
+
     @Test func `a relaunch starts with no focused display`() {
         var before = desk()
         pointerDown(&before, at: onTheExternal)
@@ -145,6 +243,10 @@ struct FocusedDisplayTests {
 
         expectInvariantsHold(state)
         #expect(state.isLaunched)
+        #expect(state.focusedDisplay == nil)
+
+        // The click before the relaunch is not brought back either.
+        _ = state.handle(.activated(pid: finder, focusedWindow: nil))
         #expect(state.focusedDisplay == nil)
     }
 }

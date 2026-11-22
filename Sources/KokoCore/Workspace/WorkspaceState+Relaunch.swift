@@ -40,6 +40,7 @@ extension WorkspaceState {
         focusHistory = []
         focusedWindow = nil
         focusedDisplay = nil
+        desktopClickDisplay = nil
         namePrompt = nil
         // Show all is temporary: a relaunch resumes the active workspace.
         if desk.view == .showingAll { desk.view = .normal }

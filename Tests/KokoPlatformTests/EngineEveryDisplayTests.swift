@@ -512,6 +512,169 @@ struct EngineEveryDisplayTests {
             })
     }
 
+    /// What reaches koko after a click on the AW2724HF's bare desktop while
+    /// T3 Code's window on the MacBook has the keyboard. Finder comes to the
+    /// front with no window, and one reading still names T3 Code's window
+    /// after the click. Which one the real Mac sends was not probed (MVP 03
+    /// Issue 22), so both are replayed.
+    enum LateReading: CaseIterable, CustomTestStringConvertible {
+        /// Finder's focus change asks for a scan that ends before macOS
+        /// reports Finder in front, so its frontmost app is still T3 Code.
+        case scanBeforeFinderIsFront
+        /// T3 Code posts a focus change for its own window after it lost the
+        /// keyboard, as Chrome did in the background (MVP 03 Issue 21).
+        case focusChangeOfTheAppThatLostTheKeyboard
+
+        var testDescription: String {
+            switch self {
+            case .scanBeforeFinderIsFront: "a scan before Finder is in front"
+            case .focusChangeOfTheAppThatLostTheKeyboard: "a late focus change of T3 Code"
+            }
+        }
+    }
+
+    /// The Issue's steps on arrangement A: T3 Code's window 11 in Workspace
+    /// 1 on the MacBook has the keyboard, GitHub Desktop's window 21 is in
+    /// Workspace 2 on the AW2724HF, and Workspace 3 is empty and hidden. A
+    /// click on the AW2724HF's bare desktop (the pointer service sends the
+    /// mouse-down with no window and, with nothing grabbed, no mouse-up,
+    /// then asks for a scan), Finder's activation with no window and `late`,
+    /// in the order the platform sends them. ⌃⌥⌘3 then switches the
+    /// AW2724HF alone.
+    @Test(.timeLimit(.minutes(1)), arguments: LateReading.allCases)
+    func `a click on the other display's bare desktop then a hotkey switches that display alone`(
+        late: LateReading
+    ) async throws {
+        let arrangement = Self.arrangements[0]
+        let (t3Code, finder): (Int32, Int32) = (801, 803)
+        let t3Code11 = LiveBinding(pid: t3Code, processStart: 8_010, windowID: 11)
+        let gitHub21 = LiveBinding(pid: 802, processStart: 8_020, windowID: 21)
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: t3Code, "com.t3tools.t3code", windowID: 11, frame: arrangement.onMain),
+            Self.app(pid: 802, "com.github.GitHubClient", windowID: 21, frame: arrangement.onOther),
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.finder"), pid: finder, processStart: 8_030,
+                activationPolicy: .regular, isKoko: false, answer: .answered([])),
+        ])
+        let engine = await runningEngine(windowSystem)
+        defer { engine.finish() }
+        let (macBook, external) = (OwnerDisplays.macBookID, OwnerDisplays.externalID)
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        await settle(engine)
+        #expect(engine.state.desk.shown == [macBook: WorkspaceID(rawValue: 1), external: WorkspaceID(rawValue: 2)])
+        windowSystem.frontmostWindow = 11
+        engine.requestScan(thenActivate: t3Code)
+        await settle(engine)
+        #expect(engine.state.focusedDisplay == macBook)
+
+        let bareDesktop = CGPoint(x: 1582, y: -105)
+        engine.send(.pointer(.down(location: bareDesktop, window: nil)))
+        engine.requestScan()
+        switch late {
+        case .scanBeforeFinderIsFront:
+            engine.send(.activated(pid: finder, focusedWindow: nil))
+            engine.requestScan(thenActivate: finder)
+            await settle(engine)
+            windowSystem.frontmostWindow = nil
+            engine.requestScan(thenActivate: finder)
+        case .focusChangeOfTheAppThatLostTheKeyboard:
+            windowSystem.frontmostWindow = nil
+            engine.requestScan(thenActivate: finder)
+            engine.send(.activated(pid: finder, focusedWindow: nil))
+            engine.requestScan(thenActivate: finder)
+            await settle(engine)
+            engine.send(.activated(pid: t3Code, focusedWindow: 11))
+            engine.requestScan(thenActivate: t3Code)
+        }
+        await settle(engine)
+        #expect(engine.state.focusedDisplay == external)
+        let callsBefore = windowSystem.calls.count
+
+        let hotkey = try #require(
+            HotkeySettings().bindings.first {
+                $0.keys == KeyCombination("3", modifiers: [.control, .option, .command])
+            })
+        engine.send(hotkey.event)
+        await settle(engine)
+
+        let calls = windowSystem.calls.dropFirst(callsBefore)
+        #expect(engine.state.invariantViolations() == [])
+        #expect(engine.state.desk.shown == [macBook: WorkspaceID(rawValue: 1), external: WorkspaceID(rawValue: 3)])
+        #expect(calls.contains { if case .park(gitHub21, _) = $0 { true } else { false } })
+        #expect(
+            !calls.contains { call in
+                switch call {
+                case .restore(let binding, _), .park(let binding, _), .focus(let binding): binding == t3Code11
+                case .activateKoko: false
+                }
+            })
+        #expect(windowSystem.frame(of: 11) == arrangement.onMain)
+    }
+
+    /// The Issue's desk, then a click on the AW2724HF's bare desktop whose
+    /// scan finds Finder in front with no window, and ⌘Tab back to T3
+    /// Code's window 11 on the MacBook, whose scan names it in front.
+    /// ⌃⌥⌘⇧3 sends it to Workspace 3, which empties Workspace 1, so koko
+    /// activates itself. The keyboard stays on the MacBook (owner answer
+    /// 5): ⌃⌥⌘3 then switches the MacBook alone.
+    @Test(.timeLimit(.minutes(1)))
+    func `after a bare-desktop click and ⌘Tab back, a send that activates koko keeps the display sent from`()
+        async throws
+    {
+        let arrangement = Self.arrangements[0]
+        let (t3Code, finder, koko): (Int32, Int32, Int32) = (801, 803, 804)
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: t3Code, "com.t3tools.t3code", windowID: 11, frame: arrangement.onMain),
+            Self.app(pid: 802, "com.github.GitHubClient", windowID: 21, frame: arrangement.onOther),
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.finder"), pid: finder, processStart: 8_030,
+                activationPolicy: .regular, isKoko: false, answer: .answered([])),
+        ])
+        let engine = await runningEngine(windowSystem)
+        defer { engine.finish() }
+        let (macBook, external) = (OwnerDisplays.macBookID, OwnerDisplays.externalID)
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        await settle(engine)
+        windowSystem.frontmostWindow = 11
+        engine.requestScan(thenActivate: t3Code)
+        await settle(engine)
+
+        engine.send(.pointer(.down(location: CGPoint(x: 1582, y: -105), window: nil)))
+        windowSystem.frontmostWindow = nil
+        engine.requestScan()
+        engine.send(.activated(pid: finder, focusedWindow: nil))
+        engine.requestScan(thenActivate: finder)
+        await settle(engine)
+        #expect(engine.state.focusedDisplay == external)
+        windowSystem.frontmostWindow = 11
+        engine.send(.activated(pid: t3Code, focusedWindow: 11))
+        engine.requestScan(thenActivate: t3Code)
+        await settle(engine)
+        #expect(engine.state.focusedDisplay == macBook)
+
+        let callsBefore = windowSystem.calls.count
+        engine.send(try sendBinding(3))
+        await settle(engine)
+        #expect(windowSystem.calls.dropFirst(callsBefore).contains(.activateKoko))
+        // koko's activation, as the app's own trigger reports it.
+        windowSystem.frontmostWindow = nil
+        engine.send(.activated(pid: koko, focusedWindow: nil))
+        await settle(engine)
+        #expect(engine.state.focusedDisplay == macBook)
+
+        let hotkey = try #require(
+            HotkeySettings().bindings.first {
+                $0.keys == KeyCombination("3", modifiers: [.control, .option, .command])
+            })
+        engine.send(hotkey.event)
+        await settle(engine)
+
+        #expect(engine.state.invariantViolations() == [])
+        #expect(engine.state.desk.shown == [macBook: WorkspaceID(rawValue: 3), external: WorkspaceID(rawValue: 2)])
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: arrangements)
     func `Rename… opens for the workspace of the other display while that display has the focus`(
         arrangement: Arrangement

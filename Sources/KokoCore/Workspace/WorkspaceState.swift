@@ -30,9 +30,28 @@ package struct WorkspaceState: Equatable, Sendable {
     /// of the last activated tracked window (or observation's frontmost
     /// one), the last mouse-down, the last switch, or the display the
     /// focused window crossed to. koko's own activation and untracked
-    /// windows leave it alone, and it is nil once that display goes away.
+    /// windows leave it alone, except after a click on the bare desktop
+    /// (`desktopClickDisplay`), and it is nil once that display goes away.
     /// Transient, never part of the runtime state.
     package var focusedDisplay: DisplayID?
+    /// The display of the last mouse-down while it was on the bare desktop,
+    /// as long as the readings that click causes last: an activation naming
+    /// no tracked window (Finder in front with no window) makes it the
+    /// focused display again. After the click a reading can still name the
+    /// window that had the keyboard before it and move the focus to that
+    /// window's display; the platform's last reading names the app really in
+    /// front (MVP 03 Issue 22). A settled observation naming a tracked window
+    /// in front after one that named no tracked window in front
+    /// (`desktopClickSawNoTrackedFront`) ends it: that window was focused
+    /// after the click (⌘Tab), so a dialog or koko's own activation keeps its
+    /// display. A mouse-down on a window, a switch, `newWorkspace`,
+    /// `cancelNewWorkspace`, a relaunch and that display going away end it
+    /// too. Transient, never part of the runtime state.
+    package var desktopClickDisplay: DisplayID?
+    /// Whether a settled observation since the bare-desktop click of
+    /// `desktopClickDisplay` named no tracked window in front; meaningless
+    /// while that is nil. Transient, never part of the runtime state.
+    package var desktopClickSawNoTrackedFront = false
     /// The new workspace the name prompt asks a name for, while the prompt
     /// is open: from `newWorkspace` until its name is confirmed, it is
     /// cancelled, a switch or build mode ends. Transient, never part of the
@@ -87,8 +106,9 @@ package struct WorkspaceState: Equatable, Sendable {
 }
 
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
-/// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow` and
-/// `focusedDisplay`, which a decoded state starts afresh.
+/// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
+/// `focusedDisplay`, `desktopClickDisplay` and `desktopClickSawNoTrackedFront`,
+/// which a decoded state starts afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs

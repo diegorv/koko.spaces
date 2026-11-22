@@ -17,8 +17,10 @@ extension WorkspaceState {
     /// display the focused display: branches 1 and 2 the focused window's,
     /// branch 3 the build display, branch 4 through its switch.
     ///
-    /// An untracked window changes nothing but clear the focused window, and
-    /// a parked member of a workspace shown on any display changes nothing:
+    /// An untracked window changes nothing but clear the focused window and,
+    /// while the readings a click on the bare desktop causes last, focus
+    /// that display again (`desktopClickDisplay`). A parked member of a workspace shown on any
+    /// display changes nothing:
     /// it is parked only while left alone, and the `observed` rule restores
     /// it once that ends. koko's own focus effects name shown windows, so they take branch
     /// 1 and start no switch. koko's own activation (`activateKoko`) is that
@@ -30,6 +32,7 @@ extension WorkspaceState {
             })
         else {
             self.focusedWindow = nil
+            if let desktopClickDisplay { focusedDisplay = desktopClickDisplay }
             return []
         }
         guard case .parked(let lastShown) = window.visibility else {

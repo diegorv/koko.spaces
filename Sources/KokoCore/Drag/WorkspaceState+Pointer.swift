@@ -6,12 +6,15 @@ extension WorkspaceState {
     /// workspace shown on some display, never during show all (OQ-4); a
     /// parked window is never armed. Mouse-up always returns to idle. Every
     /// mouse-down, over a window or the bare desktop, makes the display under
-    /// it the focused display; one on no display leaves it.
+    /// it the focused display, and one over the bare desktop is remembered
+    /// (`desktopClickDisplay`); one on no display leaves both.
     mutating func track(_ pointer: PointerEvent) -> [Effect] {
         switch pointer {
         case .down(let location, let window):
             if let display = displays.first(where: { $0.frame.rect.contains(location) }) {
                 focusedDisplay = display.id
+                desktopClickDisplay = window == nil ? display.id : nil
+                desktopClickSawNoTrackedFront = false
             }
             drag = window.flatMap { grab(at: location, over: $0) }.map(DragState.armed) ?? .idle
             return []

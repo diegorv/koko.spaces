@@ -13,8 +13,9 @@ extension WorkspaceState {
     ///
     /// Switching to the workspace `display` shows re-asserts the desk: it
     /// keeps `previous`, returns effects only for windows out of place, and
-    /// focuses nothing. Either way the name prompt closes, and `display`
-    /// becomes the focused display.
+    /// focuses nothing. Either way the name prompt closes, `display`
+    /// becomes the focused display, and a click on the bare desktop before
+    /// it no longer counts (`desktopClickDisplay`).
     ///
     /// Switching to a workspace another display shows (owner question 1,
     /// ADR-0010) moves no window and changes no `shown` or `previous` entry:
@@ -39,6 +40,7 @@ extension WorkspaceState {
         desk.view = .normal
         desk.buildDisplay = nil
         namePrompt = nil
+        desktopClickDisplay = nil
         if let other = desk.shown.first(where: { $0.key != display && $0.value == target })?.key {
             focusedDisplay = other
             return (endsAMode ? reassertEveryDisplay() : [], focusEffect(on: other))
@@ -75,6 +77,7 @@ extension WorkspaceState {
         desk.shown[display] = workspace
         desk.previous[display] = active
         focusedDisplay = display
+        desktopClickDisplay = nil
         desk.view = .building
         desk.buildDisplay = display
         namePrompt = workspace
@@ -135,6 +138,7 @@ extension WorkspaceState {
         workspaces.remove(at: index)
         namePrompt = nil
         focusedDisplay = build
+        desktopClickDisplay = nil
         return reassertEveryDisplay() + focusEffect(on: build)
     }
 

@@ -210,7 +210,10 @@ extension WorkspaceState {
         for key in decision.gone.sorted(by: { $0.rawValue < $1.rawValue }) {
             forgetWindow(key)
         }
-        if isSettled { takeFrontmostFocus(from: observation) }
+        if isSettled {
+            takeFrontmostFocus(from: observation)
+            followDesktopClick(from: observation)
+        }
         for key in crossings.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
             guard let crossing = crossings[key] else { continue }
             cross(key, to: crossing.display, at: crossing.frame)
@@ -434,5 +437,27 @@ extension WorkspaceState {
         markFocused(window.key)
         focusedWindow = window.key
         focusedDisplay = window.display
+    }
+
+    /// Ends the bare-desktop click's readings (`desktopClickDisplay`) once
+    /// `observation` names a tracked window in front after an earlier one
+    /// named none: the scans the click asks for first read Finder (or
+    /// whatever has no tracked window) in front, so a tracked window in
+    /// front later was focused after the click. A scan before macOS reports
+    /// Finder in front can still name the window that lost the keyboard; it
+    /// comes before any that names Finder, so it ends nothing.
+    private mutating func followDesktopClick(from observation: Observation) {
+        guard desktopClickDisplay != nil else { return }
+        let isTrackedInFront =
+            observation.frontmostPID.flatMap { pid in
+                observation.frontmostWindow.map { windowID in
+                    windows.values.contains { $0.binding.pid == pid && $0.binding.windowID == windowID }
+                }
+            } ?? false
+        if !isTrackedInFront {
+            desktopClickSawNoTrackedFront = true
+        } else if desktopClickSawNoTrackedFront {
+            desktopClickDisplay = nil
+        }
     }
 }

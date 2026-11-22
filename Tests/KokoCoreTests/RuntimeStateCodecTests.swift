@@ -196,6 +196,17 @@ struct RuntimeStateCodecTests {
         #expect(focused.runtimeStateChange(to: state) == .none)
     }
 
+    @Test func `a bare-desktop click and the readings after it are no runtime state change`() {
+        var clicked = state
+        clicked.desktopClickDisplay = side.id
+        var read = clicked
+        read.desktopClickSawNoTrackedFront = true
+
+        #expect(state.runtimeStateChange(to: clicked) == .none)
+        #expect(clicked.runtimeStateChange(to: read) == .none)
+        #expect(read.runtimeStateChange(to: state) == .none)
+    }
+
     @Test
     func `a parked window's reported top-left round-trips, and a state saved before it was kept loads without one`()
         throws
