@@ -20,3 +20,9 @@
 - [ ] The owner answers the open questions (recorded in Comments), then the Issue is set to ready-for-agent with test-first criteria.
 
 ## Comments
+
+- 2026-11-22, owner's answers (survey):
+  1. Named variants per workspace (two or three layouts with a name, such as "side by side" and "stacked"), each remembering where each app was; the aeroespace-space variants model.
+  2. The divider sizes are remembered per variant.
+  3. One hotkey cycles the focused workspace's variants without build mode (like AeroSpace's alt-shift-a); the key is to be proposed in the criteria.
+  Issue 04 builds on the variants: a variant also names which apps go in which zone.

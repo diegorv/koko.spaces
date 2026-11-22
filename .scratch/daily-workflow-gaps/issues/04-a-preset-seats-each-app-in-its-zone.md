@@ -4,7 +4,7 @@
 
 **Files:** Sources/KokoCore/, Sources/KokoPlatform/, Sources/KokoSpaces/, Tests/KokoCoreTests/, Tests/KokoPlatformTests/, docs/spec/
 
-**Blocked by:** none
+**Blocked by:** 01
 
 **Status:** needs-triage
 
@@ -23,3 +23,11 @@
 - [ ] The owner answers the open questions (recorded in Comments), then the Issue is set to ready-for-agent with test-first criteria.
 
 ## Comments
+
+- 2026-11-22, owner's answers (survey):
+  1. The preset lives in the workspace's variant (Issue 01): a variant names which apps go in which zone.
+  2. It applies whenever a window of a named app opens or joins the workspace, and on a variant change all its apps rearrange (aeroespace-space's daemon).
+  3. Gather: only from hidden workspaces, never from a workspace shown on the other display.
+  4. Windows no zone names stay free ("keep").
+  5. A hotkey that puts the focused window in zone N, without a preset, is its own Issue: 06.
+  Blocked by 01 (variants).

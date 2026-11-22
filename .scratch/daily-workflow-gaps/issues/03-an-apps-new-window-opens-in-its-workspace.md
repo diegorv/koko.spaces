@@ -21,3 +21,9 @@
 - [ ] The owner answers the open questions (recorded in Comments), then the Issue is set to ready-for-agent with test-first criteria.
 
 ## Comments
+
+- 2026-11-22, owner's answers (survey):
+  1. Rules apply to new windows only; koko's launch and relaunch move nothing.
+  2. When the app's workspace is hidden, the focused display switches to it and shows the new window, with the keyboard on it.
+  3. Rules are by app (bundle id) only; window titles may come later.
+  4. A workspace may have a preferred display: when a ruled app's window opens, its workspace shows on that display (like AeroSpace's workspace-to-monitor-force-assignment). What happens when that display is gone (fallback to the focused display) is for the criteria.

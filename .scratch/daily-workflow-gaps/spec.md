@@ -10,3 +10,9 @@ The owner's day: workspace 1 (Herdr, VS Code, GitHub Desktop: Herdr on one side,
 | 02 | Move the shown workspace to the other display | `move-workspace-to-monitor` (owner answer 9 of MVP 03) |
 | 03 | An app's new window opens in its own workspace | `on-window-detected` + `move-node-to-workspace` |
 | 04 | A preset seats each app in its zone | presets.toml slots (`app`, `size`, `title`, `which`, gather) |
+| 05 | An accordion zone | `layout accordion`, `accordion-padding` |
+| 06 | A hotkey puts the focused window in a zone | none (keyboard placement, for apps hard to drag) |
+
+## Owner decisions, 2026-11-22
+
+Order to build, after MVP 03: 06 (zone hotkey) → 01 (variants) → 05 (accordion zone) → 04 (presets, on top of 01) → 03 (app rules) → 02 (move a workspace to the other display). Each Issue's Comments hold the owner's answers; each still needs its remaining questions settled and test-first criteria before it is ready-for-agent.

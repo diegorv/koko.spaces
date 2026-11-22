@@ -21,3 +21,8 @@
 - [ ] The owner answers the open questions (recorded in Comments), then the Issue is set to ready-for-agent with test-first criteria.
 
 ## Comments
+
+- 2026-11-22, owner's answers (survey):
+  1. Hotkey: ⌃⌥⌘→ and ⌃⌥⌘← move the focused display's workspace to the next display (cycling with more than two).
+  2. The two workspaces swap displays: neither display is left empty.
+  3. Three displays: next and previous in display order (follows from 1).
