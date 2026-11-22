@@ -35,3 +35,5 @@ A second run, with a drag: Terminal is on the AW in workspace 2. A click on its 
 ## Comments
 
 - 2026-11-22, branch `issue/21-issue-19-holds-on-the-real-mac`: Engine tests replay runs 1 and 2 and the send now targets the focused window after it crosses displays; docs/spec/send-and-hotkeys.md states what the rule reads. Full suite: 647 tests in 63 suites passed (exit 0). Reviews: round 1 CHANGES_REQUESTED (review.md), fix round ran, round 2 APPROVED (review-2.md). The manual check on the owner's Mac (runs 1 and 2, `scripts/smoke.sh displays` in A and B) is not yet done.
+
+- Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at fa62bd1 installed): run 1 (a new Terminal window moved onto the AW by Accessibility, then ⌃⌥⌘⇧3) and run 2 (the Terminal window dragged by its title bar onto the MacBook, then ⌃⌥⌘⇧1) each sent Terminal back, 3 times out of 3. `scripts/smoke.sh displays` sent the Chrome (A) and VS Code (B) windows to the other display's workspace; its only failure is the desktop-click step, which is Issue 22.
