@@ -26,7 +26,7 @@ Expected: the AW shows workspace 1, with TextEdit and Calculator mapped onto it,
 - [x] Test first (SW-20): a test that fails before the fix reproduces the steps above, with the events and the window ids the platform sends, and after the fix shows workspace 1 on the AW, TextEdit restored on the AW and focused.
 - [x] With the MacBook focused, the same steps still show workspace 1 on the MacBook (existing tests keep passing).
 - [x] docs/spec/switching-and-show-all.md states the rule and its evidence. If the cause is a platform event order, the spec says so.
-- [ ] Manual check after install (agent or owner, arrangement A; recorded in Comments): the three steps above show workspace 1 on the AW with TextEdit in front and not parked. `scripts/smoke.sh displays` and `prompts` still pass.
+- [x] Manual check after install (agent or owner, arrangement A; recorded in Comments): the three steps above show workspace 1 on the AW with TextEdit in front and not parked. `scripts/smoke.sh displays` and `prompts` still pass.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments
@@ -36,3 +36,5 @@ Expected: the AW shows workspace 1, with TextEdit and Calculator mapped onto it,
 - Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at aa752dc installed), with real apps instead of TextEdit: a Terminal window in workspace 3 was parked by a switch of the MacBook to the empty workspace 4; a click on Herdr's title bar on the AW2724HF, then activating Terminal, showed workspace 3 on the AW with Terminal in front at (19,-855), not parked (before the fix nothing changed). With GitHub Desktop on the MacBook clicked instead, the same activation showed workspace 3 on the MacBook. `scripts/smoke.sh prompts main` and `prompts other` passed. `displays` failed at two steps that are not this Issue's: no bare desktop point on the AW, which the owner's T3 Code and Herdr windows covered, and B's "sent with ⌃⌥⌘⇧2", which is Issue 19. This criterion stays open until `displays` passes after Issue 19 and Issue 20.
 
 - Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at fa62bd1 installed): ⌘Tab to a parked window works on either focused display (see Issue 18's earlier Comments); `prompts` waits on Issue 23 and `displays` on Issue 22.
+
+- Hand check, 2026-11-22, by the agent on the owner's Mac (arrangement A, main at ca9fd10 installed, smoke at c0ab0eb with the owner's real apps): `scripts/smoke.sh` setup, desk_check, zones, inset, parking (six arrangements) and displays (A and B) passed, and prompts main, prompts other, race main and race other passed, except one known corner case: in race other, run 9 (Spotify activated, then a switch 0 ms later) once left the desk on Spotify's workspace (1 run in about 20; with 50 ms or more it held).
