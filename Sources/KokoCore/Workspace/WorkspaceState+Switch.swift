@@ -148,7 +148,12 @@ extension WorkspaceState {
     /// A shown member stays where it is, wherever the user moved it, and
     /// windows left alone are neither parked nor restored. Returns every
     /// restore, then every park, each in window-key order.
-    mutating func assertDesk(on display: Display) -> [Effect] {
+    ///
+    /// `afterDisplayChange` (`reassertDeskOnNewDisplays`): every member is
+    /// restored, shown on `display` or not, and the windows whose display is
+    /// `display` and whose workspace no display shows are parked again too
+    /// when already parked, since the old displays' park points are gone.
+    mutating func assertDesk(on display: Display, afterDisplayChange: Bool = false) -> [Effect] {
         guard let workspace = workspaces.first(where: { $0.id == desk.shown[display.id] }) else { return [] }
         let arrangement = workspace.arrangements[currentConfiguration]
         let members = Dictionary(
@@ -166,7 +171,7 @@ extension WorkspaceState {
             guard let window = windows[key], !window.isLeftAlone else { continue }
             switch (members[key], window.visibility) {
             case (let member?, .parked(let current)), (let member?, .shown(let current)):
-                if case .shown = window.visibility, window.display == display.id { continue }
+                if !afterDisplayChange, case .shown = window.visibility, window.display == display.id { continue }
                 let placement = arrangement?.placements[member]
                 let frame =
                     placement.flatMap { frame(of: $0, in: arrangement, on: display) }
@@ -182,7 +187,11 @@ extension WorkspaceState {
                 parks.append(
                     .park(window: key, binding: window.binding, position: parkPosition(of: window, on: display)))
             case (nil, .parked):
-                break
+                guard afterDisplayChange, window.display == display.id,
+                    !(owners[key].map(shownWorkspaces.contains) ?? false)
+                else { continue }
+                parks.append(
+                    .park(window: key, binding: window.binding, position: parkPosition(of: window, on: display)))
             }
         }
         return restores + parks
@@ -236,8 +245,7 @@ extension WorkspaceState {
     /// `frame` on `display`: a frame centred on another connected display is
     /// mapped proportionally from that display's visible frame into
     /// `display`'s; any other frame is kept. It goes by where the frame is,
-    /// not by a placement's display, which a display change can leave behind
-    /// (`adoptDisplays` moves stored free frames without mapping them).
+    /// not by a placement's display.
     func frame(_ frame: Frame, mappedOnto display: Display) -> Frame {
         guard !display.frame.rect.contains(frame.center),
             let source = displays.first(where: { $0.frame.rect.contains(frame.center) })
@@ -259,7 +267,7 @@ extension WorkspaceState {
     /// lowest window key, which becomes the most recently focused one. With no
     /// shown member, koko is activated, so the keyboard never stays with a
     /// window just parked.
-    private mutating func focusEffect() -> [Effect] {
+    mutating func focusEffect() -> [Effect] {
         guard let index = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }) else { return [] }
         let focus = focusShownMember(
             ofWorkspaceAt: index, preferring: workspaces[index].lastFocused.map { [$0] } ?? [])

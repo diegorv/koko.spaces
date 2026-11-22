@@ -767,11 +767,15 @@ struct ObservedTests {
         expectInvariantsHold(state)
         #expect(state.windows.count == 2)
         #expect(state.workspaces.map(\.members) == before.workspaces.map(\.members))
-        // The placement still on the display stays; the one now past it is
-        // mapped proportionally between the two visible frames.
+        // Both placements, the one now past the display too, are mapped
+        // proportionally between its two visible frames.
         #expect(
             placements(state) == [
-                MemberID(rawValue: 1): .free(frame: terminalFrame, display: main),
+                MemberID(rawValue: 1): .free(
+                    frame: Frame(
+                        x: 40 * 1024 / 1512, y: 33 + (60 - 33) * 735 / 949, width: 800 * 1024 / 1512,
+                        height: 500 * 735 / 949),
+                    display: main),
                 MemberID(rawValue: 2): .free(
                     frame: Frame(
                         x: 1000 * 1024 / 1512, y: 33 + (300 - 33) * 735 / 949, width: 400 * 1024 / 1512,

@@ -196,7 +196,10 @@ struct OtherDisplayWorkspaceTests {
         #expect(state.workspaces.contains { $0.name == "Notes" })
     }
 
-    @Test func `after a lid close and a lid open, cancel shows the lowest-numbered hidden workspace on the MacBook`()
+    /// No display change gives the AW2724HF the MacBook's previous
+    /// workspace any more (a lid close and open gives each display its own
+    /// back), so the test puts the desk in that state.
+    @Test func `with the MacBook's previous workspace on the AW2724HF, cancel shows the lowest-numbered hidden one`()
         throws
     {
         var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
@@ -205,9 +208,7 @@ struct OtherDisplayWorkspaceTests {
         #expect(state.desk.shown == [macBook: workspace3, external: workspace2])
         #expect(state.desk.previous == [macBook: workspace1])
 
-        _ = state.handle(.observed(Fixtures.observation(displays: Fixtures.lidClosed, apps: [])))
-        expectInvariantsHold(state)
-        _ = state.handle(.observed(Fixtures.observation(displays: Fixtures.arrangementA, apps: [])))
+        state.desk.shown[external] = workspace1
         expectInvariantsHold(state)
         #expect(state.desk.shown == [macBook: workspace3, external: workspace1])
         #expect(state.desk.previous[macBook] == workspace1)

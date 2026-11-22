@@ -3,7 +3,8 @@ import KokoCore
 import Testing
 
 /// Display changes between the owner's arrangements (ADR-0010): the desk
-/// is keyed by display id, so it follows the main display.
+/// is keyed by display id, so each display keeps its workspace when another
+/// one becomes main.
 struct OwnerDisplayChangeTests {
     private static let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
     private static let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
@@ -71,65 +72,75 @@ struct OwnerDisplayChangeTests {
         state.workspaces[index].arrangements[configuration]?.placements[member] = .zone(id: zone.id, display: main.id)
     }
 
-    /// One display change and the effects MVP 02 gives for it (main at
-    /// f63ce5a): keying the desk by display must not change them.
+    /// One display change and the desk it leaves, workspaces by number.
     struct Change: Sendable, CustomTestStringConvertible {
         let name: String
         let from: [Display]
         let to: [Display]
-        let effects: [Effect]
+        let shown: [DisplayID: Int]
+        let previous: [DisplayID: Int]
+        let returning: [DisplayID: Int]
 
         var testDescription: String { name }
     }
 
-    private static let ontoTheExternalDisplay: [Effect] = [
-        .restore(
-            window: WindowKey(rawValue: 3), binding: notes21,
-            frame: Frame(
-                x: 130.6122448979592, y: 112.08868144690781, width: 1044.8979591836735, height: 735.12252042007)),
-        .restore(
-            window: WindowKey(rawValue: 4), binding: notes22, frame: Frame(x: 960, y: 30, width: 960, height: 1050)),
-        .park(window: WindowKey(rawValue: 1), binding: terminal11, position: CGPoint(x: 1919, y: 1079)),
-        .park(window: WindowKey(rawValue: 2), binding: terminal12, position: CGPoint(x: 1919, y: 1079)),
-    ]
-
-    private static let ontoTheMacBook: [Effect] = [
-        .restore(
-            window: WindowKey(rawValue: 3), binding: notes21,
-            frame: Frame(x: 76.5625, y: 90.13333333333333, width: 612.5, height: 489.7142857142857)),
-        .restore(
-            window: WindowKey(rawValue: 4), binding: notes22, frame: Frame(x: 735, y: 33, width: 735, height: 857)),
-        .park(window: WindowKey(rawValue: 1), binding: terminal11, position: CGPoint(x: 1469, y: 889)),
-        .park(window: WindowKey(rawValue: 2), binding: terminal12, position: CGPoint(x: 1469, y: 889)),
-    ]
-
     static let changes = [
-        Change(name: "lid close", from: Fixtures.arrangementA, to: Fixtures.lidClosed, effects: ontoTheExternalDisplay),
-        Change(name: "lid open", from: Fixtures.lidClosed, to: Fixtures.arrangementA, effects: ontoTheMacBook),
-        Change(name: "A to B", from: Fixtures.arrangementA, to: Fixtures.arrangementB, effects: ontoTheExternalDisplay),
-        Change(name: "B to A", from: Fixtures.arrangementB, to: Fixtures.arrangementA, effects: ontoTheMacBook),
+        // The AW2724HF's workspace is empty: it takes the MacBook's.
+        Change(
+            name: "lid close", from: Fixtures.arrangementA, to: Fixtures.lidClosed,
+            shown: [Fixtures.externalID: 3], previous: [Fixtures.macBookID: 1, Fixtures.externalID: 2],
+            returning: [Fixtures.macBookID: 3]),
+        // The MacBook has no returning workspace and no empty hidden one
+        // is left: it gets a new one.
+        Change(
+            name: "lid open", from: Fixtures.lidClosed, to: Fixtures.arrangementA,
+            shown: [Fixtures.externalID: 2, Fixtures.macBookID: 3], previous: [Fixtures.externalID: 1],
+            returning: [:]),
+        Change(
+            name: "A to B", from: Fixtures.arrangementA, to: Fixtures.arrangementB,
+            shown: [Fixtures.macBookID: 3, Fixtures.externalID: 2], previous: [Fixtures.macBookID: 1],
+            returning: [:]),
+        Change(
+            name: "B to A", from: Fixtures.arrangementB, to: Fixtures.arrangementA,
+            shown: [Fixtures.externalID: 3, Fixtures.macBookID: 2], previous: [Fixtures.externalID: 1],
+            returning: [:]),
     ]
+
+    private func ids(_ numbers: [DisplayID: Int]) -> [DisplayID: WorkspaceID] {
+        numbers.mapValues { WorkspaceID(rawValue: $0) }
+    }
 
     @Test(arguments: changes)
     func
-        `a change of main display keeps the shown workspace, now under the new main display, and moves the windows as before`(
+        `a change of main display keeps each display's workspace by display id, restores the Notes workspace where it is shown and parks Terminal's windows`(
             change: Change
         ) throws
     {
         var state = try ownerDesk(on: change.from)
-        let notes = state.shownOnMainDisplay
         let before = memberships(state)
 
         let effects = state.handle(.observed(observation(change.to)))
 
         expectInvariantsHold(state)
-        let main = try #require(state.mainDisplay)
-        #expect(state.shownOnMainDisplay == notes)
-        #expect(Set(state.desk.shown.keys) == Set(change.to.map(\.id)))
-        #expect(state.desk.previous == [main.id: WorkspaceID(rawValue: 1)])
-        #expect(state.desk.returning == [:])
+        #expect(state.desk.shown == ids(change.shown))
+        #expect(state.desk.previous == ids(change.previous))
+        #expect(state.desk.returning == ids(change.returning))
         #expect(memberships(state) == before)
-        #expect(effects == change.effects)
+        let notes = try #require(before[WindowKey(rawValue: 3)])
+        let notesDisplay = try #require(change.to.first { state.desk.shown[$0.id] == notes })
+        var restored: [Int] = []
+        var parked: [Int] = []
+        for effect in effects {
+            switch effect {
+            case .restore(let key, _, let frame):
+                restored.append(key.rawValue)
+                #expect(notesDisplay.visibleFrame.rect.contains(frame.center), "\(key) at \(frame)")
+            case .park(let key, _, _): parked.append(key.rawValue)
+            case .focus, .activateKoko, .announce: Issue.record("unexpected \(effect)")
+            }
+        }
+        #expect(restored == [3, 4])
+        #expect(parked == [1, 2])
     }
 
     @Test

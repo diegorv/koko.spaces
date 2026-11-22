@@ -101,11 +101,15 @@ struct RescueTests {
         #expect(state.windows.isEmpty)
     }
 
+    /// The main display's workspace holds Terminal, so it keeps it and the
+    /// side display's workspace hides.
     @Test func `a side window left at its coordinates by an unplug is parked on the main display and never rescued`() {
         let side = Frame(x: 2000, y: 100, width: 900, height: 700)
-        let apps = [notes([Fixtures.window(21, side, title: "Groceries")])]
+        let apps = [
+            terminal([Fixtures.window(11, terminalFrame)]), notes([Fixtures.window(21, side, title: "Groceries")]),
+        ]
         var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay], apps: apps)
-        let key = WindowKey(rawValue: 1)
+        let key = WindowKey(rawValue: 2)
         let binding = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
         #expect(state.windows[key]?.display == Fixtures.sideDisplay.id)
 
@@ -116,13 +120,19 @@ struct RescueTests {
             Issue.record("not parked: \(String(describing: state.windows[key]))")
             return
         }
-        #expect(onUnplug == [.park(window: key, binding: binding, position: CGPoint(x: 1511, y: 981))])
+        #expect(
+            onUnplug == [
+                .restore(
+                    window: WindowKey(rawValue: 1), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 11),
+                    frame: terminalFrame),
+                .park(window: key, binding: binding, position: CGPoint(x: 1511, y: 981)),
+            ])
 
         let settled = state.handle(.observed(Fixtures.observation(apps: apps)))
 
         expectInvariantsHold(state)
         #expect(settled == [])
-        #expect(state.windows.count == 1)
+        #expect(state.windows.count == 2)
     }
 
     @Test func `a stray waits past the desk re-assert of a display change made while the button was down`() {

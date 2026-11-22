@@ -1,22 +1,36 @@
 extension WorkspaceState {
     /// Gives every connected display without a `shown` entry a workspace,
-    /// in the order of `displays` (main first): its `returning` workspace
-    /// when that exists, is hidden and has no members; else the
-    /// lowest-numbered hidden workspace with no members; else a new empty
-    /// one, minted as ⌃⌥⌘N mints it. A display that shows a workspace again
-    /// loses its `returning` entry. With no main display nothing changes:
-    /// the desk waits for one (`adoptDisplays`).
+    /// in the order of `displays` (main first). First, each one gets its
+    /// `returning` workspace back when that still exists, with or without
+    /// members, even when another display shows it: that display then shows
+    /// its `previous` workspace when it is hidden, and remembers the one
+    /// taken from it as its `previous`, as a switch does. Every display still
+    /// without one gets the lowest-numbered hidden workspace with no members,
+    /// else a new empty one, minted as ⌃⌥⌘N mints it. A display that shows a
+    /// workspace again loses its `returning` entry. With no main display
+    /// nothing changes: the desk waits for one (`adoptDisplays`).
     package mutating func assignWorkspacesToDisplays() {
         guard mainDisplay != nil else { return }
+        var takenFrom: [DisplayID: WorkspaceID] = [:]
         for display in displays where desk.shown[display.id] == nil {
-            let returning = desk.returning[display.id].flatMap { id in workspaces.first { $0.id == id } }
-            if let returning, isHidden(returning.id), returning.members.isEmpty {
-                desk.shown[display.id] = returning.id
-            } else if let empty = lowestHiddenWorkspace(where: { $0.members.isEmpty }) {
-                desk.shown[display.id] = empty
-            } else {
-                desk.shown[display.id] = mintWorkspace()
+            guard let returning = desk.returning[display.id], workspaces.contains(where: { $0.id == returning })
+            else { continue }
+            if let other = desk.shown.first(where: { $0.value == returning })?.key {
+                desk.shown[other] = nil
+                takenFrom[other] = returning
             }
+            desk.shown[display.id] = returning
+        }
+        for display in displays where desk.shown[display.id] == nil {
+            if let taken = takenFrom[display.id] {
+                let previous = desk.previous[display.id]
+                desk.previous[display.id] = taken
+                if let previous, workspaces.contains(where: { $0.id == previous }), isHidden(previous) {
+                    desk.shown[display.id] = previous
+                    continue
+                }
+            }
+            desk.shown[display.id] = lowestHiddenWorkspace(where: { $0.members.isEmpty }) ?? mintWorkspace()
         }
         for display in desk.shown.keys { desk.returning[display] = nil }
     }

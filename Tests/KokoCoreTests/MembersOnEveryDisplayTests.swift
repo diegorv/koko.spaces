@@ -5,8 +5,8 @@ import Testing
 /// A window on any display is a member of the workspace shown there, with a
 /// free placement on that display, and a hidden window parks at its own
 /// display's corner (ADR-0010). A window moved to another display moves to
-/// the workspace shown there (`CrossingDisplaysTests`). Until later Issues a
-/// display change hides the external display's workspace.
+/// the workspace shown there (`CrossingDisplaysTests`). A display change
+/// keeps each display's workspace (`DisplayChangeKeepsWorkspacesTests`).
 struct MembersOnEveryDisplayTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -73,8 +73,7 @@ struct MembersOnEveryDisplayTests {
 
     /// `desk()` with Workspace 2 hidden while it holds Notes and Mail, parked,
     /// with free placements on the AW2724HF, and the empty Workspace 3 shown
-    /// there. No event reaches this state while a display change maps every
-    /// frame onto the main display, so the test puts the desk in it.
+    /// there; the test puts the desk in it directly.
     private func hiddenOnTheExternalDisplay() -> WorkspaceState {
         var state = desk()
         _ = state.handle(.newWorkspace)
@@ -316,7 +315,9 @@ struct MembersOnEveryDisplayTests {
         #expect(state.windowsLeftAtParkPoint(in: observation) == [notesKey])
     }
 
-    @Test func `after an unplug and a replug a switch to the external display's former workspace stays on the MacBook`()
+    @Test
+    func
+        `after an unplug and a replug a switch to the external display's workspace moves nothing: the AW2724HF shows it again`()
         throws
     {
         var state = desk()
@@ -326,20 +327,14 @@ struct MembersOnEveryDisplayTests {
         expectInvariantsHold(state)
         _ = state.handle(.observed(Fixtures.observation(displays: Fixtures.arrangementA, apps: apps)))
         expectInvariantsHold(state)
-        #expect(state.desk.shown[external] != workspace2)
+        #expect(state.desk.shown[external] == workspace2)
 
         let effects = state.handle(.switchTo(workspace2))
 
         expectInvariantsHold(state)
-        let restored = effects.compactMap { effect -> (WindowKey, Frame)? in
-            guard case .restore(let key, _, let frame) = effect else { return nil }
-            return (key, frame)
-        }
-        #expect(restored.map(\.0) == [notesKey, mailKey])
-        for (key, frame) in restored {
-            #expect(isInsideTheMacBook(frame), "\(key) at \(frame)")
-            #expect(state.windows[key]?.display == macBook)
-        }
+        #expect(effects == [.activateKoko])
+        #expect(state.windows[notesKey]?.display == external)
+        #expect(state.windows[mailKey]?.display == external)
     }
 
     // MARK: Show all
@@ -570,7 +565,7 @@ struct MembersOnEveryDisplayTests {
         #expect(state.desk == before)
     }
 
-    // MARK: Display changes (until Issue 07)
+    // MARK: Display changes
 
     /// Arrangement A with the AW2724HF at a higher resolution: its frame changes alone.
     private static let externalResized = [
@@ -581,9 +576,9 @@ struct MembersOnEveryDisplayTests {
     ]
 
     @Test(arguments: ["unplug", "resolution", "lid close"])
-    func `a display change hides the AW2724HF's workspace, parks its windows and keeps every member`(change: String)
-        throws
-    {
+    func `a display change keeps every member, and the AW2724HF's workspace unless the AW2724HF goes away`(
+        change: String
+    ) throws {
         var state = desk()
         let before = memberships(state)
         let displays: [Display] =
@@ -597,53 +592,52 @@ struct MembersOnEveryDisplayTests {
             .observed(Fixtures.observation(displays: displays, apps: [terminal(), notes(), mail()])))
 
         expectInvariantsHold(state)
-        #expect(!state.desk.shown.values.contains(workspace2))
         #expect(memberships(state) == before)
         let parked = effects.compactMap { effect -> WindowKey? in
             guard case .park(let key, _, _) = effect else { return nil }
             return key
         }
-        #expect(parked == [notesKey, mailKey])
-        #expect(state.windows.values.allSatisfy { $0.display == state.mainDisplay?.id })
-        if change == "lid close" { #expect(state.desk.shown[external] == workspace1) }
+        switch change {
+        case "unplug":
+            #expect(state.desk.shown == [macBook: workspace1])
+            #expect(state.desk.returning == [external: workspace2])
+            #expect(parked == [notesKey, mailKey])
+            #expect(state.windows.values.allSatisfy { $0.display == macBook })
+        case "resolution":
+            #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+            #expect(parked == [])
+            #expect(state.windows[notesKey]?.display == external)
+            #expect(state.windows[terminalKey]?.display == macBook)
+        default:
+            #expect(state.desk.shown == [external: workspace2])
+            #expect(state.desk.returning == [macBook: workspace1])
+            #expect(parked == [terminalKey])
+            #expect(state.windows.values.allSatisfy { $0.display == external })
+        }
     }
 
-    /// Interim, until Issue 07: a left-alone window is not parked, so after
-    /// its display became the main one it is found on the AW2724HF and
-    /// crosses to the workspace shown there.
-    @Test func `a minimized AW2724HF window moves to the workspace the AW2724HF shows after a resolution change`()
-        throws
-    {
+    @Test func `a minimized AW2724HF window keeps its workspace and its display through a resolution change`() {
         var state = desk()
-        _ = observe(&state, [terminal(), notes(isMinimized: true), mail()])
         let minimized = [terminal(), notes(isMinimized: true), mail()]
+        _ = observe(&state, minimized)
+        let before = memberships(state)
 
         let effects = state.handle(.observed(Fixtures.observation(displays: Self.externalResized, apps: minimized)))
 
         expectInvariantsHold(state)
         #expect(!effects.contains { if case .park(notesKey, _, _) = $0 { true } else { false } })
-        #expect(owner(state, of: notesKey) == workspace2)
-        #expect(state.windows[notesKey]?.display == macBook)
-
-        let member = try #require(state.workspaces[1].members.values.first { $0.window == notesKey }?.id)
         _ = state.handle(.observed(Fixtures.observation(displays: Self.externalResized, apps: minimized)))
-
         expectInvariantsHold(state)
-        let shownOnTheExternal = try #require(state.desk.shown[external])
-        #expect(shownOnTheExternal != workspace2)
-        #expect(owner(state, of: notesKey) == shownOnTheExternal)
-        #expect(state.workspaces.first { $0.id == shownOnTheExternal }?.members[member]?.window == notesKey)
-        #expect(state.windows[notesKey]?.display == external)
-
-        let crossed = memberships(state)
         _ = state.handle(
             .observed(Fixtures.observation(displays: Self.externalResized, apps: [terminal(), notes(), mail()])))
 
         expectInvariantsHold(state)
-        #expect(memberships(state) == crossed)
+        #expect(memberships(state) == before)
+        #expect(state.windows[notesKey]?.display == external)
     }
 
-    @Test func `a resolution change seen with the button down parks the AW2724HF's windows once the button is up`() {
+    @Test
+    func `a resolution change seen with the button down restores the AW2724HF's windows on it once the button is up`() {
         var state = desk()
         var buttonDown = Fixtures.observation(displays: Self.externalResized, apps: [terminal(), notes(), mail()])
         buttonDown.isLeftMouseDown = true
@@ -658,8 +652,13 @@ struct MembersOnEveryDisplayTests {
             .observed(Fixtures.observation(displays: Self.externalResized, apps: [terminal(), notes(), mail()])))
 
         expectInvariantsHold(state)
-        #expect(effects.contains { if case .park(notesKey, _, _) = $0 { true } else { false } })
-        #expect(effects.contains { if case .park(mailKey, _, _) = $0 { true } else { false } })
-        #expect(state.windows[notesKey].map { if case .parked = $0.visibility { true } else { false } } == true)
+        #expect(!effects.contains { if case .park = $0 { true } else { false } })
+        let visible = Self.externalResized[1].visibleFrame.rect
+        for key in [notesKey, mailKey] {
+            let restored = effects.compactMap { if case .restore(key, _, let frame) = $0 { frame } else { nil } }
+            #expect(restored.count == 1, "\(key)")
+            #expect(restored.allSatisfy { visible.contains($0.rect) }, "\(key) at \(restored)")
+        }
+        #expect(state.desk.shown[external] == workspace2)
     }
 }

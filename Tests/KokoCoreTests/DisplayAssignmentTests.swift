@@ -81,7 +81,7 @@ struct DisplayAssignmentTests {
 
     // MARK: The rule
 
-    @Test func `the rule gives a display its returning workspace when it exists, is hidden and is empty`() {
+    @Test func `the rule gives a display its returning workspace when it exists`() {
         var state = withoutTheExternalEntry()
         addWorkspace(&state, number: 2, name: "Workspace 2")
         let returning = addWorkspace(&state, number: 3, name: "Workspace 3")
@@ -94,21 +94,34 @@ struct DisplayAssignmentTests {
         #expect(state.desk.returning == [:])
     }
 
-    @Test(arguments: ["shown", "occupied", "deleted"])
-    func `without a usable returning workspace the rule gives the lowest-numbered empty hidden one`(
-        returning: String
-    ) throws {
+    @Test(arguments: [true, false])
+    func
+        `the rule gives a display its returning workspace from the display showing it, which then shows its previous one`(
+            hasPrevious: Bool
+        )
+    {
+        var state = withoutTheExternalEntry()
+        let five = addWorkspace(&state, number: 5, name: "Workspace 5")
+        let seven = addWorkspace(&state, number: 7, name: "Workspace 7")
+        if hasPrevious { state.desk.previous[macBook] = seven }
+        state.desk.returning[external] = workspace1
+
+        state.assignWorkspacesToDisplays()
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [external: workspace1, macBook: hasPrevious ? seven : five])
+        #expect(state.desk.previous[macBook] == workspace1)
+        #expect(state.desk.returning == [:])
+    }
+
+    @Test(arguments: ["none", "deleted"])
+    func `without a returning workspace the rule gives the lowest-numbered empty hidden one`(returning: String) {
         var state = withoutTheExternalEntry()
         let occupied = addWorkspace(&state, number: 2, name: "Workspace 2", withMember: true)
         let unnumbered = addWorkspace(&state, number: nil, name: "Workspace 10")
         let five = addWorkspace(&state, number: 5, name: "Workspace 5")
         let seven = addWorkspace(&state, number: 7, name: "Workspace 7")
-        state.desk.returning[external] =
-            switch returning {
-            case "shown": workspace1
-            case "occupied": occupied
-            default: WorkspaceID(rawValue: 99)
-            }
+        if returning == "deleted" { state.desk.returning[external] = WorkspaceID(rawValue: 99) }
 
         state.assignWorkspacesToDisplays()
 

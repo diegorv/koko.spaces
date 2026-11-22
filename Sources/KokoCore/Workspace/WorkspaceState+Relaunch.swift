@@ -23,7 +23,10 @@ extension WorkspaceState {
     /// that display at its placement there. Every connected display is
     /// re-asserted, so only windows out of place get an effect: those, and
     /// the windows of hidden workspaces that `quit` put back on screen,
-    /// which are parked again.
+    /// which are parked again. Displays changed while koko was stopped are
+    /// adopted as any display change is (`adoptDisplays`): the workspace of
+    /// one that is gone waits as its `returning` workspace, its windows
+    /// still members and parked, and comes back when it is plugged in.
     /// Unknown windows centred on no display are rescued.
     mutating func relaunch(
         from persisted: WorkspaceState, observation: Observation, bootSession: BootSessionID

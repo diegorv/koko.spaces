@@ -80,8 +80,8 @@ extension WorkspaceState {
         // A plug, an unplug, a closed lid, another main display, or a known
         // display's frame changing alone (a resolution change): every frame
         // the state keeps follows the new displays first, no window leaves
-        // for being on another display, and the desk is re-asserted on the
-        // new main display in `apply`.
+        // for being on another display, and the desk is re-asserted on every
+        // display in `apply`.
         let isSameConfiguration = hasSameDisplays(as: observation)
         if isSameConfiguration {
             displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
@@ -242,24 +242,31 @@ extension WorkspaceState {
     /// The desk follows windows whose left-alone state just ended (restored
     /// from the Dock, their app unhidden), so that none stays out of place
     /// (invariant 4). A window is in place when it is shown and its workspace
-    /// is shown on some display, or parked and its workspace is hidden. A
+    /// is shown on its display, or parked and its workspace is hidden. A
     /// shown member of a hidden workspace, which a switch left in place while
     /// it was left alone, switches the main display to its workspace and is
     /// focused, as ⌘Tab would; with several, the lowest window key wins and
-    /// the switch parks the others. Otherwise a parked member of a shown
-    /// workspace is restored on the display that shows it. Windows already in
-    /// place change nothing, and during show all every window is.
+    /// the switch parks the others. Otherwise a member of a shown workspace
+    /// that is parked, or shown on another display (a display change while
+    /// it was left alone gave its workspace to another display), is restored
+    /// on the display that shows it. Windows already in place change
+    /// nothing, and during show all every window is.
     private mutating func followComebacks(_ keys: [WindowKey]) -> (moves: [Effect], focus: [Effect]) {
         guard desk.view != .showingAll else { return ([], []) }
         func isParked(_ key: WindowKey) -> Bool {
             if case .parked = windows[key]?.visibility { true } else { false }
         }
+        func isOfAHiddenWorkspace(_ key: WindowKey) -> Bool {
+            owner(of: key).map { isHidden(workspaces[$0].id) } ?? false
+        }
         let outOfPlace = keys.sorted(by: { $0.rawValue < $1.rawValue }).filter { key in
-            guard windows[key] != nil, let owner = owner(of: key) else { return false }
-            return isHidden(workspaces[owner].id) != isParked(key)
+            guard let window = windows[key], let owner = owner(of: key) else { return false }
+            let workspace = workspaces[owner].id
+            return isParked(key) ? !isHidden(workspace) : desk.shown[window.display] != workspace
         }
         // Out of place and shown: a member of a hidden workspace.
-        if let key = outOfPlace.first(where: { !isParked($0) }), let owner = owner(of: key) {
+        if let key = outOfPlace.first(where: { !isParked($0) && isOfAHiddenWorkspace($0) }), let owner = owner(of: key)
+        {
             markFocused(key)
             return switchDesk(to: workspaces[owner].id)
         }

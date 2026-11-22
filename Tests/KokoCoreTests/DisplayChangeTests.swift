@@ -136,7 +136,11 @@ struct DisplayChangeTests {
                 == .free(frame: onTheExternalDisplay(movedFrame), display: externalAlone.id))
     }
 
-    @Test func `coming back to a display configuration seen before uses its stored arrangement unchanged`() throws {
+    @Test
+    func
+        `coming back to a display configuration seen before uses its stored arrangement and parks the hidden windows on their own display`()
+        throws
+    {
         var state = try twoWorkspaces()
         let before = state
         let previous = before.currentConfiguration
@@ -153,21 +157,22 @@ struct DisplayChangeTests {
         expectInvariantsHold(state)
         let stored = before.workspaces.map { $0.arrangements[previous] }
         #expect(state.workspaces.map { $0.arrangements[previous] } == stored)
-        // The external display beside the laptop's right edge moves the
-        // parking corner to the bottom-left: Terminal's 800-wide windows
-        // hang left of the laptop.
+        // The laptop gets the Notes workspace back. Terminal's windows took
+        // the external display as their own when the laptop went away, so
+        // they park at its bottom-right corner.
+        #expect(state.desk.shown == [laptop.id: notesWorkspace, externalBeside.id: WorkspaceID(rawValue: 2)])
         #expect(
             effects == [
                 .restore(window: key(3), binding: notes21, frame: freeFrame),
                 .restore(window: key(4), binding: notes22, frame: Frame(x: 720, y: 0, width: 720, height: 900)),
-                .park(window: key(1), binding: terminal11, position: CGPoint(x: -799, y: 899)),
-                .park(window: key(2), binding: terminal12, position: CGPoint(x: -799, y: 899)),
+                .park(window: key(1), binding: terminal11, position: CGPoint(x: 3999, y: 1439)),
+                .park(window: key(2), binding: terminal12, position: CGPoint(x: 3999, y: 1439)),
             ])
     }
 
     @Test
     func
-        `the lid closing with the external display becoming main keeps every membership, parks each other window once at its park point and restores the active members on it`()
+        `the lid closing with the external display's workspace empty shows the laptop's there, keeps every membership, parks each other window once and restores that workspace's members`()
         throws
     {
         var state = try twoWorkspaces()
@@ -178,6 +183,9 @@ struct DisplayChangeTests {
         expectInvariantsHold(state)
         #expect(state.workspaces.map(\.members) == before.workspaces.map(\.members))
         #expect(state.displays == [externalAlone])
+        #expect(state.desk.shown == [externalAlone.id: notesWorkspace])
+        #expect(state.desk.previous[externalAlone.id] == WorkspaceID(rawValue: 2))
+        #expect(state.desk.returning == [laptop.id: notesWorkspace])
         #expect(
             effects == [
                 .restore(window: key(3), binding: notes21, frame: onTheExternalDisplay(freeFrame)),
@@ -189,7 +197,7 @@ struct DisplayChangeTests {
 
     @Test
     func
-        `free placements and last shown frames on the display that went away are remapped proportionally onto the new main display`()
+        `free placements and last shown frames on the display that went away are remapped proportionally onto the main display, which every window there takes as its own`()
         throws
     {
         var state = try twoWorkspaces()
@@ -244,7 +252,7 @@ struct DisplayChangeTests {
 
     @Test
     func
-        `another display made main with the same displays connected moves the zone layouts and zone placements onto it`()
+        `another display made main with the same displays connected switches nothing and keeps the zone layouts and zone placements on their display`()
         throws
     {
         var state = try twoWorkspaces()
@@ -257,19 +265,23 @@ struct DisplayChangeTests {
             id: laptop.id, frame: Frame(x: -1440, y: 0, width: 1440, height: 900),
             visibleFrame: Frame(x: -1440, y: 0, width: 1440, height: 900), isMain: false)
 
+        let desk = state.desk
+
         let effects = state.handle(observed([externalMain, laptopLeft]))
 
         expectInvariantsHold(state)
         #expect(state.currentConfiguration == configuration)
+        #expect(state.desk == desk)
         #expect(
             state.workspaces.map { $0.arrangements[configuration].map { Array($0.zoneLayouts.keys) } } == [
-                [externalMain.id], [externalMain.id], [externalMain.id],
+                [laptop.id], [laptop.id], [laptop.id],
             ])
         #expect(
             state.workspaces[2].arrangements[configuration]?.placements[member(4)]
-                == .zone(id: layout2.zones[1].id, display: externalMain.id))
+                == .zone(id: layout2.zones[1].id, display: laptop.id))
+        // The laptop, still showing the Notes workspace, is now left of the external display.
         #expect(
             effects.contains(
-                .restore(window: key(4), binding: notes22, frame: Frame(x: 1280, y: 0, width: 1280, height: 1440))))
+                .restore(window: key(4), binding: notes22, frame: Frame(x: -720, y: 0, width: 720, height: 900))))
     }
 }

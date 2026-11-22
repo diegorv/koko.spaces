@@ -41,8 +41,9 @@ struct RandomSequenceTests {
     /// never restored a window and never ended, or no workspace, active or
     /// not, was deleted and no delete refused for want of a spare workspace,
     /// or in which no display was plugged in or unplugged, no lid closed and
-    /// no other display made main while windows were tracked, or no display
-    /// but the main one was ever given a workspace, would keep the
+    /// no other display made main while windows were tracked, no unplug hid
+    /// a shown workspace with members and no replug showed it again, or no
+    /// display but the main one was ever given a workspace, would keep the
     /// invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
@@ -91,6 +92,8 @@ struct RandomSequenceTests {
         var unplugs = 0
         var lidCloses = 0
         var mainDisplayChanges = 0
+        var unplugHides = 0
+        var replugRestores = 0
         var otherDisplayWorkspaces = 0
         // Four times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, and a template that
@@ -144,6 +147,8 @@ struct RandomSequenceTests {
                         }
                     }
                 }
+                unplugHides += Self.workspacesHiddenAsReturning(before: before, after: state)
+                replugRestores += Self.returningWorkspacesShownAgain(before: before, after: state)
             case .activated:
                 if state.workspaces.map(\.lastFocused) != before.workspaces.map(\.lastFocused) { focuses += 1 }
             case .launched(let persisted, _, let bootSession):
@@ -246,6 +251,8 @@ struct RandomSequenceTests {
         #expect(unplugs > 0, "seed \(seed)")
         #expect(lidCloses > 0, "seed \(seed)")
         #expect(mainDisplayChanges > 0, "seed \(seed)")
+        #expect(unplugHides > 0, "seed \(seed)")
+        #expect(replugRestores > 0, "seed \(seed)")
         #expect(otherDisplayWorkspaces > 0, "seed \(seed)")
     }
 
@@ -337,6 +344,25 @@ struct RandomSequenceTests {
         ]
         for outcome in expected {
             #expect(outcomes[outcome, default: 0] > 0, "seed \(seed): no \(outcome)")
+        }
+    }
+
+    /// The workspaces with members that a display gone in `after` showed in
+    /// `before` and that `after` holds hidden as that display's returning
+    /// workspace: an unplug hid a shown workspace.
+    private static func workspacesHiddenAsReturning(before: WorkspaceState, after: WorkspaceState) -> Int {
+        before.desk.shown.count { display, workspace in
+            after.desk.returning[display] == workspace && !after.desk.shown.values.contains(workspace)
+                && after.workspaces.first { $0.id == workspace }?.members.isEmpty == false
+        }
+    }
+
+    /// The displays that came back in `after` showing the workspace with
+    /// members `before` held as their returning one: a replug restored it.
+    private static func returningWorkspacesShownAgain(before: WorkspaceState, after: WorkspaceState) -> Int {
+        before.desk.returning.count { display, workspace in
+            after.desk.shown[display] == workspace
+                && after.workspaces.first { $0.id == workspace }?.members.isEmpty == false
         }
     }
 
