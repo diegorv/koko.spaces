@@ -29,16 +29,17 @@ AeroSpace keeps one global pool of workspaces. Each monitor shows one, a workspa
 ## Consequences
 
 - There are always at least as many workspaces as connected displays. koko can create an empty workspace for a display, and Delete is refused while workspaces ≤ displays.
-- state.json gets its first migration (schema 1 → 2), and a second one in the zones stage (2 → 3). Rolling back to an MVP 02 build moves state.json aside, and every workspace is lost.
+- state.json gets its first migration (schema 1 → 2), and a second one in the zones stage (2 → 3). An MVP 02 build cannot read schema 2: it moves state.json aside to state.json.bad and starts with no workspaces. The file can be restored from there until the next set-aside overwrites it: quit koko, rename state.json.bad back to state.json and reinstall the MVP 03 build. Rolling back to an earlier MVP 03 build of the same schema is unsupported; move state.json aside by hand first.
 - Invariant 8 ("every window on the main display") is replaced by "every tracked window is on a connected display". Invariant 4 becomes per display. A new invariant says no workspace is shown on two displays.
 - The bar snapshot and `koko state` describe every display. The sketchybar side is updated in the dotfiles repo, and the old `active` field keeps working meanwhile.
 - A hotkey acts on the display you are working on. If focus drifts (a late activation, a click into a dialog), the wrong display switches. That is visible and recoverable, so it is accepted.
 - Cross-display restores and parks through Accessibility become routine. They need real-Mac checks, because macOS clamps sizes and y positions per display.
+- Multi-display behaviour has been hand-checked only in the 2026-11-21 checks (MVP 02 Issues 22 and 23). Unplug, replug and the lid have not been checked by hand.
 - Not built: AeroSpace's move-workspace-to-monitor, summon-workspace and workspace-to-monitor force assignment, next/prev monitor, focus-follows-mouse, per-display settings.
 
 ## Owner answers, 2026-11-21
 
-The owner answered the nine questions of `docs/decisions/mvp-03-scope.md` ("Owner answers, 2026-11-21"):
+The owner answered the fourteen questions of `docs/decisions/mvp-03-scope.md` ("Owner answers, 2026-11-21"):
 
 - What ⌃⌥⌘ + digit N does when workspace N is shown on the other display: move focus there, move nothing.
 - Which display a hotkey acts on: the focused display, not the display under the pointer.
@@ -49,3 +50,8 @@ The owner answered the nine questions of `docs/decisions/mvp-03-scope.md` ("Owne
 - What the menu bar label shows: both shown workspaces, main display first.
 - Whether build mode works on one display or both: one, fixed at entry.
 - Whether AeroSpace's monitor commands are needed: a "move this workspace to the other monitor" command is needed, after MVP 03. Summon, force assignment and next/prev monitor stay future candidates.
+- At a relaunch windows never change workspace: each goes back to the display that shows its workspace.
+- A window shown only by show all and moved to the other display keeps its workspace.
+- Deleting the workspace shown on the other display leaves the keyboard where you are working.
+- The build panel keeps MVP 02's placement on whichever display it opens.
+- The menu label shortens an unnumbered workspace's name with … when the label is past 12 characters.

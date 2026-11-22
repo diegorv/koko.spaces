@@ -1,6 +1,6 @@
 # MVP 03: a workspace per display
 
-The owner's decisions, the model and the open questions are in [`docs/decisions/mvp-03-scope.md`](../../docs/decisions/mvp-03-scope.md). That file is the spec: what comes in, what stays out, and why. [ADR-0010](../../docs/adr/0010-a-workspace-per-display.md) records the decision and supersedes ADR-0007. This folder holds the Issues that build it.
+The owner's decisions, the model and the owner's answers of 2026-11-21 are in [`docs/decisions/mvp-03-scope.md`](../../docs/decisions/mvp-03-scope.md). That file is the spec: what comes in, what stays out, and why. [ADR-0010](../../docs/adr/0010-a-workspace-per-display.md) records the decision and supersedes ADR-0007. This folder holds the Issues that build it.
 
 ## What MVP 03 delivers
 
@@ -21,7 +21,7 @@ Membership with free placements comes first; zones come after, in their own Issu
 
 ## Out of scope
 
-Everything the scope file lists under "Out of MVP 03": AeroSpace's monitor commands, new hotkeys for the other display, focus-follows-mouse, per-display settings, per-display show all or build mode, per-display templates, more HUDs or status items, a `state.json` backup, re-park cap tuning, three or more displays and twin monitors, and the sketchybar change in the dotfiles repo.
+Everything the scope file lists under "Out of MVP 03": AeroSpace's monitor commands, new hotkeys for the other display, focus-follows-mouse, per-display settings, per-display show all or build mode, per-display templates, more HUDs or status items, a `state.json` backup, re-park cap tuning, three or more displays and twin monitors, the sketchybar change in the dotfiles repo, and placing the delete alert on a chosen display.
 
 ## Checking on the real Mac
 

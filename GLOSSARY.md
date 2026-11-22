@@ -2,6 +2,8 @@
 
 koko.spaces is a macOS menu-bar app that groups windows into named workspaces and switches between them by parking the windows that are not in use just off-screen. This glossary fixes the words used in specs, tickets, code and tests.
 
+Entries that cite ADR-0010 describe MVP 03's model. Until its Issues land, `docs/spec/` is the as-built behaviour.
+
 ## Workspaces and windows
 
 **Workspace**:
@@ -119,7 +121,7 @@ _Avoid_: saved workspace, lost workspace
 ## Switching
 
 **Switch**:
-Showing a workspace on one display: its members come back to their placements there, that display's previous workspace is parked, and its zone layouts take effect. The other displays are untouched.
+Showing a workspace on one display: its members come back to their placements there, that display's previous workspace is parked, and its zone layouts take effect. The other displays are untouched. Switching to a workspace another display already shows only moves focus there; no window moves (ADR-0010).
 _Avoid_: launch, load, restore (for the whole operation), apply
 
 **Park / parked**:

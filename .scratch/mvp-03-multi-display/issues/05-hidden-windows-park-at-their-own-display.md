@@ -1,0 +1,43 @@
+# 05: Hidden windows park at their own display's corner
+
+**What to build:** After Issue 04 windows on every display are members, but hidden windows still park at the main display's corner, and only a parked window seen on the main display counts as an escape. From this Issue a hidden window parks at the corner of its own display, `TrackedWindow.display` (the display it was last shown on), falling back to main when that display is gone (ADR-0010, amending ADR-0003). A parked window seen on any display away from its park point is an escape. Line numbers below are from main at 9320820; Issues 02-04 move them.
+
+Parking:
+- `parkPosition(of:on:)` (`WorkspaceState+Switch.swift:149-158`) is called with the window's own display, falling back to main when that display is not connected. Today it is always called with main.
+- Deleting a hidden workspace (`WorkspaceState+Delete.swift:40-41`) and the ⌘Tab bring-in while building (`bringIntoActiveWorkspace`, `WorkspaceState+Activated.swift:84-102`, free placement on `main.id` at `:97`) record each window's placement on its own display, not `main.id`. The restore on the main display then maps the frame with Issue 04's helper and sets the window's `display` to main.
+
+Escapes and park points:
+- A parked window's sighting or landing is its park point (it sets `parkedTopLeft`) when its centre is on no display, or when its x is within `parkPointTolerance` of its computed park point's x. macOS refuses a park's y, not its x, so a park whose y was refused on a neighbour display is still a park point.
+- An escape is a sighting of a parked window centred on a connected display outside that point. It is re-parked at its own display's corner and never re-membered. Today only a sighting on main counts (`WorkspaceState+Observed.swift:285-294`), and the re-park targets main (`:210-213`).
+- `isAtParkPoint` (`WorkspaceState+Observed.swift:329-333`), `windowsLeftAtParkPoint` (`:341-359`) and `parkLanded` (`WorkspaceState+Handle.swift:30-43`) compute the park point on the window's own display and follow the rule above. Today a parked window seen off the main display records its position as its park point (`WorkspaceState+Observed.swift:290-292`), and a landing centred on main is not one (`WorkspaceState+Handle.swift:43`).
+- `adoptDisplays` clears `TrackedWindow.parkedTopLeft` on every window. No display change translates it today, and from this Issue the park point decides escapes on every display. The re-assert parks the windows again, and `parkLanded` or the next sighting records the new point.
+
+**Files:** Sources/KokoCore/Workspace/, Tests/KokoCoreTests/, Tests/KokoPlatformTests/, scripts/smoke/parking.py, docs/spec/parking-and-rescue.md, docs/spec/displays.md
+
+**Blocked by:** 04
+
+**Status:** ready-for-agent
+
+**Notes:**
+
+- The park-point rule must keep three cases: a window parked at the AW2724HF's bottom-right corner (y clamped to -32 in arrangement A) stays parked; a parked window dragged by hand onto the AW is re-parked; and the `stays: true` rows of `ObservedTests."a shown window centred on another display stays in its workspace only while at its own park point..."` (line 296: `besideBothSides`, `parkedAtY` or `landedAtY` 941) pass unchanged. Reading "centred on any display" as an escape without the x rule would turn a refused-y park on a neighbour display into an escape and re-park it in a loop up to the cap.
+- In arrangements A and B every park point's centre is off every display, so a window there is never an escape whatever `parkedTopLeft` holds. The `parkedTopLeft` cases use `besideBothSides` to see the clearing.
+- The test that pinned the main-only rule is replaced, not weakened. Owner decisions 1-2 of 2026-11-21 approve this, and the Comments record it: `ObservedTests."a parked window observed at the park point, or showing on another display, is left where it is"` (line 972); its "showing on another display" case is now an escape.
+- `parking.py` checks that the parked windows of both displays show on no display. During a run nothing parks a window at the AW's corner before Issue 09: the AW never switches before Issue 09, and the interim display change parks on main. So parking at the AW's corner is core-tested only until Issue 09, and `parking.py` here checks main-display parking in A and B. Issue 09 adds a switch on the AW.
+- Random tests: seeds may draw different events once the state differs. Every guard counter stays > 0 for the three seeds; if one drops to 0, raise the run length or that event's weight and say so in the Comments, and never remove a counter or change a seed. Each new draw uses the third `SplitMix64` (Issue 03).
+- Multiple displays: from this Issue hidden windows park on their own display. Status after it: core-tested on fixtures A and B; `parking` smoke-checked by the owner in A and B for main-display parking; a window parked on the AW not hand-checked across a reboot; lid closed core-tested only.
+
+- [ ] Test first (SW-20): a window of a hidden workspace last shown on the AW2724HF parks at the AW's bottom-right corner. ParkingGeometryTests gains rows with the AW as the parking display in arrangements A and B.
+- [ ] Test first: a parked window seen centred on the AW away from its park point is re-parked at its own display's corner and keeps its workspace. One seen at its park point on the AW's corner, with its y clamped, is left where it is. A parked window whose park was refused in y, with its x within `parkPointTolerance` of its park point's x, records that point and stays parked.
+- [ ] The `stays: true` rows of `ObservedTests."a shown window centred on another display stays in its workspace only while at its own park point..."` pass unchanged.
+- [ ] Test first: after A→B every `parkedTopLeft` is nil. With `besideBothSides`, a window parked before a frame change of a side display is not an escape at its new park point.
+- [ ] Test first: quit with the AW showing E and a hidden H last shown on the AW, then relaunch with the same displays. The launch effects park each H window at the AW's corner.
+- [ ] Test first: on fixture A, ending show all with a switch on the MacBook parks the AW's hidden windows at the AW's corner.
+- [ ] Test first: deleting a hidden workspace whose members were last shown on the AW, and the bring-in while building of such a window, record each placement on the window's own display. The restore on the MacBook maps the frame into the MacBook's visibleFrame and sets `display` to the MacBook, and the invariants hold.
+- [ ] The test listed in Notes is replaced by its per-display version, and the Comments record why.
+- [ ] RandomEvents and RandomEngineRun put escapes on any display. A new guard counter for "a parked window seen on a display stayed in its workspace" fails if no run ever exercises it.
+- [ ] docs/spec/parking-and-rescue.md and docs/spec/displays.md state per-display parking, the escape and park-point rule, and each behaviour's multi-display status.
+- [ ] Manual check after install (owner, MacBook plus AW2724HF; recorded in Comments): `scripts/smoke.sh parking` passes in arrangements A and B, and `desk_check` passes.
+- [ ] The typecheck check and the full suite pass.
+
+## Comments
