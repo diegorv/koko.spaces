@@ -41,7 +41,7 @@ One shared "move member" helper does every move. Extract it from `WorkspaceState
 - [x] The tests listed in Notes are replaced by their per-display versions, the ones listed as unchanged pass unchanged, and the Comments record why.
 - [x] Test first: RandomEvents draws crossings by observation and by drop. The "crossing changed workspace" counter in RandomSequenceTests, by observation and by drop, fails if no run ever exercises either.
 - [x] docs/spec/windows-come-and-go.md, docs/spec/zones-drag-and-snap.md, docs/spec/displays.md and docs/spec/focus-border.md state the crossing rule and its multi-display status; `focus-border.md:171` no longer says a window dropped on another display stops being tracked.
-- [ ] Manual check after install (owner, MacBook plus AW2724HF; recorded in Comments): `scripts/smoke.sh displays` passes in arrangements A and B, as in Notes. A window dragged from the MacBook to the AW stays visible, `command koko state` lists it in the workspace `kk.shown_on(<AW key>)` names, and a switch on the MacBook leaves it in place.
+- [x] Manual check after install (owner, MacBook plus AW2724HF; recorded in Comments): `scripts/smoke.sh displays` passes in arrangements A and B, as in Notes. A window dragged from the MacBook to the AW stays visible, `command koko state` lists it in the workspace `kk.shown_on(<AW key>)` names, and a switch on the MacBook leaves it in place.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments
@@ -57,3 +57,5 @@ Defaults taken: left-alone windows cross as they left before (the gate list is u
 ### 2026-11-22, branch issue/06-moving-a-window-to-another-display-moves-its-workspace (deliver)
 
 Fix round after review 1 (cea32ac): tests for tab-swap crossings, same-workspace crossings and `lastFocused`; doc tag and wording fixes in windows-come-and-go.md and zones-drag-and-snap.md. Review round 1: APPROVED; round 2: APPROVED with one nit (the `target == source` test does not pin its branch), not fixed and shipped as is. Full suite at cea32ac passed (exit 0, 228 tests in 36 suites and 524 tests in 59 suites, no failures). The owner's manual check after install is still open.
+
+- Hand check, 2026-11-22, by the agent on the owner's Mac (MacBook Air M4 main, AW2724HF above at (-242,-1080), arrangement A), installed from main at f4eebd5 (Issues 01-08): `scripts/smoke.sh` setup, desk_check, parking (six arrangements, B included), zones (Halves on workspace 1), prompts, race and displays (arrangements A and B) all passed. A first `prompts` run after `displays` failed because `displays` left its TextEdit windows open (TextEdit refuses `every document whose text is`); fixed in 53ae9f8, after which displays then prompts passed. displays passed in A and B: windows moved by Accessibility and dragged by the title bar onto the other display joined the workspace shown there (2 on the AW, 3 on the MacBook) and stayed through a switch on the main display.

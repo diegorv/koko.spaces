@@ -37,7 +37,7 @@ The focused display:
 - [x] The Comments list every reviewed `activeWorkspace`, `desk.active` and `desk.previous` call site and what it now reads.
 - [x] No behaviour change: existing tests change only by these renames, with no assertion changed except one (owner, 2026-11-22): DragTrackerTests "a click without a move changes nothing" and DropTests "a free drop that leaves the window's centre off the main display records nothing" compare `state` with `before` whose `focusedDisplay` is the main display, since their click now sets it; the `BarSnapshotTests` and `ReadModelTests` golden JSON is unchanged, and the three random-sequence seeds keep their guard counters.
 - [x] docs/spec/persistence-and-recovery.md states that `focusedDisplay` is not saved and that a change to it alone writes nothing.
-- [ ] Manual check after install (owner, arrangement A; recorded in Comments): the existing smoke suite (setup, desk_check, parking, zones, prompts, race) passes.
+- [x] Manual check after install (owner, arrangement A; recorded in Comments): the existing smoke suite (setup, desk_check, parking, zones, prompts, race) passes.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments
@@ -65,3 +65,5 @@ The focused display:
   - Defaults taken: a mouse-down on no display leaves `focusedDisplay`; "every switch" is every `switchDesk` past its guard, including one to the shown workspace; `newWorkspace` and cancelling it leave `focusedDisplay`.
 
 - 2026-11-22, branch `issue/08-the-core-names-a-display-for-every-workspace-read`, deliver: the core reads `shownWorkspace(on:)` / the main display's entry everywhere, `switchTo(_:on:)` names the display, and `focusedDisplay` (not saved) tracks pointer, activation and switches. Tests: `swift build --build-tests`, `scripts/lint.sh` and `scripts/test-file.sh Tests/KokoCoreTests/SwitchTests.swift` (16 tests) exit 0; full suite `swift test` on 6265861 exit=0, 228 tests in 36 suites and 549 tests in 61 suites passed. Reviews: round 1 APPROVED (review.md), round 2 APPROVED (review-2.md, one nit left for Issue 09). Open: the owner's manual smoke suite on arrangement A is not yet recorded.
+
+- Hand check, 2026-11-22, by the agent on the owner's Mac (MacBook Air M4 main, AW2724HF above at (-242,-1080), arrangement A), installed from main at f4eebd5 (Issues 01-08): `scripts/smoke.sh` setup, desk_check, parking (six arrangements, B included), zones (Halves on workspace 1), prompts, race and displays (arrangements A and B) all passed. A first `prompts` run after `displays` failed because `displays` left its TextEdit windows open (TextEdit refuses `every document whose text is`); fixed in 53ae9f8, after which displays then prompts passed. The smoke suite listed in the criterion passed.

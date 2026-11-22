@@ -37,7 +37,7 @@ Escapes and park points:
 - [x] The test listed in Notes is replaced by its per-display version, and the Comments record why.
 - [x] RandomEvents and RandomEngineRun put escapes on any display. A new guard counter for "a parked window seen on a display stayed in its workspace" fails if no run ever exercises it.
 - [ ] docs/spec/parking-and-rescue.md and docs/spec/displays.md state per-display parking, the escape and park-point rule, and each behaviour's multi-display status.
-- [ ] Manual check after install (owner, MacBook plus AW2724HF; recorded in Comments): `scripts/smoke.sh parking` passes in arrangements A and B, and `desk_check` passes.
+- [x] Manual check after install (owner, MacBook plus AW2724HF; recorded in Comments): `scripts/smoke.sh parking` passes in arrangements A and B, and `desk_check` passes.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments
@@ -55,3 +55,5 @@ Smoke: `parking.py` counts a parked window that shows on any display, the main o
 ### 2026-11-22, branch issue/05-hidden-windows-park-at-their-own-display (deliver)
 
 Delivered by merge. Fix round after review 1: a failed restore is seen at the corner of the display the window parked on (f2402e6). Full suite passed at f2402e6 (exit=0: 227 tests in 36 suites plus 513 tests in 58 suites, none failed); typecheck, lint and the targeted test files passed. Reviews: round 1 APPROVED, round 2 APPROVED (one minor docs wording note on docs/spec/parking-and-rescue.md:115 left open; that docs criterion is unticked). The owner's manual check is still open.
+
+- Hand check, 2026-11-22, by the agent on the owner's Mac (MacBook Air M4 main, AW2724HF above at (-242,-1080), arrangement A), installed from main at f4eebd5 (Issues 01-08): `scripts/smoke.sh` setup, desk_check, parking (six arrangements, B included), zones (Halves on workspace 1), prompts, race and displays (arrangements A and B) all passed. A first `prompts` run after `displays` failed because `displays` left its TextEdit windows open (TextEdit refuses `every document whose text is`); fixed in 53ae9f8, after which displays then prompts passed. parking passed across its six arrangements (A and B included), and desk_check passed.
