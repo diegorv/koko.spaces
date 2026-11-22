@@ -4,7 +4,7 @@
 
 **Files:** Sources/KokoCore/Workspace/, Sources/KokoCore/RuntimeState/RuntimeStateCodec.swift, Sources/KokoCore/Settings/, Sources/KokoCore/Events/Event.swift, Sources/KokoCore/Hotkeys/HotkeySettings.swift, Sources/KokoCore/Hotkeys/HotkeySettings+Codable.swift, Sources/KokoCore/Hotkeys/HotkeyRow.swift, Sources/KokoCore/BuildMode/BuildModePanelModel.swift, Sources/KokoCore/NamePrompt/NamePromptModel.swift, Sources/KokoPlatform/Engine/, Sources/KokoPlatform/Settings/SettingsField.swift, Sources/KokoPlatform/Settings/LiveSettingsFile.swift, Sources/KokoSpaces/BuildModePanelView.swift, Sources/KokoSpaces/NamePromptView.swift, Sources/KokoSpaces/NamePromptController.swift, Sources/KokoSpaces/VariantDeleteConfirmation.swift, Tests/KokoCoreTests/, Tests/KokoPlatformTests/, docs/spec/build-mode-and-templates.md, docs/spec/send-and-hotkeys.md, docs/spec/persistence-and-recovery.md, docs/spec/workspaces.md, docs/spec/zone-resize.md, docs/spec/displays.md, GLOSSARY.md
 
-**Blocked by:** none
+**Blocked by:** 06
 
 **Status:** ready-for-agent
 
@@ -153,3 +153,5 @@ Split if the build gets too big: keep it one Issue, but the settings.json part (
   6. Up to 9 variants per workspace; every workspace starts with one (today's layout); the first in the list is the default, the one a relaunch and a new workspace start on.
   7. A variant always keeps the current state (zones, the apps in them, the divider): no Save button.
   Every question is answered: next step, test-first criteria and ready-for-agent.
+
+- 2026-11-22: the owner's build order 06 → 01 → 05 → 04 → 03 → 02 is now enforced by the `Blocked by` lines (01 by 06, 04 also by 05, 02 by 03).

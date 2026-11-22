@@ -6,7 +6,7 @@ With this Issue a workspace's variant (Issue 01) also names which apps go in whi
 
 **Files:** Sources/KokoCore/Workspace/Arrangement.swift, Sources/KokoCore/RuntimeState/RuntimeStateCodec.swift, Tests/KokoCoreTests/VariantDefinitionsTests.swift, Tests/KokoPlatformTests/EngineRuntimeStateTests.swift, Sources/KokoCore/Workspace/WorkspaceState+Seats.swift, Sources/KokoCore/Workspace/WorkspaceState+Zone.swift, Sources/KokoCore/Workspace/WorkspaceState+Membership.swift, Sources/KokoCore/Workspace/WorkspaceState+Observed.swift, Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift, Sources/KokoCore/Workspace/WorkspaceState+Send.swift, Sources/KokoCore/Workspace/WorkspaceState+Activated.swift, Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift, Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift, Sources/KokoCore/Drag/WorkspaceState+Pointer.swift, Sources/KokoCore/Workspace/Invariant.swift, Sources/KokoCore/Workspace/WorkspaceState+Invariants.swift, Sources/KokoCore/ReadModel/ReadModel.swift, Sources/KokoCore/Settings/, Issue 01's variant files in Sources/KokoCore/Workspace/, Tests/KokoCoreTests/SeatsTests.swift, Tests/KokoCoreTests/GatherTests.swift, Tests/KokoCoreTests/InvariantTests.swift, Tests/KokoCoreTests/RuntimeStateCodecTests.swift, Tests/KokoCoreTests/SettingsCodecTests.swift, Tests/KokoCoreTests/ReadModelTests.swift, Tests/KokoCoreTests/Support/RandomEvents.swift, Tests/KokoCoreTests/RandomSequenceTests.swift, Tests/KokoPlatformTests/EngineObservingTests.swift, docs/spec/build-mode-and-templates.md, docs/spec/windows-come-and-go.md, docs/spec/send-and-hotkeys.md, docs/spec/zones-drag-and-snap.md, docs/spec/zone-resize.md, docs/spec/persistence-and-recovery.md, docs/spec/koko-state.md, GLOSSARY.md
 
-**Blocked by:** 01, 06
+**Blocked by:** 01, 05, 06
 
 **Status:** ready-for-agent
 
@@ -136,3 +136,9 @@ Multiple displays: a seat belongs to the workspace, not a display; its zone reso
   Blocked by 01 (variants).
 
 - 2026-11-22: every question is answered (see above). Next step, test-first criteria and ready-for-agent, after Issue 01 lands.
+
+- 2026-11-22: the owner's build order 06 → 01 → 05 → 04 → 03 → 02 is now enforced by the `Blocked by` lines (01 by 06, 04 also by 05, 02 by 03).
+- 2026-11-22, owner's answers to the consistency review (survey):
+  1. state.json needs no migration and no compatibility: koko is an MVP only the owner uses, so it may be wiped and rebuilt. The schema 5 → 6 bump with the schema 5 file set aside stays as written.
+  2. settings.json: the same; it stays at version 1 because the variant `seats` key is an added key.
+  3. A window that crosses to the other display (moved by its app, not dragged) stays free: a crossing never seats it, as the default above says.

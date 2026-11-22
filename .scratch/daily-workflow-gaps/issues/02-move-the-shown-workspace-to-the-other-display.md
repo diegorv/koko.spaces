@@ -6,7 +6,7 @@ The owner's decisions (Comments): ⌃⌥⌘→ moves the focused display's works
 
 **Files:** Sources/KokoCore/Events/Event.swift, Sources/KokoCore/Displays/DisplayDirection.swift, Sources/KokoCore/Workspace/WorkspaceState+Handle.swift, Sources/KokoCore/Workspace/WorkspaceState+MoveWorkspace.swift, Sources/KokoCore/Hotkeys/HotkeySettings.swift, Sources/KokoCore/Hotkeys/HotkeySettings+Codable.swift, Sources/KokoCore/Hotkeys/HotkeyRow.swift, Sources/KokoCore/Hotkeys/KeyCombination.swift, Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift, Sources/KokoPlatform/Hotkeys/Hotkey.swift, Tests/KokoCoreTests/MoveWorkspaceTests.swift, Tests/KokoCoreTests/HotkeySettingsTests.swift, Tests/KokoCoreTests/HotkeyBindingTests.swift, Tests/KokoCoreTests/HotkeyRowTests.swift, Tests/KokoCoreTests/SettingsCodecTests.swift, Tests/KokoCoreTests/SettingsWindowModelTests.swift, Tests/KokoCoreTests/Support/RandomEvents.swift, Tests/KokoCoreTests/RandomSequenceTests.swift, Tests/KokoPlatformTests/HotkeyTests.swift, Tests/KokoPlatformTests/EngineHotkeyTests.swift, scripts/smoke.sh, scripts/smoke/displays.py, docs/spec/displays.md, docs/spec/send-and-hotkeys.md, docs/spec/switching-and-show-all.md, docs/spec/menu-bar-and-login.md, docs/decisions/future-candidates.md, GLOSSARY.md
 
-**Blocked by:** none
+**Blocked by:** 03
 
 **Status:** ready-for-agent
 
@@ -106,3 +106,5 @@ If the build gets too big, split it after the core and the hotkeys: (a) the core
 - 2026-11-22, owner's answers to the remaining questions (survey):
   4. The keyboard goes with the moved workspace: the same app keeps the focus on the other display.
   Every question is answered: next step, test-first criteria and ready-for-agent.
+
+- 2026-11-22: the owner's build order 06 → 01 → 05 → 04 → 03 → 02 is now enforced by the `Blocked by` lines (01 by 06, 04 also by 05, 02 by 03).

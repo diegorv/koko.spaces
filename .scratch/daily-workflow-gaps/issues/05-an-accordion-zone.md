@@ -98,3 +98,7 @@ Defaults taken:
   2. Focus (click, ⌘Tab, ⌃⌥⌘C) brings that window to the front: it takes the zone less the others' edges, and the order of the edges stays fixed; only which window is in front changes.
   3. The accordion mark and its direction are part of the zone: saved with "Save as template…" and kept in each variant (Issue 01).
   Every question is answered: next step, test-first criteria and ready-for-agent.
+
+- 2026-11-22, owner's answers to the consistency review (survey):
+  1. state.json needs no migration and no compatibility: koko is an MVP only the owner uses, so it may be wiped and rebuilt. The schema 4 → 5 bump with the schema 4 file set aside stays as written.
+  2. settings.json: the same; it stays at version 1 because `accordions` and `accordionPadding` are added keys.
