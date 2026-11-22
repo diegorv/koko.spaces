@@ -37,7 +37,7 @@ struct RandomSequenceTests {
     /// or was dragged, snapped, put in a zone by a hotkey or placed freely, changed workspace by
     /// crossing to another display, seen there or dropped there,
     /// or moved by a new template, in which no workspace changed its active
-    /// variant, in which no digit switched or found no
+    /// variant, no accordion stack was laid out, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, never
     /// entered on a display other than the main one, no
     /// workspace renamed or no new workspace cancelled, or in which show all
@@ -93,6 +93,7 @@ struct RandomSequenceTests {
         var snaps = 0
         var zonePuts = 0
         var variantChanges = 0
+        var accordionRelayouts = 0
         var freeDrops = 0
         var crossingsByObservation = 0
         var crossingsByDrop = 0
@@ -221,9 +222,11 @@ struct RandomSequenceTests {
             case .cycleVariant, .chooseVariant, .addVariant, .renameVariant, .deleteVariant:
                 let active = { (state: WorkspaceState) in state.workspaces.map { [$0.id.rawValue, $0.activeVariant] } }
                 if active(state) != active(before) { variantChanges += 1 }
-            case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone:
+            case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
+                .setAccordion, .setAccordionPadding:
                 break
             }
+            if Self.relaysOutAnAccordionStack(effects, before: before, after: state) { accordionRelayouts += 1 }
             switch Self.switchLeftTheOtherDisplaysAlone(event: event, before: before, after: state, effects: effects) {
             case true?: switchesLeavingTheOtherDisplays += 1
             case false?: Issue.record("seed \(seed), step \(step), \(event): a switch touched another display")
@@ -274,6 +277,7 @@ struct RandomSequenceTests {
         #expect(snaps > 0, "seed \(seed)")
         #expect(zonePuts > 0, "seed \(seed)")
         #expect(variantChanges > 0, "seed \(seed)")
+        #expect(accordionRelayouts > 0, "seed \(seed)")
         #expect(freeDrops > 0, "seed \(seed)")
         #expect(crossingsByObservation > 0, "seed \(seed)")
         #expect(crossingsByDrop > 0, "seed \(seed)")
@@ -285,6 +289,64 @@ struct RandomSequenceTests {
         #expect(replugRestores > 0, "seed \(seed)")
         #expect(otherDisplayWorkspaces > 0, "seed \(seed)")
         #expect(switchesLeavingTheOtherDisplays > 0, "seed \(seed)")
+    }
+
+    /// True when `effects` restore a window that stayed shown in the same
+    /// accordion zone, with the same placement, on the same display, while
+    /// that zone's stack, mark or the padding changed: only the accordion
+    /// pass restores such a window. A window that joined, left, was parked
+    /// or shown, or got a zone of a new template brings its own restore, and
+    /// a variant change restores every member of the variant it activates,
+    /// so neither counts.
+    private static func relaysOutAnAccordionStack(
+        _ effects: [Effect], before: WorkspaceState, after: WorkspaceState
+    ) -> Bool {
+        struct Place: Equatable {
+            let workspace: WorkspaceID
+            let activeVariant: Int
+            let display: Display
+            let placement: Placement
+            let zone: Zone
+            let stack: Set<WindowKey>
+        }
+        func places(_ state: WorkspaceState) -> [WindowKey: Place] {
+            var places: [WindowKey: Place] = [:]
+            for display in state.displays {
+                guard let workspace = state.shownWorkspace(on: display.id),
+                    let arrangement = workspace.arrangements[state.currentConfiguration]
+                else { continue }
+                for zone in arrangement.zoneLayout?.zones ?? [] {
+                    let stack = Set(
+                        workspace.members.values.compactMap { member -> WindowKey? in
+                            guard case .zone(zone.id, _)? = arrangement.placements[member.id],
+                                let key = member.window, state.windows[key]?.isLeftAlone == false
+                            else { return nil }
+                            return key
+                        })
+                    for member in workspace.members.values {
+                        guard let key = member.window, stack.contains(key),
+                            case .shown? = state.windows[key]?.visibility,
+                            let placement = arrangement.placements[member.id]
+                        else { continue }
+                        places[key] = Place(
+                            workspace: workspace.id, activeVariant: workspace.activeVariant, display: display,
+                            placement: placement, zone: zone, stack: stack)
+                    }
+                }
+            }
+            return places
+        }
+        let old = places(before)
+        let new = places(after)
+        return effects.contains { effect in
+            guard case .restore(let window, _, _) = effect, let was = old[window], let now = new[window],
+                was.workspace == now.workspace, was.activeVariant == now.activeVariant,
+                was.display == now.display, was.placement == now.placement, was.zone.id == now.zone.id,
+                was.zone.accordion != nil || now.zone.accordion != nil
+            else { return false }
+            return was.stack != now.stack || was.zone.accordion != now.zone.accordion
+                || before.accordionPadding != after.accordionPadding
+        }
     }
 
     /// What an `activated` or `observed` event did, as the guard below counts it.
@@ -363,7 +425,8 @@ struct RandomSequenceTests {
             case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
                 .sendFrontWindow, .newWorkspace, .cancelNewWorkspace,
                 .setBuildMode, .toggleBuildMode, .chooseTemplate, .cycleVariant, .chooseVariant, .addVariant,
-                .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit, .parkLanded:
+                .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit, .parkLanded,
+                .setAccordion, .setAccordionPadding:
                 break
             }
         }

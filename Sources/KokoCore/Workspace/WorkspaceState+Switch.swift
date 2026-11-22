@@ -195,7 +195,7 @@ extension WorkspaceState {
                 if !afterDisplayChange, case .shown = window.visibility, window.display == display.id { continue }
                 let placement = arrangement?.placements[member]
                 let frame =
-                    placement.flatMap { frame(of: $0, in: arrangement, on: display) }
+                    placement.flatMap { frame(of: $0, window: key, in: workspace, on: display) }
                     ?? self.frame(current, mappedOnto: display)
                 windows[key]?.visibility = .shown(frame: frame)
                 windows[key]?.display = display.id
@@ -246,17 +246,20 @@ extension WorkspaceState {
             width: frame.width)
     }
 
-    /// Where a placement puts a window on `display`, the display showing its
-    /// workspace: a zone, looked up by id in the arrangement's one layout
-    /// whatever display the placement names, becomes the zone's frame within
+    /// Where a placement puts the window `key` of `workspace` on `display`,
+    /// the display showing it: a zone, looked up by id in the one layout of
+    /// the workspace's arrangement for the current configuration whatever
+    /// display the placement names, becomes the window's `zoneFrame` within
     /// `display`'s visible frame, and a free placement's frame is mapped onto
     /// `display` (`frame(_:mappedOnto:)`). Nil when the zone is not in the
     /// arrangement.
-    func frame(of placement: Placement, in arrangement: Arrangement?, on display: Display) -> Frame? {
+    func frame(of placement: Placement, window key: WindowKey, in workspace: Workspace, on display: Display) -> Frame? {
         switch placement {
         case .zone(let id, _):
-            guard let zone = arrangement?.zoneLayout?.zones.first(where: { $0.id == id }) else { return nil }
-            return Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: display.visibleFrame.rect))
+            guard
+                let zone = workspace.arrangements[currentConfiguration]?.zoneLayout?.zones.first(where: { $0.id == id })
+            else { return nil }
+            return zoneFrame(of: key, in: zone, of: workspace, on: display)
         case .free(let frame, _):
             return self.frame(frame, mappedOnto: display)
         }

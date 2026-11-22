@@ -46,6 +46,12 @@ struct SettingsWindowView: View {
                     Text(SettingsWindowModel.barTopInsetNote)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    // Applies at once; the Engine refuses a negative or non-finite padding.
+                    TextField(
+                        SettingsWindowModel.accordionPaddingTitle,
+                        value: Binding(
+                            get: { engine.settings.accordionPadding }, set: { engine.setAccordionPadding($0) }),
+                        format: .number)
                 }
                 Section {
                     Button(SettingsWindowModel.restoreDefaultsTitle) {

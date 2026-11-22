@@ -28,6 +28,10 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.barTopInsetNote == "Applies after koko relaunches.")
     }
 
+    @Test func `the accordion padding row has its title`() {
+        #expect(SettingsWindowModel.accordionPaddingTitle == "Accordion padding (points)")
+    }
+
     @Test func `turning the border on starts from the system blue`() {
         #expect(SettingsWindowModel.focusBorderOnColor == FocusBorderSettings.color(fromDefaultsValue: "#0A84FF"))
     }

@@ -170,4 +170,37 @@ struct BuildModePanelModelTests {
         expectInvariantsHold(state)
         #expect(BuildModePanelModel(state)?.name == "Code")
     }
+
+    @Test func `the zones list the build display's zones numbered from 1 with their accordion`() throws {
+        var state = building()
+        let zones = try #require(state.workspaces[0].arrangements[state.currentConfiguration]?.zoneLayout).zones
+        _ = state.handle(.setAccordion(.horizontal, zone: zones[1].id, on: main))
+        expectInvariantsHold(state)
+
+        let model = try #require(BuildModePanelModel(state))
+
+        #expect(
+            model.zones == [
+                BuildModePanelModel.ZoneRow(id: zones[0].id, number: 1, accordion: nil),
+                BuildModePanelModel.ZoneRow(id: zones[1].id, number: 2, accordion: .horizontal),
+            ])
+    }
+
+    @Test func `Halves with a marked zone matches no built-in template, and matches a template of yours saved from it`()
+        throws
+    {
+        var state = building()
+        let zones = try #require(state.workspaces[0].arrangements[state.currentConfiguration]?.zoneLayout).zones
+        _ = state.handle(.setAccordion(.vertical, zone: zones[1].id, on: main))
+        expectInvariantsHold(state)
+        var settings = UserSettings()
+
+        #expect(try #require(BuildModePanelModel(state)).current == nil)
+        let saved = settings.saveTemplate(
+            named: "Code stack", zones: state.activeZonesOnBuildDisplay ?? [],
+            accordions: state.activeAccordionsOnBuildDisplay)
+        #expect(saved)
+        let model = try #require(BuildModePanelModel(state, userTemplates: settings.templates))
+        #expect(model.current == BuiltInTemplates.all.count)
+    }
 }

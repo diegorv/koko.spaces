@@ -10,12 +10,16 @@ extension Engine {
         isNamingTemplate = true
     }
 
-    /// Saves the zones of the workspace on the build display as a template
-    /// named `name`, closes the prompt and writes the settings. A name the
-    /// settings refuse (blank or taken) leaves the prompt open and saves
-    /// nothing, as does a call while no template prompt is open.
+    /// Saves the zones of the workspace on the build display, with their
+    /// accordion marks, as a template named `name`, closes the prompt and
+    /// writes the settings. A name the settings refuse (blank or taken)
+    /// leaves the prompt open and saves nothing, as does a call while no
+    /// template prompt is open.
     package func confirmSaveTemplate(named name: String) {
-        guard isNamingTemplate, settings.saveTemplate(named: name, zones: state.activeZonesOnBuildDisplay ?? [])
+        guard isNamingTemplate,
+            settings.saveTemplate(
+                named: name, zones: state.activeZonesOnBuildDisplay ?? [],
+                accordions: state.activeAccordionsOnBuildDisplay)
         else { return }
         isNamingTemplate = false
         writeSettings([.templates])
@@ -52,14 +56,17 @@ extension Engine {
         renamingTemplate = nil
     }
 
-    /// Replaces the zones of your template named `name` with the zones of
-    /// the workspace on the build display, keeping its name, and writes
-    /// the settings. The app asks first, since it cannot be undone. Does
+    /// Replaces the zones of your template named `name` with the zones and
+    /// accordion marks of the workspace on the build display, keeping its
+    /// name, and writes the settings. The app asks first, since it cannot be
+    /// undone. Does
     /// nothing outside build mode, without zones there, or for a name none
     /// of yours has, so a built-in template is never overwritten.
     package func overwriteTemplate(named name: String) {
         guard state.desk.view == .building,
-            settings.overwriteTemplate(named: name, with: state.activeZonesOnBuildDisplay ?? [])
+            settings.overwriteTemplate(
+                named: name, with: state.activeZonesOnBuildDisplay ?? [],
+                accordions: state.activeAccordionsOnBuildDisplay)
         else { return }
         writeSettings([.templates])
     }

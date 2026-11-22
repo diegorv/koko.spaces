@@ -45,6 +45,12 @@ package enum Event: Equatable, Sendable {
     case toggleBuildMode
     /// Copy `template` into the active workspace's zone layout for `display`.
     case chooseTemplate(Template, on: DisplayID)
+    /// The build-mode panel's Accordion row: mark `zone` of the layout on the
+    /// build display `on` accordion in that direction, or unmark it with nil.
+    case setAccordion(AccordionDirection?, zone: ZoneID, on: DisplayID)
+    /// The accordion padding setting, in points: sent before `launched` and
+    /// on every change.
+    case setAccordionPadding(Double)
     /// ⌃⌥⌘L: arrange the workspace on the target display by its next
     /// variant, after the last its first.
     case cycleVariant

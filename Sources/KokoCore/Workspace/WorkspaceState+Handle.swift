@@ -1,13 +1,25 @@
 extension WorkspaceState {
     /// The core's one entry point (SW-13): applies an event and returns the
     /// effects the Engine must carry out. Pure and deterministic (SW-43).
-    /// Before the first launch only `launched` counts: hotkeys start on the
-    /// grant, before the launch has read the runtime state, and a digit must
-    /// not announce a missing workspace that exists.
+    /// Before the first launch only `launched` and `setAccordionPadding`
+    /// count: hotkeys start on the grant, before the launch has read the
+    /// runtime state, and a digit must not announce a missing workspace that
+    /// exists. After every event the accordion pass lays out each accordion
+    /// stack the event changed (`relayoutAccordions`), wherever the change
+    /// came from.
     package mutating func handle(_ event: Event) -> [Effect] {
         if !isLaunched {
-            guard case .launched = event else { return [] }
+            switch event {
+            case .launched, .setAccordionPadding: break
+            default: return []
+            }
         }
+        let before = accordionLayouts()
+        let effects = apply(event)
+        return relayoutAccordions(since: before, effects: effects)
+    }
+
+    private mutating func apply(_ event: Event) -> [Effect] {
         switch event {
         case .launched(let persisted, let observation, let bootSession, let variants):
             // A damaged state without its active workspace is no state to resume.
@@ -69,6 +81,10 @@ extension WorkspaceState {
             return setBuildMode(desk.view != .building)
         case .chooseTemplate(let template, let display):
             return chooseTemplate(template, on: display)
+        case .setAccordion(let direction, let zone, let display):
+            return setAccordion(direction, zone: zone, on: display)
+        case .setAccordionPadding(let points):
+            return setAccordionPadding(points)
         case .cycleVariant:
             return cycleVariant()
         case .chooseVariant(let index, let display):
@@ -106,7 +122,9 @@ extension WorkspaceState {
     private mutating func firstLaunch(
         observation: Observation, bootSession: BootSessionID, variants: [Int: [VariantDefinition]]
     ) -> [Effect] {
+        let padding = accordionPadding
         self = WorkspaceState()
+        accordionPadding = padding
         self.bootSession = bootSession
         displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
 

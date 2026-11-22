@@ -15,9 +15,11 @@ package final class ZoneOverlay: Service {
     private let panel: NSPanel
     private var zoneViews: [NSView] = []
     private var numbers: [NSTextField] = []
-    /// The zones the views were built for, so a move that changes only the
-    /// highlight does not rebuild them (rebuilding on every move drops frames).
+    /// The zones and labels the views were built for, so a move that changes
+    /// only the highlight does not rebuild them (rebuilding on every move
+    /// drops frames).
     private var builtZones: [Frame] = []
+    private var builtLabels: [String] = []
     /// True from fading in until fading out starts.
     private var isShowing = false
     /// Draws every new model; stored and cancelled on `stop()` (SW-11).
@@ -69,11 +71,12 @@ package final class ZoneOverlay: Service {
             hide(appearance)
             return
         }
-        if model.zones != builtZones {
+        if model.zones != builtZones || model.labels != builtLabels {
             builtZones = model.zones
+            builtLabels = model.labels
             rebuild(
                 model.zones.map { CoordinateFlip.flip($0.rect, mainDisplayHeight: mainDisplayHeight) },
-                in: CoordinateFlip.flip(panelFrame, mainDisplayHeight: mainDisplayHeight), labels: model.numbers)
+                in: CoordinateFlip.flip(panelFrame, mainDisplayHeight: mainDisplayHeight), labels: model.labels)
         }
         for (index, view) in zoneViews.enumerated() {
             let isHighlighted = index == model.highlighted
@@ -122,9 +125,9 @@ package final class ZoneOverlay: Service {
     }
 
     /// Puts the panel at `panelFrame` and builds one view per zone,
-    /// labelled with its number. `rects` and `panelFrame` are in AppKit's
-    /// global space.
-    private func rebuild(_ rects: [CGRect], in panelFrame: CGRect, labels: [Int]) {
+    /// labelled with its number and accordion mark (`ZoneOverlayModel.labels`).
+    /// `rects` and `panelFrame` are in AppKit's global space.
+    private func rebuild(_ rects: [CGRect], in panelFrame: CGRect, labels: [String]) {
         for view in zoneViews { view.removeFromSuperview() }
         zoneViews = []
         numbers = []
@@ -137,7 +140,7 @@ package final class ZoneOverlay: Service {
             panel.contentView?.addSubview(view)
             zoneViews.append(view)
 
-            let label = NSTextField(labelWithString: "\(number)")
+            let label = NSTextField(labelWithString: number)
             label.font = .systemFont(ofSize: Self.numberSize(in: frame), weight: .bold)
             label.alignment = .center
             label.sizeToFit()

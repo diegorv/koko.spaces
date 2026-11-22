@@ -26,6 +26,16 @@ extension Engine {
         writeSettings([.barTopInset])
     }
 
+    /// The Settings window's accordion padding in points, applied at once:
+    /// the core lays out every shown accordion stack again. A value
+    /// `AccordionPadding.isValid` refuses changes and writes nothing.
+    package func setAccordionPadding(_ points: Double) {
+        guard AccordionPadding.isValid(points) else { return }
+        settings.accordionPadding = points
+        writeSettings([.accordionPadding])
+        send(.setAccordionPadding(points))
+    }
+
     /// The Settings window's recorded hotkeys. The hotkey service registers
     /// them at once; the settings are written. A set with a
     /// `HotkeySettings.problem` changes and writes nothing.
@@ -36,12 +46,14 @@ extension Engine {
     }
 
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
-    /// border and bar top inset, applied as each setter applies its own (the
-    /// inset after a relaunch); your templates and the variants are kept.
-    /// Those fields are written; the file keeps its templates and variants.
+    /// border, bar top inset and accordion padding, applied as each setter
+    /// applies its own (the inset after a relaunch); your templates and the
+    /// variants are kept. Those fields are written; the file keeps its
+    /// templates and variants.
     package func restoreDefaults() {
         settings = settings.withDefaultsRestored
         writeSettings(Set(SettingsField.allCases).subtracting([.templates, .variants]))
+        send(.setAccordionPadding(settings.accordionPadding))
     }
 
     /// A Settings window row starts recording: the hotkey service

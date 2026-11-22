@@ -15,34 +15,42 @@ extension UserSettings {
         return isTaken ? .taken : nil
     }
 
-    /// Adds a template of `zones` named `name` without its surrounding
-    /// whitespace, after the ones saved before it. A refused name or no
-    /// zones changes nothing. Returns whether the template was added.
-    package mutating func saveTemplate(named name: String, zones: [ZoneRect]) -> Bool {
+    /// Adds a template of `zones` and their `accordions` marks named `name`
+    /// without its surrounding whitespace, after the ones saved before it. A
+    /// refused name or no zones changes nothing. Returns whether the
+    /// template was added.
+    package mutating func saveTemplate(
+        named name: String, zones: [ZoneRect], accordions: [TemplateAccordion] = []
+    ) -> Bool {
         guard refusal(forTemplateName: name) == nil, !zones.isEmpty else { return false }
-        templates.append(Template(name: name.trimmingCharacters(in: .whitespacesAndNewlines), zones: zones))
+        templates.append(
+            Template(name: name.trimmingCharacters(in: .whitespacesAndNewlines), zones: zones, accordions: accordions))
         return true
     }
 
     /// Gives your template named `current` (ignoring case) the name `name`
-    /// without its surrounding whitespace, keeping its zones and its place.
+    /// without its surrounding whitespace, keeping its zones, their marks and
+    /// its place.
     /// A built-in template, a name none of yours has and a refused new name
     /// change nothing. Returns whether the template was renamed.
     package mutating func renameTemplate(named current: String, to name: String) -> Bool {
         guard let index = indexOfTemplate(named: current), refusal(forTemplateName: name, renaming: current) == nil
         else { return false }
         templates[index] = Template(
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines), zones: templates[index].zones)
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines), zones: templates[index].zones,
+            accordions: templates[index].accordions)
         return true
     }
 
-    /// Replaces the zones of your template named `name` (ignoring case)
-    /// with `zones`, keeping its name and its place. A built-in template, a
-    /// name none of yours has and no zones change nothing. Returns whether
-    /// the template was overwritten.
-    package mutating func overwriteTemplate(named name: String, with zones: [ZoneRect]) -> Bool {
+    /// Replaces the zones and marks of your template named `name` (ignoring
+    /// case) with `zones` and `accordions`, keeping its name and its place. A
+    /// built-in template, a name none of yours has and no zones change
+    /// nothing. Returns whether the template was overwritten.
+    package mutating func overwriteTemplate(
+        named name: String, with zones: [ZoneRect], accordions: [TemplateAccordion] = []
+    ) -> Bool {
         guard let index = indexOfTemplate(named: name), !zones.isEmpty else { return false }
-        templates[index] = Template(name: templates[index].name, zones: zones)
+        templates[index] = Template(name: templates[index].name, zones: zones, accordions: accordions)
         return true
     }
 

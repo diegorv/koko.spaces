@@ -50,6 +50,7 @@ struct BuildModePanelView: View {
             } else {
                 templateGrid(model)
             }
+            accordionSection(model)
             HStack {
                 Button(StatusMenuModel.deleteWorkspaceTitle) {
                     DeleteConfirmation.ask(engine: engine, workspace: model.workspace)
@@ -67,6 +68,33 @@ struct BuildModePanelView: View {
         .onChange(of: isNameFocused) { _, focused in if !focused { commitName(model) } }
         // Done, Esc, ⌃⌥⌘M and a switch all end build mode: the typed name is kept.
         .onDisappear { commitName(model) }
+    }
+
+    /// One row per zone of the layout, "Zone N" and its accordion mark: Off,
+    /// ↔ (edges left and right) or ↕ (edges top and bottom).
+    private func accordionSection(_ model: BuildModePanelModel) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Accordion").font(.headline)
+            ForEach(model.zones, id: \.id) { row in
+                HStack {
+                    Text("Zone \(row.number)").monospacedDigit()
+                    Spacer()
+                    Picker(
+                        "Zone \(row.number)",
+                        selection: Binding(
+                            get: { row.accordion },
+                            set: { engine.send(.setAccordion($0, zone: row.id, on: model.display)) })
+                    ) {
+                        Text("Off").tag(AccordionDirection?.none)
+                        Text("↔").help("Edges left and right").tag(AccordionDirection?.some(.horizontal))
+                        Text("↕").help("Edges top and bottom").tag(AccordionDirection?.some(.vertical))
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+        }
     }
 
     /// One button per variant, the active one filled like the current

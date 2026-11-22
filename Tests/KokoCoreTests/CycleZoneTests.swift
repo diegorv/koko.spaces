@@ -57,6 +57,25 @@ struct CycleZoneTests {
         }
     }
 
+    @Test
+    func `in a three-window accordion zone each press walks the edges by ascending key, wraps, and moves nothing`()
+        throws
+    {
+        var state = try desk(zoned: [1, 2, 3], front: 11)
+        let configuration = state.currentConfiguration
+        state.workspaces[0].arrangements[configuration]?.zoneLayout?.zones[1].accordion = .vertical
+        expectInvariantsHold(state)
+        let windows = state.windows
+
+        for (next, binding) in [(2, terminal12), (3, terminal13), (1, terminal11)] {
+            let effects = state.handle(.cycleZone)
+
+            expectInvariantsHold(state)
+            #expect(effects == [.focus(window: key(next), binding: binding)])
+            #expect(state.windows == windows)
+        }
+    }
+
     @Test func `members of the same zone stack whatever display their placement names`() throws {
         var state = try desk(zoned: [1, 2], front: 11)
         let configuration = state.currentConfiguration

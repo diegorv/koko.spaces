@@ -114,10 +114,11 @@ extension WorkspaceState {
     /// right, top, bottom in turn, each on the zones the previous one left.
     /// Which zone edge a window edge is comes from the zone, so a window not
     /// exactly at its zone frame still resolves. The member keeps its zone,
-    /// zone ids are kept, and the dropped window and every other shown member
-    /// placed in a zone whose rect changed are restored to their zones in
-    /// `display`'s visible frame, in window-key order. Nil when no edge
-    /// inside the layout moved, which leaves the drop a free placement.
+    /// zone ids and accordion marks are kept, and the dropped window and
+    /// every other shown member placed in a zone whose rect changed are
+    /// restored to their `zoneFrame` in `display`'s visible frame, in
+    /// window-key order. Nil when no edge inside the layout moved, which
+    /// leaves the drop a free placement.
     private mutating func moveDividers(
         for grab: Grab, of member: MemberID, in workspace: Int, on display: Display
     ) -> [Effect]? {
@@ -148,16 +149,16 @@ extension WorkspaceState {
         guard movedAny else { return nil }
 
         let changed = Set(zip(layout.zones, rects).filter { $0.rect != $1 }.map(\.0.id))
-        let newZones = zip(layout.zones, rects).map { Zone(id: $0.id, rect: $1) }
+        let newZones = zip(layout.zones, rects).map { Zone(id: $0.id, rect: $1, accordion: $0.accordion) }
         workspaces[workspace].arrangements[configuration]?.zoneLayout = ZoneLayout(zones: newZones)
 
         var targets: [WindowKey: Frame] = [:]
         for (placed, placement) in arrangement.placements {
             guard case .zone(let zone, _) = placement, placed == member || changed.contains(zone),
                 let key = workspaces[workspace].members[placed]?.window,
-                let rect = newZones.first(where: { $0.id == zone })?.rect
+                let newZone = newZones.first(where: { $0.id == zone })
             else { continue }
-            targets[key] = Frame(ZoneGeometry.frame(for: rect.fraction, in: display.visibleFrame.rect))
+            targets[key] = zoneFrame(of: key, in: newZone, of: workspaces[workspace], on: display)
         }
         var restores: [Effect] = []
         for key in targets.keys.sorted(by: { $0.rawValue < $1.rawValue }) {

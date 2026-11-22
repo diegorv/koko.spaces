@@ -2,9 +2,9 @@ import Foundation
 
 extension WorkspaceState {
     /// The copy of the variants koko writes to `settings.json`: each
-    /// numbered workspace's variants, in order, with their names and their
+    /// numbered workspace's variants, in order, with their names, their
     /// zone rects in the current display configuration (none for a variant
-    /// with no zones). Unnumbered workspaces keep their variants in the
+    /// with no zones) and those zones' accordion marks. Unnumbered workspaces keep their variants in the
     /// runtime state only.
     package var variantDefinitions: [Int: [VariantDefinition]] {
         let configuration = currentConfiguration
@@ -12,8 +12,9 @@ extension WorkspaceState {
         for workspace in workspaces {
             guard let number = workspace.number else { continue }
             definitions[number] = workspace.variants.map { variant in
-                VariantDefinition(
-                    name: variant.name, zones: variant.arrangements[configuration]?.zoneLayout?.zones.map(\.rect) ?? [])
+                let zones = variant.arrangements[configuration]?.zoneLayout?.zones ?? []
+                return VariantDefinition(
+                    name: variant.name, zones: zones.map(\.rect), accordions: TemplateAccordion.marks(of: zones))
             }
         }
         return definitions
@@ -29,12 +30,13 @@ extension WorkspaceState {
     /// and an entry left with none is ignored. The entry then gives the
     /// variants, their names (trimmed) and their order. A variant of the
     /// workspace with the same name, ignoring case, keeps its memory; when
-    /// the definition's zones differ from its zones in `saved`, they were
-    /// edited by hand and replace its layout in every configuration it has,
-    /// by the overlap rule (`Arrangement.replaceZones`; no zones leave its
-    /// members to be placed when it is activated). A definition no variant
-    /// matches becomes a new variant, with a layout of its zones in the
-    /// current configuration and no placements. A variant the entry does
+    /// the definition's zones or accordion marks differ from its own in
+    /// `saved`, they were edited by hand and replace its layout and marks in
+    /// every configuration it has, by the overlap rule
+    /// (`Arrangement.replaceZones`; no zones leave its members to be placed
+    /// when it is activated). A definition no variant matches becomes a new
+    /// variant, with a layout of its zones and marks in the current
+    /// configuration and no placements. A variant the entry does
     /// not list is removed. The matched active variant stays active;
     /// otherwise the first is. Keys outside 1...9 or with no workspace of
     /// that number are ignored, and a workspace with no entry keeps its
@@ -69,7 +71,7 @@ extension WorkspaceState {
                 else {
                     let layout =
                         definition.zones.isEmpty
-                        ? nil : ZoneLayout(zones: definition.zones.map { Zone(id: nextIDs.mintZoneID(), rect: $0) })
+                        ? nil : ZoneLayout(rects: definition.zones, accordions: definition.accordions, ids: &nextIDs)
                     variants.append(
                         Variant(
                             name: definition.name,
@@ -78,10 +80,10 @@ extension WorkspaceState {
                 }
                 var variant = old[match]
                 variant.name = definition.name
-                let savedZones = saved.flatMap { variant.arrangements[$0] }.map {
-                    $0.zoneLayout?.zones.map(\.rect) ?? []
-                }
-                if savedZones != definition.zones {
+                let savedZones = saved.flatMap { variant.arrangements[$0] }.map { $0.zoneLayout?.zones ?? [] }
+                if savedZones?.map(\.rect) != definition.zones
+                    || savedZones.map(TemplateAccordion.marks(of:)) != definition.accordions
+                {
                     for (key, var arrangement) in variant.arrangements {
                         if definition.zones.isEmpty {
                             arrangement.zoneLayout = nil
@@ -89,7 +91,8 @@ extension WorkspaceState {
                                 if case .free = $0.value { true } else { false }
                             }
                         } else {
-                            arrangement.replaceZones(with: definition.zones, ids: &nextIDs)
+                            arrangement.replaceZones(
+                                with: definition.zones, accordions: definition.accordions, ids: &nextIDs)
                         }
                         variant.arrangements[key] = arrangement
                     }
@@ -121,7 +124,7 @@ extension WorkspaceState {
                     && zone.y + zone.h <= 1 + slack
             }
             guard !name.isEmpty, fits, seen.insert(name.lowercased()).inserted else { continue }
-            cleaned.append(VariantDefinition(name: name, zones: definition.zones))
+            cleaned.append(VariantDefinition(name: name, zones: definition.zones, accordions: definition.accordions))
         }
         return cleaned
     }

@@ -14,8 +14,10 @@ extension Engine {
         launching = Task { await self.launch() }
     }
 
-    /// Reads the runtime state, then sends `launched` with it, an
-    /// observation, the boot session and the variants of the settings.
+    /// Reads the runtime state, then sends the accordion padding of the
+    /// settings and `launched` with the state, an observation, the boot
+    /// session and the variants of the settings, so the launch lays out
+    /// accordion stacks with that padding.
     private func launch() async {
         let persisted = await readRuntimeState()
         guard trust == .trusted else {
@@ -24,6 +26,7 @@ extension Engine {
         }
         let observation = await observeNow()
         willSend(observation)
+        send(.setAccordionPadding(settings.accordionPadding))
         send(
             .launched(
                 persisted: persisted, observation: observation, bootSession: bootSession, variants: settings.variants))

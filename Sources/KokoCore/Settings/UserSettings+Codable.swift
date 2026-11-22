@@ -5,7 +5,8 @@ import Foundation
 /// so a later field is an added key, not a new version.
 extension UserSettings: Codable {
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, templates, hotkeys, variants
+        case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, accordionPadding, templates, hotkeys,
+            variants
     }
 
     package init(from decoder: any Decoder) throws {
@@ -20,6 +21,9 @@ extension UserSettings: Codable {
             focusBorderWidth: width.map { FocusBorderSettings.width(fromDefaultsValue: $0) }
                 ?? builtIn.focusBorderWidth,
             barTopInset: try container.decodeIfPresent(Double.self, forKey: .barTopInset) ?? builtIn.barTopInset,
+            // A padding that does not decode, or that is negative or not finite, is the default.
+            accordionPadding: (try? container.decodeIfPresent(Double.self, forKey: .accordionPadding))
+                .flatMap { AccordionPadding.isValid($0) ? $0 : nil } ?? builtIn.accordionPadding,
             templates: try container.decodeIfPresent([Template].self, forKey: .templates) ?? builtIn.templates,
             // A hotkeys entry that does not decode is the default hotkeys, so a
             // typo in a hand-edited hotkey does not set the templates aside too.
@@ -36,6 +40,7 @@ extension UserSettings: Codable {
         try container.encodeIfPresent(focusBorderColor.map(Self.hex), forKey: .focusBorderColor)
         try container.encode(focusBorderWidth, forKey: .focusBorderWidth)
         try container.encode(barTopInset, forKey: .barTopInset)
+        try container.encode(accordionPadding, forKey: .accordionPadding)
         try container.encode(templates, forKey: .templates)
         try container.encode(hotkeys, forKey: .hotkeys)
         try container.encode(variants, forKey: .variants)

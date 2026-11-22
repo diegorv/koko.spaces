@@ -45,9 +45,9 @@ Evidence: `Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:9-11`, `Sources/Kok
 
 `core` · `tested` · `hand-checked`
 
-After the divider moves, koko puts the resized window back to its new zone frame. That includes any edge you also dragged on the border, which snaps back. Every other window of the active workspace placed in a zone whose rect changed is restored to its new zone frame too, including several windows stacked in one zone. Windows in zones that did not change are not touched. A left-alone window (minimized, in native fullscreen, or of a hidden app) in a changed zone is not moved, and keeps its zone placement.
+After the divider moves, koko puts the resized window back to its new zone frame. That includes any edge you also dragged on the border, which snaps back. Every other window of the active workspace placed in a zone whose rect changed is restored to its new zone frame too, including several windows stacked in one zone. A zone keeps its accordion mark, and the windows of an accordion zone go to their accordion frames in the new rect (see [Zones, dragging and snapping](zones-drag-and-snap.md#an-accordion-zone)); multiple displays as in that spec. Windows in zones that did not change are not touched. A left-alone window (minimized, in native fullscreen, or of a hidden app) in a changed zone is not moved, and keeps its zone placement.
 
-Evidence: `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:123-143`, `` ZoneResizeTests.`resizing the top edge of a stacked quarter restores every window in the changed zones` ``, `` ZoneResizeTests.`a left-alone window in a changed zone is not restored` ``, `` ZoneResizeTests.`resizing the right edge of the top-left quarter moves only the top row` ``; hand check: checks 1 and 3.
+Evidence: `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:123-143`, `` ZoneResizeTests.`a divider moved by the inner edge of a window in an accordion zone lays its stack out in the new rect` `` (the main fixture and the AW2724HF of arrangement A), `` ZoneResizeTests.`resizing the top edge of a stacked quarter restores every window in the changed zones` ``, `` ZoneResizeTests.`a left-alone window in a changed zone is not restored` ``, `` ZoneResizeTests.`resizing the right edge of the top-left quarter moves only the top row` ``; hand check: checks 1 and 3.
 
 ### A corner resize can move two dividers
 

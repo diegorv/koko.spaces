@@ -3,6 +3,21 @@
 /// name prompt is open, so the panel shows while the desk is being built,
 /// once the new workspace has its name.
 package struct BuildModePanelModel: Equatable, Sendable {
+    /// One row of the panel's Accordion section: a zone of the build
+    /// display's layout, by the number build mode draws on it, and its mark.
+    package struct ZoneRow: Equatable, Sendable {
+        package let id: ZoneID
+        /// From 1, in layout order.
+        package let number: Int
+        package let accordion: AccordionDirection?
+
+        package init(id: ZoneID, number: Int, accordion: AccordionDirection?) {
+            self.id = id
+            self.number = number
+            self.accordion = accordion
+        }
+    }
+
     /// The workspace being built, which the name field renames.
     package let workspace: WorkspaceID
     package let name: String
@@ -12,9 +27,9 @@ package struct BuildModePanelModel: Equatable, Sendable {
     /// The built-in templates, then your own, in the order the picker lists them.
     package let templates: [Template]
     /// The index in `templates` of the one the zone layout of the workspace
-    /// `display` shows equals, zone for zone; nil when it equals none. The
-    /// first such one wins, so a template of yours with a built-in's zones
-    /// never shows as current: the built-in does.
+    /// `display` shows equals, zone for zone and mark for mark; nil when it
+    /// equals none. The first such one wins, so a template of yours with a
+    /// built-in's zones never shows as current: the built-in does.
     package let current: Int?
     /// "Delete workspace…" is enabled only while there are more workspaces
     /// than connected displays (OQ-5).
@@ -30,6 +45,9 @@ package struct BuildModePanelModel: Equatable, Sendable {
     package let canAddVariant: Bool
     /// A variant's "Delete…" is enabled only while there is another one.
     package let canDeleteVariant: Bool
+    /// The zones of the layout `display` shows, in layout order, for the
+    /// Accordion section.
+    package let zones: [ZoneRow]
 
     /// `userTemplates` are your own, from the settings, listed after the
     /// built-in ones. The panel shows the workspace on the build display.
@@ -43,13 +61,17 @@ package struct BuildModePanelModel: Equatable, Sendable {
         number = workspace.number
         display = build
         templates = BuiltInTemplates.all + userTemplates
-        current = templates.firstIndex { $0.zones == rects }
+        let accordions = state.activeAccordionsOnBuildDisplay
+        current = templates.firstIndex { $0.zones == rects && $0.accordions == accordions }
         canDelete = state.workspaces.count > state.displays.count
         canSaveTemplate = !(rects ?? []).isEmpty
         variants = workspace.variants.map(\.name)
         activeVariant = workspace.activeVariant
         canAddVariant = workspace.variants.count < Workspace.maximumVariants
         canDeleteVariant = workspace.variants.count > 1
+        zones = (workspace.arrangements[state.currentConfiguration]?.zoneLayout?.zones ?? []).enumerated().map {
+            ZoneRow(id: $0.element.id, number: $0.offset + 1, accordion: $0.element.accordion)
+        }
     }
 
     /// True when the template at `index` in `templates` is one of yours,

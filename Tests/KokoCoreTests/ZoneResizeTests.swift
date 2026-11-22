@@ -446,4 +446,40 @@ struct ZoneResizeTests {
             state, from: before, to: [ZoneRect(0, 0, 0.62, 1), ZoneRect(0.62, 0, 0.38, 1)], effects: effects,
             restored: [(1, 0), (2, 1)])
     }
+
+    @Test(arguments: desks)
+    func `a divider moved by the inner edge of a window in an accordion zone lays its stack out in the new rect`(
+        desk: Desk
+    ) throws {
+        var state = try desk.launched(windows: 3)
+        try desk.snap(&state, 1, toZone: 0)
+        try desk.snap(&state, 2, toZone: 1)
+        try desk.snap(&state, 3, toZone: 1)
+        _ = state.handle(.setBuildMode(true))
+        _ = state.handle(.setAccordion(.vertical, zone: try desk.zones(state)[1].id, on: desk.display.id))
+        _ = state.handle(.setBuildMode(false))
+        expectInvariantsHold(state)
+        let start = try Self.shownFrame(state, 2)
+        let left = desk.visible.minX + 0.55 * desk.visible.width
+
+        let effects = try resize(
+            &state, 2, to: Frame(x: left, y: start.y, width: start.x + start.width - left, height: start.height))
+
+        let zones = try desk.zones(state)
+        #expect(abs(zones[1].rect.x - 0.55) < 1e-9)
+        #expect(zones[1].accordion == .vertical)
+        let stackFrame = { (index: Int) in
+            Frame(
+                ZoneGeometry.accordionFrame(
+                    in: desk.zoneFrame(zones[1].rect).rect, index: index, count: 2, direction: .vertical,
+                    padding: 30))
+        }
+        #expect(
+            effects == [
+                .restore(window: key(1), binding: Self.binding(1), frame: desk.zoneFrame(zones[0].rect)),
+                .restore(window: key(2), binding: Self.binding(2), frame: stackFrame(0)),
+                .restore(window: key(3), binding: Self.binding(3), frame: stackFrame(1)),
+            ])
+        #expect(state.windows[key(3)]?.visibility == .shown(frame: stackFrame(1)))
+    }
 }

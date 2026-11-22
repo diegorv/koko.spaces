@@ -171,4 +171,30 @@ struct EngineTests {
         #expect(engine.state.displays == [monitor])
         #expect(engine.state.bootSession == BootSessionID(rawValue: 2))
     }
+
+    @Test
+    func
+        `an Engine launched with a 20-pt accordion padding on a state with an accordion zone restores its stack at 20 pt`()
+        async throws
+    {
+        trustSource.initial = true
+        let observation = await windowSystem.observe(displays: [laptop], time: .zero)
+        let persisted = try AccordionStack.persisted(on: laptop, observation: observation, bootSession: bootSession)
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            runtimeStateFile: FakeRuntimeStateFile(contents: try RuntimeStateCodec.encode(persisted)),
+            bootSession: bootSession, trustSource: trustSource,
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: scheduler, settings: UserSettings(accordionPadding: 20))
+
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        engine.finish()
+        await engine.run()
+
+        #expect(engine.state.accordionPadding == 20)
+        let terminal = { (windowID: UInt32) in LiveBinding(pid: 501, processStart: 5_010, windowID: windowID) }
+        #expect(windowSystem.calls.contains(.restore(terminal(11), AccordionStack.frame(0, on: laptop, padding: 20))))
+        #expect(windowSystem.calls.contains(.restore(terminal(12), AccordionStack.frame(1, on: laptop, padding: 20))))
+    }
 }

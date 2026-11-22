@@ -206,6 +206,22 @@ struct ZoneOverlayModelTests {
         #expect(model.numbers == [1, 2])
     }
 
+    @Test func `the accordion marks follow the zones in build mode and during a drag`() throws {
+        var state = grabbedTerminal()
+        _ = state.handle(.setBuildMode(true))
+        let zones = try #require(state.workspaces[0].arrangements[state.currentConfiguration]?.zoneLayout).zones
+        _ = state.handle(.setAccordion(.vertical, zone: zones[1].id, on: main))
+        expectInvariantsHold(state)
+
+        #expect(ZoneOverlayModel(state).accordions == [nil, .vertical])
+
+        drag(&state, to: CGPoint(x: 1_000, y: 300))
+
+        #expect(ZoneOverlayModel(state).highlighted == 1)
+        #expect(ZoneOverlayModel(state).accordions == [nil, .vertical])
+        #expect(hidden.accordions == [])
+    }
+
     @Test
     func `in build mode a drag still highlights the zone under the cursor, and leaving build mode hides the zones`() {
         var state = grabbedTerminal()

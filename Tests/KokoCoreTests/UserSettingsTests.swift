@@ -78,4 +78,16 @@ struct UserSettingsTests {
         #expect(restored.focusBorderWidth == FocusBorderSettings.defaultWidth)
         #expect(restored.barTopInset == 0)
     }
+
+    @Test func `restoring defaults sets the accordion padding back to 30 and keeps the templates' accordions`() {
+        let codeStack = Template(
+            name: "Code stack", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)],
+            accordions: [TemplateAccordion(zone: 2, direction: .vertical)])
+        let settings = UserSettings(accordionPadding: 12, templates: [codeStack])
+
+        let restored = settings.withDefaultsRestored
+
+        #expect(restored.accordionPadding == 30)
+        #expect(restored.templates == [codeStack])
+    }
 }

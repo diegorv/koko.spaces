@@ -41,7 +41,9 @@ extension WorkspaceState {
         variants: [Int: [VariantDefinition]] = [:]
     ) -> [Effect] {
         let isSameBoot = persisted.bootSession == bootSession
+        let padding = accordionPadding
         self = persisted
+        accordionPadding = padding
         self.bootSession = bootSession
         cleanShutdown = false
         drag = .idle

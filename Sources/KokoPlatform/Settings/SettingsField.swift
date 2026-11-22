@@ -7,6 +7,7 @@ package enum SettingsField: CaseIterable, Hashable, Sendable {
     case focusBorderColor
     case focusBorderWidth
     case barTopInset
+    case accordionPadding
     case templates
     /// The hotkeys as a set: a set is used or refused whole.
     case hotkeys
@@ -22,6 +23,7 @@ extension UserSettings {
             case .focusBorderColor: focusBorderColor = other.focusBorderColor
             case .focusBorderWidth: focusBorderWidth = other.focusBorderWidth
             case .barTopInset: barTopInset = other.barTopInset
+            case .accordionPadding: accordionPadding = other.accordionPadding
             case .templates: templates = other.templates
             case .hotkeys: hotkeys = other.hotkeys
             case .variants: variants = other.variants

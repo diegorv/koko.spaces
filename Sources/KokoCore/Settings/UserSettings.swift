@@ -11,6 +11,9 @@ package struct UserSettings: Equatable, Sendable {
     package var focusBorderWidth: Double
     /// Points cut from the top of each display's visible frame (ADR-0009).
     package var barTopInset: Double
+    /// How far each window of an accordion zone is offset from the next, in
+    /// points (`AccordionPadding`).
+    package var accordionPadding: Double
     /// Your own templates, in the order they were saved; the build-mode
     /// panel lists them after the built-in ones.
     package var templates: [Template]
@@ -21,15 +24,17 @@ package struct UserSettings: Equatable, Sendable {
     package var variants: [Int: [VariantDefinition]]
 
     /// The built-in settings by default: no border, a width of 4, no inset,
-    /// no templates of your own, today's hotkeys, no variants.
+    /// an accordion padding of 30, no templates of your own, today's
+    /// hotkeys, no variants.
     package init(
         focusBorderColor: FocusBorderSettings.Color? = nil, focusBorderWidth: Double = FocusBorderSettings.defaultWidth,
-        barTopInset: Double = 0, templates: [Template] = [], hotkeys: HotkeySettings = HotkeySettings(),
-        variants: [Int: [VariantDefinition]] = [:]
+        barTopInset: Double = 0, accordionPadding: Double = AccordionPadding.defaultPoints, templates: [Template] = [],
+        hotkeys: HotkeySettings = HotkeySettings(), variants: [Int: [VariantDefinition]] = [:]
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
         self.barTopInset = barTopInset
+        self.accordionPadding = accordionPadding
         self.templates = templates
         self.hotkeys = hotkeys
         self.variants = variants
@@ -42,7 +47,8 @@ package struct UserSettings: Equatable, Sendable {
     }
 
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
-    /// border and bar top inset, with your templates and the variants kept.
+    /// border, bar top inset and accordion padding, with your templates
+    /// (their accordions too) and the variants kept.
     package var withDefaultsRestored: UserSettings { UserSettings(templates: templates, variants: variants) }
 
     /// The first-launch copy of the `focusBorderColor`, `focusBorderWidth`

@@ -25,14 +25,22 @@ extension WorkspaceState {
     /// Snaps the window `key`, member `member` of the workspace at `index`,
     /// to `zone` of `display`'s layout: its placement for the current display
     /// configuration becomes that zone, naming `display`, and it is shown and
-    /// restored at the zone's frame. A drop on a zone and ⌃⌥⌘F-n both snap here.
+    /// restored at its `zoneFrame` there, which in an accordion zone is its
+    /// place in the stack it joins. A drop on a zone and ⌃⌥⌘F-n both snap here.
     mutating func snap(
         _ key: WindowKey, member: MemberID, ofWorkspaceAt index: Int, to zone: (id: ZoneID, frame: Frame),
         on display: DisplayID
     ) -> [Effect] {
         guard let binding = windows[key]?.binding else { return [] }
         workspaces[index].arrangements[currentConfiguration]?.placements[member] = .zone(id: zone.id, display: display)
-        windows[key]?.visibility = .shown(frame: zone.frame)
-        return [.restore(window: key, binding: binding, frame: zone.frame)]
+        let frame =
+            workspaces[index].arrangements[currentConfiguration]?.zoneLayout?.zones.first { $0.id == zone.id }
+            .flatMap { placed in
+                displays.first { $0.id == display }.map {
+                    zoneFrame(of: key, in: placed, of: workspaces[index], on: $0)
+                }
+            } ?? zone.frame
+        windows[key]?.visibility = .shown(frame: frame)
+        return [.restore(window: key, binding: binding, frame: frame)]
     }
 }

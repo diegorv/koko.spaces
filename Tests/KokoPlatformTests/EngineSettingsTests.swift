@@ -30,7 +30,7 @@ struct EngineSettingsTests {
 
     /// A Settings window change, made through the Engine's setter.
     enum Change: CaseIterable {
-        case width, colour, off, inset, hotkeys, restoreDefaults
+        case width, colour, off, inset, padding, hotkeys, restoreDefaults
     }
 
     private static let green = FocusBorderSettings.Color(red: 0, green: 1, blue: 0, alpha: 1)
@@ -41,7 +41,8 @@ struct EngineSettingsTests {
     /// `settings.json` as edited by hand after launch: every field differs
     /// from what koko read.
     private static let handEdited = UserSettings(
-        focusBorderColor: purple, focusBorderWidth: 8, barTopInset: 40, templates: [mine], hotkeys: handEditedHotkeys)
+        focusBorderColor: purple, focusBorderWidth: 8, barTopInset: 40, accordionPadding: 12, templates: [mine],
+        hotkeys: handEditedHotkeys)
 
     /// The file after `change`: its own value, and the hand edit to every other field.
     private static func written(by change: Change) -> UserSettings {
@@ -51,6 +52,7 @@ struct EngineSettingsTests {
         case .colour: file.focusBorderColor = green
         case .off: file.focusBorderColor = nil
         case .inset: file.barTopInset = 54
+        case .padding: file.accordionPadding = 18
         case .hotkeys: file.hotkeys = recordedHotkeys
         case .restoreDefaults: file = UserSettings(templates: [mine])
         }
@@ -82,6 +84,7 @@ struct EngineSettingsTests {
         case .colour: engine.setFocusBorderColor(Self.green)
         case .off: engine.setFocusBorderColor(nil)
         case .inset: engine.setBarTopInset(54)
+        case .padding: engine.setAccordionPadding(18)
         case .hotkeys: engine.setHotkeys(Self.recordedHotkeys)
         case .restoreDefaults: engine.restoreDefaults()
         }
@@ -205,5 +208,88 @@ struct EngineSettingsTests {
 
         #expect(engine.settings == UserSettings(templates: [mine]))
         #expect(saved.all == [UserSettings(templates: [mine])])
+    }
+
+    /// The laptop display of the Engine tests.
+    private static let laptop = Display(
+        id: DisplayID(uuid: "37D8832A-2D66-02CA-B9F7-8F30A301B230", index: 0),
+        frame: Frame(x: 0, y: 0, width: 1512, height: 982),
+        visibleFrame: Frame(x: 0, y: 33, width: 1512, height: 949),
+        isMain: true)
+
+    /// An Engine launched on `AccordionStack`'s state, its saves after the
+    /// launch recorded in `fields`.
+    private func stackedEngine(windowSystem: FakeWindowSystem, fields: FieldLog) async throws -> Engine {
+        let bootSession = BootSessionID(rawValue: 1)
+        let observation = await windowSystem.observe(displays: [Self.laptop], time: .zero)
+        let persisted = try AccordionStack.persisted(
+            on: Self.laptop, observation: observation, bootSession: bootSession)
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [Self.laptop]), windowSystem: windowSystem,
+            runtimeStateFile: FakeRuntimeStateFile(contents: try RuntimeStateCodec.encode(persisted)),
+            bootSession: bootSession, trustSource: FakeTrustSource(initial: true),
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: FakeScheduler(), settings: UserSettings(),
+            saveSettings: { _, written in fields.all.append(written) })
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        return engine
+    }
+
+    @MainActor
+    private final class FieldLog {
+        var all: [Set<SettingsField>] = []
+    }
+
+    private static func terminalWindows() -> FakeWindowSystem {
+        FakeWindowSystem(apps: [
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 11,
+                        frame: Frame(x: 40, y: 60, width: 800, height: 500)),
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 12,
+                        frame: Frame(x: 600, y: 200, width: 800, height: 500)),
+                ]))
+        ])
+    }
+
+    @Test func `a new accordion padding writes only that field and the stacked windows are restored at it`()
+        async throws
+    {
+        let windowSystem = Self.terminalWindows()
+        let fields = FieldLog()
+        let engine = try await stackedEngine(windowSystem: windowSystem, fields: fields)
+
+        engine.setAccordionPadding(20)
+        engine.finish()
+        await engine.run()
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings.accordionPadding == 20)
+        #expect(engine.state.accordionPadding == 20)
+        // The launch, handled in the same run, writes its variants copy.
+        #expect(fields.all.filter { $0 != [.variants] } == [[.accordionPadding]])
+        let terminal = { (windowID: UInt32) in LiveBinding(pid: 501, processStart: 5_010, windowID: windowID) }
+        #expect(
+            windowSystem.calls.suffix(2) == [
+                .restore(terminal(11), AccordionStack.frame(0, on: Self.laptop, padding: 20)),
+                .restore(terminal(12), AccordionStack.frame(1, on: Self.laptop, padding: 20)),
+            ])
+    }
+
+    @Test(arguments: [-1, Double.nan, .infinity])
+    func `an accordion padding that is negative or not finite changes and writes nothing`(points: Double) async {
+        let saved = SavedSettings()
+        let engine = engine(settings: UserSettings(accordionPadding: 18), saved: saved)
+
+        engine.setAccordionPadding(points)
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings.accordionPadding == 18)
+        #expect(saved.all.isEmpty)
     }
 }

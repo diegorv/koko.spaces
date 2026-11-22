@@ -8,9 +8,17 @@ package struct ZoneLayout: Codable, Equatable, Sendable {
         self.zones = zones
     }
 
-    /// A copy of the template's zones, each with a new id from the counters (UX-8).
+    /// A copy of the template's zones, each with a new id from the counters
+    /// (UX-8) and the template's accordion mark for its number.
     package init(copying template: Template, ids: inout IDCounters) {
-        self.init(zones: template.zones.map { Zone(id: ids.mintZoneID(), rect: $0) })
+        self.init(rects: template.zones, accordions: template.accordions, ids: &ids)
+    }
+
+    /// A layout of `rects`, each zone with a new id from the counters, and
+    /// each `accordions` mark on the zone with its number.
+    package init(rects: [ZoneRect], accordions: [TemplateAccordion], ids: inout IDCounters) {
+        self.init(
+            zones: TemplateAccordion.zones(rects.map { Zone(id: ids.mintZoneID(), rect: $0) }, marked: accordions))
     }
 
     /// The zone that overlaps `rect` most, the first of them on a tie; nil

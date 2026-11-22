@@ -261,6 +261,32 @@ struct EngineTemplatesTests {
         #expect(prompt(of: engine) == nil)
     }
 
+    @Test func `Save and Overwrite write the accordion marks of the build display's layout`() async throws {
+        let saved = SavedSettings()
+        let engine = await launchedEngine(saved: saved)
+        let zones = try #require(
+            engine.state.workspaces.first?.arrangements[engine.state.currentConfiguration]?.zoneLayout
+        ).zones
+        await engine.process(.setAccordion(.vertical, zone: zones[1].id, on: laptop.id))
+
+        engine.openSaveTemplate()
+        engine.confirmSaveTemplate(named: "Code stack")
+        await engine.settingsWriting?.value
+
+        let vertical = TemplateAccordion(zone: 2, direction: .vertical)
+        #expect(engine.settings.templates == [Template(name: "Code stack", zones: halves, accordions: [vertical])])
+        #expect(saved.all.last?.templates == engine.settings.templates)
+
+        await engine.process(.setAccordion(.horizontal, zone: zones[0].id, on: laptop.id))
+        engine.overwriteTemplate(named: "Code stack")
+        await engine.settingsWriting?.value
+
+        let both = [TemplateAccordion(zone: 1, direction: .horizontal), vertical]
+        #expect(engine.settings.templates == [Template(name: "Code stack", zones: halves, accordions: both)])
+        #expect(saved.all.last?.templates == engine.settings.templates)
+        #expect(saved.fields.last == [.templates])
+    }
+
     @Test func `overwriting one of yours keeps its name and place with the zones on the main display, and writes them`()
         async
     {

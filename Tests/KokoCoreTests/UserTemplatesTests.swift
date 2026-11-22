@@ -132,6 +132,38 @@ struct UserTemplatesTests {
         #expect(settings.templates == [])
     }
 
+    @Test func `saving a layout with zone 2 vertical keeps the mark, overwriting replaces it and renaming keeps it`()
+        throws
+    {
+        var state = building(zones: wide)
+        let zone2 = try #require(state.workspaces[0].arrangements[state.currentConfiguration]?.zoneLayout).zones[1]
+        _ = state.handle(.setAccordion(.vertical, zone: zone2.id, on: main))
+        expectInvariantsHold(state)
+        var settings = UserSettings()
+        let vertical = [TemplateAccordion(zone: 2, direction: .vertical)]
+
+        #expect(state.activeAccordionsOnBuildDisplay == vertical)
+        let saved = settings.saveTemplate(
+            named: "Code stack", zones: state.activeZonesOnBuildDisplay ?? [],
+            accordions: state.activeAccordionsOnBuildDisplay)
+        #expect(saved)
+        #expect(settings.templates == [Template(name: "Code stack", zones: wide, accordions: vertical)])
+
+        let horizontal = [TemplateAccordion(zone: 3, direction: .horizontal)]
+        let overwritten = settings.overwriteTemplate(named: "code stack", with: wide, accordions: horizontal)
+        #expect(overwritten)
+        #expect(settings.templates == [Template(name: "Code stack", zones: wide, accordions: horizontal)])
+        let unmarked = settings.overwriteTemplate(named: "Code stack", with: wide)
+        #expect(unmarked)
+        #expect(settings.templates == [Template(name: "Code stack", zones: wide)])
+
+        _ = settings.overwriteTemplate(named: "Code stack", with: wide, accordions: vertical)
+        let renamed = settings.renameTemplate(named: "Code stack", to: "Stack")
+        #expect(renamed)
+        #expect(settings.templates == [Template(name: "Stack", zones: wide, accordions: vertical)])
+        #expect(WorkspaceState().activeAccordionsOnBuildDisplay == [])
+    }
+
     /// A template of yours named Two: two halves.
     private var two: Template { Template(name: "Two", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)]) }
 

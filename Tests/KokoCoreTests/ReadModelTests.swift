@@ -53,7 +53,7 @@ struct ReadModelTests {
             ].map { ($0.key, $0) })
         let halves = ZoneLayout(zones: [
             Zone(id: ZoneID(rawValue: 1), rect: ZoneRect(0, 0, 0.5, 1)),
-            Zone(id: ZoneID(rawValue: 2), rect: ZoneRect(0.5, 0, 0.5, 1)),
+            Zone(id: ZoneID(rawValue: 2), rect: ZoneRect(0.5, 0, 0.5, 1), accordion: .vertical),
         ])
         let full = ZoneLayout(zones: [Zone(id: ZoneID(rawValue: 3), rect: ZoneRect(0, 0, 1, 1))])
         state.workspaces = [
@@ -138,7 +138,7 @@ struct ReadModelTests {
                       }
                     }
                   ],
-                  "schemaVersion" : 3,
+                  "schemaVersion" : 4,
                   "workspaces" : [
                     {
                       "id" : 1,
@@ -164,6 +164,7 @@ struct ReadModelTests {
                       ],
                       "zones" : [
                         {
+                          "accordion" : null,
                           "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                           "height" : 1,
                           "id" : 1,
@@ -172,6 +173,7 @@ struct ReadModelTests {
                           "y" : 0
                         },
                         {
+                          "accordion" : "vertical",
                           "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                           "height" : 1,
                           "id" : 2,
@@ -190,6 +192,7 @@ struct ReadModelTests {
                       ],
                       "zones" : [
                         {
+                          "accordion" : null,
                           "display" : "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21#0",
                           "height" : 1,
                           "id" : 3,
@@ -215,6 +218,7 @@ struct ReadModelTests {
                       ],
                       "zones" : [
                         {
+                          "accordion" : null,
                           "display" : null,
                           "height" : 1,
                           "id" : 4,
@@ -239,7 +243,7 @@ struct ReadModelTests {
                   "displays" : [
 
                   ],
-                  "schemaVersion" : 3,
+                  "schemaVersion" : 4,
                   "workspaces" : [
 
                   ]

@@ -66,7 +66,8 @@ extension WorkspaceState {
         }
         for (key, id) in members.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
             guard let window = windows[key], !window.isLeftAlone, case .shown = window.visibility,
-                let placement = incoming.placements[id], let frame = frame(of: placement, in: incoming, on: display)
+                let placement = incoming.placements[id],
+                let frame = frame(of: placement, window: key, in: workspaces[workspace], on: display)
             else { continue }
             windows[key]?.visibility = .shown(frame: frame)
             restores.append(.restore(window: key, binding: window.binding, frame: frame))

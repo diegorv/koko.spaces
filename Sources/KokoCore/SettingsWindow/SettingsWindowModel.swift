@@ -36,6 +36,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let focusBorderColorTitle = "Color"
     package static let focusBorderWidthTitle = "Width (points)"
     package static let barTopInsetTitle = "Bar top inset (points)"
+    /// The accordion padding field; a new value applies at once.
+    package static let accordionPaddingTitle = "Accordion padding (points)"
     /// Beside the inset field: the displays keep the inset koko launched with.
     package static let barTopInsetNote = "Applies after koko relaunches."
     /// The colour the toggle turns the border on with: the system blue, `#0A84FF`.

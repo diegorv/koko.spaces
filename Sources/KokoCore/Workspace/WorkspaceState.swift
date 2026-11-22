@@ -61,6 +61,11 @@ package struct WorkspaceState: Equatable, Sendable {
     /// until the desk re-assert runs on the first observation with the
     /// button up (story 55). Transient, never part of the runtime state.
     package var isDeskReassertPending = false
+    /// How far each window of an accordion zone is offset from the next, in
+    /// points: the setting, sent by `setAccordionPadding` before the launch
+    /// and on each change. Transient, never part of the runtime state, and
+    /// kept by a launch.
+    package var accordionPadding = AccordionPadding.defaultPoints
 
     /// The state before the first `launched` event: no workspace yet.
     package init() {
@@ -107,8 +112,8 @@ package struct WorkspaceState: Equatable, Sendable {
 
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
 /// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
-/// `focusedDisplay`, `desktopClickDisplay` and `desktopClickSawNoTrackedFront`,
-/// which a decoded state starts afresh.
+/// `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`
+/// and `accordionPadding`, which a decoded state starts afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs

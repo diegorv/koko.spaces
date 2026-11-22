@@ -88,13 +88,17 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         package let y: Double
         package let width: Double
         package let height: Double
+        /// `"horizontal"` or `"vertical"` for an accordion zone; nil, encoded
+        /// as `null`, for an ordinary one.
+        package let accordion: AccordionDirection?
 
         private enum CodingKeys: String, CodingKey {
-            case display, id, x, y, width, height
+            case display, id, x, y, width, height, accordion
         }
 
         package func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(accordion, forKey: .accordion)
             try container.encode(display, forKey: .display)
             try container.encode(id, forKey: .id)
             try container.encode(x, forKey: .x)
@@ -130,7 +134,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
-    package static let currentSchemaVersion = 3
+    package static let currentSchemaVersion = 4
 
     package let schemaVersion: Int
     /// Every connected display, the main display first, then the others by
@@ -176,7 +180,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             let zones = (arrangement?.zoneLayout?.zones ?? []).map {
                 Zone(
                     display: shownOn, id: $0.id.rawValue, x: $0.rect.x, y: $0.rect.y, width: $0.rect.w,
-                    height: $0.rect.h)
+                    height: $0.rect.h, accordion: $0.accordion)
             }
             return Workspace(
                 id: workspace.id.rawValue, number: workspace.number, name: workspace.name, windows: windows,

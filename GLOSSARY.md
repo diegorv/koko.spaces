@@ -49,15 +49,19 @@ _Avoid_: assign, move to (when membership is meant), throw
 ## Zones and placement
 
 **Zone**:
-One rectangle of a zone layout, stored as fractions of a display's visible frame, with a stable id inside its layout. A zone may hold several windows that overlap; the front one shows.
+One rectangle of a zone layout, stored as fractions of a display's visible frame, with a stable id inside its layout. A zone may hold several windows that overlap; the front one shows. An accordion zone offsets them instead of overlapping them exactly.
 _Avoid_: slot, cell, tile, area
+
+**Accordion zone**:
+A zone marked to offset the windows it holds by the accordion padding, horizontally or vertically, so the edges of the windows behind the front one show. The windows keep a fixed order, ascending window key; focus only raises one, and the stack is laid out again whenever a window joins or leaves it.
+_Avoid_: tabbed zone, cascade, stack layout
 
 **Zone layout**:
 The set of zones a workspace uses, one per display configuration: it follows the workspace to whichever display shows it, and its fractions are resolved in that display's visible frame (ADR-0010). Each workspace owns its own copy, so editing it changes only that workspace.
 _Avoid_: zone set, preset, grid, bare "layout"
 
 **Template**:
-A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template…" (MVP 02) adds the user's own, zones only, kept in `settings.json` and listed after the built-ins; each of them can be renamed or overwritten with the zones being built from its context menu in the build-mode panel. Built-in templates are never renamed or overwritten. In a later MVP a user template may also hold an app per zone, per display configuration.
+A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template…" (MVP 02) adds the user's own, zones only (with their accordion marks: a template keeps its zones' marks), kept in `settings.json` and listed after the built-ins; each of them can be renamed or overwritten with the zones being built from its context menu in the build-mode panel. Built-in templates are never renamed or overwritten. In a later MVP a user template may also hold an app per zone, per display configuration.
 _Avoid_: preset, library layout, shared layout
 
 **Placement**:

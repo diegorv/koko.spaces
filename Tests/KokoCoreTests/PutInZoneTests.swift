@@ -121,6 +121,70 @@ struct PutInZoneTests {
         expectInvariantsHold(state)
     }
 
+    /// `desk(front:)` with window 12 put in zone 2, which is then marked
+    /// vertical, and window 11 in front.
+    private func accordionDesk() throws -> WorkspaceState {
+        var state = desk(front: 12)
+        _ = state.handle(.putFrontWindowInZone(2))
+        _ = state.handle(.setBuildMode(true))
+        _ = state.handle(.setAccordion(.vertical, zone: try zones(state)[1].id, on: main))
+        _ = state.handle(.setBuildMode(false))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        expectInvariantsHold(state)
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: rightHalf))
+        return state
+    }
+
+    /// The right half with two windows offset vertically by 30 points.
+    private func stacked(_ index: Int) -> Frame {
+        Frame(
+            x: rightHalf.x, y: rightHalf.y + 30 * Double(index), width: rightHalf.width,
+            height: rightHalf.height - 30)
+    }
+
+    @Test
+    func
+        `⌃⌥⌘F2 into an accordion zone puts the window at its key's place, lays the other out at the new count and focuses last`()
+        throws
+    {
+        var state = try accordionDesk()
+
+        let effects = state.handle(.putFrontWindowInZone(2))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(window: key(1), binding: terminal11, frame: stacked(0)),
+                .restore(window: key(2), binding: terminal12, frame: stacked(1)),
+                .focus(window: key(1), binding: terminal11),
+            ])
+    }
+
+    @Test func `with zone 2 marked the hotkey leaves the same placement and frames as a drop on that zone`() throws {
+        var pressed = try accordionDesk()
+        var dropped = pressed
+
+        _ = pressed.handle(.putFrontWindowInZone(2))
+        let cursor = CGPoint(x: 1_100, y: 300)
+        let frame = Frame(
+            x: terminalFrame.x + cursor.x - terminalTitleBar.x, y: terminalFrame.y + cursor.y - terminalTitleBar.y,
+            width: terminalFrame.width, height: terminalFrame.height)
+        _ = dropped.handle(
+            .pointer(.down(location: terminalTitleBar, window: Fixtures.listed(11, pid: 501, bounds: terminalFrame))))
+        _ = dropped.handle(.pointer(.dragged(location: cursor, frame: frame)))
+        let drop = dropped.handle(.pointer(.up(location: cursor, frame: frame)))
+
+        expectInvariantsHold(pressed)
+        expectInvariantsHold(dropped)
+        #expect(
+            drop == [
+                .restore(window: key(1), binding: terminal11, frame: stacked(0)),
+                .restore(window: key(2), binding: terminal12, frame: stacked(1)),
+            ])
+        #expect(pressed.workspaces.map(\.arrangements) == dropped.workspaces.map(\.arrangements))
+        #expect(pressed.windows.mapValues(\.visibility) == dropped.windows.mapValues(\.visibility))
+    }
+
     @Test func `zone n is the n-th zone of the layout, the number build mode draws`() throws {
         var state = desk()
         let visible = Fixtures.mainDisplay.visibleFrame.rect

@@ -105,7 +105,9 @@ struct EngineVariantsTests {
 
         let engine = await launchedEngine(settings: UserSettings(variants: variants), record: record, isBuilding: false)
 
-        guard case .launched(_, _, _, let sent)? = record.events.first else {
+        // The settings' accordion padding goes first, so the launch lays out with it.
+        #expect(record.events.first == .setAccordionPadding(AccordionPadding.defaultPoints))
+        guard case .launched(_, _, _, let sent)? = record.events.dropFirst().first else {
             Issue.record("no launch")
             return
         }

@@ -105,6 +105,15 @@ struct VariantDefinitionsTests {
         #expect(WorkspaceState().variantDefinitions == [:])
     }
 
+    @Test func `the definitions list a variant's accordion marks by zone number`() throws {
+        var state = try desk()
+        let configuration = state.currentConfiguration
+        state.workspaces[0].variants[0].arrangements[configuration]?.zoneLayout?.zones[1].accordion = .vertical
+
+        #expect(
+            state.variantDefinitions[1]?.map(\.accordions) == [[TemplateAccordion(zone: 2, direction: .vertical)], []])
+    }
+
     // MARK: adoptVariantDefinitions on a relaunch
 
     @Test func `a variant matched by name, ignoring case, keeps its placements and takes the entry's name`() throws {
@@ -125,6 +134,31 @@ struct VariantDefinitionsTests {
         #expect(workspace.variants[0].arrangements == before.workspaces[0].variants[0].arrangements)
         #expect(workspace.variants[1].arrangements == before.workspaces[0].variants[1].arrangements)
         #expect(workspace.activeVariant == 0)
+    }
+
+    @Test func `a hand-edited mark is applied to that variant, its members keeping their zones`() throws {
+        let before = try desk()
+
+        let (state, _) = relaunched(
+            before,
+            variants: [
+                1: [
+                    VariantDefinition(
+                        name: "side by side", zones: halves,
+                        accordions: [TemplateAccordion(zone: 1, direction: .horizontal)]),
+                    VariantDefinition(name: "stacked", zones: full),
+                ]
+            ])
+
+        expectInvariantsHold(state)
+        let variant = try #require(state.workspaces.first?.variants.first)
+        let layout = try #require(variant.arrangements[state.currentConfiguration]?.zoneLayout)
+        #expect(layout.zones.map(\.rect) == halves)
+        #expect(layout.zones.map(\.accordion) == [.horizontal, nil])
+        #expect(
+            variant.arrangements[state.currentConfiguration]?.placements[member(1)]
+                == .zone(id: layout.zones[0].id, display: main))
+        #expect(state.workspaces.first?.variants[1] == before.workspaces[0].variants[1])
     }
 
     @Test func `hand-edited zones replace the variant's layout in every configuration, by the overlap rule`() throws {

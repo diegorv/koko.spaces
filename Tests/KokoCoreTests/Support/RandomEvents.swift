@@ -10,7 +10,8 @@ import KokoCore
 /// (⌘Tab, the Dock), switches workspaces,
 /// creates new ones and confirms or cancels their name prompt, presses the
 /// switch, send and show-all hotkeys, enters and leaves build mode, picks
-/// templates, adds, chooses, deletes and cycles variants, renames and
+/// templates, marks zones accordion, adds, chooses, deletes and cycles
+/// variants, renames and
 /// deletes workspaces, and drags windows
 /// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
@@ -160,6 +161,7 @@ struct RandomEvents {
         if let prompt = promptAnswer(state) { return prompt }
         if let template = templateWhileBuilding(state) { return template }
         if let variant = variantEvent(state) { return variant }
+        if let accordion = accordionWhileBuilding(state) { return accordion }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
         if roll < 0.02 {
             return .switchToNumber(digit(mostlyOneOf: state.workspaces), display: switchDisplay(state))
@@ -231,6 +233,21 @@ struct RandomEvents {
         default:
             return .deleteVariant(Int.random(in: 0..<count, using: &escapes), on: build)
         }
+    }
+
+    /// While building with the panel up, now and then an Accordion row: a
+    /// zone of the build display's layout marked horizontal or vertical, or
+    /// unmarked. Drawn from `escapes`, like `templateWhileBuilding`, at the
+    /// 5% of the other build-mode draws: below that some seeds never mark a
+    /// zone that holds a shown stack, and the pass's re-layout goes untested.
+    private mutating func accordionWhileBuilding(_ state: WorkspaceState) -> Event? {
+        guard let build = state.desk.buildDisplay, state.namePrompt == nil,
+            Double.random(in: 0..<1, using: &escapes) < 0.05,
+            let zone = state.shownWorkspace(on: build)?.arrangements[state.currentConfiguration]?.zoneLayout?.zones
+                .randomElement(using: &escapes)
+        else { return nil }
+        let directions: [AccordionDirection?] = [.horizontal, .vertical, .vertical, nil]
+        return .setAccordion(directions[Int.random(in: directions.indices, using: &escapes)], zone: zone.id, on: build)
     }
 
     /// ⌃⌥⌘M, Done or Esc, a template from the panel, mostly for the build

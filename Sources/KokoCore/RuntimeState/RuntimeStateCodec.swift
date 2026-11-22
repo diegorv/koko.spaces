@@ -22,10 +22,15 @@ package enum RuntimeStateCodec {
     /// 3 → 4 converts nothing either: a file with one set of arrangements
     /// per workspace and no variants is refused the same way (owner,
     /// 2026-11-22); each workspace now keeps `variants` and `activeVariant`.
+    ///
+    /// 4 → 5 converts nothing either: a file from before accordion zones is
+    /// refused the same way (owner, 2026-11-22, no compatibility); a zone
+    /// may now carry `accordion`.
     package static let migrations: [Migration] = [
         { _ in throw RuntimeStateError.unsupportedSchemaVersion(1) },
         { _ in throw RuntimeStateError.unsupportedSchemaVersion(2) },
         { _ in throw RuntimeStateError.unsupportedSchemaVersion(3) },
+        { _ in throw RuntimeStateError.unsupportedSchemaVersion(4) },
     ]
 
     /// The version this build writes: one more than the number of steps.

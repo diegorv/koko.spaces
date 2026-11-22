@@ -40,6 +40,20 @@ struct SettingsCodecTests {
             ],
             1: [VariantDefinition(name: "Variant 1", zones: [ZoneRect(0, 0, 1, 1)])],
         ]),
+        UserSettings(
+            accordionPadding: 18,
+            templates: [
+                Template(
+                    name: "Code stack", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)],
+                    accordions: [TemplateAccordion(zone: 2, direction: .vertical)])
+            ],
+            variants: [
+                1: [
+                    VariantDefinition(
+                        name: "stacked", zones: [ZoneRect(0, 0, 1, 1)],
+                        accordions: [TemplateAccordion(zone: 1, direction: .horizontal)])
+                ]
+            ]),
     ])
     func `settings round-trip`(settings: UserSettings) throws {
         #expect(try SettingsCodec.decode(SettingsCodec.encode(settings)) == settings)
@@ -54,6 +68,110 @@ struct SettingsCodecTests {
         #expect(settings.templates == [])
         #expect(settings.hotkeys == HotkeySettings())
         #expect(settings.variants == [:])
+        #expect(settings.accordionPadding == 30)
+    }
+
+    @Test func `a template's accordions are written as zone numbers and directions, and none leaves the key out`()
+        throws
+    {
+        let settings = UserSettings(templates: [
+            Template(
+                name: "Code stack", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)],
+                accordions: [TemplateAccordion(zone: 2, direction: .vertical)]),
+            Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)]),
+        ])
+
+        let templates = try #require(try object(SettingsCodec.encode(settings))["templates"] as? [[String: Any]])
+
+        let accordions = try #require(templates.first?["accordions"] as? [[String: Any]])
+        #expect(accordions.count == 1)
+        #expect(accordions.first?["zone"] as? Int == 2)
+        #expect(accordions.first?["direction"] as? String == "vertical")
+        #expect(templates.last?.keys.sorted() == ["name", "zones"])
+    }
+
+    @Test func `a template without accordions decodes with none`() throws {
+        let data = Data(
+            #"{"schemaVersion": 1, "templates": [{"name": "Full", "zones": [{"x": 0, "y": 0, "w": 1, "h": 1}]}]}"#.utf8)
+
+        #expect(try SettingsCodec.decode(data).templates == [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])])
+    }
+
+    @Test(arguments: [
+        #"[{"zone": 1, "direction": "diagonal"}, {"zone": 2, "direction": "vertical"}]"#,
+        #"[{"zone": 3, "direction": "horizontal"}, {"zone": 2, "direction": "vertical"}]"#,
+        #"[{"zone": 0, "direction": "horizontal"}, {"zone": 2, "direction": "vertical"}]"#,
+        #"[{"zone": 2, "direction": "vertical"}, {"zone": 2, "direction": "horizontal"}]"#,
+        #"[{"zone": "two"}, {"zone": 2, "direction": "vertical"}]"#,
+    ])
+    func `an accordion entry that does not decode, names no zone or repeats one is dropped, the rest read`(
+        accordions: String
+    ) throws {
+        let data = Data(
+            #"""
+            {"schemaVersion": 1, "barTopInset": 30, "templates": [{"name": "Code stack", "zones": [{"x": 0, "y": 0, "w": 0.5, "h": 1}, {"x": 0.5, "y": 0, "w": 0.5, "h": 1}], "accordions": \#(accordions)}]}
+            """#.utf8)
+
+        let decoded = try SettingsCodec.decode(data)
+
+        #expect(decoded.barTopInset == 30)
+        #expect(
+            decoded.templates == [
+                Template(
+                    name: "Code stack", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)],
+                    accordions: [TemplateAccordion(zone: 2, direction: .vertical)])
+            ])
+    }
+
+    @Test func `accordions that are not a list are none and the template keeps its zones`() throws {
+        let data = Data(
+            #"""
+            {"schemaVersion": 1, "templates": [{"name": "Full", "zones": [{"x": 0, "y": 0, "w": 1, "h": 1}], "accordions": "vertical"}]}
+            """#.utf8)
+
+        #expect(try SettingsCodec.decode(data).templates == [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])])
+    }
+
+    @Test func `a variant definition's accordions round-trip, and one without the key has none`() throws {
+        let marked = VariantDefinition(
+            name: "stacked", zones: [ZoneRect(0, 0, 1, 1)],
+            accordions: [TemplateAccordion(zone: 1, direction: .vertical)])
+        let encoded = try object(SettingsCodec.encode(UserSettings(variants: [2: [marked]])))
+        let entry = try #require((encoded["variants"] as? [String: [[String: Any]]])?["2"]?.first)
+        let plain = Data(
+            #"{"schemaVersion": 1, "variants": {"2": [{"name": "stacked", "zones": [{"x": 0, "y": 0, "w": 1, "h": 1}]}]}}"#
+                .utf8)
+
+        #expect((entry["accordions"] as? [[String: Any]])?.first?["direction"] as? String == "vertical")
+        #expect(
+            try SettingsCodec.decode(SettingsCodec.encode(UserSettings(variants: [2: [marked]]))).variants == [
+                2: [marked]
+            ])
+        #expect(try SettingsCodec.decode(plain).variants[2]?.first?.accordions == [])
+        let unmarked = try object(
+            SettingsCodec.encode(
+                UserSettings(variants: [2: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]])))
+        #expect((unmarked["variants"] as? [String: [[String: Any]]])?["2"]?.first?.keys.sorted() == ["name", "zones"])
+    }
+
+    @Test(arguments: [
+        #""#, #", "accordionPadding": -4"#, #", "accordionPadding": "Infinity""#, #", "accordionPadding": 1e999"#,
+    ])
+    func `an accordion padding that is missing, negative or not finite reads as 30`(padding: String) throws {
+        let data = Data(#"{"schemaVersion": 1, "barTopInset": 30\#(padding)}"#.utf8)
+
+        let decoded = try SettingsCodec.decode(data)
+
+        #expect(decoded.accordionPadding == 30)
+        #expect(decoded.barTopInset == 30)
+    }
+
+    @Test func `the accordion padding is written and read back, and the schema version stays 1`() throws {
+        let encoded = try object(SettingsCodec.encode(UserSettings(accordionPadding: 18)))
+
+        #expect(encoded["accordionPadding"] as? Double == 18)
+        #expect(encoded["schemaVersion"] as? Int == 1)
+        #expect(SettingsCodec.currentSchemaVersion == 1)
     }
 
     @Test func `the variants are written by workspace number, each a name and its zones as fractions, in order`()

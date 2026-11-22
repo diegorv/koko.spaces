@@ -11,6 +11,16 @@ extension WorkspaceState {
         return shownWorkspace(on: build)?.arrangements[currentConfiguration]?.zoneLayout?.zones.map(\.rect)
     }
 
+    /// The accordion marks of that same layout, by zone number: what the
+    /// panel compares with the templates' and Save as template keeps. Empty
+    /// outside build mode or without marks.
+    package var activeAccordionsOnBuildDisplay: [TemplateAccordion] {
+        guard let build = desk.buildDisplay,
+            let zones = shownWorkspace(on: build)?.arrangements[currentConfiguration]?.zoneLayout?.zones
+        else { return [] }
+        return TemplateAccordion.marks(of: zones)
+    }
+
     /// The `setBuildMode` rule: entering sets the building view on the
     /// target display, which becomes the build display, and leaving it sets
     /// the normal view, and neither moves a window. Entering while already
@@ -43,16 +53,17 @@ extension WorkspaceState {
         namePrompt = nil
     }
 
-    /// The `chooseTemplate` rule: a copy of `template` with new zone ids
-    /// replaces the zone layout of the active variant of the workspace shown
-    /// on `display`, the build display, for the current display configuration
-    /// only (UX-8). Each member in a zone, whatever display its placement
-    /// names, moves to the new zone that overlaps its old one most (the
-    /// first of them on a tie, `Arrangement.replaceZones`), and a shown
-    /// window that is not left alone is restored there in `display`'s
-    /// visible frame, in window-key order. Free placements stay. A template
-    /// with no zones, or any display but the build display (outside build
-    /// mode there is none), changes nothing.
+    /// The `chooseTemplate` rule: a copy of `template` with new zone ids and
+    /// the template's accordion marks replaces the zone layout, and its
+    /// marks, of the active variant of the workspace shown on `display`, the
+    /// build display, for the current display configuration only (UX-8).
+    /// Each member in a zone, whatever display its placement names, moves to
+    /// the new zone that overlaps its old one most (the first of them on a
+    /// tie, `Arrangement.replaceZones`), and a shown window that is not left
+    /// alone is restored to its `zoneFrame` there in `display`'s visible
+    /// frame, in window-key order. Free placements stay. A template with no
+    /// zones, or any display but the build display (outside build mode there
+    /// is none), changes nothing.
     mutating func chooseTemplate(_ template: Template, on display: DisplayID) -> [Effect] {
         guard !template.zones.isEmpty, display == desk.buildDisplay,
             let shown = displays.first(where: { $0.id == display }),
@@ -61,13 +72,14 @@ extension WorkspaceState {
         let configuration = currentConfiguration
         var arrangement =
             workspaces[workspace].arrangements[configuration] ?? Arrangement(zoneLayout: nil, placements: [:])
-        let zones = arrangement.replaceZones(with: template.zones, ids: &nextIDs)
+        let zones = arrangement.replaceZones(with: template.zones, accordions: template.accordions, ids: &nextIDs)
         workspaces[workspace].arrangements[configuration] = arrangement
 
+        // After the new arrangement is stored, so accordion counts come from the new layout.
         var moved: [WindowKey: Frame] = [:]
         for (member, zone) in zones {
             guard let key = workspaces[workspace].members[member]?.window else { continue }
-            moved[key] = Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: shown.visibleFrame.rect))
+            moved[key] = zoneFrame(of: key, in: zone, of: workspaces[workspace], on: shown)
         }
         var restores: [Effect] = []
         for key in moved.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
