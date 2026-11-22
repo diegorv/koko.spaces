@@ -35,7 +35,7 @@ The focused display:
 - [ ] Test first: a RuntimeStateChange test shows that a change of `focusedDisplay` alone does not write state.json.
 - [ ] `activeWorkspace` is gone. Every former call site reads `shownWorkspace(on: main)` or the main display's entry, and `switchTo(_:on:)` replaces `switchTo`, with every caller passing main.
 - [ ] The Comments list every reviewed `activeWorkspace`, `desk.active` and `desk.previous` call site and what it now reads.
-- [ ] No behaviour change: existing tests change only by these renames, with no assertion changed, the `BarSnapshotTests` and `ReadModelTests` golden JSON is unchanged, and the three random-sequence seeds keep their guard counters.
+- [ ] No behaviour change: existing tests change only by these renames, with no assertion changed except one (owner, 2026-11-22): DragTrackerTests "a click without a move changes nothing" and DropTests "a free drop that leaves the window's centre off the main display records nothing" compare `state` with `before` whose `focusedDisplay` is the main display, since their click now sets it; the `BarSnapshotTests` and `ReadModelTests` golden JSON is unchanged, and the three random-sequence seeds keep their guard counters.
 - [ ] docs/spec/persistence-and-recovery.md states that `focusedDisplay` is not saved and that a change to it alone writes nothing.
 - [ ] Manual check after install (owner, arrangement A; recorded in Comments): the existing smoke suite (setup, desk_check, parking, zones, prompts, race) passes.
 - [ ] The typecheck check and the full suite pass.
