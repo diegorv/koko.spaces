@@ -6,8 +6,8 @@ extension WorkspaceState {
     /// 2. A parked window whose app has a shown member window in the active
     ///    workspace: that one is focused instead, and nothing moves.
     /// 3. A parked window of a hidden workspace while building: it moves into
-    ///    the active workspace with a free placement at its last shown frame,
-    ///    mapped onto the main display, and is restored there (OQ-2).
+    ///    the active workspace with a free placement at its last shown frame
+    ///    on its own display, and is restored on the main display (OQ-2).
     /// 4. A parked window of another hidden workspace: the main display
     ///    switches to its workspace and focuses it.
     ///
@@ -77,9 +77,10 @@ extension WorkspaceState {
 
     /// Branch 3: the member leaves the workspace at `source`, with its
     /// placements, and joins the active one with a free placement at
-    /// `frame` mapped onto the main display, where the window is restored
-    /// and which becomes its display. It keeps its member id, and
-    /// becomes the active workspace's most recently focused member. The app
+    /// `frame` on the window's own display. The window is restored at that
+    /// frame mapped onto the main display, which becomes its display. It
+    /// keeps its member id, and becomes the active workspace's most recently
+    /// focused member. The app
     /// is already active with this window focused, so no focus is returned.
     private mutating func bringIntoActiveWorkspace(_ window: TrackedWindow, from source: Int, at frame: Frame)
         -> [Effect]
@@ -92,14 +93,14 @@ extension WorkspaceState {
             workspaces[source].arrangements[configuration]?.placements[member.id] = nil
         }
         if workspaces[source].lastFocused == member.id { workspaces[source].lastFocused = nil }
-        let frame = self.frame(frame, mappedOnto: main)
         workspaces[target].members[member.id] = member
         workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayouts: [:], placements: [:])]
-            .placements[member.id] = .free(frame: frame, display: main.id)
-        windows[window.key]?.visibility = .shown(frame: frame)
+            .placements[member.id] = .free(frame: frame, display: window.display)
+        let restored = self.frame(frame, mappedOnto: main)
+        windows[window.key]?.visibility = .shown(frame: restored)
         windows[window.key]?.display = main.id
         markFocused(window.key)
         focusedWindow = window.key
-        return [.restore(window: window.key, binding: window.binding, frame: frame)]
+        return [.restore(window: window.key, binding: window.binding, frame: restored)]
     }
 }

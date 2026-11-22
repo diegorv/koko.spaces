@@ -349,6 +349,41 @@ struct ObservedTests {
         }
     }
 
+    @Test
+    func
+        `after a side display's frame changes, a window parked before forgets where it was seen and is no escape at its new park point`()
+    {
+        var state = Fixtures.launchedState(
+            displays: besideBothSides, apps: [terminal([Fixtures.window(11, terminalFrame, title: "~")])])
+        _ = state.handle(.newWorkspace)
+        let key = WindowKey(rawValue: 1)
+        func seen(at y: Double, on displays: [Display]) -> Event {
+            .observed(
+                Fixtures.observation(
+                    displays: displays,
+                    apps: [terminal([Fixtures.window(11, Frame(x: 1511, y: y, width: 800, height: 500), title: "~")])]))
+        }
+        #expect(state.handle(seen(at: 941, on: besideBothSides)) == [])
+        #expect(state.windows[key]?.parkedTopLeft == CGPoint(x: 1511, y: 941))
+        var moved = besideBothSides
+        moved[1].frame = Frame(x: 1512, y: 200, width: 2560, height: 1440)
+        moved[1].visibleFrame = Frame(x: 1512, y: 200, width: 2560, height: 1415)
+
+        let reasserted = state.handle(seen(at: 941, on: moved))
+
+        expectInvariantsHold(state)
+        #expect(state.windows[key]?.parkedTopLeft == nil)
+        let binding = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+        #expect(reasserted == [.park(window: key, binding: binding, position: CGPoint(x: 1511, y: 981))])
+
+        let effects = state.handle(seen(at: 961, on: moved))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.windows[key]?.parkedTopLeft == CGPoint(x: 1511, y: 961))
+        #expect(state.windows[key]?.visibility == .parked(lastShown: terminalFrame))
+    }
+
     /// A settled observation of window 12 (shown at `notesFrame`, recorded
     /// there by a move koko has not finished) read at `frame`, retitled.
     struct BeingMovedRow: Sendable, CustomTestStringConvertible {
@@ -575,26 +610,27 @@ struct ObservedTests {
         _ = state.handle(.newWorkspace)
         expectInvariantsHold(state)
 
+        // The side display to the right leaves the bottom-left corner clear.
         _ = state.handle(
             .observed(
                 Fixtures.observation(
                     displays: displays,
                     apps: [
                         terminal([
-                            Fixtures.window(11, Frame(x: 1511, y: 941, width: 800, height: 500), title: "~"),
+                            Fixtures.window(11, Frame(x: -799, y: 941, width: 800, height: 500), title: "~"),
                             Fixtures.window(
-                                12, Frame(x: 1511, y: 941, width: 600, height: 400), title: "vim", isMinimized: true),
+                                12, Frame(x: -599, y: 941, width: 600, height: 400), title: "vim", isMinimized: true),
                         ])
                     ])))
 
         expectInvariantsHold(state)
-        #expect(state.windows[WindowKey(rawValue: 1)]?.parkedTopLeft == CGPoint(x: 1511, y: 941))
+        #expect(state.windows[WindowKey(rawValue: 1)]?.parkedTopLeft == CGPoint(x: -799, y: 941))
         #expect(state.windows[WindowKey(rawValue: 2)]?.parkedTopLeft == nil)
     }
 
     @Test
     func `a window seen shown on the main display no longer counts as at the position it was observed parked at`() {
-        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        let displays = besideBothSides
         var state = twoTerminalWindows(displays: displays)
         parkObserveAndShow(&state, at: 941, displays: displays)
         _ = state.handle(
@@ -980,24 +1016,64 @@ struct ObservedTests {
         #expect(effects == [])
     }
 
-    @Test func `a parked window observed at the park point, or showing on another display, is left where it is`() {
+    /// A parked window seen on any display away from its park point escaped (ADR-0010).
+    @Test
+    func
+        `a parked window seen at its park point stays, and one seen centred on any display away from it is parked again at its own display's corner`()
+    {
         let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
         var state = parkedTerminalWindow(displays: displays)
-        let atParkPoint = Frame(x: 1511, y: 981, width: 800, height: 500)
-        let onTheSideDisplay = Frame(x: 2000, y: 200, width: 800, height: 500)
+        let before = state.workspaces
+        // The side display to the right leaves the bottom-left corner clear.
+        let corner = CGPoint(x: -799, y: 981)
+        let park = Effect.park(
+            window: WindowKey(rawValue: 1), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 11),
+            position: corner)
+        func seen(at frame: Frame) -> [Effect] {
+            let effects = state.handle(
+                .observed(
+                    Fixtures.observation(displays: displays, apps: [terminal([Fixtures.window(11, frame, title: "~")])])
+                ))
+            expectInvariantsHold(state)
+            return effects
+        }
 
-        let parked = state.handle(
-            .observed(
-                Fixtures.observation(
-                    displays: displays, apps: [terminal([Fixtures.window(11, atParkPoint, title: "~")])])))
-        let elsewhere = state.handle(
-            .observed(
-                Fixtures.observation(
-                    displays: displays, apps: [terminal([Fixtures.window(11, onTheSideDisplay, title: "~")])])))
+        #expect(seen(at: Frame(x: corner.x, y: corner.y, width: 800, height: 500)) == [])
+        #expect(seen(at: Frame(x: 2000, y: 200, width: 800, height: 500)) == [park])
+        #expect(seen(at: Frame(x: 1511, y: 981, width: 800, height: 500)) == [park])
+        #expect(seen(at: notesFrame) == [park])
+        #expect(state.workspaces == before)
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .parked(lastShown: terminalFrame))
+    }
 
-        expectInvariantsHold(state)
-        #expect(parked == [])
-        #expect(elsewhere == [])
+    @Test
+    func
+        `a parked window whose park macOS left higher, centred on a neighbour display, records that point and stays parked`()
+    {
+        var state = parkedTerminalWindow(displays: besideBothSides)
+        let key = WindowKey(rawValue: 1)
+        func seen(atX x: Double) -> [Effect] {
+            let effects = state.handle(
+                .observed(
+                    Fixtures.observation(
+                        displays: besideBothSides,
+                        apps: [
+                            terminal([Fixtures.window(11, Frame(x: x, y: 941, width: 800, height: 500), title: "~")])
+                        ])))
+            expectInvariantsHold(state)
+            return effects
+        }
+
+        #expect(seen(atX: 1511 + WorkspaceState.parkPointTolerance) == [])
+        #expect(state.windows[key]?.parkedTopLeft == CGPoint(x: 1511 + WorkspaceState.parkPointTolerance, y: 941))
+
+        #expect(
+            seen(atX: 1511 + WorkspaceState.parkPointTolerance + 1) == [
+                .park(
+                    window: key, binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 11),
+                    position: CGPoint(x: 1511, y: 981))
+            ])
+        #expect(state.windows[key]?.parkedTopLeft == CGPoint(x: 1511 + WorkspaceState.parkPointTolerance, y: 941))
     }
 
     @Test func `a parked window that is minimized is not parked again`() {

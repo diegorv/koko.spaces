@@ -1,0 +1,33 @@
+VERDICT: APPROVED
+
+Re-review, round 2, of commit f2402e6 (fixes since a14b160, where review.md was first committed) on branch issue/05-hidden-windows-park-at-their-own-display.
+
+## Previous findings
+
+| # | Finding | Status | Evidence |
+|---|---------|--------|----------|
+| 1 | minor: with `parkedTopLeft` nil, `isAtParkPoint` checked only the window's current display, so a failed restore of a window parked at the AW2724HF's corner was never reported | resolved | `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:348-353` now takes the recorded `parkedTopLeft` when there is one, else the computed park point on every connected display (`displays.map { parkPosition(of:on:) }`), x and y both within `parkPointTolerance`. The unused `main` parameter is gone from both call sites (`:324`, `:385`); the `windowsLeftAtParkPoint` guard keeps its "no main display, report nothing" meaning (`mainDisplay != nil`, `:374`). New test `MembersOnEveryDisplayTests."a window whose restore on the MacBook failed is seen left at the AW2724HF's corner it parked at"` (`Tests/KokoCoreTests/MembersOnEveryDisplayTests.swift:305-315`) builds the hidden-on-the-AW state, switches (restore on the MacBook sets `display` to it, no landing recorded), and expects Notes at (1677, -1) to be reported; by the old code that point is compared with the MacBook's corner only, so the test pins the fix. Passes. |
+| 2 | nit: the doc comment of the replaced ObservedTests test narrated history | resolved | `Tests/KokoCoreTests/ObservedTests.swift:1019` now reads only the rule ("A parked window seen on any display away from its park point escaped (ADR-0010)."). The test body is unchanged. |
+
+## Acceptance criteria re-checked
+
+- [met] Test first: a parked window seen centred on the AW away from its park point is re-parked at its own display's corner and keeps its workspace. One seen at its park point on the AW's corner, with its y clamped, is left where it is. A parked window whose park was refused in y, with its x within `parkPointTolerance` of its park point's x, records that point and stays parked. — The fix does not touch the parked branch of `refresh` or `isParkPoint` (`WorkspaceState+Observed.swift:301-308`, `:362-366`); the tests that pin it (`MembersOnEveryDisplayTests` escape and y-clamped rows, `ObservedTests."a parked window whose park macOS left higher, centred on a neighbour display, records that point and stays parked"`) are unchanged and pass (MembersOnEveryDisplayTests, ObservedTests exit 0).
+- [met] The `stays: true` rows of `ObservedTests."a shown window centred on another display stays in its workspace only while at its own park point..."` pass unchanged. — The fix changes `isAtParkPoint`, which this table exercises through the shown branch of `refresh`; `git diff a14b160..HEAD -- Tests/KokoCoreTests/ObservedTests.swift` touches only the doc comment at line 1019, so the rows are untouched, and ObservedTests passes (exit 0). The neighbouring `windowsLeftAtParkPoint` tables (`ObservedTests.swift:494`, `:575-604`, `:656`), including the "recorded point wins over the computed one" row at `:604`, are unchanged and pass.
+- [met] The test listed in Notes is replaced by its per-display version, and the Comments record why. — The replacement test is unchanged apart from its doc comment, which now states the rule only; the Issue's build Comments still record the replacement and the owner decisions.
+- [not met] docs/spec/parking-and-rescue.md and docs/spec/displays.md state per-display parking, the escape and park-point rule, and each behaviour's multi-display status. — Still true for parking, escapes and status, but the fix made one sentence wrong: `docs/spec/parking-and-rescue.md:115` says a shown window's park point before one is recorded is "the computed point on its parking display", while the code now accepts the computed point on any connected display (finding 1). The fix left the docs untouched.
+- [not met] Manual check after install (owner, MacBook plus AW2724HF; recorded in Comments): `scripts/smoke.sh parking` passes in arrangements A and B, and `desk_check` passes. — Still the owner's hand check; not run and not recorded in Comments. Neither review nor deliver can run it; it does not hold back the verdict.
+- [met] The typecheck check and the full suite pass. — `swift build --build-tests` exit 0, `scripts/lint.sh` exit 0; the targeted test files pass (list below). The full suite is deliver's to run.
+
+## Findings
+
+1. minor — `docs/spec/parking-and-rescue.md:115`: the sentence "or the computed point on its parking display before one is known" no longer matches `isAtParkPoint` (`Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:348-353`), which since f2402e6 accepts the computed park point on any connected display when none is recorded. Fix: say "or, before one is known, the computed point on any connected display (a failed restore leaves the window at the corner of the display it parked on, while `display` already names the restoring one)". The Issue's build Comments ("only the computed point moved to the window's own display") are a dated record and can stay, or get a line noting the change.
+
+Checked and not a finding: whether accepting any display's computed park point can wrongly hold a shown window. It needs a shown window with no recorded park point whose top-left is within 2 points, on both axes, of another display's parking corner, and whose centre is on a third display (only possible when every corner is reached, `besideBothSides`-style). There it stays instead of leaving, and `windowsLeftAtParkPoint` logs it; nothing moves. A hand-placed window at that exact point is implausible, and the old rule had the same exposure for the window's own display.
+
+No regression or scope creep: the fix touches only `isAtParkPoint`, its two call sites, the guard, one new test and one doc comment; no test or assertion was removed or weakened.
+
+## Checks run in this review
+
+- Typecheck: `swift build --build-tests` exit 0; `scripts/lint.sh` exit 0.
+- `scripts/test-file.sh`, each read from its own exit status, all exit 0: Tests/KokoCoreTests/MembersOnEveryDisplayTests.swift, ObservedTests.swift, RescueTests.swift, RandomSequenceTests.swift; Tests/KokoPlatformTests/EngineRandomSequenceTests.swift, EngineEveryDisplayTests.swift, EngineDispatchTests.swift (the Engine caller of `windowsLeftAtParkPoint`, `Engine.swift:280`).
+- Not run: the full suite (deliver's), the owner's `scripts/smoke.sh parking` and `desk_check`. I did not revert the fix to watch the new test fail; its failing before the change rests on reading the old code.

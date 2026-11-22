@@ -13,7 +13,7 @@ import KokoCore
 /// templates, renames and deletes workspaces, and drags windows
 /// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
-/// escapes back onto the main display. A new event case gets a branch here,
+/// escapes back onto a display. A new event case gets a branch here,
 /// so the random sequence covers it.
 struct RandomEvents {
     /// One running app of the simulated desk with every window it has.
@@ -45,6 +45,9 @@ struct RandomEvents {
     /// Draws the hotkey presses apart from `generator`, so that adding a kind
     /// of press barely changes which other events a seed draws.
     private var hotkeys: SplitMix64
+    /// Draws which display an escaped window lands on apart from
+    /// `generator`, for the same reason.
+    private var escapes: SplitMix64
     /// The number to send the front window to next, after focusing it.
     private var pendingSend: Int?
     /// CoreGraphics window ids and pids are handed out once, as macOS does.
@@ -105,6 +108,7 @@ struct RandomEvents {
     init(seed: UInt64) {
         generator = SplitMix64(seed: seed)
         hotkeys = SplitMix64(seed: ~seed)
+        escapes = SplitMix64(seed: seed ^ 0xD1B5_4A32_D192_ED03)
         setup = Int.random(in: 0..<Self.setups.count, using: &generator)
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
     }
@@ -471,20 +475,21 @@ struct RandomEvents {
         apps[app].windows.remove(at: window)
     }
 
-    /// A parked window that moves back onto the main display by itself. Only
-    /// while the displays are the ones `state` knows: after a configuration
-    /// change the core leaves parked windows to the desk re-assert.
+    /// A parked window that moves back onto a display by itself, any
+    /// connected one. Only while the displays are the ones `state` knows:
+    /// after a configuration change the core leaves parked windows to the
+    /// desk re-assert.
     private mutating func escape(seenBy state: WorkspaceState) {
         guard state.displays.allSatisfy(displays.contains), displays.allSatisfy(state.displays.contains) else { return }
         let escapable = apps.indices.flatMap { app in
             apps[app].windows.indices.filter { parked.contains(apps[app].windows[$0].windowID) }.map { (app, $0) }
         }
         guard let (app, window) = escapable.randomElement(using: &generator),
-            let main = displays.first(where: \.isMain)?.frame.rect
+            let display = displays.randomElement(using: &escapes)?.frame.rect
         else { return }
         let centre = CGPoint(
-            x: Double.random(in: main.minX..<main.maxX, using: &generator),
-            y: Double.random(in: main.minY..<main.maxY, using: &generator))
+            x: Double.random(in: display.minX..<display.maxX, using: &generator),
+            y: Double.random(in: display.minY..<display.maxY, using: &generator))
         apps[app].windows[window].frame.x = centre.x - apps[app].windows[window].frame.width / 2
         apps[app].windows[window].frame.y = centre.y - apps[app].windows[window].frame.height / 2
         parked.remove(apps[app].windows[window].windowID)

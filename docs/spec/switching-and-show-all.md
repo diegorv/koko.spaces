@@ -11,7 +11,7 @@ A switch makes another workspace the active one, the one the main display shows:
 When you switch to another workspace, koko:
 
 - brings each parked member of the target back to its placement: a zone placement becomes that zone's rectangle on the main display, a free placement its saved frame, mapped onto the main display when it lies on another display (see [Displays](displays.md#a-frame-from-another-display-is-mapped-onto-the-display-that-restores-it));
-- parks every shown window whose workspace no display shows now, at the main display's corner, and remembers the frame it had as its last shown frame; windows of the workspace another display shows are left alone;
+- parks every shown window whose workspace no display shows now, at its own display's corner, and remembers the frame it had as its last shown frame; windows of the workspace another display shows are left alone;
 - leaves a member that is already on screen where it is, even if you moved it away from its placement;
 - then focuses one window of the target (see the next behavior).
 
@@ -200,7 +200,7 @@ Show all ends, and windows are parked again on every display according to the wo
 
 Leaving build mode while not building does not end it (untested). Quitting during show all leaves every window on screen (see [Persistence and recovery](persistence-and-recovery.md)).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:20-30`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:58-60`, `Sources/KokoCore/Workspace/WorkspaceState+Delete.swift:45-49`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:126`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:35`, `ShowAllTests` "a switch after show all parks again according to the target", "entering build mode ends show all and parks the other workspaces' windows", "a relaunch from show all resumes the active workspace in the normal view", "quitting during show all keeps every window on screen", `DisplayChangeTests` "a display change during show all ends it and parks the other workspaces' windows again", `MembersOnEveryDisplayTests` "ending show all on the MacBook parks the AW2724HF's hidden windows" (a switch, build mode, ⌃⌥⌘N), "a hidden workspace deleted during show all while its windows are on the AW2724HF comes to the MacBook"
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:24`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:20-30`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:58-60`, `Sources/KokoCore/Workspace/WorkspaceState+Delete.swift:45-49`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:126`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:35`, `ShowAllTests` "a switch after show all parks again according to the target", "entering build mode ends show all and parks the other workspaces' windows", "a relaunch from show all resumes the active workspace in the normal view", "quitting during show all keeps every window on screen", `DisplayChangeTests` "a display change during show all ends it and parks the other workspaces' windows again", `MembersOnEveryDisplayTests` "ending show all on the MacBook parks the AW2724HF's hidden windows at the AW2724HF's corner" (a switch, build mode, ⌃⌥⌘N), "a hidden workspace deleted during show all while its windows are on the AW2724HF comes to the MacBook"
 
 ## Not covered
 

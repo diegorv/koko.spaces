@@ -9,9 +9,10 @@ extension WorkspaceState {
     /// still being moved by koko or held by koko's drag, a native-tab swap re-binds its window
     /// key (ADR-0004), and titles and left-alone states refresh. A window
     /// whose left-alone state ends out of place takes the desk with it (see
-    /// `followComebacks`). A parked window seen back on the main display is
-    /// parked again once the left mouse button is up. Returns the comeback's
-    /// restores and parks, then those re-parks, then the comeback's focus.
+    /// `followComebacks`). A parked window seen centred on a display away
+    /// from its park point (`isParkPoint`) escaped, and is parked again at
+    /// its own display's corner once the left mouse button is up. Returns
+    /// the comeback's restores and parks, then those re-parks, then the comeback's focus.
     /// After a display change the state takes the new displays
     /// (`adoptDisplays`), and once the left mouse button is up the desk
     /// re-assert's restores and parks (`reassertDeskOnNewDisplays`) take the
@@ -51,9 +52,9 @@ extension WorkspaceState {
         /// New managed windows centred on a display, with that display, in
         /// observation order; tab swaps are not among them.
         let newcomers: [Newcomer]
-        /// Parked windows seen centred on the main display again. A tab
-        /// swap's escape is not here: `apply` finds it when it refreshes the
-        /// swapped window.
+        /// Parked windows seen centred on a display away from their park
+        /// point. A tab swap's escape is not here: `apply` finds it when it
+        /// refreshes the swapped window.
         let escaped: Set<WindowKey>
     }
 
@@ -218,7 +219,8 @@ extension WorkspaceState {
         // A comeback's switch may have restored an escaped window already.
         let reparks = escaped.sorted(by: { $0.rawValue < $1.rawValue }).compactMap { key -> Effect? in
             guard let window = windows[key], case .parked = window.visibility else { return nil }
-            return .park(window: key, binding: window.binding, position: parkPosition(of: window, on: main))
+            let display = parkingDisplay(of: window, main: main)
+            return .park(window: key, binding: window.binding, position: parkPosition(of: window, on: display))
         }
         return moves + reparks + comeback.focus
     }
@@ -257,7 +259,7 @@ extension WorkspaceState {
         /// It is now centred on a display other than its own, with the displays settled, and not a shown
         /// window at its own park point, one koko is still moving, or one koko's drag holds.
         case leaves
-        /// It is parked, yet centred on the main display again.
+        /// It is parked, yet centred on a display away from its park point.
         case escaped
     }
 
@@ -270,16 +272,16 @@ extension WorkspaceState {
     /// Refreshes a tracked window from its app's answer and says whether it
     /// stays, leaves, or escaped its parked position.
     ///
-    /// A parked window keeps its visibility and last shown frame, and records
-    /// the top-left macOS reports for it (`TrackedWindow.parkedTopLeft`) when
-    /// it is not left alone, its centre is not on the main display and koko
-    /// is not still moving it; a window seen shown on its own display
-    /// forgets that position. A parked window escaped
-    /// when its centre is on the main display again while it is not left
-    /// alone and the displays are settled (unchanged, with no re-assert
-    /// pending); one that shows on another display (when no parking corner
-    /// is clear, or macOS put the park elsewhere) is not on the main display, so it causes no re-park loop, and after a
-    /// display change only the desk re-assert moves windows. A shown window's
+    /// A parked window keeps its visibility and last shown frame. Seen at a
+    /// park point (`isParkPoint`), it records the top-left macOS reports for
+    /// it (`TrackedWindow.parkedTopLeft`) when it is not left alone, koko is
+    /// not still moving it and the displays are settled (unchanged, with no
+    /// re-assert pending); a window seen shown on its own display forgets
+    /// that position. Seen anywhere else, which centres it on a display, it
+    /// escaped when it is not left alone and the displays are settled. A
+    /// park whose y macOS refused on a neighbour display is still at its park
+    /// point's x, so it causes no re-park loop, and after a display change
+    /// only the desk re-assert moves windows. A shown window's
     /// frame follows the answer only while its centre is on its own display
     /// (`TrackedWindow.display`), so a frame on no display is never kept,
     /// and never while koko is still moving it (`Observation.windowsBeingMoved`),
@@ -297,15 +299,13 @@ extension WorkspaceState {
 
         let centre = candidate.frame.center
         guard case .shown = window.visibility else {
-            let isOnMain = main.frame.rect.contains(centre)
-            // macOS may park a window elsewhere than asked (it can refuse the
-            // y), so where it reports a parked window is its park point. Not
-            // an escaped one, nor one read before koko's park move landed.
-            if !window.isLeftAlone, !isOnMain, !observation.windowsBeingMoved.contains(key) {
+            let isParkPoint = isParkPoint(of: window, at: candidate.frame, main: main)
+            // Not one read before koko's park move landed, nor one seen with
+            // the old displays' park points.
+            if !window.isLeftAlone, isParkPoint, isSettled, !observation.windowsBeingMoved.contains(key) {
                 window.parkedTopLeft = CGPoint(x: candidate.frame.x, y: candidate.frame.y)
             }
-            let isBackOnScreen = isSettled && !window.isLeftAlone && isOnMain
-            return isBackOnScreen ? .escaped : .stays
+            return isSettled && !window.isLeftAlone && !isParkPoint ? .escaped : .stays
         }
         // The answer may predate koko's move of this window: its position
         // says nothing yet, so the recorded frame stands.
@@ -321,7 +321,7 @@ extension WorkspaceState {
         // corner is clear or macOS put the park elsewhere; it has not left.
         // Its frame is not adopted.
         if !window.isLeftAlone,
-            isAtParkPoint(window, topLeft: CGPoint(x: candidate.frame.x, y: candidate.frame.y), on: main)
+            isAtParkPoint(window, topLeft: CGPoint(x: candidate.frame.x, y: candidate.frame.y))
         {
             return .stays
         }
@@ -341,11 +341,27 @@ extension WorkspaceState {
     /// Whether `topLeft` is within `parkPointTolerance` of where `window` is
     /// parked: the top-left macOS reported for it once its park landed or
     /// while parked (`TrackedWindow.parkedTopLeft`), or, before either, its
-    /// computed park point on `main`.
-    func isAtParkPoint(_ window: TrackedWindow, topLeft: CGPoint, on main: Display) -> Bool {
-        let point = window.parkedTopLeft ?? parkPosition(of: window, on: main)
-        return abs(topLeft.x - point.x) <= Self.parkPointTolerance
-            && abs(topLeft.y - point.y) <= Self.parkPointTolerance
+    /// computed park point on any connected display. Not only its own: a
+    /// restore sets `TrackedWindow.display` to the restoring display before
+    /// it is known to work, so a failed one leaves the window at the corner
+    /// of the display it parked on.
+    func isAtParkPoint(_ window: TrackedWindow, topLeft: CGPoint) -> Bool {
+        let points = window.parkedTopLeft.map { [$0] } ?? displays.map { parkPosition(of: window, on: $0) }
+        return points.contains {
+            abs(topLeft.x - $0.x) <= Self.parkPointTolerance && abs(topLeft.y - $0.y) <= Self.parkPointTolerance
+        }
+    }
+
+    /// Whether a parked `window` seen or landed at `frame` is at a park
+    /// point: its centre is on no display, or its x is within
+    /// `parkPointTolerance` of its computed park point's x on its own
+    /// display. macOS refuses a park's y, not its x, so a park whose y it
+    /// refused stays a park point even when a neighbour display then holds
+    /// its centre; anywhere else on a display, the window escaped.
+    func isParkPoint(of window: TrackedWindow, at frame: Frame, main: Display) -> Bool {
+        guard displays.contains(where: { $0.frame.rect.contains(frame.center) }) else { return true }
+        let point = parkPosition(of: window, on: parkingDisplay(of: window, main: main))
+        return abs(frame.x - point.x) <= Self.parkPointTolerance
     }
 
     /// The windows this state holds as shown that `observation` sees at
@@ -355,7 +371,7 @@ extension WorkspaceState {
     /// state from before the observation, so a window the observation itself
     /// restores, parked until then, is not one. Sorted by key; moves nothing.
     package func windowsLeftAtParkPoint(in observation: Observation) -> [WindowKey] {
-        guard !observation.isSessionLocked, !observation.displays.isEmpty, let main = mainDisplay else { return [] }
+        guard !observation.isSessionLocked, !observation.displays.isEmpty, mainDisplay != nil else { return [] }
         let tracked = Dictionary(
             windows.values.map { (Sighting(pid: $0.binding.pid, windowID: $0.binding.windowID), $0) },
             uniquingKeysWith: { first, _ in first })
@@ -366,7 +382,7 @@ extension WorkspaceState {
                 guard let window = tracked[Sighting(pid: app.pid, windowID: candidate.windowID)],
                     case .shown = window.visibility, !candidate.isLeftAlone,
                     !observation.windowsBeingMoved.contains(window.key),
-                    isAtParkPoint(window, topLeft: CGPoint(x: candidate.frame.x, y: candidate.frame.y), on: main)
+                    isAtParkPoint(window, topLeft: CGPoint(x: candidate.frame.x, y: candidate.frame.y))
                 else { continue }
                 keys.append(window.key)
             }

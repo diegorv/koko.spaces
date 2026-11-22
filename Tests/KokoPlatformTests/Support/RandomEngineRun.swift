@@ -79,6 +79,10 @@ final class RandomEngineRun {
     private(set) var heldOrFailedCallCount = 0
     /// The windows that joined a workspace on a display other than the main one.
     private(set) var joinsOnAnotherDisplay = 0
+    /// The parked windows an observation saw centred on a display other than
+    /// the main one (`moveWindow` moves parked windows too) that kept their
+    /// workspace.
+    private(set) var parkedSeenOnAnotherDisplay = 0
 
     private var rng: SplitMix64
     /// Draws which display a new frame or the pointer lands on apart from
@@ -575,6 +579,10 @@ final class RandomEngineRun {
         joinsOnAnotherDisplay += state.windows.values.count {
             handled.last?.windows[$0.key] == nil && $0.display != state.mainDisplay?.id
         }
+        if case .observed(let observation) = event, let before = handled.last {
+            parkedSeenOnAnotherDisplay += Self.parkedWindowsKept(
+                onAnotherDisplayIn: observation, before: before, after: state)
+        }
         let index = handled.count
         handled.append(Self.persisted(engine.state))
         for call in effects.compactMap(Self.call) {
@@ -585,6 +593,36 @@ final class RandomEngineRun {
                 eventsAwaitingCall[key, default: []].append(index)
             }
         }
+    }
+
+    /// The windows parked in `before` that `observation` sees centred on a
+    /// display other than the main one and that `after` still holds in the
+    /// same workspace.
+    private static func parkedWindowsKept(
+        onAnotherDisplayIn observation: Observation, before: WorkspaceState, after: WorkspaceState
+    ) -> Int {
+        func owner(of key: WindowKey, in state: WorkspaceState) -> WorkspaceID? {
+            state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id
+        }
+        var count = 0
+        for app in observation.apps {
+            guard case .answered(let candidates) = app.answer else { continue }
+            for candidate in candidates {
+                guard
+                    let window = before.windows.values.first(where: {
+                        $0.binding.pid == app.pid && $0.binding.windowID == candidate.windowID
+                    }),
+                    case .parked = window.visibility,
+                    observation.displays.contains(where: {
+                        !$0.isMain && $0.frame.rect.contains(candidate.frame.center)
+                    }),
+                    after.windows[window.key] != nil,
+                    owner(of: window.key, in: after) == owner(of: window.key, in: before)
+                else { continue }
+                count += 1
+            }
+        }
+        return count
     }
 
     /// Runs as each restore, park or focus reaches the window system.

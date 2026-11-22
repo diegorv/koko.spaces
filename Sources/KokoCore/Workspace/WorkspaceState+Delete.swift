@@ -21,9 +21,10 @@ extension WorkspaceState {
 
     /// The `delete` rule (the spec's "Core rules"): the workspace's members
     /// join its delete destination, keeping their member ids, with free
-    /// placements at their last shown frames (their frames, when shown), and
-    /// the workspace is removed. Deleting another workspace restores its
-    /// members where they were last shown; during show all they are shown
+    /// placements at their last shown frames (their frames, when shown) on
+    /// their own displays, and the workspace is removed. Deleting another
+    /// workspace restores its members where they were last shown, mapped onto
+    /// the display that shows the destination; during show all they are shown
     /// already. Deleting the active one switches to the destination, with
     /// the effects of a switch, and its members, already on screen, stay.
     /// No display keeps the deleted workspace as its `previous` or
@@ -43,7 +44,7 @@ extension WorkspaceState {
                 }
             workspaces[target].members[member.id] = member
             workspaces[target].arrangements[currentConfiguration, default: empty].placements[member.id] =
-                .free(frame: frame, display: main.id)
+                .free(frame: frame, display: window.display)
         }
         workspaces.remove(at: index)
 

@@ -141,16 +141,15 @@ extension WorkspaceState {
     /// shown there that is parked, or shown with another display as its own
     /// (`TrackedWindow.display`), is restored to its placement mapped into
     /// `display` and takes it as its display. Each window shown on `display`
-    /// whose workspace no display shows is parked at the main display's
-    /// corner, keeping the frame it was shown at as its last shown frame. A
+    /// whose workspace no display shows is parked at `display`'s corner,
+    /// keeping the frame it was shown at as its last shown frame. A
     /// window shown on `display` whose workspace another display shows is
     /// left to that display's re-assert.
     /// A shown member stays where it is, wherever the user moved it, and
     /// windows left alone are neither parked nor restored. Returns every
     /// restore, then every park, each in window-key order.
     mutating func assertDesk(on display: Display) -> [Effect] {
-        guard let main = mainDisplay, let workspace = workspaces.first(where: { $0.id == desk.shown[display.id] })
-        else { return [] }
+        guard let workspace = workspaces.first(where: { $0.id == desk.shown[display.id] }) else { return [] }
         let arrangement = workspace.arrangements[currentConfiguration]
         let members = Dictionary(
             workspace.members.values.compactMap { member in member.window.map { ($0, member.id) } },
@@ -180,7 +179,8 @@ extension WorkspaceState {
                     continue
                 }
                 windows[key]?.visibility = .parked(lastShown: frame)
-                parks.append(.park(window: key, binding: window.binding, position: parkPosition(of: window, on: main)))
+                parks.append(
+                    .park(window: key, binding: window.binding, position: parkPosition(of: window, on: display)))
             case (nil, .parked):
                 break
             }
@@ -195,17 +195,25 @@ extension WorkspaceState {
         displays.flatMap { assertDesk(on: $0) }
     }
 
-    /// Where `window` is parked on `main` (ADR-0003). A left corner's park
+    /// The display `window` parks on: its own (`TrackedWindow.display`, the
+    /// one it was last shown on), or `main` when that one is not connected
+    /// (ADR-0010, amending ADR-0003).
+    func parkingDisplay(of window: TrackedWindow, main: Display) -> Display {
+        displays.first { $0.id == window.display } ?? main
+    }
+
+    /// Where `window` is parked on `display` (ADR-0003). A left corner's park
     /// point depends on the window's width, taken from its recorded frame.
-    func parkPosition(of window: TrackedWindow, on main: Display) -> CGPoint {
-        let corner = ParkingGeometry.corner(for: main.frame, among: displays.map(\.frame))
+    func parkPosition(of window: TrackedWindow, on display: Display) -> CGPoint {
+        let corner = ParkingGeometry.corner(for: display.frame, among: displays.map(\.frame))
         let frame =
             switch window.visibility {
             case .shown(let frame): frame
             case .parked(let lastShown): lastShown
             }
         return ParkingGeometry.parkPoint(
-            in: main.visibleFrame, of: main.frame, corner: corner, app: window.fingerprint.app, width: frame.width)
+            in: display.visibleFrame, of: display.frame, corner: corner, app: window.fingerprint.app,
+            width: frame.width)
     }
 
     /// Where a placement puts a window on `display`: a zone, looked up in the

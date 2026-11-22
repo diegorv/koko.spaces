@@ -30,7 +30,8 @@ struct RandomSequenceTests {
     /// Guards the generator: a sequence in which no window ever joined, on
     /// the main display or another one, left,
     /// swapped a tab, got focus, was parked and restored by a switch, was
-    /// sent to another workspace, escaped and was parked again, appeared off
+    /// sent to another workspace, escaped and was parked again, was seen
+    /// parked on a display other than the main one and kept its workspace, appeared off
     /// every display and was rescued, survived a crash, a quit or a reboot,
     /// or was dragged, snapped, placed freely or dropped on another display,
     /// or moved by a new template, in which no digit switched or found no
@@ -61,6 +62,7 @@ struct RandomSequenceTests {
         var quitRelaunches = 0
         var rebootRelaunches = 0
         var reparks = 0
+        var parkedSeenOnAnotherDisplay = 0
         var rescues = 0
         var switches = 0
         var numberSwitches = 0
@@ -112,8 +114,10 @@ struct RandomSequenceTests {
                 }
             }
             switch event {
-            case .observed:
+            case .observed(let observation):
                 reparks += effects.count { if case .park = $0 { true } else { false } }
+                parkedSeenOnAnotherDisplay += Self.parkedWindowsKept(
+                    onAnotherDisplayIn: observation, before: before, after: state)
                 rescues += effects.count {
                     if case .restore(let window, _, _) = $0 { before.windows[window] == nil } else { false }
                 }
@@ -210,6 +214,7 @@ struct RandomSequenceTests {
         #expect(crashRelaunches > 0, "seed \(seed)")
         #expect(quitRelaunches > 0, "seed \(seed)")
         #expect(reparks > 0, "seed \(seed)")
+        #expect(parkedSeenOnAnotherDisplay > 0, "seed \(seed)")
         #expect(rescues > 0, "seed \(seed)")
         #expect(rebootRelaunches > 0, "seed \(seed)")
         #expect(switches > 0, "seed \(seed)")
@@ -329,6 +334,36 @@ struct RandomSequenceTests {
         for outcome in expected {
             #expect(outcomes[outcome, default: 0] > 0, "seed \(seed): no \(outcome)")
         }
+    }
+
+    /// The windows parked in `before` that `observation` sees centred on a
+    /// display other than the main one and that `after` still holds in the
+    /// same workspace: at a neighbour's park point, or escaped there.
+    private static func parkedWindowsKept(
+        onAnotherDisplayIn observation: Observation, before: WorkspaceState, after: WorkspaceState
+    ) -> Int {
+        func owner(of key: WindowKey, in state: WorkspaceState) -> WorkspaceID? {
+            state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id
+        }
+        var count = 0
+        for app in observation.apps {
+            guard case .answered(let candidates) = app.answer else { continue }
+            for candidate in candidates {
+                guard
+                    let window = before.windows.values.first(where: {
+                        $0.binding.pid == app.pid && $0.binding.windowID == candidate.windowID
+                    }),
+                    case .parked = window.visibility,
+                    observation.displays.contains(where: {
+                        !$0.isMain && $0.frame.rect.contains(candidate.frame.center)
+                    }),
+                    after.windows[window.key] != nil,
+                    owner(of: window.key, in: after) == owner(of: window.key, in: before)
+                else { continue }
+                count += 1
+            }
+        }
+        return count
     }
 
     private func run(seed: UInt64) throws -> WorkspaceState {

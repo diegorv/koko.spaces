@@ -1,8 +1,10 @@
 """Moves the second display around the main one with displayplacer and checks,
 for each arrangement, that no window koko's runtime state holds as parked
-shows on it. Windows park at the main display's corner, and each move of the
-second display hides its workspace and parks its windows too. Restores the
-starting arrangement at the end. Needs exactly two displays."""
+shows on either display. A hidden window parks at its own display's corner;
+each move of the second display hides its workspace and parks its windows at
+the main display's corner (until MVP 03 Issue 07), so the arrangements check
+main-display parking. Restores the starting arrangement at the end. Needs
+exactly two displays."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk
 import re, subprocess
@@ -38,7 +40,7 @@ for name, x, y in arrangements:
     parked = kk.parked_window_ids()
     shows = [f"{w['owner']} {v[0]}x{v[1]}" for w in p["windows"]
              if w["id"] in parked and w["onscreen"] and w["layer"] == 0
-             for k, v in kk.visible_on(w, p).items() if v and k != kk.main_screen(p)["name"] and v[0] > 2 and v[1] > 2]
-    kk.check(not shows, f"{name}: no parked window shows on the other display {shows or ''}")
+             for v in kk.visible_on(w, p).values() if v and v[0] > 2 and v[1] > 2]
+    kk.check(not shows, f"{name}: no parked window shows on any display {shows or ''}")
 place(*start)
 kk.finish()

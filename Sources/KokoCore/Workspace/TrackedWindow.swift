@@ -14,12 +14,13 @@ package struct TrackedWindow: Codable, Equatable, Sendable {
     /// Minimized, app hidden, or in native fullscreen right now.
     package var isLeftAlone: Bool
     /// The top-left macOS reported for the window once its park landed
-    /// (`Event.parkLanded`) or while it was seen parked, which can differ
-    /// from the requested park point: macOS may refuse a park's y. Kept
+    /// (`Event.parkLanded`) or while it was seen parked, at a park point
+    /// (`WorkspaceState.isParkPoint`), which can differ from the requested
+    /// one: macOS may refuse a park's y. Kept
     /// outside `visibility` so that it outlives the switch that restores the
     /// window, since a failed or in-flight restore leaves it there. Nil
-    /// before either, and once the window is seen shown on its own display;
-    /// a state saved without it loads as nil.
+    /// before either, once the window is seen shown on its own display, and
+    /// after a display change; a state saved without it loads as nil.
     package var parkedTopLeft: CGPoint?
 
     package init(

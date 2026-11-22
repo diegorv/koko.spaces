@@ -48,7 +48,9 @@ extension WorkspaceState {
             .placements[memberID] = .free(frame: frame, display: main.id)
         guard desk.view != .showingAll else { return [] }
         windows[key]?.visibility = .parked(lastShown: frame)
-        let park = Effect.park(window: key, binding: window.binding, position: parkPosition(of: window, on: main))
+        let park = Effect.park(
+            window: key, binding: window.binding,
+            position: parkPosition(of: window, on: parkingDisplay(of: window, main: main)))
         let focus = focusShownMember(ofWorkspaceAt: source, preferring: focusHistory)
         guard focus.isEmpty else { return [park] + focus }
         return [park, .activateKoko]

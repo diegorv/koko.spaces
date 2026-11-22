@@ -94,9 +94,10 @@ struct ParkingGeometryTests {
     private static let laptop = Frame(x: 0, y: 0, width: 1512, height: 982)
     private static let monitor = Frame(x: 0, y: 0, width: 2560, height: 1440)
 
-    /// The main display `main` with the other displays `others`, as
-    /// `scripts/smoke/parking.py` arranges them, and a parked window
-    /// `windowHeight` tall that `shows` on another display or not.
+    /// The display `main` windows park on with the other displays `others`,
+    /// as `scripts/smoke/parking.py` arranges them or as the owner's
+    /// arrangements A and B place them, and a parked window `windowHeight`
+    /// tall that `shows` on another display or not.
     struct CornerRow: Sendable, CustomTestStringConvertible {
         let testDescription: String
         var main: Frame = laptop
@@ -138,6 +139,14 @@ struct ParkingGeometryTests {
             testDescription: "the monitor main, the laptop below it, centred", main: monitor,
             visible: Frame(x: 0, y: 25, width: 2560, height: 1415),
             others: [Frame(x: 524, y: 1440, width: 1512, height: 982)], expected: .bottomRight),
+        CornerRow(
+            testDescription: "the AW2724HF in arrangement A, above the MacBook", main: Fixtures.arrangementA[1].frame,
+            visible: Fixtures.arrangementA[1].visibleFrame, others: [Fixtures.arrangementA[0].frame],
+            expected: .bottomRight),
+        CornerRow(
+            testDescription: "the AW2724HF in arrangement B, main, the MacBook below it",
+            main: Fixtures.arrangementB[0].frame, visible: Fixtures.arrangementB[0].visibleFrame,
+            others: [Fixtures.arrangementB[1].frame], expected: .bottomRight),
         CornerRow(
             testDescription: "right and below, centred",
             others: [

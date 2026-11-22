@@ -30,9 +30,9 @@ extension WorkspaceState {
         case .parkLanded(let window, let topLeft):
             // Whatever the window's visibility now: a switch back may have
             // been handled before the landing, and a failed restore leaves
-            // the window here. A landing that centres the window on the main
-            // display is no park point (the app ignored the move, or applies
-            // it later), as an observation of a parked window also holds.
+            // the window here. Only a landing at a park point counts
+            // (`isParkPoint`), as for an observation of a parked window:
+            // elsewhere the app ignored the move, or applies it later.
             guard let tracked = windows[window], let main = mainDisplay else { return [] }
             let size =
                 switch tracked.visibility {
@@ -40,7 +40,7 @@ extension WorkspaceState {
                 case .parked(let lastShown): lastShown
                 }
             let landed = Frame(x: topLeft.x, y: topLeft.y, width: size.width, height: size.height)
-            if !main.frame.rect.contains(landed.center) { windows[window]?.parkedTopLeft = topLeft }
+            if isParkPoint(of: tracked, at: landed, main: main) { windows[window]?.parkedTopLeft = topLeft }
             return []
         case .activated(let pid, let focusedWindow):
             return activate(pid: pid, focusedWindow: focusedWindow)

@@ -3,8 +3,10 @@ extension WorkspaceState {
     /// unplug, a closed lid, another main display, or a frame changing
     /// alone), the state's displays, so that every frame the state keeps
     /// ends up centred on the new main display (invariant 6) and every
-    /// tracked window takes it as its display. No membership changes. The
-    /// desk's `shown` and `previous` entries of the old main display move to
+    /// tracked window takes it as its display and forgets where it was seen
+    /// parked (`TrackedWindow.parkedTopLeft`): the desk re-assert parks it
+    /// again, and its landing or next sighting records the new point. No
+    /// membership changes. The desk's `shown` and `previous` entries of the old main display move to
     /// the new main display's id, also when the old one is gone (a closed
     /// lid), after the new main display's own entries are dropped, so the
     /// workspace it showed hides; a desk that shows nothing yet (a first
@@ -71,6 +73,7 @@ extension WorkspaceState {
         for key in windows.keys {
             guard let window = windows[key] else { continue }
             windows[key]?.display = main.id
+            windows[key]?.parkedTopLeft = nil
             switch window.visibility {
             case .shown(let frame): windows[key]?.visibility = .shown(frame: fromOldDisplays(frame))
             case .parked(let lastShown): windows[key]?.visibility = .parked(lastShown: fromOldDisplays(lastShown))
@@ -162,7 +165,10 @@ extension WorkspaceState {
                 restores.append(.restore(window: key, binding: window.binding, frame: frame))
             } else {
                 windows[key]?.visibility = .parked(lastShown: current)
-                parks.append(.park(window: key, binding: window.binding, position: parkPosition(of: window, on: main)))
+                parks.append(
+                    .park(
+                        window: key, binding: window.binding,
+                        position: parkPosition(of: window, on: parkingDisplay(of: window, main: main))))
             }
         }
         return restores + parks
