@@ -3,6 +3,9 @@ import CoreGraphics
 import Foundation
 // Prints displays and windows as JSON, all in CG coordinates (top-left of the main display).
 // Each screen's visible frame (less the menu bar and the Dock) is under "visible".
+// Without an NSApplication, macOS leaves a non-main display's menu bar in its
+// visible frame (seen with the AW2724HF above the MacBook: 1080 instead of 1050).
+_ = NSApplication.shared
 let mainH = NSScreen.screens.first!.frame.height
 var screens: [[String: Any]] = []
 for (i, s) in NSScreen.screens.enumerated() {
