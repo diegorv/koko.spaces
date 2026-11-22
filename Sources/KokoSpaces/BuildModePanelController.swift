@@ -20,15 +20,16 @@ final class BuildModePanelController {
         buildModeWatch?.cancel()
     }
 
-    /// Shows the panel on the way into build mode and hides it on the way out.
+    /// Shows the panel on the build display on the way into build mode and
+    /// hides it on the way out.
     func watchBuildMode() {
         buildModeWatch = Task { [weak self, engine] in
-            for await isBuilding in Observations({
-                BuildModePanelModel(engine.state, userTemplates: engine.settings.templates) != nil
+            for await display in Observations({
+                BuildModePanelModel(engine.state, userTemplates: engine.settings.templates)?.display
             }) {
                 guard let self else { return }
-                if isBuilding {
-                    show()
+                if let display {
+                    show(on: display)
                 } else {
                     panel?.orderOut(nil)
                 }
@@ -36,15 +37,13 @@ final class BuildModePanelController {
         }
     }
 
-    private func show() {
+    private func show(on display: DisplayID) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
         guard !panel.isVisible else { return }
         panel.setContentSize(panel.contentViewController?.view.fittingSize ?? .zero)
-        // The first screen carries the menu bar: the panel sits at its top centre.
-        if let screen = NSScreen.screens.first {
-            let visible = screen.visibleFrame
-            panel.setFrameTopLeftPoint(NSPoint(x: visible.midX - panel.frame.width / 2, y: visible.maxY - 12))
+        if let topLeft = PanelPlacement.topLeft(of: .buildPanel, size: panel.frame.size, on: display) {
+            panel.setFrameTopLeftPoint(topLeft)
         }
         panel.orderFrontRegardless()
     }

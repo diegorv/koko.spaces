@@ -13,6 +13,8 @@ import SwiftUI
 final class NamePromptController {
     private let engine: Engine
     private var panel: NSPanel?
+    /// The prompt the panel was last placed for, by kind and workspace.
+    private var placedFor: (kind: NamePromptModel.Kind, workspace: WorkspaceID)?
     private var promptWatch: Task<Void, Never>?
 
     init(engine: Engine) {
@@ -53,7 +55,11 @@ final class NamePromptController {
 
     /// `Observations` emits on every state change, not only when the prompt
     /// opens, so the panel takes key focus only when it was not visible, and
-    /// an app the user switches to keeps the keyboard.
+    /// an app the user switches to keeps the keyboard. It opens on the
+    /// display the model names, and opens again there only when another
+    /// prompt replaces the visible one: a Rename… prompt's display follows
+    /// the focused display, and moving it there would take the keyboard
+    /// from the window just clicked.
     private func show(_ model: NamePromptModel) {
         let panel = self.panel ?? makePanel(for: model)
         self.panel = panel
@@ -64,14 +70,13 @@ final class NamePromptController {
             case .saveTemplate: "Save as template"
             case .renameTemplate: "Rename template"
             }
-        guard !panel.isVisible else { return }
+        guard !panel.isVisible || placedFor?.kind != model.kind || placedFor?.workspace != model.workspace
+        else { return }
         panel.setContentSize(panel.contentViewController?.view.fittingSize ?? .zero)
-        // The first screen carries the menu bar: the prompt sits near its top, like Spotlight.
-        if let screen = NSScreen.screens.first {
-            let visible = screen.visibleFrame
-            panel.setFrameTopLeftPoint(
-                NSPoint(x: visible.midX - panel.frame.width / 2, y: visible.maxY - visible.height / 4))
+        if let topLeft = PanelPlacement.topLeft(of: .namePrompt, size: panel.frame.size, on: model.display) {
+            panel.setFrameTopLeftPoint(topLeft)
         }
+        placedFor = (model.kind, model.workspace)
         panel.makeKeyAndOrderFront(nil)
     }
 

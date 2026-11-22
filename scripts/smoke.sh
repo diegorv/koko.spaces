@@ -4,12 +4,12 @@
 # (plugging a display, closing the lid) still need a person, and desk_check
 # reports what they left behind.
 #
-# Usage: scripts/smoke.sh <check> [--lid]
+# Usage: scripts/smoke.sh <check> [--lid | main | other]
 #   setup        open TextEdit and Calculator in one workspace and a Finder window in another, keep a third empty, and put a Finder window on the second display
 #   desk_check   each display's workspace, every tracked window, and whether any parked window shows
 #   parking      parked windows across six arrangements of a second display, and a window parked from the second display stays at its corner (needs displayplacer)
-#   race         an app activation followed at once by a switch: does the desk snap back?
-#   prompts      relaunch koko, then name prompt, Rename… and Esc, the keyboard after the last send and after a switch to an empty workspace, show all with a minimized window
+#   race         [main|other] on that display (main by default), an app activation followed at once by a switch: does the desk snap back? (needs "Click wallpaper to reveal desktop: Only in Stage Manager")
+#   prompts      [main|other] relaunch koko, then on that display (main by default) name prompt and build panel there, Rename… and Esc, the keyboard after the last send and after a switch to an empty workspace, show all with a minimized window (needs "Click wallpaper to reveal desktop: Only in Stage Manager")
 #   zones        on every display, a drag there snaps into both halves and the focus border shows (needs a two-zone layout such as Halves on every display)
 #   inset        on every display, a snapped window's top is at the visible frame top plus barTopInset (needs a two-zone layout on every display)
 #   unplug       you unplug and replug the second display (--lid: close and open the lid); the desk survives it
@@ -25,7 +25,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -f "scripts/smoke/$1.py" ] || { [ "$#" -eq 2 ] && [ "$2" != --lid ]; }; then
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -f "scripts/smoke/$1.py" ] || { [ "$#" -eq 2 ] && [ "$2" != --lid ] && [ "$2" != main ] && [ "$2" != other ]; }; then
     sed -n '6,17p' "$0" >&2
     exit 64
 fi

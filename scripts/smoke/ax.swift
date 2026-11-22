@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
-// Usage: ax <bundle-id>. Prints each window's title and the text fields and buttons inside it.
+// Usage: ax <bundle-id>. Prints each window's title, its frame (CG coordinates, top-left
+// of the main display) and the text fields and buttons inside it.
 let bid = CommandLine.arguments[1]
 func attr(_ e: AXUIElement, _ a: String) -> AnyObject? {
     var v: AnyObject?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil
@@ -47,9 +48,15 @@ func walk(_ e: AXUIElement, _ fields: inout [[String: Any]], _ buttons: inout [S
     }
     for c in (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] { walk(c, &fields, &buttons, depth: depth + 1) }
 }
+func frame(_ w: AXUIElement) -> [String: Double] {
+    var origin = CGPoint.zero, size = CGSize.zero
+    if let v = attr(w, kAXPositionAttribute) { AXValueGetValue(v as! AXValue, .cgPoint, &origin) }
+    if let v = attr(w, kAXSizeAttribute) { AXValueGetValue(v as! AXValue, .cgSize, &size) }
+    return ["x": Double(origin.x), "y": Double(origin.y), "w": Double(size.width), "h": Double(size.height)]
+}
 for w in (attr(root, kAXWindowsAttribute) as? [AXUIElement]) ?? [] {
     var f: [[String: Any]] = []; var b: [String] = []
     walk(w, &f, &b)
-    out.append(["title": attr(w, kAXTitleAttribute) as? String ?? "", "fields": f, "buttons": b])
+    out.append(["title": attr(w, kAXTitleAttribute) as? String ?? "", "frame": frame(w), "fields": f, "buttons": b])
 }
 FileHandle.standardOutput.write(try! JSONSerialization.data(withJSONObject: out))

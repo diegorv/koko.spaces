@@ -61,7 +61,7 @@ Below the workspaces, after a separator:
 - **New workspace** (⌃⌥⌘N): creates a workspace and opens its name prompt. See [Workspaces](workspaces.md).
 - **Arrange this workspace** (⌃⌥⌘M): enters build mode for the main display's workspace (the focused display's from MVP 03 Issue 14). Unlike the hotkey, the menu item only enters build mode; chosen while already building, it stays in build mode. See [Build mode and templates](build-mode-and-templates.md).
 - **Show all windows** (⌃⌥⌘0). See [Switching and show all](switching-and-show-all.md).
-- **Rename…**: opens the name prompt for the workspace the target display shows (the focused display, else the main one), pre-filled with its name. The prompt itself still opens on the first screen. See [Workspaces](workspaces.md).
+- **Rename…**: opens the name prompt for the workspace the target display shows (the focused display, else the main one), pre-filled with its name. The prompt opens on that display (MVP 03 Issue 15). See [Workspaces](workspaces.md).
 - **Delete ▸**: a submenu with one row per workspace, in the order of the workspace rows, titled with its number and name ("2 · Code"; the name alone for an unnumbered one). Choosing a row asks for confirmation, naming the workspace and the one its windows move to, then deletes it; any workspace can be deleted, active or not. See [Workspaces](workspaces.md).
 - A disabled row per hotkey that failed to register (below).
 

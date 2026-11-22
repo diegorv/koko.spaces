@@ -128,20 +128,6 @@ def frames_on(screen, p=None):
             and (kk.screen_of(w, p) or {}).get("key") == screen["key"]}
 
 
-def bare_point(screen, p=None):
-    """A point of `screen`'s visible frame that no shown window covers, or None."""
-    p = p or kk.probe()
-    sc = next(s for s in p["screens"] if (s["x"], s["y"]) == (screen["x"], screen["y"]))
-    v = sc["visible"]
-    windows = [kk.rect(w) for w in p["windows"] if w["onscreen"] and w["layer"] == 0]
-    for fy in (0.9, 0.5, 0.1):
-        for fx in (0.95, 0.05, 0.5, 0.75, 0.25):
-            x, y = v["x"] + v["w"] * fx, v["y"] + v["h"] * fy
-            if not any(r[0] <= x < r[2] and r[1] <= y < r[3] for r in windows):
-                return x, y
-    return None
-
-
 def switch_only_the_other_display(label, macbook, other):
     """A click on `other`'s bare desktop, then ⌃⌥⌘ and the number of a
     hidden workspace, switches `other` alone; ⌃⌥⌘ and its old number then
@@ -150,7 +136,7 @@ def switch_only_the_other_display(label, macbook, other):
     shown_ids = set(s["desk"]["shown"].values())
     hidden = [w["number"] for w in s["workspaces"] if w.get("number") is not None and w["id"] not in shown_ids]
     old = kk.shown_on(other["key"])
-    point = bare_point(other)
+    point = kk.bare_point(other)
     kk.check(bool(hidden) and old is not None and point is not None,
              f"{label}: a hidden workspace {hidden}, {other['name']}'s number ({old}) and a bare point {point}")
     if not hidden or old is None or point is None:

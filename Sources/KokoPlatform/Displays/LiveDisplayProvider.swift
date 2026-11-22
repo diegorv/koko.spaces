@@ -19,7 +19,7 @@ package struct LiveDisplayProvider: DisplayProvider {
         guard let main = screens.first else { return [] }
         let mainHeight = main.frame.height
         // A display that reports no UUID cannot be identified, so it is left out.
-        let identified = screens.compactMap { screen in uuid(of: screen).map { (uuid: $0, screen: screen) } }
+        let identified = screens.compactMap { screen in Self.uuid(of: screen).map { (uuid: $0, screen: screen) } }
         let frames = identified.map { Frame(CoordinateFlip.flip($0.screen.frame, mainDisplayHeight: mainHeight)) }
         let ids = DisplayID.identify(zip(identified, frames).map { (uuid: $0.uuid, frame: $1) })
         return identified.indices.map { index in
@@ -32,7 +32,10 @@ package struct LiveDisplayProvider: DisplayProvider {
         }
     }
 
-    private func uuid(of screen: NSScreen) -> String? {
+    /// The screen's CoreGraphics UUID, nil when it reports none.
+    /// `PanelPlacement` reads it too, so a panel's screen is matched by the
+    /// same UUID.
+    static func uuid(of screen: NSScreen) -> String? {
         guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
             let uuid = CGDisplayCreateUUIDFromDisplayID(CGDirectDisplayID(number.uint32Value))?.takeRetainedValue()
         else { return nil }

@@ -3,9 +3,10 @@
 Run through scripts/smoke.sh, which builds the Swift tools into
 KOKO_SMOKE_BIN. Workspaces are addressed by number; snapshot.json's `active`
 is a workspace id, so active_number() maps it. Every display shows a
-workspace of its own, and the windows on it are its members; the checks
+workspace of its own, and the windows on it are its members; most checks
 drive the main display's, so they pick their workspaces from main_numbers()
-through roles().
+through roles(). prompts and race take a display (chosen_display()) and
+lend it those roles with free_roles().
 
 shown_on() reads the snapshot's `displays`. main_numbers(), screens(),
 workspace_of() and the window-id helpers read state.json, koko's runtime
@@ -172,11 +173,54 @@ def switch(n, display=None):
     subprocess.run(["open", f"koko://switch?number={n}&display={urllib.parse.quote(key, safe='')}"], check=True)
 
 
-def switch_and_wait(n):
-    switch(n)
-    ok = wait(lambda: active_number() == n)
+def switch_and_wait(n, display=None):
+    """Switches the display with this key (the main display when None) to
+    workspace n and waits until it shows n."""
+    switch(n, display)
+    ok = wait(lambda: (active_number() if display is None else shown_on(display)) == n)
     time.sleep(0.5)
     return ok
+
+
+def chosen_display(argv):
+    """(key, rest) for a check's display argument: `main` (the default) or
+    `other`, the display that is not main; rest is the other display's key,
+    None with one display. Exits 2 for `other` with one display and for any
+    other argument."""
+    choice = argv[1] if len(argv) > 1 else "main"
+    displays = state()["displays"]
+    main = next(display_key(d["id"]) for d in displays if d["isMain"])
+    other = next((display_key(d["id"]) for d in displays if not d["isMain"]), None)
+    if choice not in ("main", "other"):
+        print(f"unknown display {choice!r}: main or other"); raise SystemExit(2)
+    if choice == "other" and other is None:
+        print("other needs a second display"); raise SystemExit(2)
+    return (main, other) if choice == "main" else (other, main)
+
+
+def free_roles(key, roles, rest):
+    """Lets the display with `key` switch to each of `roles` (numbers), which
+    the display with key `rest` may show: a switch to a workspace another
+    display shows only moves focus there. With two displays the only
+    workspace left for `rest` is the one `key` shows, so `key` first moves to
+    a role `rest` does not show and `rest` takes `key`'s old workspace.
+    Returns a function that puts both back."""
+    theirs = shown_on(rest) if rest is not None else None
+    if theirs is None or theirs not in roles:
+        return lambda: None
+    own = shown_on(key)
+    if own is None:
+        check(False, f"display {key} shows a numbered workspace, so roles can be freed")
+        return lambda: None
+    spare =next(n for n in roles if n != theirs)
+    switch_and_wait(spare, key)
+    switch_and_wait(own, rest)
+
+    def undo():
+        switch_and_wait(spare, key)
+        switch_and_wait(theirs, rest)
+        switch_and_wait(own, key)
+    return undo
 
 
 def is_running():
@@ -353,6 +397,42 @@ def click(x, y):
     tool("pointer", x, y)
 
 
+def screen_with(key, p=None):
+    """The screen (as screens() gives it) of the display with this key, or None."""
+    return next((s for s in screens(p) if s["key"] == key), None)
+
+
+def bare_point(screen, p=None):
+    """A point of `screen`'s visible frame that no shown window covers, or None."""
+    p = p or probe()
+    sc = next(s for s in p["screens"] if (s["x"], s["y"]) == (screen["x"], screen["y"]))
+    v = sc["visible"]
+    windows = [rect(w) for w in p["windows"] if w["onscreen"] and w["layer"] == 0]
+    for fy in (0.9, 0.5, 0.1):
+        for fx in (0.95, 0.05, 0.5, 0.75, 0.25):
+            x, y = v["x"] + v["w"] * fx, v["y"] + v["h"] * fy
+            if not any(r[0] <= x < r[2] and r[1] <= y < r[3] for r in windows):
+                return x, y
+    return None
+
+
+def click_bare_desktop(key):
+    """Clicks a bare point of the display with this key, which makes it koko's
+    focused display. The point clicked, or None when it found none."""
+    screen = screen_with(key)
+    point = bare_point(screen) if screen else None
+    if point is not None:
+        click(*point)
+        time.sleep(1)
+    return point
+
+
+def inside(frame, screen):
+    """Whether a frame ({x, y, w, h}, CG coordinates) lies within the screen's frame."""
+    return (screen["x"] <= frame["x"] and frame["x"] + frame["w"] <= screen["x"] + screen["w"]
+            and screen["y"] <= frame["y"] and frame["y"] + frame["h"] <= screen["y"] + screen["h"])
+
+
 def menu_click(title):
     return osa(f'{MENU} to click menu bar item 1 of menu bar 2', "delay 0.6",
                f'{MENU} to click menu item "{title}" of menu 1 of menu bar item 1 of menu bar 2')
@@ -367,19 +447,20 @@ def click_alert_button(title):
                "end repeat", "end tell")
 
 
-def delete_active_workspace():
-    """Deletes the active workspace through the menu's Delete submenu and confirms the alert."""
-    import subprocess
+def delete_shown_workspace(key):
+    """Deletes the workspace the display with this key shows through the
+    menu's Delete submenu and confirms the alert. True when the alert showed."""
     d = snap()
-    w = next(w for w in d["workspaces"] if w["id"] == d["active"])
+    shown = next(x["active"] for x in d["displays"] if x["id"] == key)
+    w = next(w for w in d["workspaces"] if w["id"] == shown)
     row = w["name"] if w["number"] is None else f'{w["number"]} · {w["name"]}'
     delete = 'menu item "Delete" of menu 1 of menu bar item 1 of menu bar 2'
     subprocess.Popen(["osascript", "-e", f'{MENU} to click menu bar item 1 of menu bar 2', "-e", "delay 0.6",
                       "-e", f'{MENU} to click {delete}', "-e", "delay 0.6",
                       "-e", f'{MENU} to click menu item "{row}" of menu 1 of {delete}'],
                      stdout=subprocess.DEVNULL)
-    shown = wait(lambda: any("Delete" in w["buttons"] for w in ax()), timeout=6, step=0.2)
+    asked = wait(lambda: any("Delete" in w["buttons"] for w in ax()), timeout=6, step=0.2)
     time.sleep(0.5)
     click_alert_button("Delete")
     time.sleep(2)
-    return shown
+    return asked
