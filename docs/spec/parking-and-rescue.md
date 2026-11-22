@@ -112,9 +112,9 @@ Evidence: `Sources/KokoPlatform/WindowSystem/WindowScan.swift:14`, `Sources/Koko
 
 `safety` · `tested` · `multi-display`
 
-A switch marks a member as shown before its restore runs. If an observation then sees the window still at its park point (the restore is in flight, failed, or the app ignored it), the window keeps its workspace, placement and recorded frame, as long as it is not left alone and its top-left is within 2 points of its park point. Its park point here is the recorded position from "macOS puts the window higher than asked", or the computed point on its parking display before one is known; both the x and the y must be within 2 points. This matters when another display holds the parked window's centre, which happens when every parking corner is reached or macOS put the park somewhere else: without this rule koko would drop the window from its workspace.
+A switch marks a member as shown before its restore runs. If an observation then sees the window still at its park point (the restore is in flight, failed, or the app ignored it), the window keeps its workspace, placement and recorded frame, as long as it is not left alone and its top-left is within 2 points of its park point. Its park point here is the recorded position from "macOS puts the window higher than asked", or, before one is known, the computed point on any connected display; both the x and the y must be within 2 points. This matters when another display holds the parked window's centre, which happens when every parking corner is reached or macOS put the park somewhere else: without this rule koko would drop the window from its workspace.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:305-318`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:323-333`, `ObservedTests."a shown window centred on another display stays in its workspace only while at its own park point and not left alone"`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:319-327`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:348-353`, `ObservedTests."a shown window centred on another display stays in its workspace only while at its own park point and not left alone"`
 
 ### A window left at its park point is reported in the log
 
