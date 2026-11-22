@@ -268,13 +268,22 @@ extension WorkspaceState {
     /// not by a placement's display. A centre outside the source's visible
     /// frame (in its menu bar) can map off `display`; such a frame is centred
     /// in `display`'s visible frame instead (`frame(_:keptOn:)`), so a window
-    /// never comes back centred on no display (invariant 6).
+    /// never comes back centred on no display (invariant 6). A frame that
+    /// ends centred on `display` is moved below the bar there
+    /// (`Display.keptBelowBar`), so a restore never puts a window over
+    /// it and no second move follows (MVP 03 Issue 24).
     func frame(_ frame: Frame, mappedOnto display: Display) -> Frame {
-        guard !display.frame.rect.contains(frame.center),
+        let placed: Frame
+        if !display.frame.rect.contains(frame.center),
             let source = displays.first(where: { $0.frame.rect.contains(frame.center) })
-        else { return frame }
-        return Self.frame(
-            Self.frame(frame, mappedFrom: source.visibleFrame, into: display.visibleFrame), keptOn: display)
+        {
+            placed = Self.frame(
+                Self.frame(frame, mappedFrom: source.visibleFrame, into: display.visibleFrame), keptOn: display)
+        } else {
+            placed = frame
+        }
+        guard display.frame.rect.contains(placed.center) else { return placed }
+        return display.keptBelowBar(placed)
     }
 
     /// `frame` scaled and moved from the `from` area into the `to` area, so

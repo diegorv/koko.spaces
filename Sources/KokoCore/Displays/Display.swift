@@ -2,15 +2,33 @@
 package struct Display: Codable, Equatable, Sendable {
     package let id: DisplayID
     package var frame: Frame
-    /// The frame less the menu bar and the Dock.
+    /// The frame less the menu bar and the Dock, and less the bar's top
+    /// inset (`barTopInset`).
     package var visibleFrame: Frame
     /// The display that carries the menu bar.
     package var isMain: Bool
+    /// The points `barTopInset` took off the top of macOS's visible frame
+    /// to make `visibleFrame`; 0 with no inset. Not saved: every
+    /// observation brings it, and a relaunch may bring another value.
+    package var barTopInset: Double = 0
 
-    package init(id: DisplayID, frame: Frame, visibleFrame: Frame, isMain: Bool) {
+    private enum CodingKeys: String, CodingKey {
+        case id, frame, visibleFrame, isMain
+    }
+
+    package init(id: DisplayID, frame: Frame, visibleFrame: Frame, isMain: Bool, barTopInset: Double = 0) {
         self.id = id
         self.frame = frame
         self.visibleFrame = visibleFrame
         self.isMain = isMain
+        self.barTopInset = barTopInset
+    }
+
+    /// `frame` kept off the bar's band on this display (MVP 03 Issue 24):
+    /// with an inset, a frame whose top is above `visibleFrame` is moved
+    /// down to it and shortened to fit (`Frame.movedBelowTop(of:)`); with
+    /// none, `frame` as it is, so a `barTopInset` of 0 changes nothing.
+    package func keptBelowBar(_ frame: Frame) -> Frame {
+        barTopInset > 0 ? frame.movedBelowTop(of: visibleFrame) : frame
     }
 }

@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -18,12 +18,14 @@
 - koko's own panels (announcement, build panel) are out of scope; bar-bridge.md's "Not covered" keeps them.
 - Multiple displays: each display's own inset frame. Hand check on both displays in arrangement A.
 
-- [ ] Test first (SW-20): a new window observed at y = visible top (under the menu bar, over the bar band) on the MacBook is moved to y = visible top + inset with its x and width kept; on the AW the same with the AW's frame.
-- [ ] Test first: a window taller than the space below the bar is moved down and shortened to the visible frame's bottom.
-- [ ] Test first: a free placement restored by a switch, and one mapped by a display change, land below the bar with one move and no second correction.
-- [ ] Test first: a zoned window, a parked window, a minimized or fullscreen window, and any window with `barTopInset` 0 are not moved; nothing moves during koko's drag, and a ⇧ free drop over the bar band is moved down after the drop.
-- [ ] docs/spec/bar-bridge.md and docs/spec/windows-come-and-go.md state the rule and its evidence; "Not covered" loses the free-window case.
+- [x] Test first (SW-20): a new window observed at y = visible top (under the menu bar, over the bar band) on the MacBook is moved to y = visible top + inset with its x and width kept; on the AW the same with the AW's frame.
+- [x] Test first: a window taller than the space below the bar is moved down and shortened to the visible frame's bottom.
+- [x] Test first: a free placement restored by a switch, and one mapped by a display change, land below the bar with one move and no second correction.
+- [x] Test first: a zoned window, a parked window, a minimized or fullscreen window, and any window with `barTopInset` 0 are not moved; nothing moves during koko's drag, and a ⇧ free drop over the bar band is moved down after the drop.
+- [x] docs/spec/bar-bridge.md and docs/spec/windows-come-and-go.md state the rule and its evidence; "Not covered" loses the free-window case.
 - [ ] Manual check after install (agent on the owner's Mac, arrangement A; recorded in Comments): with barTopInset 54, Chrome and Spotify opened, and a Terminal window moved by Accessibility to y = visible top, each ends with its top at the bar's bottom, on the MacBook and on the AW; `scripts/smoke.sh` setup, zones, inset and displays still pass.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-22, branch issue/24-no-window-sits-over-the-bar: koko moves a free window that sits over the bar band down to the bar's bottom (and shortens it to the visible frame), on window open, switch restore, display change and after a ⇧ free drop; zoned, parked, minimized, fullscreen windows, inset 0 and koko's own drag are left alone. Review round 1: APPROVED (fixes after it: drag-held window skipped, zones/displays specs state the exception, bar-bridge scope wording, zero-height area guard with test, open hand check noted). Review round 2: APPROVED (one nit: live barTopInset has no test, left to the manual check). Tests: full suite passed at b7baa34, exit=0, 257 tests in 38 suites and 662 tests in 64 suites, no failures. Manual check after install (criterion 6) is still open for the owner.

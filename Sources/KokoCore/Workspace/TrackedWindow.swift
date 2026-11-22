@@ -22,6 +22,11 @@ package struct TrackedWindow: Codable, Equatable, Sendable {
     /// before either, once the window is seen shown on its own display, and
     /// after a display change; a state saved without it loads as nil.
     package var parkedTopLeft: CGPoint?
+    /// The frame koko last moved the window down from, off the bar's band
+    /// (`WorkspaceState.keepBelowBar`). Seen at that frame again, its app
+    /// put it back, and koko leaves it there so that the two do not fight.
+    /// Nil before any such move; a state saved without it loads as nil.
+    package var barMovedFrom: Frame?
 
     package init(
         key: WindowKey, binding: LiveBinding, fingerprint: Fingerprint, display: DisplayID,

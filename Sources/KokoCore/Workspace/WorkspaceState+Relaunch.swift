@@ -27,7 +27,8 @@ extension WorkspaceState {
     /// adopted as any display change is (`adoptDisplays`): the workspace of
     /// one that is gone waits as its `returning` workspace, its windows
     /// still members and parked, and comes back when it is plugged in.
-    /// Unknown windows centred on no display are rescued.
+    /// Unknown windows centred on no display are rescued, and shown windows
+    /// over the bar are moved below it (`keepBelowBar`).
     mutating func relaunch(
         from persisted: WorkspaceState, observation: Observation, bootSession: BootSessionID
     ) -> [Effect] {
@@ -71,7 +72,10 @@ extension WorkspaceState {
         assignWorkspacesToDisplays()
         isDeskReassertPending = false
         takeVisibilities(from: observation)
-        return rescue(observation) + reassertEveryDisplay()
+        let moves = rescue(observation) + reassertEveryDisplay()
+        // After the moves, which put their windows below the bar already;
+        // restores come first in a batch.
+        return keepBelowBar(beingMoved: []) + moves
     }
 
     /// Sets each tracked window's visibility from where CoreGraphics lists
@@ -107,7 +111,9 @@ extension WorkspaceState {
     /// The rescue of every `launched` row, and of `observed` once the
     /// observed rule has run: a managed window koko does not track that is
     /// off every observed display is centred on the main display's visible
-    /// frame, joins the workspace shown there and is restored there. Apps
+    /// frame (one taller than it is shortened to fit below the bar,
+    /// `Display.keptBelowBar`), joins
+    /// the workspace shown there and is restored there. Apps
     /// that restore window positions, after a reboot or when reopened while
     /// koko runs, would otherwise reopen at the park point for good. At
     /// launch a window is off every display when its centre is on none;
@@ -134,10 +140,11 @@ extension WorkspaceState {
                     eligibility.isManaged(candidate, of: app, at: observation.time)
                 else { continue }
                 var rescued = candidate
-                rescued.frame = Frame(
-                    x: visible.x + (visible.width - candidate.frame.width) / 2,
-                    y: visible.y + (visible.height - candidate.frame.height) / 2,
-                    width: candidate.frame.width, height: candidate.frame.height)
+                rescued.frame = main.keptBelowBar(
+                    Frame(
+                        x: visible.x + (visible.width - candidate.frame.width) / 2,
+                        y: visible.y + (visible.height - candidate.frame.height) / 2,
+                        width: candidate.frame.width, height: candidate.frame.height))
                 guard let key = joinWorkspace(shownOn: main, rescued, of: app), let window = windows[key] else {
                     continue
                 }

@@ -58,7 +58,9 @@ extension WorkspaceState {
     /// nothing. A move with ⇧ or outside every zone, or any other resize,
     /// records a free placement at the dropped frame on the window's own
     /// display (`TrackedWindow.display`) in the workspace it is a member of.
-    /// A click that never moved changes nothing.
+    /// A click that never moved changes nothing. A free frame dropped over
+    /// the bar is moved below it on the display it lands on
+    /// (`Display.keptBelowBar`), recorded there and restored there.
     ///
     /// A free frame whose centre is not on the window's own display is not
     /// recorded (invariant 6); the next observation decides where the window
@@ -90,10 +92,10 @@ extension WorkspaceState {
             return [.restore(window: grab.window, binding: window.binding, frame: zone.frame)]
         }
         if case .moving = drag, let destination = underCursor, destination.id != own.id {
-            if destination.frame.rect.contains(grab.frame.center) {
-                cross(grab.window, to: destination, at: grab.frame)
-            }
-            return []
+            guard destination.frame.rect.contains(grab.frame.center) else { return [] }
+            let placed = destination.keptBelowBar(grab.frame)
+            cross(grab.window, to: destination, at: placed)
+            return placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)]
         }
         if !grab.isShiftDown, case .resizing = drag,
             let restores = moveDividers(for: grab, of: member, in: workspace, on: own)
@@ -101,10 +103,10 @@ extension WorkspaceState {
             return restores
         }
         guard own.frame.rect.contains(grab.frame.center) else { return [] }
-        workspaces[workspace].arrangements[configuration]?.placements[member] = .free(
-            frame: grab.frame, display: own.id)
-        windows[grab.window]?.visibility = .shown(frame: grab.frame)
-        return []
+        let placed = own.keptBelowBar(grab.frame)
+        workspaces[workspace].arrangements[configuration]?.placements[member] = .free(frame: placed, display: own.id)
+        windows[grab.window]?.visibility = .shown(frame: placed)
+        return placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)]
     }
 
     /// The divider half of the drop rule for a resize of a member placed in a

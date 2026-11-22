@@ -59,7 +59,7 @@ Counts are behaviors by kind (core / corner case / safety), then how many are `u
 | [Menu bar and Settings window](menu-bar-and-login.md) | Menu bar label, menu items, the Settings window, launch at login, Restore defaults, single instance, Debug | 13 / 4 / 2 | 0 | 7 | ⌘W does not close Settings; launch-at-login failures are only logged |
 | [Permissions and setup](permissions-and-setup.md) | Accessibility trust, setup window, native tiling detection | 10 / 2 / 2 | 2 | 6 | Quitting while the permission is revoked leaves windows parked |
 | [Focus border](focus-border.md) | Outline around the focused zoned window, set in Settings | 14 / 2 / 2 | 6 | 2 | Zoned windows only |
-| [Bar bridge](bar-bridge.md) | Snapshot file, change notification, `koko://switch` URL, top inset | 8 / 7 / 3 | 5 | 8 | One inset for every display; a URL that launches koko does not switch |
+| [Bar bridge](bar-bridge.md) | Snapshot file, change notification, `koko://switch` URL, top inset | 9 / 6 / 3 | 4 | 7 | One inset for every display; a URL that launches koko does not switch |
 | [koko state](koko-state.md) | The read-only `koko state` command and its JSON | 3 / 1 / 0 | 1 | 0 | Read-only; lags the live desk by one delayed write; no positions or shown state |
 
 ## Multiple displays at a glance

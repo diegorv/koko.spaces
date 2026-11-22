@@ -189,7 +189,9 @@ extension WorkspaceState {
     /// forgotten, the frontmost window takes the focus, windows on another
     /// display cross, comebacks are followed and, after a display change, the
     /// desk is re-asserted; then, once the left mouse button is up, newcomers
-    /// join and escaped windows are parked again.
+    /// join, escaped windows are parked again and, with the displays settled,
+    /// windows over the bar are moved below it (`keepBelowBar`), their
+    /// restores ahead of the rest.
     private mutating func apply(_ decision: Decision, of observation: Observation) -> [Effect] {
         let main = decision.main
         let isSettled = decision.isSettled
@@ -234,13 +236,55 @@ extension WorkspaceState {
         for newcomer in decision.newcomers {
             joinWorkspace(shownOn: newcomer.display, newcomer.candidate, of: newcomer.app)
         }
+        // A relaunch's observation (no crossings) drops its effects: the
+        // relaunch moves its windows below the bar itself.
+        let belowBar =
+            isSettled && decision.allowsCrossings ? keepBelowBar(beingMoved: observation.windowsBeingMoved) : []
         // A comeback's switch may have restored an escaped window already.
         let reparks = escaped.sorted(by: { $0.rawValue < $1.rawValue }).compactMap { key -> Effect? in
             guard let window = windows[key], case .parked = window.visibility else { return nil }
             let display = parkingDisplay(of: window, main: main)
             return .park(window: key, binding: window.binding, position: parkPosition(of: window, on: display))
         }
-        return moves + reparks + comeback.focus
+        return belowBar + moves + reparks + comeback.focus
+    }
+
+    /// No window sits over the bar (MVP 03 Issue 24): every tracked window
+    /// shown and not left alone whose top is above the visible frame of the
+    /// display holding its centre, which `barTopInset` cuts below the bar,
+    /// is moved down to that frame's top, keeping its x and width, and
+    /// shortened when it would then run past the frame's bottom
+    /// (`Display.keptBelowBar`); on a display with no inset nothing moves.
+    /// Its shown frame and, when it is free, its placement take the new
+    /// frame. Whatever put it there: it opened there, or another app or the
+    /// user moved it. Not a window koko is still moving (`beingMoved`), whose
+    /// recorded frame is koko's own, nor the window koko's drag holds, even
+    /// when the button is already up: its drop decides, as for crossings.
+    /// Nor one seen again at the frame koko last moved it down from
+    /// (`TrackedWindow.barMovedFrom`): its app put it back, and moving it
+    /// again would fight the app. Returns one restore per moved window, in
+    /// window-key order.
+    mutating func keepBelowBar(beingMoved: Set<WindowKey>) -> [Effect] {
+        let configuration = currentConfiguration
+        var restores: [Effect] = []
+        for key in windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let window = windows[key], !window.isLeftAlone, !beingMoved.contains(key), drag.grab?.window != key,
+                case .shown(let frame) = window.visibility, frame != window.barMovedFrom,
+                let display = displays.first(where: { $0.frame.rect.contains(frame.center) })
+            else { continue }
+            let moved = display.keptBelowBar(frame)
+            guard moved != frame else { continue }
+            windows[key]?.visibility = .shown(frame: moved)
+            windows[key]?.barMovedFrom = frame
+            if let owner = owner(of: key),
+                let member = workspaces[owner].members.values.first(where: { $0.window == key })?.id,
+                case .free(_, let placed)? = workspaces[owner].arrangements[configuration]?.placements[member]
+            {
+                workspaces[owner].arrangements[configuration]?.placements[member] = .free(frame: moved, display: placed)
+            }
+            restores.append(.restore(window: key, binding: window.binding, frame: moved))
+        }
+        return restores
     }
 
     /// The desk follows windows whose left-alone state just ended (restored

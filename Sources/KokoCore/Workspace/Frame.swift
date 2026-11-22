@@ -30,4 +30,16 @@ package struct Frame: Codable, Equatable, Sendable {
         let top = min(max(inset, 0), height)
         return Frame(x: x, y: y + top, width: width, height: height - top)
     }
+
+    /// The frame with its top moved down to `area`'s top when it is above
+    /// it, keeping its x and width; it then shrinks to `area`'s height when
+    /// it would run past `area`'s bottom. A frame whose top is at or below
+    /// `area`'s top, or any frame when `area` has no height (an inset
+    /// taller than the display), is returned as it is. With `area` a
+    /// display's visible frame, cut by the bar's inset, this keeps a window
+    /// off the bar.
+    package func movedBelowTop(of area: Frame) -> Frame {
+        guard y < area.y, area.height > 0 else { return self }
+        return Frame(x: x, y: area.y, width: width, height: min(height, area.height))
+    }
 }

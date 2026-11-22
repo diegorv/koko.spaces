@@ -24,11 +24,11 @@ package struct LiveDisplayProvider: DisplayProvider {
         let ids = DisplayID.identify(zip(identified, frames).map { (uuid: $0.uuid, frame: $1) })
         return identified.indices.map { index in
             let screen = identified[index].screen
+            let visible = Frame(CoordinateFlip.flip(screen.visibleFrame, mainDisplayHeight: mainHeight))
+            let cut = visible.insetTop(by: topInset)
             return Display(
-                id: ids[index], frame: frames[index],
-                visibleFrame: Frame(CoordinateFlip.flip(screen.visibleFrame, mainDisplayHeight: mainHeight))
-                    .insetTop(by: topInset),
-                isMain: screen == main)
+                id: ids[index], frame: frames[index], visibleFrame: cut, isMain: screen == main,
+                barTopInset: cut.y - visible.y)
         }
     }
 
