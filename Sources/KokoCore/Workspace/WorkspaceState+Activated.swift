@@ -38,7 +38,7 @@ extension WorkspaceState {
             return [.focus(window: sibling.key, binding: sibling.binding)]
         }
         guard let owner = workspaces.firstIndex(where: { $0.members.values.contains { $0.window == window.key } }),
-            workspaces[owner].id != desk.active
+            workspaces[owner].id != shownOnMainDisplay
         else { return [] }
         if desk.view == .building {
             return bringIntoActiveWorkspace(window, from: owner, at: lastShown)
@@ -84,7 +84,7 @@ extension WorkspaceState {
     private mutating func bringIntoActiveWorkspace(_ window: TrackedWindow, from source: Int, at frame: Frame)
         -> [Effect]
     {
-        guard let main = mainDisplay, let target = workspaces.firstIndex(where: { $0.id == desk.active }),
+        guard let main = mainDisplay, let target = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }),
             let member = workspaces[source].members.values.first(where: { $0.window == window.key })
         else { return [] }
         workspaces[source].members[member.id] = nil

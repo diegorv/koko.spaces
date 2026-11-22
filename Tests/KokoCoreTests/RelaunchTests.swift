@@ -250,7 +250,7 @@ struct RelaunchTests {
                     window: WindowKey(rawValue: 2), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 12),
                     position: CGPoint(x: 1511, y: 981)),
             ])
-        #expect(state.desk.active == WorkspaceID(rawValue: 2))
+        #expect(state.shownOnMainDisplay == WorkspaceID(rawValue: 2))
         #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .parked(lastShown: terminalFrame))
         #expect(state.windows[WindowKey(rawValue: 2)]?.visibility == .parked(lastShown: notesFrame))
         // Chat's window 32, an active member already in place, gets nothing.
@@ -361,7 +361,8 @@ struct RelaunchTests {
                     configuration: Arrangement(
                         zoneLayouts: [main: thirds], placements: [member.id: .free(frame: notesFrame, display: main)])
                 ]))
-        before.desk = Desk(active: WorkspaceID(rawValue: 2), previous: WorkspaceID(rawValue: 1), view: .normal)
+        before.desk = Desk(
+            shown: [main: WorkspaceID(rawValue: 2)], previous: [main: WorkspaceID(rawValue: 1)], view: .normal)
         before.windows[WindowKey(rawValue: 1)]?.visibility = .parked(lastShown: terminalFrame)
 
         let (state, effects) = relaunch(

@@ -73,7 +73,7 @@ struct ReadModelTests {
                         placements: [MemberID(rawValue: 2): .free(frame: shown, display: main.id)])
                 ]),
         ]
-        state.desk = Desk(active: WorkspaceID(rawValue: 1), previous: nil, view: .normal)
+        state.desk = Desk(shown: [main.id: WorkspaceID(rawValue: 1)], view: .normal)
         return state
     }
 

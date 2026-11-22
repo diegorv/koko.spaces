@@ -39,14 +39,35 @@ struct InvariantTests {
         #expect(state.invariantViolations() == [])
     }
 
-    @Test func `the checker reports an active workspace that does not exist`() {
+    @Test func `the checker reports a shown, previous or returning workspace that does not exist`() {
+        let main = Fixtures.mainDisplay.id
+        let missing = WorkspaceID(rawValue: 99)
         var state = stateWithOneWindow
-        state.desk.active = WorkspaceID(rawValue: 99)
+        state.desk.shown[main] = missing
         #expect(state.invariantViolations().map(\.invariant).contains(.deskRefersToExistingWorkspaces))
 
         state = stateWithOneWindow
-        state.desk.previous = WorkspaceID(rawValue: 99)
+        state.desk.previous[main] = missing
         #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
+
+        state = stateWithOneWindow
+        state.desk.returning[Fixtures.sideDisplay.id] = missing
+        #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
+    }
+
+    @Test func `the checker reports a shown workspace keyed by a display that is not the main display`() {
+        var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        state.desk.shown = [Fixtures.sideDisplay.id: state.workspaces[0].id]
+
+        #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
+    }
+
+    @Test func `the checker reports two displays showing the same workspace`() {
+        var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        state.desk.shown[Fixtures.sideDisplay.id] = state.workspaces[0].id
+
+        #expect(
+            state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces, .noWorkspaceShownTwice])
     }
 
     @Test func `the checker reports a window that is a member of two workspaces`() {

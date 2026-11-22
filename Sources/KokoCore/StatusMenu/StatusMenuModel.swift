@@ -172,7 +172,7 @@ package struct StatusMenuModel: Equatable, Sendable {
             return .workspace(
                 WorkspaceRow(
                     id: $0.id, title: "\($0.name) · \(count) \(count == 1 ? "window" : "windows")",
-                    isChecked: $0.id == state.desk.active, number: $0.number,
+                    isChecked: $0.id == state.shownOnMainDisplay, number: $0.number,
                     shortcut: $0.number.flatMap { String($0).first }.map {
                         KeyCombination($0, modifiers: hotkeys.switchModifiers)
                     }))

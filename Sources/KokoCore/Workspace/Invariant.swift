@@ -1,7 +1,9 @@
 /// The rules about the state that must hold after every event (the spec's
 /// "Core rules"). Core tests check all of them after every step (SW-23).
 package enum Invariant: Equatable, Sendable, CaseIterable {
-    /// 1. `desk.active` (and `desk.previous`, when set) refer to existing workspaces.
+    /// 1. Every value of `desk.shown`, `desk.previous` and `desk.returning` names an existing workspace.
+    ///    After launch `desk.shown` has exactly one key, the main display's, when there is a main
+    ///    display, and no key otherwise.
     case deskRefersToExistingWorkspaces
     /// 2. Every tracked window is a member of exactly one workspace, and every member points at a tracked window.
     case everyWindowInExactlyOneWorkspace
@@ -19,4 +21,6 @@ package enum Invariant: Equatable, Sendable, CaseIterable {
     case numbersUniqueAndInRange
     /// 8. Every tracked window's display is the main display.
     case windowsOnTheMainDisplay
+    /// 9. No workspace is shown on two displays: the values of `desk.shown` are distinct.
+    case noWorkspaceShownTwice
 }

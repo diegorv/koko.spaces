@@ -42,7 +42,7 @@ package struct WorkspaceState: Equatable, Sendable {
         bootSession = BootSessionID(rawValue: 0)
         cleanShutdown = false
         workspaces = []
-        desk = Desk(active: nil, previous: nil, view: .normal)
+        desk = Desk(shown: [:], view: .normal)
         windows = [:]
         displays = []
         nextIDs = IDCounters()
@@ -54,8 +54,23 @@ package struct WorkspaceState: Equatable, Sendable {
         DisplayConfigurationID(displays: displays.map(\.id))
     }
 
+    /// After the first `launched` event there is always a workspace.
+    package var isLaunched: Bool { !workspaces.isEmpty }
+
+    /// The workspace shown on the main display; nil before the first launch
+    /// and while no main display is known.
+    package var shownOnMainDisplay: WorkspaceID? {
+        mainDisplay.flatMap { desk.shown[$0.id] }
+    }
+
+    /// The workspace the main display showed before its last switch.
+    package var previousOnMainDisplay: WorkspaceID? {
+        mainDisplay.flatMap { desk.previous[$0.id] }
+    }
+
+    /// The workspace shown on the main display.
     package var activeWorkspace: Workspace? {
-        workspaces.first { $0.id == desk.active }
+        workspaces.first { $0.id == shownOnMainDisplay }
     }
 }
 

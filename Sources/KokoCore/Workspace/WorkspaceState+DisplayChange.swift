@@ -3,7 +3,11 @@ extension WorkspaceState {
     /// unplug, a closed lid, another main display, or a frame changing
     /// alone), the state's displays, so that every frame the state keeps
     /// ends up centred on the new main display (invariant 6) and every
-    /// tracked window is on it (invariant 8). No membership changes.
+    /// tracked window is on it (invariant 8). No membership changes. The
+    /// desk's `shown` and `previous` entries of the old main display move to
+    /// the new main display's id, also when the old one is gone (a closed
+    /// lid); a desk that shows nothing yet (a first launch with no main
+    /// display) shows the first workspace on the new main display.
     ///
     /// Each workspace's arrangement for the new display configuration is the
     /// one it stored there, or, for a configuration it has not seen, one
@@ -24,6 +28,11 @@ extension WorkspaceState {
         let outgoing = currentConfiguration
         displays = observed.filter(\.isMain) + observed.filter { !$0.isMain }
         let configuration = currentConfiguration
+        if let oldMain, oldMain.id != main.id {
+            if let shown = desk.shown.removeValue(forKey: oldMain.id) { desk.shown[main.id] = shown }
+            if let previous = desk.previous.removeValue(forKey: oldMain.id) { desk.previous[main.id] = previous }
+        }
+        if desk.shown.isEmpty, let first = workspaces.first { desk.shown[main.id] = first.id }
 
         /// A frame whose centre is on no part of the new main display is
         /// centred on its visible frame.
@@ -114,8 +123,8 @@ extension WorkspaceState {
         }
     }
 
-    /// The desk re-assert after a display change: every member of the active
-    /// workspace is restored to its placement on the new main display, shown
+    /// The desk re-assert after a display change: every member of the
+    /// workspace shown on the main display is restored to its placement on the new main display, shown
     /// or not, and every other tracked window is parked at its park point
     /// there, parked already or not, so that nothing stays where the old
     /// displays put it. Windows left alone are neither restored nor parked.

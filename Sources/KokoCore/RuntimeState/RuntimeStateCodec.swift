@@ -10,7 +10,13 @@ package enum RuntimeStateCodec {
 
     /// Step `n` turns version `n + 1` into version `n + 2`. Version 1 has no
     /// step before it.
-    package static let migrations: [Migration] = []
+    ///
+    /// 1 → 2 converts nothing: by owner decision (ADR-0010) an MVP 02 file,
+    /// whose desk has one active workspace, is refused, set aside as
+    /// `state.json.bad`, and koko starts from zero.
+    package static let migrations: [Migration] = [
+        { _ in throw RuntimeStateError.unsupportedSchemaVersion(1) }
+    ]
 
     /// The version this build writes: one more than the number of steps.
     package static var currentSchemaVersion: Int { migrations.count + 1 }
@@ -23,8 +29,9 @@ package enum RuntimeStateCodec {
 
     /// Decodes a runtime state. A version older than the current one goes
     /// through every step after it first; a version below 1 or newer than
-    /// the last step reaches is undecodable. Unknown fields are ignored, and
-    /// a missing optional field decodes to nil.
+    /// the last step reaches is undecodable. Unknown fields are ignored, a
+    /// missing optional field decodes to nil, and a missing `desk.previous`
+    /// or `desk.returning` decodes to an empty map.
     package static func decode(_ data: Data, migrations: [Migration] = migrations) throws -> WorkspaceState {
         struct Header: Decodable {
             let schemaVersion: Int

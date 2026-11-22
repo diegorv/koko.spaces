@@ -14,7 +14,7 @@ struct FirstLaunchTests {
         #expect(workspace.number == 1)
         #expect(workspace.name == "Workspace 1")
         #expect(workspace.members.isEmpty)
-        #expect(state.desk == Desk(active: workspace.id, previous: nil, view: .normal))
+        #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: workspace.id], view: .normal))
 
         let configuration = DisplayConfigurationID(displays: [Fixtures.mainDisplay.id])
         #expect(state.currentConfiguration == configuration)
@@ -24,6 +24,37 @@ struct FirstLaunchTests {
         let halves = try #require(BuiltInTemplates.all.first { $0.name == "Halves" })
         #expect(arrangement.zoneLayouts[Fixtures.mainDisplay.id]?.zones.map(\.rect) == halves.zones)
         #expect(arrangement.placements.isEmpty)
+    }
+
+    @Test
+    func
+        `a first launch with no main display shows Workspace 1 nowhere, and the next observation on the main display gives the MVP 02 result`()
+        throws
+    {
+        let frames = [Frame(x: 40, y: 60, width: 800, height: 500), Frame(x: 600, y: 200, width: 800, height: 500)]
+        let terminal = Fixtures.app(
+            pid: 501, windows: [Fixtures.window(11, frames[0]), Fixtures.window(12, frames[1])])
+        var state = WorkspaceState()
+
+        let launch = state.handle(Fixtures.firstLaunch(displays: [], apps: [terminal]))
+
+        expectInvariantsHold(state)
+        #expect(launch == [])
+        #expect(state.workspaces.map(\.name) == ["Workspace 1"])
+        #expect(state.desk.shown == [:])
+
+        let observed = state.handle(.observed(Fixtures.observation(apps: [terminal])))
+
+        expectInvariantsHold(state)
+        #expect(observed == [])
+        let workspace = try #require(state.workspaces.first)
+        #expect(state.desk.shown == [Fixtures.mainDisplay.id: workspace.id])
+        #expect(Set(workspace.members.values.compactMap(\.window)) == Set(state.windows.keys))
+        #expect(
+            state.windows.values.sorted { $0.key.rawValue < $1.key.rawValue }.map(\.visibility)
+                == frames.map {
+                    .shown(frame: $0)
+                })
     }
 
     @Test func `a first launch records the boot session and is not a clean shutdown`() {

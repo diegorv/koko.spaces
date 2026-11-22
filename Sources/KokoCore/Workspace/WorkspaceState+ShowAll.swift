@@ -7,7 +7,7 @@ extension WorkspaceState {
     /// workspace, so the escape hatch always works. Any switch, or entering
     /// build mode, ends it. Before the first launch nothing changes.
     mutating func showAll() -> [Effect] {
-        guard desk.active != nil else { return [] }
+        guard isLaunched else { return [] }
         desk.view = .showingAll
         namePrompt = nil
         return restoreEveryParkedWindow()

@@ -23,7 +23,7 @@ extension WorkspaceState {
     /// focused: the window stays shown until show all ends.
     mutating func sendFrontWindow(toNumber number: Int) -> [Effect] {
         guard let main = mainDisplay,
-            let source = workspaces.firstIndex(where: { $0.id == desk.active }),
+            let source = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }),
             let memberID = workspaces[source].lastFocused,
             let member = workspaces[source].members[memberID],
             let key = member.window, let window = windows[key], !window.isLeftAlone,

@@ -69,7 +69,11 @@ struct BuildModeTests {
         _ = state.handle(.switchTo(workspace2))
 
         expectInvariantsHold(state)
-        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace2], previous: [Fixtures.mainDisplay.id: workspace1],
+                    view: .normal))
     }
 
     @Test func `a switch to the active workspace while building ends build mode too`() {
@@ -101,7 +105,11 @@ struct BuildModeTests {
                 .park(window: key(1), binding: terminal11, position: parkPoint),
                 .park(window: key(2), binding: terminal12, position: parkPoint),
             ])
-        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .building))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace2], previous: [Fixtures.mainDisplay.id: workspace1],
+                    view: .building))
     }
 
     /// The main display's visible frame split in halves and thirds.

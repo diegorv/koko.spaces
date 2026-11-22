@@ -79,7 +79,7 @@ struct DeleteConfirmationModelTests {
                     frame: terminalFrame)
             ])
         #expect(state.workspaces.map(\.id) == [workspace2, workspace3])
-        #expect(state.desk.active == workspace3)
+        #expect(state.shownOnMainDisplay == workspace3)
         let web = try #require(state.workspaces.first { $0.id == workspace3 })
         #expect(web.members[MemberID(rawValue: 1)]?.window == terminalKey)
         #expect(

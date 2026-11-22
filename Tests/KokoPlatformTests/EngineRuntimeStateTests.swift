@@ -93,7 +93,10 @@ struct EngineRuntimeStateTests {
     private nonisolated static let newerSchemaVersion: Data = {
         let current = (try? RuntimeStateCodec.encode(WorkspaceState())) ?? Data()
         let text = String(decoding: current, as: UTF8.self)
-        return Data(text.replacingOccurrences(of: "\"schemaVersion\" : 1", with: "\"schemaVersion\" : 2").utf8)
+        let version = RuntimeStateCodec.currentSchemaVersion
+        return Data(
+            text.replacingOccurrences(of: "\"schemaVersion\" : \(version)", with: "\"schemaVersion\" : \(version + 1)")
+                .utf8)
     }()
 
     @Test(arguments: [Data("not a runtime state".utf8), newerSchemaVersion])
@@ -111,6 +114,28 @@ struct EngineRuntimeStateTests {
         )
         #expect(engine.state == expected)
         #expect(try file.writtenState()?.workspaces == expected.workspaces)
+    }
+
+    @Test
+    func `an MVP 02 runtime state, schema 1, is set aside and koko starts from zero with every window in Workspace 1`()
+        async throws
+    {
+        _ = await launch(with: file)
+        let written = try #require(file.contents)
+        var root = try #require(try JSONSerialization.jsonObject(with: written) as? [String: Any])
+        root["schemaVersion"] = 1
+        root["desk"] = ["active": 1, "view": "normal"]
+        let bytes = try JSONSerialization.data(withJSONObject: root)
+        let version1 = FakeRuntimeStateFile(contents: bytes)
+
+        let engine = await launch(with: version1)
+
+        #expect(version1.badContents == bytes)
+        let workspace = try #require(engine.state.workspaces.first)
+        #expect(engine.state.workspaces.map(\.name) == ["Workspace 1"])
+        #expect(engine.state.windows.count == 2)
+        #expect(Set(workspace.members.values.compactMap(\.window)) == Set(engine.state.windows.keys))
+        #expect(engine.state.desk.shown == [laptop.id: workspace.id])
     }
 
     // MARK: Writing after each event

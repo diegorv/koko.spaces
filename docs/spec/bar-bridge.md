@@ -20,8 +20,8 @@ The file is pretty-printed JSON with sorted keys. It always has the same five to
 
 - `protocolVersion`: always `1`.
 - `pid`: koko's process id.
-- `ready`: `true` once koko has an active workspace, `false` before.
-- `active`: the active workspace's **id** (not its number), or `null` when not ready.
+- `ready`: `true` once koko has launched, `false` before.
+- `active`: the active workspace's **id** (not its number), or `null` when not ready or while no main display is known (a first launch that observed no main display).
 - `workspaces`: one object per workspace, in koko's order (by number, then creation; unnumbered workspaces last), each with exactly `id` (integer), `number` (integer 1 to 9, or `null` for an unnumbered workspace; the key is always present), `name` (string), and `apps`.
 
 `id`, `number` and `name` are independent: a workspace with id 4 can sit on ⌃⌥⌘2 and be named "Workspace 3". `apps` lists each distinct app among the workspace's members that have a window, one entry per bundle id, sorted by bundle id, as `{ "appName": ..., "bundleId": ... }`. Two windows of one app give one entry. An unchanged desk always encodes to the same bytes.

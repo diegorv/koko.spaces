@@ -292,7 +292,7 @@ struct ZoneResizeTests {
         expectInvariantsHold(state)
         _ = state.handle(.switchTo(WorkspaceID(rawValue: 1)))
         expectInvariantsHold(state)
-        try #require(state.desk.active == WorkspaceID(rawValue: 1))
+        try #require(state.shownOnMainDisplay == WorkspaceID(rawValue: 1))
         let other = try #require(state.workspaces.first { $0.id == WorkspaceID(rawValue: 2) })
         #expect(
             other.arrangements[state.currentConfiguration]?.zoneLayouts[main]?.zones.map(\.rect.fraction)

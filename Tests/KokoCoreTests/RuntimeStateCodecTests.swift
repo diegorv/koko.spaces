@@ -60,7 +60,9 @@ struct RuntimeStateCodecTests {
                         placements: [MemberID(rawValue: 2): .free(frame: parkedFrame, display: main.id)])
                 ]),
         ]
-        state.desk = Desk(active: WorkspaceID(rawValue: 1), previous: WorkspaceID(rawValue: 2), view: .building)
+        state.desk = Desk(
+            shown: [main.id: WorkspaceID(rawValue: 1)], previous: [main.id: WorkspaceID(rawValue: 2)],
+            returning: [side.id: WorkspaceID(rawValue: 2)], view: .building)
         state.nextIDs.nextWorkspace = 3
         state.nextIDs.nextMember = 3
         state.nextIDs.nextWindowKey = 3
@@ -88,7 +90,7 @@ struct RuntimeStateCodecTests {
         let data = try RuntimeStateCodec.encode(state)
         let text = try #require(String(data: data, encoding: .utf8))
 
-        #expect(try object(data)["schemaVersion"] as? Int == 1)
+        #expect(try object(data)["schemaVersion"] as? Int == RuntimeStateCodec.currentSchemaVersion)
         let keys = [
             "bootSession", "cleanShutdown", "desk", "displays", "nextIDs", "schemaVersion", "windows", "workspaces",
         ]
@@ -144,7 +146,7 @@ struct RuntimeStateCodecTests {
         #expect(fingerprint["app"] as? String == "com.apple.Terminal")
         #expect(root["bootSession"] as? Int64 == Fixtures.bootSession.rawValue)
         let desk = try #require(root["desk"] as? [String: Any])
-        #expect(desk["active"] as? Int == 1)
+        #expect((desk["shown"] as? [String: Any])?[main.id.key] as? Int == 1)
         #expect(desk["view"] as? String == "building")
         let workspaces = try #require(root["workspaces"] as? [[String: Any]])
         #expect(workspaces.first?["closedAppPolicy"] as? String == "forget")
@@ -214,12 +216,12 @@ struct RuntimeStateCodecTests {
 
         let decoded = try RuntimeStateCodec.decode(data(root))
 
-        #expect(decoded.desk.previous == nil)
+        #expect(decoded.desk.previous == [:])
         #expect(decoded.workspaces.first?.lastFocused == nil)
         #expect(decoded.workspaces.first?.name == "Workspace 1")
     }
 
-    @Test(arguments: [0, 2, 99])
+    @Test(arguments: [0, 1, 3, 99])
     func `a schema version other than the current one, with no migration to it, is undecodable`(version: Int) throws {
         var root = try object(RuntimeStateCodec.encode(state))
         root["schemaVersion"] = version
@@ -227,6 +229,52 @@ struct RuntimeStateCodecTests {
         #expect(throws: RuntimeStateError.unsupportedSchemaVersion(version)) {
             try RuntimeStateCodec.decode(data(root))
         }
+    }
+
+    /// A state as MVP 02 wrote it: schema 1, with one active and one
+    /// previous workspace on the desk.
+    private func version1File() throws -> Data {
+        var root = try object(RuntimeStateCodec.encode(state))
+        root["schemaVersion"] = 1
+        root["desk"] = ["active": 1, "previous": 2, "view": "building"]
+        return try data(root)
+    }
+
+    @Test func `this build writes schema 2, and a schema 1 file, an MVP 02 state, is undecodable`() throws {
+        #expect(RuntimeStateCodec.currentSchemaVersion == 2)
+        #expect(throws: RuntimeStateError.unsupportedSchemaVersion(1)) {
+            try RuntimeStateCodec.decode(version1File())
+        }
+    }
+
+    @Test func `a schema 2 desk round-trips with shown, previous and returning keyed by display id`() throws {
+        let data = try RuntimeStateCodec.encode(state)
+        let desk = try #require(try object(data)["desk"] as? [String: Any])
+
+        #expect(try RuntimeStateCodec.decode(data) == state)
+        #expect(desk["shown"] as? [String: Int] == ["\(main.id.uuid)#0": 1])
+        #expect(desk["previous"] as? [String: Int] == ["\(main.id.uuid)#0": 2])
+        #expect(desk["returning"] as? [String: Int] == ["\(side.id.uuid)#0": 2])
+    }
+
+    @Test(arguments: [DeskView.normal, .building, .showingAll])
+    func `a schema 2 file round-trips in every view`(view: DeskView) throws {
+        var state = state
+        state.desk.view = view
+
+        #expect(try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state)) == state)
+    }
+
+    @Test func `a schema 2 desk with no previous or returning decodes them as empty maps`() throws {
+        var root = try object(RuntimeStateCodec.encode(state))
+        var desk = try #require(root["desk"] as? [String: Any])
+        desk["previous"] = nil
+        desk["returning"] = nil
+        root["desk"] = desk
+
+        let decoded = try RuntimeStateCodec.decode(data(root))
+
+        #expect(decoded.desk == Desk(shown: [main.id: WorkspaceID(rawValue: 1)], view: .building))
     }
 
     @Test func `content that is not a runtime state is undecodable`() {
@@ -259,6 +307,7 @@ struct RuntimeStateCodecTests {
 
     @Test func `an older file goes through each migration step in order before it is decoded`() throws {
         var root = try object(RuntimeStateCodec.encode(state))
+        root["schemaVersion"] = 1
         var workspaces = try #require(root["workspaces"] as? [[String: Any]])
         for index in workspaces.indices {
             workspaces[index]["title"] = workspaces[index]["name"]

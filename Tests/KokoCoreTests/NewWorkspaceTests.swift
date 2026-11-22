@@ -51,7 +51,11 @@ struct NewWorkspaceTests {
                     placements: [:])
             ])
         #expect(state.workspaces.map(\.number) == [1, 2, 3, 4])
-        #expect(state.desk == Desk(active: created.id, previous: WorkspaceID(rawValue: 1), view: .building))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: created.id],
+                    previous: [Fixtures.mainDisplay.id: WorkspaceID(rawValue: 1)], view: .building))
         #expect(
             effects == [
                 .park(
@@ -80,8 +84,8 @@ struct NewWorkspaceTests {
         let unnumbered = state.workspaces.filter { $0.number == nil }
         #expect(unnumbered.map(\.name) == ["Workspace 10", "Workspace 11"])
         #expect(state.workspaces.suffix(2).map(\.name) == ["Workspace 10", "Workspace 11"])
-        #expect(state.desk.active == unnumbered.last?.id)
-        #expect(state.desk.previous == unnumbered.first?.id)
+        #expect(state.shownOnMainDisplay == unnumbered.last?.id)
+        #expect(state.previousOnMainDisplay == unnumbered.first?.id)
         #expect(state.desk.view == .building)
     }
 
@@ -92,7 +96,11 @@ struct NewWorkspaceTests {
         _ = state.handle(.switchTo(WorkspaceID(rawValue: 1)))
 
         expectInvariantsHold(state)
-        #expect(state.desk == Desk(active: WorkspaceID(rawValue: 1), previous: WorkspaceID(rawValue: 2), view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: WorkspaceID(rawValue: 1)],
+                    previous: [Fixtures.mainDisplay.id: WorkspaceID(rawValue: 2)], view: .normal))
         #expect(state.namePrompt == nil)
     }
 
@@ -117,7 +125,7 @@ struct NewWorkspaceTests {
 
         expectInvariantsHold(state)
         #expect(state.workspaces.map(\.id) == [WorkspaceID(rawValue: 1)])
-        #expect(state.desk == Desk(active: WorkspaceID(rawValue: 1), previous: nil, view: .normal))
+        #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: WorkspaceID(rawValue: 1)], view: .normal))
         #expect(
             state.windows.mapValues(\.visibility) == [
                 WindowKey(rawValue: 1): .shown(frame: terminalFrame),
@@ -137,7 +145,11 @@ struct NewWorkspaceTests {
         #expect(state.namePrompt == nil)
         #expect(state.workspaces.map(\.name) == ["Workspace 1", "Workspace 2", "Code"])
         #expect(state.workspaces.map(\.number) == [1, 2, 3])
-        #expect(state.desk == Desk(active: created, previous: WorkspaceID(rawValue: 1), view: .building))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: created],
+                    previous: [Fixtures.mainDisplay.id: WorkspaceID(rawValue: 1)], view: .building))
     }
 
     @Test func `confirming a blank name keeps the pre-filled one and closes the prompt`() {
@@ -185,7 +197,7 @@ struct NewWorkspaceTests {
                 .focus(window: WindowKey(rawValue: 2), binding: vim),
             ])
         #expect(state.workspaces.map(\.id) == [WorkspaceID(rawValue: 1)])
-        #expect(state.desk == Desk(active: WorkspaceID(rawValue: 1), previous: nil, view: .normal))
+        #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: WorkspaceID(rawValue: 1)], view: .normal))
         #expect(state.namePrompt == nil)
 
         _ = state.handle(.newWorkspace)
@@ -204,7 +216,7 @@ struct NewWorkspaceTests {
         let effects = state.handle(.cancelNewWorkspace)
 
         expectInvariantsHold(state)
-        #expect(state.desk == Desk(active: empty, previous: nil, view: .normal))
+        #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: empty], view: .normal))
         #expect(effects == [.activateKoko])
     }
 

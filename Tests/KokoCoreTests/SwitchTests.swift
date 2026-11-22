@@ -82,7 +82,11 @@ struct SwitchTests {
                 .park(window: key(2), binding: terminal12, position: parkPoint),
                 .focus(window: key(4), binding: notes22),
             ])
-        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace2], previous: [Fixtures.mainDisplay.id: workspace1],
+                    view: .normal))
         #expect(
             state.windows.mapValues(\.visibility) == [
                 key(1): .parked(lastShown: terminalFrame),
@@ -111,7 +115,11 @@ struct SwitchTests {
 
         expectInvariantsHold(state)
         #expect(effects == [.restore(window: key(1), binding: terminal11, frame: terminalFrame)])
-        #expect(state.desk == Desk(active: workspace1, previous: workspace2, view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace1], previous: [Fixtures.mainDisplay.id: workspace2],
+                    view: .normal))
     }
 
     enum LeftAlone: CaseIterable {
@@ -312,7 +320,7 @@ struct SwitchTests {
         let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
 
         expectInvariantsHold(state)
-        #expect(state.desk.active == workspace2)
+        #expect(state.shownOnMainDisplay == workspace2)
         #expect(effects.contains(.focus(window: key(2), binding: finder31)))
     }
 
@@ -330,7 +338,11 @@ struct SwitchTests {
         expectInvariantsHold(state)
         #expect(effects == switchEffects)
         #expect(state == switched)
-        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace2], previous: [Fixtures.mainDisplay.id: workspace1],
+                    view: .normal))
 
         let backEffects = state.handle(.switchToPrevious)
         let switchBackEffects = switched.handle(.switchTo(workspace1))
@@ -338,7 +350,11 @@ struct SwitchTests {
         expectInvariantsHold(state)
         #expect(backEffects == switchBackEffects)
         #expect(state == switched)
-        #expect(state.desk == Desk(active: workspace1, previous: workspace2, view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace1], previous: [Fixtures.mainDisplay.id: workspace2],
+                    view: .normal))
     }
 
     @Test func `switching to the previous workspace with none, or before the first launch, changes nothing`() throws {
@@ -347,7 +363,7 @@ struct SwitchTests {
         #expect(unlaunched == WorkspaceState())
 
         var launched = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame)])])
-        #expect(launched.desk.previous == nil)
+        #expect(launched.previousOnMainDisplay == nil)
         let beforeLaunched = launched
         #expect(launched.handle(.switchToPrevious) == [])
         #expect(launched == beforeLaunched)
@@ -355,7 +371,7 @@ struct SwitchTests {
         var deleted = try twoWorkspaces()
         _ = deleted.handle(.delete(workspace2))
         expectInvariantsHold(deleted)
-        #expect(deleted.desk.previous == nil)
+        #expect(deleted.previousOnMainDisplay == nil)
         let beforeDeleted = deleted
         #expect(deleted.handle(.switchToPrevious) == [])
         #expect(deleted == beforeDeleted)
@@ -377,7 +393,11 @@ struct SwitchTests {
         #expect(state == switched)
         #expect(state.namePrompt == nil)
         #expect(state.workspaces.contains { $0.id == workspace2 })
-        #expect(state.desk == Desk(active: workspace1, previous: workspace2, view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace1], previous: [Fixtures.mainDisplay.id: workspace2],
+                    view: .normal))
     }
 
     @Test(arguments: [Event.showAll, .setBuildMode(true)])
@@ -396,6 +416,10 @@ struct SwitchTests {
         expectInvariantsHold(state)
         #expect(effects == switchEffects)
         #expect(state == switched)
-        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace2], previous: [Fixtures.mainDisplay.id: workspace1],
+                    view: .normal))
     }
 }

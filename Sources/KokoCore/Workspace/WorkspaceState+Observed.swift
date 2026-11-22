@@ -23,7 +23,7 @@ extension WorkspaceState {
     /// It first decides what each sighting means (`decide`), then applies
     /// that decision (`apply`).
     mutating func observe(_ observation: Observation) -> [Effect] {
-        guard desk.active != nil, !observation.isSessionLocked, !observation.displays.isEmpty else { return [] }
+        guard isLaunched, !observation.isSessionLocked, !observation.displays.isEmpty else { return [] }
         guard let decision = decide(observation) else { return [] }
         return apply(decision, of: observation)
     }
@@ -236,7 +236,8 @@ extension WorkspaceState {
             markFocused(key)
             return switchDesk(to: owner.id)
         }
-        return (outOfPlace.isEmpty ? [] : assertDesk(), [])
+        guard !outOfPlace.isEmpty, let main = mainDisplay else { return ([], []) }
+        return (assertDesk(on: main), [])
     }
 
     /// What an observation means for one tracked window.

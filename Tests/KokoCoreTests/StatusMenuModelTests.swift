@@ -14,7 +14,7 @@ struct StatusMenuModelTests {
                     id: WorkspaceID(rawValue: offset + 2), number: number, name: name,
                     arrangements: [state.currentConfiguration: Arrangement(zoneLayouts: [:], placements: [:])]))
         }
-        state.desk.active = WorkspaceID(rawValue: 4)
+        state.desk.shown[Fixtures.mainDisplay.id] = WorkspaceID(rawValue: 4)
         return state
     }
 

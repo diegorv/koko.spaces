@@ -144,11 +144,11 @@ struct RandomSequenceTests {
             case .quit:
                 quits += 1
             case .switchTo:
-                if state.desk.active != before.desk.active { switches += 1 }
+                if state.shownOnMainDisplay != before.shownOnMainDisplay { switches += 1 }
             case .switchToNumber:
                 if effects.contains(where: { if case .announce = $0 { true } else { false } }) {
                     missingNumbers += 1
-                } else if state.desk.active != before.desk.active {
+                } else if state.shownOnMainDisplay != before.shownOnMainDisplay {
                     numberSwitches += 1
                 }
             case .sendFrontWindow:
@@ -179,8 +179,8 @@ struct RandomSequenceTests {
             case .delete(let workspace):
                 if state.workspaces.count < before.workspaces.count {
                     deletes += 1
-                    if workspace == before.desk.active { activeDeletes += 1 }
-                } else if before.workspaces.count == 1, workspace == before.desk.active {
+                    if workspace == before.shownOnMainDisplay { activeDeletes += 1 }
+                } else if before.workspaces.count == 1, workspace == before.shownOnMainDisplay {
                     refusedLastDeletes += 1
                 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone:
@@ -269,7 +269,7 @@ struct RandomSequenceTests {
                 break
             }
             let view = before.desk.view
-            let switched = state.desk.active != before.desk.active
+            let switched = state.shownOnMainDisplay != before.shownOnMainDisplay
             switch event {
             case .activated(let pid, let focusedWindow):
                 let window = before.windows.values.first {

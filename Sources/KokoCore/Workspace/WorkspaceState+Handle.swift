@@ -5,7 +5,7 @@ extension WorkspaceState {
     /// grant, before the launch has read the runtime state, and a digit must
     /// not announce a missing workspace that exists.
     package mutating func handle(_ event: Event) -> [Effect] {
-        if desk.active == nil {
+        if !isLaunched {
             guard case .launched = event else { return [] }
         }
         switch event {
@@ -77,11 +77,13 @@ extension WorkspaceState {
         }
     }
 
-    /// Workspace 1, active in the normal view, with a copy of the default
-    /// template on the main display (OQ-6). Every managed window whose centre
-    /// is on the main display (invariant 8) becomes a tracked, shown member
-    /// with a free placement at its observed frame, and nothing on screen
-    /// moves; managed windows centred on no display are rescued.
+    /// Workspace 1, shown on the main display in the normal view, with a
+    /// copy of the default template there (OQ-6); with no main display it
+    /// is shown nowhere until one is observed (`adoptDisplays`). Every
+    /// managed window whose centre is on the main display (invariant 8)
+    /// becomes a tracked, shown member with a free placement at its observed
+    /// frame, and nothing on screen moves; managed windows centred on no
+    /// display are rescued.
     private mutating func firstLaunch(observation: Observation, bootSession: BootSessionID) -> [Effect] {
         self = WorkspaceState()
         self.bootSession = bootSession
@@ -92,9 +94,9 @@ extension WorkspaceState {
             id: nextIDs.mintWorkspaceID(), number: 1, name: "Workspace 1",
             arrangements: [currentConfiguration: arrangement])
         workspaces = [workspace]
-        desk = Desk(active: workspace.id, previous: nil, view: .normal)
 
         if let main = mainDisplay {
+            desk.shown[main.id] = workspace.id
             for app in observation.apps {
                 guard case .answered(let candidates) = app.answer else { continue }
                 for candidate in candidates

@@ -131,7 +131,7 @@ struct ActivatedTests {
 
         expectInvariantsHold(state)
         #expect(effects == [.focus(window: key(3), binding: terminal12)])
-        #expect(state.desk.active == workspace2)
+        #expect(state.shownOnMainDisplay == workspace2)
         #expect(state.desk.view == (isBuilding ? .building : .normal))
         #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
         #expect(state.workspaces.map(\.members) == membership)
@@ -180,7 +180,11 @@ struct ActivatedTests {
                 .focus(window: key(2), binding: mail31),
             ])
         #expect(Array(effects.dropLast()) == switching.filter { if case .focus = $0 { false } else { true } })
-        #expect(state.desk == Desk(active: workspace1, previous: workspace2, view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace1], previous: [Fixtures.mainDisplay.id: workspace2],
+                    view: .normal))
         #expect(state.activeWorkspace?.lastFocused == member(2))
     }
 
@@ -195,7 +199,11 @@ struct ActivatedTests {
 
         expectInvariantsHold(state)
         #expect(effects == [.restore(window: key(2), binding: mail31, frame: mailFrame)])
-        #expect(state.desk == Desk(active: workspace2, previous: workspace1, view: .building))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace2], previous: [Fixtures.mainDisplay.id: workspace1],
+                    view: .building))
         #expect(state.windows[key(2)]?.visibility == .shown(frame: mailFrame))
         #expect(memberWindows(of: workspace2, in: state) == [key(2), key(3)])
         #expect(memberWindows(of: workspace1, in: state) == [key(1)])

@@ -6,7 +6,7 @@ extension WorkspaceState {
     mutating func joinActiveWorkspace(_ candidate: WindowCandidate, of app: ObservedApp, on main: Display)
         -> WindowKey?
     {
-        guard let index = workspaces.firstIndex(where: { $0.id == desk.active }) else { return nil }
+        guard let index = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }) else { return nil }
         let key = nextIDs.mintWindowKey()
         windows[key] = TrackedWindow(
             key: key,

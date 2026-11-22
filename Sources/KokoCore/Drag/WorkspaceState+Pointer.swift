@@ -52,7 +52,7 @@ extension WorkspaceState {
         }
         guard let grab = drag.grab, desk.view != .showingAll, let main = mainDisplay,
             let window = windows[grab.window], case .shown = window.visibility,
-            let workspace = workspaces.firstIndex(where: { $0.id == desk.active }),
+            let workspace = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }),
             let member = workspaces[workspace].members.values.first(where: { $0.window == grab.window })?.id
         else { return [] }
 

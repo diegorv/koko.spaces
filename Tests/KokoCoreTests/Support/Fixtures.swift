@@ -15,6 +15,41 @@ enum Fixtures {
         visibleFrame: Frame(x: 1512, y: 0, width: 2560, height: 1415),
         isMain: false)
 
+    /// The owner's MacBook Air and AW2724HF (ADR-0010). `Tests/KokoPlatformTests/Support/OwnerDisplays.swift`
+    /// holds the same values for the Engine tests.
+    static let macBookID = DisplayID(uuid: "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13", index: 0)
+    static let externalID = DisplayID(uuid: "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21", index: 0)
+
+    /// Arrangement A: the MacBook, main, with the AW2724HF above it.
+    static let arrangementA = [
+        Display(
+            id: macBookID, frame: Frame(x: 0, y: 0, width: 1470, height: 956),
+            visibleFrame: Frame(x: 0, y: 33, width: 1470, height: 857), isMain: true),
+        Display(
+            id: externalID, frame: Frame(x: -242, y: -1080, width: 1920, height: 1080),
+            visibleFrame: Frame(x: -242, y: -1050, width: 1920, height: 1050), isMain: false),
+    ]
+
+    /// Arrangement B: the AW2724HF, main, with the MacBook below it. The
+    /// MacBook's visible frame there was never measured: the menu bar alone
+    /// is taken off.
+    static let arrangementB = [
+        Display(
+            id: externalID, frame: Frame(x: 0, y: 0, width: 1920, height: 1080),
+            visibleFrame: Frame(x: 0, y: 30, width: 1920, height: 1050), isMain: true),
+        Display(
+            id: macBookID, frame: Frame(x: 242, y: 1080, width: 1470, height: 956),
+            visibleFrame: Frame(x: 242, y: 1113, width: 1470, height: 923), isMain: false),
+    ]
+
+    /// The lid closed: the AW2724HF alone, as main. Its visible frame there
+    /// was never measured: the menu bar alone is taken off.
+    static let lidClosed = [
+        Display(
+            id: externalID, frame: Frame(x: 0, y: 0, width: 1920, height: 1080),
+            visibleFrame: Frame(x: 0, y: 30, width: 1920, height: 1050), isMain: true)
+    ]
+
     static let bootSession = BootSessionID(rawValue: 1_763_337_600_000_000)
 
     /// koko's own pid: no fixture app has it, so none of its windows is tracked.

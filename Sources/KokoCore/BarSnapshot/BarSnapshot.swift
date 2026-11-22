@@ -51,10 +51,11 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
     package let protocolVersion: Int
     /// koko's process id: the bar treats a snapshot whose pid is not running as offline.
     package let pid: Int32
-    /// False until the first `launched` event sets the active workspace; the
-    /// bar ignores a snapshot that is not ready.
+    /// False until the first `launched` event; the bar ignores a snapshot
+    /// that is not ready.
     package let ready: Bool
-    /// The active workspace's id, not its number; nil, encoded as `null`, while not ready.
+    /// The active workspace's id, not its number; nil, encoded as `null`,
+    /// while not ready or while no main display is known.
     package let active: Int?
     /// In the state's order: by number, then creation.
     package let workspaces: [Workspace]
@@ -64,8 +65,8 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
     package init(state: WorkspaceState, pid: Int32, appName: (BundleID) -> String?) {
         protocolVersion = Self.currentProtocolVersion
         self.pid = pid
-        ready = state.desk.active != nil
-        active = state.desk.active?.rawValue
+        ready = state.isLaunched
+        active = state.shownOnMainDisplay?.rawValue
         workspaces = state.workspaces.map { workspace in
             let bundleIDs = Set(workspace.members.values.filter { $0.window != nil }.map(\.app))
             return Workspace(

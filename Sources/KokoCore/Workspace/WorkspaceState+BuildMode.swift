@@ -18,7 +18,7 @@ extension WorkspaceState {
     /// Leaving closes the name prompt and keeps the new workspace.
     /// Before the first launch nothing changes.
     mutating func setBuildMode(_ isOn: Bool) -> [Effect] {
-        guard desk.active != nil else { return [] }
+        guard isLaunched else { return [] }
         guard isOn else {
             if desk.view == .building { desk.view = .normal }
             namePrompt = nil
@@ -26,7 +26,8 @@ extension WorkspaceState {
         }
         let wasShowingAll = desk.view == .showingAll
         desk.view = .building
-        return wasShowingAll ? assertDesk() : []
+        guard wasShowingAll, let main = mainDisplay else { return [] }
+        return assertDesk(on: main)
     }
 
     /// The `chooseTemplate` rule: a copy of `template` with new zone ids
@@ -38,7 +39,7 @@ extension WorkspaceState {
     /// with no zones, or a display not observed, changes nothing.
     mutating func chooseTemplate(_ template: Template, on display: DisplayID) -> [Effect] {
         guard !template.zones.isEmpty, let target = displays.first(where: { $0.id == display }),
-            let workspace = workspaces.firstIndex(where: { $0.id == desk.active })
+            let workspace = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay })
         else { return [] }
         let configuration = currentConfiguration
         let empty = Arrangement(zoneLayouts: [:], placements: [:])

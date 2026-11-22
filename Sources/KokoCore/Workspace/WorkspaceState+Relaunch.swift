@@ -50,7 +50,8 @@ extension WorkspaceState {
         _ = observe(observation)
         isDeskReassertPending = false
         takeVisibilities(from: observation)
-        return rescue(observation) + assertDesk()
+        guard let main = mainDisplay else { return rescue(observation) }
+        return rescue(observation) + assertDesk(on: main)
     }
 
     /// Sets each tracked window's visibility from where CoreGraphics lists
@@ -139,7 +140,7 @@ extension WorkspaceState {
     /// launch resumes it and parks the rest again. Before the first launch
     /// there is nothing to keep.
     mutating func quit() -> [Effect] {
-        guard desk.active != nil else { return [] }
+        guard isLaunched else { return [] }
         cleanShutdown = true
         return restoreEveryParkedWindow()
     }

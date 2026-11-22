@@ -79,7 +79,7 @@ struct EngineMenuTests {
         await engine.run()
 
         #expect(windowSystem.calls == [.park(terminal11, parkPoint), .park(terminal12, parkPoint)])
-        #expect(engine.state.desk.active == WorkspaceID(rawValue: 2))
+        #expect(engine.state.shownOnMainDisplay == WorkspaceID(rawValue: 2))
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -112,6 +112,6 @@ struct EngineMenuTests {
                 .focus(terminal11),
                 .park(notes21, parkPoint),
             ])
-        #expect(engine.state.desk.active == WorkspaceID(rawValue: 1))
+        #expect(engine.state.shownOnMainDisplay == WorkspaceID(rawValue: 1))
     }
 }

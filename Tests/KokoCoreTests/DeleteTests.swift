@@ -75,7 +75,11 @@ struct DeleteTests {
         expectInvariantsHold(state)
         #expect(effects == [.restore(window: key(1), binding: terminal11, frame: terminalFrame)])
         #expect(state.workspaces.map(\.id) == [workspace2, workspace3])
-        #expect(state.desk == Desk(active: workspace3, previous: workspace2, view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace3], previous: [Fixtures.mainDisplay.id: workspace2],
+                    view: .normal))
         let web = try workspace(workspace3, in: state)
         #expect(web.members[MemberID(rawValue: 1)]?.window == key(1))
         #expect(
@@ -96,7 +100,7 @@ struct DeleteTests {
                 .focus(window: key(2), binding: notes21),
             ])
         #expect(state.workspaces.map(\.id) == [workspace1, workspace2])
-        #expect(state.desk == Desk(active: workspace2, previous: nil, view: .normal))
+        #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: workspace2], view: .normal))
         let notesWorkspace = try workspace(workspace2, in: state)
         #expect(
             notesWorkspace.arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: 3)]
@@ -114,13 +118,13 @@ struct DeleteTests {
         _ = state.handle(.delete(workspace2))
 
         expectInvariantsHold(state)
-        #expect(state.desk == Desk(active: workspace3, previous: nil, view: .normal))
+        #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: workspace3], view: .normal))
 
         let effects = state.handle(.delete(workspace3))
 
         expectInvariantsHold(state)
         #expect(state.workspaces.map(\.id) == [workspace1])
-        #expect(state.desk == Desk(active: workspace1, previous: nil, view: .normal))
+        #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: workspace1], view: .normal))
         #expect(try workspace(workspace1, in: state).members.count == 3)
         #expect(
             effects == [
@@ -153,7 +157,7 @@ struct DeleteTests {
         _ = state.handle(.delete(WorkspaceID(rawValue: 4)))
 
         expectInvariantsHold(state)
-        #expect(state.desk == Desk(active: workspace3, previous: nil, view: .normal))
+        #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: workspace3], view: .normal))
         #expect(state.namePrompt == nil)
         #expect(state.workspaces.map(\.id) == [workspace1, workspace2, workspace3])
     }
@@ -172,7 +176,7 @@ struct DeleteTests {
 
         expectInvariantsHold(state)
         #expect(state.namePrompt == nil)
-        #expect(state.desk == Desk(active: workspace3, previous: nil, view: .normal))
+        #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: workspace3], view: .normal))
     }
 
     @Test func `deleting another workspace during show all keeps show all and moves nothing`() throws {

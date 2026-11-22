@@ -89,7 +89,11 @@ struct LeftAloneComebackTests {
                 .focus(window: key(2), binding: mail31),
             ])
         #expect(Array(effects.dropLast()) == switching.filter { if case .focus = $0 { false } else { true } })
-        #expect(state.desk == Desk(active: workspace1, previous: workspace2, view: .normal))
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [Fixtures.mainDisplay.id: workspace1], previous: [Fixtures.mainDisplay.id: workspace2],
+                    view: .normal))
         #expect(state.namePrompt == nil)
         #expect(state.windows[key(2)]?.visibility == .shown(frame: mailFrame))
         #expect(state.windows[key(2)]?.isLeftAlone == false)
@@ -137,7 +141,7 @@ struct LeftAloneComebackTests {
         expectInvariantsHold(state)
         #expect(effects == [.restore(window: key(2), binding: mail31, frame: rightHalf)])
         #expect(state.windows[key(2)]?.visibility == .shown(frame: rightHalf))
-        #expect(state.desk.active == workspace1)
+        #expect(state.shownOnMainDisplay == workspace1)
     }
 
     @Test func `a parked member of another workspace whose app is unhidden stays parked and switches nothing`() {

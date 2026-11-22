@@ -155,7 +155,7 @@ struct RandomEvents {
             if roll < 0.09 { return .switchToPrevious }
             return roll < 0.095 ? .cycleZone : nil
         }
-        let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != state.desk.active })
+        let number = digit(mostlyOneOf: state.workspaces.filter { $0.id != state.shownOnMainDisplay })
         let members = Set(state.activeWorkspace?.members.values.compactMap(\.window) ?? [])
         let shown = state.windows.values.filter { window in
             guard members.contains(window.key), !window.isLeftAlone, case .shown = window.visibility else {
@@ -210,7 +210,7 @@ struct RandomEvents {
     /// send it, else of any workspace or of one that is gone.
     private mutating func deletion(_ state: WorkspaceState) -> Event {
         let roll = Double.random(in: 0..<1, using: &hotkeys)
-        if roll < 0.6, let active = state.desk.active { return .delete(active) }
+        if roll < 0.6, let active = state.shownOnMainDisplay { return .delete(active) }
         if roll < 0.9, let workspace = state.workspaces.randomElement(using: &hotkeys) { return .delete(workspace.id) }
         return .delete(WorkspaceID(rawValue: Int.random(in: 1...20, using: &hotkeys)))
     }

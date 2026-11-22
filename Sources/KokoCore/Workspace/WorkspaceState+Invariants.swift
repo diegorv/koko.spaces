@@ -9,13 +9,14 @@ extension WorkspaceState {
         let configuration = currentConfiguration
 
         // 1
-        if let active = desk.active {
-            if !workspaceIDs.contains(active) { report(.deskRefersToExistingWorkspaces, "active \(active) is missing") }
-        } else {
-            report(.deskRefersToExistingWorkspaces, "no active workspace")
+        for (name, entries) in [("shown", desk.shown), ("previous", desk.previous), ("returning", desk.returning)] {
+            for (display, workspace) in entries where !workspaceIDs.contains(workspace) {
+                report(.deskRefersToExistingWorkspaces, "\(name) \(workspace) on \(display.key) is missing")
+            }
         }
-        if let previous = desk.previous, !workspaceIDs.contains(previous) {
-            report(.deskRefersToExistingWorkspaces, "previous \(previous) is missing")
+        let shownKeys = Set(desk.shown.keys)
+        if isLaunched, shownKeys != Set(mainDisplay.map { [$0.id] } ?? []) {
+            report(.deskRefersToExistingWorkspaces, "shown on \(shownKeys.map(\.key).sorted()), not the main display")
         }
 
         // 2
@@ -89,6 +90,11 @@ extension WorkspaceState {
         // 8
         for window in windows.values where window.display != mainDisplay?.id {
             report(.windowsOnTheMainDisplay, "\(window.key) is on \(window.display.key)")
+        }
+
+        // 9
+        if Set(desk.shown.values).count != desk.shown.count {
+            report(.noWorkspaceShownTwice, "shown \(desk.shown.values.map(\.rawValue).sorted()) repeat")
         }
 
         return violations

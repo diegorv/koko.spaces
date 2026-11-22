@@ -76,7 +76,8 @@ package struct ReadModel: Encodable, Equatable, Sendable {
 
     package let schemaVersion: Int
     /// The active workspace's id, not its number, since a number can be nil;
-    /// nil, encoded as `null`, before the first launch.
+    /// nil, encoded as `null`, before the first launch or while no main
+    /// display is known.
     package let activeWorkspace: Int?
     /// In the state's order: by number, then creation.
     package let workspaces: [Workspace]
@@ -88,7 +89,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
     /// `appName` gives the name macOS shows for an app, or nil when it cannot.
     package init(state: WorkspaceState, appName: (BundleID) -> String?) {
         schemaVersion = Self.currentSchemaVersion
-        activeWorkspace = state.desk.active?.rawValue
+        activeWorkspace = state.shownOnMainDisplay?.rawValue
         let configuration = state.currentConfiguration
         workspaces = state.workspaces.map { workspace in
             let arrangement = workspace.arrangements[configuration]
