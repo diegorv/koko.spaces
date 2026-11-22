@@ -156,6 +156,7 @@ struct RandomEvents {
     /// and now and then goes to a workspace another display shows.
     private mutating func hotkeyPress(_ state: WorkspaceState) -> Event? {
         if let prompt = promptAnswer(state) { return prompt }
+        if let template = templateWhileBuilding(state) { return template }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
         if roll < 0.02 {
             return .switchToNumber(digit(mostlyOneOf: state.workspaces), display: switchDisplay(state))
@@ -195,7 +196,20 @@ struct RandomEvents {
         return .rename(prompt, to: names[Int.random(in: names.indices, using: &hotkeys)])
     }
 
-    /// ⌃⌥⌘M, Done or Esc, a template from the panel, mostly for the main
+    /// While building with the panel up, now and then a template from its
+    /// picker for the build display: templates only act there, and build
+    /// mode is often entered on a new, empty workspace, so the draws of
+    /// `buildModeEvent` alone rarely move a window. Drawn from `escapes`, so
+    /// that it barely changes which other events a seed draws.
+    private mutating func templateWhileBuilding(_ state: WorkspaceState) -> Event? {
+        guard let build = state.desk.buildDisplay, state.namePrompt == nil,
+            Double.random(in: 0..<1, using: &escapes) < 0.05
+        else { return nil }
+        return .chooseTemplate(
+            BuiltInTemplates.all[Int.random(in: BuiltInTemplates.all.indices, using: &escapes)], on: build)
+    }
+
+    /// ⌃⌥⌘M, Done or Esc, a template from the panel, mostly for the build
     /// display, or a rename, sometimes blank or of a workspace that is gone.
     private mutating func buildModeEvent(_ state: WorkspaceState) -> Event {
         switch Int.random(in: 0..<4, using: &hotkeys) {
@@ -207,9 +221,12 @@ struct RandomEvents {
             let template = BuiltInTemplates.all[Int.random(in: BuiltInTemplates.all.indices, using: &hotkeys)]
             let display =
                 Double.random(in: 0..<1, using: &hotkeys) < 0.8
-                ? state.mainDisplay : state.displays.randomElement(using: &hotkeys)
+                ? state.desk.buildDisplay : state.displays.randomElement(using: &hotkeys)?.id
+            // The panel, and so its picker, shows only in build mode: outside
+            // it, with no build display, mostly ⌃⌥⌘M instead, and now and then
+            // a template anyway, which changes nothing.
             guard let display else { return .toggleBuildMode }
-            return .chooseTemplate(template, on: display.id)
+            return .chooseTemplate(template, on: display)
         default:
             let names = ["Code", "  Mail ", "Music\n", "", "   "]
             let name = names[Int.random(in: names.indices, using: &hotkeys)]

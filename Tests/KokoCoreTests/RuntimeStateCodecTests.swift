@@ -62,7 +62,7 @@ struct RuntimeStateCodecTests {
         ]
         state.desk = Desk(
             shown: [main.id: WorkspaceID(rawValue: 1)], previous: [main.id: WorkspaceID(rawValue: 2)],
-            returning: [side.id: WorkspaceID(rawValue: 2)], view: .building)
+            returning: [side.id: WorkspaceID(rawValue: 2)], view: .building, buildDisplay: main.id)
         state.nextIDs.nextWorkspace = 3
         state.nextIDs.nextMember = 3
         state.nextIDs.nextWindowKey = 3
@@ -336,7 +336,36 @@ struct RuntimeStateCodecTests {
 
         let decoded = try RuntimeStateCodec.decode(data(root))
 
-        #expect(decoded.desk == Desk(shown: [main.id: WorkspaceID(rawValue: 1)], view: .building))
+        #expect(
+            decoded.desk == Desk(shown: [main.id: WorkspaceID(rawValue: 1)], view: .building, buildDisplay: main.id))
+    }
+
+    @Test func `the build display round-trips as a display id and a desk without one decodes with none`() throws {
+        let encoded = try RuntimeStateCodec.encode(state)
+        var root = try object(encoded)
+        var desk = try #require(root["desk"] as? [String: Any])
+        let buildDisplay = try #require(desk["buildDisplay"] as? [String: Any])
+
+        #expect(try RuntimeStateCodec.decode(encoded).desk.buildDisplay == main.id)
+        #expect(buildDisplay["uuid"] as? String == main.id.uuid)
+        #expect(buildDisplay["index"] as? Int == 0)
+
+        desk["buildDisplay"] = nil
+        root["desk"] = desk
+        let decoded = try RuntimeStateCodec.decode(data(root))
+
+        #expect(decoded.desk.buildDisplay == nil)
+        #expect(decoded.desk.view == .building)
+    }
+
+    @Test(arguments: [(DeskView.normal, "normal"), (.building, "building"), (.showingAll, "showingAll")])
+    func `the desk view still encodes as its raw value`(view: DeskView, raw: String) throws {
+        var state = state
+        state.desk.view = view
+
+        let desk = try #require(try object(RuntimeStateCodec.encode(state))["desk"] as? [String: Any])
+
+        #expect(desk["view"] as? String == raw)
     }
 
     @Test func `content that is not a runtime state is undecodable`() {

@@ -105,14 +105,16 @@ struct MainDisplayReadsTests {
     }
 
     @Test
-    func `with the focus on the AW2724HF, the active zones are those of the one layout of the MacBook's workspace`()
-        throws
-    {
+    func `with the focus on the AW2724HF, build mode's active zones are those of the AW2724HF's workspace`() throws {
         var state = try desk()
         let two = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
         state.workspaces[two].arrangements[state.currentConfiguration]?.zoneLayout?.zones[0].rect.w = 0.3
+        #expect(state.activeZonesOnBuildDisplay == nil)
 
-        #expect(state.activeZonesOnMainDisplay == [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)])
+        _ = state.handle(.setBuildMode(true))
+
+        expectInvariantsHold(state)
+        #expect(state.activeZonesOnBuildDisplay == [ZoneRect(0, 0, 0.3, 1), ZoneRect(0.5, 0, 0.5, 1)])
     }
 
     @Test

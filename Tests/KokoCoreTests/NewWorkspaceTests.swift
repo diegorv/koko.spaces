@@ -53,7 +53,8 @@ struct NewWorkspaceTests {
             state.desk
                 == Desk(
                     shown: [Fixtures.mainDisplay.id: created.id],
-                    previous: [Fixtures.mainDisplay.id: WorkspaceID(rawValue: 1)], view: .building))
+                    previous: [Fixtures.mainDisplay.id: WorkspaceID(rawValue: 1)], view: .building,
+                    buildDisplay: main))
         #expect(
             effects == [
                 .park(
@@ -147,7 +148,8 @@ struct NewWorkspaceTests {
             state.desk
                 == Desk(
                     shown: [Fixtures.mainDisplay.id: created],
-                    previous: [Fixtures.mainDisplay.id: WorkspaceID(rawValue: 1)], view: .building))
+                    previous: [Fixtures.mainDisplay.id: WorkspaceID(rawValue: 1)], view: .building,
+                    buildDisplay: main))
     }
 
     @Test func `confirming a blank name keeps the pre-filled one and closes the prompt`() {
@@ -285,5 +287,121 @@ struct NewWorkspaceTests {
 
         #expect(state.handle(.newWorkspace) == [])
         #expect(state == WorkspaceState())
+    }
+
+    // MARK: On the focused display
+
+    @Test
+    func
+        `with the focus on the AW2724HF, ⌃⌥⌘N shows the new workspace there, parks only its windows and builds there`()
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let macBook = TwoDisplayDesk.macBook.id
+        let external = TwoDisplayDesk.external.id
+        let created = WorkspaceID(rawValue: 3)
+
+        let effects = state.handle(.newWorkspace)
+
+        expectInvariantsHold(state)
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [macBook: WorkspaceID(rawValue: 1), external: created],
+                    previous: [external: WorkspaceID(rawValue: 2)], view: .building, buildDisplay: external))
+        let notesPark = TwoDisplayDesk.parkPoint(
+            on: TwoDisplayDesk.external, app: "com.apple.Notes", width: TwoDisplayDesk.notesFrame.width)
+        #expect(
+            effects == [.park(window: WindowKey(rawValue: 2), binding: TwoDisplayDesk.notes21, position: notesPark)])
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: TwoDisplayDesk.terminalFrame))
+        #expect(state.focusedDisplay == external)
+        #expect(NamePromptModel(state)?.display == external)
+
+        _ = state.handle(.rename(created, to: "Code"))
+
+        expectInvariantsHold(state)
+        #expect(state.namePrompt == nil)
+        #expect(BuildModePanelModel(state)?.display == external)
+        #expect(BuildModePanelModel(state)?.workspace == created)
+    }
+
+    @Test
+    func
+        `cancelling the new workspace on the AW2724HF returns it to its previous one, keeps a window that joined there and leaves the MacBook alone`()
+        throws
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let macBook = TwoDisplayDesk.macBook.id
+        let external = TwoDisplayDesk.external.id
+        _ = state.handle(.newWorkspace)
+        let notesPark = TwoDisplayDesk.parkPoint(
+            on: TwoDisplayDesk.external, app: "com.apple.Notes", width: TwoDisplayDesk.notesFrame.width)
+        let parked = Frame(
+            x: notesPark.x, y: notesPark.y, width: TwoDisplayDesk.notesFrame.width,
+            height: TwoDisplayDesk.notesFrame.height)
+        let joined = Frame(x: 100, y: -800, width: 700, height: 500)
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: Fixtures.arrangementA,
+                    apps: [
+                        Fixtures.app(pid: 501, windows: [Fixtures.window(11, TwoDisplayDesk.terminalFrame)]),
+                        Fixtures.app(pid: 502, bundleID: "com.apple.Notes", windows: [Fixtures.window(21, parked)]),
+                        Fixtures.app(pid: 503, bundleID: "com.apple.mail", windows: [Fixtures.window(31, joined)]),
+                    ])))
+        expectInvariantsHold(state)
+        let mail = try #require(state.windows.values.first { $0.binding.pid == 503 }?.key)
+        let mailMember = try #require(state.workspaces.first { $0.id == WorkspaceID(rawValue: 3) }?.members.keys.first)
+
+        let effects = state.handle(.cancelNewWorkspace)
+
+        expectInvariantsHold(state)
+        #expect(
+            state.desk
+                == Desk(shown: [macBook: WorkspaceID(rawValue: 1), external: WorkspaceID(rawValue: 2)], view: .normal))
+        #expect(state.workspaces.map(\.id) == [WorkspaceID(rawValue: 1), WorkspaceID(rawValue: 2)])
+        let two = try #require(state.workspaces.first { $0.id == WorkspaceID(rawValue: 2) })
+        #expect(
+            two.arrangements[state.currentConfiguration]?.placements[mailMember]
+                == .free(frame: joined, display: external))
+        #expect(state.windows[mail]?.display == external)
+        let notes = WindowKey(rawValue: 2)
+        #expect(
+            effects == [
+                .restore(window: notes, binding: TwoDisplayDesk.notes21, frame: TwoDisplayDesk.notesFrame),
+                .focus(window: notes, binding: TwoDisplayDesk.notes21),
+            ])
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: TwoDisplayDesk.terminalFrame))
+        #expect(state.focusedDisplay == external)
+    }
+
+    @Test func `cancelling back to an empty workspace on the AW2724HF activates koko and leaves the MacBook alone`() {
+        var state = Fixtures.launchedState(
+            displays: Fixtures.arrangementA,
+            apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, TwoDisplayDesk.terminalFrame)])])
+        TwoDisplayDesk.focus(TwoDisplayDesk.external.id, in: &state)
+        _ = state.handle(.newWorkspace)
+
+        let effects = state.handle(.cancelNewWorkspace)
+
+        expectInvariantsHold(state)
+        #expect(effects == [.activateKoko])
+        #expect(state.desk.shown[TwoDisplayDesk.external.id] == WorkspaceID(rawValue: 2))
+        #expect(state.desk.previous[TwoDisplayDesk.external.id] == nil)
+    }
+
+    @Test func `a click on the MacBook while the prompt is open on the AW2724HF, then Cancel, targets the AW2724HF`() {
+        var state = Fixtures.launchedState(
+            displays: Fixtures.arrangementA,
+            apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, TwoDisplayDesk.terminalFrame)])])
+        TwoDisplayDesk.focus(TwoDisplayDesk.external.id, in: &state)
+        _ = state.handle(.newWorkspace)
+        TwoDisplayDesk.focus(Fixtures.macBookID, in: &state)
+        #expect(state.focusedDisplay == Fixtures.macBookID)
+
+        #expect(state.handle(.cancelNewWorkspace) == [.activateKoko])
+
+        expectInvariantsHold(state)
+        #expect(state.focusedDisplay == TwoDisplayDesk.external.id)
+        #expect(state.targetDisplay == TwoDisplayDesk.external.id)
     }
 }

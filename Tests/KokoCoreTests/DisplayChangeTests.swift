@@ -283,4 +283,67 @@ struct DisplayChangeTests {
             effects.contains(
                 .restore(window: key(4), binding: notes22, frame: Frame(x: -720, y: 0, width: 720, height: 900))))
     }
+
+    // MARK: Build mode on the build display
+
+    /// An observation of the two-display desk's apps, where they were, on `displays`.
+    private func twoDisplayObservation(_ displays: [Display], isLeftMouseDown: Bool = false) -> Observation {
+        var observation = Fixtures.observation(displays: displays, apps: TwoDisplayDesk.apps)
+        observation.isLeftMouseDown = isLeftMouseDown
+        return observation
+    }
+
+    @Test(arguments: [false, true])
+    func `unplugging the build display ends build mode and closes the name prompt, the button down or not`(
+        isLeftMouseDown: Bool
+    ) {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+        let created = WorkspaceID(rawValue: 3)
+
+        _ = state.handle(.observed(twoDisplayObservation([TwoDisplayDesk.macBook], isLeftMouseDown: isLeftMouseDown)))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+        #expect(state.namePrompt == nil)
+        #expect(state.workspaces.contains { $0.id == created })
+
+        _ = state.handle(.observed(twoDisplayObservation([TwoDisplayDesk.macBook])))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .normal)
+    }
+
+    @Test func `closing the lid while building on the AW2724HF keeps building there`() {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        _ = state.handle(.setBuildMode(true))
+
+        _ = state.handle(.observed(twoDisplayObservation(Fixtures.lidClosed)))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .building)
+        #expect(state.desk.buildDisplay == Fixtures.externalID)
+        #expect(state.desk.shown == [Fixtures.externalID: WorkspaceID(rawValue: 2)])
+    }
+
+    @Test
+    func
+        `closing the lid after ⌃⌥⌘N on the AW2724HF hands it the MacBook's workspace and ends build mode, keeping the new workspace`()
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        _ = state.handle(.newWorkspace)
+        let created = WorkspaceID(rawValue: 3)
+
+        _ = state.handle(.observed(twoDisplayObservation(Fixtures.lidClosed)))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [Fixtures.externalID: WorkspaceID(rawValue: 1)])
+        #expect(state.desk.previous[Fixtures.externalID] == created)
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+        #expect(state.namePrompt == nil)
+        #expect(state.workspaces.contains { $0.id == created })
+    }
 }

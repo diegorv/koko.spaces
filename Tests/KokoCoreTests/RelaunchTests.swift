@@ -396,6 +396,65 @@ struct RelaunchTests {
 
     // MARK: Damaged and quit states
 
+    // MARK: Build mode
+
+    /// The two-display desk being built on the AW2724HF, relaunched in the
+    /// same boot on `displays` with both windows where they were.
+    private func relaunchBuildingOnTheExternal(
+        on displays: [Display], buildDisplay: DisplayID? = Fixtures.externalID
+    ) -> WorkspaceState {
+        var persisted = TwoDisplayDesk.focusedOnTheExternal()
+        _ = persisted.handle(.setBuildMode(true))
+        expectInvariantsHold(persisted)
+        persisted.desk.buildDisplay = buildDisplay
+        var state = WorkspaceState()
+        _ = state.handle(
+            .launched(
+                persisted: persisted,
+                observation: Fixtures.observation(displays: displays, apps: TwoDisplayDesk.apps),
+                bootSession: Fixtures.bootSession))
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test func `a relaunch resumes building on the build display when it is connected`() {
+        let state = relaunchBuildingOnTheExternal(on: Fixtures.arrangementA)
+
+        #expect(state.desk.view == .building)
+        #expect(state.desk.buildDisplay == Fixtures.externalID)
+    }
+
+    @Test func `a relaunch of a building desk saved with no build display ends build mode`() {
+        let state = relaunchBuildingOnTheExternal(on: Fixtures.arrangementA, buildDisplay: nil)
+
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+    }
+
+    @Test func `a relaunch with the build display gone ends build mode`() {
+        let state = relaunchBuildingOnTheExternal(on: [Fixtures.arrangementA[0]])
+
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+    }
+
+    @Test(arguments: [DeskView.normal, .showingAll])
+    func `a relaunch of a desk saved with a build display outside build mode clears it`(view: DeskView) {
+        var persisted = TwoDisplayDesk.focusedOnTheExternal()
+        persisted.desk.view = view
+        persisted.desk.buildDisplay = Fixtures.externalID
+        var state = WorkspaceState()
+        _ = state.handle(
+            .launched(
+                persisted: persisted,
+                observation: Fixtures.observation(displays: Fixtures.arrangementA, apps: TwoDisplayDesk.apps),
+                bootSession: Fixtures.bootSession))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+    }
+
     @Test func `a persisted state without its active workspace launches as a first launch`() throws {
         var before = try persisted()
         before.workspaces = []

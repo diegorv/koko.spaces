@@ -7,9 +7,7 @@ extension WorkspaceState {
     ///    some display shows: that one is focused instead, and nothing moves
     ///    (`shownActiveMember`).
     /// 3. A parked window of a hidden workspace while building: it moves into
-    ///    the main display's workspace with a free placement at its last
-    ///    shown frame on its own display, and is restored on the main display
-    ///    (OQ-2). Build mode stays on the main display until MVP 03 Issue 14.
+    ///    the build display's workspace and is restored there (OQ-2).
     /// 4. A parked window of another hidden workspace: the target display
     ///    (`targetDisplay`) switches to its workspace and focuses it, wherever
     ///    the window was last shown; a workspace has no home display
@@ -17,7 +15,7 @@ extension WorkspaceState {
     ///
     /// Each branch makes the window it focuses the focused window, and its
     /// display the focused display: branches 1 and 2 the focused window's,
-    /// branch 3 the main display, branch 4 through its switch.
+    /// branch 3 the build display, branch 4 through its switch.
     ///
     /// An untracked window changes nothing but clear the focused window, and
     /// a parked member of a workspace shown on any display changes nothing:
@@ -91,26 +89,29 @@ extension WorkspaceState {
     }
 
     /// Branch 3: the member leaves the workspace at `source`, with its
-    /// placements, and joins the active one with a free placement at
-    /// `frame` on the window's own display. The window is restored at that
-    /// frame mapped onto the main display, which becomes its display. It
-    /// keeps its member id, and becomes the active workspace's most recently
-    /// focused member. The app
-    /// is already active with this window focused, so no focus is returned.
+    /// placements, and joins the workspace shown on the build display with
+    /// a free placement there at `frame` mapped onto that display
+    /// (`frame(_:mappedOnto:)`, for a window last shown on another one). The
+    /// window is restored at that frame and the build display becomes its
+    /// display, so a later observation keeps its membership. It keeps its
+    /// member id, and becomes that workspace's most recently focused member.
+    /// The app is already active with this window focused, so no focus is
+    /// returned.
     private mutating func bringIntoActiveWorkspace(_ window: TrackedWindow, from source: Int, at frame: Frame)
         -> [Effect]
     {
-        guard let main = mainDisplay, let target = workspaces.firstIndex(where: { $0.id == desk.shown[main.id] }),
+        guard let build = displays.first(where: { $0.id == desk.buildDisplay }),
+            let target = workspaces.firstIndex(where: { $0.id == desk.shown[build.id] }),
             let member = workspaces[source].members.values.first(where: { $0.window == window.key })
         else { return [] }
+        let restored = self.frame(frame, mappedOnto: build)
         moveMember(
-            member.id, from: source, to: target, placement: .free(frame: frame, display: window.display),
-            display: main.id)
-        let restored = self.frame(frame, mappedOnto: main)
+            member.id, from: source, to: target, placement: .free(frame: restored, display: build.id),
+            display: build.id)
         windows[window.key]?.visibility = .shown(frame: restored)
         markFocused(window.key)
         focusedWindow = window.key
-        focusedDisplay = main.id
+        focusedDisplay = build.id
         return [.restore(window: window.key, binding: window.binding, frame: restored)]
     }
 }

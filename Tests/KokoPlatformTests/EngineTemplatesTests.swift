@@ -1,3 +1,4 @@
+import CoreGraphics
 import KokoCore
 import KokoPlatform
 import Testing
@@ -20,13 +21,16 @@ struct EngineTemplatesTests {
         var fields: [Set<SettingsField>] = []
     }
 
-    /// An Engine trusted from the start, launched with `settings`, its saves
-    /// recorded in `saved`; in build mode when `isBuilding`.
+    /// An Engine trusted from the start, launched on `displays` with
+    /// `settings`, its saves recorded in `saved`; in build mode when
+    /// `isBuilding`, after a click on the bare desktop at `focusing` makes
+    /// that display the focused one.
     private func launchedEngine(
-        settings: UserSettings = UserSettings(), saved: SavedSettings, isBuilding: Bool = true
+        settings: UserSettings = UserSettings(), saved: SavedSettings, isBuilding: Bool = true,
+        displays: [Display]? = nil, focusing: CGPoint? = nil
     ) async -> Engine {
         let engine = Engine(
-            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: FakeWindowSystem(),
+            displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: FakeWindowSystem(),
             runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
             trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [], hud: FakeHUD(), scheduler: FakeScheduler(), settings: settings,
@@ -36,6 +40,7 @@ struct EngineTemplatesTests {
             })
         engine.watchTrustAndTiling()
         await engine.launching?.value
+        if let focusing { engine.send(.pointer(.down(location: focusing, window: nil))) }
         if isBuilding { engine.send(.setBuildMode(true)) }
         engine.finish()
         await engine.run()
@@ -195,6 +200,36 @@ struct EngineTemplatesTests {
 
         #expect(engine.renamingTemplate == "Mine")
         #expect(prompt(of: engine)?.text == "Mine")
+    }
+
+    @Test
+    func `with the build display on the AW2724HF, Save and Overwrite write the zones of the workspace shown there`()
+        async
+    {
+        let saved = SavedSettings()
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let external = OwnerDisplays.externalID
+        let engine = await launchedEngine(
+            settings: UserSettings(templates: [mine]), saved: saved, displays: OwnerDisplays.arrangementA,
+            focusing: CGPoint(x: 1500, y: -100))
+        #expect(engine.state.desk.buildDisplay == external)
+        let tall = [ZoneRect(0, 0, 1, 0.5), ZoneRect(0, 0.5, 1, 0.5)]
+        await engine.process(.chooseTemplate(Template(name: "Tall", zones: tall), on: external))
+        #expect(
+            engine.state.shownWorkspace(on: OwnerDisplays.macBookID)?.arrangements[engine.state.currentConfiguration]?
+                .zoneLayout?.zones.map(\.rect) == halves)
+
+        engine.openSaveTemplate()
+        #expect(prompt(of: engine)?.display == external)
+        engine.confirmSaveTemplate(named: "Tall here")
+        await engine.settingsWriting?.value
+        engine.overwriteTemplate(named: "Mine")
+        await engine.settingsWriting?.value
+
+        let expected = UserSettings(
+            templates: [Template(name: "Mine", zones: tall), Template(name: "Tall here", zones: tall)])
+        #expect(engine.settings == expected)
+        #expect(saved.all.last == expected)
     }
 
     @Test(arguments: [("Halves", true), ("Nope", true), ("Mine", false)])

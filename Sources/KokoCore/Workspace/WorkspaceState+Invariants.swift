@@ -111,6 +111,16 @@ extension WorkspaceState {
             report(.noWorkspaceShownTwice, "shown \(desk.shown.values.map(\.rawValue).sorted()) repeat")
         }
 
+        // 10
+        switch (desk.view == .building, desk.buildDisplay) {
+        case (true, nil): report(.buildDisplayWhileBuilding, "building with no build display")
+        case (false, let display?):
+            report(.buildDisplayWhileBuilding, "build display \(display.key) outside build mode")
+        case (true, let display?) where !connected.contains(display):
+            report(.buildDisplayWhileBuilding, "build display \(display.key) is not connected")
+        case (true, _?), (false, nil): break
+        }
+
         return violations
     }
 }

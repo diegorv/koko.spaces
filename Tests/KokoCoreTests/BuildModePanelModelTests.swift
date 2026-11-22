@@ -41,12 +41,36 @@ struct BuildModePanelModelTests {
         #expect(!model.isYours(9))
     }
 
-    @Test func `Save as template is offered while the main display has zones`() throws {
+    @Test func `Save as template is offered while the build display has zones`() throws {
         var state = building()
         #expect(try #require(BuildModePanelModel(state)).canSaveTemplate)
 
         let configuration = state.currentConfiguration
         state.workspaces[0].arrangements[configuration]?.zoneLayout = nil
+
+        #expect(try #require(BuildModePanelModel(state)).canSaveTemplate == false)
+    }
+
+    @Test
+    func
+        `while building on the AW2724HF the panel shows its workspace, marks its template and offers Save as template from its zones`()
+        throws
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        _ = state.handle(.setBuildMode(true))
+        let thirds = try #require(BuiltInTemplates.all.firstIndex { $0.name == "Thirds" })
+        _ = state.handle(.chooseTemplate(BuiltInTemplates.all[thirds], on: Fixtures.externalID))
+        expectInvariantsHold(state)
+
+        let model = try #require(BuildModePanelModel(state))
+
+        #expect(model.workspace == WorkspaceID(rawValue: 2))
+        #expect(model.number == 2)
+        #expect(model.display == Fixtures.externalID)
+        #expect(model.current == thirds)
+        #expect(model.canSaveTemplate)
+
+        state.workspaces[1].arrangements[state.currentConfiguration]?.zoneLayout = nil
 
         #expect(try #require(BuildModePanelModel(state)).canSaveTemplate == false)
     }

@@ -277,33 +277,45 @@ struct ZoneOverlayModelTests {
                 == .zone(id: left.id, display: Fixtures.externalID))
     }
 
-    @Test
-    func `in build mode the overlay shows the main display without a move and the cursor's display during one`() {
+    @Test(arguments: [true, false])
+    func `in build mode with no window moving the overlay draws the build display's zones only`(onTheExternal: Bool) {
         var state = arrangementA()
+        TwoDisplayDesk.focus(onTheExternal ? Fixtures.externalID : Fixtures.macBookID, in: &state)
         _ = state.handle(.setBuildMode(true))
         expectInvariantsHold(state)
-        #expect(
-            ZoneOverlayModel(state)
-                == ZoneOverlayModel(display: Fixtures.macBookID, zones: macBookHalves, highlighted: nil))
 
-        let grip = CGPoint(x: 400, y: 70)
-        _ = state.handle(.pointer(.down(location: grip, window: Fixtures.listed(11, pid: 501, bounds: terminalFrame))))
-        let cursor = CGPoint(x: 1_000, y: -500)
+        let expected =
+            onTheExternal
+            ? ZoneOverlayModel(display: Fixtures.externalID, zones: externalHalves, highlighted: nil)
+            : ZoneOverlayModel(display: Fixtures.macBookID, zones: macBookHalves, highlighted: nil)
+        #expect(ZoneOverlayModel(state) == expected)
+    }
+
+    @Test
+    func
+        `in build mode on the AW2724HF a window moving without shift draws the display under the cursor, and the build display again with shift`()
+    {
+        var state = arrangementA()
+        TwoDisplayDesk.focus(Fixtures.externalID, in: &state)
+        _ = state.handle(.setBuildMode(true))
+        let grip = CGPoint(x: 100, y: -940)
+        _ = state.handle(.pointer(.down(location: grip, window: Fixtures.listed(21, pid: 502, bounds: notesFrame))))
+        let cursor = CGPoint(x: 700, y: 500)
         _ = state.handle(
             .pointer(
                 .dragged(
                     location: cursor,
                     frame: Frame(
-                        x: terminalFrame.x + cursor.x - grip.x, y: terminalFrame.y + cursor.y - grip.y,
-                        width: terminalFrame.width, height: terminalFrame.height))))
+                        x: notesFrame.x + cursor.x - grip.x, y: notesFrame.y + cursor.y - grip.y,
+                        width: notesFrame.width, height: notesFrame.height))))
         expectInvariantsHold(state)
         #expect(
             ZoneOverlayModel(state)
-                == ZoneOverlayModel(display: Fixtures.externalID, zones: externalHalves, highlighted: 1))
+                == ZoneOverlayModel(display: Fixtures.macBookID, zones: macBookHalves, highlighted: 0))
 
         _ = state.handle(.pointer(.shiftChanged(isShiftDown: true)))
         #expect(
             ZoneOverlayModel(state)
-                == ZoneOverlayModel(display: Fixtures.macBookID, zones: macBookHalves, highlighted: nil))
+                == ZoneOverlayModel(display: Fixtures.externalID, zones: externalHalves, highlighted: nil))
     }
 }

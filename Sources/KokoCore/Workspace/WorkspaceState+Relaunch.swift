@@ -43,6 +43,11 @@ extension WorkspaceState {
         namePrompt = nil
         // Show all is temporary: a relaunch resumes the active workspace.
         if desk.view == .showingAll { desk.view = .normal }
+        // A file written before the build display existed names none; one
+        // naming a display that is gone ends build mode in `adoptDisplays`.
+        if desk.view == .building, desk.buildDisplay == nil { desk.view = .normal }
+        // A damaged or hand-edited file can name one outside build mode.
+        if desk.view != .building { desk.buildDisplay = nil }
 
         func isLive(_ binding: LiveBinding) -> Bool {
             guard let app = observation.apps.first(where: { $0.pid == binding.pid }),

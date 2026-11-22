@@ -109,4 +109,37 @@ struct NamePromptModelTests {
         expectInvariantsHold(state)
         #expect(NamePromptModel(state) == nil)
     }
+
+    @Test
+    func
+        `on arrangement A a new workspace and the template prompts name the build display, and a rename the target display`()
+        throws
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let macBook = TwoDisplayDesk.macBook.id
+        let external = TwoDisplayDesk.external.id
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+
+        let created = try #require(NamePromptModel(state))
+        #expect(created.kind == .newWorkspace)
+        #expect(created.display == external)
+
+        _ = state.handle(.rename(WorkspaceID(rawValue: 3), to: "Code"))
+        TwoDisplayDesk.focus(macBook, in: &state)
+        expectInvariantsHold(state)
+        #expect(state.desk.buildDisplay == external)
+
+        let saving = try #require(NamePromptModel(state, isNamingTemplate: true))
+        #expect(saving.kind == .saveTemplate)
+        #expect(saving.display == external)
+        #expect(saving.workspace == WorkspaceID(rawValue: 3))
+        let renamingTemplate = try #require(NamePromptModel(state, renamingTemplate: "Wide"))
+        #expect(renamingTemplate.kind == .renameTemplate)
+        #expect(renamingTemplate.display == external)
+        #expect(renamingTemplate.workspace == WorkspaceID(rawValue: 3))
+        let renaming = try #require(NamePromptModel(state, renaming: WorkspaceID(rawValue: 1)))
+        #expect(renaming.kind == .rename)
+        #expect(renaming.display == macBook)
+    }
 }

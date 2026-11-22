@@ -142,6 +142,28 @@ struct ShowAllTests {
         #expect(state.workspaces.map(\.id) == [workspace1, workspace2, WorkspaceID(rawValue: 3)])
     }
 
+    @Test
+    func
+        `show all while building on the AW2724HF clears the build display, and build mode after it starts on the focused display`()
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        _ = state.handle(.setBuildMode(true))
+        #expect(state.desk.buildDisplay == Fixtures.externalID)
+
+        _ = state.handle(.showAll)
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .showingAll)
+        #expect(state.desk.buildDisplay == nil)
+
+        TwoDisplayDesk.focus(Fixtures.macBookID, in: &state)
+        _ = state.handle(.setBuildMode(true))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .building)
+        #expect(state.desk.buildDisplay == Fixtures.macBookID)
+    }
+
     @Test func `during show all a mouse-down over a window of any workspace arms nothing`() {
         var state = twoWorkspaces()
         _ = state.handle(.showAll)

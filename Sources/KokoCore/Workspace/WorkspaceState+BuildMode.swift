@@ -1,50 +1,61 @@
 import Foundation
 
 extension WorkspaceState {
-    /// The zone rects of the one layout of the workspace shown on the main
+    /// The zone rects of the one layout of the workspace shown on the build
     /// display, for the current display configuration, in layout order: what
     /// the build-mode panel compares with the templates and what Save as
-    /// template keeps. Nil while no workspace is shown there, no main display
-    /// is observed or the workspace has no layout.
-    package var activeZonesOnMainDisplay: [ZoneRect]? {
-        guard let main = mainDisplay else { return nil }
-        return shownWorkspace(on: main.id)?.arrangements[currentConfiguration]?.zoneLayout?.zones.map(\.rect)
+    /// template keeps. Nil outside build mode or while that workspace has no
+    /// layout.
+    package var activeZonesOnBuildDisplay: [ZoneRect]? {
+        guard let build = desk.buildDisplay else { return nil }
+        return shownWorkspace(on: build)?.arrangements[currentConfiguration]?.zoneLayout?.zones.map(\.rect)
     }
 
-    /// The `setBuildMode` rule: entering sets the building view and leaving
-    /// it sets the normal one, and neither moves a window. Build mode works
-    /// on the main display's workspace, not the focused display's, until
-    /// MVP 03 Issue 14. Entering from show
-    /// all ends it, so the windows of hidden workspaces are parked again on
-    /// every display;
+    /// The `setBuildMode` rule: entering sets the building view on the
+    /// target display, which becomes the build display, and leaving it sets
+    /// the normal view, and neither moves a window. Entering while already
+    /// building keeps the build display ("Arrange this workspace" stays in
+    /// the menu while building). Entering from show all ends it, so the
+    /// windows of hidden workspaces are parked again on every display;
     /// leaving when not building changes nothing, so show all goes on.
     /// Leaving closes the name prompt and keeps the new workspace.
-    /// Before the first launch nothing changes.
+    /// Before the first launch, or with no target display, nothing changes.
     mutating func setBuildMode(_ isOn: Bool) -> [Effect] {
         guard isLaunched else { return [] }
         guard isOn else {
-            if desk.view == .building { desk.view = .normal }
-            namePrompt = nil
+            endBuildMode()
             return []
         }
+        guard desk.view != .building, let display = targetDisplay else { return [] }
         let wasShowingAll = desk.view == .showingAll
         desk.view = .building
+        desk.buildDisplay = display
         guard wasShowingAll else { return [] }
         return reassertEveryDisplay()
     }
 
+    /// Leaves build mode as `setBuildMode(false)` does: the normal view,
+    /// no build display and the name prompt closed, keeping the new
+    /// workspace. Outside build mode only the prompt closes.
+    mutating func endBuildMode() {
+        if desk.view == .building { desk.view = .normal }
+        desk.buildDisplay = nil
+        namePrompt = nil
+    }
+
     /// The `chooseTemplate` rule: a copy of `template` with new zone ids
-    /// replaces the zone layout of the workspace shown on `display`, for the
-    /// current display configuration only (UX-8). Each member in a zone,
-    /// whatever display its placement names, moves to the new zone that
-    /// overlaps its old one most (the first of them on a tie), and a shown
-    /// window that is not left alone is restored there in `display`'s
-    /// visible frame, in window-key order. Free placements stay. A template
-    /// with no zones, or a display other than the main one (build mode works
-    /// on the main display until MVP 03 Issue 14), changes nothing.
+    /// replaces the zone layout of the workspace shown on `display`, the
+    /// build display, for the current display configuration only (UX-8).
+    /// Each member in a zone, whatever display its placement names, moves to
+    /// the new zone that overlaps its old one most (the first of them on a
+    /// tie), and a shown window that is not left alone is restored there in
+    /// `display`'s visible frame, in window-key order. Free placements stay.
+    /// A template with no zones, or any display but the build display
+    /// (outside build mode there is none), changes nothing.
     mutating func chooseTemplate(_ template: Template, on display: DisplayID) -> [Effect] {
-        guard !template.zones.isEmpty, let main = mainDisplay, display == main.id,
-            let workspace = workspaces.firstIndex(where: { $0.id == desk.shown[main.id] })
+        guard !template.zones.isEmpty, display == desk.buildDisplay,
+            let shown = displays.first(where: { $0.id == display }),
+            let workspace = workspaces.firstIndex(where: { $0.id == desk.shown[display] })
         else { return [] }
         let configuration = currentConfiguration
         let empty = Arrangement(zoneLayout: nil, placements: [:])
@@ -61,7 +72,7 @@ extension WorkspaceState {
             else { continue }
             arrangement.placements[member] = .zone(id: to.id, display: placedFrom)
             if let key = workspaces[workspace].members[member]?.window {
-                moved[key] = Frame(ZoneGeometry.frame(for: to.rect.fraction, in: main.visibleFrame.rect))
+                moved[key] = Frame(ZoneGeometry.frame(for: to.rect.fraction, in: shown.visibleFrame.rect))
             }
         }
         workspaces[workspace].arrangements[configuration] = arrangement

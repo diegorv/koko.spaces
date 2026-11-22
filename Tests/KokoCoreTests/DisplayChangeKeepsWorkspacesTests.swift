@@ -654,6 +654,7 @@ struct DisplayChangeKeepsWorkspacesTests {
         let terminal = try key(state, 11)
         #expect(state.desk.shown == [external: workspace1, macBook: workspace2])
         let thirds = try #require(BuiltInTemplates.all.first { $0.name == "Thirds" })
+        _ = state.handle(.setBuildMode(true))
         world.apply(state.handle(.chooseTemplate(thirds, on: external)))
         let own = try index(state, of: workspace1)
         let layout = try #require(state.workspaces[own].arrangements[arrangement]?.zoneLayout)

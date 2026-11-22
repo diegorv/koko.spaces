@@ -179,6 +179,50 @@ struct DeleteTests {
         #expect(state.desk == Desk(shown: [Fixtures.mainDisplay.id: workspace3], view: .normal))
     }
 
+    @Test
+    func
+        `with the name prompt open on the AW2724HF, its previous cannot be deleted and the MacBook's can, and Cancel returns the AW2724HF to its previous`()
+        throws
+    {
+        let macBook = Fixtures.macBookID
+        let external = Fixtures.externalID
+        var state = TwoDisplayDesk.launched()
+        TwoDisplayDesk.focus(macBook, in: &state)
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.rename(workspace3, to: "Mail"))
+        _ = state.handle(.setBuildMode(false))
+        TwoDisplayDesk.focus(external, in: &state)
+        _ = state.handle(.newWorkspace)
+        expectInvariantsHold(state)
+        let workspace4 = WorkspaceID(rawValue: 4)
+        #expect(state.desk.shown == [macBook: workspace3, external: workspace4])
+        #expect(state.desk.previous == [macBook: workspace1, external: workspace2])
+        #expect(state.namePrompt == workspace4)
+        let prompting = state
+
+        #expect(state.deleteDestination(of: workspace2, on: external) == nil)
+        #expect(state.handle(.delete(workspace2, display: nil)) == [])
+        #expect(state == prompting)
+        let menu = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+        let rows = try #require(
+            menu.items.lazy.compactMap { item -> [StatusMenuModel.DeleteRow]? in
+                if case .deleteMenu(let rows, _) = item { rows } else { nil }
+            }.first)
+        #expect(rows.first { $0.id == workspace2 }?.isEnabled == false)
+        #expect(rows.first { $0.id == workspace1 }?.isEnabled == true)
+
+        #expect(state.deleteDestination(of: workspace1, on: macBook) == workspace3)
+        _ = state.handle(.delete(workspace1, display: macBook))
+        expectInvariantsHold(state)
+        #expect(!state.workspaces.contains { $0.id == workspace1 })
+        #expect(state.namePrompt == workspace4)
+
+        _ = state.handle(.cancelNewWorkspace)
+
+        expectInvariantsHold(state)
+        #expect(state.desk == Desk(shown: [macBook: workspace3, external: workspace2], view: .normal))
+    }
+
     @Test func `deleting another workspace during show all keeps show all and moves nothing`() throws {
         var state = threeWorkspaces()
         _ = state.handle(.showAll)

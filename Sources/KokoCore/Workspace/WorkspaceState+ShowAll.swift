@@ -9,6 +9,7 @@ extension WorkspaceState {
     mutating func showAll() -> [Effect] {
         guard isLaunched else { return [] }
         desk.view = .showingAll
+        desk.buildDisplay = nil
         namePrompt = nil
         return restoreEveryParkedWindow()
     }

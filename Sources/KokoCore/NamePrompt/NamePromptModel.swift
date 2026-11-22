@@ -18,42 +18,49 @@ package struct NamePromptModel: Equatable, Sendable {
     }
 
     /// The workspace that confirming renames, or whose zones it saves; the
-    /// active one while a template is renamed.
+    /// one shown on the build display while a template is renamed.
     package let workspace: WorkspaceID
     /// The pre-filled text, selected when the prompt opens: the workspace's
     /// name, or the name of the template being renamed.
     package let text: String
     package let kind: Kind
+    /// The display the prompt is about: the build display for a new
+    /// workspace and the template prompts, the target display
+    /// (`targetDisplay`) for a rename. The template prompts fall back to the
+    /// target display outside build mode, where the Engine never opens them.
+    package let display: DisplayID
 
     /// True for a new workspace, whose Cancel discards it.
     package var isNewWorkspace: Bool { kind == .newWorkspace }
 
     /// Nil while no new workspace asks for its name, `renaming` is nil or
-    /// names no workspace, no template is being named for the active
-    /// workspace (the main display's, until MVP 03 Issue 14) and
-    /// `renamingTemplate` is nil. A new workspace's prompt wins
-    /// over a rename, a rename over a template's name, and that over a
-    /// template's new name.
+    /// names no workspace, no template is being named for the workspace on
+    /// the build display and `renamingTemplate` is nil, or no display is
+    /// known. A new workspace's prompt wins over a rename, a rename over a
+    /// template's name, and that over a template's new name.
     package init?(
         _ state: WorkspaceState, renaming: WorkspaceID? = nil, isNamingTemplate: Bool = false,
         renamingTemplate: String? = nil
     ) {
+        let build = state.desk.buildDisplay ?? state.targetDisplay
         let kind: Kind
         let id: WorkspaceID?
+        let display: DisplayID?
         if let prompt = state.namePrompt {
-            (kind, id) = (.newWorkspace, prompt)
+            (kind, id, display) = (.newWorkspace, prompt, build)
         } else if let renaming, state.workspaces.contains(where: { $0.id == renaming }) {
-            (kind, id) = (.rename, renaming)
+            (kind, id, display) = (.rename, renaming, state.targetDisplay)
         } else if isNamingTemplate {
-            (kind, id) = (.saveTemplate, state.mainDisplay.flatMap { state.desk.shown[$0.id] })
+            (kind, id, display) = (.saveTemplate, build.flatMap { state.desk.shown[$0] }, build)
         } else if renamingTemplate != nil {
-            (kind, id) = (.renameTemplate, state.mainDisplay.flatMap { state.desk.shown[$0.id] })
+            (kind, id, display) = (.renameTemplate, build.flatMap { state.desk.shown[$0] }, build)
         } else {
             return nil
         }
-        guard let workspace = state.workspaces.first(where: { $0.id == id }) else { return nil }
+        guard let workspace = state.workspaces.first(where: { $0.id == id }), let display else { return nil }
         self.workspace = workspace.id
         text = kind == .renameTemplate ? renamingTemplate ?? "" : workspace.name
         self.kind = kind
+        self.display = display
     }
 }

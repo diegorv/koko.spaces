@@ -122,7 +122,7 @@ Evidence: `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:53-57`, `Sources/K
 
 `core` · `tested` · `hand-checked`
 
-In build mode the zones of the main display are on screen all the time, with no highlight. A drag without ⇧ draws the zones of the display under the cursor instead, highlights the zone under the cursor, and the drop rules are the same as outside build mode, so a drag onto the other display never snaps into a zone that is not drawn. With ⇧ the main display's zones are drawn again, with nothing highlighted. Build mode on the focused display comes in MVP 03 Issue 14. See [Build mode and templates](build-mode-and-templates.md).
+In build mode the zones of the build display are on screen all the time, with no highlight. A drag without ⇧ draws the zones of the display under the cursor instead, highlights the zone under the cursor, and the drop rules are the same as outside build mode, so a drag onto the other display never snaps into a zone that is not drawn. With ⇧ the build display's zones are drawn again, with nothing highlighted. The build display is the focused display when build mode started (MVP 03 Issue 14). See [Build mode and templates](build-mode-and-templates.md).
 
 Evidence: `Sources/KokoCore/Drag/ZoneOverlayModel.swift:21-43`, `ZoneOverlayModelTests.in build mode a drag still highlights the zone under the cursor, and leaving build mode hides the zones`, `ZoneOverlayModelTests.in build mode the overlay shows the main display without a move and the cursor's display during one`. Hand check: release gate item 3.
 

@@ -7,7 +7,7 @@ package struct BuildModePanelModel: Equatable, Sendable {
     package let workspace: WorkspaceID
     package let name: String
     package let number: Int?
-    /// The main display, the one the template picker changes (MVP 01).
+    /// The build display, the one the template picker changes.
     package let display: DisplayID
     /// The built-in templates, then your own, in the order the picker lists them.
     package let templates: [Template]
@@ -24,17 +24,16 @@ package struct BuildModePanelModel: Equatable, Sendable {
     package let canSaveTemplate: Bool
 
     /// `userTemplates` are your own, from the settings, listed after the
-    /// built-in ones. The panel shows the main display's workspace, not the
-    /// focused display's, until MVP 03 Issue 14.
+    /// built-in ones. The panel shows the workspace on the build display.
     package init?(_ state: WorkspaceState, userTemplates: [Template] = []) {
-        guard state.desk.view == .building, state.namePrompt == nil, let main = state.mainDisplay,
-            let workspace = state.shownWorkspace(on: main.id)
+        guard state.desk.view == .building, state.namePrompt == nil, let build = state.desk.buildDisplay,
+            let workspace = state.shownWorkspace(on: build)
         else { return nil }
-        let rects = state.activeZonesOnMainDisplay
+        let rects = state.activeZonesOnBuildDisplay
         self.workspace = workspace.id
         name = workspace.name
         number = workspace.number
-        display = main.id
+        display = build
         templates = BuiltInTemplates.all + userTemplates
         current = templates.firstIndex { $0.zones == rects }
         canDelete = state.workspaces.count > state.displays.count

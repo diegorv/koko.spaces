@@ -2,7 +2,7 @@
 /// never an effect. While a shown window moves without ⇧, it draws the zones
 /// of the display under the cursor and highlights the zone a drop would snap
 /// to, in the normal view and in build mode alike. In build mode with no
-/// such move it draws the main display's zones. Otherwise it draws nothing,
+/// such move it draws the build display's zones. Otherwise it draws nothing,
 /// and show all shows nothing (OQ-4). It draws one display at a time.
 package struct ZoneOverlayModel: Equatable, Sendable {
     /// The one display whose zones are drawn; nil when hidden.
@@ -28,7 +28,7 @@ package struct ZoneOverlayModel: Equatable, Sendable {
         }
         let display: DisplayID? =
             switch state.desk.view {
-            case .building: snapping?.display ?? state.mainDisplay?.id
+            case .building: snapping?.display ?? state.desk.buildDisplay
             case .normal: snapping?.display
             case .showingAll: nil
             }

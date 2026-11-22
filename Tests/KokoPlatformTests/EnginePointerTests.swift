@@ -243,7 +243,9 @@ struct EnginePointerTests {
         let engine = await makeEngine()
         let loop = Task { await engine.run() }
         let halves = try #require(BuiltInTemplates.all.first { $0.name == "Halves" })
+        engine.send(.setBuildMode(true))
         engine.send(.chooseTemplate(halves, on: laptop.id))
+        engine.send(.setBuildMode(false))
         try snap(notes, in: engine, to: Self.leftHalf)
         try snap(terminal, in: engine, to: Self.rightHalf)
         for _ in 0..<10_000 where engine.queuedEventCount > 0 { await Task.yield() }

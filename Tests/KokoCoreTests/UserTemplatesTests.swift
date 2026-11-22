@@ -38,18 +38,18 @@ struct UserTemplatesTests {
         let state = building(zones: wide)
         var settings = UserSettings()
 
-        #expect(state.activeZonesOnMainDisplay == wide)
-        let saved = settings.saveTemplate(named: "Wide", zones: state.activeZonesOnMainDisplay ?? [])
+        #expect(state.activeZonesOnBuildDisplay == wide)
+        let saved = settings.saveTemplate(named: "Wide", zones: state.activeZonesOnBuildDisplay ?? [])
 
         #expect(saved)
         #expect(settings.templates == [Template(name: "Wide", zones: wide)])
-        #expect(WorkspaceState().activeZonesOnMainDisplay == nil)
+        #expect(WorkspaceState().activeZonesOnBuildDisplay == nil)
     }
 
     @Test func `applying a saved template on a display of another size gives the same layout there`() throws {
         var settings = UserSettings()
         let saved = settings.saveTemplate(
-            named: "Wide", zones: try #require(building(zones: wide).activeZonesOnMainDisplay))
+            named: "Wide", zones: try #require(building(zones: wide).activeZonesOnBuildDisplay))
         #expect(saved)
         let large = Display(
             id: DisplayID(uuid: "5B3E2A10-7C4D-4E8F-9A1B-2C3D4E5F6A7B", index: 0),
@@ -60,10 +60,38 @@ struct UserTemplatesTests {
         let effects = state.handle(.chooseTemplate(try #require(settings.templates.first), on: large.id))
 
         expectInvariantsHold(state)
-        #expect(state.activeZonesOnMainDisplay == wide)
+        #expect(state.activeZonesOnBuildDisplay == wide)
         let leftColumn = Frame(x: 0, y: 25, width: 1792, height: 1415)
         #expect(effects == [.restore(window: WindowKey(rawValue: 1), binding: terminal11, frame: leftColumn)])
         #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: leftColumn))
+    }
+
+    @Test
+    func
+        `saving while building on the AW2724HF keeps its zones, and choosing the template while building on the MacBook gives the same layout there`()
+        throws
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        _ = state.handle(.setBuildMode(true))
+        let configuration = state.currentConfiguration
+        state.workspaces[1].arrangements[configuration]?.zoneLayout = ZoneLayout(
+            zones: wide.enumerated().map { Zone(id: ZoneID(rawValue: 100 + $0.offset), rect: $0.element) })
+        expectInvariantsHold(state)
+        #expect(state.activeZonesOnBuildDisplay == wide)
+        var settings = UserSettings()
+        let saved = settings.saveTemplate(named: "Wide", zones: state.activeZonesOnBuildDisplay ?? [])
+        #expect(saved)
+        #expect(settings.templates == [Template(name: "Wide", zones: wide)])
+
+        _ = state.handle(.setBuildMode(false))
+        TwoDisplayDesk.focus(Fixtures.macBookID, in: &state)
+        _ = state.handle(.setBuildMode(true))
+        _ = state.handle(.chooseTemplate(try #require(settings.templates.first), on: Fixtures.macBookID))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.buildDisplay == Fixtures.macBookID)
+        #expect(state.workspaces[0].arrangements[configuration]?.zoneLayout?.zones.map(\.rect) == wide)
+        #expect(state.activeZonesOnBuildDisplay == wide)
     }
 
     @Test func `the name loses its surrounding whitespace and each template is kept after the ones before it`() {

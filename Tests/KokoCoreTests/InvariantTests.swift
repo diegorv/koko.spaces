@@ -84,6 +84,38 @@ struct InvariantTests {
         #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
     }
 
+    @Test func `a build display on a connected display while building breaks no invariant`() {
+        var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        state.desk.view = .building
+        state.desk.buildDisplay = Fixtures.sideDisplay.id
+
+        #expect(state.invariantViolations() == [])
+    }
+
+    @Test(arguments: [DeskView.normal, .showingAll])
+    func `the checker reports a build display set outside build mode`(view: DeskView) {
+        var state = stateWithOneWindow
+        state.desk.view = view
+        state.desk.buildDisplay = Fixtures.mainDisplay.id
+
+        #expect(state.invariantViolations().map(\.invariant) == [.buildDisplayWhileBuilding])
+    }
+
+    @Test func `the checker reports build mode without a build display`() {
+        var state = stateWithOneWindow
+        state.desk.view = .building
+
+        #expect(state.invariantViolations().map(\.invariant) == [.buildDisplayWhileBuilding])
+    }
+
+    @Test func `the checker reports a build display that is not connected`() {
+        var state = stateWithOneWindow
+        state.desk.view = .building
+        state.desk.buildDisplay = Fixtures.sideDisplay.id
+
+        #expect(state.invariantViolations().map(\.invariant) == [.buildDisplayWhileBuilding])
+    }
+
     /// Workspace 2, shown on the side display, holding one shown window
     /// there with a free placement: every invariant holds.
     private var stateWithOneSideWindow: WorkspaceState {

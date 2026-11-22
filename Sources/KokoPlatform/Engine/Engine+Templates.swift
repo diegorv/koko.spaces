@@ -1,22 +1,22 @@
 import KokoCore
 
 extension Engine {
-    /// Save as template…: opens the name prompt for a template of the
-    /// active workspace's zones on the main display, in place of an open
-    /// rename prompt; does nothing outside build mode or without zones there.
+    /// Save as template…: opens the name prompt for a template of the zones
+    /// of the workspace on the build display, in place of an open rename
+    /// prompt; does nothing outside build mode or without zones there.
     package func openSaveTemplate() {
-        guard state.desk.view == .building, !(state.activeZonesOnMainDisplay ?? []).isEmpty else { return }
+        guard state.desk.view == .building, !(state.activeZonesOnBuildDisplay ?? []).isEmpty else { return }
         renaming = nil
         renamingTemplate = nil
         isNamingTemplate = true
     }
 
-    /// Saves the active workspace's zones on the main display as a template
+    /// Saves the zones of the workspace on the build display as a template
     /// named `name`, closes the prompt and writes the settings. A name the
     /// settings refuse (blank or taken) leaves the prompt open and saves
     /// nothing, as does a call while no template prompt is open.
     package func confirmSaveTemplate(named name: String) {
-        guard isNamingTemplate, settings.saveTemplate(named: name, zones: state.activeZonesOnMainDisplay ?? [])
+        guard isNamingTemplate, settings.saveTemplate(named: name, zones: state.activeZonesOnBuildDisplay ?? [])
         else { return }
         isNamingTemplate = false
         writeSettings([.templates])
@@ -54,14 +54,14 @@ extension Engine {
         renamingTemplate = nil
     }
 
-    /// Replaces the zones of your template named `name` with the active
-    /// workspace's zones on the main display, keeping its name, and writes
+    /// Replaces the zones of your template named `name` with the zones of
+    /// the workspace on the build display, keeping its name, and writes
     /// the settings. The app asks first, since it cannot be undone. Does
     /// nothing outside build mode, without zones there, or for a name none
     /// of yours has, so a built-in template is never overwritten.
     package func overwriteTemplate(named name: String) {
         guard state.desk.view == .building,
-            settings.overwriteTemplate(named: name, with: state.activeZonesOnMainDisplay ?? [])
+            settings.overwriteTemplate(named: name, with: state.activeZonesOnBuildDisplay ?? [])
         else { return }
         writeSettings([.templates])
     }

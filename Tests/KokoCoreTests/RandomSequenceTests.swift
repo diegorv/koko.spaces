@@ -37,7 +37,8 @@ struct RandomSequenceTests {
     /// or was dragged, snapped or placed freely, changed workspace by
     /// crossing to another display, seen there or dropped there,
     /// or moved by a new template, in which no digit switched or found no
-    /// workspace, or in which build mode was never entered and left, no
+    /// workspace, or in which build mode was never entered and left, never
+    /// entered on a display other than the main one, no
     /// workspace renamed or no new workspace cancelled, or in which show all
     /// never restored a window and never ended, or no workspace, active or
     /// not, was deleted and no delete refused for want of a spare workspace,
@@ -77,6 +78,7 @@ struct RandomSequenceTests {
         var cancels = 0
         var buildModeEntries = 0
         var buildModeExits = 0
+        var buildModeOffMain = 0
         var templateMoves = 0
         var renames = 0
         var showAlls = 0
@@ -220,6 +222,9 @@ struct RandomSequenceTests {
             case nil: break
             }
             if before.desk.view == .showingAll, state.desk.view != .showingAll { showAllEnds += 1 }
+            if let build = state.desk.buildDisplay, build != before.desk.buildDisplay, build != state.mainDisplay?.id {
+                buildModeOffMain += 1
+            }
             if state.desk.shown.keys.contains(where: { $0 != state.mainDisplay?.id && before.desk.shown[$0] == nil }) {
                 otherDisplayWorkspaces += 1
             }
@@ -247,6 +252,7 @@ struct RandomSequenceTests {
         #expect(cancels > 0, "seed \(seed)")
         #expect(buildModeEntries > 0, "seed \(seed)")
         #expect(buildModeExits > 0, "seed \(seed)")
+        #expect(buildModeOffMain > 0, "seed \(seed)")
         #expect(templateMoves > 0, "seed \(seed)")
         #expect(renames > 0, "seed \(seed)")
         #expect(showAlls > 0, "seed \(seed)")

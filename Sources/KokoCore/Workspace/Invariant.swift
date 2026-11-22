@@ -25,4 +25,6 @@ package enum Invariant: Equatable, Sendable, CaseIterable {
     case windowsOnAConnectedDisplay
     /// 9. No workspace is shown on two displays: the values of `desk.shown` are distinct.
     case noWorkspaceShownTwice
+    /// 10. `desk.buildDisplay` is set exactly when the view is building, and it names a connected display.
+    case buildDisplayWhileBuilding
 }

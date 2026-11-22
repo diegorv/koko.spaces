@@ -92,15 +92,20 @@ struct FocusedDisplayTests {
         case "shown window on the MacBook": _ = state.handle(.activated(pid: 501, focusedWindow: 11))
         // Window 12 is parked; Terminal's window 11 is shown on the MacBook.
         case "sibling": _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        // Build mode starts on the MacBook, then a click moves the focus to the AW2724HF.
         case "bring-in while building":
+            pointerDown(&state, at: onTheMacBook)
             _ = state.handle(.setBuildMode(true))
+            pointerDown(&state, at: onTheExternal)
             _ = state.handle(.activated(pid: 503, focusedWindow: 31))
         case "switch by number naming the MacBook": _ = state.handle(.switchToNumber(3, display: macBook))
         // With the focus on the AW2724HF, a switch to the workspace the
         // MacBook shows moves the focus there.
         case "switch to the MacBook's workspace": _ = state.handle(.switchTo(workspace1))
-        // ⌃⌥⌘N shows the new workspace on the main display until Issue 14.
-        case "new workspace": _ = state.handle(.newWorkspace)
+        // ⌃⌥⌘N acts on the focused display; with none (it went away), on the main display.
+        case "new workspace":
+            state.focusedDisplay = nil
+            _ = state.handle(.newWorkspace)
         default: _ = state.handle(.switchToNumber(1, display: nil))
         }
 

@@ -32,6 +32,7 @@ struct BuildModeTests {
         expectInvariantsHold(state)
         #expect(effects == [])
         expected.desk.view = .building
+        expected.desk.buildDisplay = main
         #expect(state == expected)
     }
 
@@ -92,6 +93,7 @@ struct BuildModeTests {
         _ = state.handle(.newWorkspace)
         // As show all (Issue 20) leaves the desk: workspace 1's windows back on screen.
         state.desk.view = .showingAll
+        state.desk.buildDisplay = nil
         state.windows[key(1)]?.visibility = .shown(frame: terminalFrame)
         state.windows[key(2)]?.visibility = .shown(frame: vimFrame)
         expectInvariantsHold(state)
@@ -109,7 +111,7 @@ struct BuildModeTests {
             state.desk
                 == Desk(
                     shown: [Fixtures.mainDisplay.id: workspace2], previous: [Fixtures.mainDisplay.id: workspace1],
-                    view: .building))
+                    view: .building, buildDisplay: main))
     }
 
     /// The main display's visible frame split in halves and thirds.
@@ -132,6 +134,7 @@ struct BuildModeTests {
         state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)] = .zone(
             id: ZoneID(rawValue: 2), display: main)
         state.windows[key(1)]?.visibility = .shown(frame: rightHalf)
+        _ = state.handle(.setBuildMode(true))
         expectInvariantsHold(state)
         return state
     }
@@ -227,7 +230,7 @@ struct BuildModeTests {
 
     /// Arrangement A: the MacBook's workspace holds Terminal's window 11
     /// (key 1) in the right half of its one layout, placed from the
-    /// AW2724HF as a switch there leaves it.
+    /// AW2724HF as a switch there leaves it, and is being built.
     private func placedFromTheExternal() throws -> WorkspaceState {
         var state = Fixtures.launchedState(
             displays: Fixtures.arrangementA,
@@ -238,6 +241,7 @@ struct BuildModeTests {
             id: zone.id, display: Fixtures.externalID)
         state.windows[key(1)]?.visibility = .shown(
             frame: Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: Fixtures.arrangementA[0].visibleFrame.rect)))
+        _ = state.handle(.setBuildMode(true))
         expectInvariantsHold(state)
         #expect(state.desk.shown[Fixtures.macBookID] == workspace1)
         return state
@@ -264,13 +268,124 @@ struct BuildModeTests {
                 == .zone(id: layout.zones[2].id, display: Fixtures.externalID))
     }
 
-    @Test func `choosing a template on the AW2724HF changes nothing until build mode works on every display`() throws {
+    @Test func `choosing a template on a display other than the build display changes nothing`() throws {
         var state = try placedFromTheExternal()
         let before = state
 
         #expect(state.handle(.chooseTemplate(try template("Thirds"), on: Fixtures.externalID)) == [])
         expectInvariantsHold(state)
         #expect(state == before)
+    }
+
+    @Test func `outside build mode choosing a template changes nothing`() throws {
+        var state = try rightHalfSnapped()
+        _ = state.handle(.setBuildMode(false))
+        let before = state
+
+        #expect(state.handle(.chooseTemplate(try template("Thirds"), on: main)) == [])
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
+    // MARK: On the focused display
+
+    @Test func `with the focus on the AW2724HF, build mode builds there and the build-mode panel names it`() {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+
+        #expect(state.handle(.toggleBuildMode) == [])
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .building)
+        #expect(state.desk.buildDisplay == Fixtures.externalID)
+        #expect(BuildModePanelModel(state)?.display == Fixtures.externalID)
+        #expect(BuildModePanelModel(state)?.workspace == workspace2)
+    }
+
+    @Test
+    func
+        `⌃⌥⌘M with the focus on the AW2724HF, then a click on the MacBook and Arrange this workspace, keeps building on the AW2724HF`()
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        _ = state.handle(.toggleBuildMode)
+        TwoDisplayDesk.focus(Fixtures.macBookID, in: &state)
+        expectInvariantsHold(state)
+        #expect(state.focusedDisplay == Fixtures.macBookID)
+
+        #expect(state.handle(.setBuildMode(true)) == [])
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .building)
+        #expect(state.desk.buildDisplay == Fixtures.externalID)
+    }
+
+    @Test func `leaving build mode on the AW2724HF clears the build display`() {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        _ = state.handle(.setBuildMode(true))
+
+        _ = state.handle(.setBuildMode(false))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+    }
+
+    /// Workspace 1 is the MacBook's, workspace 2 the AW2724HF's: each
+    /// switch re-asserts its own display.
+    @Test(arguments: [1, 2])
+    func `a switch on either display while building on the AW2724HF ends build mode and clears the build display`(
+        number: Int
+    ) {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        _ = state.handle(.setBuildMode(true))
+        let display = number == 1 ? Fixtures.macBookID : Fixtures.externalID
+
+        _ = state.handle(.switchToNumber(number, display: display))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+    }
+
+    @Test
+    func `choosing a template while building on the AW2724HF changes only the layout of the workspace shown there`()
+        throws
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        _ = state.handle(.setBuildMode(true))
+        let configuration = state.currentConfiguration
+        let macBookWorkspace = state.workspaces[0]
+        let thirds = try template("Thirds")
+
+        _ = state.handle(.chooseTemplate(thirds, on: Fixtures.externalID))
+
+        expectInvariantsHold(state)
+        #expect(state.workspaces[1].arrangements[configuration]?.zoneLayout?.zones.map(\.rect) == thirds.zones)
+        #expect(state.workspaces[0] == macBookWorkspace)
+        #expect(state.activeZonesOnBuildDisplay == thirds.zones)
+
+        let afterAW = state
+        #expect(state.handle(.chooseTemplate(try template("Full"), on: Fixtures.macBookID)) == [])
+        #expect(state == afterAW)
+    }
+
+    @Test func `a zone member is restored in the build display's visible frame`() throws {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let configuration = state.currentConfiguration
+        let layout = try #require(state.workspaces[1].arrangements[configuration]?.zoneLayout)
+        let external = Fixtures.arrangementA[1]
+        state.workspaces[1].arrangements[configuration]?.placements[MemberID(rawValue: 2)] = .zone(
+            id: layout.zones[1].id, display: Fixtures.externalID)
+        state.windows[key(2)]?.visibility = .shown(
+            frame: Frame(ZoneGeometry.frame(for: layout.zones[1].rect.fraction, in: external.visibleFrame.rect)))
+        _ = state.handle(.setBuildMode(true))
+        expectInvariantsHold(state)
+        let thirds = try template("Thirds")
+
+        let effects = state.handle(.chooseTemplate(thirds, on: Fixtures.externalID))
+
+        expectInvariantsHold(state)
+        let rightThird = Frame(ZoneGeometry.frame(for: thirds.zones[2].fraction, in: external.visibleFrame.rect))
+        #expect(effects == [.restore(window: key(2), binding: TwoDisplayDesk.notes21, frame: rightThird)])
     }
 
     @Test func `renaming trims surrounding whitespace and keeps the number`() {

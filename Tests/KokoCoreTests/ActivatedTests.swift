@@ -203,7 +203,7 @@ struct ActivatedTests {
             state.desk
                 == Desk(
                     shown: [Fixtures.mainDisplay.id: workspace2], previous: [Fixtures.mainDisplay.id: workspace1],
-                    view: .building))
+                    view: .building, buildDisplay: main))
         #expect(state.windows[key(2)]?.visibility == .shown(frame: mailFrame))
         #expect(memberWindows(of: workspace2, in: state) == [key(2), key(3)])
         #expect(memberWindows(of: workspace1, in: state) == [key(1)])
@@ -213,6 +213,57 @@ struct ActivatedTests {
         let placementsLeft = state.workspaces[0].arrangements.values.map(\.placements)
         #expect(placementsLeft.allSatisfy { $0[member(2)] == nil })
         #expect(state.shownWorkspace(on: main)?.lastFocused == member(2))
+    }
+
+    @Test
+    func
+        `while building on the AW2724HF, ⌘Tab to a window last shown on the MacBook brings it into the AW2724HF's workspace inside its visible frame`()
+        throws
+    {
+        let macBook = Fixtures.macBookID
+        let external = Fixtures.externalID
+        var state = TwoDisplayDesk.launched()
+        TwoDisplayDesk.focus(macBook, in: &state)
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.rename(WorkspaceID(rawValue: 3), to: "Mail"))
+        _ = state.handle(.setBuildMode(false))
+        TwoDisplayDesk.focus(external, in: &state)
+        _ = state.handle(.setBuildMode(true))
+        expectInvariantsHold(state)
+        #expect(state.windows[key(1)]?.visibility == .parked(lastShown: TwoDisplayDesk.terminalFrame))
+        #expect(state.desk.buildDisplay == external)
+
+        let effects = state.handle(.activated(pid: 501, focusedWindow: 11))
+
+        expectInvariantsHold(state)
+        let restored = try #require(state.windows[key(1)]).visibility
+        guard case .shown(let frame) = restored else {
+            Issue.record("Terminal is not shown")
+            return
+        }
+        #expect(effects == [.restore(window: key(1), binding: TwoDisplayDesk.terminal11, frame: frame)])
+        #expect(TwoDisplayDesk.external.visibleFrame.rect.contains(frame.rect))
+        #expect(state.windows[key(1)]?.display == external)
+        #expect(memberWindows(of: workspace2, in: state) == [key(1), key(2)])
+        #expect(
+            state.shownWorkspace(on: external)?.arrangements[state.currentConfiguration]?.placements[member(1)]
+                == .free(frame: frame, display: external))
+        #expect(state.focusedDisplay == external)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: Fixtures.arrangementA,
+                    apps: [
+                        Fixtures.app(pid: 501, windows: [Fixtures.window(11, frame)]),
+                        Fixtures.app(
+                            pid: 502, bundleID: "com.apple.Notes",
+                            windows: [Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+                    ])))
+
+        expectInvariantsHold(state)
+        #expect(memberWindows(of: workspace2, in: state) == [key(1), key(2)])
+        #expect(state.windows[key(1)]?.display == external)
     }
 
     @Test

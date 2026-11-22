@@ -15,7 +15,9 @@ struct ZoneResizeTests {
         }
         var state = Fixtures.launchedState(apps: [Fixtures.app(pid: 501, windows: windows)])
         let chosen = try #require(BuiltInTemplates.all.first { $0.name == template })
+        _ = state.handle(.setBuildMode(true))
         _ = state.handle(.chooseTemplate(chosen, on: main))
+        _ = state.handle(.setBuildMode(false))
         expectInvariantsHold(state)
         return state
     }

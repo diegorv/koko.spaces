@@ -15,9 +15,13 @@ extension WorkspaceState {
     /// filled afterwards by `assignWorkspacesToDisplays`, which gives it its
     /// `returning` workspace back. A desk that shows nothing yet (a first
     /// launch with no main display) shows the first workspace on the new
-    /// main display. When the main display then shows another workspace than
-    /// the one the name prompt is open for, the prompt closes and the view
-    /// leaves building, as a switch does: cancelling could no longer act on it.
+    /// main display. When the build display is gone, or it now shows
+    /// another workspace (a survivor's empty new workspace takes a lost
+    /// one), build mode ends as `setBuildMode(false)` ends it: the prompt
+    /// closes and the new workspace is kept, since cancelling could no
+    /// longer act on it and the panel would go on with another workspace.
+    /// This happens here, not in the desk re-assert, which waits while the
+    /// left button is down.
     ///
     /// Frames: every shown frame, last shown frame and free placement
     /// follows the display it is on (`fromOldDisplays`). Every tracked window
@@ -54,6 +58,7 @@ extension WorkspaceState {
         let gone = old.filter { !connected.contains($0.id) }
         if let focused = focusedDisplay, !connected.contains(focused) { focusedDisplay = nil }
 
+        let builtBefore = desk.buildDisplay.flatMap { desk.shown[$0] }
         if desk.shown.isEmpty, let first = workspaces.first { desk.shown[main.id] = first.id }
         var lost: [WorkspaceID] = []
         for display in gone {
@@ -67,9 +72,8 @@ extension WorkspaceState {
             desk.previous[display.id] = own
             desk.shown[display.id] = lost.removeFirst()
         }
-        if let prompt = namePrompt, desk.shown[main.id] != prompt {
-            namePrompt = nil
-            desk.view = .normal
+        if let build = desk.buildDisplay, !connected.contains(build) || desk.shown[build] != builtBefore {
+            endBuildMode()
         }
 
         /// A frame measured against the old displays, on the display its

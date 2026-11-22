@@ -6,15 +6,16 @@ extension WorkspaceState {
     /// another display shows. For a hidden workspace, the one `display`
     /// shows. Nil, which refuses the delete, while there are no more
     /// workspaces than connected displays (OQ-5), for a workspace that does
-    /// not exist, or when `display` shows nothing. Nil too for the main
+    /// not exist, or when `display` shows nothing. Nil too for the build
     /// display's `previous` while the name prompt is open: Cancel switches
-    /// the main display back to it, so it must stay.
+    /// the build display back to it, so it must stay.
     package func deleteDestination(of workspace: WorkspaceID, on display: DisplayID) -> WorkspaceID? {
-        guard let main = mainDisplay?.id, let here = desk.shown[display], workspaces.count > displays.count,
+        guard let here = desk.shown[display], workspaces.count > displays.count,
             workspaces.contains(where: { $0.id == workspace })
         else { return nil }
         guard let shownOn = desk.shown.first(where: { $0.value == workspace })?.key else {
-            return namePrompt != nil && workspace == desk.previous[main] ? nil : here
+            let isCancelDestination = namePrompt != nil && workspace == desk.buildDisplay.flatMap { desk.previous[$0] }
+            return isCancelDestination ? nil : here
         }
         if let previous = desk.previous[shownOn], previous != workspace, isHidden(previous) { return previous }
         return lowestHiddenWorkspace()

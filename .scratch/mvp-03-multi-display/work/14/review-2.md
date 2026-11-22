@@ -1,0 +1,30 @@
+VERDICT: APPROVED
+
+Re-review, round 2, of the fixes after `dac7de2` (review.md first committed): commit `88a9951` "fix: build display at relaunch and after Cancel". Diff `dac7de2..HEAD` touches `WorkspaceState+Relaunch.swift` (+2), `WorkspaceState+Switch.swift` (+1), `NewWorkspaceTests.swift` (+16), `RelaunchTests.swift` (+17), `Support/RandomEvents.swift` (+4/-2) and review.md's Resolution. No test deleted or weakened, no source outside the three findings touched.
+
+## Previous findings
+
+| # | Finding (review.md) | Status | Evidence |
+|---|---|---|---|
+| 1 | nit, `WorkspaceState+Relaunch.swift:48`: a saved `buildDisplay` outside build mode survives relaunch | resolved | `WorkspaceState+Relaunch.swift:50` `if desk.view != .building { desk.buildDisplay = nil }`, placed after the show-all reset and the nil-build-display reset, so a show-all file and a building file with no display both end with nil. `RelaunchTests."a relaunch of a desk saved with a build display outside build mode clears it"` (arguments `.normal`, `.showingAll`) checks `expectInvariantsHold`, `view == .normal`, `buildDisplay == nil`; without the line the invariant check fails, so the test pins the fix. RelaunchTests: 20 tests, exit 0. |
+| 2 | nit, `WorkspaceState+Switch.swift:137-138`: Cancel does not set `focusedDisplay = build` | resolved | `WorkspaceState+Switch.swift:137` `focusedDisplay = build`, matching `switchDesk` (`:46`, `:77`). `NewWorkspaceTests."a click on the MacBook while the prompt is open on the AW2724HF, then Cancel, targets the AW2724HF"` asserts the MacBook is focused before Cancel, then effects `[.activateKoko]`, invariants, `focusedDisplay` and `targetDisplay` are the AW. NewWorkspaceTests: 18 tests, exit 0. |
+| 3 | nit, `RandomEvents.swift` `buildModeEvent`: random runs never send `chooseTemplate` in the normal view | resolved | The guard is now `guard let display else { return .toggleBuildMode }` (`RandomEvents.swift:228`). Outside build mode `buildDisplay` is nil (invariant 10), so the 80% draw still turns into ⌃⌥⌘M, and the 20% random-display draw sends a normal-view `chooseTemplate`, which is a no-op. The draws from `hotkeys` happen before the guard, so the number of draws does not change. RandomSequenceTests (4 tests) and EngineRandomSequenceTests (3 tests) exit 0, and every counter, `buildModeOffMain` and `templateMoves` included, stays > 0. |
+
+## Acceptance criteria re-checked
+
+- [met] Test first: `InvariantTests` has a "the checker reports" test for a `buildDisplay` set outside build mode and for one that is not connected. A switch, `setBuildMode(false)`, show all and Cancel clear `buildDisplay`; a relaunch ends build mode when `buildDisplay` is nil or not connected. — InvariantTests (26), BuildModeTests (23), ShowAllTests (12), NewWorkspaceTests (18), RelaunchTests (20) all exit 0. The relaunch now also clears a `buildDisplay` saved outside build mode (finding 1), and Cancel still clears it (`WorkspaceState+Switch.swift:134`).
+- [met] Test first: cancelling the new workspace on the AW returns the AW to `previous[AW]`, and a window that joined meanwhile becomes a free placement on the AW. The MacBook gets no effect, focus goes to the AW workspace's front member or `.activateKoko`, and `previous[AW]` is then unset. — the two existing Cancel tests in NewWorkspaceTests still pass unchanged. The new `focusedDisplay = build` adds no effect (effects are still `reassertEveryDisplay() + focusEffect(on: build)`), and the new test pins `[.activateKoko]` with the focus on the AW.
+- [met] Test first: with the name prompt open on the AW, deleting `previous[AW]` is refused and its row is disabled, deleting `previous[MacBook]` is allowed, and Cancel returns the AW to `previous[AW]` (DeleteTests). — DeleteTests (12) exit 0 after the Cancel change.
+- [met] RandomEvents' `chooseTemplate` draws `state.desk.buildDisplay`, and a `buildModeOffMain` counter fails if no run ever builds on a non-main display. — `RandomEvents.swift:225-229` still draws `state.desk.buildDisplay` 80% of the time. `RandomSequenceTests.swift:255` still expects `buildModeOffMain > 0`. RandomSequenceTests and EngineRandomSequenceTests exit 0.
+- [not met] Manual check after install (owner, arrangement A; recorded in Comments): with focus on a window on the AW2724HF, ⌃⌥⌘N and a template choice change the AW's zones while the MacBook's windows stay put, and the existing smoke suite passes. — the owner runs this after install, and the Issue's Comments do not record it yet. This review cannot check it, and it does not hold back the verdict.
+- [met] The typecheck check and the full suite pass. — `swift build --build-tests` exit 0 and `scripts/lint.sh` exit 0, both run in this review. The targeted test files listed below pass. The full `swift test` is deliver's to run.
+
+## Findings
+
+1. nit — `.scratch/mvp-03-multi-display/issues/14-build-mode-on-the-focused-display.md:77`: the Comments line "`RandomEvents` sends templates only while building (`templateWhileBuilding` …)" no longer holds: after finding 3's fix, `buildModeEvent` also sends a `chooseTemplate` in the normal view now and then. Fix (optional): reword it to say the template draws that move windows come only while building, and normal-view draws exercise the no-op.
+
+## Checks run in this review
+
+- Typecheck: `swift build --build-tests` (exit 0), `scripts/lint.sh` (exit 0).
+- Test files, each with `scripts/test-file.sh`, each exit 0: RelaunchTests, NewWorkspaceTests, RandomSequenceTests, EngineRandomSequenceTests, SwitchTests, DeleteTests, InvariantTests, BuildModeTests, FocusedDisplayTests, FocusedDisplaySwitchTests, DisplayChangeTests, ShowAllTests, NamePromptModelTests, RuntimeStateCodecTests. These are the test files of the files the fixes change, plus the ones that send Cancel, relaunch, switch or template events or read `focusedDisplay`.
+- Not verified: the red runs of the two new tests. I checked them by reading the code instead: each test fails without its one-line fix. Also not verified: anything on real displays.

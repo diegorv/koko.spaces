@@ -151,7 +151,7 @@ The state in which the workspace shown on the build display (the display build m
 _Avoid_: edit mode, settings, editor (the editor is the MVP 04 zone layout editor), "modo montagem" in English text
 
 **Build-mode panel**:
-The small floating panel shown in build mode: the workspace name, the template picker per display (each of your templates with Rename… and Overwrite in its context menu), Done, "Delete workspace…" and "Save as template…".
+The small floating panel shown in build mode: the workspace name, the template picker for the build display (each of your templates with Rename… and Overwrite in its context menu), Done, "Delete workspace…" and "Save as template…".
 _Avoid_: settings window, inspector
 
 **Name prompt**:
