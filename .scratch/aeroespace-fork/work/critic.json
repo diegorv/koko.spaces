@@ -1,0 +1,204 @@
+{
+ "missing_use_cases": [
+  {
+   "title": "koko would manage the fork's own editor window",
+   "detail": "aeroespace-space has to float its own window with an on-window-detected rule. In koko, a regular app's standard window is always managed: it joins a workspace, gets parked on a switch and can snap, and 'no override exists'. Nobody mapped how the fork's window stays out of koko's way: an ignore list, show-on-every-workspace, or living inside koko, whose own windows are left alone.",
+   "evidence": [
+    "/tmp/aeroespace-space/docs/desktop-app.md:17-23",
+    "/tmp/aeroespace-space/docs/roadmap.md (Known limitations > Desktop app, last bullet)",
+    "docs/spec/eligibility-and-first-launch.md:3, :132"
+   ]
+  },
+  {
+   "title": "Fork-owned keys cannot live in koko's settings.json, and a bad file resets to defaults",
+   "detail": "When koko saves settings.json, 'keys koko does not know are still dropped', so modes, never-move, pull or title kept there by the fork would be erased. A file that does not decode is renamed to .bad and replaced with defaults. aeroespace-space instead keeps the old presets when the file is bad and refuses to save an invalid one.",
+   "evidence": [
+    "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:78-90, :93-108",
+    "/tmp/aeroespace-space/docs/capabilities.md (matrix row 'Follow edits to presets.toml')"
+   ]
+  },
+  {
+   "title": "Editing a display configuration that is not connected now",
+   "detail": "aeroespace-space draws a per-monitor preset on the screen it names and lets you edit the laptop-alone layout while docked. In koko, `koko state` prints only the current configuration, and settings.json variants carry only current-configuration zones. A hand edit replaces the layout in every configuration, so a laptop 50/50 versus desk 40/60 split cannot be authored from outside.",
+   "evidence": [
+    "/tmp/aeroespace-space/docs/desktop-app.md:36",
+    "docs/spec/koko-state.md (Multiple displays, 2nd bullet)",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:47, :51, :90"
+   ]
+  },
+  {
+   "title": "Copy a preset from another workspace, apps included",
+   "detail": "New Preset's 'A copy of workspace N' copies the arrangement and apps of any preset, including another workspace's or an unsaved draft. koko's 'New variant\u2026' copies only the active variant of the same workspace, and templates carry zones only, without seats.",
+   "evidence": [
+    "/tmp/aeroespace-space/docs/desktop-app.md:117",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:36",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:5"
+   ]
+  },
+  {
+   "title": "Unnumbered workspaces cannot be authored through the file",
+   "detail": "aeroespace-space presets address any workspace name. koko's settings.json variants accept keys 1...9 only, and unnumbered workspaces keep their variants in state.json only. A file-based fork could never write them.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:47, :50",
+    "/tmp/aeroespace-space/docs/presets-file.md:77"
+   ]
+  },
+  {
+   "title": "Drift reporting (planned in aeroespace-space) was not mapped",
+   "detail": "window-events (c) plans to report a manual resize or swap in a preset workspace without undoing it, and Issue 16 holds the suppression rule. In koko a divider drag rewrites the variant and a drop records a seat, so 'drift from the preset' has no meaning unless the fork keeps its own baseline. Drop it or redefine it explicitly.",
+   "evidence": [
+    "/tmp/aeroespace-space/.scratch/window-events/spec.md:12, :93",
+    "/tmp/aeroespace-space/.scratch/window-events/issues/16-drift-rule-for-manual-applies.md",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:155"
+   ]
+  },
+  {
+   "title": "A test strategy for a fork with no AeroSpace",
+   "detail": "aeroespace-space tests in four layers: unit tests with fakes, live tests, e2e against the real AeroSpace with a guard and restore log, and a probe tool. Nothing in the analysis says what the fork tests against once AeroSpace is gone: a fake koko channel, a live koko, or recorded `koko state` fixtures.",
+   "evidence": [
+    "/tmp/aeroespace-space/docs/testing.md:3-8, :19-31",
+    "/tmp/aeroespace-space/app/src/lib/fakes.ts"
+   ]
+  },
+  {
+   "title": "The presets file kept in dotfiles through a symlink",
+   "detail": "aeroespace-space follows the symlink chain on every write, so a link into dotfiles stays a link, and the release gate symlinks presets.toml. koko writes settings.json with Data.write(options: .atomic). From memory and not checked, that replaces a symlink with a regular file.",
+   "evidence": [
+    "/tmp/aeroespace-space/docs/desktop-app.md (Writing files, paragraph after the table)",
+    "/tmp/aeroespace-space/docs/roadmap.md (Presets 22 bullets, 'symlink presets.toml')",
+    "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:117"
+   ]
+  },
+  {
+   "title": "In-flight aeroespace-space work has no fate assigned",
+   "detail": "Open Issues include window-events (20 Issues), app-visual 01-03, e2e 19/20, presets 22/23/37/39/41 and variants 18/19. Most become moot without AeroSpace, and app-visual 01-02 is a pending UI refresh. Each needs a carry-over, cancel or redo decision for the fork.",
+   "evidence": [
+    "/tmp/aeroespace-space/docs/roadmap.md:104-165",
+    "/tmp/aeroespace-space/.scratch/window-events/issues/"
+   ]
+  }
+ ],
+ "unverified_or_wrong_claims": [
+  {
+   "title": "'already-in-koko' screens that are not built",
+   "detail": "u-placement marks the Variant row menu, the Monitor dialog (Move Now, Always on This Monitor), the Group Layout toggle and accordion cards, and New Preset's current-layout capture as already-in-koko. Sources has no accordion, seat or preferredDisplay code, and Variant.swift is a 'New' file in Issue 01. Recent commits only edit Issue files. Several drops also present the \u2303\u2325\u2318L cycle as existing, but it is Issue 01 answer 4, which is planned.",
+   "evidence": [
+    "grep -rli 'accordion|seat|preferredDisplay' Sources: no hits",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:16, :152",
+    "git log: 8fc1f43..3ed32d6 are Issue edits"
+   ]
+  },
+  {
+   "title": "UI classifications contradict each other and the gap lists",
+   "detail": "Modes are 'drop' in u-manage and u-placement but stay a gap in g-model-11, g-variants-monitors-07, g-surface-04 and g-delta-13. Pause is replace/drop/gap (g-apply-auto-07, g-surface-08), Health is replace and drop, the Monitor dialog is drop and already-in-koko, and Undo/Save is keep/adapt versus replace. One verdict per screen is needed before an architecture choice.",
+   "evidence": [
+    "u-manage vs u-placement vs u-editor lists in the synthesis"
+   ]
+  },
+  {
+   "title": "Accordion direction is not a zone attribute today",
+   "detail": "A drop cites Zone.swift:2-4 for 'accordion direction is an explicit zone attribute'. Zone holds only id and rect. The attribute is Issue 05's plan (answers 1 and 3).",
+   "evidence": [
+    "Sources/KokoCore/Zones/Zone.swift:2-4",
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:95-97"
+   ]
+  },
+  {
+   "title": "`koko state` cannot serve what the drops assign to it",
+   "detail": "Drops say the fork reads the active variant from `koko state`, and g-surface-02 wants window ids and focus. `koko state` has no variants, no window id or key, no focus, no shown or parked state, and no build mode or show-all flag. It reads the state file, so it lags by up to 3 s and shows the last-seen desk when koko is quit.",
+   "evidence": [
+    "docs/spec/koko-state.md:15, :22, 'Not covered' list"
+   ]
+  },
+  {
+   "title": "The command channel is not new: there is a design and existing seams",
+   "detail": "g-surface-01 is called NEW, but .scratch/archive/cli-control/spec.md already designs a per-user Unix socket, a read model, a revision counter and watch. future-candidates.md trimmed it (no revision guards, watch replaced by the notification plus `koko state`). koko://switch, the deskChanged notification and snapshot.json exist today (ADR-0009), and 'a CLI that changes anything' was a recorded out-of-scope decision.",
+   "evidence": [
+    ".scratch/archive/cli-control/spec.md:13, :27-35",
+    "docs/decisions/future-candidates.md:98, :154-157, :176-177",
+    "docs/adr/0009-bar-bridge-before-the-cli.md",
+    "docs/spec/koko-state.md ('Not covered', 1st bullet)"
+   ]
+  },
+  {
+   "title": "'Remembered across restarts' contradicts Issue 01",
+   "detail": "g-variants-monitors-02 and the drop 'koko keeps the active variant in its own runtime state' assume each workspace comes back on its last variant. Issue 01 plans the opposite: the relaunch starts on the first (default) variant. Either the owner reverses answer 6 or the gap is dropped.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:55, :154"
+   ]
+  },
+  {
+   "title": "'koko has no gap setting' is true, but the gap math already exists",
+   "detail": "There is no gap setting. ZoneGeometry.frame already takes a gap parameter that every caller leaves at 0, so g-delta-16 (gaps) is a settings and wiring job, not new geometry.",
+   "evidence": [
+    "docs/spec/zones-drag-and-snap.md:55-61",
+    "Sources/KokoCore/Zones/ZoneGeometry.swift:10-26"
+   ]
+  }
+ ],
+ "ui_gaps": [
+  {
+   "title": "The editor's 'adapt' screens are built on the tree model",
+   "detail": "Preview, Dividers, drag and drop, Inspector and undo import the tree types (PresetNode, Group, Layout, Orientation, Which) and build.ts/capture.ts directly. That is about 17 lib files and roughly 1,700 lines in the core editor modules. Moving them to flat zone rects is closer to a rewrite than an 'adapt', and that sizing should feed the architecture choice.",
+   "evidence": [
+    "/tmp/aeroespace-space/app/src/lib/edit.ts:4-6",
+    "/tmp/aeroespace-space/docs/desktop-app.md:493 (webview imports src/ core directly)"
+   ]
+  },
+  {
+   "title": "Make Default and variant order have no koko counterpart",
+   "detail": "The sidebar's Make Default writes `default = true`. In koko the default is the first variant, the panel has no reordering, and the order changes only by hand in settings.json. The fork needs a reorder command in koko, or the screen goes.",
+   "evidence": [
+    "/tmp/aeroespace-space/docs/desktop-app.md:80",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:88, :154"
+   ]
+  },
+  {
+   "title": "Rename and New validation must follow koko's rules",
+   "detail": "aeroespace-space allows letters, digits, - and _ in names. koko trims names, compares them ignoring case, and allows at most 9 variants, and a variant renamed by hand counts as a new one. The Rename dialog's inline loader errors would need koko's rules and koko's replies.",
+   "evidence": [
+    "/tmp/aeroespace-space/docs/desktop-app.md:82",
+    "/tmp/aeroespace-space/docs/presets-file.md:408",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:36, :90"
+   ]
+  },
+  {
+   "title": "Seats that koko records on its own are not shown in the editor",
+   "detail": "In Issue 04, a drop or a \u2303\u2325\u2318F-key snap seats the app with no Save, so koko writes seats the editor did not author. The editor needs to show them live and say what happens when a drag overrides a seat set in the editor.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:5"
+   ]
+  },
+  {
+   "title": "Editing while koko is in build mode or show all",
+   "detail": "The editor and koko's build-mode panel would edit the same variant. `koko state` does not say whether build mode or show all is on. Nothing says whether the editor locks, warns or merges.",
+   "evidence": [
+    "docs/spec/koko-state.md ('Not covered', 2nd bullet)",
+    "docs/spec/build-mode-and-templates.md"
+   ]
+  },
+  {
+   "title": "Sidebar mini-drawings conflict with a koko scope decision",
+   "detail": "Each preset row shows a small drawing of its boxes. koko's future-candidates rated zone-layout thumbnails 'too complex' (MVP 05 Issue 03). That matters if the sidebar moves into koko (arch-c-native).",
+   "evidence": [
+    "/tmp/aeroespace-space/docs/desktop-app.md:70",
+    "docs/decisions/future-candidates.md ('Too complex' table, MVP 05 Issue 03 row)"
+   ]
+  }
+ ],
+ "questions_for_owner": [
+  "ADR-0001 calls the first TypeScript/Tauri PoC that drove AeroSpace 'a source of requirements and lessons only; no code is carried over\u2026 no web view and no second runtime'. Is aeroespace-space that PoC, and does keeping the fork as a Tauri app (arch-a/b) reopen this ADR?",
+  "The aeroespace-space app's release gate (presets 22) and its scope ADR (presets 23, keep, freeze or retire each app Issue after a dogfood week) are still open. Which editor screens do you actually use each day, so we know which ones are worth porting?",
+  "Should koko leave the fork's editor window alone (visible on every workspace, like the old float rule), or manage it like any other window?",
+  "While koko runs, may the fork write settings.json? Today koko overwrites hand edits on its next write and drops unknown keys. Or must every write go through a live command channel?",
+  "For that channel, do we bring back the archived cli-control design (Unix socket, revision, watch), or the trimmed version future-candidates.md settled on (commands plus the deskChanged notification plus `koko state`)?",
+  "After a relaunch, should a workspace start on its first variant (your Issue 01 answer 6) or on the last one used (aeroespace-space's state.json behaviour)?",
+  "When you drag a window to another zone, should that overwrite a seat you set in the editor, or does the editor's seat win?",
+  "Do you need to edit the laptop-alone layout while docked (and the other way round), or only the configuration that is connected now?",
+  "Must the fork handle unnumbered workspaces, which koko keeps out of settings.json?",
+  "What are the fork's name, bundle id and config folder? (aeroespace-space's window-events-ax spec:362 already says 'renamed kokospace'.) Does the fork keep a `presets` CLI at all, or only the editor?",
+  "For each in-flight aeroespace-space Issue (window-events 01-20, app-visual 01-03, e2e 19/20, presets 22/23/37/39/41, variants 18/19): carry it over, cancel it, or redo it against koko?",
+  "Do the fork's settings need to live in dotfiles through a symlink, as presets.toml does today?",
+  "Neither repo records a two-display hand check (aeroespace-space roadmap: 'Nothing has been tested with two monitors'; koko's multi-display status is mostly unchecked). Which per-monitor behaviours do you rely on daily on the MacBook Air + AW2724HF, so they are specified and hand-checked first?"
+ ]
+}

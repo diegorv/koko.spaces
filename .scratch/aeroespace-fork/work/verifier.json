@@ -1,0 +1,741 @@
+{
+ "verdicts": [
+  {
+   "gap_id": "g-model-01",
+   "verdict": "overstated",
+   "reason": "The code lacks variants, but Issue 01 (ready-for-agent) already specifies exactly this model: a Variant {name, arrangements}, Workspace.variants of 1 to 9 with the first as default, and activeVariant. The gap's 'schema bump with no migration' contradicts Issue 01, which deliberately takes no state.json schema step and decodes old files as 'Variant 1'. The cited Issue 01 lines 24-35 are stale; the answers are now at :152-155.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:9,16-18,85",
+    "Sources/KokoCore/Workspace/Workspace.swift:9",
+    "Sources/KokoCore/Zones/ZoneLayout.swift:12-14"
+   ]
+  },
+  {
+   "gap_id": "g-model-02",
+   "verdict": "refuted",
+   "reason": "Issue 04 now specifies seats: [ZoneID: [BundleID]] on Arrangement, keyed by the arrangement's own zone ids, plus the seatNewcomer, seatApp and reseat reducer rules. Its 'NEW' question is answered: snapping a window by drop or \u2303\u2325\u2318F-N records or moves its app's seat, and a \u21e7-drop or a send away removes it (Issue 01 answer 7, no Save). Code has none of it yet (Placement.swift:2-5).",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:5,19,27-34,38-40",
+    "Sources/KokoCore/Workspace/Placement.swift:2-5"
+   ]
+  },
+  {
+   "gap_id": "g-model-03",
+   "verdict": "overstated",
+   "reason": "The koko_today claims are true in code (Zone.swift:2-10, Template.swift:6), but Issue 05 (ready-for-agent) plans Zone.accordion (h/v), accordionPadding 30 in settings.json and fixed-edge offsets. Issue 05 keeps Template.zones as [ZoneRect] and adds a separate accordions: [TemplateAccordion] list instead of zone specs. Only the fork-side mapping of root h_/v_accordion is new.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:3,18-22,26,60",
+    "Sources/KokoCore/Zones/Zone.swift:2-10",
+    "Sources/KokoCore/Zones/Template.swift:4-12",
+    "/tmp/aeroespace-space/src/build.ts:104-115"
+   ]
+  },
+  {
+   "gap_id": "g-model-04",
+   "verdict": "refuted",
+   "reason": "Issue 05 fixes the stack order explicitly: ascending window key, the order \u2303\u2325\u2318C already uses, decided in one place (accordionStack). It also says no entry order is stored. Issue 04 says the seat-list order is kept but has no other meaning. Window keys come from a counter at join, so the order is first-seen order.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:3,28,59",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:73",
+    "Sources/KokoCore/Workspace/WorkspaceState+Cycle.swift:5-8,25",
+    "Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:11"
+   ]
+  },
+  {
+   "gap_id": "g-model-05",
+   "verdict": "confirmed",
+   "reason": "ZoneLayout is a flat [Zone] of fractional rects with no tree. A divider moves the whole aligned line. The aero fixture does nest a tiles group inside an accordion inside a tiles group, so that shape cannot be expressed in koko. No Issue covers translating trees, and the full zone editor is only an MVP 04 glossary entry.",
+   "evidence": [
+    "Sources/KokoCore/Zones/ZoneLayout.swift:4-5",
+    "docs/spec/zone-resize.md:15",
+    "/tmp/aeroespace-space/tools/probe/fixtures/app-screens.toml:45-55",
+    "GLOSSARY.md:161-162"
+   ]
+  },
+  {
+   "gap_id": "g-model-06",
+   "verdict": "confirmed",
+   "reason": "Zones are fixed rects that change only by template choice or a divider drag, and no Issue adds drop-out or collapse. Issue 05 covers only the accordion case: a missing app takes no edge. aeroespace-space does drop empty slots and rescale shares.",
+   "evidence": [
+    "Sources/KokoCore/Zones/ZoneLayout.swift:4-5",
+    "docs/spec/build-mode-and-templates.md:162",
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:62",
+    "/tmp/aeroespace-space/docs/apply.md:98-108",
+    "/tmp/aeroespace-space/src/build.ts:91-101"
+   ]
+  },
+  {
+   "gap_id": "g-model-07",
+   "verdict": "confirmed",
+   "reason": "chooseTemplate remaps only .zone placements and free ones stay. Issue 04 keeps windows no seat names free ('keep'), so nothing stacks every window of the workspace. It is partly mitigated: once each app has been snapped into the Full zone, it is seated and its later windows go there (Issue 04:5).",
+   "evidence": [
+    "Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:44-52,68-73",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:5,133",
+    "/tmp/aeroespace-space/docs/presets-file.md:99",
+    "/tmp/aeroespace-space/docs/apply.md:108"
+   ]
+  },
+  {
+   "gap_id": "g-model-08",
+   "verdict": "refuted",
+   "reason": "This is not an open decision. Issue 04 takes the default that a seat is per app (bundle id), not per title or which, so every window of a seated app that opens goes to its zone. Gather takes one window per seated app (the lowest window key) and none if the workspace already has one. Issue 03 answer 3 matches: bundle id only.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:49,67,71",
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:92"
+   ]
+  },
+  {
+   "gap_id": "g-model-09",
+   "verdict": "confirmed",
+   "reason": "There are seven built-ins and none is a two-zone top/bottom split. Build mode cannot split or delete zones, settings.json is read only at launch, and dividers clamp at 0.1. future-candidates.md:107 does suggest adding shapes as built-ins first. Issue 01 lets hand-made variants carry arbitrary zones, but only through a relaunch.",
+   "evidence": [
+    "Sources/KokoCore/Zones/BuiltInTemplates.swift:9-26",
+    "Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:11",
+    "docs/spec/build-mode-and-templates.md:162",
+    "docs/decisions/future-candidates.md:107",
+    "docs/spec/persistence-and-recovery.md:133,195"
+   ]
+  },
+  {
+   "gap_id": "g-model-10",
+   "verdict": "overstated",
+   "reason": "The description of koko is right: there is one arrangement per display configuration, and DisplayConfigurationID is the sorted set of display ids. But the per-showing-display layout is not merely 'NEW'. In MVP 03 answer 6 the owner rejected 'a separate layout per monitor' and chose one layout per workspace and configuration, so building it reverses an owner decision.",
+   "evidence": [
+    "Sources/KokoCore/Displays/DisplayConfigurationID.swift:1-8",
+    "docs/decisions/mvp-03-scope.md:113",
+    "docs/adr/0010-a-workspace-per-display.md:27"
+   ]
+  },
+  {
+   "gap_id": "g-model-11",
+   "verdict": "confirmed",
+   "reason": "No Issue or spec covers modes. Issue 01 adds only a cycle on the focused workspace. aeroespace-space's [[mode]] is as described.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/spec.md:7-14",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:30",
+    "/tmp/aeroespace-space/docs/presets-file.md:334-353"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-01",
+   "verdict": "overstated",
+   "reason": "The claims are accurate for the code: a newcomer joins free (Observed.swift:233-234), and only sendFrontWindow and chooseTemplate move windows by command. But Issue 04 (ready-for-agent) already specifies every part of what_to_build: seatNewcomer in apply, seating on send and \u2318Tab bring-in, the variant-change seat step, and gatherSeatedApps. The cited Issue 04 lines 28-31 are stale; the answers are at :130-133.",
+   "evidence": [
+    "Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:233-235",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:37-52"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-02",
+   "verdict": "refuted",
+   "reason": "Issue 04 specifies it now. seatNewcomer acts only on the window that joined, and on a variant change a member's remembered placement wins over its app's seat. Idempotent re-apply is a criterion ('a second apply changes no state and gathers nothing').",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:39-40,48,51,70,115"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-03",
+   "verdict": "overstated",
+   "reason": "Issue 04 specifies gather: only from hidden workspaces, parked and not left alone, the lowest window key, one window per app, and on a variant change only. So 'when gather runs must be decided' is already settled. The one real gap: Issue 04 does not exclude windows that the hidden workspace's own variant seats, which aeroespace-space's pool rule does.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:49-52,71",
+    "/tmp/aeroespace-space/docs/apply.md:118"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-04",
+   "verdict": "refuted",
+   "reason": "A default rule is already taken: a seat takes every window of its app (bundle id only), and gather picks the lowest window key. Window keys come from a counter at join, and Issue 05 says a new window has the highest key, so key order is first-seen order.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:49,67",
+    "Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:11",
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:59"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-05",
+   "verdict": "refuted",
+   "reason": "The precedence is settled. Issue 03 says a ruled window joins its workspace through Issue 04's join path, which seats it. Issue 04 says a seat never picks a workspace or display and that Issue 03 calls seatNewcomer after routing. Deriving rules from variants is an optional new idea; the 'no seed needed' point holds, since relaunch and first launch seat nothing (04:41).",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:16,34",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:41,45"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-06",
+   "verdict": "overstated",
+   "reason": "On-demand re-apply is partly planned: \u2303\u2325\u2318L with one variant, or choosing the current variant in the build panel, re-runs the seat step and gather (Issue 04:51; Issue 01:39). There is no dedicated hotkey or menu row, and with two or more variants \u2303\u2325\u2318L cycles away from the current one.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:51",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:30,39"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-07",
+   "verdict": "confirmed",
+   "reason": "No Issue has a pause or off switch, and Issue 04 seats on every open or join of a seated app. The only per-window opt-out is a \u21e7-drag, which also removes the seat.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:5,28,31",
+    "/tmp/aeroespace-space/docs/daemon.md:265-283"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-08",
+   "verdict": "confirmed",
+   "reason": "There is no per-app ignore or never-move list (OQ-11 deferred). Gather is limited to hidden workspaces and to variant changes, which lowers the risk.",
+   "evidence": [
+    "docs/spec/eligibility-and-first-launch.md:131",
+    "docs/decisions/open-questions.md:56-57",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:49,52",
+    "/tmp/aeroespace-space/docs/presets-file.md:355-363"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-09",
+   "verdict": "overstated",
+   "reason": "Per-configuration layouts exist and the description is right. The 'not covered per display' half was the owner's explicit choice (MVP 03 answer 6), not an oversight. Building it reopens that answer.",
+   "evidence": [
+    "docs/spec/displays.md:43",
+    "docs/decisions/mvp-03-scope.md:113",
+    "Sources/KokoCore/Workspace/Workspace.swift:9"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-10",
+   "verdict": "confirmed",
+   "reason": "A display change, including a resolution change, refits zoned windows and is triggered by didChangeScreenParametersNotification. A visible-frame-only change (the Dock) is explicitly not a display change and does not refit.",
+   "evidence": [
+    "docs/spec/displays.md:101,185,228",
+    "Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:57-58"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-11",
+   "verdict": "overstated",
+   "reason": "Settings are read once at launch and an undecodable file is set aside, which is true. But the Issues do say how an edit reaches koko: Issue 01 says a hand edit is read at the next launch and koko's next variant write replaces it, and Issue 03's manual check edits while koko is stopped. A live watcher is genuinely new, but the lack of one is a stated design, not an omission.",
+   "evidence": [
+    "Sources/KokoCore/Settings/UserSettings.swift:3-4",
+    "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:5-9",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:54",
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:84",
+    "docs/spec/persistence-and-recovery.md:149,195"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-12",
+   "verdict": "overstated",
+   "reason": "Failed moves are only logged, which is true. But 'the read model lacks which app each zone is for' is about to change: Issue 04 adds `apps` (seated bundle ids in order) to ReadModel.Zone. There is still no empty-zone HUD and no size read-back.",
+   "evidence": [
+    "docs/spec/parking-and-rescue.md:87-91",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:55",
+    "docs/spec/zones-drag-and-snap.md:235"
+   ]
+  },
+  {
+   "gap_id": "g-apply-auto-13",
+   "verdict": "confirmed",
+   "reason": "The only inbound command is koko://switch?number=N, which is dropped while untrusted. The socket CLI is archived, and its spec says the URL grows no agent commands. MVP 02 scoped out a CLI that changes anything.",
+   "evidence": [
+    "Sources/KokoCore/Events/SwitchURL.swift:1-33",
+    "Sources/KokoSpaces/AppDelegate.swift:22-37",
+    ".scratch/archive/cli-control/spec.md:55",
+    "docs/decisions/mvp-02-scope.md:52"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-01",
+   "verdict": "refuted",
+   "reason": "The gap says Issue 01 is 'still needs-triage with no test-first criteria'. That is false: it is ready-for-agent with full criteria. What the gap proposes (variants list, active index, \u2303\u2325\u2318L, New/Rename/Delete, the per-configuration arrangements map, and the GLOSSARY Variant entry with 'variant' dropped from Avoid) is exactly Issue 01.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:9,16-17,29-41,77,100-141"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-02",
+   "verdict": "refuted",
+   "reason": "It is already settled. Issue 01 saves activeVariant in state.json, yet a relaunch deliberately activates variant 0 (owner answer 6), and there is a RelaunchTests criterion for it. There is no schema bump (old files decode). The divergence from aeroespace-space, which remembers the variant across restarts, is real but chosen by the owner.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:17-18,53,108,154",
+    "/tmp/aeroespace-space/src/variants.ts:36-49"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-03",
+   "verdict": "overstated",
+   "reason": "The facts are right: settings are read at launch, koko's write replaces an outside edit of that key, and the read model is not the state file. But Issue 01 already chose one owner: state.json is the truth and settings.json is a copy koko writes and reads back at launch. What is missing is only a live path for an outside editor.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:47-48,54,84",
+    "Sources/KokoCore/ReadModel/ReadModel.swift:1-7",
+    "docs/spec/persistence-and-recovery.md:195"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-04",
+   "verdict": "confirmed",
+   "reason": "The only external write is the switch URL, and `koko state` only reads. Issue 01's chooseVariant(Int, on:) is by index and acts only on the build display in build mode, so nothing selects a variant by name from outside.",
+   "evidence": [
+    "Sources/KokoCore/Events/SwitchURL.swift:6-33",
+    "docs/spec/koko-state.md:45",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:31,35",
+    ".scratch/archive/cli-control/spec.md:55"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-05",
+   "verdict": "confirmed",
+   "reason": "Neither the read model nor BarSnapshot carries variants. Issue 01 explicitly takes the default that `koko state`, the bar snapshot and the status menu do not show variants.",
+   "evidence": [
+    "Sources/KokoCore/ReadModel/ReadModel.swift:107-141",
+    "Sources/KokoCore/BarSnapshot/BarSnapshot.swift:22-47",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:94"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-06",
+   "verdict": "confirmed",
+   "reason": "Outside build mode, Issue 01 plans only the \u2303\u2325\u2318L cycle, with no menu row and no HUD. The panel list works only while building.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:30,64-65,90",
+    "/tmp/aeroespace-space/src/pick.ts:12-24"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-07",
+   "verdict": "confirmed",
+   "reason": "No mode concept exists in any Issue, the spec or the glossary.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/spec.md:7-14",
+    "/tmp/aeroespace-space/docs/presets-file.md:334-353"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-08",
+   "verdict": "overstated",
+   "reason": "Issue 01's activateVariant already covers a hidden workspace: it changes state with no effect, and the next switch restores at the new placements. But the claim 'Issue 04's gather runs at that show' contradicts Issue 04, where gather runs on a variant change only, not on a switch.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:23",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:52"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-09",
+   "verdict": "confirmed",
+   "reason": "Correct: in MVP 03 answer 6 the owner rejected a separate layout per monitor, and ADR-0010 keeps arrangements per configuration. The cited line is :111, but the answer-6 row is at :113.",
+   "evidence": [
+    "docs/decisions/mvp-03-scope.md:113",
+    "docs/adr/0010-a-workspace-per-display.md:27",
+    "Sources/KokoCore/Displays/DisplayConfigurationID.swift:1-8"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-10",
+   "verdict": "overstated",
+   "reason": "Display has only id, frame, visibleFrame and isMain. In fixture A the AW is at x=-242, so aeroespace-space's x-sort puts the AW first while koko's reading order puts main (the MacBook) first. But Issue 03 already plans LiveDisplayProvider.names() (NSScreen.localizedName) for the Settings 'Workspace displays' picker; only adding names to Display or `koko state` and an isBuiltIn flag are new.",
+   "evidence": [
+    "Sources/KokoCore/Displays/Display.swift:2-16",
+    "Sources/KokoCore/Workspace/WorkspaceState.swift:79-86",
+    "Tests/KokoCoreTests/Support/Fixtures.swift:29",
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:47",
+    "/tmp/aeroespace-space/src/monitor-pattern.ts:35-38"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-11",
+   "verdict": "confirmed",
+   "reason": "Issue 02 is ready-for-agent with the \u2303\u2325\u2318\u2192/\u2190 swap, arrow keys in bindableKeys and Hotkey.keyCodes, and no URL or menu item. Correction: it is committed (git status is clean), not 'uncommitted in the working tree', and all six Issues are ready-for-agent.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:11,21-27,36,47,68"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-12",
+   "verdict": "overstated",
+   "reason": "The soft preference is right. But the 'open question' is answered: Issue 03 says the preferred display is used only when a ruled window opens ('nothing else uses it'), and switches, \u2318Tab, comebacks and display changes keep ADR-0010's rules. Issue 03 also already plans ADR-0011 amending ADR-0010.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:42-43,56-57",
+    "docs/adr/0010-a-workspace-per-display.md:17,39"
+   ]
+  },
+  {
+   "gap_id": "g-variants-monitors-13",
+   "verdict": "confirmed",
+   "reason": "Issue 04 covers only 'keep' for windows no seat names. There is no per-variant `others` policy, and sending to a hidden workspace is the existing reversible send.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:5,133",
+    "docs/adr/0003-park-off-screen-not-native-spaces.md:7",
+    "/tmp/aeroespace-space/docs/presets-file.md:105-113"
+   ]
+  },
+  {
+   "gap_id": "g-health-capture-01",
+   "verdict": "overstated",
+   "reason": "'Not in daily-workflow-gaps' is wrong for two items: Issue 04 adds `apps` per zone and Issue 05 adds `accordion` to the read model. Variants are explicitly left out (Issue 01:94), and window keys and stack order are absent. The Issues also disagree: Issue 04 bumps schemaVersion from '4 on today's main', but main is 3 (ReadModel.swift:133), and Issue 05 keeps 3.",
+   "evidence": [
+    "Sources/KokoCore/ReadModel/ReadModel.swift:107-133",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:55",
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:56",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:94"
+   ]
+  },
+  {
+   "gap_id": "g-health-capture-02",
+   "verdict": "confirmed",
+   "reason": "The read model has no focus flag, and the spec says which window or display has focus is not printed. The CLI reads only state.json.",
+   "evidence": [
+    "docs/spec/koko-state.md:46",
+    "Sources/KokoCore/ReadModel/ReadModel.swift:19-44",
+    "Sources/KokoCore/ReadModel/KokoCommand.swift:23-26"
+   ]
+  },
+  {
+   "gap_id": "g-health-capture-03",
+   "verdict": "overstated",
+   "reason": "The new keys are already contained entry by entry. Issue 01 ignores an undecodable `variants` entry and drops bad definitions one by one, Issue 03 reads a bad appRules or preferredDisplays entry as empty, and Issue 05 drops bad accordion entries. So 'one typo loses every variant and rule into settings.json.bad' holds only for a whole-file decode failure, such as a JSON syntax error. The user is still not told.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:46,50",
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:22,59",
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:19,65",
+    "docs/spec/persistence-and-recovery.md:149"
+   ]
+  },
+  {
+   "gap_id": "g-health-capture-04",
+   "verdict": "confirmed",
+   "reason": "Rules (Issue 03) and seats (Issue 04) compose: the rule picks the workspace and the seat picks the zone. Nothing warns when an app is seated in workspace N but ruled to M or has no rule. Today a new window joins where it opened.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:16,33-34",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:45",
+    "Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:233-235"
+   ]
+  },
+  {
+   "gap_id": "g-health-capture-05",
+   "verdict": "overstated",
+   "reason": "'Issue 03 does not say how an app is picked' is false. Its '+' opens an NSOpenPanel on /Applications and reads the bundle id, and rows show AppDisplayName or the bundle id. There is still no 'not installed' mark for hand-edited ids.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:46",
+    "Sources/KokoPlatform/Apps/AppDisplayName.swift:5-21"
+   ]
+  },
+  {
+   "gap_id": "g-health-capture-06",
+   "verdict": "refuted",
+   "reason": "Issue 03's 'Workspace displays' section already shows each display by its macOS name and adds a 'Not connected' option when the saved display is absent. It plans LiveDisplayProvider.names() for that. Only exposing names in `koko state` for the fork is new.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:47-48,80"
+   ]
+  },
+  {
+   "gap_id": "g-health-capture-07",
+   "verdict": "confirmed",
+   "reason": "koko-state.md says schemaVersion is always 3 in its text and 2 in its Fixed values table, while the code is 3. BarSnapshot protocolVersion is 1, and KokoCommand accepts only `state` and help, with no --version.",
+   "evidence": [
+    "docs/spec/koko-state.md:13,62",
+    "Sources/KokoCore/ReadModel/ReadModel.swift:133",
+    "Sources/KokoCore/BarSnapshot/BarSnapshot.swift:95",
+    "Sources/KokoCore/ReadModel/KokoCommand.swift:39-49"
+   ]
+  },
+  {
+   "gap_id": "g-health-capture-08",
+   "verdict": "confirmed",
+   "reason": "Outsiders see only the snapshot's pid and ready. Nothing is written before `launched`, so the previous run's pid stays. `koko state` prints the last-saved desk when koko is not running, and trust and tiling are not exported.",
+   "evidence": [
+    "docs/spec/bar-bridge.md:21-22,84",
+    "Sources/KokoCore/ReadModel/KokoCommand.swift:23-26"
+   ]
+  },
+  {
+   "gap_id": "g-health-capture-09",
+   "verdict": "confirmed",
+   "reason": "Settings are read once at launch, and a save drops keys koko does not know. There is no reload, no dry run and no inbound command other than the switch URL.",
+   "evidence": [
+    "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:5-9,77-82",
+    "docs/spec/persistence-and-recovery.md:195",
+    "Sources/KokoSpaces/AppDelegate.swift:26-37"
+   ]
+  },
+  {
+   "gap_id": "g-surface-01",
+   "verdict": "confirmed",
+   "reason": "The only outside input is the switch URL, which is dropped while untrusted and sends no reply. Engine exposes only send(_:), with no perform, and the CLI only reads.",
+   "evidence": [
+    "Sources/KokoSpaces/AppDelegate.swift:22-37",
+    "Sources/KokoPlatform/Engine/Engine.swift:194",
+    "Sources/KokoCore/ReadModel/KokoCommand.swift:35-50",
+    "docs/adr/0009-bar-bridge-before-the-cli.md:15,24"
+   ]
+  },
+  {
+   "gap_id": "g-surface-02",
+   "verdict": "confirmed",
+   "reason": "The read model's Window has app, bundleId, display, title, placement and zone, with no window key, shown or parked flag, or focus. It reads state.json from disk. The stale '2' in koko-state.md Fixed values is confirmed.",
+   "evidence": [
+    "Sources/KokoCore/ReadModel/ReadModel.swift:46-78",
+    "docs/spec/koko-state.md:46-47,62",
+    "Sources/KokoCore/ReadModel/KokoCommand.swift:23-26"
+   ]
+  },
+  {
+   "gap_id": "g-surface-03",
+   "verdict": "confirmed",
+   "reason": "No Issue plans selecting a variant by workspace and name from outside, and Event has no variant case today. The 'reseat now' part is partly planned: re-choosing the current variant or \u2303\u2325\u2318L with one variant re-runs the seat step (Issue 04:51).",
+   "evidence": [
+    "Sources/KokoCore/Events/Event.swift:5-56",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:31,35",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:51"
+   ]
+  },
+  {
+   "gap_id": "g-surface-04",
+   "verdict": "overstated",
+   "reason": "Modes and a chooser are indeed absent. But 'the fork cannot register its own hotkeys because koko owns them as Carbon bindings' is wrong: Carbon RegisterEventHotKey is per key combination, and other apps hold their own system-wide hotkeys (Issue 02 cites Rectangle holding \u2303\u2325\u2318\u2192). Only identical combinations collide.",
+   "evidence": [
+    "Sources/KokoPlatform/Hotkeys/CarbonHotkeyRegistry.swift:6-9",
+    ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:38",
+    ".scratch/daily-workflow-gaps/spec.md:7-14"
+   ]
+  },
+  {
+   "gap_id": "g-surface-05",
+   "verdict": "confirmed",
+   "reason": "deskChanged has no payload and is posted only after a snapshot write that differs from the last one. The snapshot lists apps per bundle id, so a new window of an app already listed, a focus change or a placement change posts nothing.",
+   "evidence": [
+    "Sources/KokoPlatform/BarSnapshot/LiveDeskChangeNotifier.swift:6-19",
+    "Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:92-109",
+    "Sources/KokoCore/BarSnapshot/BarSnapshot.swift:22-30"
+   ]
+  },
+  {
+   "gap_id": "g-surface-06",
+   "verdict": "confirmed",
+   "reason": "settings.json is read once, keys koko does not know are dropped on save, and an undecodable file is set aside. Issue 01 confirms that koko's next variant write replaces a hand edit made while it runs, so an outside editor writing the file would be overwritten.",
+   "evidence": [
+    "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:5-9,77-82",
+    "docs/spec/persistence-and-recovery.md:149",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:54"
+   ]
+  },
+  {
+   "gap_id": "g-surface-07",
+   "verdict": "overstated",
+   "reason": "Continuous capture by Issue 01 and zone fractions in `koko state` are correct. But the accordion mark is planned for the read model (Issue 05), and so are the seated apps per zone (Issue 04). Only the variant name and window keys remain absent.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:56",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:55",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:94"
+   ]
+  },
+  {
+   "gap_id": "g-surface-08",
+   "verdict": "confirmed",
+   "reason": "No Issue plans a pause. It is mitigated because Issue 04 records seats from hand snaps and a \u21e7-drag unseats, so hand moves update what is re-applied.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:5,27-31",
+    "/tmp/aeroespace-space/docs/daemon.md:265-283"
+   ]
+  },
+  {
+   "gap_id": "g-surface-09",
+   "verdict": "confirmed",
+   "reason": "Issue 02 adds only the hotkeys, with no menu item and no koko:// URL. Issue 03's preferred display is edited in Settings.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:47,68",
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:47"
+   ]
+  },
+  {
+   "gap_id": "g-surface-10",
+   "verdict": "confirmed",
+   "reason": "Only the front window can be sent, by number. Issue 04's gather is internal and limited to hidden workspaces, and titles are out. The cited line is a little off: sendFrontWindow is at Event.swift:30-31.",
+   "evidence": [
+    "Sources/KokoCore/Events/Event.swift:30-31",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:49,67"
+   ]
+  },
+  {
+   "gap_id": "g-surface-11",
+   "verdict": "confirmed",
+   "reason": "Liveness is only the snapshot's pid and ready, the pid is stale after a quit, there is no --version, and trust is not exported. The URL is dropped while untrusted, with only a log line.",
+   "evidence": [
+    "Sources/KokoCore/BarSnapshot/BarSnapshot.swift:95-100",
+    "Sources/KokoSpaces/AppDelegate.swift:31-34",
+    "Sources/KokoCore/ReadModel/KokoCommand.swift:39-49"
+   ]
+  },
+  {
+   "gap_id": "g-surface-12",
+   "verdict": "confirmed",
+   "reason": "ZoneGeometry.frame has gap: 0 by default and the spec confirms no caller passes one. Issue 05 adds the accordion mark to the read model but not the padding value.",
+   "evidence": [
+    "Sources/KokoCore/Zones/ZoneGeometry.swift:10-18",
+    "docs/spec/zones-drag-and-snap.md:55-61",
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:22,56"
+   ]
+  },
+  {
+   "gap_id": "g-delta-01",
+   "verdict": "overstated",
+   "reason": "Each item the gap says Issue 01 'leaves out' is an explicit default or owner answer, not an omission. A relaunch starts on the default (answer 6), there is no reordering in the panel and the order is changed by hand in settings.json, and variants are not in `koko state`. Switching by name from outside is the only real gap, which is g-variants-monitors-04.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:53,89,94,154"
+   ]
+  },
+  {
+   "gap_id": "g-delta-02",
+   "verdict": "confirmed",
+   "reason": "Move Now maps to Issue 02's swap, and `koko state` prints each display's activeWorkspace. Corrections: Issue 02 is committed and every Issue, not only 02 and 06, is ready-for-agent. The 'no menu item, no URL' line is :47 and :68, not :106.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:11,47,68",
+    "docs/spec/koko-state.md:14"
+   ]
+  },
+  {
+   "gap_id": "g-delta-03",
+   "verdict": "refuted",
+   "reason": "'No Issue says which one wins' is false. Issue 03 joins a ruled window through Issue 04's seating path, and Issue 04 says a seat never picks a workspace and that Issue 03 seats after routing. So the rule picks the workspace and that workspace's variant picks the zone. Only the Settings-time conflict warning is new.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:16,34",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:45,82"
+   ]
+  },
+  {
+   "gap_id": "g-delta-04",
+   "verdict": "refuted",
+   "reason": "It is decided as a default taken: a seat is per app, not per title or which, and every new window of a seated app goes to its zone. Gather takes one window per app, by lowest window key. I did not verify the claim that koko watches no title notification.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:49,67,71"
+   ]
+  },
+  {
+   "gap_id": "g-delta-05",
+   "verdict": "confirmed",
+   "reason": "Zones are fixed, no Issue adds drop-out, collapse or a catch-all zone, and Issue 04 keeps unseated windows free.",
+   "evidence": [
+    "Sources/KokoCore/Zones/ZoneLayout.swift:4-9",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:5,133",
+    "/tmp/aeroespace-space/docs/apply.md:98-108"
+   ]
+  },
+  {
+   "gap_id": "g-delta-06",
+   "verdict": "overstated",
+   "reason": "'No on-demand trigger' is partly wrong: re-choosing the current variant in the build panel, or \u2303\u2325\u2318L with one variant, re-applies with gather. There is no result report and no pause, as stated.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:51",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:39"
+   ]
+  },
+  {
+   "gap_id": "g-delta-07",
+   "verdict": "overstated",
+   "reason": "The claim that Issue 05 does not say what fixes the edge order is false: it fixes ascending window key in accordionStack, as a default taken. Issue 04 gives the seat-list order no meaning. That tiles-in-accordion nesting cannot exist in koko is correct.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:3,28,59",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:73",
+    "Sources/KokoCore/Zones/Zone.swift:2-10"
+   ]
+  },
+  {
+   "gap_id": "g-delta-08",
+   "verdict": "confirmed",
+   "reason": "Issue 06 is ready-for-agent (committed, not only in the working tree). Its snap helper is shared with the drop, and Issues 05 and 04 build on it.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md:11,27",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:30,80"
+   ]
+  },
+  {
+   "gap_id": "g-delta-09",
+   "verdict": "confirmed",
+   "reason": "There is no inbound channel other than the switch URL, settings are read once, and none of the six Issues adds a reload. Issue 01 and Issue 03 explicitly accept that hand edits are read at the next launch.",
+   "evidence": [
+    "Sources/KokoSpaces/AppDelegate.swift:26-37",
+    "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:5-9",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:54",
+    ".scratch/archive/cli-control/spec.md:55"
+   ]
+  },
+  {
+   "gap_id": "g-delta-10",
+   "verdict": "overstated",
+   "reason": "The read model lacks these today, but Issue 04 adds per-zone `apps` and Issue 05 adds `accordion`. Variants, the active and default variant, and window keys stay absent; for variants that is by Issue 01's explicit default.",
+   "evidence": [
+    "Sources/KokoCore/ReadModel/ReadModel.swift:46-133",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:55",
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:56",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:94"
+   ]
+  },
+  {
+   "gap_id": "g-delta-11",
+   "verdict": "refuted",
+   "reason": "Issue 01 reconciles answers 5 and 7: state.json is the truth, and settings.json is a copy koko writes and reads back at launch. None of 01, 05 or 04 bumps the state.json schema, and settings stays at schemaVersion 1 with added keys, so variants are not lost on their account. Only the `koko state` read model bumps, in Issue 04.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:18,47,84-85",
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:18-19",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:21,24,55"
+   ]
+  },
+  {
+   "gap_id": "g-delta-12",
+   "verdict": "confirmed",
+   "reason": "The built-in list and the 0.1 divider minimum are as stated, and hand-written templates are not validated. Issue 01 validates hand-made variant zones (inside the unit square, positive size) but not a tiling or a 0.1 minimum. A zone editor exists only as an MVP 04 glossary entry and as future-candidates.",
+   "evidence": [
+    "Sources/KokoCore/Zones/BuiltInTemplates.swift:9-26",
+    "Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:11",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:50",
+    "docs/decisions/future-candidates.md:107"
+   ]
+  },
+  {
+   "gap_id": "g-delta-13",
+   "verdict": "confirmed",
+   "reason": "No Issue, plan or candidate covers modes, and the owner's day in spec.md does not mention them.",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/spec.md:5,7-14",
+    "/tmp/aeroespace-space/docs/presets-file.md:334-353"
+   ]
+  },
+  {
+   "gap_id": "g-delta-14",
+   "verdict": "confirmed",
+   "reason": "There is no per-app opt-out (OQ-11 deferred). Gather runs only on a variant change, from hidden workspaces.",
+   "evidence": [
+    "docs/spec/eligibility-and-first-launch.md:131",
+    "docs/decisions/open-questions.md:56-57",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:49,52"
+   ]
+  },
+  {
+   "gap_id": "g-delta-15",
+   "verdict": "confirmed",
+   "reason": "Failed moves are logged only. When an app refuses the zone size, koko records the zone frame and then takes macOS's reported frame, with no message.",
+   "evidence": [
+    "docs/spec/parking-and-rescue.md:87-91",
+    "docs/spec/zones-drag-and-snap.md:235"
+   ]
+  },
+  {
+   "gap_id": "g-delta-16",
+   "verdict": "confirmed",
+   "reason": "Zones touch edge to edge, and the gap parameter is unused by every caller. Gaps were scoped out in MVP 02, and no daily-workflow Issue adds them. Whether the owner's AeroSpace config uses gaps was not checked (dotfiles not read).",
+   "evidence": [
+    "docs/spec/zones-drag-and-snap.md:55-61,188",
+    "Sources/KokoCore/Zones/ZoneGeometry.swift:10-18",
+    "docs/decisions/mvp-02-scope.md:51"
+   ]
+  },
+  {
+   "gap_id": "g-delta-17",
+   "verdict": "overstated",
+   "reason": "The order and the blockers are right (04 blocked by 01; 05 blocked by 01 and 06). But all six Issues are ready-for-agent, not only 02 and 06. 'Decide g-delta-11 before Issue 01's criteria' is moot: Issue 01's criteria are written and its schema choice is made (no state.json step, settings.json as a copy).",
+   "evidence": [
+    ".scratch/daily-workflow-gaps/spec.md:18",
+    ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:9,84-85",
+    ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:7",
+    ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:9"
+   ]
+  }
+ ]
+}

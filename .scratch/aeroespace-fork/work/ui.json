@@ -1,0 +1,759 @@
+[
+ {
+  "area": "u-editor",
+  "screens": [
+   {
+    "screen": "Preview (to-scale drawing of one preset on its monitor)",
+    "aero_today": "Draws the preset on the workspace's monitor at its aspect ratio, sized to the visible frame minus AeroSpace outer gaps, with each box laid out by core's tree engine frames() so the preview matches Apply. Screen choice comes from the per-monitor pattern or AeroSpace's workspace monitor, with a 1440x900 stand-in as fallback.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:128",
+     "/tmp/aeroespace-space/app/src/lib/layout.ts:27-56 (calls backend.aerospaceConfig, screens, workspaceMonitors)",
+     "/tmp/aeroespace-space/src/build.ts:79-127 (rootSize minus outer gaps, frames() with inner gaps and accordionPadding)"
+    ],
+    "for_koko": "adapt",
+    "change": "Draw a koko variant as rect = display visibleFrame x zone fraction (ZoneRect x,y,w,h). Pass no gaps, because koko has none, and take the display list from `koko state` displays[].visibleFrame. That frame already has the bar top inset applied in LiveDisplayProvider. I did not trace whether state.json keeps exactly that Display, so this is unconfirmed end to end. The tree engine frames() is not needed for flat rects. Pick the display by koko display key (`<uuid>#<index>`) or by display configuration, not by a monitor-name pattern.",
+    "koko_overlap": "Build mode draws only the live layout of the shown workspace, on the real display, as a click-through overlay (Sources/KokoPlatform/ZoneOverlay/ZoneOverlay.swift:33-34). The build panel shows 56x36 template thumbnails (Sources/KokoSpaces/BuildModePanelView.swift:135). There is no preview of another workspace, a variant or a draft."
+   },
+   {
+    "screen": "Tile rendering (icon, name, share %, marks, accordion cards)",
+    "aero_today": "Each tile has a title strip, the app icon, its share in whole percents inside a tiles container, and marks: Not installed, /pattern/, newest, No window, warning. Accordion children are drawn as offset cards stepped by accordion-padding, at least 20 px.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:132-142",
+     "/tmp/aeroespace-space/app/src/lib/AppLabel.svelte:40-65",
+     "/tmp/aeroespace-space/app/src/lib/preview.ts:56-87"
+    ],
+    "for_koko": "adapt",
+    "change": "A tile becomes a zone, drawn with its number (layout order from 1, as koko's overlay numbers it) and the stack of apps it names. It shows the zone's width and height as % of the display instead of a share among siblings. Keep the card cascade for zones marked accordion, using the direction and the padding from koko's setting (30 pt default) rather than aerospace.toml. Drop /pattern/ and newest unless title and which are kept.",
+    "koko_overlap": "Overlay zones are numbered and coloured in 6 repeating colours (Sources/KokoCore/Drag/ZoneOverlayModel.swift:46). The accordion offset is planned, not built (.scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md Comments 1-3)."
+   },
+   {
+    "screen": "Structure outline (tree rows and per-row actions menu)",
+    "aero_today": "An outline of the preset tree: a root row, app rows and group rows with automatic names and dimmed automatic shares. The row menu has Change App, Split Right/Below/Left/Above, Add to the End, Move Left/Right/Up/Down, Move Out of Group, Ungroup, Equal Sizes and Remove, and settle rules keep the tree valid.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:166-199",
+     "/tmp/aeroespace-space/app/src/lib/edit.ts:76-240 (insert, swap, place, moveOut, ungroup, equalize, remove)",
+     "/tmp/aeroespace-space/app/src/lib/Editor.svelte:220-230"
+    ],
+    "for_koko": "replace",
+    "change": "Replace the tree with a flat zone list. Each zone row shows its number, an accordion toggle with H/V, and its ordered app stack, with Add App, Change, Move Earlier/Later in the stack, Move to Zone N and Remove. Split/Ungroup/Move Out of Group and the orientation-flip and settle rules (edit.ts:180-224) have no koko meaning, because a koko layout is a flat [Zone] with no parent or orientation. Keep this outline as the keyboard-accessible main surface, as it is today.",
+    "koko_overlap": "None. ZoneLayout is only `zones: [Zone]` and Zone is id plus rect (Sources/KokoCore/Zones/ZoneLayout.swift:4-9, Zone.swift:2-10). Build mode has no per-zone controls, since the overlay ignores the mouse."
+   },
+   {
+    "screen": "Zone geometry editing (Split / Remove / Equal Sizes, Add App menu, Cmd+D)",
+    "aero_today": "Geometry comes from the tree: Split Right (Cmd+D), Split Below (Shift+Cmd+D), Left and Above add a node beside the selected one, Remove collapses it, and Equal Sizes resets shares to automatic.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:203",
+     "/tmp/aeroespace-space/docs/desktop-app.md:451-475",
+     "/tmp/aeroespace-space/app/src/lib/edit.ts:172 (equalize)"
+    ],
+    "for_koko": "adapt",
+    "change": "Two options for the owner. (a) Geometry comes only from a template pick plus divider moves, which matches koko today. (b) The editor splits a zone rect in two and deletes a zone by merging it into a neighbour, keeping the layout a tiling. Option (b) is a capability koko itself lacks (zone editor archived), and koko could only receive the result as a user template or variant. Equal Sizes maps to evening the fractions along one divider line.",
+    "koko_overlap": "Seven built-ins plus zone-only user templates (Sources/KokoCore/Zones/BuiltInTemplates.swift:7-26). There is no split, delete or draw (docs/spec/build-mode-and-templates.md Not covered), and the MVP 04 zone editor is archived (docs/decisions/future-candidates.md:107)."
+   },
+   {
+    "screen": "Dividers (drag, double-click equalize, keyboard arrows)",
+    "aero_today": "Dividers sit between the children of one tiles container: drag in 0.1% steps with a 4 px dead zone, double-click or Return to equalize the pair, arrows for 1% and Shift for 10%. Only the two neighbours change, each at least 5%.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:156-162",
+     "/tmp/aeroespace-space/app/src/lib/Dividers.svelte:54-120",
+     "/tmp/aeroespace-space/app/src/lib/edit.ts:358-397 (resize, equalizePair)"
+    ],
+    "for_koko": "adapt",
+    "change": "Port koko's divider semantics so the editor and koko agree. A divider is a whole line across every aligned zone edge, no zone may go below 0.1, and the line snaps to 1/4, 1/3, 1/2, 2/3, 3/4 within 0.02. A divider that moves only two neighbours would produce layouts that behave differently the first time the owner drags in koko. Keep the keyboard access and the ARIA separators.",
+    "koko_overlap": "koko moves a divider only by resizing a real zoned window, at drop time, with the whole-line rule, the 0.1 minimum and the magnet (Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:11,14,84-85; docs/spec/zone-resize.md). A divider between two empty zones cannot be moved (docs/decisions/future-candidates.md:185). Issue 01 answer 2 remembers divider sizes per variant."
+   },
+   {
+    "screen": "Drag and drop (tiles, rows, picker apps; named drop pill)",
+    "aero_today": "Drag a preview tile, a Structure row or a picker app. In the preview, the outer 12 px edge places at the preset's edge, a tile's inner half swaps or replaces, and its outer quarters place on that side. Structure rows offer before, after and Into, a pill names the drop, and each drop is one undo step.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:207-214",
+     "/tmp/aeroespace-space/app/src/lib/drag.ts:83-147"
+    ],
+    "for_koko": "adapt",
+    "change": "Keep the drop gestures that mean something for flat zones: drop an app on a zone to add it to its stack, drop on an app to swap, and drop between stack entries to reorder. Drop on side or edge creates a split, so it exists only if option (b) geometry editing is chosen. Keep the pill and one undo step per drop.",
+    "koko_overlap": "koko's drag-to-zone moves live windows, not preset entries (docs/spec/zones-drag-and-snap.md 'Dropping on a zone snaps the window'). It is a different operation that already covers seating the current windows."
+   },
+   {
+    "screen": "App picker (Running, Installed, Use Bundle ID)",
+    "aero_today": "A dialog with a filter by name or bundle id. Running apps come from `aerospace list-apps`, installed ones from the Applications folders through the Rust NSWorkspace code, and there is a validated free bundle-id entry with keyboard navigation.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:218-227",
+     "/tmp/aeroespace-space/app/src/lib/apps.ts:15-17 (runningApps queries aerospace list-apps)",
+     "/tmp/aeroespace-space/app/src-tauri/src/apps.rs (installed apps and icons via NSWorkspace, per survey)"
+    ],
+    "for_koko": "keep",
+    "change": "Only the Running source changes. Read it from NSWorkspace running applications in the Rust side, or from `koko state` windows[].bundleId, which lists only tracked windows and may lag up to 3 s. Installed apps, icons and bundle-id entry have no AeroSpace dependency.",
+    "koko_overlap": "None. koko has no app catalog (Sources/KokoPlatform/Apps holds only AppDisplayName.swift per survey). Issue 03's Settings 'Apps' section will need a picker that no Issue plans."
+   },
+   {
+    "screen": "Inspector: workspace root (Name, Default, Arrange, Layout, Only on monitor, Apps it doesn't use, Read Sizes)",
+    "aero_today": "With nothing selected, the inspector shows the variant name, a Default checkbox, Arrange (Side by side/Stacked), Layout (Tiles/Accordion) and Only on monitor (pattern). It also offers Apps it doesn't use (Keep/Minimize/Move to workspace) and the Read Sizes button, and refuses name and monitor clashes with the loader's message.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:233-241",
+     "/tmp/aeroespace-space/app/src/lib/edit.ts:233 (setRoot), :315-333 (setName, setDefault, setOthers)",
+     "/tmp/aeroespace-space/app/src/lib/Inspector.svelte:458 (Read Sizes button)"
+    ],
+    "for_koko": "adapt",
+    "change": "Keep the variant name. Turn Default into list position or Make Default, because Issue 01 answer 6 makes the first variant the default. Replace Arrange and Layout with a 'Start from template' menu, and replace Only on monitor with the display configuration the variant belongs to (Issue 01 note), which is still undecided. Drop the Others menu, since Issue 04 answer 4 adopts only keep.",
+    "koko_overlap": "Planned in build mode: 'New variant\u2026', Rename\u2026 and Delete in a context menu (.scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md Comment 5). Variant names there are free text, while aero allows only A-Za-z0-9-_."
+   },
+   {
+    "screen": "Inspector: group and app (size, Bring from other workspaces, Never move, Window matching)",
+    "aero_today": "A group has Layout and size. An app has Change\u2026, size, 'Bring from other workspaces' (pull = false), 'Never move this app' (written to the file-wide list at once, not undoable) and a collapsible Window matching section. That section has Which (Oldest/Newest) and a title regex with a dry-run list of the app's windows.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:243-260",
+     "/tmp/aeroespace-space/app/src/lib/edit.ts:295 (setMatch), :334 (setPull)"
+    ],
+    "for_koko": "adapt",
+    "change": "A zone inspector replaces the group inspector, with an Accordion toggle, H/V direction, and position and size as fractions. An app inspector keeps Change\u2026 and Remove. Pull, never-move, title and which have no koko counterpart and no owner decision (Issue 04 lists them only as ideas, and gather from hidden workspaces is the fixed rule in answer 3), so hide them until the owner says they are used.",
+    "koko_overlap": "None. Zone has only id and rect (Sources/KokoCore/Zones/Zone.swift:2-10), and Issue 05 adds the accordion mark per zone in build mode with no control designed yet."
+   },
+   {
+    "screen": "Size field (percent, Auto, 5% minimum, hints)",
+    "aero_today": "Accepts 30 or 30%, and empty means Auto. It commits on Enter or blur, the placeholder shows the computed share, each size is at least 5% and leaves siblings at least 5%, and inside an accordion a note replaces the field.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:262-272",
+     "/tmp/aeroespace-space/app/src/lib/edit.ts:262-293 (sizeRange, setSize)"
+    ],
+    "for_koko": "replace",
+    "change": "There is no share among siblings and no Auto in koko: a zone is an absolute fraction rect. Edit the position of a divider line (one number, % of the display) with koko's 10% minimum and optional magnet. Raw x/y/w/h fields would make it easy to produce overlaps or holes, and nothing in koko validates user templates (k-zones survey).",
+    "koko_overlap": "Divider position by window resize only (docs/spec/zone-resize.md)."
+   },
+   {
+    "screen": "New Preset popover (Workspace, Name, Only on monitor, Start from Empty / current layout / copy)",
+    "aero_today": "Opened by Cmd+N, the sidebar + or the empty state. The Workspace field lists only workspaces AeroSpace knows that still have a free monitor choice, Name is required on workspaces with variants, and the start is Empty, The current layout (capture) or A copy of another preset. Create makes an unsaved draft, and a hidden workspace gets a Switch to It button.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:100-124",
+     "/tmp/aeroespace-space/app/src/lib/NewPreset.svelte:130-162",
+     "/tmp/aeroespace-space/app/src/lib/capture-draft.ts:16-43 (capture goes through backend.aerospace)"
+    ],
+    "for_koko": "adapt",
+    "change": "Rename it New Variant. List koko workspaces by number and name, because names repeat and the number is the only human key; unnumbered workspaces past nine have none. Start from: a template (built-in or user), a copy of another variant, or the workspace's current variant from koko. Enforce koko's maximum of 9 variants.",
+    "koko_overlap": "Planned: build-mode 'New variant\u2026' copies the current layout and asks a name (Issue 01 Comment 5). There is no external call to create a workspace or a variant (Sources/KokoCore/Events/Event.swift:5-55)."
+   },
+   {
+    "screen": "Capture the live layout (New Preset > The current layout)",
+    "aero_today": "Captures the visible workspace's AeroSpace tree (root plus one group level, whole-percent sizes) into a draft, writes nothing, and reports notes such as a window left out or accordion order unreadable.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:113-123",
+     "/tmp/aeroespace-space/app/src/lib/capture-draft.ts:52-67"
+    ],
+    "for_koko": "already-in-koko",
+    "change": "A koko variant always holds the current state, with zones, the apps in them and the divider, and has no Save button (Issue 01 answer 7). So 'current layout' means reading the active variant, not reverse-engineering a tree. If the editor needs it, read zones and window zone ids from `koko state` (zones as fractions, windows[].zone). It lacks stack order inside a zone and has no variant names yet.",
+    "koko_overlap": "`koko state` prints zones and each window's placement and zone (Sources/KokoCore/ReadModel/ReadModel.swift:46-109 per survey). Planned 'New variant\u2026' copies the current layout."
+   },
+   {
+    "screen": "Read Sizes from Screen",
+    "aero_today": "After the user resizes windows in AeroSpace, it measures the real frames (core captureSizes) into the draft as one undoable edit, with a report line. It refuses when a window is missing, extra, misordered or off-screen, or when the workspace is hidden.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:373-386",
+     "/tmp/aeroespace-space/app/src/lib/save-sizes.ts:24-37 (needs backend.aerospace, screens, aerospaceConfig)"
+    ],
+    "for_koko": "drop",
+    "change": "koko writes a divider move into the workspace's layout at drop time and Issue 01 keeps it per variant, so sizes the owner drags are already saved. A button to pull them in would only matter if the editor keeps a separate draft copy; in that case, re-read zone fractions from koko instead of measuring windows.",
+    "koko_overlap": "Divider moves are stored in the layout (docs/spec/zone-resize.md 'The new split is kept'). Issue 01 answer 2 keeps divider sizes per variant."
+   },
+   {
+    "screen": "Live warnings (parse errors block Save, empty preset note, minimum width)",
+    "aero_today": "The edited preset is re-validated by core's loader, and an error disables Save. An empty preset shows a 'stacks every window' note, a tile narrower than a known app minimum gets a warning (GitHub Desktop 960 pt is the only entry), and the status bar shows the count with Details.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:293-299",
+     "/tmp/aeroespace-space/app/src/lib/warnings.ts:9-10 (minimumWidths: com.github.GitHubClient 960)"
+    ],
+    "for_koko": "adapt",
+    "change": "Validate against koko's schema instead of presets.toml: tiling with no overlap and no hole, zones of at least 0.1, at most 9 variants, unique names, and bundle ids. Evaluate the minimum-width warning per display, since one fraction is narrower on the MacBook than on the AW2724HF. The owner's workspace 1 puts GitHub Desktop in a stacked zone. Drop the 'empty preset stacks every window' note, because koko leaves unnamed windows free (Issue 04 answer 4).",
+    "koko_overlap": "None. koko does not handle app minimum sizes (docs/spec/zone-resize.md:151 per survey), and nothing validates user templates for overlap (k-zones survey: ZoneGeometry.overlaps has no caller)."
+   },
+   {
+    "screen": "Undo / redo (per preset, drag and key runs merged)",
+    "aero_today": "Cmd+Z and Shift+Cmd+Z step each preset's own history, kept for the session across Save and Discard. A divider drag or a run of key presses is one step via mergeKey, and undoing past a Save marks the preset Edited again.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:301-305",
+     "/tmp/aeroespace-space/app/src/lib/history.ts:1-20 (history knows nothing of saving)"
+    ],
+    "for_koko": "keep",
+    "change": "history.ts is generic over the preset value, so it carries over once the value is a flat zone variant. It only makes sense while edits are a fork-side draft: once an edit is pushed to koko and koko's live state changes it, undo can only revert the draft, not koko.",
+    "koko_overlap": "None. koko has no undo anywhere (docs/spec/build-mode-and-templates.md:169, docs/spec/workspaces.md:174 per survey)."
+   },
+   {
+    "screen": "Save, Discard, Delete, on-disk change banner, quit prompt, Apply / Save and Apply",
+    "aero_today": "Save (Cmd+S) re-reads presets.toml and replaces only this block, keeping other text and comments. It asks before overwriting a block changed on disk or one with comments, and refuses layouts a one-block replace would break. Discard, Delete, a Reload banner, a quit prompt and Apply / Save and Apply complete it, and Apply drives AeroSpace.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:309-334",
+     "/tmp/aeroespace-space/docs/desktop-app.md:340-360",
+     "/tmp/aeroespace-space/src/preset.ts:297-349 (replacePreset, removePreset per survey)"
+    ],
+    "for_koko": "adapt",
+    "change": "If variants live in koko's settings.json, which is JSON with sorted keys, koko-owned and without comments, block-preserving TOML replace goes away. The 'changed on disk' guard must then cover koko's own writes, because koko rewrites settings.json on template and Settings changes and Issue 01 keeps variants live. 'Apply' becomes 'activate this variant on its workspace' and needs an inbound koko command that does not exist today. Keep Discard and the quit prompt only if the draft model is kept.",
+    "koko_overlap": "settings.json is read once at launch (Sources/KokoPlatform/Settings/LiveSettingsFile.swift:5-9), the only inbound command is koko://switch?number=N (Sources/KokoSpaces/AppDelegate.swift:26-37), and `koko state` is read-only (Sources/KokoCLI/KokoCLI.swift). koko's own model is live edits with no Save (Issue 01 answer 7)."
+   },
+   {
+    "screen": "Empty, first-run and unreadable-file states",
+    "aero_today": "Before the read: 'Reading presets...'. With no file, it shows an illustration, the first-save path and New Preset; with no selection, 'Select a preset'. For an unparseable file it shows the reworded cause, Reload and Reveal in Finder, and disables Save, Apply, New, Delete, Read Sizes and dragging.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:54-58",
+     "/tmp/aeroespace-space/docs/desktop-app.md:336-338"
+    ],
+    "for_koko": "adapt",
+    "change": "The states become: koko not running (a dead pid in snapshot.json), koko not trusted, no workspaces or variants yet, and koko's settings.json set aside as .bad. koko replaces a bad settings.json with defaults on its own (Sources/KokoCore/Settings/SettingsCodec.swift:36-49 per survey), so the editor's 'fix the file' path changes meaning. Keep the rule that every empty or failed state states a next step.",
+    "koko_overlap": "snapshot.json pid and ready (docs/spec/bar-bridge.md 'Launch and the ready flag'), and koko's own setup window for Accessibility (Sources/KokoSpaces/SetupWindowView.swift:16-72)."
+   },
+   {
+    "screen": "Toolbar title and subtitle (monitor, arrangement, layout, screen, root size, gaps)",
+    "aero_today": "The title reads 'Workspace N on monitor M'. The subtitle gives the current monitor and assignment, arrangement and layout, the screen drawn, the root size and the gaps, with fallback texts, and the monitor part opens the AeroSpace monitor dialog.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:28-41"
+    ],
+    "for_koko": "replace",
+    "change": "Show the koko workspace number and name, the variant, the display it is drawn on (koko display key or name) and the template it started from. Drop gaps and assignment. The monitor dialog maps to Issue 02 and Issue 03's preferred display, which are outside the editor.",
+    "koko_overlap": "The status menu label shows which workspace each display shows (Sources/KokoSpaces/StatusMenuLabel.swift:11-16)."
+   }
+  ],
+  "recommendations": [
+   "Settle data ownership before any UI work. The owner's answers already put variants, apps per zone and accordion marks in koko's settings.json or live state (Issue 01 answers 5 and 7, Issue 04 answer 1, Issue 05 answer 3). The editor can only be a real editor if koko reloads settings.json live and keeps keys it does not own: today it reads the file once at launch (LiveSettingsFile.swift:5-9) and, per the survey, drops unknown keys on save. The 'no compatibility' rule (.scratch/daily-workflow-gaps/spec.md) means the schema can be designed now, so write the Issue 01/04/05 criteria with an editor-writable variant shape in mind.",
+   "Replace the editor's tree model with koko's flat model. A variant is a workspace number, a variant name, a display configuration and a list of zones, each with a rect, an optional accordion direction and an ordered list of bundle ids. Drop orientation, groups, the settle rules (app/src/lib/edit.ts:180-224) and the tree engine frames() (src/build.ts:117). Keep the render, selection, hover, drag and undo plumbing.",
+   "Port koko's divider rules into the editor: a whole-line divider, a 0.1 minimum and the 1/4, 1/3, 1/2, 2/3, 3/4 magnet within 0.02 (Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:11,14). That way a layout made in the editor drags the same way in koko. Add a tiling validator (no overlap, no hole), because koko validates nothing for user templates.",
+   "Drop the AeroSpace-only editing features: Read Sizes from Screen, tree capture, the gaps in the preview, the Others menu, and Only on monitor patterns. Hide pull, never-move, title and which until the owner confirms they are used, because Issue 04 adopts none of them.",
+   "Keep these with small changes: the preview (visibleFrame x fractions), the app picker (swap `aerospace list-apps` for NSWorkspace running apps), the per-variant undo history (history.ts is value-generic), live warnings (re-pointed at koko's schema, with the minimum width checked per display), and keyboard and accessibility conventions.",
+   "Do not build Apply or Save and Apply until koko has an inbound command channel. Today koko accepts only koko://switch?number=N, and the archived cli-control plan is the only design for more. Until then, the editor can at most write a file koko reads, which today means a relaunch.",
+   "Decide whether the Tauri editor is still worth having next to koko's planned build-mode controls ('New variant\u2026', the accordion mark, Rename and Delete). Both would edit the same data, one live and one as a draft, and that invites conflicts. Choose one primary editor and make the other read-only or drop it.",
+   "Show multi-display status in the editor: the preview per display configuration, and the minimum-width warning per display. Mark it as not hand-checked, because koko's multi-display behaviour is mostly core-tested only."
+  ],
+  "questions_for_owner": [
+   "Should the forked Tauri editor exist at all, given that koko's build mode will gain 'New variant\u2026', Rename/Delete and the accordion mark? Or should build mode be the only editor and the fork drop its UI?",
+   "Draft then Save (the fork's model, with undo, Discard and a quit prompt) or live edits with no Save (koko's model, Issue 01 answer 7)? Undo and Discard only make sense with drafts.",
+   "Where are variants and apps per zone stored: settings.json, as answer 5 says for hand edits, or state.json, since a variant 'always keeps the current state'? And should koko reload settings.json live when the editor writes it?",
+   "Should the editor author zone geometry (split a zone, delete or merge zones), or only pick a template and move dividers, as koko does today?",
+   "Which display does a variant belong to: one per display configuration (Issue 01 note), one per display, or one for any display? Which display should the preview draw on by default?",
+   "Do you actually use pull = false, never-move, title regex or which = newest in your real presets.toml? If not, they leave the editor.",
+   "How should the editor name a workspace: by koko number (1-9, fixed at creation, none past nine) or by koko's internal id? Names can repeat.",
+   "Should the accordion stack order (which window's edge shows first) be editable in the editor as the order of the app list? Issue 05 fixes the order but does not say what decides it.",
+   "Should the GitHub Desktop 960 pt minimum-width table stay in the fork, or should koko learn app minimum widths?",
+   "Do you need an Apply button in the editor (push the variant and make it active now)? It needs a new koko command, and none exists beyond koko://switch."
+  ]
+ },
+ {
+  "area": "u-manage",
+  "screens": [
+   {
+    "screen": "Main window shell (toolbar, sidebar, preview, right column, status bar; reload on every focus)",
+    "aero_today": "Tauri window, 1040x680 and at least 640x420, with title `Workspace N`. On every window focus it re-reads presets.toml, AeroSpace, daemon status, the pause list and Health.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:16",
+     "/tmp/aeroespace-space/docs/desktop-app.md:28-50"
+    ],
+    "for_koko": "adapt",
+    "change": "Keep the frame and the reload-on-focus habit, but the reads come from koko: `koko state` (state.json, can lag), snapshot.json and its own files. Drop the AeroSpace and daemon reads. ADR-0001 puts no web view inside koko, so the editor stays a separate app next to koko, and the owner has to accept that.",
+    "koko_overlap": "No koko window does this. koko's only windows are the status menu, the Settings window, the build-mode panel, the name prompt and the setup window (Sources/KokoSpaces/*.swift; docs/adr/0001-native-swift-not-tauri.md: 'no Rust, no web view and no second runtime')."
+   },
+   {
+    "screen": "Toolbar subtitle (monitor, assignment, arrangement, screen size, gaps, 'Daemon paused here')",
+    "aero_today": "Shows the workspace's current monitor and its force-assignment, the root layout, the screen the preview is drawn on, the root size and the gaps. Clicking the monitor part opens the Monitor dialog.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:30-41"
+    ],
+    "for_koko": "adapt",
+    "change": "Show the display that shows the workspace now (from `koko state` displays[].activeWorkspace), or 'hidden'. Show the display configuration the variant is for, and the visibleFrame with the bar inset applied. Drop gaps (koko has none) and the force-assignment text, and replace the latter with Issue 03's preferred display once it exists.",
+    "koko_overlap": "Partly. The menu bar label already shows which workspace each display shows, main display first (Sources/KokoSpaces/StatusMenuLabel.swift:11-16; docs/spec/menu-bar-and-login.md 'The label shows the workspace each display shows')."
+   },
+   {
+    "screen": "Preset list sidebar (workspace groups, variant rows, per-monitor sub-rows, chips Active/Default/Active here/Edited/New/Paused, health badge)",
+    "aero_today": "One row per (workspace, variant, monitor), sorted by workspace number. Each row has its own draft, undo history and last Apply message. Active and Default come from state.json and the file.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:62-77",
+     "/tmp/aeroespace-space/app/src/lib/PresetList.svelte"
+    ],
+    "for_koko": "adapt",
+    "change": "Key the rows by koko workspace id, not by number or name: names repeat, and numbers stop at 9. Replace the per-monitor sub-rows with per-display-configuration rows (Issue 01 note). 'Active' then needs koko to expose its active variant, which `koko state` does not print today. 'Edited' and 'New, not saved' only make sense if the fork keeps drafts, which conflicts with Issue 01 answer 7 (no Save button).",
+    "koko_overlap": "The status menu lists every workspace with its window count and a checkmark when shown (StatusMenuModel.swift:203-215). Issue 01 plans the variant list in the build panel (issues/01 Comments answer 5). Neither shows variants as a list outside build mode, and the koko read model has no variants (docs/spec/koko-state.md 'Not covered')."
+   },
+   {
+    "screen": "Variant row Apply button",
+    "aero_today": "Saves first if there are edits, records the variant in state.json, then applies it through `aerospace`.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:79",
+     "/tmp/aeroespace-space/app/src/lib/apply.ts:128-218"
+    ],
+    "for_koko": "replace",
+    "change": "Becomes 'switch this workspace to variant V', sent to koko. That needs a new inbound command, because the only one today is koko://switch?number=N and the CLI only reads. Without that channel, drop the button and let the owner use the \u2303\u2325\u2318L cycle.",
+    "koko_overlap": "Planned in koko: \u2303\u2325\u2318L cycles the focused workspace's variants, and the build panel picks one (issues/01 Comments answers 4-5). No external call exists (docs/spec/bar-bridge.md:100; Sources/KokoCore/ReadModel/KokoCommand.swift:40-47)."
+   },
+   {
+    "screen": "Row context menu (Make Default, Rename..., Delete Preset..., Pause/Resume the Daemon Here)",
+    "aero_today": "Make Default moves `default = true`, Rename rewrites every block and the remembered state, and Delete removes one block. All of them check the result with the loader and warn when comments would be lost.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:81-86",
+     "/tmp/aeroespace-space/app/src/lib/variant-edits.ts:205-292"
+    ],
+    "for_koko": "adapt",
+    "change": "Keep Rename and Delete, and send them to koko. Make Default becomes 'move to first', since in koko the first variant is the default (Issue 01 answer 6). Drop the comment-loss warnings: settings.json is JSON that koko rewrites. Pause is covered in its own row.",
+    "koko_overlap": "Planned in koko's build panel: 'New variant\u2026', Rename\u2026 and Delete in a context menu, like templates (issues/01 Comments answer 5; template menu in Sources/KokoSpaces/BuildModePanelView.swift:69-87). There is no Make Default or reorder."
+   },
+   {
+    "screen": "Modes section and Mode sheet (New/Edit/Delete Mode, Current mark, Apply)",
+    "aero_today": "[[mode]] blocks name (workspace, variant) pairs. Apply writes every pair, then applies the visible, unpaused workspaces, one status line per workspace.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:88-96",
+     "/tmp/aeroespace-space/docs/desktop-app.md:362-371",
+     "/tmp/aeroespace-space/app/src/lib/ModeSheet.svelte"
+    ],
+    "for_koko": "drop",
+    "change": "Drop it unless the owner says modes are part of the day. No koko Issue or plan has them, and the owner's daily-workflow list does not mention them. If they are kept, koko must own them, because only koko can switch several workspaces' variants. A koko mode might also say which workspace each display shows.",
+    "koko_overlap": "none (no mode or scene concept in docs/spec, GLOSSARY.md or .scratch/daily-workflow-gaps/spec.md)."
+   },
+   {
+    "screen": "New Preset popover (Workspace, Name, Only on monitor, Start from Empty / current layout / copy; 'Switch to It')",
+    "aero_today": "The workspace list comes from AeroSpace's known workspaces. Monitor patterns come from the connected screens. 'The current layout' captures the live tree into a draft.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:100-124",
+     "/tmp/aeroespace-space/app/src/lib/NewPreset.svelte:130-162"
+    ],
+    "for_koko": "adapt",
+    "change": "Becomes 'New variant of workspace W'. The workspace list comes from `koko state`. Drop the monitor patterns, since koko keys by display configuration. 'Current layout' reads zones and zone members from `koko state`. 'Switch to It' can use koko://switch only for workspaces 1-9, so unnumbered workspaces cannot be reached.",
+    "koko_overlap": "Planned: 'New variant\u2026' in build mode copies the current layout and asks for a name (issues/01 Comments answer 5). koko://switch?number=N covers numbered workspaces only (Sources/KokoCore/Events/SwitchURL.swift:11-32)."
+   },
+   {
+    "screen": "Save / Discard / Delete / 'presets.toml changed on disk' banner / quit prompt",
+    "aero_today": "Draft per preset, then Save replaces one TOML block and keeps comments. There is a conflict prompt, a Reload banner, and Don't Save / Cancel / Save on quit.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:307-334",
+     "/tmp/aeroespace-space/src/preset.ts:297-349"
+    ],
+    "for_koko": "replace",
+    "change": "koko's model is live edits with no Save (build-mode spec line 3; Issue 01 answer 7), so this safety net only survives if the fork keeps its own draft and pushes it on Save. The 'changed on disk' banner becomes 'koko changed this variant': build mode or a divider drag can change it under an open draft. Block-preserving TOML save goes away if the data lives in koko.",
+    "koko_overlap": "Conflicts with docs/spec/build-mode-and-templates.md:3 ('nothing needs saving: every change takes effect at once') and issues/01 Comments answer 7."
+   },
+   {
+    "screen": "Unreadable-file and first-run states",
+    "aero_today": "'Can't read <path>' with the reworded cause, plus Reload and Reveal in Finder. A missing file shows an explanation and a New Preset button.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:52-60",
+     "/tmp/aeroespace-space/docs/desktop-app.md:336-338"
+    ],
+    "for_koko": "adapt",
+    "change": "If koko owns the data, the error states become 'koko not running', 'koko state unreadable' and 'schema version not supported'. Keep the 'first run' explanation, aimed at a workspace with one variant. Under the owner's no-compatibility rule, a schema bump sets the file aside as .bad, so the fork must refuse a schemaVersion it does not know.",
+    "koko_overlap": "koko itself sets a damaged state.json or settings.json aside as .bad and starts from defaults (docs/spec/persistence-and-recovery.md; .scratch/daily-workflow-gaps/spec.md 'No compatibility')."
+   },
+   {
+    "screen": "Status bar (last message, up to 2 buttons, Details\u2026, warnings count)",
+    "aero_today": "An always-mounted live region with the last action's result, errors with icon and colour, and buttons such as Reveal in Finder and Switch to It and Apply.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md (The status bar)",
+     "/tmp/aeroespace-space/app/src/lib/StatusBar.svelte:54-84"
+    ],
+    "for_koko": "keep",
+    "change": "Keep the component and its copy rules. Its messages need koko replies: koko's Engine only has a fire-and-forget `send`, so any 'applied K of T windows' message needs koko to report an outcome, which the archived cli-control plan specified and nobody built.",
+    "koko_overlap": "koko's HUD is text-only, fades after 2.2 s and has few messages (Sources/KokoPlatform/HUD/LiveHUD.swift:10-75). It is not a result log."
+   },
+   {
+    "screen": "Daemon status at the status bar's end (not installed / installed, not running / running; Copy Command)",
+    "aero_today": "Reads `launchctl print` for the LaunchAgent and copies `presets install` when it is not installed.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md (Pausing the daemon and its status)",
+     "/tmp/aeroespace-space/app/src-tauri/src/daemon.rs:1-30"
+    ],
+    "for_koko": "replace",
+    "change": "Replace it with 'koko running / not running', read from snapshot.json `pid` and `ready`. A crash can leave a reused pid, so this is a guess. koko outputs no Accessibility trust state. Drop launchd: koko is a login item, and in a koko-only world there is no separate daemon to install.",
+    "koko_overlap": "Partly. snapshot.json has pid and ready (docs/spec/bar-bridge.md:22-23, :80-88). The warning glyph and 'Accessibility permission needed' show only in koko's own menu (StatusMenuModel.swift:96-100)."
+   },
+   {
+    "screen": "Pause / Resume the daemon per workspace (Preset menu, row menu, 'Paused' chip)",
+    "aero_today": "Edits ~/.config/aeroespace-spaces/paused, one workspace name per line. The daemon notices within about 1 s and stops re-applying that workspace.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md (Pausing the daemon and its status)",
+     "/tmp/aeroespace-space/src/presets-file.ts:7-31"
+    ],
+    "for_koko": "replace",
+    "change": "Once Issue 04 seats apps automatically inside koko, the pause must live in koko's engine, not in a file the fork writes. The fork's menu item would then call it, or the item moves to koko's status menu. Issue 04 does not plan it, so it is a new koko decision.",
+    "koko_overlap": "none (no pause or suspend anywhere in Sources, docs/spec or GLOSSARY.md, checked with grep)."
+   },
+   {
+    "screen": "Health dialog and sidebar badges",
+    "aero_today": "Runs `presets check`: persistent-workspaces, force-assignment, on-window-detected rules with a Copy Rule button, installed apps and reload-config errors. Fix writes the assignment line into aerospace.toml.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:388-404",
+     "/tmp/aeroespace-space/app/src/lib/Health.svelte:11-60"
+    ],
+    "for_koko": "replace",
+    "change": "Every AeroSpace check disappears. The koko-side checks that make sense are: an app a variant seats in a zone has an app rule to a different workspace (Issue 03 vs 04), a preferred display is not connected, and an app is not installed (Launch Services, which the fork already does). Keep it small, or drop it until Issues 03 and 04 exist.",
+    "koko_overlap": "none today. App rules and preferred displays are planned in a Settings 'Apps' section (issues/03 Comments answer 6), with no validation described."
+   },
+   {
+    "screen": "Monitor dialog (Move Now; Always on This Monitor / Remove Assignment; config backup and reload)",
+    "aero_today": "Move Now runs `move-workspace-to-monitor`. Always on This Monitor edits workspace-to-monitor-force-assignment in aerospace.toml, with a backup and a dry-run reload.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md (The workspace's monitor)",
+     "/tmp/aeroespace-space/app/src/lib/monitor-assignment.ts:142-181"
+    ],
+    "for_koko": "drop",
+    "change": "Drop it from the fork. 'Move Now' is koko Issue 02 (\u2303\u2325\u2318\u2192/\u2190, swap), and 'Always on This Monitor' is Issue 03's preferred display in koko Settings. At most, the subtitle could show the preferred display read-only, once koko exposes it.",
+    "koko_overlap": "Planned in koko: Issue 02 is ready-for-agent with hotkeys only ('Default taken: no status menu item \u2026 No koko:// URL either', issues/02 Notes). Issue 03 adds a preferred display per workspace, edited in Settings (issues/03 Comments answers 4-6)."
+   },
+   {
+    "screen": "AeroSpace availability notice and version warning ('Check Again')",
+    "aero_today": "Runs `aerospace --version` on launch and on each focus. A notice over the preview disables Apply and Read Sizes when AeroSpace is not found, not running, or a different version.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md (AeroSpace availability)",
+     "/tmp/aeroespace-space/app/src/lib/environment.ts:11-43"
+    ],
+    "for_koko": "replace",
+    "change": "Becomes 'koko isn't running' (pid check) and 'koko's state schema N is not supported' (state schemaVersion 3, snapshot protocolVersion 1). There is no `koko --version` to compare builds, and koko does not report whether it is untrusted.",
+    "koko_overlap": "none for external callers. Trust is shown only inside koko's menu and setup window (Sources/KokoSpaces/SetupWindowView.swift:16-72). Version: ReadModel.swift:133 and BarSnapshot.swift:97."
+   },
+   {
+    "screen": "App menu bar (AeroSpace Presets, File, Edit, Layout, View incl. Health\u2026, Preset incl. Apply and Pause, Help)",
+    "aero_today": "Mirrors every action, with labels that follow app state (Save and Apply, Resume) and the shortcuts Cmd+N, S, Z, D and Return.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/app/src/lib/menu.ts:68-106",
+     "/tmp/aeroespace-space/docs/desktop-app.md:449-475"
+    ],
+    "for_koko": "adapt",
+    "change": "Rename the app (it is 'AeroSpace Presets' today). Remove Health and Pause unless they come back as koko features. Change Preset > Apply to 'Switch to Variant' once a channel exists. The Layout and Edit menus stay, because editing stays in the fork.",
+    "koko_overlap": "none. koko is a menu-bar app with no Dock icon and no app menus (Sources/KokoSpaces/KokoSpacesApp.swift:89-103)."
+   },
+   {
+    "screen": "Live warnings (Save gating, empty-preset info, minimum width)",
+    "aero_today": "Re-parses the draft on every edit. A rejection disables Save, and GitHub Desktop (960 pt) is the only minimum width it knows.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/app/src/lib/warnings.ts:8-43",
+     "/tmp/aeroespace-space/docs/desktop-app.md:291-299"
+    ],
+    "for_koko": "keep",
+    "change": "Keep it on the fork side. It has to evaluate per display, because zone fractions are wider in points on the AW2724HF than on the MacBook. Save gating then validates against koko's limits: at most 9 variants and a minimum zone of 0.1.",
+    "koko_overlap": "none. koko has no per-app minimum size (docs/spec/zone-resize.md:151)."
+   },
+   {
+    "screen": "Keyboard, accessibility and copy conventions (Esc layering, Tab traps, live region, glossary in screen words)",
+    "aero_today": "One vocabulary in screen words, loader errors reworded ('item 2.1'), and every action reports what it did.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/app/src/lib/words.ts:1-155",
+     "/tmp/aeroespace-space/.scratch/app-ux/spec.md (Desktop app UX)"
+    ],
+    "for_koko": "keep",
+    "change": "Keep it. Switch the vocabulary to koko's GLOSSARY.md terms: zone, variant, workspace number, display. Issue 01 has to add a Variant entry, because the glossary lists 'variant' under _Avoid_ today.",
+    "koko_overlap": "koko has its own vocabulary in GLOSSARY.md (GLOSSARY.md:11 lists 'variant' under Avoid)."
+   },
+   {
+    "screen": "Variant picker bound to a hotkey (`presets pick`, osascript list)",
+    "aero_today": "One AeroSpace binding opens a list of the variants (active and default marked) and the modes, and the choice is applied.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/pick.ts:12-73"
+    ],
+    "for_koko": "replace",
+    "change": "Without AeroSpace's exec-and-forget there is nothing to bind the dialog to. koko owns the hotkeys (Carbon, a closed set). koko's \u2303\u2325\u2318L cycle replaces it, or koko later gets a native chooser.",
+    "koko_overlap": "Planned in koko: the \u2303\u2325\u2318L cycle (issues/01 Comments answer 4). The hotkey set is closed (Sources/KokoCore/Hotkeys/HotkeySettings.swift:35-74)."
+   },
+   {
+    "screen": "koko status menu (workspace rows, New, Arrange this workspace, Show all, Rename, Delete, Settings, Debug, Quit)",
+    "aero_today": "No counterpart in aeroespace-space. Its app has no menu-bar presence (docs/roadmap.md:240-247, out of scope).",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/roadmap.md:240-247"
+    ],
+    "for_koko": "already-in-koko",
+    "change": "This becomes the managing entry point in a koko-only world. A possible addition is an 'Edit presets\u2026' item that opens the fork's app, but nothing plans one. Keep variant switching and pause out of it unless the owner asks.",
+    "koko_overlap": "Sources/KokoCore/StatusMenu/StatusMenuModel.swift:203-228; Sources/KokoSpaces/StatusMenu.swift:46-82."
+   },
+   {
+    "screen": "koko Settings window (login, hotkey rows, focus border, bar inset, Restore defaults; planned 'Apps' section)",
+    "aero_today": "aeroespace-space has no settings window. Its config is presets.toml plus aerospace.toml.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md (What the app does not do: no daemon settings)"
+    ],
+    "for_koko": "already-in-koko",
+    "change": "App rules and preferred displays (Issue 03) belong here, not in the fork. New hotkey rows (zone, variant cycle, move workspace) also land here. The fork must not write settings.json: koko reads it once at launch and drops keys it does not know.",
+    "koko_overlap": "Sources/KokoSpaces/SettingsWindowView.swift:11-83; issues/03 Comments answer 6; Sources/KokoPlatform/Settings/LiveSettingsFile.swift:5-11, :78-83."
+   },
+   {
+    "screen": "koko build-mode panel (name, template tiles, Delete workspace, Save as template, Done; planned variants)",
+    "aero_today": "The fork's sidebar and New Preset do the same job with drafts.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:62-124"
+    ],
+    "for_koko": "already-in-koko",
+    "change": "Issue 01 puts variant create, rename and delete here, and Issue 05 the accordion mark. That duplicates the fork's sidebar variant management. The owner should choose one owner of each action, or make the fork read-only for variants and leave the edits to build mode.",
+    "koko_overlap": "Sources/KokoSpaces/BuildModePanelView.swift:33-87; issues/01 Comments answer 5; issues/05 Comments."
+   }
+  ],
+  "recommendations": [
+   "Decide data ownership before redesigning any managing screen. The owner's answers already put variants and apps-per-zone inside koko (issues/01 answers 5-7; issues/04 answer 1), edited live with no Save. That turns the fork's sidebar into a view of koko's data, and Save, Discard, Reload and the quit prompt become fork-only drafts or go away.",
+   "Remove the AeroSpace-bound managing screens from the fork without replacing them in the fork: the Monitor dialog (koko Issues 02 and 03 cover it), the AeroSpace availability notice, Health's AeroSpace checks, launchd daemon status and Copy Command, and the osascript picker.",
+   "Before the fork can keep any Apply or switch-variant button, koko needs an inbound command channel with a reply. Today the only input is koko://switch?number=N and the CLI only reads (docs/spec/bar-bridge.md:100; KokoCommand.swift:40-47). The URL path was ruled out as an agent channel in .scratch/archive/cli-control/spec.md:55, so the owner has to reopen either the socket CLI or the URL decision.",
+   "Give one owner to each overlapping action. Variant create, rename and delete are planned in koko's build panel (Issue 01), and app rules and preferred displays in koko Settings (Issue 03). The fork should not have a second editor for them unless koko can push its changes back, and today it posts deskChanged only for snapshot changes.",
+   "Make pause a koko feature if seating stays automatic (Issue 04). No Issue covers it, and a fork-written pause file would not reach koko's engine.",
+   "Replace daemon status with koko liveness (snapshot.json pid and ready) and a state-schema check. Ask koko to put trust state and the active variant in `koko state`, which the sidebar's Active chip and the 'koko not trusted' notice need.",
+   "Drop Modes from the fork for now. Nothing in koko plans them, and they need variants and a command channel first.",
+   "Key the sidebar by koko workspace id, not by name or number. Names repeat and numbers stop at 9 (docs/spec/workspaces.md; Workspace.swift), and koko://switch cannot reach unnumbered workspaces."
+  ],
+  "questions_for_owner": [
+   "Should the forked editor manage variants at all (create, rename, delete, make default, apply)? Or should it only show and edit layouts while koko's build panel stays the one place to manage variants, as Issue 01 answer 5 plans?",
+   "Is a separate Tauri app next to koko acceptable? ADR-0001 rules out a web view inside koko, but not a companion app. Or should the managing screens become native koko panels instead?",
+   "Do you want draft, Save and Apply in the editor, or live edits with no Save as koko does today (Issue 01 answer 7)? Undo, Discard, the 'changed on disk' banner and the quit prompt only survive with drafts.",
+   "Do you use modes (switching several workspaces' variants at once) in your real day? If you do not, the Modes section and the Mode sheet are dropped.",
+   "Should koko get a per-workspace pause for automatic seating (Issue 04)? If yes, where should the toggle live: koko's status menu, the editor, or both?",
+   "Which channel may the editor use to command koko: a socket CLI (the archived plan), new koko:// verbs (archived as ruled out), or none? With none, the editor is an editor and viewer only.",
+   "Should Health survive in any form? The koko-side checks would be app-rule vs zone conflicts, a missing preferred display and uninstalled apps. Or should it be dropped until Issues 03 and 04 exist?",
+   "Should koko's status menu get an 'Edit presets\u2026' item that opens the editor, and should the editor show koko's trust state ('Accessibility permission needed')? koko does not export that state today.",
+   "Should the app-visual restyle (.scratch/app-visual, all three Issues todo) be done before the fork, after it, or not at all?"
+  ]
+ },
+ {
+  "area": "u-placement",
+  "screens": [
+   {
+    "screen": "Preset list sidebar (presets grouped by workspace, variant and monitor, with Active/Default/Edited/Paused chips and a health badge)",
+    "aero_today": "This is the editor's main index: one row per (workspace, name, monitor) block with a mini drawing and state chips, and each row keeps its own draft and undo.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:62-77",
+     "/tmp/aeroespace-space/app/src/lib/PresetList.svelte:190-240"
+    ],
+    "for_koko": "adapt",
+    "change": "If koko owns variants (Issue 01 answers 5 and 7), the list becomes a read view of koko's workspaces and variants. The monitor and health chips go away, and the Active mark comes from koko. If the native route is chosen, the build panel's variant list (Issue 01) replaces this screen for one workspace at a time, and nothing lists every workspace's variants.",
+    "koko_overlap": "Partial. The status menu lists workspaces with window counts only (Sources/KokoCore/StatusMenu/StatusMenuModel.swift:203-215). The build panel shows the template grid for the shown workspace (Sources/KokoSpaces/BuildModePanelView.swift:33-61). Issue 01 plans a variant list with Rename and Delete in the build panel (.scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:32), so two variant lists would exist if the editor stays."
+   },
+   {
+    "screen": "Preview (to-scale drawing of a preset on its monitor, accordion drawn as cascaded cards)",
+    "aero_today": "Draws any preset, including unsaved drafts and hidden workspaces, at the monitor's real aspect ratio with gaps and accordion padding. The geometry comes from core's frames().",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:128-142",
+     "/tmp/aeroespace-space/app/src/lib/preview.ts:56-87",
+     "/tmp/aeroespace-space/app/src/lib/layout.ts:27-56"
+    ],
+    "for_koko": "adapt",
+    "change": "Kept only if the external editor is kept. It would draw koko's flat zone fractions on `koko state` displays[].visibleFrame, with no gaps (koko has none) and with Issue 05's accordion offsets. This is the one thing koko's native UI cannot do: preview a variant or workspace that is not on screen.",
+    "koko_overlap": "Build mode draws the live layout of the shown workspace on the real display through a click-through overlay (Sources/KokoPlatform/ZoneOverlay/ZoneOverlay.swift:33-34). The build panel tiles are 56x36 pt thumbnails of templates only (Sources/KokoSpaces/BuildModePanelView.swift:135). koko has no preview of a draft, a hidden workspace or another variant."
+   },
+   {
+    "screen": "Structure outline and tree edits (split, move, ungroup, drag and drop between rows and tiles)",
+    "aero_today": "This is the keyboard-accessible editing surface for a nested tree of tiles and accordion groups. Settle rules keep every edit valid.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:166-199",
+     "/tmp/aeroespace-space/app/src/lib/edit.ts:76-240",
+     "/tmp/aeroespace-space/app/src/lib/drag.ts:83-147"
+    ],
+    "for_koko": "replace",
+    "change": "koko has no tree, so the outline either flattens to rectangles on save or becomes a flat zone list. A tree cannot be rebuilt from koko's rects, and koko's divider moves a whole aligned line, so an edit made in koko cannot round-trip back into the tree. Whether the editor authors zone shapes at all is the owner's call.",
+    "koko_overlap": "none. ZoneLayout is a flat [Zone] (Sources/KokoCore/Zones/ZoneLayout.swift:4-9). Zone editing (split, delete, draw) is archived MVP 04, and the stated alternative is more built-in templates (docs/decisions/future-candidates.md:107,173)."
+   },
+   {
+    "screen": "Dividers in the preview (drag in 0.1% steps, equalize, arrow keys)",
+    "aero_today": "Resizes two siblings of a tiles container in the draft, with a 5% minimum and one undo step per drag.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:154-162",
+     "/tmp/aeroespace-space/app/src/lib/Dividers.svelte:54-120"
+    ],
+    "for_koko": "already-in-koko",
+    "change": "koko already moves dividers live, by resizing a zoned window, with a magnet to simple fractions and a 0.1 minimum. Issue 01 keeps divider sizes per variant. An editor divider would only help for empty zones or non-shown variants, and its minimum must match koko's 0.1 or koko will clamp later drags.",
+    "koko_overlap": "Divider resize by window edge (docs/spec/zone-resize.md, Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:11). A divider between two empty zones cannot be moved (docs/decisions/future-candidates.md:185)."
+   },
+   {
+    "screen": "Inspector for the workspace root (variant name, default, arrange, layout, monitor, apps it doesn't use)",
+    "aero_today": "Edits the preset-level keys: name, default = true, root orientation and layout, monitor pattern and `others` (keep, minimize or move).",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:233-241",
+     "/tmp/aeroespace-space/app/src/lib/Inspector.svelte:408-456"
+    ],
+    "for_koko": "replace",
+    "change": "Name maps to the variant name, and default maps to list position, since Issue 01 answer 6 says the first variant is the default and gives no flag. Orientation and monitor pattern have no koko counterpart, and `others` is not adopted (Issue 04 answer 4 keeps unnamed windows free). What is left is a name field, which build mode already has.",
+    "koko_overlap": "The build panel name field (Sources/KokoSpaces/BuildModePanelView.swift:36-43). Variant naming via 'New variant\u2026' and Rename\u2026 is planned (Issue 01 answer 5)."
+   },
+   {
+    "screen": "Inspector for groups and apps (size, pull, never-move, window matching by title regex and oldest/newest)",
+    "aero_today": "Decides which window fills which slot and whether gathering may pull it. Never-move writes the file-wide list immediately, outside undo.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:243-260",
+     "/tmp/aeroespace-space/app/src/lib/Inspector.svelte:206-232,299-318"
+    ],
+    "for_koko": "replace",
+    "change": "Maps to Issue 04 'apps per zone, in stack order', for which no UI is designed. pull, never-move, title and which are listed only as ideas, not as owner decisions. Someone has to decide where apps-per-zone is edited: the editor, the build panel or settings.json by hand.",
+    "koko_overlap": "none built. Issue 04 is needs-triage with no edit surface named (.scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:13,27-33)."
+   },
+   {
+    "screen": "App picker (running apps, installed apps, Use Bundle ID\u2026)",
+    "aero_today": "A filterable dialog listing running apps from `aerospace list-apps` and installed apps from Launch Services in Rust, plus a field to type a bundle id.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:218-227",
+     "/tmp/aeroespace-space/app/src/lib/apps.ts:9-22",
+     "/tmp/aeroespace-space/app/src-tauri/src/apps.rs:1-85"
+    ],
+    "for_koko": "adapt",
+    "change": "In the editor, the running-apps source changes from `aerospace list-apps` to NSWorkspace or `koko state`, and the installed scan stays as it is. Natively, Issue 03 already plans a Swift '+' that opens an NSOpenPanel on /Applications, so koko and the editor would each have their own app picker.",
+    "koko_overlap": "Planned. Issue 03's Settings 'Apps' section has '+' with NSOpenPanel reading the bundle id (.scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:46). Issue 03 is ready-for-agent."
+   },
+   {
+    "screen": "New Preset popover and 'The current layout' capture",
+    "aero_today": "Creates a draft for a workspace, monitor and variant, starting from an empty layout, the captured live arrangement, or a copy of another preset.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:100-124",
+     "/tmp/aeroespace-space/app/src/lib/capture-draft.ts:16-74"
+    ],
+    "for_koko": "already-in-koko",
+    "change": "Issue 01's 'New variant\u2026' copies the current layout and asks for a name, so koko captures by construction and keeps it live without a Save. The editor would only need 'new from another variant or template'.",
+    "koko_overlap": "Planned. 'New variant\u2026' in build mode (Issue 01 answer 5). 'Save as template\u2026' already captures zones (Sources/KokoPlatform/Engine/Engine+Templates.swift:4-28)."
+   },
+   {
+    "screen": "Read Sizes from Screen",
+    "aero_today": "Measures the windows the user resized by hand and writes their percentages into the draft as one undoable edit.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:373-386",
+     "/tmp/aeroespace-space/app/src/lib/save-sizes.ts:24-88"
+    ],
+    "for_koko": "drop",
+    "change": "In koko, a divider drag already changes the stored layout, and a variant 'always keeps the current state'. Reading sizes back has nothing left to do.",
+    "koko_overlap": "Live divider persistence (docs/spec/zone-resize.md) and Issue 01 answer 7 (no Save button)."
+   },
+   {
+    "screen": "Save, Discard, Delete, per-preset undo, the on-disk change banner and the quit prompt",
+    "aero_today": "Drafts live per preset until Save. Save re-reads the file and replaces one block, keeping comments, and asks before overwriting a block changed on disk.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:301-334",
+     "/tmp/aeroespace-space/app/src/lib/history.ts:9-53",
+     "/tmp/aeroespace-space/src/preset.ts:297-349"
+    ],
+    "for_koko": "replace",
+    "change": "Draft, then Save, then Apply conflicts with koko's live model, where every change takes effect at once and has no undo. If koko owns the data, Save becomes 'send to koko', and block-preserving TOML writes stop applying. If the editor kept its own file, koko's live in-app edits could change the layout under an open draft.",
+    "koko_overlap": "Conflicts. docs/spec/build-mode-and-templates.md:3 says nothing needs saving. Issue 01 answer 7 says no Save button. koko has no undo (docs/spec/build-mode-and-templates.md:169)."
+   },
+   {
+    "screen": "Variant row menu (Apply, Make Default, Rename\u2026, Delete Preset\u2026)",
+    "aero_today": "Switches and manages named variants. Rename also rewrites the remembered variant in state.json.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:79-86",
+     "/tmp/aeroespace-space/app/src/lib/variant-edits.ts:205-292"
+    ],
+    "for_koko": "already-in-koko",
+    "change": "Issue 01 plans Rename\u2026 and Delete in the build panel and a \u2303\u2325\u2318L cycle hotkey. Keeping these in the editor as well makes two editors of the same variant list, and the editor cannot write them anyway, because koko has no inbound command (docs/spec/koko-state.md:47).",
+    "koko_overlap": "Planned in the build panel (Issue 01 answers 3 and 5). Issue 01 is still needs-triage with no criteria."
+   },
+   {
+    "screen": "Modes section and Mode sheet (named sets of workspace/variant pairs)",
+    "aero_today": "Lists, edits and applies [[mode]] blocks that switch several workspaces' variants in one action.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:88-96",
+     "/tmp/aeroespace-space/app/src/lib/ModeSheet.svelte:1-60"
+    ],
+    "for_koko": "drop",
+    "change": "No koko Issue, plan or candidate covers modes, and the daily-workflow-gaps spec does not list them. Keep them only if the owner says modes are in daily use. If they are, koko needs a mode concept before any UI can exist.",
+    "koko_overlap": "none (.scratch/daily-workflow-gaps/spec.md:7-18 does not mention modes)."
+   },
+   {
+    "screen": "Pause and resume the daemon per workspace",
+    "aero_today": "Toggles a workspace in the `paused` file so the daemon stops re-arranging a layout made by hand.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:424-431",
+     "/tmp/aeroespace-space/src/presets-file.ts:7-31"
+    ],
+    "for_koko": "drop",
+    "change": "Without a daemon it has no target. If koko's own auto-seating (Issue 04) can undo a hand arrangement, the pause belongs in koko's native UI (a menu item or a panel toggle), and no Issue has it yet.",
+    "koko_overlap": "none."
+   },
+   {
+    "screen": "Status bar daemon status and the AeroSpace availability and version notice",
+    "aero_today": "Shows the daemon's launchd state with a Copy Command button, and a notice that disables Apply when `aerospace` is missing or a different build.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:433-447",
+     "/tmp/aeroespace-space/app/src/lib/environment.ts:11-48"
+    ],
+    "for_koko": "replace",
+    "change": "Becomes 'koko not running or not trusted'. snapshot.json has pid and ready, but a dead pid and an untrusted koko look alike (docs/spec/bar-bridge.md, Launch and the ready flag), and there is no `koko --version`. In the native route it disappears, because koko's glyph and setup window already show this.",
+    "koko_overlap": "The menu bar glyph turns into a warning while untrusted, and the setup window opens (Sources/KokoSpaces/StatusMenuLabel.swift:11-16, Sources/KokoSpaces/SetupWindowView.swift:16-72)."
+   },
+   {
+    "screen": "Health dialog (persistent-workspaces, on-window-detected rules, force-assignment, installed apps)",
+    "aero_today": "Audits the AeroSpace config for each preset, offers Copy Rule, and has one Fix button that edits aerospace.toml.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:388-404",
+     "/tmp/aeroespace-space/src/check.ts:20-60"
+    ],
+    "for_koko": "drop",
+    "change": "Every finding except 'app not installed' audits AeroSpace config that no longer exists. Routing rules become koko app rules, edited natively, so nothing is left to diagnose from outside.",
+    "koko_overlap": "Issue 03's Settings 'Apps' section (app to workspace) replaces the rules Health checked (.scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:5,45-46)."
+   },
+   {
+    "screen": "Monitor dialog (Move Now, Always on This Monitor)",
+    "aero_today": "Shows where a workspace lives and edits workspace-to-monitor-force-assignment in aerospace.toml, with a backup and a dry-run.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:406-422",
+     "/tmp/aeroespace-space/app/src/lib/monitor-assignment.ts:116-181"
+    ],
+    "for_koko": "already-in-koko",
+    "change": "Move Now becomes Issue 02's \u2303\u2325\u2318\u2190/\u2192 swap, and Always on This Monitor becomes Issue 03's 'Workspace displays' preferred display. Both are ready-for-agent and native, so the editor screen goes.",
+    "koko_overlap": "Issue 02 (ready-for-agent) and the Issue 03 Settings section 'Workspace displays' (.scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:5,80)."
+   },
+   {
+    "screen": "`presets pick` dialog (osascript choose from list, bound to an AeroSpace key)",
+    "aero_today": "One shortcut lists the workspace's variants and the modes, and applies the choice. Failures arrive as notifications.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/pick.ts:12-73",
+     "/tmp/aeroespace-space/docs/cli.md:222-244"
+    ],
+    "for_koko": "replace",
+    "change": "koko owns every hotkey (Carbon, a closed set), so a fork cannot bind its own key to run a command. The \u2303\u2325\u2318L cycle (Issue 01) replaces it. A named chooser would be a koko panel, and no Issue covers one.",
+    "koko_overlap": "Hotkeys are koko's own, with no arbitrary-command binding (Sources/KokoCore/Hotkeys/HotkeySettings.swift:35-74). The cycle is planned in Issue 01 answer 3."
+   },
+   {
+    "screen": "Group Layout toggle (Tiles or Accordion) and accordion cards",
+    "aero_today": "Marks a group as an accordion in the inspector and draws it as stacked cards offset by accordion-padding from the AeroSpace config.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/app/src/lib/Inspector.svelte:372-382",
+     "/tmp/aeroespace-space/app/src/lib/preview.ts:56-82"
+    ],
+    "for_koko": "already-in-koko",
+    "change": "Issue 05 (ready-for-agent) marks a zone as accordion, horizontal or vertical, in the build panel, keeps the mark in templates, and adds `accordionPadding` to the Settings window. An editor toggle would be a second writer of the same mark.",
+    "koko_overlap": "Planned. setAccordion event, the build panel Accordion section, the Settings field and the zone's `accordion` in koko state (.scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:3,44,53,84)."
+   },
+   {
+    "screen": "Live warnings (minimum app width, empty preset, parse errors)",
+    "aero_today": "Flags a tile narrower than a known app minimum (GitHub Desktop, 960 pt) and blocks Save on loader errors.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/app/src/lib/warnings.ts:8-43",
+     "/tmp/aeroespace-space/docs/desktop-app.md:291-299"
+    ],
+    "for_koko": "adapt",
+    "change": "The minimum-width warning would have to be computed per display, because zones are fractions and the MacBook and the AW2724HF give different widths. It is the only check koko lacks entirely, and the owner's workspace 1 has GitHub Desktop in a stacked zone.",
+    "koko_overlap": "none. koko does not handle an app that refuses its zone size (docs/spec/zone-resize.md:151)."
+   },
+   {
+    "screen": "koko Settings window (hotkeys, border, inset, and the planned Apps, Workspace displays and accordion padding sections)",
+    "aero_today": "No counterpart. aeroespace-space has no settings window, and its out-of-scope list includes a Settings window and a menu bar app.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/roadmap.md:240-247",
+     "/tmp/aeroespace-space/docs/desktop-app.md:477-487"
+    ],
+    "for_koko": "keep",
+    "change": "This is where Issues 03 and 05 already put app rules, preferred displays and padding. Whatever the editor decision, these stay native, and the editor must not write the same settings.json keys.",
+    "koko_overlap": "Sources/KokoSpaces/SettingsWindowView.swift (198 lines). Issues 03 and 05 extend it (.scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:45-46, 05-an-accordion-zone.md:53)."
+   },
+   {
+    "screen": "koko build-mode panel and status menu",
+    "aero_today": "No counterpart. Editing in aeroespace-space happens only in the editor window and the TOML file.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:16-50"
+    ],
+    "for_koko": "keep",
+    "change": "They stay the live, on-desktop surface. The build panel becomes the planned home of variants (Issue 01) and accordion marks (Issue 05), and possibly apps-per-zone (Issue 04, undecided). Note that the build overlay is click-through and cannot carry per-zone controls (Sources/KokoPlatform/ZoneOverlay/ZoneOverlay.swift:33-34), so per-zone editing has to live in the panel.",
+    "koko_overlap": "Sources/KokoSpaces/BuildModePanelView.swift:33-67, Sources/KokoSpaces/StatusMenu.swift:17-83."
+   }
+  ],
+  "recommendations": [
+   "Decide who owns writes before any UI work. koko reads settings.json once at launch (Sources/KokoSpaces/KokoSpacesApp.swift:30-33). On save it writes its in-memory value of the fields it touched over the file and drops keys it does not know (Sources/KokoPlatform/Settings/LiveSettingsFile.swift:77-91). state.json is rewritten on every change and never read back while koko runs (docs/adr/0005-runtime-state-written-before-effects.md). An external editor writing either file therefore loses its edits or gets them overwritten. The only safe arrangements are one writer per piece of data: koko owns the data and the editor sends commands, or the editor owns a separate file that koko only reads and watches.",
+   "Option A, native only: retire the Tauri editor and finish the planned native surfaces (Issue 05 accordion mark, Issue 03 Settings Apps and Workspace displays, Issue 01 variants in the build panel, Issue 04 apps-per-zone in the build panel). Pros: fits ADR-0001 (docs/adr/0001-native-swift-not-tauri.md: 'no Rust, no web view and no second runtime'), one writer, no new interface, and the path the six gap Issues already take. Cons: you lose the off-screen preview of other variants or hidden workspaces, the tree editor, undo and drafts, and there is no overview of every workspace's variants.",
+   "Option B, the editor as a companion that commands koko: keep the Svelte editor (about 8.4k lines of TS/Svelte plus 1.2k of Rust in app/), rewired so the backend calls koko instead of `aerospace` (app/src/lib/backend.ts:100). Pros: you keep the preview, outline and picker. Cons: it needs a mutating command channel that koko has deliberately not built. The CLI was archived and ADR-0009 put it after the bar bridge, and `koko://` was ruled out as an agent path (.scratch/archive/cli-control/spec.md:55). It also makes two editors of the same variants and accordion marks (the build panel and the editor), and keeps Rust, Bun and Cargo in the toolchain.",
+   "Option C, the editor owns a separate presets file that koko reads with a watcher: koko never writes that file, and the editor keeps draft, Save, undo and comment-preserving writes. Cons: it conflicts with Issue 01 answers 5 and 7 (variants are made in build mode and always keep the live state), so koko's in-app variant editing would have to become switch-only, or you accept that the live state and the file drift apart. koko also needs a file watcher and a reload path it does not have today (docs/spec/persistence-and-recovery.md:195).",
+   "Option D, port the editor to SwiftUI inside koko as a 'Layouts' window: it is ADR-0001 compliant, has one writer and can reuse the engine's state directly. Cons: it means rewriting roughly 8.4k lines of UI in a language the owner is still learning (ADR-0001 Consequences). Embedding the existing Svelte UI in a WKWebView instead would break ADR-0001 outright.",
+   "Whichever option you pick, drop the AeroSpace-only screens: Health, the Monitor dialog, the availability and version notice, daemon status and install, Read Sizes from Screen, the osascript picker and Pause (nothing is left for it to pause). Koko-native Issues already replace the Monitor dialog (Issues 02 and 03) and the Health routing rules (Issue 03).",
+   "Ground the decision in usage first. aeroespace-space's own presets 23 decides keep, freeze or retire for the desktop app after a dogfood week that has not run yet (/tmp/aeroespace-space/docs/roadmap.md:111,128; .scratch/presets/issues/23-app-scope-review.md). No record shows the editor was opened after the first day, so porting it to koko would rest on unproven value.",
+   "Where the native UI takes over, fill the hole the editor fills today: there is no place to see or edit a non-shown workspace's variants or apps-per-zone. A small native list (in Settings or a submenu of the status menu) would be cheaper than any editor option, and no Issue asks for it yet.",
+   "Correct the survey's status for the record: Issues 02, 03, 05 and 06 are ready-for-agent, and only 01 and 04 are needs-triage (grep of **Status:** in .scratch/daily-workflow-gaps/issues/). That makes the native accordion, app rules and display surfaces de facto decided, so an editor that also edits them would duplicate Issues already queued."
+  ],
+  "questions_for_owner": [
+   "Did you open the AeroSpace Presets editor after the first day, and which screens do you actually use (the preview, the outline, the inspector, modes)? Presets 23's dogfood decision has not been made.",
+   "Which do you want: (A) native only, finishing Issues 01, 03, 04 and 05 in the build panel and Settings and retiring the editor, (B) the editor commanding koko through a new channel such as a socket CLI, (C) the editor owning its own presets file that koko watches, or (D) a SwiftUI port of the editor inside koko?",
+   "If the editor stays (B or C), is a second Tauri app shipped next to koko acceptable under ADR-0001, or does ADR-0001's 'no Rust, no web view' cover the whole product and not only the koko.spaces binary?",
+   "Who should be the single writer of variants, accordion marks and apps-per-zone: koko (live, no Save, as Issue 01 answer 7 says) or the editor (draft then Save)? Should the other side become read-only for that data?",
+   "Where do you want to edit Issue 04's 'apps in each zone': the build panel, the Settings window, settings.json by hand, or the editor? The Issue does not say.",
+   "Do you need to see or edit a variant of a workspace that is not on screen? This is the main thing only the editor's preview gives you today.",
+   "Do you use modes (several workspaces switching variants at once) and the per-workspace pause? Nothing in koko covers them, and they are the editor screens with no native counterpart planned.",
+   "If the editor goes, is a 'chooser' for variants by name needed, or are \u2303\u2325\u2318L cycling and the build panel enough?"
+  ]
+ }
+]

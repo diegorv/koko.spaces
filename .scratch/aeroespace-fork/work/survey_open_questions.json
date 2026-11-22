@@ -1,0 +1,363 @@
+[
+ {
+  "key": "a-presets-file",
+  "q": [
+   "Which AeroSpace-specific concepts in the file does koko lack a counterpart for? koko uses fractional zone rectangles per display, so root/h_tiles/accordion/group-orientation flipping (AeroSpace normalization) would need a translation or a new format. I did not read koko.",
+   "What is koko's identifier for an app (bundle id?) and how does it handle several windows of one app, so title/which and oldest/newest work? AeroSpace window ids grow with age and koko may have no equivalent age ordering. Unconfirmed: I did not read koko.",
+   "Is `monitor` still needed in the fork? koko has per-display zones, and its pattern syntax (main, secondary, Nth by top-left, name regex) mirrors AeroSpace's workspace-to-monitor-force-assignment. Which koko display identifiers would the fork use?",
+   "Is `others = minimize` meaningful in koko? Koko parks hidden windows off-screen, so its model may replace minimize and move-to-workspace. Confirm with the owner.",
+   "Is `size` (percent of parent) still the right unit when koko zones are already fractional rectangles? Or do the fork's presets map slots to named zones?",
+   "Where are the unreviewed details: the apply, gather and pull algorithm (src/bind.ts, docs/apply.md), the daemon's new-window logic (docs/daemon.md), and capture and check (docs/capture-and-check.md)? They are outside this area, so I did not read them."
+  ]
+ },
+ {
+  "key": "a-apply",
+  "q": [
+   "Where is the never-move list configured (file, key, default)? applyPreset only receives `neverMove`, and the config loading is outside my area (apply.md:118, apply.ts:34).",
+   "The daemon's trigger logic (switch apply, new-window pull, dirty-on-hidden, skip-if-unchanged key via slotKey) is only summarised in apply.md and defined elsewhere; I did not read docs/daemon.md or the daemon source.",
+   "I did not read src/preset.ts or docs/presets-file.md in full, so the exact preset schema (root, `monitor` patterns, `mode`/variants, `default`) is only what apply.md and the preset.ts grep lines show.",
+   "Several behaviours exist only because AeroSpace lacks features (no monitor geometry query, no unminimize, no title-changed event, visibility-only layout). Whether each is moot for koko.spaces cannot be confirmed from this area alone; I read no koko source."
+  ]
+ },
+ {
+  "key": "a-daemon",
+  "q": [
+   "Which daemon items does koko already do natively and which need a bridge? Not checked: this task surveys only aeroespace-space. Candidates are screen-change detection (3 s polling because AeroSpace has no event), reconnect to the window manager, the version check and `aerospace subscribe`, which may have no equivalent once koko is the only backend.",
+   "Does the fork keep a separate daemon at all? In this repo the daemon exists because AeroSpace is a separate process with limited events, so layout reaction lives in the presets process. If koko owns windows, zones and parking, the 'new-window pull', 'hidden workspace deferral' and 'debounced settle' logic may belong inside koko (needs the owner's decision).",
+   "docs/daemon.md and daemon.ts reference apply.ts, bind.ts, check.ts, variants.ts and presets-file.ts (apply, claim, slotKey, findPreset, activePresets). I did not read those, so how a preset becomes zone and window placement is not confirmed here.",
+   "Who writes `state.json` and the `paused` file in the fork: koko (where workspace and variant state would live) or the fork's CLI/app? The doc says only the CLI and desktop app write them and the daemon only reads them (daemon.md:59-61, 277). Duplicating state between koko and the fork may conflict with koko's own workspace model (not checked).",
+   "The 'last mode' and modes (several workspaces' variants switched in one write) appear in `presets status` but the daemon does not know them (daemon.md:104, 248). Whether koko has an equivalent of modes or variants (daily-workflow-gaps gap 01) was not verified in this survey.",
+   "Is the launchd agent still the right shape in the fork? Koko is a menu-bar app; whether it should start at login by itself (SMAppService or its own launchd job) or keep a separate agent was not decided or checked.",
+   "Does koko have a notification channel and a log file with rotation? Not checked; the daemon relies on osascript notifications and ~/Library/Logs/aeroespace-spaces.log (daemon.md:299-333). It is unconfirmed whether the owner wants the same user-facing failure reporting.",
+   "Spots in the daemon docs I could not confirm from code in this scope: the `presets-screens` helper's output format and the `frames` read are defined elsewhere (screens.ts), and the claim 'the end-to-end lifecycle test checks this' (daemon.md:289) was not verified in test/."
+  ]
+ },
+ {
+  "key": "a-cli",
+  "q": [
+   "Is src/apply.ts (applyWorkspace, nothingReason) the only place that decides which slot takes which window? It was outside my scope (CLI files only), so the binding and size-check rules are cited from docs/cli.md only.",
+   "Is the hotkey-bound pick dialog (osascript choose from list) a use case the owner actually uses, or only a convenience? Koko's zone-hotkey and variant specs may replace it.",
+   "Does the editor app (Tauri) call these CLI commands or read the files directly? I did not check app/, so the CLI's role as the app's integration surface is unconfirmed.",
+   "docs/cli.md says apply ignores the pause file but --mode honours it. I confirmed the doc and src/apply-cli.ts:84-87, but I did not check whether the daemon's behaviour in src/daemon.ts matches.",
+   "Does `check` serve any use case that has no analogue once AeroSpace is gone (on-window-detected routing, force-assignment, reload-config dry-run)? It needs a koko-side equivalent or must be dropped; unconfirmed without reading koko's config model."
+  ]
+ },
+ {
+  "key": "a-capture-check",
+  "q": [
+   "Does koko expose window frames and per-window ids/bundle ids to an external client? Capture depends on the screens helper plus AeroSpace's tree layouts; I did not read koko's side, so the replacement path is unconfirmed.",
+   "Does koko need a 'capture' use case at all? Zones are fractional rectangles, so capture would likely map windows to zones rather than rebuild a container tree; this is a design choice for the owner, not something the docs here settle.",
+   "The docs say the `monitor` key of a preset is not checked against connected monitors (docs/capture-and-check.md:318). Is the intent for the koko fork to start checking it, given the owner's multi-display status is untested?",
+   "Does koko have an equivalent of persistent workspaces, on-window-detected rules and force-assignment? Those checks (items 15-18) only make sense if koko has them; the daily-workflow-gaps spec (03 app rules, 02 move workspace to other display) suggests partial overlap, but I did not read it.",
+   "Does koko read window titles through Accessibility, so that the empty-title and locked-session failures also apply? Not verified in this area.",
+   "The app's Health panel and the `presets check` CLI differ in coverage (docs/capture-and-check.md:324). Should the fork keep both surfaces?"
+  ]
+ },
+ {
+  "key": "a-variants-modes",
+  "q": [
+   "Which pieces are AeroSpace-coupled for the fork (osascript picker steered from an AeroSpace `exec-and-forget` binding, `macos-native-minimize`, `window-detected` subscription, `persistent-workspaces` check, `on-window-detected` routing) versus engine logic that koko could reuse unchanged? I read the specs and three src files but did not read src/apply.ts, src/daemon.ts or src/bind.ts, so I did not confirm exactly where AeroSpace calls sit.",
+   "Docs and spec say the work is merged, but I did not run tests or compare every claim to code. Ledger row 19 says its live criteria stay open until an overnight run, and the Issue 10 hand step (dialog takes focus and floats) is not confirmed closed. The shipped behaviour of those two points is unverified.",
+   "The Slack bundle id `com.tinyspeck.slackmacgap` is marked inferred from memory in the spec (spec.md:103); whether it is correct is unconfirmed.",
+   "Whether daemon seed-race behaviour (windows registered while AeroSpace starts being listed before their event) holds is marked inferred and 'to check by hand at the release gate' (spec.md:473); I found no record that this check was done.",
+   "Minimize is irreversible on AeroSpace 0.21.3. Is the equivalent in koko (parking off-screen) reversible, which would change whether `others = minimize` is worth carrying over? This area does not answer it."
+  ]
+ },
+ {
+  "key": "a-ui-editor",
+  "q": [
+   "I read docs/desktop-app.md fully and the source of history.ts, layout.ts, capture-draft.ts, save-sizes.ts, drag.ts, preview.ts, Dividers.svelte, Box.svelte, AppLabel.svelte, and parts of edit.ts, AppPicker.svelte, App.svelte, Preview.svelte, Editor.svelte, Inspector.svelte and NewPreset.svelte. I did not read PresetList.svelte, ModeSheet.svelte, StatusBar.svelte, warnings.ts or most of App.svelte line by line, so those items rest on the doc.",
+   "Does the doc match the code on every exact string and shortcut? I spot-checked only a handful (Window matching, Others menu, Overwrite/Don't Save buttons, 1000/560 px breakpoints) and did not run the app.",
+   "Which parts of the editing surface (tree edit ops, Dividers, Read Sizes, capture) are pure TypeScript with no AeroSpace dependency, and which call `aerospace` directly? layout.ts, capture-draft.ts, save-sizes.ts and the picker's running list go through backend.aerospace, but I did not trace every call site.",
+   "The editor draws the preview with core's `frames` engine from src/build.ts, not a separate renderer. I did not read src/build.ts, so I cannot say how much of that geometry is AeroSpace-specific (accordion padding, gaps from aerospace.toml) versus generic."
+  ]
+ },
+ {
+  "key": "a-ui-manage",
+  "q": [
+   "The task listed words.ts, which is mostly node vocabulary (labels, drop texts, row names) rather than managing screens; I covered it only as the copy glossary. Is that the right depth?",
+   "Does the owner want the mode concept (cross-workspace named variant sets, state.json 'Current' mark) in the koko fork? koko has its own variants/presets plan, and I did not check how it maps.",
+   "The docs list `Switch to It` flows for hidden workspaces. I did not check whether koko has the equivalent of hidden/visible workspaces, which decides if those flows survive.",
+   "App-visual Issues are all todo; I did not check whether the owner still intends the prodkit restyle before the fork.",
+   "I did not read the .scratch/app-ux issue files or ui-review/ux-audit.md individually, only the spec and ledger; the numbered Issues may hold behaviors the docs omit."
+  ]
+ },
+ {
+  "key": "a-ui-integration",
+  "q": [
+   "Does koko expose any external control surface today (CLI, URL scheme, socket, file)? This survey saw only the aeroespace-spaces side; the transport the fork would use to call koko is undecided.",
+   "Is koko's window identity compatible with AeroSpace's? The engine treats the CGWindow number as the window id and assumes ids grow with window age (`claim`'s 'oldest first'); I did not check how koko identifies or orders windows.",
+   "Does koko know a tiled vs untiled window distinction and window-level 'parent container layout'? The layout check and capture read `%{window-parent-container-layout}`, which has no obvious zone equivalent; I could not confirm what koko can report.",
+   "Which of the three daemon events (window-detected, focus-changed, focused-workspace-changed) would koko provide, and would koko absorb the daemon's role entirely? I did not read koko's code for events.",
+   "I did not read the Svelte components beyond the call sites in App.svelte, so which editor features (tree, drag and drop, Structure panel) depend on AeroSpace's container model rather than only on the preset schema is not confirmed.",
+   "app/src-tauri tauri.conf.json, capabilities and bundle settings were not inspected; whether they reference AeroSpace names (product name 'AeroSpace Presets', bundle id aeroespace-spaces.desktop per docs/overview.md:61) needs a rename pass in the fork."
+  ]
+ },
+ {
+  "key": "a-usecases-roadmap",
+  "q": [
+   "Is the owner's real terminal kitty or Herdr (dev.herdr.app)? The variants spec marks Herdr as inferred, while presets 27 names Herdr in the real workspace-2 preset; the survey could not confirm it from the owner (variants spec section 2.10; .scratch/presets/issues/27-gather-windows-on-apply.md:3).",
+   "Presets 22/23 (release gate and dogfood week) are unchecked, so there is no recorded evidence of which features the owner actually uses daily versus only specified; roadmap.md:115-128 lists them as not yet done, and presets 23 decides whether desktop app Issues are kept, frozen or retired.",
+   "Which of the four variants (stack/code/browse/chat) and which mode (focus) exist in the owner's real presets.toml? The spec says the values are illustrations (variants spec 2.10); the real file lives in the owner's dotfiles, which this survey did not have.",
+   "I did not read the full app-flow e2e scenario bodies (app/e2e/l1-*.pw.ts, test/e2e/app/flows/*), only their names and testing.md's summary, so any user behaviour covered only inside those scenarios may be missing.",
+   "I read only the spec and Issue headers of .scratch/presets/test-pass.md (Portuguese hand-test plan) and docs/discovery/02-08 research notes; they might add owner-day use cases not found in the files cited here."
+  ]
+ },
+ {
+  "key": "k-workspace-state",
+  "q": [
+   "Should the fork address workspaces by koko number (1-9, with unnumbered ones past nine), by integer id, or by name? Names repeat, numbers are fixed at creation and only 9 exist, and koko offers no way to create a workspace with a chosen name or number from outside. What does aeroespace-space assume today (not surveyed here)?",
+   "Is variants+presets the intended home for aeroespace-space's presets file, i.e. should koko own the preset data (in state.json or settings.json) or should the fork keep its own TOML/file and push an apply command into koko? The daily-workflow-gaps owner answers put presets inside a koko variant, which implies koko-owned data and a schema 3->4 bump with no migration.",
+   "Is losing state.json on a schema bump acceptable for a fork that keeps its own workspace data? ADR-0010 accepted this only for koko's own state.",
+   "Does the fork need koko to accept commands (apply a layout, assign app to workspace/zone, create a named workspace, gather windows)? Today the only inbound interface is koko://switch; ADR-0009 put the bar bridge before a CLI and the archived cli-control plan is not a backlog (future-candidates ranks it Tier 2-3). Who decides the transport (URL scheme, CLI with socket, or file)?",
+   "Do any aeroespace-space use cases rely on a workspace spanning or being addressed per display (AeroSpace monitor-per-workspace assignments), or on three or more displays? Koko is two-display tested only, and move-workspace-to-display and preferred display are planned but unbuilt.",
+   "Does the fork need missing-app slots (a preset names an app that is not running, to be filled when it opens, or launched by the tool)? Koko has no launch API and no missing-app member today, and D1/D4 (fill rule, should koko launch apps) are undecided.",
+   "Is a window ever expected to be visible in more than one workspace (aeroespace-space gather/sticky windows)? Koko forbids it (invariant 2) and shared windows are deferred behind D6.",
+   "I did not read koko's Engine or platform code for how observations map to members (window eligibility, native tabs), nor the zone drag, cycle and accordion internals; those belong to other survey areas. I also did not verify tests by running them, per the read-only rule."
+  ]
+ },
+ {
+  "key": "k-zones",
+  "q": [
+   "Does aeroespace-space need zones that nest (container trees, e.g. a split inside a split with different orientations) or are flat tiling rectangles enough? koko's layout is flat fractions, so any nested preset must be flattened to rectangles; I did not read aeroespace-space to confirm what it needs.",
+   "Does the fork need arbitrary zone shapes beyond the seven built-ins plus user templates? Today custom shapes can only come from hand-editing settings.json templates (no validation found for overlap or coverage) or from the unbuilt MVP 04 editor.",
+   "Does the fork need to write zone layouts or place windows from outside koko? 'koko state' is read-only and I found no inbound control channel in this area; whether another one exists (or is planned beyond the archived cli-control plan) is for the integration survey to confirm.",
+   "How should aeroespace-space's per-slot sizes (its 'size' field) map to koko, which stores only fraction rects plus dividers? Not checked in the aeroespace-space repo by me.",
+   "Is a zone cap implied by the zone hotkeys (F1-F9 = nine zones) or by the overlay colours (six, repeating)? I found no hard limit on the zone count in code.",
+   "Divider move behaviour for a minimized (left-alone) member in a changed zone, and the cross-display and three-display cases, are marked untraced or unchecked in the spec; do they matter for the fork's daily flow?"
+  ]
+ },
+ {
+  "key": "k-templates",
+  "q": [
+   "Should the fork write templates by editing settings.json (only read at launch, and koko overwrites the templates key on its next template save), or does koko get a real input path (URL command, CLI write command, socket) to choose a template or apply a preset? Nothing in my area provides one today.",
+   "Are presets stored in koko (inside variants in settings.json or state.json, per the gap 01/04 owner answers) or in the fork's own files with koko only exposing primitives like 'apply layout L to workspace N' and 'put window W in zone K'? The owner's answers for gap 04 say variants live in the workspace, but do not say who authors the data.",
+   "Is the archived 'templates with apps' plan (zone ordinal to app, per display configuration, replace-members on apply) superseded by gap 04, or still wanted? Both are needs-triage; I found no statement that one replaces the other.",
+   "Do aeroespace-space presets need zone geometry that koko's fractional ZoneRect and built-ins cannot express (pixel sizes, gaps, accordion padding, non-tiling placement)? ZoneRect has no gap field; the template re-snap uses gap 0 and I did not read where gap comes from elsewhere.",
+   "Per-display presets: koko keeps one layout per workspace per display configuration and builds one display at a time, with no multi-display hand check recorded. Will the fork need presets applied to both displays in one action?",
+   "I did not read Issue 05 (accordion zone) or Issue 02/03 bodies; their decisions on how a stack interacts with templates and variants are unconfirmed here."
+  ]
+ },
+ {
+  "key": "k-displays",
+  "q": [
+   "Does aeroespace-space bind workspaces or presets to monitors (AeroSpace workspace-to-monitor-force-assignment, monitor ids)? If so, koko has no pinned monitor, only a per-switch `display=` target; which of the owner's use cases need pinning (ADR-0010 rules it out)?",
+   "How should the fork identify a display: by the `<uuid>#<index>` key from `koko state` (swaps if two identical monitors change position), or by position (main / left / above)? The koko docs do not define a stable human name for a display.",
+   "For move-workspace-to-other-display (daily-workflow-gaps Issue 02), what is the 'next' display order with three displays? `displaysInReadingOrder` (main first, then x, y) exists, but three displays are untested and out of MVP 03 scope.",
+   "Is the owner's real use limited to one laptop plus one external (arrangements A and B and the lid closed)? The scope file and spec say three displays, twins and mirroring are not checked, and there is no code for mirroring.",
+   "The owner's hand checks for unplug, replug and the lid have not been run (Issue 17 is `todo`). Should the fork rely on display-change behavior before then, given only core tests and agent smoke cover it?",
+   "displays.md still says several actions act on the main display only. Is Issue 17 expected to fix that before the fork is planned, or should the fork's analysis treat the code (and the ledger) as the truth?",
+   "Zone layout is one per workspace and configuration, not per display. Does any aeroespace-space preset need a different layout for the same workspace on different displays (owner answer 6 chose one layout, with the other option listed as an alternative)?"
+  ]
+ },
+ {
+  "key": "k-switching",
+  "q": [
+   "The planned move-workspace hotkeys are control-option-command Left/Right arrows (Issue 02 owner answer 1), but send-and-hotkeys.md:44 says an arrow key 'cannot be a hotkey' because only keys printing one character can be bound. Does the hotkey layer need to be extended before Issue 02, and was that known to the owner? I did not read HotkeySettings.swift to confirm the code matches the spec on arrows.",
+   "Which integration surface will the fork use to drive koko: the existing switch URL plus `koko state` and snapshot.json, or a new command surface (the archived cli-control plan)? The repo records no decision, and the switch URL cannot name a workspace other than 1 to 9.",
+   "Does the fork need to switch to, or address, workspaces by name or id, or more than nine workspaces? Only the menu can reach an unnumbered tenth workspace, and no URL or hotkey takes an id.",
+   "How does koko's 'workspace per display, none shown on two' model (ADR-0010) map to aeroespace-space's presets, which I did not read in this area? I could not confirm from koko's side whether presets assume one workspace spanning displays or per-monitor workspaces.",
+   "Is the one-point visible sliver and the 3-per-minute re-park cap acceptable for the fork's users? I found no hand check of parking with displays beside both side edges, three displays, or Zoom on the real Mac (hardening Issue 05 criteria 2 and 3 are open)."
+  ]
+ },
+ {
+  "key": "k-windows",
+  "q": [
+   "Issue 03 rule hook: newcomers are joined in one place (WorkspaceState+Observed.swift:222-224) after eligibility, but a ruled window would first land on the shown workspace. Does the owner accept a brief visible flash on the wrong workspace before it is parked or the desk switches? Not measured; the 0.5-3.8 s join times already include the scan delay.",
+   "Does the fork need to address a specific window (aeroespace-space's `which` oldest/newest and `title` regex)? koko's interface exposes no window id or pid, and sendFrontWindow acts only on the front window. Which control channel (CLI that writes, socket, URL scheme) the fork uses is undecided: ADR-0009 put the bar bridge first and 'a CLI that changes anything' is out of MVP 02.",
+   "Should the fork push placement commands to koko, or should koko own app rules and presets itself (Issues 03/04) with the fork only editing settings.json? The owner's answers say Settings plus settings.json, which suggests koko owns the logic; I did not find that stated as the fork's role.",
+   "Do the owner's real apps (Herdr, T3 Code, KokoBrain, Claude, Spotify, Chrome) pass the eligibility rule and settle within 5 s? The spec lists Chrome/Notes/Obsidian/Affinity timings only; I did not verify Herdr, T3 Code, KokoBrain, or Spotify (whose mini player is a rejected window).",
+   "Issue 03 answer 1 says koko's launch and relaunch move nothing, while aeroespace-space's daemon re-applies presets as windows open and gathers existing windows. Is a manual 'apply rules to open windows now' action wanted? Not in any Issue I read.",
+   "Are windows on other macOS Spaces scanned by AX? The spec leaves this open and I did not test it (read-only task).",
+   "Multi-display behavior of joins, crossings and tab swaps is core/Engine-tested but never hand-checked with two monitors; `scripts/smoke.sh displays` was not yet run by the owner per the spec."
+  ]
+ },
+ {
+  "key": "k-hotkeys",
+  "q": [
+   "Does the zone hotkey (control-option-command with F1-F9) mean extending KeyCombination and Hotkey to non-character keys, or should it use a character row such as 1-9 with a different modifier family? The owner's answer 1 conflicts with the current 'one printed character' rule (Sources/KokoCore/Hotkeys/KeyCombination.swift:39).",
+   "Which AeroSpace bindings does the owner actually use beyond workspace switch/send (focus direction, move, resize, join, layout toggle, service/mode bindings)? The koko hotkey area has none of these, and ~/dotfiles/aerospace/.aerospace.toml was not read in this survey.",
+   "Should the fork drive koko by keyboard only, by koko:// URLs, or by a future CLI? Today the URL covers only switch, and ADR-0009 puts the CLI later; there is no event for send, cycle, zone placement or build mode from outside the keyboard.",
+   "Does the owner want hand edits of settings.json hotkeys to apply while koko runs? Currently launch-only by owner choice (Issue 11), which matters if a fork writes hotkeys into that file.",
+   "Does the fork need a border state beyond one colour for focused zoned windows (inactive colour, free windows, per-preset colour)? These are ruled out today; confirm before the fork assumes JankyBorders-like control.",
+   "Are the hand checks still open (control-option-command B and C on the real Mac, Issue 14 recorder, Issue 10 cross-display send, border Issues 13/19) closed by now? The spec text is from before 2026-11-22 evening and I only read docs, not later ledger entries in other features."
+  ]
+ },
+ {
+  "key": "k-external-surface",
+  "q": [
+   "Does the fork need to command koko (place a window in a zone, apply a preset, gather windows, send to workspace) or only read koko and let koko apply its own presets (daily-workflow-gaps Issue 04)? The first needs a command channel koko has deliberately not built (socket CLI archived, URL scheme ruled out as an agent path); the second needs only the existing read surface plus settings.json.",
+   "If commands are needed, should the fork reopen the archived CLI (socket plus NDJSON plus request/reply and a revision counter), extend koko:// with new verbs, or write presets into settings.json? The last has no live reload, so it needs a relaunch or a new reload trigger.",
+   "Which window identity would the fork use? `koko state` exposes no window key or CGWindowID, only app, bundleId, title, display and zone, so two windows of one app with the same title cannot be told apart from outside.",
+   "The cold-start URL drop: which path actually runs (trust check drop vs core ignoring pre-launch events)? The spec says this needs the log read on the real Mac; I could not confirm it from code alone.",
+   "Is a stale read acceptable? `koko state` lags by up to 3 s for titles and is the last-saved desk when koko is not running; the archived plan's verify gap (reply before windows land) is unresolved.",
+   "Does the 3.0 doc state (koko-state.md Fixed values says schemaVersion 2) mean other docs under docs/spec also carry stale numbers? I only checked this one file against code.",
+   "Multi-display: no hand check with multiple displays is recorded for the snapshot, `koko state` or the display= URL (the bar's own `display=` follow-up lives in the owner's dotfiles, which I did not read).",
+   "I did not inspect the dotfiles' sketchybar repo (outside the cwd) or the owner-decisions files under new-folder/ cited by the archived spec, so the owner's current wishes on the CLI beyond the repo docs are unconfirmed."
+  ]
+ },
+ {
+  "key": "k-ui",
+  "q": [
+   "Is the Tauri/Svelte editor meant to replace koko's native panels (build panel, settings) or sit beside them? Nothing in koko's UI or CLI exposes a write channel other than settings.json (read once at launch per KokoSpacesApp.swift:30-31) and hotkeys/URL; I did not verify whether settings.json changes are live-reloaded.",
+   "How the owner edits the per-zone app list for Issue 04 presets and the accordion mark for Issue 05 was not found in the Issues' visible Comments (build panel, Settings, or settings.json only); I read the Comments but not the entire Issue 04 text.",
+   "I did not read Sources/KokoPlatform/Displays/PanelPlacement.swift, ZoneOverlay internals beyond the grep, the Info.plist, or Tests; the claim that no production code announces missing apps is from a grep of announce( call sites, not a full trace.",
+   "Does the owner want the status menu to remain (workspace list) once a forked editor exists? Not stated anywhere I read.",
+   "The spec's note that the Settings window first opened on the secondary display (menu-bar-and-login.md) was never fixed or re-checked in anything I read; unknown if it still reproduces."
+  ]
+ },
+ {
+  "key": "k-plans",
+  "q": [
+   "Which write interface will the fork use: koko hotkeys only, a new socket CLI (archived cli-control plan, not scheduled), a koko:// URL family (the archived plan ruled it out as an agent path), or hand-edited settings.json? No plan chooses one.",
+   "Does koko re-read settings.json while running? Issues 01 and 03 promise hand-editing, but the settings are read once at launch (UserSettings.swift:3-4). Is a reload or a file watcher part of those Issues?",
+   "Do user templates ever carry apps, or only variants (Issue 04 answer 1)? The archived templates-with-apps plan said templates hold apps; the new plan is silent on a template's apps beyond the accordion mark.",
+   "Does the owner want koko to launch apps (D4)? If the fork's presets 'gather' or launch missing apps, koko currently launches nothing and the CLI plan said no launches by design.",
+   "After a restart, how does a preset re-find an app's window (D1: exact title vs by app)? Today a quit app is forgotten; Issue 04 'applies whenever a window of a named app opens' but picks no window among several of one app.",
+   "Are title regex, oldest/newest `which`, and `others` (minimize/send) intentionally dropped from presets? Issue 04 answers cover only keep, bundle id and gather from hidden workspaces.",
+   "Is the app UI (editor) for variants/presets/rules to be koko's own SwiftUI Settings and build mode (as Issues 01, 03 describe) or the fork's Tauri editor? ADR-0001 forbids a second runtime inside koko; the plans assume native UI.",
+   "Should ADR-0010's 'not built' list and future-candidates.md be updated now that preferred display and move-workspace are planned, and should MVP 03 close (Issues 24, 25) before the gaps work starts?",
+   "Per-display presets: Issue 04 says a preset per display configuration like zone layouts; is a preset tied to a display (aeroespace-space has a preset per display) or to the workspace's variant? Not stated.",
+   "Not checked here: the contents of aeroespace-space (outside my area), the settings codec's behaviour on a malformed hand edit, and macOS system shortcuts that might clash with \u2303\u2325\u2318\u2190/\u2192."
+  ]
+ },
+ {
+  "key": "m-declarative",
+  "q": [
+   "Where does the declarative data live after the fork? Issue 04 answer 1 puts it inside koko's workspace variants, which makes koko the source of truth and the fork only an editor. The alternative is that the fork keeps presets.toml and pushes it to koko, which koko cannot accept today (settings.json is read at launch only, no CLI or socket). Which one do you want?",
+   "Do your real presets use `title` regex or `which = newest`? Issue 03 says app rules are by bundle id only, and Issue 04's answers do not mention title or which. If you do not use them, the fork can drop both; if you do, koko needs a title-matching and window-age rule, and a fresher title than the current scan gives.",
+   "AeroSpace drops an empty slot and the siblings take its room. koko zones are fixed rectangles, so an absent app leaves a hole. Is a hole acceptable, or should an apply collapse the layout to the apps that are present (which would be a new koko behaviour with no Issue)?",
+   "The `slots = []` stack ('every window of this workspace goes in one accordion') conflicts with Issue 04 answer 4 (windows no zone names stay free). Do you want a catch-all zone in a variant, so the owner's 'stack' view collects every window including new ones?",
+   "Do you want the fork to keep the nested percentage tree in its editor and convert it to flat zone rectangles for koko, or should the editor edit flat zones directly? koko's divider moves every aligned edge together, which differs from independent nested groups.",
+   "Two windows of the same app in one workspace (for example two Chrome windows or two Finder windows): should a zone take one specific window (needs title or oldest/newest) or all windows of the app, stacked?",
+   "Do you use inner or outer gaps in your AeroSpace config? koko has no gap setting, and the fork's size computation currently reads them from the AeroSpace config."
+  ]
+ },
+ {
+  "key": "m-nesting",
+  "q": [
+   "Does the owner's real day use any nesting beyond one level (workspace 1: Herdr beside a VS Code and GitHub Desktop stack; workspace 3: side by side or stacked)? If not, a flat zone layout plus one accordion zone covers it, and the tiles-in-accordion and 3-level shapes can be dropped from the fork. I did not read ~/dotfiles or the owner's live presets.toml.",
+   "Who authors zone shapes in the fork? Options: (a) add top/bottom and more built-in templates only, (b) the fork's editor writes templates into koko's settings.json (read only at launch today, so it needs a live reload), (c) koko gets its own zone editor in build mode (the archived MVP 04 Issue 01). Each changes whether koko needs new code. No Issue in daily-workflow-gaps covers it.",
+   "Should the fork keep a tree model (groups, orientation flipping) in its file and flatten it to rectangles on save, or switch to flat zones with an accordion flag per zone? The first keeps today's editor outline; the second matches koko's model and loses nested groups.",
+   "Accordion edge order: is it fixed by the preset's app order, by window key (as the cycle is today), or by arrival? Issue 05 says the order is fixed but not what fixes it, and Issue 04 mentions stack order without a model.",
+   "Should accordion geometry match AeroSpace exactly (first child padded at the end, last at the start, a middle child next to the most recently used one padded on one side, build.ts:104-115), or the simpler fixed-edge layout in Issue 05?",
+   "Collapse on missing windows: when an app's window is not open, should its zone stay empty, or should the neighbours grow into it (the aeroespace-space behaviour)? The second is a new rule in koko and may need variants (Issue 01) as its mechanism.",
+   "Does the owner use a tiles group under an accordion anywhere real? If yes, koko cannot represent it and the owner must choose which part to give up.",
+   "Is the accordion padding one global setting or per zone? Issue 05 says a setting (30 pt default); AeroSpace had one value for all monitors, but the display size differs on the two monitors (multi-display behaviour is untested by hand: no multi-display check recorded).",
+   "Per the user's stated multi-display memory rule: no multi-display hand check exists for accordion zones; Issue 05 says the padding applies on whichever display shows the workspace, which is design-only."
+  ]
+ },
+ {
+  "key": "m-apply-gather",
+  "q": [
+   "Where does apply live? Issue 04 (answers 2-4) puts the apply and gather logic inside koko. Then the fork is mostly an editor for variants in settings.json and needs no daemon of its own. Or does the fork keep its daemon and drive koko, which needs a control channel (the archived CLI v2/v3) koko does not have today? Everything in this group depends on this.",
+   "Is there an 'apply now' at all (a hotkey, a menu item, a button in the fork's app, a URL), or is apply only automatic? You answered automatic for Issue 04; the dotfiles bind alt-shift-r to `presets apply --focused`. Is that still wanted in koko?",
+   "When does gather run? aeroespace-space gathers on an explicit apply, and from the daemon only after a variant switch while hidden and for windows that just opened, because anything more pulls back a window you moved away on purpose. Does koko gather on every variant change, only when you ask, or only when a window opens?",
+   "When two workspaces name the same app (for example Chrome in workspace 1 and 6), who gets the window? aeroespace-space leaves out windows another workspace's active variant claims. Issue 04 does not say.",
+   "Does the owner use `pull = false`, `never-move`, or `others` (minimize or send to workspace) in the real presets.toml? I did not read it (it is outside the two repos). If not, drop them; keep-only is already the owner's answer.",
+   "If an app has several windows, does a slot take one (oldest or newest) or all of them stacked? Does koko need `title` regex, which 03 excludes for rules for now?",
+   "Do left-alone windows (minimized, fullscreen, hidden app) of a hidden workspace come along in a gather, or stay behind?",
+   "Should an apply or gather ever change keyboard focus or raise a window? Issue 04 is silent, and I could not confirm from the docs whether koko's restore moves shift focus on the real Mac.",
+   "How should an on-demand apply that finds nothing or leaves zones empty tell you: HUD, nothing, or data in state.json for the fork's UI to show 'No window' marks?",
+   "Issues 03 (rules: app to workspace) and 04 (a zone names the apps that join) overlap when a new window opens. Which wins, and is a preset's app list also the rule? 03 notes that a rule may name a zone."
+  ]
+ },
+ {
+  "key": "m-automation",
+  "q": [
+   "Should the automatic upkeep live inside koko (as the owner's answers on Issues 03 and 04 imply) so the fork no longer has a daemon, or should the fork keep a daemon that drives koko through a command channel? koko today has only a snapshot file, a distributed notification and a switch URL (ADR-0009); the socket CLI with a watch stream is archived.",
+   "Once Issue 04 seats windows on open, do you need a way to leave one workspace alone (aeroespace's pause/resume), or is a window you moved by Shift-drag enough of an opt-out? Which gets re-seated when a named app opens: only the new window, or every window of the workspace?",
+   "Do you want the apps-open-at-launch case seated? Issue 03 answer 1 says koko's launch and relaunch move nothing, while aeroespace's daemon applies at startup. Which rule should Issue 04 follow?",
+   "Should a failure (a window that refuses its zone, an app with a minimum size, an invalid config) produce a macOS notification or HUD, or is the log enough as today? Aeroespace notifies on all of these.",
+   "The forked editor will write settings.json while koko runs, but koko reads it at launch only (persistence-and-recovery.md:195, Issue 08). Do you want koko to reload it live, or relaunch after each save? And should an invalid file keep the previous config, as aeroespace does, instead of resetting to defaults?",
+   "Do you want an equivalent of never-move and pull=false (an app or slot that automatic seating never touches)? The Issues have none, and the spec lists no ignore list.",
+   "Do you want zoned windows enforced back to their zone when an app resizes or moves itself, or after a Dock or menu-bar size change? Today only parked windows are enforced.",
+   "In an accordion zone (Issue 05), what should happen to the offsets when a stacked window closes or opens, and which window comes to the front?",
+   "Multi-display: for a ruled app whose workspace is shown on the other display, should the window follow it there? The behaviour is written in the Issues but not hand-tested on two monitors."
+  ]
+ },
+ {
+  "key": "m-variants",
+  "q": [
+   "Where do variants live in koko: in the workspace (runtime state.json, edited in build mode) or in settings.json (answer 5 says 'by hand in settings.json')? settings.json is read only at launch (docs/spec/persistence-and-recovery.md:195), so if the fork writes variants there, koko will not pick them up until a relaunch. Should koko reload it?",
+   "Issue 01 answer 6 says a relaunch starts on the first (default) variant. Should a relaunch or login restore the last active variant, as aeroespace-space's state file does (spec 4.1)? If it should not, what is the 'default' for, apart from a new workspace?",
+   "How does the fork tell koko to switch a variant? koko today has only hotkeys and koko://switch?number=N, and no CLI that changes anything. Which channel should it use (new URL actions, a write CLI, a socket)? ADR-0009 and docs/spec/koko-state.md:47 put the CLI later.",
+   "Do you use modes (switching several workspaces' variants in one action), or only per-workspace variants? Should a koko mode also say which workspace each display shows? If it is not daily, drop it from the fork.",
+   "Do you want to pick a variant by name outside build mode (a picker or a direct hotkey), or is the \u2303\u2325\u2318L cycle plus the build panel enough for an owner with 2 or 3 variants per workspace?",
+   "Variant names in koko can be free text ('side by side'), but aeroespace-space allows only letters, digits, - and _ so that CLI arguments need no quoting. Which rule does the fork keep? GLOSSARY.md also avoids the word 'variant' for Workspace: add a Variant entry?",
+   "Is switching a hidden workspace's variant needed at all (for example from a mode, or from the fork's app)? If it is, should the switch gather windows when the workspace is next shown (Issue 04), as aeroespace-space does?",
+   "Does the memory per variant key by display configuration (Issue 01's note), by a display pattern like aeroespace-space's monitor, or both?"
+  ]
+ },
+ {
+  "key": "m-monitors",
+  "q": [
+   "Per-monitor presets: koko keeps one zone layout per workspace and display configuration (owner answer 6 of MVP 03). Should the fork's `monitor` key be dropped, mapped to the display configuration, or should answer 6 be reopened so one workspace can have a different layout on the MacBook and on the AW?",
+   "Display identity in the fork: keep AeroSpace-style patterns (main, secondary, N, name regex), or use koko's DisplayID key (<uuid>#<index>) and a human-readable name? Name patterns need a name added to Display, `koko state` and the bar snapshot. Is that acceptable? DisplayIDs also swap when two identical monitors swap places.",
+   "Is the laptop screen ('built-in') something presets must target by name? Does the owner want a flag for it in koko state?",
+   "Workspace pinning: is Issue 03's soft 'preferred display' (only used when a ruled app opens, never moves by itself) enough, or does the owner want AeroSpace's hard pin (workspace always shows on its monitor, so plain \u2303\u2325\u2318N honours it)? The hard pin needs an amendment to ADR-0010's 'no home display'. Does the owner's real aerospace.toml use workspace-to-monitor-force-assignment today? I did not read it, since it is outside the repo.",
+   "How will the fork ask koko to move or show a workspace on a display? koko has only the `koko://switch` URL and a read-only `koko state`; the CLI that changes things is archived (.scratch/archive/cli-control). Is a state-changing command (a move-workspace command, or a `display=` parameter on a new URL) wanted, or only the hotkey from Issue 02?",
+   "Issue 02 chooses \u2303\u2325\u2318\u2192/\u2190 but koko refuses arrow keys as hotkeys (docs/spec/send-and-hotkeys.md:44,221). Should that rule change, or should Issue 02 use other keys?",
+   "Should a preset be applied to a workspace shown on another display than the focused one? Issue 04 answer 3 forbids gathering from a workspace the other display shows, but says nothing about applying to it.",
+   "Hand-test status: two identical monitors, three displays and the lid have never been tried by hand (docs/spec/displays.md, 'Not covered'). Does the owner own identical monitors, so that this row matters?"
+  ]
+ },
+ {
+  "key": "m-capture",
+  "q": [
+   "Who owns the presets after the fork: koko (variants in settings.json, live state, no Save, per Issue 01 answers 5 and 7) or a presets file of the fork that koko applies? This decides whether 'New Preset from the current layout' and 'Read Sizes from Screen' stay as editor actions with a draft and Save, or become koko's own 'New variant\u2026' and live divider resize.",
+   "Should the fork's editor keep its draft-then-Save flow on top of koko, or should the fork's app become a viewer/editor of koko's live state (no draft)? The glossary says a workspace has no save step (GLOSSARY.md:10).",
+   "How should the fork read the desk: `koko state` (file, can lag 3 s on titles, stale if koko is not running, no focus) or a new live read interface in koko? Is a stale read acceptable for Capture?",
+   "Should `koko state` be extended (variants, apps per zone, accordion mark and direction, stack order, free-window frames, focused display) and who owns that Issue? None of daily-workflow-gaps 01, 04, 05 or 06 mentions the read model.",
+   "`--focused` capture: is it needed in a koko-only fork, given that koko has no focused-workspace reading? Pass a workspace number instead, or expose the focused display?",
+   "Do you want to capture free-placed windows (needs their frame in the read model) or skip them as AeroSpace capture skips floating ones?",
+   "Should a preset with apps be reusable across workspaces (a template with apps, archived plan) or stay inside one workspace's variant as answered for Issue 04? A saved zones-only template is the only cross-workspace reuse today.",
+   "Are same-app multiple windows seated by app only (the AeroSpace oldest-first swap warning applies) or also by title or 'which'? koko windows have no creation order in the read model.",
+   "Is the multi-display status acceptable as is? Reading the layout from `koko state` and the per-display-configuration arrangements are core-tested only, not hand-checked on two displays, and `koko state` prints only the current configuration."
+  ]
+ },
+ {
+  "key": "m-check",
+  "q": [
+   "Do variants, rules, and presets live inside koko (settings.json or state.json, edited in koko's Settings and build panel, as Issues 01, 03 and 04 describe) or in a file the fork owns (presets.toml) that koko reads? This decides whether the fork still needs Health and Fix at all, and whether a preset can point at a missing workspace.",
+   "If the fork keeps its own file or writes settings.json: do you want a live reload channel on koko (a koko:// reload URL, a command, a socket)? Today settings.json is read only at launch (docs/spec/persistence-and-recovery.md:195), koko has no inbound control except koko://switch, and koko drops unknown keys when it saves (LiveSettingsFile.swift:77-80), so a Fix written there cannot apply live and may be erased.",
+   "Should the fork keep a Health panel? Most findings vanish (AeroSpace dry-run, persistent-workspaces, dropped or unreadable rules, version of AeroSpace). What would remain: app not installed, an app in a variant with no rule or a rule to another workspace, a preferred display that is not connected, koko version or schema mismatch. Is that worth a panel, or a check run inside koko's Settings window?",
+   "Is the never-move / per-slot `pull = false` behaviour still wanted (for example Slack or T3 Code never pulled)? Issue 04 answer 3 makes gather one rule (hidden workspaces only), and OQ-11 in docs/decisions/open-questions.md left the ignore list for later. If yes it needs its own Issue; if no, its conflict checks are dropped.",
+   "Are `others = minimize` and `others = { workspace }` really dropped? Issue 04 answer 4 says unnamed windows stay free ('keep'), which removes those two modes and their checks.",
+   "Should a preset's app list imply the routing rule, so that one entry in a variant both seats the app in its zone (Issue 04) and sends its new windows to that workspace (Issue 03)? Today they are two entries and nothing checks they agree.",
+   "How should the fork learn that koko is compatible? Options: pin `koko state` schemaVersion and the snapshot protocolVersion, or add koko's app version to the output and a `koko --version`. koko-state.md contradicts itself on schemaVersion (3 in the text, 2 in the Fixed values table), so one of them needs fixing first.",
+   "Which of koko's own health states should the fork be able to read: Accessibility trusted, macOS tiling on, hotkeys unavailable? None is in the snapshot or in `koko state` today.",
+   "Is the 5-second window and 'last non-empty title' behaviour enough if title regex matching is adopted later, or should an empty-title finding exist? Issue 03 says titles 'may come later' and Issue 04 does not adopt them.",
+   "I could not verify whether your real AeroSpace config uses rules beyond app to workspace (title, app name, floating). I did not read ~/dotfiles/aerospace/.aerospace.toml, as it is outside the allowed paths. Do you use any?"
+  ]
+ },
+ {
+  "key": "m-surface",
+  "q": [
+   "What does the fork become? Gaps 01, 03 and 04 put variants, app rules and presets inside koko, with auto-apply in koko's engine. Does the fork shrink to an editor that writes a file koko reads, or does it stay a daemon plus CLI that commands koko? The second needs a command channel koko lacks (archived cli-control socket, ranked Tier 2 or 3 and called too complex in future-candidates.md).",
+   "If the fork keeps a separate process, what is the command channel: a Unix socket CLI as in .scratch/archive/cli-control/spec.md, or growing koko://? That plan says koko:// stays a launcher path with no agent commands. A fork daemon that moved windows itself would need its own Accessibility grant and would bypass koko's reducer.",
+   "Where do presets live and how does koko pick up edits? koko reads settings.json once at launch (LiveSettingsFile.swift:5-11) and drops unknown keys on save. Should koko hot-reload a presets file the editor writes, or should the editor only edit through koko (Settings window, build mode)?",
+   "What must an external process see? Today it gets deskChanged with no payload, only on snapshot changes. Does the fork need window ids, the focused display or window, shown or parked, trust status, or per-window events? None of these is in `koko state` or `snapshot.json`.",
+   "Should koko get a per-workspace or global pause for automatic seating, like presets pause, so a hand arrangement is not undone when a window opens? No Issue covers it.",
+   "Is OSLog enough for the fork's logging, or does the owner want a log file with rotation and a verbose switch? OSLog has no debug level in koko today.",
+   "If a fork daemon stays, should it have its own launchd agent with KeepAlive, or run only while koko runs? koko starts at login as a login item and nothing restarts it after a crash.",
+   "Are the fork's commands subcommands of `koko` (Swift, bundled and linked onto PATH) or a separate TypeScript binary? Does the fork keep Bun and TypeScript at all?",
+   "Does the owner symlink koko's settings.json or state.json into dotfiles as the AeroSpace config is? I could not confirm from the code whether koko's atomic write keeps a symlink in place."
+  ]
+ },
+ {
+  "key": "m-editor",
+  "q": [
+   "Where do presets/variants/app-to-zone data live: koko-owned (settings.json or state.json, JSON, rewritten whole by koko, unknown keys dropped) or a fork-owned presets.toml the fork pushes into koko? This decides block-preserving save, comments, symlink handling and undo. Issues 01, 03 and 04 say 'by hand in settings.json' but do not settle it.",
+   "Should the editor stay draft-then-Save-then-Apply (the fork's model) or edit koko live with no Save button (Issue 01 answer 7, build-mode spec line 3)? Undo and Discard only make sense in the first.",
+   "Is the fork editor meant to author zone geometry (split, delete, divider percentages) or only pick koko templates and assign apps to zones? koko has no zone editor (MVP 04 Issue 01 is archived) and no way to accept outside rectangles.",
+   "Keep the outline tree (nested groups, sibling percentages, alternating orientation) as the authoring model that flattens to rectangles, or replace it with a flat zone list that matches koko? A tree cannot be rebuilt from koko's rectangles.",
+   "How should an edit reach a running koko: file watch with a reload, a URL scheme, or the archived socket CLI (.scratch/archive/cli-control)? Today settings are read at launch only and the koko CLI is read-only.",
+   "Do you want gaps between zones? koko has none (zones-drag-and-snap.md:55-61), so the preview's gap rendering would be dropped unless a gap setting is added.",
+   "Minimum widths: keep the fork's hardcoded table (GitHub Desktop only) or should koko know per-app minimums, per display?",
+   "Should koko's own Settings 'Apps' section (Issue 03) and zone-app assignment (Issue 04) get a Swift app picker, or is choosing apps only done in the fork's editor?",
+   "ADR-0001 says koko has no web view or Rust; is a separate Tauri editor shipped next to koko acceptable, and does the aero roadmap decision on the app's scope (presets 23, roadmap.md:111 and :128) still apply to the fork?",
+   "Are koko's settings.json and state.json symlinked into your dotfiles, as the AeroSpace config is? That decides whether symlink-safe writing is needed on koko's side."
+  ]
+ }
+]

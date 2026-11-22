@@ -1,0 +1,87 @@
+{
+ "comparison": [
+  {
+   "option": "arch-a-external",
+   "strengths": [
+    "Keeps the TOML-defined declarative layer the owner already built: modes, pick, title/which, never-move, pause and capture stay available (docs/presets-file.md:50,336; README.md 'Usage').",
+    "koko gets a generic control surface that agents and launchers can also use, which matches the archived cli-control user stories 4-7 (.scratch/archive/cli-control/spec.md:20-27).",
+    "ADR-0002 stays intact in the letter: every command enters as an Event via `perform`, and koko is the only process that moves windows (docs/adr/0002-workspace-state-pure-reducer.md:11)."
+   ],
+   "weaknesses": [
+    "Less code survives than the option claims. The engine in src/ is about 4.1k lines (wc of src/*.ts). Its AeroSpace-shaped core gets rewritten or dropped: build.ts, apply.ts, daemon.ts, capture.ts, check.ts, verify.ts, gaps, screens and force-assignment. The part that really survives is the editor UI and preset.ts/bind.ts.",
+    "It reverses recorded owner answers. Variants are made in build mode and in settings.json with no Save (Issue 01 Comments answers 5 and 7), and the preset lives in the variant (Issue 04 Comments answer 1). It also reopens 'a CLI that changes anything', which was cut (docs/decisions/mvp-02-scope.md:52), and the `watch` stream, which was ranked too complex (docs/decisions/future-candidates.md, 'CLI watch stream' row).",
+    "It goes against the brief: the owner hates AeroSpace's UX of editing a TOML file (docs/decisions/brief.md:6). The PoC is supposed to be requirements only (docs/adr/0001-native-swift-not-tauri.md:11).",
+    "Two sources of intent move the same windows. The fork's daemon seats a window after koko has already placed it free, so the window visibly moves twice. There is also a reconciliation open question about whether a place counts as a user drop (cli-control spec OQ-12). Testing needs a cross-process e2e harness against a live koko.",
+    "Highest cost: about 9 koko plumbing Issues before any user-visible gain. It ships three runtimes (Swift, Bun, Tauri/Rust), and the keyboard path needs a third-party hotkey tool because koko's bindings only map keys to Events (Sources/KokoCore/Hotkeys/HotkeyBinding.swift:1-14)."
+   ],
+   "evidence": [
+    "/tmp/aeroespace-space/src/aerospace.ts:18-55 is the single seam (query/eval/run, plus Bun.spawn of `aerospace`), so a kokoClient swap is technically feasible.",
+    "Sources/KokoCLI/KokoCLI.swift:5-29: today `koko` only reads state.json, with no socket. Sources/KokoCore/Displays/Display.swift:2-15 has no display name. ReadModel.swift: currentSchemaVersion = 3.",
+    "docs/decisions/future-candidates.md:98 ranks the CLI Tier 3/Tier 2 and cuts it to a much smaller first version.",
+    "docs/adr/0009-bar-bridge-before-the-cli.md 'Consequences': the CLI can reuse the projection, and the notification stays the only push.",
+    "Not checked: per-command spawn latency, and whether WindowKey order works as 'oldest first' across a relaunch."
+   ]
+  },
+  {
+   "option": "arch-b-split",
+   "strengths": [
+    "koko stays the single engine (ADR-0002) and the fork is only a visual editor, so no second automation process exists. It builds on the six ready-for-agent Issues unchanged (every .scratch/daily-workflow-gaps/issues/0*.md Status line).",
+    "Its foundation already exists in the plan: Issue 01 copies each numbered workspace's variants into settings.json and reads them back (Issue 01 'Settings (settings.json)'). Issue 04 adds `apps` per zone (Issue 04:24).",
+    "It fills a real koko gap, a zone editor that can draw shapes: today koko only offers templates plus divider drags (docs/spec/build-mode-and-templates.md 'Not covered'). The inbound trigger has a precedent in the `.show` notification (Sources/KokoPlatform/Launch/LiveInstanceDetector.swift:7)."
+   ],
+   "weaknesses": [
+    "The two-writer race on settings.json is real. `save(fields:)` re-reads the file and replaces only the changed fields (LiveSettingsFile.swift:84-91), so a koko `.variants` write between the fork's rename and the reload loses the fork's save. Issue 01 itself says 'edit the file while koko is quit'.",
+    "Its runtime reload needs a new read path. `load` moves an undecodable file to `.bad` (LiveSettingsFile.swift `setAside`, the `moveItem` to badURL). The doc comment says 'Read once at launch' (LiveSettingsFile.swift:5-9). Issue 01 specifies `adoptVariantDefinitions` for launch only, and nobody has designed how it behaves with windows on screen.",
+    "Only the current display configuration can be edited (Issue 01 writes current-configuration zones only). A hand-edited variant's zones also replace its layout in every configuration (Issue 01 'Default taken').",
+    "The fork's UI duplicates build mode's New, Rename and Delete for variants (Issue 01:3) and Issue 03's Apps section. It still keeps a TS/Svelte/Rust runtime, and it drops about half of aeroespace-space's features.",
+    "It confirms a save by polling `koko state`, with no reply channel, which is hard to test end to end. It also reverses Issue 01's default that `koko state` does not show variants (Issue 01 'Default taken')."
+   ],
+   "evidence": [
+    "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:5-9 (read once at launch), :84-91 (re-read plus take changed fields), setAside (moves to .bad).",
+    "Issue 01 'Settings': 'A hand edit made while koko runs is read at the next launch. Until then, koko's next variant write replaces the whole variants entry'.",
+    "Issue 01:98 lets the settings.json part be split off and built later, which would push back B's foundation.",
+    "/tmp/aeroespace-space/app/src/App.svelte is 2249 lines. edit.ts and the tree outline would be replaced by a flat zone editor, so most of the editor is rewritten too."
+   ]
+  },
+  {
+   "option": "arch-c-native",
+   "strengths": [
+    "Best fit with koko's ADRs and the owner's recorded answers. Every surviving use case becomes a reducer Event: variants (01), seats and gather (04), accordion (05), rules and preferred display (03), move workspace (02), zone hotkey (06). All six are ready-for-agent with test-first criteria.",
+    "Lowest cost and risk: no transport, protocol, version handshake or second process. Behaviour is tested with plain values in KokoCore (ADR-0002 'Consequences'), and the owner learns Swift on all the work (ADR-0001 'Consequences').",
+    "It matches what ADR-0001:11 already says about the TS/Tauri PoC. aeroespace-space is very likely that PoC: ADR-0001:7 calls it 'a TypeScript/Tauri app that drove AeroSpace from outside', ADR-0007:7 mentions 'the TypeScript PoC's modes', and the repo's first commit is 2026-11-16, before the brief's 2026-11-17 PoC (git log; docs/decisions/brief.md:8).",
+    "It covers the owner's stated day: ws1 Herdr plus two apps stacked, ws3 side by side or stacked, ws4 Spotify on either display, T3 alone (.scratch/daily-workflow-gaps/spec.md 'The owner's day'). Per-display layouts are already per display configuration (mvp-03-scope.md:111 answer 6)."
+   ],
+   "weaknesses": [
+    "It does not carry out the owner's stated plan: the owner asked for a koko-only fork, and C archives the repo instead.",
+    "It loses visual authoring: no outline tree, no offline preview of a non-active variant, and arbitrary shapes only by hand-editing JSON while koko is quit. The only remedy is the archived Swift zone editor (.scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md), which is large.",
+    "There is no scripting surface beyond koko://switch, and modes, title/which, never-move and gaps are dropped unless optional R-Issues are built. Nobody has read the owner's real presets.toml.",
+    "Issues 01 and 04 are big, and the precedence between memory, seat and fallback is the riskiest interaction. The two-display behaviour is core-tested only (Issue 04:92)."
+   ],
+   "evidence": [
+    "Every one of .scratch/daily-workflow-gaps/issues/0*.md has Status: ready-for-agent. spec.md:3 still says needs-triage, which is doc drift.",
+    "Issue 04 Comments answers 1-4: the preset lives in the variant, it applies on open/join and on a variant change, gather comes only from hidden workspaces, and others are kept.",
+    "Koko is about 11.2k lines of Swift with about 24.4k lines of tests (wc of Sources and Tests).",
+    "spec.md 'No compatibility': koko is not in real use yet, so the owner still runs AeroSpace plus aeroespace-space today, and the fork's runtime is not needed until koko replaces it."
+   ]
+  }
+ ],
+ "recommendation": "My recommendation is to build C now and leave the fork's future (B-lite or archive) as a decision to make later. Do not choose A.\n\n1. B and C share the same first four Issues, in the owner's order 06, 01, 05, 04. B's first slice explicitly comes after Issue 01, and its editor has nothing to edit until 01, 04 and 05 land. So deciding against the fork costs nothing today, and the 02 and 03 Issues are also common to both.\n\n2. A is the only option that changes koko's plan right away. It replaces 01 and 04 with an API, reverses owner answers 01 #5/#7 and 04 #1, reopens the CLI cut by mvp-02-scope.md:52, and puts a second automation process beside the reducer. Its main selling point, that 15k lines survive, is overstated. The engine is about 4.1k lines, and most of it is AeroSpace-shaped (tree eval, resize passes, check against aerospace.toml, screens helper), so it is rewritten anyway. What really survives is the Svelte editor, and B keeps that too.\n\n3. C has the best fit (ADR-0001/0002/0005/0009), the lowest cost, the best testability (pure reducer tests), and the most Swift for the owner to learn. It also covers the owner's recorded day.\n\n4. Reassess after 01, 04 and 05 land. If the owner still misses visual authoring, there are two choices.\n   - (a) Revive the archived Swift zone editor inside koko. This keeps ADR-0001 and needs no second writer.\n   - (b) Build a B-lite fork as an editor only. It needs a single-writer inbox file that koko consumes, not a direct settings.json write, because LiveSettingsFile.save(fields:) re-reads the file and replaces only the changed fields (LiveSettingsFile.swift:84-91), so a koko variant write between the fork's rename and the reload loses the fork's save. It also needs a runtime read that never moves the file to `.bad`.\n   I lean toward (a) because of ADR-0001 and Swift learning, but this is the owner's call.\n\n5. If agents or launchers later need to drive koko, build the cli-control socket as a koko feature on its own merits. It does not need the fork's TS engine.\n\n6. Two doc fixes come first:\n   - spec.md:3 still says the Issues are needs-triage, but every Issue file says ready-for-agent.\n   - docs/spec/koko-state.md says schemaVersion 2, but ReadModel.swift says 3.\n\nWhat I could not check: the owner's real presets.toml and aerospace.toml, which are outside the allowed paths. I also did not check the aeroespace-space license, A's spawn latency, or how adoptVariantDefinitions behaves at runtime.",
+ "conditions_that_flip_it": [
+  "If the owner uses the aeroespace-space visual editor daily and wants to author or preview arbitrary shapes and non-active variants, add B-lite (editor only, through a single-writer inbox file) or the archived Swift zone editor (R3) after 01, 04 and 05. That is C plus an editor, still not A.",
+  "If the owner wants presets as a git-tracked declarative file (dotfiles) that is the source of truth, and not live state with no Save, they reverse Issue 01 answer 7 and Issue 04 answer 1. Then B (file-first, with koko reloading) or A becomes justified, with B preferred because koko stays the only engine.",
+  "If the owner's real presets.toml relies on modes, title/which, nested trees, tiles inside an accordion, never-move/pull=false or monitor patterns, and they are not willing to drop them: modes, gaps and title matching become koko R-Issues under C. Tiles inside an accordion cannot be represented in koko's flat ZoneLayout under any option, which weakens A's claim to keep the full feature set.",
+  "If the owner wants Claude agents, Raycast or scripts to place and send windows by key, the cli-control socket (A's koko half) becomes worth building. The fork's TS engine still would not be needed.",
+  "If Issue 01 is split and its settings.json round-trip (01:98) is postponed, B's foundation slips further, which strengthens C.",
+  "If the owner wants to stop maintaining TS, Svelte and Rust altogether, choose pure C and archive the repo with a requirements trace."
+ ],
+ "questions_for_owner": [
+  "What do you actually want to keep from aeroespace-space: the visual editor (Tauri/Svelte), the engine and daemon behaviour, or the TOML file as a source of truth? Which of these do you open or rely on daily today?",
+  "Does your real ~/.config/aeroespace-spaces/presets.toml use [[mode]], title/which, never-move, pull = false, others, nested groups deeper than one level, a tiles group under an accordion, monitor patterns, or gaps? I could not read the file.",
+  "Would you accept archiving aeroespace-space as a requirements record (option C) instead of maintaining a koko-only fork? If not, is the fork's only job editing zones and app-to-zone assignment, and nothing that moves windows?",
+  "Should a visual zone editor live in koko (Swift, the archived MVP 04 Issue 01) or in the fork (Tauri)? Note that ADR-0001 and your Swift-learning goal point to koko.",
+  "Do you want an outside control surface (agents, Raycast, scripts placing and sending windows), which revives the cli-control socket that MVP 02 cut?",
+  "Do you still need a per-workspace pause, given that Issue 04 records seats from your own drops and a Shift-drag unseats a window?",
+  "With two displays, is it acceptable that an outside editor can edit only the current display configuration's layout, and that a hand-edited variant replaces its layout in every configuration (Issue 01 default)?",
+  "Until koko replaces AeroSpace for daily use, will you keep running AeroSpace plus the current aeroespace-space unchanged? If so, can the fork decision wait until Issues 06, 01, 05 and 04 have landed?"
+ ]
+}

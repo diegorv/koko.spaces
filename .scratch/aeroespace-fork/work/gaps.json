@@ -1,0 +1,1857 @@
+[
+ {
+  "area": "g-model",
+  "gaps": [
+   {
+    "id": "g-model-01",
+    "use_case": "Several named arrangements per workspace (aeroespace-space variants: stack, code, browse, chat) that you switch between and that come back as they were.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:282-332 (Variants, name/default)",
+     "/tmp/aeroespace-space/docs/presets-file.md:89 (name and default)"
+    ],
+    "koko_today": "An Arrangement holds one optional ZoneLayout plus placements, per display configuration. Choosing a template mints new zone ids and remaps members by overlap, so Halves to Full to Halves piles windows on the left.",
+    "koko_evidence": [
+     "Sources/KokoCore/Workspace/Arrangement.swift:2-7",
+     "Sources/KokoCore/Zones/ZoneLayout.swift:11-14",
+     "Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:46-89",
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:3,24-35"
+    ],
+    "what_to_build": "Make the variant the unit that holds an arrangement: Workspace keeps an ordered list of up to 9 named variants, the first being the default, plus the index of the active one. Each variant holds a ZoneLayout and placements per display configuration. It is the home for gaps 02 to 04 of this area, so its shape has to leave room for zone attributes and app seats from the start. Schema bump with no migration, as the spec allows.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "01 (already decided; this item only fixes its data shape as the base of the model)",
+    "depends_on": [],
+    "size": "L",
+    "model_conflict": "none. spec.md:22 lets state.json and settings.json be reset, so the schema bump is free."
+   },
+   {
+    "id": "g-model-02",
+    "use_case": "\"App X goes in zone Y\": a slot names an app by bundle id, and applying the preset seats that app's window there.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:115-139 (Slots, app is a bundle id)",
+     "/tmp/aeroespace-space/docs/apply.md:73-75 (How a slot claims a window)"
+    ],
+    "koko_today": "Only live per-member placements exist (.zone(id, display) or .free). Nothing in the model says which app belongs in which zone. Templates hold bare ZoneRects.",
+    "koko_evidence": [
+     "Sources/KokoCore/Workspace/Placement.swift:2-5",
+     "Sources/KokoCore/Workspace/Member.swift:3-9",
+     "Sources/KokoCore/Zones/Template.swift:4-6",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:13,28-31"
+    ],
+    "what_to_build": "Give each variant a declarative seat map, zone to ordered [BundleID], kept apart from the live placements. Key it by the zone's id inside that variant's own layout, never by a template copy, because ZoneLayout(copying:) mints fresh ids (ZoneLayout.swift:11-14). A pure reducer rule seats windows when a named app's window opens or joins and when the variant changes. NEW: Issue 04 does not yet say how seats relate to Issue 01 answer 7 ('a variant always keeps the current state, no Save button'), meaning whether dragging a window into another zone rewrites the seat.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "04 (decided at a high level; the declarative-vs-live split is NEW)",
+    "depends_on": [
+     "g-model-01"
+    ],
+    "size": "L",
+    "model_conflict": "There is a conflict between Issue 01 answer 7 (a variant follows the live state) and a declarative preset (a fixed app list). The owner has to choose whether seats are learned from drags or edited explicitly."
+   },
+   {
+    "id": "g-model-03",
+    "use_case": "Accordion container: several windows share one area with visible offset edges (accordion-padding), oriented horizontally or vertically.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:57,95,184 (h_/v_accordion root, layout = accordion on groups)",
+     "/tmp/aeroespace-space/src/build.ts:104-115 (accordionChild geometry, MRU special case)"
+    ],
+    "koko_today": "Zone is only id + rect, and stacked windows each fill the zone exactly. Template.zones is [ZoneRect], so it cannot carry a per-zone mark. No padding setting exists.",
+    "koko_evidence": [
+     "Sources/KokoCore/Zones/Zone.swift:2-4",
+     "Sources/KokoCore/Zones/Template.swift:6",
+     "docs/spec/zones-drag-and-snap.md:47-53",
+     ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:13,21-25"
+    ],
+    "what_to_build": "Add an optional accordion(direction: h|v) attribute to Zone, change Template.zones from [ZoneRect] to zone specs carrying it, and add a global padding setting (30 pt) to settings.json. Frames are computed as fixed-edge offsets per Issue 05, not with AeroSpace's MRU-dependent middle-child rule (build.ts:104-107). A root h_/v_accordion becomes a Full layout whose one zone is marked accordion.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "05",
+    "depends_on": [
+     "g-model-01",
+     "g-model-04"
+    ],
+    "size": "M",
+    "model_conflict": "none. Direction is an explicit attribute in koko, while AeroSpace derives it from nesting depth (presets-file.md:188)."
+   },
+   {
+    "id": "g-model-04",
+    "use_case": "Order inside a stack: which window's edge shows first in an accordion, and the slot order a preset gives the windows of one container.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/apply.md:102-108 (tree built in slot order, others appended oldest first)",
+     "/tmp/aeroespace-space/src/build.ts:104-115 (edge position by child index)"
+    ],
+    "koko_today": "Members have no entry order. The zone cycle sorts by ascending window key, which is roughly first-seen order.",
+    "koko_evidence": [
+     "Sources/KokoCore/Workspace/WorkspaceState+Cycle.swift:5-8,25",
+     "Sources/KokoCore/Workspace/Workspace.swift:8 (members is a dictionary)",
+     ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:23 (edge order fixed, source unspecified)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:13 ('in stack order')"
+    ],
+    "what_to_build": "NEW: define one stack order per zone. It is either the seat list order of g-model-02 with unseated windows after it by window key, or an explicit ordered member list per zone in the variant. Accordion edges and the cycle hotkey would both use it. Without it, the accordion edge order is whatever the window keys happen to be.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none (05 and 04 both assume an order and neither defines it)",
+    "depends_on": [
+     "g-model-01"
+    ],
+    "size": "S",
+    "model_conflict": "It changes the documented cycle order (fixed window-key order, docs/spec/zones-drag-and-snap.md, owner choice in MVP 02 Issue 07) if the cycle follows the new order."
+   },
+   {
+    "id": "g-model-05",
+    "use_case": "Nested tree presets: tiles groups to any depth, root orientation, groups whose orientation flips at each level, and percentage sizes of the parent.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:178-195 (groups, orientation flips, nest to any depth)",
+     "/tmp/aeroespace-space/docs/presets-file.md:220-229 (size as % of parent, only in tiles)",
+     "/tmp/aeroespace-space/src/build.ts:117-140 (frames() lays out the tree)"
+    ],
+    "koko_today": "A ZoneLayout is a flat list of fractional rectangles of the visible frame, with no tree and no orientation. Any tiles-only tree can be flattened to such rectangles.",
+    "koko_evidence": [
+     "Sources/KokoCore/Zones/ZoneLayout.swift:4-5",
+     "Sources/KokoCore/Zones/ZoneRect.swift (x,y,w,h fractions)",
+     "docs/spec/zone-resize.md (a divider moves every aligned edge on the line)"
+    ],
+    "what_to_build": "NEW: koko keeps the flat model. The fork (if it keeps an editor) converts trees to flat zones once, reusing build.ts frames() without gaps, and stops writing root, orientation and nested groups. Two shapes do not translate: an accordion whose child is a tiles group (tools/probe/fixtures/app-screens.toml, workspaces 4), and an independent per-group divider (koko's divider moves the whole aligned line). The fork should reject both rather than approximate them.",
+    "lives_in": "fork",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-model-03"
+    ],
+    "size": "M",
+    "model_conflict": "Tiles-inside-accordion conflicts with koko's model: a koko stack holds single windows that each fill the zone. The divider behaviour also differs: a koko divider is a whole line, while an AeroSpace one is a single container boundary."
+   },
+   {
+    "id": "g-model-06",
+    "use_case": "A slot whose app has no window drops out, a group left with one child collapses into it, and the siblings share the room.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:218",
+     "/tmp/aeroespace-space/docs/apply.md:102-104",
+     "/tmp/aeroespace-space/src/build.ts:91-99 (shares rescaled when a slot drops out)"
+    ],
+    "koko_today": "Zones are fixed rectangles of the layout, so a zone with no window stays an empty hole. The layout changes only by template choice or by a divider drag.",
+    "koko_evidence": [
+     "Sources/KokoCore/Zones/ZoneLayout.swift:4-5",
+     "Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:46-56",
+     "docs/spec/build-mode-and-templates.md (layout changes only by choosing a template)"
+    ],
+    "what_to_build": "NEW, and only if the owner wants it: a resolve-time rule that grows neighbours into an empty seated zone without changing the stored layout. The cheaper path is no collapse, with a separate variant for the 'app absent' layout. No Issue covers either.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-model-02"
+    ],
+    "size": "M",
+    "model_conflict": "It conflicts with zones as fixed fractions: resolved frames would no longer equal the stored rects, which divider drags and drop hit-testing assume."
+   },
+   {
+    "id": "g-model-07",
+    "use_case": "The 'stack' variant: slots = [] with v_accordion arranges every window of the workspace, named or not, in one stack, oldest first.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:99",
+     "/tmp/aeroespace-space/docs/apply.md:108"
+    ],
+    "koko_today": "Choosing Full moves only windows that are already zoned. Free windows stay free, and a new window joins the workspace free. Issue 04 answer 4 says windows no zone names stay free.",
+    "koko_evidence": [
+     "Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:52,67-70 (only .zone placements remapped; free stay)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:31",
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:3 ('one zone with the apps stacked')"
+    ],
+    "what_to_build": "NEW: a per-zone 'catch-all' flag in a variant. Every window of the workspace that no seat names, including ones that open later, joins that zone's stack. It is one boolean on the zone, read by the g-model-02 seat rule.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none (it contradicts 04 answer 4 for the variant that sets it)",
+    "depends_on": [
+     "g-model-02",
+     "g-model-03"
+    ],
+    "size": "S",
+    "model_conflict": "It overrides Issue 04 answer 4 ('keep' unnamed windows free) for the zone that sets it, so the owner has to approve that."
+   },
+   {
+    "id": "g-model-08",
+    "use_case": "Several windows of one app: each slot takes one window (titled slots claim first, then oldest/newest), or several slots of one app each take a different window.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:141-176 (title and which)",
+     "/tmp/aeroespace-space/docs/apply.md:73-75 (claim, oldest first by window id)"
+    ],
+    "koko_today": "There is no claim step. A seat by bundle id would take every window of the app. WindowKey comes from a counter at first sight, so it could stand in for age, but titles are only snapshotted for a later re-match.",
+    "koko_evidence": [
+     "Sources/KokoCore/Workspace/Member.swift:5-9",
+     "Sources/KokoCore/Workspace/WorkspaceState+Cycle.swift:25 (window key as order)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:14 (which/title only ideas)",
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:28 (bundle id only)"
+    ],
+    "what_to_build": "NEW decision. The minimal path is that a seat takes every window of its app, stacked, which needs no claim logic. If the owner needs one window per seat, add an ordinal (first/last by window key) to the seat and leave out title regex. I could not confirm whether the owner's real presets.toml uses title or which: it lives in their dotfiles, which this analysis did not read.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "04 (Notes only, not decided)",
+    "depends_on": [
+     "g-model-02"
+    ],
+    "size": "M",
+    "model_conflict": "Window keys are reset when live bindings are lost (a reboot, or an app relaunch drops the member), so 'oldest' would mean oldest since koko first saw the window, not the app's real window age."
+   },
+   {
+    "id": "g-model-09",
+    "use_case": "Arbitrary layout shapes: top/bottom splits (v_tiles root), 3-column trees with custom percentages, laptop-alone 50/50 versus desk 40/60.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:93-95 (v_tiles root)",
+     "/tmp/aeroespace-space/docs/presets-file.md:224-229 (any % size, 1% valid)"
+    ],
+    "koko_today": "There are seven built-ins and none is a two-zone top/bottom split. Build mode cannot split, draw or delete zones. User templates come only from 'Save as template' or a hand edit of settings.json, which is read only at launch. A divider drag clamps every zone to at least 10% of the frame.",
+    "koko_evidence": [
+     "Sources/KokoCore/Zones/BuiltInTemplates.swift:9-26",
+     "docs/spec/persistence-and-recovery.md:133,195 (settings read once at launch)",
+     "Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:11",
+     "docs/spec/build-mode-and-templates.md (Not covered: editing zones by hand)"
+    ],
+    "what_to_build": "NEW: choose one authoring path. (a) Add top/bottom built-ins (Rows, 60/40 vertical), the cheapest option, which future-candidates already suggests. (b) The fork's editor writes variants or templates into settings.json, which needs a live reload. (c) Add split and delete to build mode. Whatever the choice, use the same 10% minimum so a drag never clamps a saved shape.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-model-01"
+    ],
+    "size": "M",
+    "model_conflict": "Option (b) conflicts with settings.json being read once at launch, and with the fact that a file which fails to decode is replaced by built-in settings (SettingsCodec, per the external-surface survey)."
+   },
+   {
+    "id": "g-model-10",
+    "use_case": "A different layout for one workspace depending on the monitor it is on (built-in versus external, chosen by pattern main/secondary/N/name regex), with a fallback.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:231-280 (monitor-specific presets, selection)",
+     "/tmp/aeroespace-space/src/preset.ts:557-566"
+    ],
+    "koko_today": "Arrangements are keyed by display configuration, meaning the set of connected displays. Within one configuration, the same layout resolves on whichever display shows the workspace. So 'laptop alone' versus 'desk' is covered, but 'on the MacBook versus on the AW while both are connected' is not.",
+    "koko_evidence": [
+     "Sources/KokoCore/Workspace/Workspace.swift:9",
+     "Sources/KokoCore/Zones/ZoneLayout.swift:1-3",
+     "Sources/KokoCore/Workspace/Arrangement.swift:3-5"
+    ],
+    "what_to_build": "NEW, and only if needed: key a variant's layout by (configuration, display showing it) instead of configuration alone, seeded from the other display's layout. Otherwise drop the monitor key and rely on per-configuration memory. Multi-display status: design only, with no hand check of either behaviour.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none (04 says 'a preset per display configuration, like the zone layout')",
+    "depends_on": [
+     "g-model-01"
+    ],
+    "size": "M",
+    "model_conflict": "It conflicts with ADR-0010's rule that a zone layout follows the workspace to whichever display shows it (Arrangement.swift:3-5). Moving a workspace between displays (gap 02) would then change its layout."
+   },
+   {
+    "id": "g-model-11",
+    "use_case": "Modes: one switch sets the variants of several workspaces at once (focus = ws 2 'code' + ws 3 'chat').",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:334-353 (Modes)"
+    ],
+    "koko_today": "No such concept exists, and Issue 01 only plans a per-workspace cycle hotkey (\u2303\u2325\u2318L).",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:31",
+     ".scratch/daily-workflow-gaps/spec.md:7-14 (modes not listed)"
+    ],
+    "what_to_build": "NEW: either drop it, or add a top-level list of named (workspace id, variant name) pairs in settings.json with a menu item or hotkey. Workspaces would be addressed by id or number, because names may repeat in koko.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-model-01"
+    ],
+    "size": "S",
+    "model_conflict": "A mode cannot name a workspace by its name, because koko workspace names are not unique (docs/spec/workspaces.md, 'Workspace names may repeat')."
+   }
+  ],
+  "drop_in_fork": [
+   "root = h_tiles|v_tiles|h_accordion|v_accordion and group orientation flipping: orientation does not exist in koko. Geometry comes from the flat rects, and accordion direction is an explicit zone attribute (presets-file.md:95,188 vs Zone.swift:2-4).",
+   "Nested tiles groups as stored data: flatten them to zone rects once in the editor or importer. Tiles inside an accordion cannot be represented at all (app-screens.toml workspace 4 fixture).",
+   "size as '% of parent': koko stores absolute fractions of the visible frame. Shares, sibling sums and 0.1%-step dividers give way to rects with a 10% minimum (ZoneGeometry+Divider.swift:11).",
+   "The AeroSpace tree plumbing: structure eval, join-with ordering, layout check, multi-pass resize evals and the screens.swift monitor helper. koko places frames directly from zones (apply.md structure/size evals; ADR-0002 reducer).",
+   "AeroSpace's MRU accordion geometry, where a middle child next to the MRU window is padded on one side (build.ts:104-107). Issue 05 chose fixed edge order.",
+   "Gaps read from the AeroSpace config (gaps.ts). koko has no gap setting. Keep only a padding value, which would come from koko settings.",
+   "which = oldest/newest by AeroSpace window id, and title regex. Drop them unless the owner confirms they use them (g-model-08). AeroSpace window ids have no koko equivalent.",
+   "others = minimize: AeroSpace's one-way minimize does not fit koko's park-off-screen model (ADR-0003), and Issue 04 answer 4 chose keep.",
+   "monitor patterns (main, secondary, N, name regex): koko keys by display configuration. Drop them unless g-model-10 is wanted.",
+   "Workspace addressed by name string: koko names repeat. Presets that live inside koko variants remove the need for a key.",
+   "Comment-preserving TOML write-back of presets.toml: drop it if variants and seats live in koko's settings.json (Issue 04 answer 1)."
+  ],
+  "questions_for_owner": [
+   "When you drag a window into another zone while a variant is active, should that change the variant's app list (it learns from the live state, as Issue 01 answer 7 suggests), or should the app list stay fixed until you edit it (a declarative preset)?",
+   "If two windows of the same app are on the workspace (for example two Chrome windows), should the zone that names the app take all of them, stacked, or only one? If only one, which one: first seen or last seen? Do your real presets.toml use title or which anywhere?",
+   "When a named app is not open, should its zone stay an empty hole, or should the neighbours grow into it as in AeroSpace? Or would you rather keep a separate variant for that case?",
+   "For your 'stack' variant: should one zone collect every window of the workspace, including unnamed and newly opened ones (a catch-all zone), even though Issue 04 says unnamed windows stay free?",
+   "Do your real presets nest deeper than one level, or put a tiles group inside an accordion? If not, the fork can drop the tree and edit flat zones directly.",
+   "How should new zone shapes be made: more built-ins (for example top/bottom), the fork's editor writing settings.json (which needs koko to reload it live), or split and delete in koko's build mode?",
+   "With both displays connected, does a workspace need a different layout on the MacBook than on the AW? Today koko keeps one layout per set of connected displays, and the layout follows the workspace.",
+   "Should an accordion's edge order follow the order of the apps you listed for the zone, or the order the windows arrived in? Should \u2303\u2325\u2318C follow the same order?",
+   "Keep or drop modes, meaning one action that switches the variants of several workspaces at once?",
+   "Within one variant, is the zone-to-app list shared across display configurations, or kept separately for each configuration, as the zones and dividers are?"
+  ]
+ },
+ {
+  "area": "g-apply-auto",
+  "gaps": [
+   {
+    "id": "g-apply-auto-01",
+    "use_case": "Seat each named app's window in its zone, done by koko itself whenever a named app's window opens or joins and on a variant change (aeroespace-space's applyPreset plus daemon)",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/apply.md:7-17 (CLI, daemon and app share applyPreset)",
+     "/tmp/aeroespace-space/docs/daemon.md:39-45 (daemon follows aerospace subscribe)",
+     "/tmp/aeroespace-space/docs/daemon.md:126-146 (switch apply and new-window pull)"
+    ],
+    "koko_today": "Planned only. A new window joins the shown workspace free at its own frame and nothing is seated; the only re-seat today is choosing a template again, which moves zoned windows by overlap and names no apps.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:28-31 (owner answers 1-4)",
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:25-35 (variants hold the apps in each zone)",
+     "Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:222-230 (where newcomers join)",
+     "Sources/KokoCore/Events/Event.swift:31,41 (only sendFrontWindow and chooseTemplate move windows by command)",
+     "docs/spec/build-mode-and-templates.md (Choosing a template)"
+    ],
+    "what_to_build": "A pure reducer step `seat(workspace)` that resolves the active variant's app-per-zone list against the workspace's members and returns zone placements and restore effects. It runs after a newcomer joins (Observed.swift join path), after a membership change into the workspace, and on a variant change. Placements on hidden workspaces are data only, so no 'switch to it first' refusal is needed (koko restores placements on switch).",
+    "lives_in": "koko",
+    "daily_workflow_gap": "04 (the core of it; this item adds the trigger points and the 'no visibility refusal' simplification, which are not in 04)",
+    "depends_on": [
+     "01 variants"
+    ],
+    "size": "L",
+    "model_conflict": "none: it writes zone placements, which koko already stores per member and restores on switch (ADR-0002 reducer)."
+   },
+   {
+    "id": "g-apply-auto-02",
+    "use_case": "Respect hand moves: re-apply only when something relevant changed, never flatten a window the user placed on purpose",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/daemon.md:92-100 (compare preset, slot-filling window ids and root size; unchanged is skipped)",
+     "/tmp/aeroespace-space/docs/daemon.md:134 (daemon never moves windows between workspaces outside switch apply and new-window pull)"
+    ],
+    "koko_today": "Not specified. Issue 04 answer 2 says it applies when a named app's window opens or joins, but not whether the other named windows of that workspace are re-seated too (which would undo a Shift-drag or a hand drop). Issue 04 lists idempotent re-apply only as an idea.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:14 (idempotent re-apply listed as an idea)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:29 (answer 2)",
+     "docs/spec/zones-drag-and-snap.md ('Shift-drag places the window freely')"
+    ],
+    "what_to_build": "A criterion: a window-open trigger seats only the window that opened or joined; a variant change re-seats every named window. Already-seated windows are skipped (koko's switch code already moves only out-of-place windows). NEW relative to 04.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "04 (ambiguity in answer 2; not settled)",
+    "depends_on": [
+     "g-apply-auto-01"
+    ],
+    "size": "S",
+    "model_conflict": "none, but Issue 01 answer 7 says a variant always keeps the current state, so a hand drop may itself rewrite the variant; the two rules must be reconciled in the criteria."
+   },
+   {
+    "id": "g-apply-auto-03",
+    "use_case": "Gather: bring a named app's window from another workspace into its zone",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/apply.md:112-139 (gather steps, pool, claim rules, opens no app)",
+     "/tmp/aeroespace-space/docs/daemon.md:132-134 (daemon gathers only on a switch apply, to avoid pulling back a window moved away on purpose)"
+    ],
+    "koko_today": "Planned with a narrower pool: only from hidden workspaces, never from the other display's shown workspace. No event moves a named window from a hidden workspace into the shown one; the nearest code is build mode's bring-in by command-Tab.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:30 (answer 3)",
+     "Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:84-102 (build-mode bring-in)",
+     "docs/spec/switching-and-show-all.md:100-121 (left-alone windows are neither parked nor restored)"
+    ],
+    "what_to_build": "In the seat step, for an unfilled zone, take a matching member of a hidden workspace: change membership, unpark, place in the zone. Leave out left-alone (minimized, fullscreen, hidden-app) members, and windows the hidden workspace's own active variant seats (aeroespace's 'claimed by another preset' rule, NEW, not in 04). When gather runs (variant change only, or also on window open) must be decided.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "04 (the pool exclusion for other variants' claims and left-alone windows are new)",
+    "depends_on": [
+     "g-apply-auto-01"
+    ],
+    "size": "M",
+    "model_conflict": "none: membership is per window (ADR-0004) and a hidden window's restore is an existing effect; the 'never from the other display' rule fits ADR-0010."
+   },
+   {
+    "id": "g-apply-auto-04",
+    "use_case": "Pick which window of an app a zone takes when the app has several (`which` oldest/newest; `title` regex)",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/apply.md:73-97 (claim rules: titled first, which, one window per slot)",
+     "/tmp/aeroespace-space/docs/desktop-app.md:256-258 (Which and Title pattern in the inspector)"
+    ],
+    "koko_today": "No selector. Issue 04 answers do not choose one; Issue 03 answer 3 rules titles out for now. koko keeps a last non-empty title per window but matches nothing on it.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:14 (listed only as an idea)",
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:28 (answer 3: bundle id only)",
+     "Sources/KokoCore/Workspace/Fingerprint.swift:1-11 (title kept, never matched)"
+    ],
+    "what_to_build": "A fixed default rule (for example: one window per zone entry, the most recently focused, or oldest by join order) and nothing else unless the owner asks. I could not confirm that koko keeps a window-age order usable for `oldest`; WindowKey order is the candidate but not verified as age.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "04 (undecided there)",
+    "depends_on": [
+     "g-apply-auto-01"
+    ],
+    "size": "S",
+    "model_conflict": "title regex conflicts with Issue 03 answer 3 (bundle id only)."
+   },
+   {
+    "id": "g-apply-auto-05",
+    "use_case": "A new window of an app goes to its workspace and its zone (aeroespace: on-window-detected routes, then the daemon pulls a just-opened window into an empty slot)",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/daemon.md:136-146 (new-window pull, seed of known windows)",
+     "/tmp/aeroespace-space/docs/capture-and-check.md:224 (routing is AeroSpace's on-window-detected, not the preset)"
+    ],
+    "koko_today": "Planned as two Issues: 03 routes a new window by bundle id to a workspace (switching the focused display to it), 04 seats it. Their precedence is open: a rule may name workspace 2 while workspace 1's variant names the same app.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:26-33",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:15 (a rule could name a zone too)",
+     ".scratch/daily-workflow-gaps/spec.md:18 (04 before 03)"
+    ],
+    "what_to_build": "One decision path at join time: rule picks the workspace, then that workspace's active variant seats it. Consider deriving the rule from the variants (an app named in exactly one workspace's default variant routes there) so the owner keeps one list, not two. koko needs no 'seed of known windows': eligibility already tells new windows from ones present at launch.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "03, 04 (the precedence and the 'one list' idea are new)",
+    "depends_on": [
+     "g-apply-auto-01",
+     "03 app rules"
+    ],
+    "size": "M",
+    "model_conflict": "none; Issue 03 answer 1 (new windows only) matches aeroespace's 'a window is new for exactly one settle'."
+   },
+   {
+    "id": "g-apply-auto-06",
+    "use_case": "Apply now, on demand (alt-shift-r bound to `presets apply --focused`; the app's Apply button)",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/roadmap.md:118 (alt-shift-r to presets apply --focused)",
+     "/tmp/aeroespace-space/docs/apply.md:7-17",
+     "/tmp/aeroespace-space/docs/desktop-app.md:346 (Apply)"
+    ],
+    "koko_today": "Missing and not planned: Issue 04 answer 2 chose automatic apply; 'from build mode, a hotkey' appears only in the Issue's 'Likely shape'. Choosing the current template again re-snaps zoned windows, zones only.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:13 (Likely shape)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:29 (answer 2)",
+     "docs/spec/build-mode-and-templates.md (Choosing a template)"
+    ],
+    "what_to_build": "An Event `applyVariant(workspace)` that runs the seat step with gather, bound to a hotkey and a menu row. Cycling \u2303\u2325\u2318L back to the same variant may already serve, if a variant change re-seats everything. NEW.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-apply-auto-01",
+     "g-apply-auto-03"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-apply-auto-07",
+    "use_case": "Pause the automatic upkeep on one workspace arranged by hand",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/daemon.md:265-283 (presets pause/resume, paused file, resume re-applies)",
+     "/tmp/aeroespace-space/docs/capabilities.md:47"
+    ],
+    "koko_today": "No concept, and not needed today because koko never re-applies on its own. It becomes relevant once 04 seats windows on open.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:27-35 (no off switch)",
+     "docs/spec/zones-drag-and-snap.md ('Shift-drag places the window freely', the only per-window opt-out)"
+    ],
+    "what_to_build": "Probably nothing: a variant that names no apps leaves every window free, and \u2303\u2325\u2318L can switch to it. If the owner wants a real pause, a per-workspace flag in state that the seat step skips. NEW.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-apply-auto-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-apply-auto-08",
+    "use_case": "Never-move apps and per-slot `pull = false` (Slack never taken off its workspace)",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:355-363 (never-move list)",
+     "/tmp/aeroespace-space/docs/apply.md:112-116,134-136",
+     "/tmp/aeroespace-space/docs/desktop-app.md:254-255 (inspector checkboxes)"
+    ],
+    "koko_today": "No per-app or per-zone opt-out; per-app lists are out of scope. With gather limited to hidden workspaces and rules acting on new windows only, the risk is smaller than in aeroespace.",
+    "koko_evidence": [
+     "docs/spec/eligibility-and-first-launch.md:131 (no per-app ignore or pinned list)",
+     "docs/decisions/open-questions.md:56-57 (OQ-11 revisit after a week)",
+     ".scratch/daily-workflow-gaps/spec.md:7-14 (not a gap)"
+    ],
+    "what_to_build": "Nothing unless the owner names an app that gather would wrongly take. If needed, one per-zone 'do not gather' flag in the variant covers both features.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-apply-auto-03"
+    ],
+    "size": "S",
+    "model_conflict": "a global app list touches the deferred ignore/always-visible list (OQ-11, decision D6)."
+   },
+   {
+    "id": "g-apply-auto-09",
+    "use_case": "Different layout when the workspace is on a different screen (aeroespace `monitor` presets: laptop-alone gives the accordion 50% so GitHub Desktop fits)",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/daemon.md:148-171 (preset picked by the screen the workspace is on, re-applied when it moves monitor)",
+     "/tmp/aeroespace-space/README.md:22"
+    ],
+    "koko_today": "Covered per display configuration: each workspace keeps one arrangement per set of connected displays, so the lid-closed case gets its own layout. Not covered per display: with both displays connected, the layout follows the workspace to whichever display shows it, as fractions.",
+    "koko_evidence": [
+     "docs/spec/displays.md:43 (one arrangement per configuration; layout belongs to the workspace)",
+     "docs/spec/displays.md:217 (zones resolve on whichever display shows the workspace)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:21 (a preset per display configuration)"
+    ],
+    "what_to_build": "Nothing for the per-configuration case. If the owner wants a layout keyed by the showing display (relevant after Issue 02 swaps workspaces between the MacBook and the AW2724HF), variants or arrangements need a per-display key. NEW.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "02, 04 (not stated in either)",
+    "depends_on": [
+     "01 variants",
+     "02 move workspace"
+    ],
+    "size": "M",
+    "model_conflict": "ADR-0010: the zone layout belongs to the workspace, not to a display; a per-display key reverses part of that."
+   },
+   {
+    "id": "g-apply-auto-10",
+    "use_case": "Keep proportions after screen changes (plug, unplug, lid, resolution, Dock resize)",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/daemon.md:49-53 (3 s polling of a screens helper, no AeroSpace event)",
+     "/tmp/aeroespace-space/docs/daemon.md:98 (root size is part of the comparison)",
+     "/tmp/aeroespace-space/docs/daemon.md:337-341 (retry 1,2,4,8 s on a stale monitor)"
+    ],
+    "koko_today": "Covered for display changes: zones are fractions, a display change re-asserts the desk and refits zoned windows, from an AppKit notification without polling. Missing: a visible-frame-only change (Dock or menu bar resized) does not refit zoned windows until the next restore.",
+    "koko_evidence": [
+     "docs/spec/displays.md:101 (visible-frame-only change is not a display change)",
+     "docs/spec/displays.md:185 (resolution change refits zoned windows)",
+     "docs/spec/displays.md:228 (no refit on Dock or menu bar change)",
+     "Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:58 (didChangeScreenParametersNotification)"
+    ],
+    "what_to_build": "Optional: treat a visible-frame change of a shown workspace as a re-assert of its zoned windows. Only if the owner sees it; the Dock may be fixed.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none",
+    "depends_on": [],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-apply-auto-11",
+    "use_case": "An edit of the presets file reaches the running engine (daemon hot reload, keeps old presets if the new file is bad)",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/daemon.md:63-67",
+     "/tmp/aeroespace-space/docs/daemon.md:285-297"
+    ],
+    "koko_today": "settings.json is read once at launch; a hand edit applies at the next launch, and an undecodable file is set aside and replaced by defaults. Issues 01 and 03 promise hand-editing of variants and rules in settings.json without saying how an edit reaches a running koko.",
+    "koko_evidence": [
+     "Sources/KokoCore/Settings/UserSettings.swift:3-4 (read once at launch)",
+     "docs/spec/persistence-and-recovery.md:195 (hand edit while running not covered, Issue 08)",
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:33",
+     ".scratch/daily-workflow-gaps/spec.md:22 (bad file set aside, defaults)"
+    ],
+    "what_to_build": "A file watcher on settings.json that decodes and, on success, sends a settings-changed event; on failure keeps the running settings and logs (do not replace the file with defaults while running). Required if the fork's editor writes settings.json as its integration path. NEW.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none (01 and 03 assume hand edits but no reload)",
+    "depends_on": [],
+    "size": "M",
+    "model_conflict": "Clashes with the current 'bad file is moved to .bad and replaced by defaults' rule for a file edited while koko runs; the owner's no-compatibility rule (spec.md:22) is about schema versions, not typos."
+   },
+   {
+    "id": "g-apply-auto-12",
+    "use_case": "See what an apply did: zones left empty ('No window for A, B'), windows left in place, apps that refused their size",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/apply.md:279-294 (size check warns about min-width apps)",
+     "/tmp/aeroespace-space/docs/apply.md:312-356 (ApplyResult and per-caller messages)",
+     "/tmp/aeroespace-space/docs/daemon.md:299-315 (osascript notifications)"
+    ],
+    "koko_today": "Log only: a failed move is logged and not retried, no notification exists, and the read model lacks which app each zone is for. The HUD exists as a surface ('No workspace n', planned 'No zone N').",
+    "koko_evidence": [
+     "docs/spec/parking-and-rescue.md:87-91 (failed move logged, not retried)",
+     "docs/spec/koko-state.md:47 (only koko state; nothing changes from outside)",
+     ".scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md (HUD 'No zone N')"
+    ],
+    "what_to_build": "Automatic seating can stay silent. An on-demand apply (g-apply-auto-06) could show a HUD line for empty zones; exposing the variant's app-per-zone list in `koko state` would let the fork's editor show 'No window' marks. NEW.",
+    "lives_in": "both",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-apply-auto-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-apply-auto-13",
+    "use_case": "The fork's Apply button (or any outside process) triggers an apply in koko",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/apply.md:3 (everything goes through the aerospace CLI)",
+     "/tmp/aeroespace-space/docs/desktop-app.md:346-358 (Apply, Save and Apply, report)"
+    ],
+    "koko_today": "No inbound command but koko://switch?number=N; the socket CLI is archived and the URL was ruled out as an agent path in that archived plan.",
+    "koko_evidence": [
+     "Sources/KokoCore/Events/SwitchURL.swift:1-32",
+     "docs/adr/0009-bar-bridge-before-the-cli.md:15,24",
+     ".scratch/archive/cli-control/spec.md:55",
+     "docs/decisions/mvp-02-scope.md:52"
+    ],
+    "what_to_build": "If the logic lives in koko (g-apply-auto-01), the fork needs at most one verb: 'reload settings and apply workspace N' (a URL like koko://apply?number=N, or nothing if live reload plus automatic seating is enough). If the fork keeps its own engine, koko needs a full command channel (place window by key, move membership), which is XL and duplicates koko's model.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-apply-auto-01",
+     "g-apply-auto-11"
+    ],
+    "size": "S",
+    "model_conflict": "Extending koko:// with verbs reverses the archived plan's 'URL grows no agent commands' (intent, not an ADR); a mutating CLI was cut from MVP 02."
+   }
+  ],
+  "drop_in_fork": [
+   "The whole daemon process (`presets daemon`): koko already sees window open/close/move, display changes and switches in-process (LiveObservationTriggers.swift:45-67), so the seat step lives in koko's reducer and the fork needs no event follower.",
+   "`aerospace subscribe`, reconnect every 2 s and the startup/reconnect seed of known windows (daemon.md:136-146, 343-353): koko's eligibility already separates new windows from ones present at launch.",
+   "Debounced settles and the single apply queue (daemon.md:73-77): koko is one reducer with latest-scan-wins and per-app effect lanes (ADR-0002, parking-and-rescue.md).",
+   "Change detection by slot key and root size (daemon.md:92-100): koko stores placements and moves only out-of-place windows.",
+   "Screens-helper polling every 3 s and the retry 1,2,4,8 s on a stale monitor index (daemon.md:49-53, 337-341): koko gets didChangeScreenParameters and re-asserts the desk.",
+   "Hidden-workspace refusal and 'changed while hidden' deferral, 'Switch to It and Apply' (apply.md:35-51, daemon.md:116-124): koko placements on hidden workspaces are data restored on switch.",
+   "The structure eval (flatten, join-with, layout, move --boundaries-action), gaps parsing from the AeroSpace TOML, multi-pass resizing, the layout check and focus restore (apply.md:162-310): koko places windows by zone frame, which has no focus side effect.",
+   "`others = minimize` and `others = { workspace }` (apply.md:140-160): the owner chose keep (Issue 04 answer 4), and minimize clashes with koko, where a minimized window is left alone and its comeback switches the desk (GLOSSARY.md, switching-and-show-all.md:100-121).",
+   "AeroSpace version check and the empty-title / locked-screen warnings (daemon.md:355-378): koko ignores locked scans and matches no titles.",
+   "launchd agent install/uninstall/status and log rotation (daemon.md:208-263, 319-333): koko starts at login itself and logs via unified logging.",
+   "The `paused` file and `state.json` variant memory written by the fork (daemon.md:55-61): variant state belongs to koko's runtime state; a pause, if wanted, is a koko flag.",
+   "osascript notifications as the failure channel (daemon.md:299-315): only if the owner wants notices, they would come from koko, not a separate process.",
+   "Health checks for on-window-detected rules and persistent-workspaces (capture-and-check.md:224-239): routing becomes koko's app rules (Issue 03)."
+  ],
+  "questions_for_owner": [
+   "Where does the seating logic live: inside koko (the fork becomes only an editor of variants in settings.json, no daemon), or does the fork keep its own engine and drive koko through a new command channel? Your Issue 04 answers point to koko; everything in this area depends on it.",
+   "When a named app's window opens, should koko seat only that window, or re-seat every named window of the workspace (undoing a window you moved by hand)?",
+   "On a variant change (\u2303\u2325\u2318L), should koko also gather the named apps' windows from hidden workspaces, or only rearrange windows already on the workspace? aeroespace-space gathers on a variant switch but never on window open.",
+   "Do you want an 'apply now' hotkey or menu item (like your alt-shift-r), or is cycling the variant enough?",
+   "If two workspaces' variants name the same app (Chrome in two workspaces), should gather skip a window that the other workspace's variant seats?",
+   "When an app has several windows and the variant names it once, which window does the zone take: the most recently focused, the oldest, or all of them stacked?",
+   "When a new window opens: if an app rule (Issue 03) sends it to workspace 2 but workspace 1's variant names that app, which wins? Should the rules just be derived from the variants so you keep one list?",
+   "Do you need a way to keep koko from gathering an app (Slack) or from filling one zone (aeroespace-space's never-move and pull = false)? If not, both are dropped.",
+   "Do you need to pause automatic seating on a workspace, or is a variant that names no apps enough?",
+   "Should a workspace's layout change with the display that shows it (MacBook vs AW2724HF while both are connected, relevant once Issue 02 swaps workspaces), or is one layout per set of connected displays (today's model) enough?",
+   "Should koko reload settings.json while running when you or the fork's editor save it, keeping the old settings if the new file does not decode? Today it reads the file at launch only and replaces a bad file with defaults."
+  ]
+ },
+ {
+  "area": "g-variants-monitors",
+  "gaps": [
+   {
+    "id": "g-variants-monitors-01",
+    "use_case": "Several named arrangements of one workspace (e.g. 'side by side' and 'stacked'), switched back and forth without losing which window sat where.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/.scratch/variants/spec.md:13-16 (Variant, Default variant, Active variant vocabulary)",
+     "/tmp/aeroespace-space/src/variants.ts:36-49 (activeVariant: remembered while it exists, else default)",
+     "/tmp/aeroespace-space/docs/presets-file.md:284-288 (variant = presets sharing workspace+name)"
+    ],
+    "koko_today": "Not built. A workspace has one zone layout per display configuration, and choosing a template re-seats by largest overlap, so Halves -> Full -> Halves puts both windows left. Issue 01 has the owner's answers but is still needs-triage with no test-first criteria.",
+    "koko_evidence": [
+     "Sources/KokoCore/Workspace/Workspace.swift:9 (arrangements: [DisplayConfigurationID: Arrangement])",
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:3,9,24-35",
+     "GLOSSARY.md:11 (_Avoid_: ... variant)"
+    ],
+    "what_to_build": "Give Workspace an ordered list of up to 9 named variants, each holding today's `arrangements` map (per display configuration: zone layout, placements, dividers), plus the active variant index; \u2303\u2325\u2318L cycles them and build mode adds New variant\u2026/Rename\u2026/Delete. The active variant is per workspace, not per configuration, so unplugging keeps the same variant and only swaps its arrangement. Add a Variant entry to GLOSSARY.md and drop 'variant' from Workspace's _Avoid_ list.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "01 (existing; this item adds the data shape: variant wraps the per-configuration arrangements map)",
+    "depends_on": [],
+    "size": "L",
+    "model_conflict": "GLOSSARY.md:11 avoids the word 'variant'. Answer 5 ('by hand in settings.json') and answer 7 ('a variant always keeps the current state') put the same data in two files; see g-variants-monitors-03."
+   },
+   {
+    "id": "g-variants-monitors-02",
+    "use_case": "After a relaunch or login, each workspace comes back on the variant last used, not on its default.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/.scratch/variants/spec.md:30 (goal 4: the last variant per workspace and the last mode survive a daemon restart and a login)",
+     "/tmp/aeroespace-space/src/variants.ts:4-5 (VariantState: variants per workspace plus mode)"
+    ],
+    "koko_today": "Issue 01 answer 6 says the first variant is the default, 'the one a relaunch and a new workspace start on'. That reads as: a relaunch forgets the active variant. koko's state.json already restores each workspace's arrangements at relaunch, so remembering an index costs nothing.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:33",
+     "docs/spec/persistence-and-recovery.md:125 (schema 3 runtime state holds arrangements)",
+     ".scratch/daily-workflow-gaps/spec.md:22 (no compatibility: a schema bump sets the old file aside)"
+    ],
+    "what_to_build": "NEW: settle whether the active variant index is saved in state.json (a schema bump, no migration per spec.md:22) and restored at relaunch, or reset to the default. If it is reset, the default flag is the only thing that matters at relaunch, and the fork's 'Make Default' becomes a reorder.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "01 (clarifies answer 6)",
+    "depends_on": [
+     "g-variants-monitors-01"
+    ],
+    "size": "S",
+    "model_conflict": "Possibly contradicts aeroespace-space goal 4; it does not clash with any koko ADR."
+   },
+   {
+    "id": "g-variants-monitors-03",
+    "use_case": "The fork's editor (or a hand edit) defines and edits variants while koko is running.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/.scratch/variants/spec.md:30 (variants defined in presets.toml, state in a separate file)",
+     "/tmp/aeroespace-space/app/src-tauri/src/main.rs:80-94 (app reads and writes the state file directly)",
+     "/tmp/aeroespace-space/docs/desktop-app.md:83-84 (Make Default, Rename\u2026 in the app)"
+    ],
+    "koko_today": "settings.json is read only at launch, and koko's next write of a key replaces an outside edit of that key. state.json is runtime state, not an API (`koko state` exists so that readers don't depend on its shape). Issue 01 answers 5 and 7 put variants in both places.",
+    "koko_evidence": [
+     "docs/spec/persistence-and-recovery.md:195 (a hand edit of settings.json is not read while koko runs)",
+     "Sources/KokoCore/ReadModel/ReadModel.swift:1-7",
+     "docs/adr/0009-bar-bridge-before-the-cli.md:13",
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:32,35"
+    ],
+    "what_to_build": "NEW: choose one owner of variant data. Either (a) koko owns variants in state.json, edited only through koko UI and a command channel (g-variants-monitors-04), or (b) variant definitions live in settings.json and koko gets a reload trigger (a file watcher or a 'reload settings' command). With (a), 'by hand in settings.json' from answer 5 is dropped.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "01 (resolves the conflict between answers 5 and 7)",
+    "depends_on": [
+     "g-variants-monitors-01"
+    ],
+    "size": "M",
+    "model_conflict": "settings.json is read once at launch (persistence-and-recovery.md:195), and state.json is not a public interface (ADR-0009)."
+   },
+   {
+    "id": "g-variants-monitors-04",
+    "use_case": "Switch a named variant of a named workspace from outside koko: from the fork's bindings, its picker and its app's per-row Apply.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/apply-cli.ts:54-70 (applyVariant records then applies by name)",
+     "/tmp/aeroespace-space/.scratch/variants/spec.md:32 (goal 5: one binding per variant, a picker, the app sidebar)"
+    ],
+    "koko_today": "The only external write is `koko://switch?number=N[&display=]`. `koko state` is read-only, and the socket CLI plan is archived. Issue 01 plans only the \u2303\u2325\u2318L cycle and the build-panel list.",
+    "koko_evidence": [
+     "Sources/KokoCore/Events/SwitchURL.swift:3-40",
+     "docs/spec/koko-state.md:47 (nothing can be changed from the command line)",
+     ".scratch/archive/cli-control/spec.md:27-34,55 (socket CLI archived; koko:// grows no agent commands)",
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:31"
+    ],
+    "what_to_build": "NEW: an Event `chooseVariant(workspace, name)` and an external entry point for it, either a new URL verb (`koko://variant?number=N&name=\u2026`) or the first command of a write CLI. It should reply or log on an unknown name the way aeroespace-space's `checkVariant` does. Variant names then need a rule (free text in koko vs ASCII `[A-Za-z0-9_-]` in aeroespace-space) if they appear in URLs or CLI arguments.",
+    "lives_in": "both",
+    "daily_workflow_gap": "none (new)",
+    "depends_on": [
+     "g-variants-monitors-01"
+    ],
+    "size": "M",
+    "model_conflict": "The archived cli-control spec says koko:// grows no agent commands, and ADR-0009 puts the CLI later. Either path reopens that decision, and an unauthenticated URL could then change layouts."
+   },
+   {
+    "id": "g-variants-monitors-05",
+    "use_case": "The fork (picker, editor sidebar, bar) shows each workspace's variants with Active and Default marks.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/pick.ts:12-24 (marks default and active, preselects active)",
+     "/tmp/aeroespace-space/docs/desktop-app.md:66 (Active and Default badges)"
+    ],
+    "koko_today": "`koko state` (schema 3) and snapshot.json carry displays, workspaces, windows and zones. Neither carries variants or an active variant.",
+    "koko_evidence": [
+     "Sources/KokoCore/ReadModel/ReadModel.swift:8-200",
+     "Sources/KokoCore/BarSnapshot/BarSnapshot.swift:22-47",
+     "docs/spec/koko-state.md:15-19"
+    ],
+    "what_to_build": "NEW: add `variants: [name]` and `activeVariant` per workspace to the `koko state` read model, with a read-model schema bump. Also add them to the snapshot if the bar should show them. Without this, the fork cannot mark or preselect anything.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none (new)",
+    "depends_on": [
+     "g-variants-monitors-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-variants-monitors-06",
+    "use_case": "Pick a variant (or mode) by name from one shortcut, outside build mode.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/pick.ts:34-49 and :66-73 (osascript choose-from-list, applies as --preset/--mode)"
+    ],
+    "koko_today": "Planned selection is the \u2303\u2325\u2318L cycle and the build-mode panel only. No list opens outside build mode.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:31-32"
+    ],
+    "what_to_build": "NEW: either keep the fork's osascript picker, now driven by g-variants-monitors-05 (read) and -04 (write), or add a native submenu in koko's status menu listing the focused workspace's variants. Skip it if the cycle is enough for two or three variants per workspace.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none (new)",
+    "depends_on": [
+     "g-variants-monitors-04",
+     "g-variants-monitors-05"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-variants-monitors-07",
+    "use_case": "A mode switches several workspaces to chosen variants at once (e.g. 'focus' = ws 2 'code' + ws 3 'chat').",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/apply-cli.ts:73-97 (applyMode: one state write, then each visible unpaused pair)",
+     "/tmp/aeroespace-space/docs/presets-file.md:334-353 ([[mode]])"
+    ],
+    "koko_today": "Missing. No Issue, candidate or glossary entry covers modes; daily-workflow-gaps does not list them.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/spec.md:7-14 (six gaps, no mode)",
+     "GLOSSARY.md (no Mode entry; 'mode' appears only as build mode)"
+    ],
+    "what_to_build": "NEW: a named list of (workspace, variant) pairs, applied as one event that sets each workspace's active variant and re-asserts the shown ones. With one workspace per display (ADR-0010), a koko mode could also say which workspace each display shows; that part is new to aeroespace-space. Build it only if the owner uses modes day to day.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none (new)",
+    "depends_on": [
+     "g-variants-monitors-01",
+     "g-variants-monitors-08"
+    ],
+    "size": "M",
+    "model_conflict": "none, unless a mode also assigns workspaces to displays; ADR-0010 says a workspace has no home display."
+   },
+   {
+    "id": "g-variants-monitors-08",
+    "use_case": "Switch the variant of a workspace that is not shown, and see it applied the next time it is shown.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/apply-cli.ts:60-64 (hidden: record and return)",
+     "/tmp/aeroespace-space/src/daemon.ts:296-305 (switched while hidden; applied when visible)"
+    ],
+    "koko_today": "Issue 01's only trigger is the focused (shown) workspace, so there is no hidden case. Showing a hidden workspace already restores its members to their placements.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:31",
+     "docs/spec/switching-and-show-all.md:238"
+    ],
+    "what_to_build": "NEW: if g-variants-monitors-04 or -07 can target a hidden workspace, the rule is to change the active variant index and do nothing else. The existing restore-on-show path then lays it out, and Issue 04's gather runs at that show. No deferred-switch bookkeeping is needed because koko holds the state itself.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none (new)",
+    "depends_on": [
+     "g-variants-monitors-01",
+     "g-variants-monitors-04"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-variants-monitors-09",
+    "use_case": "Same workspace, different layout depending on which screen shows it (e.g. ws 7 stacked on the built-in screen, side by side on the external) with both screens connected.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:233,250-257 (monitor key selects preset by the monitor the workspace is on)",
+     "/tmp/aeroespace-space/docs/presets-file.md:259-264 (ws7-per-monitor example, monitor = built-in)",
+     "/tmp/aeroespace-space/.scratch/variants/spec.md:13 (within a variant, monitor picks among its presets)"
+    ],
+    "koko_today": "One zone layout per workspace and display configuration, scaled to whichever display shows it. The owner chose this (MVP 03 answer 6) and rejected 'a separate layout per monitor'. So koko varies by which displays are connected, not by which display shows the workspace.",
+    "koko_evidence": [
+     "docs/decisions/mvp-03-scope.md:111 (answer 6)",
+     "docs/adr/0010-a-workspace-per-display.md:27 (bullet 'Arrangements stay per display configuration')",
+     "Sources/KokoCore/Displays/DisplayConfigurationID.swift:6-8"
+    ],
+    "what_to_build": "Either map the fork's `monitor` key to koko's display configuration (laptop alone vs laptop + AW), which needs nothing new, or key a variant's arrangement by (configuration, showing display), which reopens answer 6. The second choice also affects Issue 02, whose swap re-resolves the same layout on the other display.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none (01 and 04 key by display configuration)",
+    "depends_on": [
+     "g-variants-monitors-01"
+    ],
+    "size": "M",
+    "model_conflict": "Conflicts with MVP 03 owner answer 6 and ADR-0010 bullet 'a workspace has one zone layout per configuration and carries it to whichever display shows it'."
+   },
+   {
+    "id": "g-variants-monitors-10",
+    "use_case": "Name a display in a preset or rule the way a human does: 'built-in', 'dell', the 1st/2nd screen left to right.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/monitor-pattern.ts:27-38 (sequence number, main, secondary, name regex; screens sorted by x then y)",
+     "/tmp/aeroespace-space/docs/presets-file.md:239-244"
+    ],
+    "koko_today": "A Display has only id (`<uuid>#<index>`), frame, visibleFrame and isMain: no name and no built-in flag. Reading order is main first, then x, then y, so on arrangement A koko's first display is the MacBook while AeroSpace's '1' is the AW.",
+    "koko_evidence": [
+     "Sources/KokoCore/Displays/Display.swift:2-15",
+     "Sources/KokoCore/Workspace/WorkspaceState.swift:78-86 (displaysInReadingOrder)",
+     "Sources/KokoCore/Displays/DisplayID.swift:14-36"
+    ],
+    "what_to_build": "NEW: add `name` (NSScreen.localizedName) and `isBuiltIn` (CGDisplayIsBuiltin) to Display, `koko state` and, if wanted, the snapshot. These are needed for Issue 03's 'preferred display' picker in Settings and for any fork rule written by screen. I did not confirm either API in docs during this pass; the names are from memory.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "03 (its preferred-display Settings row needs a human-readable display name)",
+    "depends_on": [],
+    "size": "S",
+    "model_conflict": "none; read-model schema and snapshot protocol version bump."
+   },
+   {
+    "id": "g-variants-monitors-11",
+    "use_case": "Move the shown workspace to the other display in one step (AeroSpace move-workspace-to-monitor; the fork app's Move Now).",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/desktop-app.md:418 (Move Now runs aerospace move-workspace-to-monitor)"
+    ],
+    "koko_today": "Issue 02 is now ready-for-agent with full test-first criteria (uncommitted in the working tree; the surveys saw needs-triage). It adds \u2303\u2325\u2318\u2192/\u2190 that swap the focused display's workspace with the next or previous one, and adds arrow keys to bindableKeys, which resolves the survey's 'arrows cannot be bound' conflict. It deliberately adds no URL and no menu item.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:11,21-27,36,47,68"
+    ],
+    "what_to_build": "Build Issue 02 as written. For the fork's 'Move Now workspace N to display D', add an external command later (with g-variants-monitors-04's channel). Issue 02's 'no koko:// URL' default would then be reversed.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "02",
+    "depends_on": [],
+    "size": "M",
+    "model_conflict": "none for the hotkey. An external command reopens ADR-0009 and the archived 'no agent commands on koko://' rule."
+   },
+   {
+    "id": "g-variants-monitors-12",
+    "use_case": "Keep some workspaces on one monitor (AeroSpace workspace-to-monitor-force-assignment; the fork app's 'Always on This Monitor').",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/force-assignment.ts:3-16 (ordered pattern list)",
+     "/tmp/aeroespace-space/docs/desktop-app.md:416-419 (MonitorDialog)"
+    ],
+    "koko_today": "Issue 03 adds a soft preferred display per workspace, used only when a ruled app's window opens. It falls back to the focused display, and nothing moves when the display returns. Issue 02 ignores it. ADR-0010 still says 'a workspace has no home display' and lists force assignment as not built.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:29-33",
+     ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:67",
+     "docs/adr/0010-a-workspace-per-display.md:17,39"
+    ],
+    "what_to_build": "Build Issue 03's soft preference. Open question: should a plain \u2303\u2325\u2318N to a hidden workspace also honour it? Issue 03 says nothing about this, and it decides whether the fork's 'Always on This Monitor' has a koko equivalent. A hard pin needs an ADR-0010 amendment.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "03",
+    "depends_on": [
+     "g-variants-monitors-10"
+    ],
+    "size": "M",
+    "model_conflict": "A hard pin conflicts with ADR-0010 bullet 1 ('A workspace has no home display'). The soft preference also leaves ADR-0010:39 and future-candidates.md:137 out of date."
+   },
+   {
+    "id": "g-variants-monitors-13",
+    "use_case": "On a variant switch, decide what happens to windows the new variant does not use (keep, minimize, send to workspace 9).",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:105-113 (others)",
+     "/tmp/aeroespace-space/src/apply.ts:175 (macos-native-minimize or move-node-to-workspace)"
+    ],
+    "koko_today": "Issue 04's answers cover only 'keep' (unnamed windows stay free). koko rejected minimize as a hiding mechanism, but sending a window to another workspace is the existing reversible send.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:27-33",
+     "docs/adr/0003-park-off-screen-not-native-spaces.md:7-24"
+    ],
+    "what_to_build": "If wanted, add `others = keep | sendTo(workspace N)` per variant, applied on a variant change through the existing send path, which parks the windows when N is hidden. Drop minimize.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "04 (extends answers that cover only 'keep')",
+    "depends_on": [
+     "g-variants-monitors-01"
+    ],
+    "size": "S",
+    "model_conflict": "Minimize conflicts with ADR-0003; send does not."
+   }
+  ],
+  "drop_in_fork": [
+   "src/state-file.ts and the VariantState/BadState handling in src/variants.ts (~/.config/aeroespace-spaces/state.json, atomic symlink-preserving write): koko keeps the active variant in its own runtime state (g-variants-monitors-01/02), and the fork reads it from `koko state`.",
+   "The daemon's state-file polling (once a second), its `switched` map and the deferred 'switched while hidden' apply (src/daemon.ts:296-305): koko's core changes the variant and lays it out on its next show (g-variants-monitors-08).",
+   "One AeroSpace `exec-and-forget presets apply --focused --preset <name>` binding per variant: replaced by koko hotkeys (\u2303\u2325\u2318L) or the new external command.",
+   "Failure notifications that exist because `exec-and-forget` and launchd discard stderr (src/daemon.ts:129,561): koko shows its own HUD, and a koko command channel can reply.",
+   "`others = minimize` (`macos-native-minimize`, one-way on AeroSpace 0.21.3): koko rejected minimize (ADR-0003). Keep only keep and send-to-workspace.",
+   "AeroSpace monitor-pattern compatibility (src/monitor-pattern.ts `checkMonitorPattern` 'why AeroSpace would drop', `screenFor`): resolve against koko's displays (id, isMain, and name/isBuiltIn if added) instead of AeroSpace's list-monitors order.",
+   "src/force-assignment.ts, the aerospace.toml line editor with backup and dry-run reload, and the check.ts monitor-assignment and persistent-workspaces findings: koko has no aerospace.toml. The preferred display is a koko setting (Issue 03).",
+   "Move Now via `aerospace move-workspace-to-monitor` (docs/desktop-app.md:418): replaced by koko Issue 02 (\u2303\u2325\u2318\u2192/\u2190).",
+   "src/screens.swift, src/screens-helper.ts, src/gaps-file.ts and the daemon's 3 s screen polling with re-apply: koko owns display changes, visible frames and the bar inset itself.",
+   "The Tauri read_state/write_state commands (app/src-tauri/src/main.rs:80-94): the fork's app must not write koko's state files. It goes through koko's read model and a command channel."
+  ],
+  "questions_for_owner": [
+   "Should a relaunch restore each workspace's last active variant (as aeroespace-space does), or start on the first one as Issue 01 answer 6 says? This decides whether the active variant is saved in state.json.",
+   "Who owns variant data: koko alone (edited in build mode and through a command, stored in state.json), or settings.json edited by hand or by the fork? settings.json is read only at launch, so the second option needs a reload trigger.",
+   "Must the fork switch variants from outside koko (bindings, picker, app Apply)? If yes, which channel do you accept: a new koko:// verb (reverses the archived 'no agent commands' rule) or a first write CLI? If no, the \u2303\u2325\u2318L cycle and the build panel are the only paths.",
+   "Do you use modes (switch several workspaces' variants at once) day to day? Should a koko mode also choose which workspace each display shows? If not, modes are dropped from the fork.",
+   "Do you need one workspace to have a different layout on the MacBook than on the AW while both are connected (aeroespace-space `monitor` per preset)? That reopens MVP 03 answer 6. Or is 'laptop alone vs laptop + AW' (display configuration) enough?",
+   "Should a plain \u2303\u2325\u2318N to a hidden workspace honour Issue 03's preferred display, or only a ruled app's new window? Do you need a hard pin, which needs an ADR-0010 amendment?",
+   "On a variant switch, should windows the variant does not use be sent to another workspace (aeroespace-space `others = {workspace}`), or always stay free as Issue 04 decides?",
+   "Should koko expose display names and a built-in flag (for Issue 03's preferred-display picker and fork rules), or is identifying displays by `<uuid>#<index>` enough?"
+  ]
+ },
+ {
+  "area": "g-health-capture",
+  "gaps": [
+   {
+    "id": "g-health-capture-01",
+    "use_case": "Read the live arrangement of a workspace (its zones, which app sits in which zone, accordion stacks, the active variant) so the fork can capture it or show it, without measuring window frames.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/capture.ts:309-317 (captureWorkspace: list-windows query plus screens-helper frames)",
+     "/tmp/aeroespace-space/docs/capture-and-check.md, 'What it produces' and 'Accordion order'"
+    ],
+    "koko_today": "partial: `koko state` prints displays, workspaces, windows (app, bundleId, title, placement, zone id) and zones as exact fractions, hidden workspaces included. It has no variants, no accordion mark or direction, no stack order, and no frame for free windows.",
+    "koko_evidence": [
+     "docs/spec/koko-state.md:11-15 (What it prints)",
+     "docs/spec/koko-state.md:45-49 (Not covered: frames, focus, live desk)",
+     "Sources/KokoCore/ReadModel/ReadModel.swift:107-127 (workspace fields: id, number, name, windows, zones)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md, Comments 1 (preset lives in the variant)"
+    ],
+    "what_to_build": "NEW, not in daily-workflow-gaps: extend the `koko state` read model with each workspace's variants (name, default, active), the apps each variant names per zone (Issue 04), and each zone's accordion mark, direction and stack order (Issue 05). Bump schemaVersion, since the owner allows breaking changes. Measuring sizes is unnecessary because koko stores fractions.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "01, 04, 05 (they add the data; none of them says it goes into `koko state`)",
+    "depends_on": [
+     "01",
+     "04",
+     "05"
+    ],
+    "size": "M",
+    "model_conflict": "none. koko has no container tree (GLOSSARY.md Zone layout), so the fork's preset format has to be zones, not root plus groups."
+   },
+   {
+    "id": "g-health-capture-02",
+    "use_case": "Capture the focused workspace (`presets capture --focused`, the app's New Preset starting on the focused workspace).",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/main.ts:227-240 (`--focused` resolves focusedWorkspace)",
+     "/tmp/aeroespace-space/docs/capture-and-check.md, 'Running it'"
+    ],
+    "koko_today": "missing: `koko state` shows what each display shows but not which display has focus. Focus is transient and never saved, and the CLI reads only state.json.",
+    "koko_evidence": [
+     "docs/spec/koko-state.md:47 (which window or display has focus is not in the output)",
+     "Sources/KokoCore/ReadModel/ReadModel.swift:29-41 (display fields: no focus flag)",
+     "docs/spec/persistence-and-recovery.md 'Not covered' (focus is transient state)"
+    ],
+    "what_to_build": "NEW. Either the fork asks for a workspace number, or koko writes the focused display key into the read model and accepts that it changes on every focus move. Not needed if capture becomes koko's own 'New variant\u2026' (Issue 01 answer 5).",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-health-capture-01"
+    ],
+    "size": "S",
+    "model_conflict": "Focus is deliberately not persisted (docs/decisions/mvp-03-scope.md:33 per survey, not re-checked). Putting it in state.json adds writes on every focus change."
+   },
+   {
+    "id": "g-health-capture-03",
+    "use_case": "Validate the hand-edited declarative file with precise per-entry errors so one typo does not silently break the setup (aeroespace-space validates presets.toml and refuses to save an invalid file).",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md (validation and error table)",
+     "/tmp/aeroespace-space/docs/desktop-app.md:338 (`Can't read <path>.` with cause and Reload)"
+    ],
+    "koko_today": "partial: an undecodable settings.json, or one at an unknown schema version, is moved to settings.json.bad and replaced by the built-in settings. Only a bad `hotkeys` entry is contained. Failures are logged and the user is not told.",
+    "koko_evidence": [
+     "docs/spec/persistence-and-recovery.md:145-149 (A damaged settings file)",
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:32 (variants also made by hand in settings.json)",
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md, Comments 6 (rules edited by hand in settings.json)",
+     ".scratch/daily-workflow-gaps/spec.md:22 (no compatibility: a schema change sets the old file aside)"
+    ],
+    "what_to_build": "NEW. Contain a bad entry the way `hotkeys` is contained: a bad variant, rule or preferred display costs only that entry, and the user sees the reason (menu warning row or Settings) instead of only a log line. Without this, one hand-edit typo in Issue 01 or 03 data loses every template, variant and rule into settings.json.bad.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "01, 03 (they add hand-edited entries but plan no validation or error display)",
+    "depends_on": [
+     "01",
+     "03"
+    ],
+    "size": "M",
+    "model_conflict": "none. It extends the existing hotkeys containment (LiveSettingsFile.swift:70-75)."
+   },
+   {
+    "id": "g-health-capture-04",
+    "use_case": "Routing check: every app a preset names has a rule that sends its new windows to that workspace (aeroespace-space reports no rule, routed elsewhere, or not moved).",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/check.ts:332-368 (routing block in checkItems)",
+     "/tmp/aeroespace-space/docs/capture-and-check.md, 'Window routing'"
+    ],
+    "koko_today": "planned in parts only: Issue 03 adds app-to-workspace rules by bundle id and Issue 04 adds apps per zone in a variant. Nothing checks that the two agree. Today a new window always joins the workspace shown where it opened.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md, Comments 1-3, 6",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md, Comments 2 (applies when a named app's window opens or joins the workspace)",
+     "docs/spec/windows-come-and-go.md:7-9 (per survey; not re-checked)"
+    ],
+    "what_to_build": "NEW. A finding 'App X is in workspace N's variant but has no rule, or its rule sends it to workspace M', shown in koko's Settings 'Apps' section. Or the owner decides that naming an app in a variant implies the rule, and then the check is not needed. First-match, check-further-callbacks and unreadable-`if` logic is dropped.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "03 and 04; the check between them is in neither",
+    "depends_on": [
+     "03",
+     "04"
+    ],
+    "size": "S",
+    "model_conflict": "none. koko allows one rule per app, so the check is a plain lookup."
+   },
+   {
+    "id": "g-health-capture-05",
+    "use_case": "Installed-app check: warn when a preset's bundle id matches no installed app (typo guard), plus an installed-apps picker in the editor.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/installed.ts:13-25 (NSWorkspace lookup through osascript, ids passed as argv)",
+     "/tmp/aeroespace-space/app/src-tauri/src/apps.rs:10-21 (app_info) and :36-40 (installed_apps for the picker)",
+     "/tmp/aeroespace-space/src/check.ts:364-366 (missing-app finding)"
+    ],
+    "koko_today": "partial: koko resolves a bundle id through NSWorkspace, but only to name the app (`app` is null when it cannot find one). It never warns, and Issue 03 does not say how an app is picked in Settings.",
+    "koko_evidence": [
+     "Sources/KokoPlatform/Apps/AppDisplayName.swift:8-20 (nil when the app is not installed)",
+     "docs/spec/koko-state.md:15 (`app` null when the app cannot be found)",
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md, Comments 6 (Settings 'Apps' section, app to workspace)"
+    ],
+    "what_to_build": "NEW. If rules and variants are edited in koko, add an installed-apps picker plus a 'not installed' mark on hand-edited ids to the Issue 03 and 04 UI, reusing AppDisplayName. If the fork keeps an editor, its own Launch Services lookup carries over unchanged.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "03, 04 (they hold the ids; neither plans the check or a picker)",
+    "depends_on": [
+     "03",
+     "04"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-health-capture-06",
+    "use_case": "Monitor-assignment check: say where each workspace will land and flag an assignment that matches no connected display (aeroespace-space reports invalid pattern, no monitor, unreached monitor).",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/check.ts:237-302 (monitor resolution and findings)",
+     "/tmp/aeroespace-space/docs/capture-and-check.md, 'Monitor assignment'"
+    ],
+    "koko_today": "planned without a check: Issue 03 adds a preferred display per workspace that silently falls back to the focused display when the display is gone. The read model gives displays only a `<uuid>#<index>` key, with no name.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md, Comments 4-5",
+     "Sources/KokoCore/ReadModel/ReadModel.swift:29-32 (display keys: id, isMain, frame, visibleFrame, activeWorkspace)",
+     "docs/adr/0010-a-workspace-per-display.md:31 (at least as many workspaces as displays) and :39 (force assignment not built)"
+    ],
+    "what_to_build": "NEW. In the Issue 03 Settings UI, show each workspace's preferred display by its macOS name and mark it 'not connected, shows on the focused display'. That needs a display name stored with the key, and in `koko state` if the fork reads it. The 'monitor no workspace reaches' finding is dropped (ADR-0010). Multi-display: Issue 03's fallback and the display naming have not been hand-checked; unplug and the lid are untested (ADR-0010:38).",
+    "lives_in": "koko",
+    "daily_workflow_gap": "03 (preferred display), no check planned",
+    "depends_on": [
+     "03"
+    ],
+    "size": "S",
+    "model_conflict": "ADR-0010:39 still lists force assignment as 'not built'. Issue 03 answer 4 reverses that, and the ADR is not updated."
+   },
+   {
+    "id": "g-health-capture-07",
+    "use_case": "Version guard: the tool knows it runs against the host it was tested with, and warns but keeps working on a mismatch.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/aerospace-version.ts:1-28 (testedAeroSpace, versionProblem)",
+     "/tmp/aeroespace-space/src/daemon.ts:201-213 (per survey; warns once, keeps applying)"
+    ],
+    "koko_today": "partial: `koko state` carries schemaVersion 3 and snapshot.json carries protocolVersion 1. Neither holds koko's app version, and `koko` has no --version. koko-state.md contradicts itself (3 in the text, 2 in Fixed values).",
+    "koko_evidence": [
+     "docs/spec/koko-state.md:13 (always 3) vs :62 (`2`, citing ReadModel.swift:117)",
+     "Sources/KokoCore/BarSnapshot/BarSnapshot.swift:95 (currentProtocolVersion = 1)",
+     "Sources/KokoCore/ReadModel/KokoCommand.swift (only state and help arguments; per survey :35-50)"
+    ],
+    "what_to_build": "NEW. The fork pins `koko state` schemaVersion and refuses to read a newer one, and koko adds its own version to the output (or `koko --version`). Fix the stale `2` in koko-state.md Fixed values. The AeroSpace version check is dropped.",
+    "lives_in": "both",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-health-capture-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-health-capture-08",
+    "use_case": "Tell the user why the host is not working ('AeroSpace didn't answer', daemon cannot reach the server), and do not show stale data as live.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/app/src/lib/Health.svelte:25-35 ('AeroSpace didn't answer.', per survey)",
+     "/tmp/aeroespace-space/docs/capture-and-check.md:310-312 (could not run dry-run is itself a finding)"
+    ],
+    "koko_today": "partial: koko diagnoses itself in its own menu (Accessibility needed, macOS tiling, unavailable hotkeys). An outside reader sees only snapshot `pid` and `ready`, and `koko state` silently prints the last-saved desk when koko is not running.",
+    "koko_evidence": [
+     "docs/spec/bar-bridge.md:22-23 (pid, ready) and :84 (until launch, including while waiting for Accessibility, the file keeps the previous run's pid)",
+     "docs/spec/koko-state.md:21-25 (reads state.json; when koko is not running, the desk as koko last saw it)",
+     "docs/spec/menu-bar-and-login.md:23-29 (per survey: warning glyph and Accessibility row)"
+    ],
+    "what_to_build": "NEW, only if the fork keeps a Health surface. The fork checks the snapshot pid is alive before trusting `koko state` and labels the data stale otherwise. If the fork must tell 'running but untrusted' from 'not running', koko has to export its trust and tiling state, which neither file carries.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none",
+    "depends_on": [],
+    "size": "S",
+    "model_conflict": "There is no live query by design (koko-state.md:49, 'no socket, by design')."
+   },
+   {
+    "id": "g-health-capture-09",
+    "use_case": "One-click Fix: a Health finding edits the host config and reloads it, so the fix applies at once.",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/src/force-assignment.ts:1-104 (editAssignment, one-line TOML edit)",
+     "/tmp/aeroespace-space/docs/capture-and-check.md:322-324 (Health Fix exists only for monitor findings)"
+    ],
+    "koko_today": "conflicts: settings.json is read only at launch. koko keeps hand edits to entries it did not touch, but drops keys it does not know, and it has no reload, no dry run and no inbound command apart from koko://switch.",
+    "koko_evidence": [
+     "docs/spec/persistence-and-recovery.md:195 (a hand edit is not read while koko runs)",
+     "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:77-82 (keys koko does not know are still dropped)",
+     "docs/spec/bar-bridge.md (switch URL is the only command; per survey :160-175)"
+    ],
+    "what_to_build": "Only if an outside editor writes koko's data: add a reload trigger (a file watcher on settings.json, or a reload URL or command) so a Fix or editor save applies without a relaunch. If rules, variants and preferred displays are edited in koko's own Settings (Issues 01 and 03), nothing needs building and Fix becomes in-app guidance.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none (01 and 03 promise hand edits but plan no live reload)",
+    "depends_on": [
+     "01",
+     "03"
+    ],
+    "size": "M",
+    "model_conflict": "ADR-0009:24 and the archived CLI plan (.scratch/archive/cli-control/spec.md:55) rule out growing koko:// into a command path, and MVP 02 cut 'a CLI that changes anything' (docs/decisions/mvp-02-scope.md:52, per survey)."
+   }
+  ],
+  "drop_in_fork": [
+   "Tree reconstruction for capture (list-windows format query, presets-screens Swift helper, CGWindowID equals AeroSpace id): koko already stores zones as exact fractions and `koko state` prints them (docs/spec/koko-state.md:15; /tmp/aeroespace-space/src/capture.ts:309-317).",
+   "Size measuring rules (origins, 1% equal-split tolerance, whole percents, 99% cap, gaps and outer box): nothing has to be inferred from frames in koko (/tmp/aeroespace-space/src/capture.ts:129-152).",
+   "Nesting refusals (two levels deep, group alone, same start, groups under an accordion root): koko layouts are a flat set of zones with no container tree (GLOSSARY.md Zone layout).",
+   "Accordion order read from AeroSpace's inset pattern, with the window-id fallback: koko's Issue 05 fixes the edge order in the model, so the order can be read from data, not from frames (/tmp/aeroespace-space/src/capture.ts:247-267).",
+   "Visibility refusal and the 'Switch to It' step: `koko state` prints hidden workspaces too (/tmp/aeroespace-space/src/capture.ts:311; docs/spec/koko-state.md:15).",
+   "Read Sizes from Screen and its refusals (hidden, missing, extra, arrangement, order, unmeasured): a divider drag in koko already writes the zone layout, and Issue 01 keeps sizes per variant with no Save (/tmp/aeroespace-space/src/capture.ts:11-23, 38-121). Keep it only if the fork keeps its own presets file.",
+   "Draft-then-Save for 'New preset from the current layout': koko's 'New variant\u2026' (Issue 01 answer 5) is the capture and is real at once (GLOSSARY.md:10, a workspace has no save step).",
+   "Oldest-first binding swap warning: Issue 04 drops `which` and title, and koko windows keep their identity while seated (/tmp/aeroespace-space/src/capture.ts:292-301).",
+   "AeroSpace config dry run (`reload-config --dry-run`) and its 'could not run' finding: there is no AeroSpace config (/tmp/aeroespace-space/src/check.ts:411-429).",
+   "Parsing the AeroSpace TOML (`config --config-path`, config-version, persistent-workspaces, on-window-detected, force-assignment): replaced by koko's settings.json and `koko state`.",
+   "persistent-workspaces and `others`-target-not-persistent findings: every koko workspace persists until Delete (docs/adr/0010-a-workspace-per-display.md:31; /tmp/aeroespace-space/src/check.ts:304-309).",
+   "Rule-language findings (rule with no `if` dropped, unreadable `if`, first-match and check-further-callbacks notes): Issue 03 rules are typed entries by bundle id (/tmp/aeroespace-space/src/check.ts:12-18, 62-85).",
+   "force-assignment pattern resolution (number, main, secondary, name regex), 'unreached monitor' and the editAssignment one-line TOML Fix with backup and reload: koko uses display keys and gives every display a workspace (/tmp/aeroespace-space/src/force-assignment.ts; ADR-0010:31).",
+   "AeroSpace version guard (`testedAeroSpace` 0.21.3-Beta): replaced by the koko schema check in g-health-capture-07 (/tmp/aeroespace-space/src/aerospace-version.ts:9).",
+   "Empty-title and locked-session finding: koko keeps the last non-empty title, and title matching is adopted in neither Issue 03 nor 04 (docs/spec/koko-state.md:15; /tmp/aeroespace-space/src/check.ts:136-162).",
+   "`others` minimize and send-to-workspace checks: Issue 04 answer 4 keeps only 'keep' (/tmp/aeroespace-space/src/check.ts:315-331).",
+   "pull and never-move conflict checks: koko has no never-move list or per-slot pull, and Issue 04 answer 3 sets one gather rule. Drop them unless the owner opens an Issue for never-move (/tmp/aeroespace-space/src/check.ts:370-384)."
+  ],
+  "questions_for_owner": [
+   "Who owns presets after the fork: koko's variants in settings.json, edited in build mode and Settings (Issues 01, 03, 04), or a presets file of the fork? If koko owns them, the fork's Capture, Read Sizes from Screen, Health and Fix mostly disappear and the checks move into koko's Settings. If the fork owns them, it needs g-health-capture-01, -02 and -09.",
+   "Should the fork keep a Health panel or a `check` command at all? What would remain: app not installed, an app in a variant with no rule or with a rule to another workspace, a preferred display not connected, and a koko schema or version mismatch. Or should these show inside koko's Settings 'Apps' section?",
+   "Should naming an app in a workspace's variant (Issue 04) also make it the app's rule (Issue 03)? If yes, the routing consistency check (g-health-capture-04) is not needed.",
+   "When a hand-edited variant or rule in settings.json is invalid, should koko drop only that entry and show the error (g-health-capture-03)? Today the whole file goes to settings.json.bad, losing templates, variants and rules.",
+   "Should an outside tool be able to change koko's data live (a settings.json watcher or a reload command)? Or are hand edits that apply at the next launch enough? This decides whether Fix or an external editor can exist.",
+   "Should `koko state` be extended with variants, apps per zone, accordion mark and order, the focused display and display names, and which Issue owns that? None of Issues 01 to 06 mentions the read model.",
+   "Is never-move or per-app 'do not gather' (for example Slack or Spotify) still wanted? If not, its conflict checks are dropped for good. If yes, it needs its own Issue."
+  ]
+ },
+ {
+  "area": "g-surface",
+  "gaps": [
+   {
+    "id": "g-surface-01",
+    "use_case": "NEW (no daily-workflow-gaps Issue): an outside process (the fork's editor or CLI) sends a command to koko that changes state and gets a reply. This replaces the one seam aeroespace-space has: every module builds `aerospace` command strings and runs them through one client.",
+    "aero_evidence": [
+     "aeroespace-space/src/aerospace.ts:1-55 (aerospaceClient: query + eval, the only seam)",
+     "aeroespace-space/app/src/lib/backend.ts:100 (the app runs the same client through a Tauri invoke)",
+     "aeroespace-space/src/apply.ts:127 (gather: move-node-to-workspace in one eval)"
+    ],
+    "koko_today": "No command channel. The only input from outside is koko://switch?number=1-9, which is dropped while untrusted and sends no reply. Engine has only the fire-and-forget `send`, and the `koko` CLI only reads.",
+    "koko_evidence": [
+     "Sources/KokoSpaces/AppDelegate.swift:26-37",
+     "Sources/KokoPlatform/Engine/Engine.swift:194 (send only, no perform)",
+     "Sources/KokoCore/ReadModel/KokoCommand.swift:35-50 (only `state` and help)",
+     "docs/adr/0009-bar-bridge-before-the-cli.md:15,24"
+    ],
+    "what_to_build": "Only needed if the fork stays a separate process that drives koko (see questions). Smallest form: the archived plan's `perform(_:) async -> outcome` on the Engine loop, behind a per-user socket (0700 directory, 0600 socket, peer uid check). It would carry the few verbs the fork needs (apply variant, switch, move workspace to display, reload settings). The reply should state changed or no-op, or give an error code, and the plan's verify gap (reply comes before windows land) must be accepted or closed.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none (new); every Issue from 01 to 06 is hotkey or Settings only, and Issue 02 says 'No koko:// URL either'",
+    "depends_on": [],
+    "size": "L",
+    "model_conflict": "Reverses several decisions: MVP 02 cut 'a CLI that changes anything' (docs/decisions/mvp-02-scope.md:52), future-candidates.md:98 ranks the CLI Tier 2/3 without revision guards or dry-run, and the archived plan says koko:// 'grows no agent commands' (.scratch/archive/cli-control/spec.md, Out of Scope). Growing koko:// would also make an unauthenticated URL a mutating path."
+   },
+   {
+    "id": "g-surface-02",
+    "use_case": "Read the live desk: the windows of each workspace with a stable id, app, title and tiled/untiled state; which workspace each display shows; the focused workspace and window. This replaces list-windows --workspace/--all/--focused and list-workspaces --visible/--all/--focused.",
+    "aero_evidence": [
+     "aeroespace-space/src/bind.ts:16,65-75",
+     "aeroespace-space/src/apply.ts:328,362,367,387",
+     "aeroespace-space/src/daemon.ts:86"
+    ],
+    "koko_today": "`koko state` reads state.json from disk, so it can lag the desk and still answers after koko quits. For each window it gives app, bundleId, display, title, placement and zone, with no window key or CG id, no shown/parked flag and no focus. Displays carry activeWorkspace and visibleFrame.",
+    "koko_evidence": [
+     "Sources/KokoCore/ReadModel/ReadModel.swift:46-78 (Window: app, bundleId, display, title, placement, zone)",
+     "Sources/KokoCLI/KokoCLI.swift:12-27",
+     "docs/spec/koko-state.md (Not covered)"
+    ],
+    "what_to_build": "Extend the read model with: window key, shown or parked, the focused display and window, trust and ready, and, after Issues 01, 04 and 05, each workspace's variants, the active variant, the apps named per zone and the accordion mark. It should be served live, over g-surface-01 or by writing a projection on every state write. Fix the stale schemaVersion 2 in the Fixed values table of koko-state.md (the code says 3).",
+    "lives_in": "koko",
+    "daily_workflow_gap": "new; must grow with 01, 04, 05",
+    "depends_on": [
+     "01",
+     "04",
+     "05"
+    ],
+    "size": "M",
+    "model_conflict": "none. Window keys hold only within one boot session (docs/adr/0004-private-axuielementgetwindow-for-identity.md), so the fork must never store them."
+   },
+   {
+    "id": "g-surface-03",
+    "use_case": "Apply or switch a workspace's variant on demand, from the editor's Apply / Save and Apply buttons and from `presets apply --workspace|--focused [--preset v]`, with the remembered active variant.",
+    "aero_evidence": [
+     "aeroespace-space/docs/cli.md:117-142",
+     "aeroespace-space/src/apply-cli.ts:54-67",
+     "aeroespace-space/app/src/lib/apply.ts:128-218"
+    ],
+    "koko_today": "Planned inside koko only. Issue 01 cycles variants with \u2303\u2325\u2318L and edits them in build mode, and Issue 04 seats apps automatically when a named app's window opens and when the variant changes. No Issue plans a 'switch to variant <name> on workspace N' command from outside.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md (Comments 4-7)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md (Comments 2-4)",
+     "Sources/KokoCore/Events/Event.swift:5-56 (no variant event yet)"
+    ],
+    "what_to_build": "A koko event that selects a variant by workspace and name (Issue 01 adds only a cycle), exposed through g-surface-01. Also a 'reseat now' event, the equivalent of the owner's alt-shift-r, which Issue 04's answers do not plan. koko can seat a hidden workspace's windows while they are parked, so the fork's 'Switch to It and Apply' step goes away.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "extends 01 and 04 (named select and on-demand reseat are new)",
+    "depends_on": [
+     "01",
+     "04",
+     "g-surface-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-surface-04",
+    "use_case": "Modes: switch several workspaces' variants in one action, and pick a variant or mode from a list bound to a hotkey (`presets apply --mode`, `presets pick`).",
+    "aero_evidence": [
+     "aeroespace-space/src/apply-cli.ts:73-98",
+     "aeroespace-space/docs/cli.md:144-154,222-244",
+     "aeroespace-space/src/pick.ts:12-49"
+    ],
+    "koko_today": "No mode concept appears in any Issue, and Issue 01 plans cycling, not a chooser list. The fork cannot register its own hotkeys, because koko owns them as Carbon bindings.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md (Comment 4: \u2303\u2325\u2318L cycles)",
+     "Sources/KokoPlatform/Hotkeys/CarbonHotkeyRegistry.swift:6-14",
+     "Sources/KokoCore/Hotkeys/HotkeySettings.swift:35-74"
+    ],
+    "what_to_build": "If the owner uses modes: a named list of (workspace, variant) pairs in settings.json and an event that applies them all, plus a 'Variants' submenu or chooser in koko's menu. Without koko modes, the fork can send several variant switches over g-surface-01.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "new; next to 01",
+    "depends_on": [
+     "01",
+     "g-surface-03"
+    ],
+    "size": "M",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-surface-05",
+    "use_case": "Change events, so the editor refreshes and the daemon reacts. This replaces `aerospace subscribe` (window-detected, focus-changed, focused-workspace-changed) and the 3 s screen poll.",
+    "aero_evidence": [
+     "aeroespace-space/src/daemon.ts:14-20",
+     "aeroespace-space/src/aerospace.ts:57-77",
+     "aeroespace-space/src/daemon.ts:483"
+    ],
+    "koko_today": "One distributed notification, dev.diegorv.koko-spaces.deskChanged, with no payload. It is posted only when the bar snapshot (workspaces, apps, displays) changes, so a new window of an app already listed, a focus change or a placement change posts nothing.",
+    "koko_evidence": [
+     "Sources/KokoPlatform/BarSnapshot/LiveDeskChangeNotifier.swift:8-19",
+     "Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:92-110",
+     "Sources/KokoCore/BarSnapshot/BarSnapshot.swift:22-47,95-113"
+    ],
+    "what_to_build": "If the fork drops its daemon (Issue 04 puts auto-seating in koko), the editor only needs a refresh signal. Either post a second notification after every state or settings write that changes the read model (variants, placements, rules), or let the editor re-read when it gains focus, as it already polls presets.toml. A per-window event stream is not needed.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "new",
+    "depends_on": [
+     "g-surface-02"
+    ],
+    "size": "S",
+    "model_conflict": "A fork daemon that reacts to window events and moves windows would race with Issue 04's in-engine seating, which gives two writers on the same windows."
+   },
+   {
+    "id": "g-surface-06",
+    "use_case": "The editor saves presets and koko uses them without a relaunch. This replaces presets.toml, the daemon's 1 s stat-poll reload, and the shared paused/state.json files.",
+    "aero_evidence": [
+     "aeroespace-space/app/src-tauri/src/main.rs:31-86 (read/write presets, paused, state)",
+     "aeroespace-space/docs/overview.md:97-123",
+     "aeroespace-space/src/daemon.ts:573-580"
+    ],
+    "koko_today": "Variants (Issue 01), app rules and preferred displays (Issue 03) will live in settings.json, which can also be edited by hand. koko reads that file once at launch, drops keys it does not know when it saves, and sets aside a file it cannot decode, with no compatibility kept.",
+    "koko_evidence": [
+     "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:6-7,80",
+     "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:95-112",
+     ".scratch/daily-workflow-gaps/spec.md ('No compatibility')",
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md (Comment 6)"
+    ],
+    "what_to_build": "Pick one write path: (a) the editor writes settings.json, and koko gets a reload trigger (a file watch, a distributed notification, or a reload verb on g-surface-01) plus a documented, versioned schema for variants, apps per zone, accordion and rules; or (b) the editor never writes files and sends edits as commands that koko validates. Option (a) means koko's 'variant always keeps the current state' write-back (Issue 01 Comment 7) can overwrite edits the editor made while koko runs.",
+    "lives_in": "both",
+    "daily_workflow_gap": "new; touches 01, 03, 04 ('by hand in settings.json' has no live reload)",
+    "depends_on": [
+     "01",
+     "03",
+     "04"
+    ],
+    "size": "M",
+    "model_conflict": "Live reload conflicts with the read-once-at-launch rule (LiveSettingsFile.swift:6-7). A concurrent external writer conflicts with koko owning settings.json."
+   },
+   {
+    "id": "g-surface-07",
+    "use_case": "Capture the current arrangement as a preset, and Read Sizes from Screen.",
+    "aero_evidence": [
+     "aeroespace-space/src/capture.ts:154-155,306-320",
+     "aeroespace-space/docs/cli.md:254-295"
+    ],
+    "koko_today": "Issue 01 makes a variant always hold the current zones, apps and dividers with no Save button, so koko captures continuously. `koko state` already gives zones as fractions and each window's zone, but not the variant name, the order inside a stack, or the accordion mark.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md (Comment 7)",
+     "Sources/KokoCore/ReadModel/ReadModel.swift:46-78"
+    ],
+    "what_to_build": "Nothing separate in koko beyond g-surface-02 (variants in the read model). The fork's Capture and Read Sizes features become reading the active variant.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "covered by 01 once the read model shows variants",
+    "depends_on": [
+     "01",
+     "g-surface-02"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-surface-08",
+    "use_case": "NEW: pause automatic placement on one workspace so a hand arrangement survives (`presets pause|resume`).",
+    "aero_evidence": [
+     "aeroespace-space/docs/cli.md:361-401",
+     "aeroespace-space/src/main.ts:155-179"
+    ],
+    "koko_today": "Not planned. Issue 04 seats a named app's window every time one opens or joins the workspace, and no Issue offers an off switch.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md (Comment 2)",
+     ".scratch/daily-workflow-gaps/spec.md (table has no pause)"
+    ],
+    "what_to_build": "If wanted: a per-workspace 'auto-seat off' flag in the variant or state, toggled from the build panel or menu, and shown in the read model. Issue 01's 'variant keeps the current state' may already cover most of the need, because a hand move updates the variant.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "new; next to 04",
+    "depends_on": [
+     "04"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-surface-09",
+    "use_case": "Move a workspace to a display from the editor ('Move Now') and pin it ('Always on This Monitor').",
+    "aero_evidence": [
+     "aeroespace-space/app/src/lib/monitor-assignment.ts:45-99 (move-workspace-to-monitor, aerospace.toml edit, reload-config)",
+     "aeroespace-space/src/force-assignment.ts:1-80"
+    ],
+    "koko_today": "Issue 02 (ready-for-agent in the working tree) adds only the \u2303\u2325\u2318\u2192 and \u2303\u2325\u2318\u2190 hotkeys, with no menu item and no URL. Issue 03 adds a preferred display per workspace, edited in Settings.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:46-47 ('No koko:// URL either')",
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md (Comments 4-6)"
+    ],
+    "what_to_build": "If the editor keeps this panel: expose Issue 02's `moveShownWorkspace` event and Issue 03's preferred display over g-surface-01 and g-surface-02. Otherwise drop the panel and use koko's Settings.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "02, 03 (the external path is new)",
+    "depends_on": [
+     "02",
+     "03",
+     "g-surface-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-surface-10",
+    "use_case": "Commands on one window by id: gather it from another workspace, send unclaimed windows to a workspace or minimize them (`others`), focus it, and tell an app's windows apart (`title`, `which`).",
+    "aero_evidence": [
+     "aeroespace-space/src/apply.ts:127,175,246",
+     "aeroespace-space/src/build.ts:41-76 (focus --window-id)"
+    ],
+    "koko_today": "Only the front window can be sent, to number 1-9. Issue 04 gathers inside koko, from hidden workspaces only, and leaves windows no zone names free. Titles are not planned (Issue 03 answer 3).",
+    "koko_evidence": [
+     "Sources/KokoCore/Events/Event.swift:32-33 (sendFrontWindow(toNumber:))",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md (Comments 3-4)",
+     "docs/adr/0003-park-off-screen-not-native-spaces.md"
+    ],
+    "what_to_build": "Nothing, if koko seats presets itself (recommended). If the fork must place windows, it needs window-addressed send, place-in-zone and focus events, which the archived v3 plan describes. Minimize has no koko equivalent.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "04 (in koko); the external form is new",
+    "depends_on": [
+     "g-surface-01",
+     "g-surface-02"
+    ],
+    "size": "M",
+    "model_conflict": "ADR-0003 rejected minimize, so `others = minimize` has no counterpart. A fork that moves windows itself would need its own Accessibility grant and would bypass koko's reducer and parking."
+   },
+   {
+    "id": "g-surface-11",
+    "use_case": "The editor's 'is the window manager there' notice and version check. This replaces aerospace binary discovery, `aerospace --version`, the 'Can't connect' pattern match and the pinned 0.21.3 build.",
+    "aero_evidence": [
+     "aeroespace-space/app/src-tauri/src/aerospace.rs:14-25",
+     "aeroespace-space/app/src/lib/environment.ts:11-43",
+     "aeroespace-space/src/aerospace-version.ts:1-28"
+    ],
+    "koko_today": "The only liveness signal is `pid` and `ready` in snapshot.json. After a quit or crash the file keeps the old pid, and a reused pid looks alive. Trust is not exposed, there is no `koko --version`, and the URL fails silently while untrusted.",
+    "koko_evidence": [
+     "Sources/KokoCore/BarSnapshot/BarSnapshot.swift:95-113",
+     "docs/spec/bar-bridge.md (Quit; Open points)",
+     "Sources/KokoCore/ReadModel/KokoCommand.swift:35-50"
+    ],
+    "what_to_build": "A ping or version reply (over g-surface-01, or `koko version`) that returns the app build, the protocol version and trust. The fork refuses an unknown protocolVersion or schemaVersion instead of pinning a build.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "new",
+    "depends_on": [
+     "g-surface-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-surface-12",
+    "use_case": "The editor preview draws presets at the real monitor size with the real gaps and accordion padding. This replaces `aerospace config --config-path` plus frames() and the screens helper.",
+    "aero_evidence": [
+     "aeroespace-space/src/gaps-file.ts:11-19",
+     "aeroespace-space/app/src/lib/apply.ts:112-118",
+     "aeroespace-space/app/src-tauri/src/screens.rs:30-94"
+    ],
+    "koko_today": "`koko state` gives each display's frame and visibleFrame, and visibleFrame is meant to include barTopInset. ZoneGeometry takes a gap parameter that defaults to 0; I found no caller passing a value, and no gap is exposed. Accordion padding (30 pt default) arrives with Issue 05.",
+    "koko_evidence": [
+     "Sources/KokoCore/ReadModel/ReadModel.swift:19-44",
+     "Sources/KokoCore/Zones/ZoneGeometry.swift:10-26",
+     ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md"
+    ],
+    "what_to_build": "Add the zone gap (if any) and the accordion padding to the read model, so a preview of zone fractions times visibleFrame matches what koko draws. The screens helper and the AeroSpace gap parsing go away.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "05 (padding); the rest is new",
+    "depends_on": [
+     "05",
+     "g-surface-02"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   }
+  ],
+  "drop_in_fork": [
+   "The AeroSpace client, binary discovery and pinned version check (aeroespace-space/src/aerospace.ts, app/src-tauri/src/aerospace.rs:14-25, src/aerospace-version.ts): koko is the only backend, so a protocolVersion check over g-surface-11 replaces them.",
+   "The tree-building and size evals and their read-back checks: flatten-workspace-tree, layout, move, join-with, resize and the layout and frame verify (src/build.ts:41-165, src/verify.ts, src/apply.ts:262-300). koko has fractional zones, not a tiling tree.",
+   "The daemon, launchd install/uninstall/status, subscribe, reconnect, screen polling and retry (src/daemon.ts, src/launchd.ts, app/src-tauri/src/daemon.rs). Issue 04 seats apps inside koko's engine, and a second writer would race it.",
+   "The Swift presets-screens helper and screens.rs: koko owns display geometry and `koko state` exposes frame and visibleFrame.",
+   "Reading gaps and accordion-padding from the AeroSpace config (src/gaps-file.ts, src/gaps.ts): replaced by koko's own values (g-surface-12).",
+   "The AeroSpace parts of check/Health: on-window-detected rule suggestion, persistent-workspaces, force-assignment and reload-config --dry-run (src/check.ts:300-420). Issue 03 app rules and preferred displays in koko's Settings replace them; the installed-app check through Launch Services can stay.",
+   "The monitor-assignment config edit with .presets-backup, dry-run and restore (app/src/lib/monitor-assignment.ts:45-99): replaced by Issue 03's preferred display and Issue 02's move.",
+   "`others = minimize` (macos-native-minimize): ADR-0003 rejected minimize, and Issue 04 answers keep only.",
+   "The `paused` file, state.json (active variant, last mode) and the fixed ~/.config/aeroespace-spaces paths: koko holds the active variant, and pause becomes a koko flag if it is wanted (g-surface-08).",
+   "Capture and Read Sizes from Screen as separate actions: Issue 01 Comment 7 says a variant always keeps the current state.",
+   "`presets pick` through osascript, plus the failure notifications that exist only because an AeroSpace exec-and-forget binding discards stderr: koko owns the hotkeys (\u2303\u2325\u2318L cycle) and can show its own HUD.",
+   "`title` regex and `which` oldest/newest slots, unless the owner reopens them: Issue 03 answer 3 rules by bundle id only, and Issue 04 does not plan them.",
+   "The visibility precondition and 'Switch to It and Apply': koko can seat a hidden workspace's windows while they are parked."
+  ],
+  "questions_for_owner": [
+   "What does the fork become: (a) only an editor, while koko applies variants, presets and rules itself as Issues 01, 03 and 04 already decide; or (b) an editor plus a CLI and daemon that command koko? With (a), koko needs no mutating channel, only a richer read model and a settings reload. With (b), koko needs the archived socket CLI (L), which MVP 02 cut and future-candidates ranks Tier 2/3.",
+   "If the editor edits koko's variants, presets and rules: does it write settings.json, so koko needs a reload trigger, a documented schema and an answer to Issue 01's variant write-back overwriting the editor's edits? Or does it send each edit as a command that koko validates?",
+   "If commands are needed, which transport: reopen the archived Unix-socket `koko` CLI (with auth by peer uid), or grow koko:// with new verbs? The second reverses the archived 'URL grows no agent commands' rule and makes an unauthenticated URL a mutating path.",
+   "Do you actually use modes (several workspaces' variants at once) and the pick list dialog? If yes, koko needs a mode concept and a chooser (menu or HUD); if not, \u2303\u2325\u2318L cycling is enough.",
+   "Do you need an on-demand 'reseat this workspace now' key, the equivalent of alt-shift-r? Issue 04's answers make seating automatic only, on window open and on variant change.",
+   "Do you need to pause automatic seating per workspace, as `presets pause` does? Or does Issue 01's 'the variant always keeps the current state' make a hand arrangement stick anyway?",
+   "Should the editor keep the Tauri/Svelte app as a separate process, or should variant, preset and rule editing live only in koko's SwiftUI Settings and build mode? ADR-0001 forbids a web view inside koko. If editing lives only in koko, most of this surface work disappears."
+  ]
+ },
+ {
+  "area": "g-delta",
+  "gaps": [
+   {
+    "id": "g-delta-01",
+    "use_case": "Delta for Issue 01 (variants): named arrangements per workspace switched by name, an explicit default, and the active variant remembered across restarts",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:27-28 (name/default, Make Default, switch with --preset)",
+     "/tmp/aeroespace-space/docs/capabilities.md:31-32 (pick dialog; state.json remembers active variants across restarts and logins)",
+     "/tmp/aeroespace-space/src/variants.ts:36-58 (remembered variant, else default)"
+    ],
+    "koko_today": "Not built. Issue 01 plans up to 9 named variants, the first in the list is the default, \u2303\u2325\u2318L cycles, and build mode can create/rename/delete them. The Issue covers the main use case but leaves four things out: switching by name, a Make Default action, restoring the remembered active variant on relaunch, and exposing variants to an outside tool.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:31-35 (answers 4-7)",
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:33 (a relaunch starts on the default)",
+     "Sources/KokoCore/Events/Event.swift:5-55 (no event names a variant)"
+    ],
+    "what_to_build": "In Issue 01's criteria, decide whether a relaunch restores the last active variant or the default (answer 6 currently says default, the opposite of what aeroespace-space does). Add a way to reorder variants or mark one as default. If the fork must switch variants, add a 'switch variant by name' event that some interface can reach (see g-delta-09).",
+    "lives_in": "koko",
+    "daily_workflow_gap": "01 (partial)",
+    "depends_on": [],
+    "size": "S",
+    "model_conflict": "Answer 6 (relaunch starts on the default) conflicts with aeroespace-space's remembered active variant. Name rules also differ: koko allows free text, aeroespace-space allows only [A-Za-z0-9_-]."
+   },
+   {
+    "id": "g-delta-02",
+    "use_case": "Delta for Issue 02 (move the shown workspace to the other display): the desktop app's 'Move Now', plus seeing which monitor a workspace is on",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:38 (toolbar shows monitor vs assignment; Move Now via move-workspace-to-monitor; Always on This Monitor)"
+    ],
+    "koko_today": "Issue 02 is now ready-for-agent in the working tree, with a full core rule, hotkeys \u2303\u2325\u2318\u2190/\u2192 and test-first criteria. The survey said every Issue was needs-triage; that is stale for 02 and 06. 'Move Now' is fully covered by the swap. 'Always on This Monitor' maps to Issue 03's preferred display, not to 02.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:11 (Status: ready-for-agent)",
+     ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:36 (adds arrow keys to bindableKeys and Hotkey.keyCodes)",
+     ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:106 (no menu item, no koko:// URL)"
+    ],
+    "what_to_build": "Nothing more for the daily flow. If the fork's UI should trigger a move or show 'workspace X is on display Y', the event needs an outside entry point (g-delta-09); `koko state` already prints each display's activeWorkspace.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "02 (covers it)",
+    "depends_on": [],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-delta-03",
+    "use_case": "Delta for Issue 03 (app rules) and its overlap with Issue 04: a window that just opened is routed to its workspace and seated in its slot, and the rule and the preset must not fight",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:24 (daemon pulls a just-opened window into an empty slot of a visible, unpaused workspace's active variant)",
+     "/tmp/aeroespace-space/docs/capabilities.md:39 (check reports missing or conflicting window routing)"
+    ],
+    "koko_today": "Issue 03 covers routing by bundle id, a switch to the hidden target workspace with focus on the window, and a preferred display per workspace. Issue 04 seats a named app's window when it opens or joins. No Issue says which one wins when an app has a rule for workspace A and a variant of workspace B names it in a zone.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:26-33",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:15 (a rule could name a zone too)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:29"
+    ],
+    "what_to_build": "Define one precedence rule in Issue 04's criteria, either 'the rule picks the workspace, that workspace's active variant picks the zone' or 'a variant naming the app implies the rule'. Also define a settings-time check: an app named in two workspaces' rules or active variants gets a warning in Settings.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "03, 04 (partial)",
+    "depends_on": [
+     "g-delta-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-delta-04",
+    "use_case": "Delta for Issue 04: several windows of one app in one workspace, each going to a different slot (title regex, which = oldest/newest), with each window filling at most one slot",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:44 (Window matching section shows which open window title/which would pick)",
+     "/tmp/aeroespace-space/src/bind.ts:85-99 (titled slots claim first, oldest/newest by window id)"
+    ],
+    "koko_today": "Not decided. Issue 04 lists title and which only as ideas, and Issue 03 answer 3 says rules match by bundle id only. koko stores a last non-empty title and mints window keys from a counter, but nothing selects by either.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:14 (ideas, not answers)",
+     ".scratch/daily-workflow-gaps/issues/03-an-apps-new-window-opens-in-its-workspace.md:28",
+     "Sources/KokoCore/Workspace/Fingerprint.swift:1-11"
+    ],
+    "what_to_build": "Decide in Issue 04 whether a zone that names an app takes every window of that app, stacked, or one window by a pick rule. If it takes one, add a claim step (one window per slot) and a pick by window key order; title matching needs a title-changed trigger, because koko watches no title notification.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "04 (not covered)",
+    "depends_on": [
+     "g-delta-01"
+    ],
+    "size": "M",
+    "model_conflict": "Window keys do not survive a reboot or an app restart, so 'oldest' means oldest since koko last saw the window, not oldest overall."
+   },
+   {
+    "id": "g-delta-05",
+    "use_case": "Delta for Issues 04/05: an absent app's slot drops out and its siblings take the room, and a slot-less preset (slots = []) stacks every window of the workspace",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/apply.md:98-110 (empty slots and groups drop out; a lone child fills the workspace)",
+     "/tmp/aeroespace-space/docs/presets-file.md:99 (slots = [] with v_accordion stacks the workspace)"
+    ],
+    "koko_today": "Not covered. A koko zone is a fixed fractional rectangle, so an absent app leaves an empty hole. Issue 04 answer 4 keeps windows that no zone names free, which is the opposite of slots = [] (stack everything). The owner's 'one zone with the apps stacked' view (Issue 01:3) is the main case affected.",
+    "koko_evidence": [
+     "Sources/KokoCore/Zones/ZoneLayout.swift:4-9 (flat list of zones)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:31",
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:3"
+    ],
+    "what_to_build": "Two options for the owner. A catch-all flag on a zone (for example 'every window of this workspace joins this zone') expresses the stack variant. A collapse rule, where a zone with none of its named apps open hands its area to a neighbour, would be a new geometry rule; that, or a variant per set of open apps, is what reproduces aeroespace-space's drop-out.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none (04 answer 4 says the opposite)",
+    "depends_on": [
+     "g-delta-01"
+    ],
+    "size": "M",
+    "model_conflict": "A collapse rule clashes with the fixed-zone model (GLOSSARY.md, Zone) and with divider moves. A catch-all flag does not."
+   },
+   {
+    "id": "g-delta-06",
+    "use_case": "Delta for Issue 04: apply now on demand, report what was placed and what stayed empty, and pause automatic upkeep on one workspace",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:19 (apply now: CLI and app Apply)",
+     "/tmp/aeroespace-space/docs/capabilities.md:47 (pause/resume per workspace)",
+     "/tmp/aeroespace-space/docs/apply.md:312-356 (ApplyResult: moved, unfilled, left, kept)"
+    ],
+    "koko_today": "Issue 04 answer 2 chooses automatic apply only, with no on-demand trigger, no result report and no pause. Today koko never re-arranges by itself, so pause is not needed yet; once 04 seats windows automatically, it becomes relevant.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:29",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:13 (hotkey apply only as 'Likely shape')",
+     "Sources/KokoCore/Events/Event.swift:5-55 (no apply event)"
+    ],
+    "what_to_build": "An 'apply this variant now' event, reachable by a hotkey, the build panel and, if the fork needs it, an outside entry point. A HUD line for zones left empty (for example 'No window for Chrome'). Pause per workspace only if the owner wants it once 04 is live.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "04 (partial)",
+    "depends_on": [
+     "g-delta-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-delta-07",
+    "use_case": "Delta for Issue 05 (accordion zone): accordion groups nested with tiles (a tiles group inside an accordion), and a stack order fixed by the preset",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:178-195 (groups nest to any depth)",
+     "/tmp/aeroespace-space/docs/apply.md:257 (a sized tiles group under an accordion)",
+     "/tmp/aeroespace-space/src/build.ts:104-115 (accordion child padding)"
+    ],
+    "koko_today": "Issue 05 covers a flat accordion zone with a horizontal or vertical direction and a 30 pt setting, which matches the owner's workspace 1 (Herdr beside a VS Code and GitHub Desktop stack). A stacked entry that is itself a tiling cannot exist in koko. The Issue says the edge order stays fixed but not what fixes it; today the cycle uses window-key order.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/05-an-accordion-zone.md:21-24",
+     ".scratch/daily-workflow-gaps/spec.md:5 (owner's day uses one level of stacking)",
+     "Sources/KokoCore/Workspace/WorkspaceState+Cycle.swift:1-30 (ascending window key)"
+    ],
+    "what_to_build": "In Issue 05's criteria, fix the edge order. Use the order of Issue 04's per-zone app list when the zone names apps, else window-key order. Nested tiles-in-accordion is dropped unless the owner uses it.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "05 (partial)",
+    "depends_on": [
+     "g-delta-01"
+    ],
+    "size": "S",
+    "model_conflict": "Tiles inside an accordion conflicts with the flat zone model, where each stacked window fills its zone."
+   },
+   {
+    "id": "g-delta-08",
+    "use_case": "Delta for Issue 06 (zone hotkey): keyboard placement into zone N",
+    "aero_evidence": [
+     "/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github/.scratch/daily-workflow-gaps/spec.md:14 (aeroespace-space has no equivalent)"
+    ],
+    "koko_today": "Ready-for-agent in the working tree with full criteria. It has no aeroespace-space use case to cover. Its snap helper is the primitive that Issues 05 and 04 build on, so building it first holds.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md:11 (Status: ready-for-agent)",
+     ".scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md:25 (snap helper shared with the drop; Issue 05 lays out the accordion inside it)"
+    ],
+    "what_to_build": "Nothing extra. It is listed only to confirm it needs no change for the fork.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "06 (covers it)",
+    "depends_on": [],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-delta-09",
+    "use_case": "NEW: the fork needs a write path into a running koko to save variants, presets and zone shapes, and to apply or switch them, without a relaunch",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:53 (presets.toml edits are followed live: the daemon polls each second; the app re-reads on focus)",
+     "/tmp/aeroespace-space/docs/capabilities.md:11 (CLI, daemon and app share files, no IPC)"
+    ],
+    "koko_today": "There is no inbound channel other than koko://switch?number=N. settings.json is read once at launch, and an undecodable file is moved to settings.json.bad and replaced by defaults. Issues 01 and 03 promise hand edits of settings.json, but none of the six adds a reload.",
+    "koko_evidence": [
+     "Sources/KokoSpaces/AppDelegate.swift:22-37 (only switchToNumber from a URL)",
+     "Sources/KokoPlatform/Settings/LiveSettingsFile.swift:6 (read once at launch)",
+     "docs/spec/persistence-and-recovery.md (settings file; a damaged file is set aside)",
+     ".scratch/archive/cli-control/spec.md:55 (koko:// is to grow no agent commands)"
+    ],
+    "what_to_build": "The cheapest option is a live reload of settings.json, by file watch or by a 'reload' trigger such as a distributed notification. A bad file must keep the previous settings, not reset them. If the fork must also apply or switch, choose one command channel: reopen the archived socket CLI, or reverse the 'no agent verbs on koko://' intent.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-delta-11"
+    ],
+    "size": "M",
+    "model_conflict": "koko's in-memory copy overwrites the templates key on its next template save (LiveSettingsFile writes field by field), so an outside editor and koko race. A command channel reverses ADR-0009's 'bar bridge before the CLI' ordering and the archived intent that koko:// grows no agent verbs."
+   },
+   {
+    "id": "g-delta-10",
+    "use_case": "NEW: the fork's editor and preview must read koko's variants, the active variant, the apps per zone, the accordion marks and which zones are empty",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:32 (Active and Default badges, Current mode)",
+     "/tmp/aeroespace-space/docs/capabilities.md:43-44 (preview at the screen's size; Window matching)"
+    ],
+    "koko_today": "`koko state` (read model schemaVersion 3) prints workspaces, windows (app, bundleId, title, placement, zone) and zone fractions for the current display configuration only. It has no variants, active variant, per-zone app list, accordion flag, window key or frame. snapshot.json is thinner still.",
+    "koko_evidence": [
+     "Sources/KokoCore/ReadModel/ReadModel.swift:46-80,133",
+     "docs/spec/koko-state.md (Not covered)",
+     "docs/spec/bar-bridge.md (What a bar can and cannot do)"
+    ],
+    "what_to_build": "Extend the read model, as a schema bump, with each workspace's variants (name, zones with accordion mark and direction, named apps per zone), the active variant and the default. Add a window key per window so the fork can show which window fills a zone.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-delta-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-delta-11",
+    "use_case": "NEW: variants and presets must survive restarts and schema changes, and be safe to hand-edit or write from a tool",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/presets-file.md:21-44 (an invalid reload keeps the previous presets)",
+     "/tmp/aeroespace-space/src/state-file.ts:7-42 (active-variant memory kept apart from the definitions)"
+    ],
+    "koko_today": "The Issues disagree on where a variant lives. Issue 01 answer 5 says settings.json by hand, while answer 7 says a variant always keeps the current state (zones, apps, divider), which implies koko rewrites it on every drag. The owner's no-compatibility rule sets aside either file on any schema change, so all variants and presets would be lost with every bump that Issues 01, 05 and 04 cause.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:32,34",
+     ".scratch/daily-workflow-gaps/spec.md:22 (no compatibility; an older file is set aside)",
+     "Sources/KokoCore/Workspace/Arrangement.swift:1-13 (arrangement lives in the runtime state)"
+    ],
+    "what_to_build": "Split each variant into its definition (zones, accordion marks, named apps: settings.json, written only on explicit edits) and its live memory (where each window sits, divider positions: state.json). Alternatively, the owner accepts that the definitions live in state.json and are not hand-editable. Once the fork exists, the no-compatibility rule needs a stop date.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "01 (internal contradiction)",
+    "depends_on": [],
+    "size": "M",
+    "model_conflict": "Answer 7 (a variant tracks live state) conflicts with answer 5 (hand-editable in settings.json) and with ADR-0005's 'state written before effects' split between runtime state and settings."
+   },
+   {
+    "id": "g-delta-12",
+    "use_case": "NEW: author zone shapes beyond the seven built-ins, such as a top/bottom split, a column inside a column, or exact percentages",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:42 (visual editor: Structure tree, drag and drop, dividers)",
+     "/tmp/aeroespace-space/docs/presets-file.md:220-229 (percent sizes, any share; v_tiles root)"
+    ],
+    "koko_today": "The built-ins are Full, Halves, Thirds, 60/40, 40/60, Quarters and Priority; none is a top/bottom split of two. Layouts change only by choosing a template or moving a divider, which enforces a 0.1 minimum. Hand-written templates in settings.json are not validated and need a relaunch.",
+    "koko_evidence": [
+     "Sources/KokoCore/Zones/BuiltInTemplates.swift:9-26",
+     "Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:11",
+     "docs/spec/build-mode-and-templates.md (Not covered: editing zones by hand)"
+    ],
+    "what_to_build": "The minimum is more built-ins (Top/Bottom at least) plus validation of user templates: rects inside 0...1, a tiling, no zone under 0.1. If the fork's editor stays, it flattens its tree to ZoneRects and writes them through g-delta-09.",
+    "lives_in": "both",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-delta-09"
+    ],
+    "size": "M",
+    "model_conflict": "Nested groups and orientation flipping have no koko counterpart, so the fork's tree must be flattened or dropped."
+   },
+   {
+    "id": "g-delta-13",
+    "use_case": "NEW: modes, a named set of (workspace, variant) pairs switched in one action",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:29-30",
+     "/tmp/aeroespace-space/src/apply-cli.ts:73-97"
+    ],
+    "koko_today": "No Issue, plan or future candidate covers modes. A koko mode could also say which workspace each display shows, which aeroespace-space modes do not.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/spec.md:7-14 (not among the six)",
+     ".scratch/daily-workflow-gaps/issues/01-a-template-round-trip-keeps-each-window-on-its-side.md:31 (cycle acts on the focused workspace only)"
+    ],
+    "what_to_build": "Build only if the owner uses modes daily: a list of (workspace, variant) pairs in settings.json and one event that switches them all. The owner's day in spec.md:5 does not mention any.",
+    "lives_in": "undecided",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-delta-01",
+     "g-delta-09"
+    ],
+    "size": "M",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-delta-14",
+    "use_case": "NEW: per-app protection from automatic moves (never-move list, pull = false per slot)",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:33-34",
+     "/tmp/aeroespace-space/docs/presets-file.md:355-363"
+    ],
+    "koko_today": "No per-app opt-out or ignore list exists (OQ-11 deferred). The risk is smaller than in aeroespace-space because 04 gathers only from hidden workspaces and 03 moves only new windows. It becomes real once 04 gathers on a variant change.",
+    "koko_evidence": [
+     "docs/spec/eligibility-and-first-launch.md:131 (no per-app ignore list)",
+     "docs/decisions/open-questions.md:56-57 (OQ-11)",
+     ".scratch/daily-workflow-gaps/issues/04-a-preset-seats-each-app-in-its-zone.md:30"
+    ],
+    "what_to_build": "A per-zone flag in the variant, 'don't gather this app' (pull = false). Or a global never-move list in settings.json that gather skips. Only if the owner names an app that needs it, such as Slack in aeroespace-space's example.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-delta-01"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-delta-15",
+    "use_case": "NEW: tell the user when a seat or apply fails, for example a window that refuses its zone size because of an app's minimum width",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:50 (macOS notifications from the daemon)",
+     "/tmp/aeroespace-space/src/verify.ts:43-89 (size check, 4 pt tolerance)"
+    ],
+    "koko_today": "Failures are log lines only, apart from the permission glyph and the announcement HUD. No read-back check exists for a window that kept a larger minimum size than its zone.",
+    "koko_evidence": [
+     "docs/spec/parking-and-rescue.md ('What you see when a park fails': no message on screen)",
+     "docs/spec/zones-drag-and-snap.md (open point: an app that refuses the zone's size)"
+    ],
+    "what_to_build": "After a seat, read the frame back and show a HUD such as 'GitHub Desktop needs 960 pt' when it misses the zone by more than a few points. Optional: the fork's editor warns about a zone narrower than an app's known minimum.",
+    "lives_in": "both",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-delta-04"
+    ],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-delta-16",
+    "use_case": "NEW: inner and outer gaps between zoned windows",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/apply.md:234-277 (gaps read from the AeroSpace config)",
+     "/tmp/aeroespace-space/src/gaps.ts:57-84"
+    ],
+    "koko_today": "No gap setting; zones touch edge to edge. ZoneGeometry has an unused gap parameter. It is unconfirmed whether the owner's AeroSpace config uses gaps, since the dotfiles are outside both repos.",
+    "koko_evidence": [
+     "docs/spec/zones-drag-and-snap.md (No gaps between zones; Not covered)",
+     "Sources/KokoCore/Zones/ZoneGeometry.swift:10-28"
+    ],
+    "what_to_build": "Only if the owner uses gaps: one inner and one outer gap value in settings.json, passed to the zone-frame resolution that Issue 06's snap helper and Issue 05's accordion already go through.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none",
+    "depends_on": [],
+    "size": "S",
+    "model_conflict": "none"
+   },
+   {
+    "id": "g-delta-17",
+    "use_case": "NEW: the build order once a koko-only fork is planned",
+    "aero_evidence": [
+     "/tmp/aeroespace-space/docs/capabilities.md:11 (the fork's value today is the presets file plus its editor)"
+    ],
+    "koko_today": "For koko alone, the order 06 \u2192 01 \u2192 05 \u2192 04 \u2192 03 \u2192 02 still holds. 06 is the snap primitive for 05 and 04, 05 stores its mark per variant, 04 is blocked by 01, and 03 and 02 are independent (02 and 06 are already ready-for-agent). None of the six gives the fork a contract or a write path, so fork work cannot start after any of them.",
+    "koko_evidence": [
+     ".scratch/daily-workflow-gaps/spec.md:18",
+     ".scratch/daily-workflow-gaps/issues/02-move-the-shown-workspace-to-the-other-display.md:73 (variants and presets belong to the workspace)",
+     ".scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md:25"
+    ],
+    "what_to_build": "Keep the order. Decide g-delta-11 (where variant definitions live) before Issue 01's criteria, because it fixes the schema that 05 and 04 extend. Add a step after 04, with g-delta-09, g-delta-10 and g-delta-12, before any fork work, because the schema keeps changing through 01, 05 and 04 under the no-compatibility rule.",
+    "lives_in": "koko",
+    "daily_workflow_gap": "none",
+    "depends_on": [
+     "g-delta-11"
+    ],
+    "size": "S",
+    "model_conflict": "ADR-0001 rules out a web view inside koko, so the Tauri editor can only be a separate process. ADR-0009 placed the bar bridge before a CLI, so any command channel for the fork reverses that ordering."
+   }
+  ],
+  "drop_in_fork": [
+   "The AeroSpace tree machinery: flatten, move/join-with ordering, per-group layout commands, layout check and multi-pass resize evals (src/build.ts, src/verify.ts layout part). koko sets frames from zone fractions directly.",
+   "The `root` orientation (h_tiles/v_tiles) and group orientation flipping. koko has no tree, and orientation is implied by the rectangles.",
+   "Gap and accordion-padding parsing from the AeroSpace config (src/gaps.ts, src/gaps-file.ts). Any padding or gap would come from koko's settings.json.",
+   "The screens helper polling every 3 s and monitor-index matching (src/screens.swift, src/screens-helper.ts). koko reacts to display changes itself (LiveObservationTriggers).",
+   "The `aerospace subscribe` client, the reconnect loop and the AeroSpace version check (src/aerospace.ts, src/aerospace-version.ts). There is no AeroSpace process to follow.",
+   "The separate daemon and its launchd agent (src/daemon.ts, src/launchd.ts), if the owner keeps Issue 04's answer that koko seats windows itself. koko starts at login on its own.",
+   "The fork's own state.json and paused file (src/state-file.ts). koko owns the workspace and active-variant state.",
+   "`others = minimize`. koko hides by parking, and a minimized window is 'left alone' and later takes the desk with it. The owner chose keep (Issue 04 answer 4).",
+   "`others = { workspace }` and gather from a workspace shown on another monitor. The owner chose keep, and gather from hidden workspaces only (Issue 04 answers 3-4).",
+   "Focus restore after an apply, and the 'workspace is not visible; switch to it first' refusal. Both exist only because of AeroSpace (docs/apply.md:35-51, 201-208).",
+   "The AeroSpace-config checks in `presets check` and Health: persistent-workspaces, on-window-detected routing, force-assignment lines and reload-config --dry-run, plus the 'Always on This Monitor' config edit (src/force-assignment.ts). Issue 03's preferred display replaces the last one.",
+   "The empty-title and locked-screen warnings, unless title matching comes back. koko ignores locked scans and matches no titles.",
+   "`presets capture` and 'Read Sizes from Screen'. A koko variant always keeps the current state, dividers included (Issue 01 answer 7).",
+   "The osascript picker bound from an AeroSpace exec-and-forget (src/pick.ts), replaced by a koko hotkey or menu.",
+   "The comment-preserving TOML serializer and presets.toml itself (src/preset.ts:262-432), if koko's settings.json becomes the source of truth. The owner's brief says editing TOML is what they dislike about AeroSpace (docs/decisions/brief.md)."
+  ],
+  "questions_for_owner": [
+   "After the fork, what is the source of truth for presets? (a) koko's own settings.json, with the fork acting only as an editor. That needs koko to reload settings.json live. (b) The fork keeps presets.toml and pushes it into koko. That needs a command channel koko does not have. (c) No fork editor at all: koko's native build mode and Settings do everything, as Issues 01 and 03 already assume. With (c), the fork can be retired.",
+   "Issue 01 answers 5 and 7 conflict. Should a variant's definition (zones, accordion marks, named apps) be hand-editable in settings.json, with the live window positions kept apart in state.json? Or may variants live only in state.json and be lost whenever its schema changes under the no-compatibility rule?",
+   "Issue 01 answer 6 says a relaunch starts on the default (first) variant. Should a relaunch instead restore the variant that was active, as aeroespace-space's state.json does?",
+   "When a variant names an app with two open windows in that workspace (two Chrome windows, say), should the zone take all of them stacked, or one specific window? One window needs a pick rule (oldest/newest, or title).",
+   "When a named app is not open, should its zone stay an empty hole or should the neighbours take its room? Do you want a 'stack everything' variant that collects every window of the workspace, new ones included, into one zone? Issue 04 answer 4 currently leaves unnamed windows free.",
+   "If an app has a rule for workspace A (Issue 03) and a variant of workspace B names it in a zone (Issue 04), which wins when its window opens?",
+   "Do you need any of these outside the \u2303\u2325\u2318L cycle and automatic seating: switch a variant by name, an 'apply now' hotkey, modes (several workspaces at once), or pausing automatic seating on one workspace?",
+   "Do you use inner or outer gaps, never-move or pull = false in your real presets.toml or AeroSpace config? I could not read ~/dotfiles, and each one is a feature to build or to drop.",
+   "Do you need zone shapes beyond the seven built-ins, at least a top/bottom split? If so, should they come from new built-ins, from the fork's editor writing templates, or from a zone editor in koko's build mode?"
+  ]
+ }
+]
