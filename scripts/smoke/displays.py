@@ -144,5 +144,11 @@ try:
         switch_on_main_and_back("B", [moved], macbook)
 finally:
     place((0, 0), (-242, -1080))
-    kk.osa(f'tell application "TextEdit" to close (every document whose text is "{TEXT}") saving no')
+    # TextEdit refuses `every document whose text is …` (error -1700), so
+    # each document is compared in a loop.
+    kk.osa('tell application "TextEdit"',
+           'repeat with d in (get every document)',
+           f'if (text of d as text) is "{TEXT}" then close d saving no',
+           'end repeat',
+           'end tell')
 kk.finish()
