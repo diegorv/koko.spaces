@@ -36,6 +36,7 @@ kk.check(empty is not None, f"an empty workspace for EMPTY: {kk.main_numbers()}"
 
 main = kk.main_screen()
 kk.check(kk.switch_and_wait(home), f"switch to workspace {home}")
+owners_terminal = {w["id"] for w in kk.windows_of(DOC)}
 doc = kk.open_window(DOC, "doc")
 free = kk.open_window(FREE, "free")
 for window_id, fx in ((doc, 0.05), (free, 0.5)):
@@ -60,6 +61,11 @@ for app, window_id, number in ((DOC, doc, home), (FREE, free, home), ("Finder", 
         ((solo, solo_id, other),) if solo else ()):
     kk.check(window_id is not None and kk.workspace_of(window_id) == number,
              f"workspace {number} holds the {app} window {window_id}: {kk.workspace_of(window_id) if window_id else None}")
+# Any other Terminal window that showed since, which open_window does not
+# record (one that showed after it chose doc), takes the keyboard from doc in
+# prompts and race.
+since = [w["id"] for w in kk.windows_of(DOC) if w["onscreen"] and w["id"] not in owners_terminal]
+kk.check(doc is not None and since == [doc], f"the only {DOC} window setup opened is doc {doc}: {since}")
 kk.check(kk.roles() == (home, other, empty), f"the roles stay {home}, {other}, {empty}: {kk.roles()}")
 
 second = next((s for s in kk.screens() if not s["isMain"]), None)

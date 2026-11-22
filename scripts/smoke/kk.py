@@ -67,6 +67,8 @@ SOLO_APPS = ["Spotify", "WhatsApp", "KokoBrain", "Claude", "GitHub Desktop"]
 # The record of what the smoke opened: [{app, id, pid, role, launched}], one per
 # window; pid is the window's owner when it opened, the app's own when launched.
 OWNED = os.path.join(BIN, "owned.json")
+# Seconds an AppleScript call gets before the check fails (run_answered).
+ANSWER_TIMEOUT = 10
 
 failures = []
 
@@ -280,11 +282,35 @@ def relaunch():
     return ok
 
 
+def run_answered(args, what):
+    """Runs a command (osascript, or an app's command to open a window) and
+    returns its CompletedProcess. None, after a failed check naming `what`,
+    when an osascript command does not answer within ANSWER_TIMEOUT s, or
+    when macOS refuses its Apple event (-1743: the terminal running the smoke
+    lacks the Automation permission for that app) or the app lets it time out
+    (-1712). osascript waits 2 min for an app by default, and a pending
+    Automation prompt holds it until someone answers, so without this a check
+    hangs. Any other command (`code -n`, `open -na`) runs to its end: killed
+    on a slow cold start, its app could still open a window nothing records."""
+    timeout = ANSWER_TIMEOUT if args[0] == "osascript" else None
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        check(False, f"{what} answers within {ANSWER_TIMEOUT} s")
+        return None
+    if r.returncode != 0 and ("(-1743)" in r.stderr or "(-1712)" in r.stderr):
+        check(False, f"{what} is allowed and answered: {r.stderr.strip()}")
+        return None
+    return r
+
+
 def osa(*lines):
     args = ["osascript"]
     for line in lines:
         args += ["-e", line]
-    r = subprocess.run(args, capture_output=True, text=True)
+    r = run_answered(args, "osascript " + "; ".join(lines))
+    if r is None:
+        return "ERROR: no answer"
     return r.stdout.strip() if r.returncode == 0 else f"ERROR: {r.stderr.strip()}"
 
 
@@ -380,22 +406,27 @@ def open_window(app, role, command=None):
     given (Finder opens a folder), records it in OWNED with its role and
     whether this launched the app, and returns its CoreGraphics id. None,
     after a failed check naming the app, when it is not installed or no new
-    window shows within 20 s. An app launched here may also restore the
-    owner's last session: when it has a `blank`, or with more than one new
-    window, the smoke's is the one whose title holds that `blank`; with no
-    such single one, the check fails and records none, so no restored window
-    is driven or closed."""
+    window shows within 20 s, or its AppleScript command does not answer
+    within ANSWER_TIMEOUT s. An app launched here may also restore the owner's last
+    session: when it has a `blank`, or with more than one new window, the
+    smoke's is the one whose title holds that `blank`; with no such single
+    one, the check fails and records none, so no restored window is driven
+    or closed."""
     spec = APPS[app]
     if not os.path.exists(spec["path"]):
         check(False, f"{app} is installed at {spec['path']}")
         return None
-    launched = not running(spec["bundle"])
+    ran = pids(spec["bundle"])
     before = {w["id"] for w in windows_of(app)}
-    command = command or spec.get("open") or (["open", "-a", spec["path"]] if launched else spec.get("more"))
+    command = command or spec.get("open") or (spec.get("more") if ran else ["open", "-a", spec["path"]])
     if command is None:
         check(False, f"{app} opens a window: it already runs and the smoke opens no second one")
         return None
-    subprocess.run(command, capture_output=True)
+    if run_answered(command, f"{app}'s command {command}") is None:
+        return None
+    # Launched when no process that ran before still runs: an app that was
+    # quitting is launched again by its `more` AppleScript.
+    launched = not (ran & pids(spec["bundle"]))
     new = []
 
     def appeared():
@@ -438,8 +469,10 @@ def release(ids):
     record can be stale (teardown skipped, the owner quitting and opening the
     app again, a reboot reusing window ids), so a window closes only while
     its recorded pid still owns it, and an app quits only while its recorded
-    pid still runs. Returns the dropped entries, each with `closed`, and the
-    apps it quit."""
+    pid still runs. Returns the dropped entries, each with `closed`, and
+    each app it asked to quit with whether that pid exited within 10 s; one
+    that did not keeps running with no record, so the next setup would take
+    its windows for the owner's."""
     entries = owned()
     gone = [e for e in entries if e["id"] in ids]
     kept = [e for e in entries if e["id"] not in ids]
@@ -448,10 +481,12 @@ def release(ids):
         w = window(e["id"], p)
         e["closed"] = w is not None and w["pid"] == e.get("pid") and window_action(e["id"], "close") == "ok"
     left = {e["app"] for e in kept}
-    quits = {e["app"] for e in gone if e["launched"] and e["app"] not in left
-             and e.get("pid") in pids(APPS[e["app"]]["bundle"])}
-    for app in quits:
+    quitting = {e["app"]: e["pid"] for e in gone if e["launched"] and e["app"] not in left
+                and e.get("pid") in pids(APPS[e["app"]]["bundle"])}
+    for app in quitting:
         osa(f'tell application id "{APPS[app]["bundle"]}" to quit')
+    quits = {app: wait(lambda: pid not in pids(APPS[app]["bundle"]), timeout=10, step=0.5)
+             for app, pid in quitting.items()}
     write_owned(kept)
     return gone, quits
 

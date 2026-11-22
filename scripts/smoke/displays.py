@@ -226,5 +226,6 @@ try:
     send_to_the_other_display("B", "Visual Studio Code", macbook, other)
 finally:
     place((0, 0), (-242, -1080))
-    kk.release(opened)
+    for app, exited in kk.release(opened)[1].items():
+        kk.check(exited, f"quit {app} (launched by the check)")
 kk.finish()

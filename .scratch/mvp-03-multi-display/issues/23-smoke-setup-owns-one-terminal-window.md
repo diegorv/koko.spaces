@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -16,8 +16,10 @@
 
 - [ ] After `setup` on a Mac where Terminal was not running, Terminal has exactly one window and it is the recorded doc window; `teardown` closes it and quits Terminal.
 - [ ] `scripts/smoke.sh prompts main`, `prompts other`, `race main` and `race other` pass their Terminal steps (the 0 ms Spotify run of `race` is a known corner case and is reported, not fixed here).
-- [ ] An AppleScript call to an app that does not answer within 10 s fails the check with a message instead of hanging.
+- [x] An AppleScript call to an app that does not answer within 10 s fails the check with a message instead of hanging.
 - [ ] Manual check (agent on the owner's Mac, arrangement A; recorded in Comments): the full suite runs and only known corner cases fail.
-- [ ] `python3 -m py_compile` passes on every changed script, and the typecheck check and the full suite pass.
+- [x] `python3 -m py_compile` passes on every changed script, and the typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-22, branch `issue/23-smoke-setup-owns-one-terminal-window`: AppleScript calls (only `osascript`) fail their check after 10 s without an answer; a Terminal or iTerm the smoke launches keeps only its own window; setup fails when Terminal shows a window besides doc; teardown fails when an app it launched does not quit. Review fixes: launch with more than one new window records none again, closing none; 10 s limit only for AppleScript; the setup one-window check; `exited` instead of the builtin `quit`. Tests: full suite (`swift test`) at 5932d91, 651 tests in 63 suites passed; `swift build --build-tests`, `scripts/lint.sh`, `py_compile` pass. No test covers scripts/smoke/. Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED, round 3 APPROVED. Criteria 1, 2 and 4 still need the manual run on the owner's Mac.
