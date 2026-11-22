@@ -1,0 +1,28 @@
+# 20: The smoke checks use the owner's real apps
+
+**What to build:** `scripts/smoke/` drives TextEdit and Calculator in every check (setup, zones, inset, prompts, race, displays, unplug, teardown). The owner asked on 2026-11-22 to stop testing with Calculator and to use the apps they really work with. Calculator is fixed-size and single-window, and TextEdit is a plain AppKit document app, so neither covers what breaks in real use: Electron windows (VS Code, Claude, WhatsApp, GitHub Desktop, KokoBrain), Chrome, terminal emulators (Terminal, iTerm, kitty), and Spotify. Move the checks onto those apps.
+
+**Files:** scripts/smoke/, scripts/smoke.sh, docs/spec/
+
+**Blocked by:** none
+
+**Status:** ready-for-agent
+
+**Notes:**
+
+- Installed on the owner's Mac (`/Applications`): Visual Studio Code, GitHub Desktop, Google Chrome, iTerm, kitty, Spotify, KokoBrain, Claude, WhatsApp, and Terminal (`/System/Applications/Utilities`). Herdr and T3 Code (Beta) are usually running.
+- Owner rules (2026-11-22): the checks may move, send and switch any app's windows, but must never close or quit Herdr or T3 Code (Beta). Never quit an app that was already running when the check started, and never close a window the check did not open. Teardown closes only the windows the smoke opened and quits only the apps the smoke launched. Record what setup launched and opened (for example a small JSON file next to the smoke binaries in `.build/smoke/`), so teardown knows what is its own.
+- Roles to cover, as today: a resizable document window that is dragged, snapped and sent (today TextEdit); a second window that stays free, gets no border and is sent along (today Calculator); and a window that `setup` puts in OTHER and on the second display (today Finder, which can stay). Use a terminal window (Terminal, iTerm or kitty: a new window each needs no file) for the first role and a Chrome window (`open -na "Google Chrome" --args --new-window about:blank`) or a VS Code window (`code -n`) for the second. Single-window apps (Spotify, WhatsApp, Claude, KokoBrain, GitHub Desktop) are good in `race` (activation followed by a switch) and in `desk_check`. Rotate apps across checks rather than pin one, so a quirk of one app shows.
+- Electron and kitty windows may report their frames late or round them. Where a check compares frames, keep the existing tolerances, and say in the check's label which app it drove, so a failure names it.
+- `prompts` checks "show all leaves a minimized window minimized" with TextEdit today: use a minimizable real window (a terminal or Chrome window).
+- A check that cannot find one of its apps (not installed) says so and fails clearly. It does not fall back to Calculator.
+- In docs/spec/, change only the lines that name the smoke apps.
+- Multiple displays: no behaviour of koko changes. The checks run on both displays as they do today.
+
+- [ ] No smoke check opens, drives or quits Calculator or TextEdit (`grep -n "Calculator\|TextEdit" scripts/smoke` finds nothing but a comment saying why).
+- [ ] `setup` records what it launched and opened, and `teardown` closes only those windows and quits only those apps. A run started with Herdr, T3 Code and Chrome already open leaves all three running with their windows.
+- [ ] Every check's labels name the app they drove.
+- [ ] Manual check (agent on the owner's Mac, arrangement A; recorded in Comments): `scripts/smoke.sh` setup, desk_check, parking, zones, inset, prompts main and other, race main and other, and displays pass, then teardown, with Herdr and T3 Code still running afterwards.
+- [ ] `python3 -m py_compile` passes on every changed script, and the typecheck check and the full suite pass.
+
+## Comments
