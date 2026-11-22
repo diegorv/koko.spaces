@@ -29,6 +29,8 @@ struct EngineHotkeyTests {
     private let bKeyCode: UInt32 = 0x0B
     /// `kVK_ANSI_C`.
     private let cKeyCode: UInt32 = 0x08
+    /// `kVK_ANSI_L`.
+    private let lKeyCode: UInt32 = 0x25
     /// `kVK_Return`.
     private let returnKeyCode: UInt32 = 0x24
 
@@ -60,7 +62,7 @@ struct EngineHotkeyTests {
             switches + sends + zones + [
                 Hotkey(keyCode: nKeyCode, modifiers: hyper), Hotkey(keyCode: mKeyCode, modifiers: hyper),
                 Hotkey(keyCode: zeroKeyCode, modifiers: hyper), Hotkey(keyCode: bKeyCode, modifiers: hyper),
-                Hotkey(keyCode: cKeyCode, modifiers: hyper),
+                Hotkey(keyCode: cKeyCode, modifiers: hyper), Hotkey(keyCode: lKeyCode, modifiers: hyper),
             ])
     }
 
@@ -70,11 +72,11 @@ struct EngineHotkeyTests {
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
-        #expect(registry.calls.count == 32)
+        #expect(registry.calls.count == 33)
 
         trustSource.report(false)
         #expect(registry.registered == [])
-        #expect(registry.calls.count == 64)
+        #expect(registry.calls.count == 66)
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
@@ -94,6 +96,23 @@ struct EngineHotkeyTests {
         #expect(hud.announcements == [Engine.grantTip, "No workspace 5"])
         #expect(engine.state.workspaces.map(\.name) == ["Workspace 1", "Workspace 2"])
         #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 2))
+    }
+
+    @Test func `⌃⌥⌘L sends cycleVariant: the workspace goes back to its first variant`() async throws {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+        engine.send(.setBuildMode(true))
+        engine.send(.addVariant(named: "stacked", on: laptop.id))
+        engine.send(.setBuildMode(false))
+
+        registry.press(Hotkey(keyCode: lKeyCode, modifiers: hyper))
+        engine.finish()
+        await engine.run()
+
+        let workspace = try #require(engine.state.workspaces.first)
+        #expect(workspace.variants.map(\.name) == ["Variant 1", "stacked"])
+        #expect(workspace.activeVariant == 0)
     }
 
     /// Terminal's window 11 at `terminalFrame`, the one window of the desk.
@@ -418,7 +437,7 @@ struct EngineHotkeyTests {
         engine.finish()
         await loop.value
         let mainTableCalls = registry.calls.filter { $0 != .register(.escape) && $0 != .unregister(.escape) }
-        #expect(mainTableCalls.count == 32)
+        #expect(mainTableCalls.count == 33)
         #expect(registry.registered == everyHotkey)
     }
 

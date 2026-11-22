@@ -32,9 +32,10 @@ package enum SettingsCodec {
     /// `decode`, with the error that made the settings hold the default
     /// hotkeys: a `hotkeys` entry that does not decode (an unknown modifier
     /// name, a key that is not one character) leaves the rest of the file
-    /// readable. The error is nil when the entry decodes or is missing.
+    /// readable. Likewise the error that made them hold no variants. Each
+    /// error is nil when its entry decodes or is missing.
     package static func decodeReportingHotkeys(_ data: Data, migrations: [Migration] = migrations) throws -> (
-        settings: UserSettings, hotkeysError: (any Error)?
+        settings: UserSettings, hotkeysError: (any Error)?, variantsError: (any Error)?
     ) {
         struct Header: Decodable {
             let schemaVersion: Int
@@ -59,11 +60,20 @@ package enum SettingsCodec {
         struct Hotkeys: Decodable {
             let hotkeys: HotkeySettings?
         }
-        do {
-            _ = try JSONDecoder().decode(Hotkeys.self, from: data)
-            return (settings, nil)
-        } catch {
-            return (settings, error)
+        struct Variants: Decodable {
+            let variants: [Int: [VariantDefinition]]?
         }
+        func reason(_ decode: () throws -> Void) -> (any Error)? {
+            do {
+                try decode()
+                return nil
+            } catch {
+                return error
+            }
+        }
+        return (
+            settings, reason { _ = try JSONDecoder().decode(Hotkeys.self, from: data) },
+            reason { _ = try JSONDecoder().decode(Variants.self, from: data) }
+        )
     }
 }

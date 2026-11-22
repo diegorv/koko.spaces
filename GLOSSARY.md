@@ -7,8 +7,8 @@ Entries that cite ADR-0010 describe MVP 03's model. Until its Issues land, `docs
 ## Workspaces and windows
 
 **Workspace**:
-A named, numbered group of windows together with how they are arranged on each display. A workspace is live state: whatever the user does in it is saved immediately, and there is no save step. It is not a snapshot and not a macOS Space.
-_Avoid_: space, desktop, profile, preset, snapshot, variant
+A named, numbered group of windows together with how they are arranged on each display, in each of its variants. A workspace is live state: whatever the user does in it is saved immediately, and there is no save step. It is not a snapshot and not a macOS Space.
+_Avoid_: space, desktop, profile, preset, snapshot
 
 **Workspace number**:
 The digit (1 to 9) a workspace gets when it is created: the lowest number that is free at that moment. It never changes because of a rename and decides which ⌃⌥⌘ digit switches to it. A workspace created when 1 to 9 are all taken has no number and is reached from the menu.
@@ -61,7 +61,7 @@ A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…
 _Avoid_: preset, library layout, shared layout
 
 **Placement**:
-Where a member goes when its workspace is shown: either in a zone (snapped) or at a free frame. Each member has one placement per display configuration.
+Where a member goes when its workspace is shown: either in a zone (snapped) or at a free frame. Each member has one placement per variant and display configuration.
 _Avoid_: saved frame, position, home
 
 **Snap**:
@@ -85,8 +85,12 @@ The pure part of the core that follows a drag from mouse-down to drop (idle, arm
 _Avoid_: drag manager
 
 **Arrangement**:
-Everything a workspace remembers for one display configuration: the workspace's zone layout and the placement of each member.
+Everything a variant remembers for one display configuration: its zone layout and the placement of each member.
 _Avoid_: layout (alone), setup, scene
+
+**Variant**:
+One named way a workspace is arranged, such as "side by side" or "stacked": its own zones, dividers and the placement of each member, one arrangement per display configuration. A workspace has 1 to 9 variants; the first is the default, the one a new workspace and a relaunch start on, and a new workspace starts with one, "Variant 1". The active variant always holds the current state (no save step): template choices and divider moves change it. ⌃⌥⌘L cycles the variants of the focused display's workspace, and going back to a variant puts each window back in the zone it had there. Kept in `state.json`, with a copy of each numbered workspace's names and zones in `settings.json`.
+_Avoid_: preset, profile, snapshot, layout (alone)
 
 ## Displays and the desk
 
@@ -253,7 +257,7 @@ A part of the shell that exists only while koko is trusted (AX observers, the mo
 _Avoid_: daemon, worker (a worker is the per-app AX thread)
 
 **Bindings table**:
-The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: three families, switch, send and zone (the switch and send families a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧; the zone family one pressed with F1–F9, by default ⌃⌥⌘, kept as `zoneModifiers`) and the single bindings (new workspace, build mode, show all, back, cycle; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
+The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: three families, switch, send and zone (the switch and send families a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧; the zone family one pressed with F1–F9, by default ⌃⌥⌘, kept as `zoneModifiers`) and the single bindings (new workspace, build mode, show all, back, cycle, cycle variants; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘L). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
 _Avoid_: keymap, shortcuts config
 
 **Engine**:

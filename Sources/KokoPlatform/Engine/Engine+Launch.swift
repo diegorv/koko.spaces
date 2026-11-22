@@ -15,7 +15,7 @@ extension Engine {
     }
 
     /// Reads the runtime state, then sends `launched` with it, an
-    /// observation and the boot session.
+    /// observation, the boot session and the variants of the settings.
     private func launch() async {
         let persisted = await readRuntimeState()
         guard trust == .trusted else {
@@ -24,6 +24,8 @@ extension Engine {
         }
         let observation = await observeNow()
         willSend(observation)
-        send(.launched(persisted: persisted, observation: observation, bootSession: bootSession))
+        send(
+            .launched(
+                persisted: persisted, observation: observation, bootSession: bootSession, variants: settings.variants))
     }
 }

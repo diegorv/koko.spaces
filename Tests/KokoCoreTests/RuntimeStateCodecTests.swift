@@ -115,14 +115,15 @@ struct RuntimeStateCodecTests {
             }
             return []
         }
-        #expect(arrayKeys(in: try object(data), under: "") == ["workspaces", "displays", "zones"])
+        #expect(arrayKeys(in: try object(data), under: "") == ["workspaces", "displays", "variants", "zones"])
         #expect(!text.contains("\"_0\""))
 
         let root = try object(data)
         let windows = try #require(root["windows"] as? [String: Any])
         #expect(Set(windows.keys) == ["1", "2"])
         let workspaces = try #require(root["workspaces"] as? [[String: Any]])
-        let arrangements = try #require(workspaces.first?["arrangements"] as? [String: Any])
+        let variants = try #require(workspaces.first?["variants"] as? [[String: Any]])
+        let arrangements = try #require(variants.first?["arrangements"] as? [String: Any])
         #expect(Set(arrangements.keys) == ["\(main.id.key)", "\(main.id.key),\(side.id.key)"])
         let laptopOnly = try #require(arrangements[main.id.key] as? [String: Any])
         let zoneLayout = try #require(laptopOnly["zoneLayout"] as? [String: Any])
@@ -252,7 +253,7 @@ struct RuntimeStateCodecTests {
         #expect(decoded.workspaces.first?.name == "Workspace 1")
     }
 
-    @Test(arguments: [0, 1, 2, 4, 99])
+    @Test(arguments: [0, 1, 2, 3, 5, 99])
     func `a schema version other than the current one, with no migration to it, is undecodable`(version: Int) throws {
         var root = try object(RuntimeStateCodec.encode(state))
         root["schemaVersion"] = version
@@ -277,10 +278,26 @@ struct RuntimeStateCodecTests {
         }
     }
 
+    /// A state as MVP 03 Issue 12 to daily-workflow-gaps Issue 06 wrote it:
+    /// schema 3, with one set of arrangements per workspace and no variants.
+    private func version3Object() throws -> [String: Any] {
+        var root = try object(RuntimeStateCodec.encode(state))
+        root["schemaVersion"] = 3
+        var workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        for index in workspaces.indices {
+            let variants = try #require(workspaces[index]["variants"] as? [[String: Any]])
+            workspaces[index]["arrangements"] = variants.first?["arrangements"]
+            workspaces[index]["variants"] = nil
+            workspaces[index]["activeVariant"] = nil
+        }
+        root["workspaces"] = workspaces
+        return root
+    }
+
     /// A state as MVP 03 Issues 02 to 11 wrote it: schema 2, with a zone
     /// layout per display in each arrangement.
     private func version2File() throws -> Data {
-        var root = try object(RuntimeStateCodec.encode(state))
+        var root = try version3Object()
         root["schemaVersion"] = 2
         var workspaces = try #require(root["workspaces"] as? [[String: Any]])
         for index in workspaces.indices {
@@ -297,18 +314,50 @@ struct RuntimeStateCodecTests {
         return try data(root)
     }
 
-    @Test func `this build writes schema 3, and a schema 2 file, an Issue 02 to 11 state, is undecodable`() throws {
-        #expect(RuntimeStateCodec.currentSchemaVersion == 3)
+    @Test func `a schema 2 file, an Issue 02 to 11 state, is undecodable`() throws {
         #expect(throws: RuntimeStateError.unsupportedSchemaVersion(2)) {
             try RuntimeStateCodec.decode(version2File())
         }
     }
 
-    @Test func `a schema 3 state round-trips with one zone layout per arrangement`() throws {
+    @Test func `this build writes schema 4, and a schema 3 file, with arrangements and no variants, is undecodable`()
+        throws
+    {
+        #expect(RuntimeStateCodec.currentSchemaVersion == 4)
+        #expect(throws: RuntimeStateError.unsupportedSchemaVersion(3)) {
+            try RuntimeStateCodec.decode(data(version3Object()))
+        }
+    }
+
+    @Test func `a state with two variants and the second one active round-trips, with no arrangements key`() throws {
+        var state = state
+        var stacked = Variant(name: "stacked", arrangements: state.workspaces[0].arrangements)
+        stacked.arrangements[DisplayConfigurationID(displays: [main.id])]?.zoneLayout = ZoneLayout(zones: [
+            Zone(id: ZoneID(rawValue: 3), rect: ZoneRect(0, 0, 1, 1))
+        ])
+        stacked.arrangements[DisplayConfigurationID(displays: [main.id])]?.placements[MemberID(rawValue: 1)] = .zone(
+            id: ZoneID(rawValue: 3), display: main.id)
+        state.workspaces[0].variants.append(stacked)
+        state.workspaces[0].activeVariant = 1
+        state.nextIDs.nextZone = 4
+
+        let data = try RuntimeStateCodec.encode(state)
+        let workspaces = try #require(try object(data)["workspaces"] as? [[String: Any]])
+
+        #expect(try RuntimeStateCodec.decode(data) == state)
+        #expect(workspaces.allSatisfy { $0["arrangements"] == nil })
+        #expect(workspaces.map { $0["activeVariant"] as? Int } == [1, 0])
+        let variants = try #require(workspaces.first?["variants"] as? [[String: Any]])
+        #expect(variants.map { $0["name"] as? String } == ["Variant 1", "stacked"])
+    }
+
+    @Test func `a schema 4 state round-trips with one zone layout per arrangement`() throws {
         let data = try RuntimeStateCodec.encode(state)
         let workspaces = try #require(try object(data)["workspaces"] as? [[String: Any]])
         let arrangements = try workspaces.flatMap { workspace in
-            try #require(workspace["arrangements"] as? [String: [String: Any]]).values
+            try #require(workspace["variants"] as? [[String: Any]]).flatMap { variant in
+                try #require(variant["arrangements"] as? [String: [String: Any]]).values
+            }
         }
 
         #expect(try RuntimeStateCodec.decode(data) == state)

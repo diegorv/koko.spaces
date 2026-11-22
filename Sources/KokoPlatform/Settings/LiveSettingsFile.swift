@@ -31,9 +31,10 @@ package struct LiveSettingsFile: Sendable {
     /// are written in its place. Hotkeys that do not decode, or cannot all be
     /// used, are replaced by the default hotkeys as a whole, with a log line
     /// saying why; the rest of the file is read, and the file keeps them, so
-    /// the hand edit can be fixed. Synchronous: the
-    /// composition root needs the values before it builds anything, and the
-    /// file is small.
+    /// the hand edit can be fixed. Variants that do not decode are ignored
+    /// with a log line; koko's next variant write replaces them.
+    /// Synchronous: the composition root needs the values before it builds
+    /// anything, and the file is small.
     package func load(readingDefaults defaultsValue: (String) -> Any?) -> UserSettings {
         let data: Data
         do {
@@ -57,6 +58,10 @@ package struct LiveSettingsFile: Sendable {
                 Self.logger.error(
                     "hotkeys in settings unreadable, using the defaults: \(String(describing: error), privacy: .public)"
                 )
+            }
+            if let error = decoded.variantsError {
+                Self.logger.error(
+                    "variants in settings unreadable, ignored: \(String(describing: error), privacy: .public)")
             }
         } catch {
             return setAside(error)

@@ -75,6 +75,38 @@ struct BuildModePanelModelTests {
         #expect(try #require(BuildModePanelModel(state)).canSaveTemplate == false)
     }
 
+    @Test
+    func
+        `while building on the AW2724HF the panel lists its workspace's variants, marks the active one, offers New below nine and Delete above one`()
+        throws
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let external = Fixtures.externalID
+        _ = state.handle(.setBuildMode(true))
+        expectInvariantsHold(state)
+
+        var model = try #require(BuildModePanelModel(state))
+        #expect(model.variants == ["Variant 1"])
+        #expect(model.activeVariant == 0)
+        #expect(model.canAddVariant)
+        #expect(!model.canDeleteVariant)
+
+        _ = state.handle(.addVariant(named: "stacked", on: external))
+        _ = state.handle(.chooseVariant(0, on: external))
+        expectInvariantsHold(state)
+        model = try #require(BuildModePanelModel(state))
+        #expect(model.variants == ["Variant 1", "stacked"])
+        #expect(model.activeVariant == 0)
+        #expect(model.canDeleteVariant)
+        #expect(state.workspaces[0].variants.count == 1)
+
+        for number in 3...9 { _ = state.handle(.addVariant(named: "v\(number)", on: external)) }
+        model = try #require(BuildModePanelModel(state))
+        #expect(model.variants.count == 9)
+        #expect(model.activeVariant == 8)
+        #expect(!model.canAddVariant)
+    }
+
     @Test func `Delete workspace is offered only while another workspace is left`() throws {
         var state = building()
         #expect(try #require(BuildModePanelModel(state)).canDelete == false)

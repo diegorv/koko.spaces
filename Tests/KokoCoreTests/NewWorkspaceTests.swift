@@ -24,6 +24,21 @@ struct NewWorkspaceTests {
         return state
     }
 
+    @Test func `a new workspace starts with one variant, "Variant 1", holding Halves`() throws {
+        var state = launched(alsoNumbered: [])
+
+        _ = state.handle(.newWorkspace)
+
+        expectInvariantsHold(state)
+        let created = try #require(state.workspaces.first { $0.number == 2 })
+        let halves = try #require(BuiltInTemplates.all.first { $0.name == "Halves" })
+        #expect(created.variants.map(\.name) == ["Variant 1"])
+        #expect(created.activeVariant == 0)
+        #expect(
+            created.variants[0].arrangements[state.currentConfiguration]?.zoneLayout?.zones.map(\.rect)
+                == halves.zones)
+    }
+
     @Test
     func
         `a new workspace takes the lowest free number and its name, is active and empty with Halves on the main display, and parks every window`()

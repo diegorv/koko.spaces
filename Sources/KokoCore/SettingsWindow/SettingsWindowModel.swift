@@ -76,7 +76,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
                 case .switchFamily: hotkeys.switchModifiers.symbols + " 1–9"
                 case .sendFamily: hotkeys.sendModifiers.symbols + " 1–9"
                 case .zoneFamily: hotkeys.zoneModifiers.symbols + " F1–F9"
-                case .newWorkspace, .buildMode, .showAll, .back, .cycle: combinations.map(\.name).joined()
+                case .newWorkspace, .buildMode, .showAll, .back, .cycle, .cycleVariant:
+                    combinations.map(\.name).joined()
                 }
             return HotkeyItem(
                 row: row, shortcut: shortcut, isUnavailable: combinations.contains(where: unavailableHotkeys.contains))

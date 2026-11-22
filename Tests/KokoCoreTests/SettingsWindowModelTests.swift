@@ -52,6 +52,7 @@ struct SettingsWindowModelTests {
                 .init(row: .showAll, shortcut: "⌃⌥⌘0", isUnavailable: false),
                 .init(row: .back, shortcut: "⌃`", isUnavailable: false),
                 .init(row: .cycle, shortcut: "⌃⌥⌘C", isUnavailable: false),
+                .init(row: .cycleVariant, shortcut: "⌃⌥⌘L", isUnavailable: false),
             ])
     }
 

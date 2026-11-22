@@ -18,9 +18,14 @@ package enum RuntimeStateCodec {
     /// 2 → 3 converts nothing either: a file of MVP 03 Issues 02 to 11, with
     /// a zone layout per display in each arrangement, is refused the same
     /// way (owner, 2026-11-21); each arrangement now has one layout.
+    ///
+    /// 3 → 4 converts nothing either: a file with one set of arrangements
+    /// per workspace and no variants is refused the same way (owner,
+    /// 2026-11-22); each workspace now keeps `variants` and `activeVariant`.
     package static let migrations: [Migration] = [
         { _ in throw RuntimeStateError.unsupportedSchemaVersion(1) },
         { _ in throw RuntimeStateError.unsupportedSchemaVersion(2) },
+        { _ in throw RuntimeStateError.unsupportedSchemaVersion(3) },
     ]
 
     /// The version this build writes: one more than the number of steps.

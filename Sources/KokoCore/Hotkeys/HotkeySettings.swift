@@ -35,10 +35,12 @@ package struct HotkeySettings: Equatable, Sendable {
     package var back: KeyCombination
     /// Cycles the windows stacked in the front window's zone.
     package var cycle: KeyCombination
+    /// Cycles the variants of the target display's workspace.
+    package var cycleVariant: KeyCombination
 
     /// Today's hotkeys by default: ⌃⌥⌘1–9 switch, ⌃⌥⌘⇧1–9 send, ⌃⌥⌘F1–F9
     /// zone, ⌃⌥⌘N new workspace, ⌃⌥⌘M build mode, ⌃⌥⌘0 show all, ⌃⌥⌘B
-    /// back, ⌃⌥⌘C cycle.
+    /// back, ⌃⌥⌘C cycle, ⌃⌥⌘L cycle variants.
     package init(
         switchModifiers: KeyCombination.Modifiers = hyper,
         sendModifiers: KeyCombination.Modifiers = hyper.union(.shift),
@@ -47,7 +49,8 @@ package struct HotkeySettings: Equatable, Sendable {
         buildMode: KeyCombination = KeyCombination("M", modifiers: hyper),
         showAll: KeyCombination = KeyCombination("0", modifiers: hyper),
         back: KeyCombination = KeyCombination("B", modifiers: hyper),
-        cycle: KeyCombination = KeyCombination("C", modifiers: hyper)
+        cycle: KeyCombination = KeyCombination("C", modifiers: hyper),
+        cycleVariant: KeyCombination = KeyCombination("L", modifiers: hyper)
     ) {
         self.switchModifiers = switchModifiers
         self.sendModifiers = sendModifiers
@@ -57,10 +60,12 @@ package struct HotkeySettings: Equatable, Sendable {
         self.showAll = showAll
         self.back = back
         self.cycle = cycle
+        self.cycleVariant = cycleVariant
     }
 
     /// The bindings table: the nine switches, the nine sends, the nine zone
-    /// puts, then new workspace, build mode, show all, back and cycle.
+    /// puts, then new workspace, build mode, show all, back, cycle and cycle
+    /// variants.
     package var bindings: [HotkeyBinding] {
         let digits = (1...9).map { number in (number, Character(String(number))) }
         let switches = digits.map { number, digit in
@@ -80,6 +85,7 @@ package struct HotkeySettings: Equatable, Sendable {
             HotkeyBinding(keys: showAll, event: .showAll),
             HotkeyBinding(keys: back, event: .switchToPrevious),
             HotkeyBinding(keys: cycle, event: .cycleZone),
+            HotkeyBinding(keys: cycleVariant, event: .cycleVariant),
         ]
     }
 

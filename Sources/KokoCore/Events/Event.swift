@@ -3,8 +3,12 @@ import CoreGraphics
 /// An input to `WorkspaceState.handle(_:)`. Each case is handled by an
 /// exhaustive switch (SW-40), so a new case lists every place it must be handled.
 package enum Event: Equatable, Sendable {
-    /// koko started. `persisted` is the runtime state read from disk, nil when there is none.
-    case launched(persisted: WorkspaceState?, observation: Observation, bootSession: BootSessionID)
+    /// koko started. `persisted` is the runtime state read from disk, nil
+    /// when there is none; `variants` is the variants entry of the settings
+    /// read at launch (`adoptVariantDefinitions`).
+    case launched(
+        persisted: WorkspaceState?, observation: Observation, bootSession: BootSessionID,
+        variants: [Int: [VariantDefinition]] = [:])
     /// A fresh observation, taken after an Accessibility, NSWorkspace, display or timer signal.
     case observed(Observation)
     /// A park of the window was carried out, and the window then reported
@@ -41,6 +45,19 @@ package enum Event: Equatable, Sendable {
     case toggleBuildMode
     /// Copy `template` into the active workspace's zone layout for `display`.
     case chooseTemplate(Template, on: DisplayID)
+    /// ⌃⌥⌘L: arrange the workspace on the target display by its next
+    /// variant, after the last its first.
+    case cycleVariant
+    /// The build-mode panel's variant row: arrange the workspace on the
+    /// build display `display` by its variant at that index.
+    case chooseVariant(Int, on: DisplayID)
+    /// "New variant…": a copy of the active variant of the workspace on the
+    /// build display, under `named`, which becomes the active one.
+    case addVariant(named: String, on: DisplayID)
+    /// A variant's Rename…, for the workspace on the build display.
+    case renameVariant(Int, to: String, on: DisplayID)
+    /// A variant's Delete…, for the workspace on the build display.
+    case deleteVariant(Int, on: DisplayID)
     /// Give a workspace a new name; its number never changes.
     case rename(WorkspaceID, to: String)
     /// ⌃⌥⌘0: show every window, parked ones back at their last shown frame,

@@ -37,11 +37,11 @@ extension Engine {
 
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
     /// border and bar top inset, applied as each setter applies its own (the
-    /// inset after a relaunch); your templates are kept. Those fields are
-    /// written; the file keeps its templates.
+    /// inset after a relaunch); your templates and the variants are kept.
+    /// Those fields are written; the file keeps its templates and variants.
     package func restoreDefaults() {
         settings = settings.withDefaultsRestored
-        writeSettings(Set(SettingsField.allCases).subtracting([.templates]))
+        writeSettings(Set(SettingsField.allCases).subtracting([.templates, .variants]))
     }
 
     /// A Settings window row starts recording: the hotkey service

@@ -1,15 +1,41 @@
+import Foundation
+
 /// A named, numbered group of windows and how they are arranged on each
-/// display configuration. Live state: there is no save step.
+/// display configuration, in each of its variants. Live state: there is no
+/// save step.
 package struct Workspace: Codable, Equatable, Identifiable, Sendable {
+    /// The most variants a workspace has.
+    package static let maximumVariants = 9
+
     package let id: WorkspaceID
     /// 1...9, fixed at creation; nil when all nine were taken.
     package var number: Int?
     package var name: String
     package var members: [MemberID: Member]
-    package var arrangements: [DisplayConfigurationID: Arrangement]
+    /// 1 to `maximumVariants`, in the order the build-mode panel lists them;
+    /// the first is the default, the one a new workspace and a relaunch
+    /// start on.
+    package var variants: [Variant]
+    /// The index in `variants` of the one the workspace is arranged by now.
+    package var activeVariant: Int
     package var closedAppPolicy: ClosedAppPolicy
     package var lastFocused: MemberID?
 
+    /// `arrangements` is computed from the active variant, so it is not a
+    /// key (state.json schema 4).
+    private enum CodingKeys: String, CodingKey {
+        case id, number, name, members, variants, activeVariant, closedAppPolicy, lastFocused
+    }
+
+    /// The active variant's arrangements: every rule that reads or writes
+    /// the workspace's arrangement acts on the active variant, which is how
+    /// a variant always holds the current state.
+    package var arrangements: [DisplayConfigurationID: Arrangement] {
+        get { variants[activeVariant].arrangements }
+        set { variants[activeVariant].arrangements = newValue }
+    }
+
+    /// A workspace with one variant, "Variant 1", holding `arrangements`.
     package init(
         id: WorkspaceID, number: Int?, name: String, members: [MemberID: Member] = [:],
         arrangements: [DisplayConfigurationID: Arrangement], closedAppPolicy: ClosedAppPolicy = .showMissing,
@@ -19,8 +45,40 @@ package struct Workspace: Codable, Equatable, Identifiable, Sendable {
         self.number = number
         self.name = name
         self.members = members
-        self.arrangements = arrangements
+        self.variants = [Variant(name: "Variant 1", arrangements: arrangements)]
+        self.activeVariant = 0
         self.closedAppPolicy = closedAppPolicy
         self.lastFocused = lastFocused
+    }
+
+    /// Clears `member`'s placements in every variant and every display
+    /// configuration, for a member that leaves the workspace.
+    package mutating func forgetPlacements(of member: MemberID) {
+        for variant in variants.indices {
+            for configuration in variants[variant].arrangements.keys {
+                variants[variant].arrangements[configuration]?.placements[member] = nil
+            }
+        }
+    }
+
+    /// Why `name` cannot be given to a variant of this workspace, nil when
+    /// it can. The name counts without its surrounding whitespace and
+    /// newlines; one another variant has, ignoring case, is taken. The
+    /// variant at `renaming` may keep its own name, in another case too.
+    package func refusal(forVariantName name: String, renaming: Int? = nil) -> TemplateNameRefusal? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .blank }
+        let isTaken = variants.indices.contains { index in
+            index != renaming && variants[index].name.caseInsensitiveCompare(trimmed) == .orderedSame
+        }
+        return isTaken ? .taken : nil
+    }
+
+    /// The lowest "Variant n" no variant of this workspace is named,
+    /// ignoring case: what "New variant…" offers.
+    package var nextVariantName: String {
+        var number = 1
+        while refusal(forVariantName: "Variant \(number)") != nil { number += 1 }
+        return "Variant \(number)"
     }
 }

@@ -1,0 +1,311 @@
+import KokoCore
+import Testing
+
+/// The settings.json copy of the variants: `variantDefinitions`, which koko
+/// writes, and `adoptVariantDefinitions`, which reads them back at launch.
+struct VariantDefinitionsTests {
+    private let main = Fixtures.mainDisplay.id
+    private let halves = [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)]
+    private let full = [ZoneRect(0, 0, 1, 1)]
+    private let wide = [ZoneRect(0, 0, 0.6, 1), ZoneRect(0.6, 0, 0.4, 1)]
+    private let thirds = [
+        ZoneRect(0, 0, 1.0 / 3, 1), ZoneRect(1.0 / 3, 0, 1.0 / 3, 1), ZoneRect(2.0 / 3, 0, 1.0 / 3, 1),
+    ]
+    private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
+    private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
+    private let vimFrame = Frame(x: 800, y: 200, width: 600, height: 500)
+
+    private func key(_ rawValue: Int) -> WindowKey { WindowKey(rawValue: rawValue) }
+    private func member(_ rawValue: Int) -> MemberID { MemberID(rawValue: rawValue) }
+
+    private var apps: [ObservedApp] {
+        [Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame), Fixtures.window(12, vimFrame)])]
+    }
+
+    private func template(_ name: String) throws -> Template {
+        try #require(BuiltInTemplates.all.first { $0.name == name })
+    }
+
+    /// Workspace 1 on the main display with Terminal's windows 11 (key and
+    /// member 1) in the left half and 12 (key and member 2) in the right half
+    /// of "side by side" (Halves), then "stacked" (Full) added and active.
+    private func desk() throws -> WorkspaceState {
+        var state = Fixtures.launchedState(apps: apps)
+        for event: Event in [
+            .activated(pid: 501, focusedWindow: 11), .putFrontWindowInZone(1),
+            .activated(pid: 501, focusedWindow: 12), .putFrontWindowInZone(2), .setBuildMode(true),
+            .renameVariant(0, to: "side by side", on: main), .addVariant(named: "stacked", on: main),
+            .chooseTemplate(try template("Full"), on: main), .setBuildMode(false),
+        ] {
+            _ = state.handle(event)
+        }
+        expectInvariantsHold(state)
+        return state
+    }
+
+    /// `state` read back by a relaunch in the same boot on `displays`, with
+    /// `variants` from settings.json.
+    private func relaunched(
+        _ state: WorkspaceState, variants: [Int: [VariantDefinition]],
+        displays: [Display] = [Fixtures.mainDisplay]
+    ) -> (
+        state: WorkspaceState, effects: [Effect]
+    ) {
+        var relaunched = WorkspaceState()
+        let effects = relaunched.handle(
+            .launched(
+                persisted: state,
+                observation: Fixtures.observation(
+                    displays: displays,
+                    apps: [
+                        Fixtures.app(
+                            pid: 501,
+                            windows: [
+                                Fixtures.window(11, frame(of: 1, in: state)),
+                                Fixtures.window(12, frame(of: 2, in: state)),
+                            ])
+                    ]), bootSession: Fixtures.bootSession, variants: variants))
+        return (relaunched, effects)
+    }
+
+    private func frame(of rawValue: Int, in state: WorkspaceState) -> Frame {
+        guard case .shown(let frame)? = state.windows[key(rawValue)]?.visibility else { return terminalFrame }
+        return frame
+    }
+
+    private func rects(_ variant: Variant, _ configuration: DisplayConfigurationID) -> [ZoneRect]? {
+        variant.arrangements[configuration]?.zoneLayout?.zones.map(\.rect)
+    }
+
+    // MARK: variantDefinitions
+
+    @Test func `the definitions list each numbered workspace's variants in order, with the current zones`() throws {
+        var state = try desk()
+        state.workspaces.append(
+            Workspace(
+                id: state.nextIDs.mintWorkspaceID(), number: nil, name: "Workspace 10",
+                arrangements: [state.currentConfiguration: Arrangement(zoneLayout: nil, placements: [:])]))
+        state.workspaces[0].variants.append(
+            Variant(
+                name: "free", arrangements: [state.currentConfiguration: Arrangement(zoneLayout: nil, placements: [:])])
+        )
+        state.workspaces[0].variants[0].arrangements[DisplayConfigurationID(rawValue: "elsewhere")] = Arrangement(
+            zoneLayout: ZoneLayout(zones: [Zone(id: ZoneID(rawValue: 90), rect: ZoneRect(0, 0, 0.3, 1))]),
+            placements: [:])
+
+        #expect(
+            state.variantDefinitions == [
+                1: [
+                    VariantDefinition(name: "side by side", zones: halves),
+                    VariantDefinition(name: "stacked", zones: full),
+                    VariantDefinition(name: "free", zones: []),
+                ]
+            ])
+        #expect(WorkspaceState().variantDefinitions == [:])
+    }
+
+    // MARK: adoptVariantDefinitions on a relaunch
+
+    @Test func `a variant matched by name, ignoring case, keeps its placements and takes the entry's name`() throws {
+        let before = try desk()
+
+        let (state, _) = relaunched(
+            before,
+            variants: [
+                1: [
+                    VariantDefinition(name: "SIDE BY SIDE", zones: halves),
+                    VariantDefinition(name: "Stacked", zones: full),
+                ]
+            ])
+
+        expectInvariantsHold(state)
+        let workspace = try #require(state.workspaces.first)
+        #expect(workspace.variants.map(\.name) == ["SIDE BY SIDE", "Stacked"])
+        #expect(workspace.variants[0].arrangements == before.workspaces[0].variants[0].arrangements)
+        #expect(workspace.variants[1].arrangements == before.workspaces[0].variants[1].arrangements)
+        #expect(workspace.activeVariant == 0)
+    }
+
+    @Test func `hand-edited zones replace the variant's layout in every configuration, by the overlap rule`() throws {
+        var before = try desk()
+        let elsewhere = DisplayConfigurationID(rawValue: "elsewhere")
+        before.workspaces[0].variants[0].arrangements[elsewhere] =
+            before.workspaces[0].variants[0].arrangements[before.currentConfiguration]
+        expectInvariantsHold(before)
+
+        let (state, effects) = relaunched(
+            before,
+            variants: [
+                1: [
+                    VariantDefinition(name: "side by side", zones: thirds),
+                    VariantDefinition(name: "stacked", zones: full),
+                ]
+            ])
+
+        expectInvariantsHold(state)
+        let variant = try #require(state.workspaces.first?.variants.first)
+        #expect(rects(variant, state.currentConfiguration) == thirds)
+        #expect(rects(variant, elsewhere) == thirds)
+        let zones = try #require(variant.arrangements[state.currentConfiguration]?.zoneLayout).zones
+        // Left half → the first third; right half → the last third.
+        #expect(
+            variant.arrangements[state.currentConfiguration]?.placements[member(1)]
+                == .zone(id: zones[0].id, display: main))
+        #expect(
+            variant.arrangements[state.currentConfiguration]?.placements[member(2)]
+                == .zone(id: zones[2].id, display: main))
+        let visible = Fixtures.mainDisplay.visibleFrame.rect
+        #expect(
+            effects.prefix(2) == [
+                .restore(
+                    window: key(1), binding: terminal11,
+                    frame: Frame(ZoneGeometry.frame(for: thirds[0].fraction, in: visible))),
+                .restore(
+                    window: key(2), binding: terminal12,
+                    frame: Frame(ZoneGeometry.frame(for: thirds[2].fraction, in: visible))),
+            ])
+    }
+
+    @Test func `a new definition is added with no placements, and its members are placed when it is activated`() throws
+    {
+        let before = try desk()
+
+        var (state, _) = relaunched(
+            before,
+            variants: [
+                1: [
+                    VariantDefinition(name: "side by side", zones: halves),
+                    VariantDefinition(name: "stacked", zones: full),
+                    VariantDefinition(name: "wide", zones: wide),
+                ]
+            ])
+
+        expectInvariantsHold(state)
+        let added = try #require(state.workspaces.first?.variants.last)
+        #expect(added.name == "wide")
+        #expect(added.arrangements[state.currentConfiguration]?.placements == [:])
+        #expect(rects(added, state.currentConfiguration) == wide)
+
+        _ = state.handle(.cycleVariant)
+        _ = state.handle(.cycleVariant)
+
+        expectInvariantsHold(state)
+        let zones = try #require(state.workspaces[0].arrangements[state.currentConfiguration]?.zoneLayout).zones
+        #expect(
+            state.workspaces[0].arrangements[state.currentConfiguration]?.placements[member(1)]
+                == .zone(id: zones[0].id, display: main))
+    }
+
+    @Test func `a variant missing from the entry is removed, and the active one's placements map into the first`()
+        throws
+    {
+        let before = try desk()
+
+        let (state, effects) = relaunched(before, variants: [1: [VariantDefinition(name: "wide", zones: wide)]])
+
+        expectInvariantsHold(state)
+        let workspace = try #require(state.workspaces.first)
+        #expect(workspace.variants.map(\.name) == ["wide"])
+        let zones = try #require(workspace.arrangements[state.currentConfiguration]?.zoneLayout).zones
+        // Both were in the one Full zone of "stacked", which overlaps the wide zone most.
+        #expect(
+            workspace.arrangements[state.currentConfiguration]?.placements[member(1)]
+                == .zone(id: zones[0].id, display: main))
+        #expect(
+            workspace.arrangements[state.currentConfiguration]?.placements[member(2)]
+                == .zone(id: zones[0].id, display: main))
+        #expect(effects.contains { if case .restore(let window, _, _) = $0 { window == key(2) } else { false } })
+    }
+
+    @Test func `after a display change while quit, a removed active variant still maps into the first`() throws {
+        let before = try desk()
+
+        let (state, _) = relaunched(
+            before, variants: [1: [VariantDefinition(name: "wide", zones: wide)]],
+            displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+
+        expectInvariantsHold(state)
+        #expect(state.currentConfiguration != before.currentConfiguration)
+        let workspace = try #require(state.workspaces.first)
+        #expect(workspace.variants.map(\.name) == ["wide"])
+        let arrangement = try #require(workspace.arrangements[state.currentConfiguration])
+        let zones = try #require(arrangement.zoneLayout).zones
+        #expect(arrangement.placements[member(1)] == .zone(id: zones[0].id, display: main))
+        #expect(arrangement.placements[member(2)] == .zone(id: zones[0].id, display: main))
+    }
+
+    @Test func `blank, repeated, tenth and out-of-square definitions are dropped`() throws {
+        let before = try desk()
+        let many = (1...10).map { VariantDefinition(name: "v\($0)", zones: full) }
+
+        let (state, _) = relaunched(
+            before,
+            variants: [
+                1: [
+                    VariantDefinition(name: "  ", zones: full),
+                    VariantDefinition(name: " side by side ", zones: halves),
+                    VariantDefinition(name: "SIDE by side", zones: full),
+                    VariantDefinition(name: "wide", zones: [ZoneRect(0, 0, 1.2, 1)]),
+                    VariantDefinition(name: "flat", zones: [ZoneRect(0, 0, 1, 0)]),
+                    VariantDefinition(name: "left", zones: [ZoneRect(-0.1, 0, 0.5, 1)]),
+                ] + many
+            ])
+
+        expectInvariantsHold(state)
+        #expect(state.workspaces[0].variants.map(\.name) == ["side by side"] + (1...8).map { "v\($0)" })
+    }
+
+    @Test func `an entry left with no definition is ignored`() throws {
+        let before = try desk()
+
+        let (state, _) = relaunched(before, variants: [1: [VariantDefinition(name: " ", zones: full)]])
+
+        #expect(state.workspaces[0].variants.map(\.name) == ["side by side", "stacked"])
+    }
+
+    @Test(arguments: [0, 2, 10])
+    func `a key outside 1 to 9, or with no workspace of that number, is ignored`(number: Int) throws {
+        let before = try desk()
+
+        let (state, _) = relaunched(before, variants: [number: [VariantDefinition(name: "wide", zones: wide)]])
+
+        expectInvariantsHold(state)
+        #expect(state.workspaces[0].variants.map(\.name) == ["side by side", "stacked"])
+        #expect(state.variantDefinitions.keys.sorted() == [1])
+    }
+
+    @Test func `a workspace with no entry keeps its variants`() throws {
+        let before = try desk()
+
+        let (state, _) = relaunched(before, variants: [:])
+
+        #expect(state.workspaces[0].variants.map(\.name) == ["side by side", "stacked"])
+        #expect(state.workspaces[0].activeVariant == 0)
+    }
+
+    // MARK: On a first launch
+
+    @Test func `on a first launch workspace 1 takes the entry "1"`() throws {
+        var state = WorkspaceState()
+        _ = state.handle(
+            .launched(
+                persisted: nil, observation: Fixtures.observation(apps: apps), bootSession: Fixtures.bootSession,
+                variants: [
+                    1: [
+                        VariantDefinition(name: "stacked", zones: full),
+                        VariantDefinition(name: "Variant 1", zones: thirds),
+                    ]
+                ]))
+
+        expectInvariantsHold(state)
+        let workspace = try #require(state.workspaces.first)
+        #expect(workspace.variants.map(\.name) == ["stacked", "Variant 1"])
+        #expect(workspace.activeVariant == 0)
+        #expect(rects(workspace.variants[0], state.currentConfiguration) == full)
+        #expect(rects(workspace.variants[1], state.currentConfiguration) == thirds)
+        #expect(
+            workspace.arrangements[state.currentConfiguration]?.placements[member(1)]
+                == .free(frame: terminalFrame, display: main))
+    }
+}

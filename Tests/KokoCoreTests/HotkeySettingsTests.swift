@@ -25,6 +25,7 @@ struct HotkeySettingsTests {
                 HotkeyBinding(keys: KeyCombination("0", modifiers: hyper), event: .showAll),
                 HotkeyBinding(keys: KeyCombination("B", modifiers: hyper), event: .switchToPrevious),
                 HotkeyBinding(keys: KeyCombination("C", modifiers: hyper), event: .cycleZone),
+                HotkeyBinding(keys: KeyCombination("L", modifiers: hyper), event: .cycleVariant),
             ])
         #expect(HotkeySettings().problem == nil)
     }
@@ -37,19 +38,20 @@ struct HotkeySettingsTests {
             buildMode: KeyCombination("/", modifiers: [.control, .option]),
             showAll: KeyCombination("A", modifiers: [.control, .option]),
             back: KeyCombination("`", modifiers: [.control]),
-            cycle: KeyCombination("]", modifiers: [.option, .command]))
+            cycle: KeyCombination("]", modifiers: [.option, .command]),
+            cycleVariant: KeyCombination("V", modifiers: [.control, .option]))
 
         #expect(
             settings.bindings.map(\.keys.name)
                 == (1...9).map { "⌃⌥\($0)" } + (1...9).map { "⌃⌥⇧\($0)" } + (1...9).map { "⌃⌥F\($0)" } + [
-                    "⌥⌘⇧T", "⌃⌥/", "⌃⌥A", "⌃`", "⌥⌘]",
+                    "⌥⌘⇧T", "⌃⌥/", "⌃⌥A", "⌃`", "⌥⌘]", "⌃⌥V",
                 ])
         #expect(
             settings.bindings.map(\.event)
                 == (1...9).map { Event.switchToNumber($0, display: nil) }
                 + (1...9).map { Event.sendFrontWindow(toNumber: $0) }
                 + (1...9).map { Event.putFrontWindowInZone($0) } + [
-                    .newWorkspace, .toggleBuildMode, .showAll, .switchToPrevious, .cycleZone,
+                    .newWorkspace, .toggleBuildMode, .showAll, .switchToPrevious, .cycleZone, .cycleVariant,
                 ])
         #expect(settings.problem == nil)
     }

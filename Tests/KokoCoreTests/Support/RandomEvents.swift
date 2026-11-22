@@ -10,7 +10,8 @@ import KokoCore
 /// (⌘Tab, the Dock), switches workspaces,
 /// creates new ones and confirms or cancels their name prompt, presses the
 /// switch, send and show-all hotkeys, enters and leaves build mode, picks
-/// templates, renames and deletes workspaces, and drags windows
+/// templates, adds, chooses, deletes and cycles variants, renames and
+/// deletes workspaces, and drags windows
 /// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
 /// escapes back onto a display. A new event case gets a branch here,
@@ -158,6 +159,7 @@ struct RandomEvents {
     private mutating func hotkeyPress(_ state: WorkspaceState) -> Event? {
         if let prompt = promptAnswer(state) { return prompt }
         if let template = templateWhileBuilding(state) { return template }
+        if let variant = variantEvent(state) { return variant }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
         if roll < 0.02 {
             return .switchToNumber(digit(mostlyOneOf: state.workspaces), display: switchDisplay(state))
@@ -209,6 +211,26 @@ struct RandomEvents {
         else { return nil }
         return .chooseTemplate(
             BuiltInTemplates.all[Int.random(in: BuiltInTemplates.all.indices, using: &escapes)], on: build)
+    }
+
+    /// Now and then ⌃⌥⌘L, and while building with the panel up a variant
+    /// from its row: a new one (sometimes with a blank or taken name),
+    /// another one chosen (sometimes one that does not exist) or one
+    /// deleted. Drawn from `escapes`, like `templateWhileBuilding`.
+    private mutating func variantEvent(_ state: WorkspaceState) -> Event? {
+        let roll = Double.random(in: 0..<1, using: &escapes)
+        if roll < 0.02 { return .cycleVariant }
+        guard roll < 0.05, let build = state.desk.buildDisplay, state.namePrompt == nil else { return nil }
+        let count = state.shownWorkspace(on: build)?.variants.count ?? 1
+        switch Int.random(in: 0..<3, using: &escapes) {
+        case 0:
+            let names = ["stacked", "side by side", "Stacked", " ", "Variant 1"]
+            return .addVariant(named: names[Int.random(in: names.indices, using: &escapes)], on: build)
+        case 1:
+            return .chooseVariant(Int.random(in: 0...count, using: &escapes), on: build)
+        default:
+            return .deleteVariant(Int.random(in: 0..<count, using: &escapes), on: build)
+        }
     }
 
     /// ⌃⌥⌘M, Done or Esc, a template from the panel, mostly for the build

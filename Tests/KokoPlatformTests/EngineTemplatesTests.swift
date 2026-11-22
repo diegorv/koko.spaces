@@ -13,6 +13,10 @@ struct EngineTemplatesTests {
         visibleFrame: Frame(x: 0, y: 33, width: 1512, height: 949),
         isMain: true)
     private let halves = [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)]
+    /// The variants copy the launch on the laptop writes: Workspace 1's one variant, in Halves.
+    private var launchVariants: [Int: [VariantDefinition]] {
+        [1: [VariantDefinition(name: "Variant 1", zones: halves)]]
+    }
 
     /// The settings each save was handed, and the fields it was to write, in order.
     @MainActor
@@ -24,7 +28,8 @@ struct EngineTemplatesTests {
     /// An Engine trusted from the start, launched on `displays` with
     /// `settings`, its saves recorded in `saved`; in build mode when
     /// `isBuilding`, after a click on the bare desktop at `focusing` makes
-    /// that display the focused one.
+    /// that display the focused one. The launch's write of the variants
+    /// copy is not recorded.
     private func launchedEngine(
         settings: UserSettings = UserSettings(), saved: SavedSettings, isBuilding: Bool = true,
         displays: [Display]? = nil, focusing: CGPoint? = nil
@@ -44,6 +49,10 @@ struct EngineTemplatesTests {
         if isBuilding { engine.send(.setBuildMode(true)) }
         engine.finish()
         await engine.run()
+        await engine.settingsWriting?.value
+        #expect(saved.fields.allSatisfy { $0 == [.variants] })
+        saved.all = []
+        saved.fields = []
         return engine
     }
 
@@ -65,7 +74,8 @@ struct EngineTemplatesTests {
         engine.confirmSaveTemplate(named: " Mine ")
         await engine.settingsWriting?.value
 
-        let expected = UserSettings(barTopInset: 54, templates: [Template(name: "Mine", zones: halves)])
+        let expected = UserSettings(
+            barTopInset: 54, templates: [Template(name: "Mine", zones: halves)], variants: launchVariants)
         #expect(engine.settings == expected)
         #expect(saved.all == [expected])
         #expect(saved.fields == [[.templates]])
@@ -154,7 +164,8 @@ struct EngineTemplatesTests {
         engine.confirmRenameTemplate(to: " Focus ")
         await engine.settingsWriting?.value
 
-        let expected = UserSettings(barTopInset: 54, templates: [Template(name: "Focus", zones: mine.zones)])
+        let expected = UserSettings(
+            barTopInset: 54, templates: [Template(name: "Focus", zones: mine.zones)], variants: launchVariants)
         #expect(engine.settings == expected)
         #expect(saved.all == [expected])
         #expect(saved.fields == [[.templates]])
@@ -227,7 +238,11 @@ struct EngineTemplatesTests {
         await engine.settingsWriting?.value
 
         let expected = UserSettings(
-            templates: [Template(name: "Mine", zones: tall), Template(name: "Tall here", zones: tall)])
+            templates: [Template(name: "Mine", zones: tall), Template(name: "Tall here", zones: tall)],
+            variants: [
+                1: [VariantDefinition(name: "Variant 1", zones: halves)],
+                2: [VariantDefinition(name: "Variant 1", zones: tall)],
+            ])
         #expect(engine.settings == expected)
         #expect(saved.all.last == expected)
     }
@@ -258,10 +273,13 @@ struct EngineTemplatesTests {
         engine.overwriteTemplate(named: "Mine")
         await engine.settingsWriting?.value
 
-        let expected = UserSettings(templates: [Template(name: "Mine", zones: tall), yours[1]])
+        let expected = UserSettings(
+            templates: [Template(name: "Mine", zones: tall), yours[1]],
+            variants: [1: [VariantDefinition(name: "Variant 1", zones: tall)]])
         #expect(engine.settings == expected)
-        #expect(saved.all == [expected])
-        #expect(saved.fields == [[.templates]])
+        // The template choice wrote the variants copy first.
+        #expect(saved.all.last == expected)
+        #expect(saved.fields == [[.variants], [.templates]])
         let panel = BuildModePanelModel(engine.state, userTemplates: engine.settings.templates)
         #expect(panel?.current == BuiltInTemplates.all.count)
     }

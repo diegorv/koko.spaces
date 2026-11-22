@@ -23,9 +23,10 @@ extension WorkspaceState {
 
     /// Moves the member `id` from the workspace at `source` to the one at
     /// `target`, keeping its member id: its placements in `source` go, in
-    /// every configuration, `source` no longer remembers it as its most
-    /// recently focused member, and it is placed at `placement` in
-    /// `target`'s current configuration. Its window takes `display` as its
+    /// every variant and configuration, `source` no longer remembers it as
+    /// its most recently focused member, and it is placed at `placement` in
+    /// `target`'s current configuration, in its active variant (the others
+    /// place it when they are activated). Its window takes `display` as its
     /// display: the destination of a crossing, the window's own display for
     /// a send, the restoring display for a bring-in.
     mutating func moveMember(
@@ -33,9 +34,7 @@ extension WorkspaceState {
     ) {
         guard let member = workspaces[source].members[id] else { return }
         workspaces[source].members[id] = nil
-        for configuration in workspaces[source].arrangements.keys {
-            workspaces[source].arrangements[configuration]?.placements[id] = nil
-        }
+        workspaces[source].forgetPlacements(of: id)
         if workspaces[source].lastFocused == id { workspaces[source].lastFocused = nil }
         workspaces[target].members[id] = member
         workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayout: nil, placements: [:])]
@@ -81,17 +80,15 @@ extension WorkspaceState {
     }
 
     /// Stops tracking the window: it leaves every workspace, with its
-    /// placements, and is no longer anyone's most recently focused member
-    /// nor in the focus history.
+    /// placements in every variant, and is no longer anyone's most recently
+    /// focused member nor in the focus history.
     /// MVP 01 always forgets a closed window (`ClosedAppPolicy` is not read yet).
     mutating func forgetWindow(_ key: WindowKey) {
         windows[key] = nil
         for index in workspaces.indices {
             for member in workspaces[index].members.values where member.window == key {
                 workspaces[index].members[member.id] = nil
-                for configuration in workspaces[index].arrangements.keys {
-                    workspaces[index].arrangements[configuration]?.placements[member.id] = nil
-                }
+                workspaces[index].forgetPlacements(of: member.id)
                 if workspaces[index].lastFocused == member.id { workspaces[index].lastFocused = nil }
                 focusHistory.removeAll { $0 == member.id }
             }

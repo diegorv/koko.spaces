@@ -13,6 +13,9 @@ struct HotkeyRowTests {
         #expect(
             HotkeyRow.cycle.recording(recorded, in: HotkeySettings())
                 == .accepted(HotkeySettings(cycle: recorded)))
+        #expect(
+            HotkeyRow.cycleVariant.recording(recorded, in: HotkeySettings())
+                == .accepted(HotkeySettings(cycleVariant: recorded)))
     }
 
     @Test func `a family keeps only the recorded modifiers and moves all nine bindings`() {
@@ -51,6 +54,8 @@ struct HotkeyRowTests {
     /// Combinations another row holds, and the message naming that row.
     static let duplicates: [(HotkeyRow, KeyCombination, String)] = [
         (.newWorkspace, KeyCombination("C", modifiers: hyper), "⌃⌥⌘C is already used by Cycle stacked windows."),
+        (.cycle, KeyCombination("L", modifiers: hyper), "⌃⌥⌘L is already used by Cycle variants."),
+        (.cycleVariant, KeyCombination("M", modifiers: hyper), "⌃⌥⌘M is already used by Build mode."),
         (.showAll, KeyCombination("3", modifiers: hyper), "⌃⌥⌘3 is already used by Switch to workspace."),
         (
             .back, KeyCombination("7", modifiers: hyper.union(.shift)),
@@ -145,7 +150,7 @@ struct HotkeyRowTests {
         #expect(
             HotkeyRow.allCases.map(\.title) == [
                 "Switch to workspace", "Send window to workspace", "Put window in zone", "New workspace", "Build mode",
-                "Show all windows", "Previous workspace", "Cycle stacked windows",
+                "Show all windows", "Previous workspace", "Cycle stacked windows", "Cycle variants",
             ])
     }
 

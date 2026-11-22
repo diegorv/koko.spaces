@@ -344,6 +344,106 @@ struct DisplayChangeTests {
             ))
     }
 
+    // MARK: Variants
+
+    /// Every variant of every workspace has an arrangement for the current configuration.
+    private func expectEveryVariantArranged(_ state: WorkspaceState, sourceLocation: SourceLocation = #_sourceLocation)
+    {
+        for workspace in state.workspaces {
+            for variant in workspace.variants {
+                #expect(
+                    variant.arrangements[state.currentConfiguration] != nil, "\(workspace.id) \(variant.name)",
+                    sourceLocation: sourceLocation)
+            }
+        }
+    }
+
+    private func zoneRects(
+        _ state: WorkspaceState, workspace: Int, variant: Int, _ configuration: DisplayConfigurationID
+    )
+        -> [ZoneRect]?
+    {
+        state.workspaces[workspace].variants[variant].arrangements[configuration]?.zoneLayout?.zones.map(\.rect)
+    }
+
+    @Test func `unplugging the AW2724HF and plugging it back keeps each variant's own layout per configuration`()
+        throws
+    {
+        let macBook = TwoDisplayDesk.macBook
+        var state = TwoDisplayDesk.launched()
+        let arrangementA = state.currentConfiguration
+        let macBookAlone = DisplayConfigurationID(displays: [macBook.id])
+        let template = { (name: String) in try #require(BuiltInTemplates.all.first { $0.name == name }) }
+        for event: Event in [
+            .setBuildMode(true), .addVariant(named: "stacked", on: macBook.id),
+            .chooseTemplate(try template("Full"), on: macBook.id), .setBuildMode(false),
+        ] {
+            _ = state.handle(event)
+        }
+        expectInvariantsHold(state)
+
+        _ = state.handle(.observed(Fixtures.observation(displays: [macBook], apps: TwoDisplayDesk.apps)))
+        expectInvariantsHold(state)
+        expectEveryVariantArranged(state)
+        #expect(zoneRects(state, workspace: 0, variant: 1, macBookAlone) == [ZoneRect(0, 0, 1, 1)])
+        #expect(
+            zoneRects(state, workspace: 0, variant: 0, macBookAlone) == [
+                ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1),
+            ])
+        for event: Event in [
+            .setBuildMode(true), .chooseTemplate(try template("Thirds"), on: macBook.id), .setBuildMode(false),
+        ] {
+            _ = state.handle(event)
+        }
+
+        _ = state.handle(.observed(twoDisplayObservation(Fixtures.arrangementA)))
+
+        expectInvariantsHold(state)
+        expectEveryVariantArranged(state)
+        #expect(state.currentConfiguration == arrangementA)
+        #expect(zoneRects(state, workspace: 0, variant: 1, arrangementA) == [ZoneRect(0, 0, 1, 1)])
+        #expect(zoneRects(state, workspace: 0, variant: 1, macBookAlone)?.count == 3)
+        #expect(
+            zoneRects(state, workspace: 0, variant: 0, arrangementA) == [
+                ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1),
+            ])
+        #expect(
+            zoneRects(state, workspace: 0, variant: 0, macBookAlone) == [
+                ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1),
+            ])
+    }
+
+    @Test
+    func
+        `a variant added with the AW2724HF connected gets a layout for the MacBook alone, seeded from arrangement A's`()
+        throws
+    {
+        let external = TwoDisplayDesk.external
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let arrangementA = state.currentConfiguration
+        let thirds = try #require(BuiltInTemplates.all.first { $0.name == "Thirds" })
+        for event: Event in [
+            .setBuildMode(true), .addVariant(named: "thirds", on: external.id),
+            .chooseTemplate(thirds, on: external.id),
+            .setBuildMode(false),
+        ] {
+            _ = state.handle(event)
+        }
+        let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[external.id] })
+        expectInvariantsHold(state)
+
+        _ = state.handle(.observed(Fixtures.observation(displays: [TwoDisplayDesk.macBook], apps: TwoDisplayDesk.apps)))
+
+        expectInvariantsHold(state)
+        expectEveryVariantArranged(state)
+        let macBookAlone = DisplayConfigurationID(displays: [TwoDisplayDesk.macBook.id])
+        for variant in 0..<2 {
+            let layouts = state.workspaces[index].variants[variant].arrangements
+            #expect(layouts[macBookAlone]?.zoneLayout == layouts[arrangementA]?.zoneLayout)
+        }
+        #expect(zoneRects(state, workspace: index, variant: 1, macBookAlone) == thirds.zones)
+    }
+
     // MARK: Build mode on the build display
 
     /// An observation of the two-display desk's apps, where they were, on `displays`.

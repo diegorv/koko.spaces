@@ -283,6 +283,73 @@ struct RelaunchTests {
             ])
     }
 
+    // MARK: Variants
+
+    @Test func `a relaunch starts every workspace on its first variant`() throws {
+        let leftHalf = Frame(x: 0, y: 33, width: 756, height: 949)
+        let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+        let full = Frame(x: 0, y: 33, width: 1512, height: 949)
+        let fullTemplate = try #require(BuiltInTemplates.all.first { $0.name == "Full" })
+        var before = try onWorkspace2()
+        // Workspace 2, shown: Chat in the left half of "Variant 1", then "stacked" (Full) active.
+        for event: Event in [
+            .activated(pid: 503, focusedWindow: 31), .putFrontWindowInZone(1), .setBuildMode(true),
+            .addVariant(named: "stacked", on: main), .chooseTemplate(fullTemplate, on: main), .setBuildMode(false),
+        ] {
+            _ = before.handle(event)
+        }
+        // Workspace 1, hidden: a "stacked" variant with both Terminal windows in one Full zone, active.
+        let configuration = before.currentConfiguration
+        let zone = Zone(id: ZoneID(rawValue: 99), rect: ZoneRect(0, 0, 1, 1))
+        before.workspaces[0].variants.append(
+            Variant(
+                name: "stacked",
+                arrangements: [
+                    configuration: Arrangement(
+                        zoneLayout: ZoneLayout(zones: [zone]),
+                        placements: [
+                            MemberID(rawValue: 1): .zone(id: zone.id, display: main),
+                            MemberID(rawValue: 2): .zone(id: zone.id, display: main),
+                        ])
+                ]))
+        before.workspaces[0].activeVariant = 1
+        expectInvariantsHold(before)
+        _ = before.handle(.quit)
+
+        var (state, effects) = relaunch(
+            before,
+            apps: [
+                terminal([
+                    Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim"),
+                ]),
+                chat([Fixtures.window(31, full, title: "General")]),
+            ])
+
+        expectInvariantsHold(state)
+        #expect(state.workspaces.map(\.activeVariant) == [0, 0])
+        let chatBinding = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
+        #expect(effects.first == .restore(window: WindowKey(rawValue: 3), binding: chatBinding, frame: leftHalf))
+        #expect(effects.filter { if case .restore = $0 { true } else { false } }.count == 1)
+        let lastRestore = effects.lastIndex { if case .restore = $0 { true } else { false } } ?? -1
+        let firstPark = effects.firstIndex { if case .park = $0 { true } else { false } } ?? effects.endIndex
+        #expect(lastRestore < firstPark)
+        #expect(effects.count { if case .park = $0 { true } else { false } } == 2)
+
+        effects = state.handle(.switchTo(WorkspaceID(rawValue: 1)))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects.contains(
+                .restore(
+                    window: WindowKey(rawValue: 1), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 11),
+                    frame: rightHalf)))
+        #expect(
+            effects.contains(
+                .restore(
+                    window: WindowKey(rawValue: 2), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 12),
+                    frame: notesFrame)))
+    }
+
     // MARK: Rescue
 
     /// A window of `size` centred on the main display's visible frame.

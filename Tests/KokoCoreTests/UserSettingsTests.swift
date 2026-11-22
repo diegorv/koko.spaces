@@ -58,16 +58,21 @@ struct UserSettingsTests {
         #expect(settings == UserSettings())
     }
 
-    @Test func `restoring defaults gives today's hotkeys table, no border and no inset, and keeps the templates`() {
+    @Test
+    func
+        `restoring defaults gives today's hotkeys table, no border and no inset, and keeps the templates and variants`()
+    {
         let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
         let settings = UserSettings(
             focusBorderColor: orange, focusBorderWidth: 6, barTopInset: 54, templates: [mine],
             hotkeys: HotkeySettings(
-                switchModifiers: [.control, .option], newWorkspace: KeyCombination("T", modifiers: [.command])))
+                switchModifiers: [.control, .option], newWorkspace: KeyCombination("T", modifiers: [.command])),
+            variants: [3: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]])
 
         let restored = settings.withDefaultsRestored
 
-        #expect(restored == UserSettings(templates: [mine]))
+        #expect(restored == UserSettings(templates: [mine], variants: settings.variants))
+        #expect(restored.variants == [3: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]])
         #expect(restored.hotkeys.bindings == HotkeySettings().bindings)
         #expect(restored.focusBorder == nil)
         #expect(restored.focusBorderWidth == FocusBorderSettings.defaultWidth)

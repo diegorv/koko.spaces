@@ -110,6 +110,38 @@ struct NamePromptModelTests {
         #expect(NamePromptModel(state) == nil)
     }
 
+    @Test func `New variant is pre-filled with the lowest free "Variant n" and Rename with the variant's name`() throws
+    {
+        var state = launched()
+        _ = state.handle(.setBuildMode(true))
+        _ = state.handle(.addVariant(named: "Variant 3", on: Fixtures.mainDisplay.id))
+        _ = state.handle(.addVariant(named: "stacked", on: Fixtures.mainDisplay.id))
+        expectInvariantsHold(state)
+
+        let adding = try #require(NamePromptModel(state, isNamingVariant: true))
+        #expect(adding.kind == .newVariant)
+        #expect(adding.text == "Variant 2")
+        #expect(adding.workspace == WorkspaceID(rawValue: 1))
+        #expect(adding.display == Fixtures.mainDisplay.id)
+        let renaming = try #require(NamePromptModel(state, renamingVariant: 2))
+        #expect(renaming.kind == .renameVariant)
+        #expect(renaming.text == "stacked")
+        #expect(NamePromptModel(state, renamingVariant: 7) == nil)
+    }
+
+    @Test func `a new workspace's prompt, a rename and the template prompts each win over the variant prompts`() {
+        var state = launched()
+        _ = state.handle(.setBuildMode(true))
+
+        #expect(NamePromptModel(state, renaming: WorkspaceID(rawValue: 2), isNamingVariant: true)?.kind == .rename)
+        #expect(NamePromptModel(state, isNamingTemplate: true, renamingVariant: 0)?.kind == .saveTemplate)
+        #expect(NamePromptModel(state, renamingTemplate: "Wide", isNamingVariant: true)?.kind == .renameTemplate)
+        #expect(NamePromptModel(state, isNamingVariant: true, renamingVariant: 0)?.kind == .newVariant)
+
+        _ = state.handle(.newWorkspace)
+        #expect(NamePromptModel(state, isNamingVariant: true, renamingVariant: 0)?.kind == .newWorkspace)
+    }
+
     @Test
     func
         `on arrangement A a new workspace and the template prompts name the build display, and a rename the target display`()
@@ -138,6 +170,12 @@ struct NamePromptModelTests {
         #expect(renamingTemplate.kind == .renameTemplate)
         #expect(renamingTemplate.display == external)
         #expect(renamingTemplate.workspace == WorkspaceID(rawValue: 3))
+        for variantPrompt in [
+            NamePromptModel(state, isNamingVariant: true), NamePromptModel(state, renamingVariant: 0),
+        ] {
+            #expect(variantPrompt?.display == external)
+            #expect(variantPrompt?.workspace == WorkspaceID(rawValue: 3))
+        }
         let renaming = try #require(NamePromptModel(state, renaming: WorkspaceID(rawValue: 1)))
         #expect(renaming.kind == .rename)
         #expect(renaming.display == macBook)

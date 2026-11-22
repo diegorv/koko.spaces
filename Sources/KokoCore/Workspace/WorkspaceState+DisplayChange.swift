@@ -30,8 +30,8 @@ extension WorkspaceState {
     /// the new point. A window whose display is gone takes the main display
     /// as its display (invariant 8); every other window keeps its own.
     ///
-    /// Each workspace's arrangement for the new display configuration
-    /// [OQ-3]: with the same displays connected (another main display, a
+    /// Each arrangement of every variant of each workspace for the new
+    /// display configuration [OQ-3]: with the same displays connected (another main display, a
     /// display moved or at another resolution), the current one, its zone
     /// layout and zone placements unchanged and its free frames following
     /// their display. For a configuration seen before, the one stored
@@ -40,9 +40,9 @@ extension WorkspaceState {
     /// display's visible frame, and one whose display is gone on the main
     /// display's. For a configuration not seen yet, one seeded from the
     /// arrangement for the outgoing configuration, the most recently used one
-    /// (`seeded`). A member the arrangement does not place yet (it joined
-    /// elsewhere) gets a free placement at its window's frame, on its
-    /// window's display.
+    /// (`seeded`). In the active variant, a member the arrangement does not
+    /// place yet (it joined elsewhere) gets a free placement at its window's
+    /// frame, on its window's display.
     ///
     /// A focused display that is gone is no longer focused.
     ///
@@ -130,8 +130,10 @@ extension WorkspaceState {
             }
         }
 
-        for index in workspaces.indices {
-            let arrangements = workspaces[index].arrangements
+        for (index, variant) in workspaces.indices.flatMap({ index in
+            workspaces[index].variants.indices.map { (index, $0) }
+        }) {
+            let arrangements = workspaces[index].variants[variant].arrangements
             var arrangement: Arrangement
             if configuration == outgoing, let current = arrangements[configuration] {
                 arrangement = current
@@ -152,7 +154,9 @@ extension WorkspaceState {
             } else {
                 continue
             }
-            for member in workspaces[index].members.values where arrangement.placements[member.id] == nil {
+            // The other variants place such a member when they are activated.
+            let members = variant == workspaces[index].activeVariant ? Array(workspaces[index].members.values) : []
+            for member in members where arrangement.placements[member.id] == nil {
                 guard let key = member.window, let window = windows[key] else { continue }
                 let frame =
                     switch window.visibility {
@@ -161,7 +165,7 @@ extension WorkspaceState {
                     }
                 arrangement.placements[member.id] = .free(frame: frame, display: window.display)
             }
-            workspaces[index].arrangements[configuration] = arrangement
+            workspaces[index].variants[variant].arrangements[configuration] = arrangement
         }
     }
 

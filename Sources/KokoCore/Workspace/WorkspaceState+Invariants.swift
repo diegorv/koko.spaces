@@ -1,3 +1,5 @@
+import Foundation
+
 extension WorkspaceState {
     /// Every invariant the state breaks right now; empty when all hold.
     package func invariantViolations() -> [InvariantViolation] {
@@ -43,8 +45,12 @@ extension WorkspaceState {
             report(.everyWindowInExactlyOneWorkspace, "\(key) is in \(memberships[key, default: 0]) workspaces")
         }
 
-        // 3
-        for workspace in workspaces {
+        // 3, through the active variant; a workspace whose active variant is
+        // out of range breaks invariant 11 instead.
+        func activeArrangements(of workspace: Workspace) -> [DisplayConfigurationID: Arrangement] {
+            workspace.variants.indices.contains(workspace.activeVariant) ? workspace.arrangements : [:]
+        }
+        for workspace in workspaces where workspace.variants.indices.contains(workspace.activeVariant) {
             let placements = workspace.arrangements[configuration]?.placements ?? [:]
             for member in workspace.members.keys where placements[member] == nil {
                 report(.everyMemberPlaced, "member \(member) of \(workspace.id) has no placement")
@@ -85,7 +91,7 @@ extension WorkspaceState {
             }
         }
         for workspace in workspaces {
-            for (member, placement) in workspace.arrangements[configuration]?.placements ?? [:] {
+            for (member, placement) in activeArrangements(of: workspace)[configuration]?.placements ?? [:] {
                 if case .free(let frame, _) = placement, !isOnAKnownDisplay(frame) {
                     report(.framesOnAKnownDisplay, "member \(member) is placed on no display")
                 }
@@ -119,6 +125,29 @@ extension WorkspaceState {
         case (true, let display?) where !connected.contains(display):
             report(.buildDisplayWhileBuilding, "build display \(display.key) is not connected")
         case (true, _?), (false, nil): break
+        }
+
+        // 11
+        for workspace in workspaces {
+            let variants = workspace.variants
+            if !(1...Workspace.maximumVariants).contains(variants.count) {
+                report(.variantsWellFormed, "\(workspace.id) has \(variants.count) variants")
+            }
+            if !variants.indices.contains(workspace.activeVariant) {
+                report(.variantsWellFormed, "\(workspace.id) has active variant \(workspace.activeVariant)")
+            }
+            var names: Set<String> = []
+            for variant in variants {
+                let trimmed = variant.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty || trimmed != variant.name || !names.insert(trimmed.lowercased()).inserted {
+                    report(.variantsWellFormed, "\(workspace.id) has variant name \"\(variant.name)\"")
+                }
+                for arrangement in variant.arrangements.values {
+                    for member in arrangement.placements.keys where workspace.members[member] == nil {
+                        report(.variantsWellFormed, "\(workspace.id) variant \"\(variant.name)\" places \(member)")
+                    }
+                }
+            }
         }
 
         return violations

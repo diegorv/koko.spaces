@@ -16,18 +16,23 @@ package struct UserSettings: Equatable, Sendable {
     package var templates: [Template]
     /// The hotkeys, read at launch and recorded in the Settings window.
     package var hotkeys: HotkeySettings
+    /// The variants of each numbered workspace, by number, in order: a copy
+    /// of the runtime state's, which koko writes and reads back at launch.
+    package var variants: [Int: [VariantDefinition]]
 
     /// The built-in settings by default: no border, a width of 4, no inset,
-    /// no templates of your own, today's hotkeys.
+    /// no templates of your own, today's hotkeys, no variants.
     package init(
         focusBorderColor: FocusBorderSettings.Color? = nil, focusBorderWidth: Double = FocusBorderSettings.defaultWidth,
-        barTopInset: Double = 0, templates: [Template] = [], hotkeys: HotkeySettings = HotkeySettings()
+        barTopInset: Double = 0, templates: [Template] = [], hotkeys: HotkeySettings = HotkeySettings(),
+        variants: [Int: [VariantDefinition]] = [:]
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
         self.barTopInset = barTopInset
         self.templates = templates
         self.hotkeys = hotkeys
+        self.variants = variants
     }
 
     /// The border the focus border draws; nil without a colour, so no
@@ -37,8 +42,8 @@ package struct UserSettings: Equatable, Sendable {
     }
 
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
-    /// border and bar top inset, with your templates kept.
-    package var withDefaultsRestored: UserSettings { UserSettings(templates: templates) }
+    /// border and bar top inset, with your templates and the variants kept.
+    package var withDefaultsRestored: UserSettings { UserSettings(templates: templates, variants: variants) }
 
     /// The first-launch copy of the `focusBorderColor`, `focusBorderWidth`
     /// and `barTopInset` defaults keys' raw values, each nil when its key is

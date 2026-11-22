@@ -22,6 +22,14 @@ package struct BuildModePanelModel: Equatable, Sendable {
     /// "Save as template…", and overwriting one of yours, are enabled only
     /// while the workspace `display` shows has zones to save.
     package let canSaveTemplate: Bool
+    /// The names of the variants of the workspace `display` shows, in order.
+    package let variants: [String]
+    /// The index in `variants` of the active one, drawn filled.
+    package let activeVariant: Int
+    /// "New variant…" is enabled only below nine variants.
+    package let canAddVariant: Bool
+    /// A variant's "Delete…" is enabled only while there is another one.
+    package let canDeleteVariant: Bool
 
     /// `userTemplates` are your own, from the settings, listed after the
     /// built-in ones. The panel shows the workspace on the build display.
@@ -38,6 +46,10 @@ package struct BuildModePanelModel: Equatable, Sendable {
         current = templates.firstIndex { $0.zones == rects }
         canDelete = state.workspaces.count > state.displays.count
         canSaveTemplate = !(rects ?? []).isEmpty
+        variants = workspace.variants.map(\.name)
+        activeVariant = workspace.activeVariant
+        canAddVariant = workspace.variants.count < Workspace.maximumVariants
+        canDeleteVariant = workspace.variants.count > 1
     }
 
     /// True when the template at `index` in `templates` is one of yours,

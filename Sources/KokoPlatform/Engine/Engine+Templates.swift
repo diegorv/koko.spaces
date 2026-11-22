@@ -6,8 +6,7 @@ extension Engine {
     /// prompt; does nothing outside build mode or without zones there.
     package func openSaveTemplate() {
         guard state.desk.view == .building, !(state.activeZonesOnBuildDisplay ?? []).isEmpty else { return }
-        renaming = nil
-        renamingTemplate = nil
+        closePrompts()
         isNamingTemplate = true
     }
 
@@ -34,8 +33,7 @@ extension Engine {
     /// is never renamed.
     package func openRenameTemplate(named name: String) {
         guard state.desk.view == .building, let index = settings.indexOfTemplate(named: name) else { return }
-        renaming = nil
-        isNamingTemplate = false
+        closePrompts()
         renamingTemplate = settings.templates[index].name
     }
 

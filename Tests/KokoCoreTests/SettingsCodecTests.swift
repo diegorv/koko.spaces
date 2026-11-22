@@ -31,7 +31,15 @@ struct SettingsCodecTests {
                 buildMode: KeyCombination("/", modifiers: [.control, .option]),
                 showAll: KeyCombination("A", modifiers: [.control, .option]),
                 back: KeyCombination("`", modifiers: [.control]),
-                cycle: KeyCombination("]", modifiers: [.option, .command]))),
+                cycle: KeyCombination("]", modifiers: [.option, .command]),
+                cycleVariant: KeyCombination("V", modifiers: [.control, .option]))),
+        UserSettings(variants: [
+            3: [
+                VariantDefinition(name: "side by side", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)]),
+                VariantDefinition(name: "free", zones: []),
+            ],
+            1: [VariantDefinition(name: "Variant 1", zones: [ZoneRect(0, 0, 1, 1)])],
+        ]),
     ])
     func `settings round-trip`(settings: UserSettings) throws {
         #expect(try SettingsCodec.decode(SettingsCodec.encode(settings)) == settings)
@@ -45,6 +53,57 @@ struct SettingsCodecTests {
         #expect(settings.barTopInset == 0)
         #expect(settings.templates == [])
         #expect(settings.hotkeys == HotkeySettings())
+        #expect(settings.variants == [:])
+    }
+
+    @Test func `the variants are written by workspace number, each a name and its zones as fractions, in order`()
+        throws
+    {
+        let settings = UserSettings(variants: [
+            3: [
+                VariantDefinition(name: "side by side", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)]),
+                VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)]),
+            ]
+        ])
+        let expected = try object(
+            Data(
+                #"""
+                {"variants": {"3": [{"name": "side by side", "zones": [{"x": 0, "y": 0, "w": 0.5, "h": 1}, {"x": 0.5, "y": 0, "w": 0.5, "h": 1}]}, {"name": "stacked", "zones": [{"x": 0, "y": 0, "w": 1, "h": 1}]}]}}
+                """#.utf8))
+
+        let variants = try #require(try object(SettingsCodec.encode(settings))["variants"] as? NSDictionary)
+
+        #expect(variants == expected["variants"] as? NSDictionary)
+    }
+
+    @Test func `a file without variants reads none`() throws {
+        #expect(try SettingsCodec.decode(Data(#"{"schemaVersion": 1}"#.utf8)).variants == [:])
+    }
+
+    @Test(arguments: [
+        #"{"3": "side by side"}"#,
+        #"{"three": [{"name": "stacked", "zones": []}]}"#,
+        #"{"3": [{"name": "stacked"}]}"#,
+        #"[1, 2]"#,
+    ])
+    func `variants that do not decode are none, the rest of the file read and the error reported`(variants: String)
+        throws
+    {
+        let data = Data(#"{"schemaVersion": 1, "barTopInset": 30, "variants": \#(variants)}"#.utf8)
+
+        let decoded = try SettingsCodec.decodeReportingHotkeys(data)
+
+        #expect(decoded.settings == UserSettings(barTopInset: 30))
+        #expect(decoded.variantsError != nil)
+        #expect(decoded.hotkeysError == nil)
+    }
+
+    @Test func `variants that decode report no error`() throws {
+        let data = try SettingsCodec.encode(
+            UserSettings(variants: [2: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]]))
+
+        #expect(try SettingsCodec.decodeReportingHotkeys(data).variantsError == nil)
+        #expect(try SettingsCodec.decodeReportingHotkeys(Data(#"{"schemaVersion": 1}"#.utf8)).variantsError == nil)
     }
 
     @Test func `the file holds the schema version and the colour as a hex string, opaque without the alpha pair`()
@@ -95,10 +154,13 @@ struct SettingsCodecTests {
         let cycle = try #require(hotkeys["cycle"] as? [String: Any])
         #expect(cycle["key"] as? String == "C")
         #expect(cycle["modifiers"] as? [String] == ["control", "option", "command"])
+        let cycleVariant = try #require(hotkeys["cycleVariant"] as? [String: Any])
+        #expect(cycleVariant["key"] as? String == "L")
+        #expect(cycleVariant["modifiers"] as? [String] == ["control", "option", "command"])
         #expect(
             Set(hotkeys.keys) == [
                 "switchModifiers", "sendModifiers", "zoneModifiers", "newWorkspace", "buildMode", "showAll", "back",
-                "cycle",
+                "cycle", "cycleVariant",
             ])
     }
 
@@ -115,6 +177,9 @@ struct SettingsCodecTests {
                 == HotkeySettings(
                     sendModifiers: [.control, .shift], back: KeyCombination("Z", modifiers: [.option, .command])))
         #expect(try SettingsCodec.decode(data(root)).hotkeys.zoneModifiers == [.control, .option, .command])
+        #expect(
+            try SettingsCodec.decode(data(root)).hotkeys.cycleVariant
+                == KeyCombination("L", modifiers: [.control, .option, .command]))
     }
 
     @Test func `a letter written in lowercase is read as its key`() throws {

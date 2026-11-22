@@ -10,6 +10,8 @@ import SwiftUI
 /// typed name, and for Rename… on a template of yours it renames the
 /// template; the name must be one no other template has: the prompt says
 /// so, and its button stays disabled while the name is blank or taken.
+/// "New variant…" and a variant's Rename… work the same way, with a name no
+/// other variant of the workspace has.
 struct NamePromptView: View {
     let engine: Engine
     @State private var name: String
@@ -27,7 +29,8 @@ struct NamePromptView: View {
     var body: some View {
         if let model = NamePromptModel(
             engine.state, renaming: engine.renaming, isNamingTemplate: engine.isNamingTemplate,
-            renamingTemplate: engine.renamingTemplate)
+            renamingTemplate: engine.renamingTemplate, isNamingVariant: engine.isNamingVariant,
+            renamingVariant: engine.renamingVariant)
         {
             content(model)
         }
@@ -47,6 +50,15 @@ struct NamePromptView: View {
                     .font(.caption)
                     .foregroundStyle(isTaken ? .red : .secondary)
             }
+            if model.kind == .newVariant || model.kind == .renameVariant {
+                let isTaken = refusal(model) == .taken
+                Text(
+                    isTaken
+                        ? "Another variant has this name." : "Each variant of this workspace needs a name of its own."
+                )
+                .font(.caption)
+                .foregroundStyle(isTaken ? .red : .secondary)
+            }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { cancel(model) }
@@ -65,13 +77,16 @@ struct NamePromptView: View {
         }
     }
 
-    /// Why the typed name cannot be given to the template, nil when it can
-    /// or the prompt names a workspace.
+    /// Why the typed name cannot be given to the template or the variant,
+    /// nil when it can or the prompt names a workspace.
     private func refusal(_ model: NamePromptModel) -> TemplateNameRefusal? {
+        let workspace = engine.state.workspaces.first { $0.id == model.workspace }
         switch model.kind {
-        case .newWorkspace, .rename: nil
-        case .saveTemplate: engine.settings.refusal(forTemplateName: name)
-        case .renameTemplate: engine.settings.refusal(forTemplateName: name, renaming: model.text)
+        case .newWorkspace, .rename: return nil
+        case .saveTemplate: return engine.settings.refusal(forTemplateName: name)
+        case .renameTemplate: return engine.settings.refusal(forTemplateName: name, renaming: model.text)
+        case .newVariant: return workspace?.refusal(forVariantName: name)
+        case .renameVariant: return workspace?.refusal(forVariantName: name, renaming: engine.renamingVariant)
         }
     }
 
@@ -81,14 +96,17 @@ struct NamePromptView: View {
         case .rename: "Rename the workspace"
         case .saveTemplate: "Save the zones as a template"
         case .renameTemplate: "Rename the template"
+        case .newVariant: "Name the new variant"
+        case .renameVariant: "Rename the variant"
         }
     }
 
     private func confirmTitle(_ kind: NamePromptModel.Kind) -> String {
         switch kind {
         case .newWorkspace: "Create"
-        case .rename, .renameTemplate: "Rename"
+        case .rename, .renameTemplate, .renameVariant: "Rename"
         case .saveTemplate: "Save"
+        case .newVariant: "Add"
         }
     }
 
@@ -98,6 +116,8 @@ struct NamePromptView: View {
         case .rename: engine.confirmRename(to: name)
         case .saveTemplate: engine.confirmSaveTemplate(named: name)
         case .renameTemplate: engine.confirmRenameTemplate(to: name)
+        case .newVariant: engine.confirmNewVariant(named: name)
+        case .renameVariant: engine.confirmRenameVariant(to: name)
         }
     }
 
@@ -107,6 +127,8 @@ struct NamePromptView: View {
         case .rename: engine.cancelRename()
         case .saveTemplate: engine.cancelSaveTemplate()
         case .renameTemplate: engine.cancelRenameTemplate()
+        case .newVariant: engine.cancelNewVariant()
+        case .renameVariant: engine.cancelRenameVariant()
         }
     }
 }

@@ -183,6 +183,21 @@ struct LiveSettingsFileTests {
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
     }
 
+    @Test func `a hand edit to another field made after launch survives a variants write`() async throws {
+        defer { removeFolder() }
+        let file = LiveSettingsFile(folder: folder)
+        let atLaunch = file.load { _ in nil }
+        try writeFile(SettingsCodec.encode(UserSettings(focusBorderColor: orange, barTopInset: 30)))
+        let variants = [3: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]]
+        var withVariants = atLaunch
+        withVariants.variants = variants
+
+        await file.save(withVariants, fields: [.variants])
+
+        let expected = UserSettings(focusBorderColor: orange, barTopInset: 30, variants: variants)
+        #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
+    }
+
     private static let blue = FocusBorderSettings.Color(red: 0, green: 0, blue: 1, alpha: 1)
     private static let full = Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])
     private static let wide = Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])

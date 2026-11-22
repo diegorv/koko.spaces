@@ -30,19 +30,24 @@ struct EngineRuntimeStateTests {
             ]))
     }
 
-    private func makeEngine(file: FakeRuntimeStateFile, trustSource: FakeTrustSource = FakeTrustSource(initial: true))
-        -> Engine
-    {
+    private func makeEngine(
+        file: FakeRuntimeStateFile, trustSource: FakeTrustSource = FakeTrustSource(initial: true),
+        settings: UserSettings = UserSettings(),
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async -> Void = { _, _ in }
+    ) -> Engine {
         Engine(
             displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
             runtimeStateFile: file, bootSession: bootSession, trustSource: trustSource,
             nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
-            scheduler: scheduler)
+            scheduler: scheduler, settings: settings, saveSettings: saveSettings)
     }
 
     /// An Engine trusted from the start, run until its launch is handled.
-    private func launch(with file: FakeRuntimeStateFile) async -> Engine {
-        let engine = makeEngine(file: file)
+    private func launch(
+        with file: FakeRuntimeStateFile, settings: UserSettings = UserSettings(),
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async -> Void = { _, _ in }
+    ) async -> Engine {
+        let engine = makeEngine(file: file, settings: settings, saveSettings: saveSettings)
         engine.watchTrustAndTiling()
         await engine.launching?.value
         engine.finish()
@@ -156,6 +161,44 @@ struct EngineRuntimeStateTests {
         )
         #expect(engine.state == expected)
         #expect(try version2.writtenState()?.workspaces == expected.workspaces)
+    }
+
+    @Test
+    func `a runtime state with no variants, schema 3, is set aside and koko runs a first launch`() async throws {
+        _ = await launch(with: file)
+        let written = try #require(file.contents)
+        var root = try #require(try JSONSerialization.jsonObject(with: written) as? [String: Any])
+        root["schemaVersion"] = 3
+        var workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        for index in workspaces.indices {
+            let variants = try #require(workspaces[index]["variants"] as? [[String: Any]])
+            workspaces[index]["arrangements"] = variants.first?["arrangements"]
+            workspaces[index]["variants"] = nil
+            workspaces[index]["activeVariant"] = nil
+        }
+        root["workspaces"] = workspaces
+        let bytes = try JSONSerialization.data(withJSONObject: root)
+        let version3 = FakeRuntimeStateFile(contents: bytes)
+        let settings = UserSettings(barTopInset: 30, templates: [Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])])
+        final class Saves {
+            var fields: [Set<SettingsField>] = []
+        }
+        let saves = Saves()
+
+        let engine = await launch(with: version3, settings: settings) { _, fields in saves.fields.append(fields) }
+        await engine.settingsWriting?.value
+
+        #expect(version3.badContents == bytes)
+        // settings.json is kept: only the variants copy of the first launch is written.
+        #expect(engine.settings.templates == settings.templates)
+        #expect(engine.settings.barTopInset == 30)
+        #expect(saves.fields == [[.variants]])
+        var expected = WorkspaceState()
+        _ = expected.handle(
+            .launched(persisted: nil, observation: try #require(windowSystem.lastObservation), bootSession: bootSession)
+        )
+        #expect(engine.state == expected)
+        #expect(try version3.writtenState()?.workspaces == expected.workspaces)
     }
 
     // MARK: Writing after each event

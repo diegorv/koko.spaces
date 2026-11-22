@@ -1,0 +1,158 @@
+import Foundation
+
+extension WorkspaceState {
+    /// The one entry point for a variant change: the workspace at
+    /// `workspace` is arranged by its variant at `index` from now on, for
+    /// the current display configuration.
+    ///
+    /// 1. Each member the incoming variant places keeps that placement: the
+    ///    variant's memory.
+    /// 2. A member it does not place (it joined while another variant was
+    ///    active) takes its placement in `outgoing` (by default the active
+    ///    variant's arrangement), mapped: a zone goes to the incoming zone
+    ///    that overlaps it most, the first on a tie, as a template choice
+    ///    maps it; a free placement stays as it is. With no zones in the
+    ///    incoming variant, or no placement to map, it gets a free placement
+    ///    at its window's current frame (shown, else last shown) on its
+    ///    window's display.
+    /// 3. The variant becomes the active one. When a display shows the
+    ///    workspace, every shown member that is not left alone is restored,
+    ///    in window-key order, to its placement in that display's visible
+    ///    frame; a left-alone member gets its placement and is not moved. A
+    ///    hidden workspace gets no effect: its next switch restores its
+    ///    windows at the new placements.
+    /// 4. Focus, `lastFocused` and every other display stay as they are.
+    ///
+    /// An index the workspace has no variant at changes nothing.
+    mutating func activateVariant(_ index: Int, ofWorkspaceAt workspace: Int, outgoing: Arrangement? = nil)
+        -> [Effect]
+    {
+        guard workspaces[workspace].variants.indices.contains(index) else { return [] }
+        let configuration = currentConfiguration
+        let outgoing = outgoing ?? workspaces[workspace].arrangements[configuration]
+        var incoming =
+            workspaces[workspace].variants[index].arrangements[configuration]
+            ?? Arrangement(zoneLayout: nil, placements: [:])
+        for (id, member) in workspaces[workspace].members where incoming.placements[id] == nil {
+            switch outgoing?.placements[id] {
+            case .zone(let zone, let display)?:
+                if let from = outgoing?.zoneLayout?.zones.first(where: { $0.id == zone }),
+                    let to = incoming.zoneLayout?.zone(overlappingMost: from.rect)
+                {
+                    incoming.placements[id] = .zone(id: to.id, display: display)
+                }
+            case .free(let frame, let display)?:
+                incoming.placements[id] = .free(frame: frame, display: display)
+            case nil:
+                break
+            }
+            guard incoming.placements[id] == nil, let key = member.window, let window = windows[key] else { continue }
+            let frame =
+                switch window.visibility {
+                case .shown(let frame): frame
+                case .parked(let lastShown): lastShown
+                }
+            incoming.placements[id] = .free(frame: frame, display: window.display)
+        }
+        workspaces[workspace].variants[index].arrangements[configuration] = incoming
+        workspaces[workspace].activeVariant = index
+
+        guard let shownOn = desk.shown.first(where: { $0.value == workspaces[workspace].id })?.key,
+            let display = displays.first(where: { $0.id == shownOn })
+        else { return [] }
+        var restores: [Effect] = []
+        let members = workspaces[workspace].members.values.compactMap { member in
+            member.window.map { (key: $0, id: member.id) }
+        }
+        for (key, id) in members.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
+            guard let window = windows[key], !window.isLeftAlone, case .shown = window.visibility,
+                let placement = incoming.placements[id], let frame = frame(of: placement, in: incoming, on: display)
+            else { continue }
+            windows[key]?.visibility = .shown(frame: frame)
+            restores.append(.restore(window: key, binding: window.binding, frame: frame))
+        }
+        return restores
+    }
+
+    /// The `cycleVariant` rule (⌃⌥⌘L): the workspace shown on the target
+    /// display, in the normal and building views, is arranged by its next
+    /// variant, the first after the last (`activateVariant`). With one
+    /// variant, in show all, or with no workspace there, nothing changes.
+    mutating func cycleVariant() -> [Effect] {
+        guard desk.view != .showingAll, let display = targetDisplay,
+            let workspace = workspaces.firstIndex(where: { $0.id == desk.shown[display] }),
+            workspaces[workspace].variants.count > 1
+        else { return [] }
+        let next = (workspaces[workspace].activeVariant + 1) % workspaces[workspace].variants.count
+        return activateVariant(next, ofWorkspaceAt: workspace)
+    }
+
+    /// The `chooseVariant` rule: the workspace shown on the build display
+    /// `display` is arranged by its variant at `index`. Choosing the active
+    /// one again restores its windows to their placements, as choosing the
+    /// current template does. Any other display, or an index with no
+    /// variant, changes nothing.
+    mutating func chooseVariant(_ index: Int, on display: DisplayID) -> [Effect] {
+        guard let workspace = workspaceOnBuildDisplay(display) else { return [] }
+        return activateVariant(index, ofWorkspaceAt: workspace)
+    }
+
+    /// The `addVariant` rule: a copy of the active variant of the workspace
+    /// on the build display `display`, in every display configuration with
+    /// its placements, named `name` without its surrounding whitespace, is
+    /// added last and becomes the active one. No window moves. A refused
+    /// name (`Workspace.refusal(forVariantName:renaming:)`), a tenth variant
+    /// or any other display changes nothing.
+    mutating func addVariant(named name: String, on display: DisplayID) -> [Effect] {
+        guard let workspace = workspaceOnBuildDisplay(display),
+            workspaces[workspace].variants.count < Workspace.maximumVariants,
+            workspaces[workspace].refusal(forVariantName: name) == nil
+        else { return [] }
+        let copy = Variant(
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines), arrangements: workspaces[workspace].arrangements
+        )
+        workspaces[workspace].variants.append(copy)
+        workspaces[workspace].activeVariant = workspaces[workspace].variants.count - 1
+        return []
+    }
+
+    /// The `renameVariant` rule: the variant at `index` of the workspace on
+    /// the build display `display` takes `name` without its surrounding
+    /// whitespace and keeps its place. The name rules of `addVariant` apply,
+    /// but the variant may keep its own name in another case. Nothing moves.
+    mutating func renameVariant(_ index: Int, to name: String, on display: DisplayID) -> [Effect] {
+        guard let workspace = workspaceOnBuildDisplay(display), workspaces[workspace].variants.indices.contains(index),
+            workspaces[workspace].refusal(forVariantName: name, renaming: index) == nil
+        else { return [] }
+        workspaces[workspace].variants[index].name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return []
+    }
+
+    /// The `deleteVariant` rule: the variant at `index` of the workspace on
+    /// the build display `display` is removed, with its zones and
+    /// placements. Deleting the active variant activates the first one
+    /// after the removal (`activateVariant`), with the deleted variant's
+    /// arrangement as the outgoing one, so a member only it placed is mapped
+    /// from there. Deleting another keeps the active one. The last variant,
+    /// an index with no variant or any other display changes nothing.
+    mutating func deleteVariant(_ index: Int, on display: DisplayID) -> [Effect] {
+        guard let workspace = workspaceOnBuildDisplay(display), workspaces[workspace].variants.count > 1,
+            workspaces[workspace].variants.indices.contains(index)
+        else { return [] }
+        let active = workspaces[workspace].activeVariant
+        let deleted = workspaces[workspace].variants.remove(at: index)
+        guard index == active else {
+            if index < active { workspaces[workspace].activeVariant = active - 1 }
+            return []
+        }
+        workspaces[workspace].activeVariant = 0
+        return activateVariant(0, ofWorkspaceAt: workspace, outgoing: deleted.arrangements[currentConfiguration])
+    }
+
+    /// The index of the workspace shown on `display` when it is the build
+    /// display; nil outside build mode or for any other display.
+    private func workspaceOnBuildDisplay(_ display: DisplayID) -> Int? {
+        guard display == desk.buildDisplay else { return nil }
+        return workspaces.firstIndex { $0.id == desk.shown[display] }
+    }
+}

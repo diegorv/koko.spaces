@@ -36,7 +36,8 @@ struct RandomSequenceTests {
     /// every display and was rescued, survived a crash, a quit or a reboot,
     /// or was dragged, snapped, put in a zone by a hotkey or placed freely, changed workspace by
     /// crossing to another display, seen there or dropped there,
-    /// or moved by a new template, in which no digit switched or found no
+    /// or moved by a new template, in which no workspace changed its active
+    /// variant, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, never
     /// entered on a display other than the main one, no
     /// workspace renamed or no new workspace cancelled, or in which show all
@@ -91,6 +92,7 @@ struct RandomSequenceTests {
         var arms = 0
         var snaps = 0
         var zonePuts = 0
+        var variantChanges = 0
         var freeDrops = 0
         var crossingsByObservation = 0
         var crossingsByDrop = 0
@@ -158,7 +160,7 @@ struct RandomSequenceTests {
                 replugRestores += Self.returningWorkspacesShownAgain(before: before, after: state)
             case .activated:
                 if state.workspaces.map(\.lastFocused) != before.workspaces.map(\.lastFocused) { focuses += 1 }
-            case .launched(let persisted, _, let bootSession):
+            case .launched(let persisted, _, let bootSession, _):
                 guard persisted != nil else { break }
                 let kept = state.windows.keys.count { before.windows[$0] != nil }
                 if bootSession == before.bootSession {
@@ -216,6 +218,9 @@ struct RandomSequenceTests {
                 }
             case .putFrontWindowInZone:
                 if state.workspaces.map(\.arrangements) != before.workspaces.map(\.arrangements) { zonePuts += 1 }
+            case .cycleVariant, .chooseVariant, .addVariant, .renameVariant, .deleteVariant:
+                let active = { (state: WorkspaceState) in state.workspaces.map { [$0.id.rawValue, $0.activeVariant] } }
+                if active(state) != active(before) { variantChanges += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone:
                 break
             }
@@ -268,6 +273,7 @@ struct RandomSequenceTests {
         #expect(arms > 0, "seed \(seed)")
         #expect(snaps > 0, "seed \(seed)")
         #expect(zonePuts > 0, "seed \(seed)")
+        #expect(variantChanges > 0, "seed \(seed)")
         #expect(freeDrops > 0, "seed \(seed)")
         #expect(crossingsByObservation > 0, "seed \(seed)")
         #expect(crossingsByDrop > 0, "seed \(seed)")
@@ -356,8 +362,8 @@ struct RandomSequenceTests {
                 }
             case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
                 .sendFrontWindow, .newWorkspace, .cancelNewWorkspace,
-                .setBuildMode, .toggleBuildMode, .chooseTemplate, .rename, .showAll, .delete, .pointer, .quit,
-                .parkLanded:
+                .setBuildMode, .toggleBuildMode, .chooseTemplate, .cycleVariant, .chooseVariant, .addVariant,
+                .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit, .parkLanded:
                 break
             }
         }

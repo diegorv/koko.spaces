@@ -9,8 +9,7 @@ extension Engine {
     /// workspace of the display whose menu bar was clicked.
     package func openRename() {
         guard let target = state.targetWorkspace else { return }
-        isNamingTemplate = false
-        renamingTemplate = nil
+        closePrompts()
         renaming = target.id
     }
 

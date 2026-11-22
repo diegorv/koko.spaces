@@ -23,6 +23,13 @@ struct HotkeyBindingTests {
         #expect(binding.event == .cycleZone)
     }
 
+    @Test func `⌃⌥⌘L cycles the variants of the target display's workspace`() throws {
+        let binding = try #require(table.first { $0.keys == KeyCombination("L", modifiers: hyper) })
+
+        #expect(binding.event == .cycleVariant)
+        #expect(table.last == binding)
+    }
+
     @Test func `⌃⌥⌘F1 … ⌃⌥⌘F9 put the front window in zones 1 to 9`() throws {
         for (number, key) in zip(1..., KeyCombination.functionKeys) {
             let binding = try #require(table.first { $0.keys == KeyCombination(key, modifiers: hyper) })
@@ -53,7 +60,7 @@ struct HotkeyBindingTests {
 
         #expect(
             names == (1...9).map { "⌃⌥⌘\($0)" } + (1...9).map { "⌃⌥⌘⇧\($0)" } + (1...9).map { "⌃⌥⌘F\($0)" } + [
-                "⌃⌥⌘N", "⌃⌥⌘M", "⌃⌥⌘0", "⌃⌥⌘B", "⌃⌥⌘C",
+                "⌃⌥⌘N", "⌃⌥⌘M", "⌃⌥⌘0", "⌃⌥⌘B", "⌃⌥⌘C", "⌃⌥⌘L",
             ])
     }
 

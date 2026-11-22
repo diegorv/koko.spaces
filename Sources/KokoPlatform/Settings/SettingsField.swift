@@ -10,6 +10,8 @@ package enum SettingsField: CaseIterable, Hashable, Sendable {
     case templates
     /// The hotkeys as a set: a set is used or refused whole.
     case hotkeys
+    /// Every numbered workspace's variants, written whole from the runtime state.
+    case variants
 }
 
 extension UserSettings {
@@ -22,6 +24,7 @@ extension UserSettings {
             case .barTopInset: barTopInset = other.barTopInset
             case .templates: templates = other.templates
             case .hotkeys: hotkeys = other.hotkeys
+            case .variants: variants = other.variants
             }
         }
     }

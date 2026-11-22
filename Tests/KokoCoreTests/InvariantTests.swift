@@ -201,6 +201,7 @@ struct InvariantTests {
         other.arrangements[state.currentConfiguration]?.placements[member] =
             .free(frame: frame, display: Fixtures.mainDisplay.id)
         state.workspaces[0].members = [:]
+        state.workspaces[0].forgetPlacements(of: member)
         state.workspaces.append(other)
 
         #expect(state.invariantViolations().map(\.invariant) == [.deskShowsTheActiveWorkspace])
@@ -213,6 +214,7 @@ struct InvariantTests {
         other.arrangements[state.currentConfiguration]?.placements[member] =
             .free(frame: frame, display: Fixtures.mainDisplay.id)
         state.workspaces[0].members = [:]
+        state.workspaces[0].forgetPlacements(of: member)
         state.workspaces.append(other)
         state.cleanShutdown = true
 
@@ -250,6 +252,47 @@ struct InvariantTests {
         state.workspaces.append(secondWorkspace(in: state, number: second))
 
         #expect(state.invariantViolations().map(\.invariant) == [.numbersUniqueAndInRange])
+    }
+
+    @Test(arguments: [0, 10])
+    func `the checker reports a workspace with no variant or more than nine`(count: Int) {
+        var state = stateWithOneWindow
+        let variant = state.workspaces[0].variants[0]
+        state.workspaces[0].variants = (0..<count).map {
+            Variant(name: "Variant \($0 + 1)", arrangements: variant.arrangements)
+        }
+
+        #expect(Set(state.invariantViolations().map(\.invariant)) == [.variantsWellFormed])
+    }
+
+    @Test(arguments: [-1, 2])
+    func `the checker reports an active variant out of range`(index: Int) {
+        var state = stateWithOneWindow
+        state.workspaces[0].variants.append(Variant(name: "stacked", arrangements: state.workspaces[0].arrangements))
+        state.workspaces[0].activeVariant = 1
+        #expect(state.invariantViolations() == [])
+        state.workspaces[0].activeVariant = index
+
+        #expect(state.invariantViolations().map(\.invariant) == [.variantsWellFormed])
+    }
+
+    @Test(arguments: ["", "  ", " stacked", "Stacked", "VARIANT 1"])
+    func `the checker reports a blank, untrimmed or repeated variant name, ignoring case`(name: String) {
+        var state = stateWithOneWindow
+        state.workspaces[0].variants.append(Variant(name: "stacked", arrangements: state.workspaces[0].arrangements))
+        state.workspaces[0].variants.append(Variant(name: name, arrangements: state.workspaces[0].arrangements))
+
+        #expect(state.invariantViolations().map(\.invariant) == [.variantsWellFormed])
+    }
+
+    @Test func `the checker reports a variant that places a member the workspace does not have`() {
+        var state = stateWithOneWindow
+        var stacked = Variant(name: "stacked", arrangements: state.workspaces[0].arrangements)
+        stacked.arrangements[DisplayConfigurationID(rawValue: "elsewhere")] = Arrangement(
+            zoneLayout: nil, placements: [MemberID(rawValue: 7): .free(frame: frame, display: Fixtures.mainDisplay.id)])
+        state.workspaces[0].variants.append(stacked)
+
+        #expect(state.invariantViolations().map(\.invariant) == [.variantsWellFormed])
     }
 
     @Test func `the checker reports a tracked window on a display that is not connected`() {

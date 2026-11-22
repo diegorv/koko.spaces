@@ -9,13 +9,13 @@ extension WorkspaceState {
             guard case .launched = event else { return [] }
         }
         switch event {
-        case .launched(let persisted, let observation, let bootSession):
+        case .launched(let persisted, let observation, let bootSession, let variants):
             // A damaged state without its active workspace is no state to resume.
             guard let persisted, let main = persisted.mainDisplay, persisted.shownWorkspace(on: main.id) != nil
             else {
-                return firstLaunch(observation: observation, bootSession: bootSession)
+                return firstLaunch(observation: observation, bootSession: bootSession, variants: variants)
             }
-            return relaunch(from: persisted, observation: observation, bootSession: bootSession)
+            return relaunch(from: persisted, observation: observation, bootSession: bootSession, variants: variants)
         case .observed(let observation):
             // Rescue follows the observed rule here rather than inside
             // `observe`, which `relaunch` runs with its effects dropped. Like
@@ -69,6 +69,16 @@ extension WorkspaceState {
             return setBuildMode(desk.view != .building)
         case .chooseTemplate(let template, let display):
             return chooseTemplate(template, on: display)
+        case .cycleVariant:
+            return cycleVariant()
+        case .chooseVariant(let index, let display):
+            return chooseVariant(index, on: display)
+        case .addVariant(let name, let display):
+            return addVariant(named: name, on: display)
+        case .renameVariant(let index, let name, let display):
+            return renameVariant(index, to: name, on: display)
+        case .deleteVariant(let index, let display):
+            return deleteVariant(index, on: display)
         case .rename(let workspace, let name):
             return rename(workspace, to: name)
         case .showAll:
@@ -86,12 +96,16 @@ extension WorkspaceState {
     /// Workspace 1, shown on the main display in the normal view, with a
     /// copy of the default template there (OQ-6); with no main display it
     /// is shown nowhere until one is observed (`adoptDisplays`). Every other
-    /// display gets an empty workspace (`assignWorkspacesToDisplays`). Every
+    /// display gets an empty workspace (`assignWorkspacesToDisplays`). Each
+    /// numbered workspace takes its `variants` entry (`adoptVariantDefinitions`)
+    /// and starts on its first variant. Every
     /// managed window whose centre is on a display becomes a tracked, shown
     /// member of the workspace shown there, with a free placement on that
     /// display at its observed frame, and nothing on screen moves; managed
     /// windows centred on no display are rescued.
-    private mutating func firstLaunch(observation: Observation, bootSession: BootSessionID) -> [Effect] {
+    private mutating func firstLaunch(
+        observation: Observation, bootSession: BootSessionID, variants: [Int: [VariantDefinition]]
+    ) -> [Effect] {
         self = WorkspaceState()
         self.bootSession = bootSession
         displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
@@ -104,6 +118,9 @@ extension WorkspaceState {
 
         if let main = mainDisplay { desk.shown[main.id] = workspace.id }
         assignWorkspacesToDisplays()
+        adoptVariantDefinitions(variants, savedIn: nil)
+        // No member yet, so nothing is placed by the variant left.
+        for index in workspaces.indices { workspaces[index].activeVariant = 0 }
         for app in observation.apps {
             guard case .answered(let candidates) = app.answer else { continue }
             for candidate in candidates where eligibility.isManaged(candidate, of: app, at: observation.time) {

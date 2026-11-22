@@ -4,7 +4,11 @@ extension WorkspaceState {
     package static let processStartTolerance = 0.5
 
     /// The `launched(persisted, …)` rows of the spec's "Core rules": the
-    /// persisted workspaces, numbers, names, zone layouts and desk are kept.
+    /// persisted workspaces, numbers, names, zone layouts and desk are kept,
+    /// and the variants of settings.json are read back
+    /// (`adoptVariantDefinitions`) once the displays are adopted, so the
+    /// active variant they remove still has an arrangement in the current
+    /// configuration to map its members from.
     ///
     /// In the same boot session a window record is re-matched by live
     /// binding: its pid is running with a process start within
@@ -27,10 +31,14 @@ extension WorkspaceState {
     /// adopted as any display change is (`adoptDisplays`): the workspace of
     /// one that is gone waits as its `returning` workspace, its windows
     /// still members and parked, and comes back when it is plugged in.
-    /// Unknown windows centred on no display are rescued, and shown windows
-    /// over the bar are moved below it (`keepBelowBar`).
+    /// Every workspace is then arranged by its first variant
+    /// (`activateVariant`): the shown ones' windows are restored to its
+    /// placements before any park, and a hidden one's next switch restores
+    /// them there. Unknown windows centred on no display are rescued, and
+    /// shown windows over the bar are moved below it (`keepBelowBar`).
     mutating func relaunch(
-        from persisted: WorkspaceState, observation: Observation, bootSession: BootSessionID
+        from persisted: WorkspaceState, observation: Observation, bootSession: BootSessionID,
+        variants: [Int: [VariantDefinition]] = [:]
     ) -> [Effect] {
         let isSameBoot = persisted.bootSession == bootSession
         self = persisted
@@ -72,7 +80,16 @@ extension WorkspaceState {
         assignWorkspacesToDisplays()
         isDeskReassertPending = false
         takeVisibilities(from: observation)
-        let moves = rescue(observation) + reassertEveryDisplay()
+        let adopted = adoptVariantDefinitions(variants, savedIn: persisted.currentConfiguration)
+        // A relaunch starts every workspace on its first variant, the
+        // default, and one whose variants settings.json changed on it too.
+        var activations: [Effect] = []
+        for index in workspaces.indices {
+            let id = workspaces[index].id
+            guard workspaces[index].activeVariant != 0 || adopted.keys.contains(id) else { continue }
+            activations += activateVariant(0, ofWorkspaceAt: index, outgoing: adopted[id] ?? nil)
+        }
+        let moves = activations + rescue(observation) + reassertEveryDisplay()
         // After the moves, which put their windows below the bar already;
         // restores come first in a batch.
         return keepBelowBar(beingMoved: []) + moves

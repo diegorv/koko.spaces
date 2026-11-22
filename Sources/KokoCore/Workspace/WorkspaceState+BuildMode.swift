@@ -1,11 +1,11 @@
 import Foundation
 
 extension WorkspaceState {
-    /// The zone rects of the one layout of the workspace shown on the build
-    /// display, for the current display configuration, in layout order: what
-    /// the build-mode panel compares with the templates and what Save as
-    /// template keeps. Nil outside build mode or while that workspace has no
-    /// layout.
+    /// The zone rects of the active variant's layout of the workspace shown
+    /// on the build display, for the current display configuration, in
+    /// layout order: what the build-mode panel compares with the templates
+    /// and what Save as template keeps. Nil outside build mode or while that
+    /// workspace has no layout.
     package var activeZonesOnBuildDisplay: [ZoneRect]? {
         guard let build = desk.buildDisplay else { return nil }
         return shownWorkspace(on: build)?.arrangements[currentConfiguration]?.zoneLayout?.zones.map(\.rect)
@@ -44,39 +44,31 @@ extension WorkspaceState {
     }
 
     /// The `chooseTemplate` rule: a copy of `template` with new zone ids
-    /// replaces the zone layout of the workspace shown on `display`, the
-    /// build display, for the current display configuration only (UX-8).
-    /// Each member in a zone, whatever display its placement names, moves to
-    /// the new zone that overlaps its old one most (the first of them on a
-    /// tie), and a shown window that is not left alone is restored there in
-    /// `display`'s visible frame, in window-key order. Free placements stay.
-    /// A template with no zones, or any display but the build display
-    /// (outside build mode there is none), changes nothing.
+    /// replaces the zone layout of the active variant of the workspace shown
+    /// on `display`, the build display, for the current display configuration
+    /// only (UX-8). Each member in a zone, whatever display its placement
+    /// names, moves to the new zone that overlaps its old one most (the
+    /// first of them on a tie, `Arrangement.replaceZones`), and a shown
+    /// window that is not left alone is restored there in `display`'s
+    /// visible frame, in window-key order. Free placements stay. A template
+    /// with no zones, or any display but the build display (outside build
+    /// mode there is none), changes nothing.
     mutating func chooseTemplate(_ template: Template, on display: DisplayID) -> [Effect] {
         guard !template.zones.isEmpty, display == desk.buildDisplay,
             let shown = displays.first(where: { $0.id == display }),
             let workspace = workspaces.firstIndex(where: { $0.id == desk.shown[display] })
         else { return [] }
         let configuration = currentConfiguration
-        let empty = Arrangement(zoneLayout: nil, placements: [:])
-        var arrangement = workspaces[workspace].arrangements[configuration] ?? empty
-        let old = arrangement.zoneLayout?.zones ?? []
-        let layout = ZoneLayout(copying: template, ids: &nextIDs)
-        arrangement.zoneLayout = layout
-
-        var moved: [WindowKey: Frame] = [:]
-        for (member, placement) in arrangement.placements {
-            // `max(by:)` keeps the first of equal elements.
-            guard case .zone(let id, let placedFrom) = placement, let from = old.first(where: { $0.id == id }),
-                let to = layout.zones.max(by: { overlap($0.rect, from.rect) < overlap($1.rect, from.rect) })
-            else { continue }
-            arrangement.placements[member] = .zone(id: to.id, display: placedFrom)
-            if let key = workspaces[workspace].members[member]?.window {
-                moved[key] = Frame(ZoneGeometry.frame(for: to.rect.fraction, in: shown.visibleFrame.rect))
-            }
-        }
+        var arrangement =
+            workspaces[workspace].arrangements[configuration] ?? Arrangement(zoneLayout: nil, placements: [:])
+        let zones = arrangement.replaceZones(with: template.zones, ids: &nextIDs)
         workspaces[workspace].arrangements[configuration] = arrangement
 
+        var moved: [WindowKey: Frame] = [:]
+        for (member, zone) in zones {
+            guard let key = workspaces[workspace].members[member]?.window else { continue }
+            moved[key] = Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: shown.visibleFrame.rect))
+        }
         var restores: [Effect] = []
         for key in moved.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
             guard let window = windows[key], let frame = moved[key], !window.isLeftAlone,
@@ -86,13 +78,6 @@ extension WorkspaceState {
             restores.append(.restore(window: key, binding: window.binding, frame: frame))
         }
         return restores
-    }
-
-    /// The area two zones share, in fractions of the display.
-    private func overlap(_ a: ZoneRect, _ b: ZoneRect) -> Double {
-        let width = min(a.x + a.w, b.x + b.w) - max(a.x, b.x)
-        let height = min(a.y + a.h, b.y + b.h) - max(a.y, b.y)
-        return max(width, 0) * max(height, 0)
     }
 
     /// The `rename` rule: the name loses its surrounding whitespace and

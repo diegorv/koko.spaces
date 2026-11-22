@@ -38,6 +38,13 @@ package final class Engine {
     /// it is renamed or cancelled; nil while none is. Not core state, like
     /// `renaming`.
     package internal(set) var renamingTemplate: String?
+    /// True while "New variant…" asks for the new variant's name, until it
+    /// is added or cancelled. Not core state, like `renaming`.
+    package internal(set) var isNamingVariant = false
+    /// The index of the variant of the build display's workspace whose
+    /// rename prompt is open, until it is renamed or cancelled; nil while
+    /// none is. Not core state, like `renaming`.
+    package internal(set) var renamingVariant: Int?
     /// True while a Settings window row records a hotkey; the hotkeys are
     /// unregistered meanwhile, so the press reaches the row. Not core state,
     /// like `renaming`.
@@ -257,13 +264,23 @@ package final class Engine {
         }
         let before = state
         let effects = state.handle(event)
-        // The template prompts belong to build mode: once it ends (Done,
-        // Esc, a switch) the save has nothing left to save, and a rename
-        // closes with the panel it was opened from.
+        // The template and variant prompts belong to build mode: once it
+        // ends (Done, Esc, a switch) the save has nothing left to save, and
+        // a rename closes with the panel it was opened from.
         if state.desk.view != .building {
             isNamingTemplate = false
             renamingTemplate = nil
+            isNamingVariant = false
+            renamingVariant = nil
         }
+        // The rename names its variant by index, and the panel stays
+        // clickable while the prompt is open: a variant added, deleted or
+        // renamed meanwhile could shift that index onto another variant.
+        func buildVariantNames(_ state: WorkspaceState) -> [String]? {
+            state.desk.buildDisplay.flatMap { state.shownWorkspace(on: $0) }?.variants.map(\.name)
+        }
+        if renamingVariant != nil, buildVariantNames(before) != buildVariantNames(state) { renamingVariant = nil }
+        writeVariantsIfChanged()
         didHandle?(event, effects)
         if case .quit = event {
             cancelTitleWrite()

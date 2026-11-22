@@ -59,6 +59,19 @@ struct FirstLaunchTests {
                 })
     }
 
+    @Test func `Workspace 1 starts with one variant, "Variant 1", holding Halves`() throws {
+        var state = WorkspaceState()
+        _ = state.handle(Fixtures.firstLaunch())
+
+        let workspace = try #require(state.workspaces.first)
+        let halves = try #require(BuiltInTemplates.all.first { $0.name == "Halves" })
+        #expect(workspace.variants.map(\.name) == ["Variant 1"])
+        #expect(workspace.activeVariant == 0)
+        #expect(
+            workspace.variants[0].arrangements[state.currentConfiguration]?.zoneLayout?.zones.map(\.rect)
+                == halves.zones)
+    }
+
     @Test func `a first launch records the boot session and is not a clean shutdown`() {
         let state = Fixtures.launchedState()
 

@@ -3,10 +3,12 @@ import KokoPlatform
 import SwiftUI
 
 /// The build-mode panel's content, drawn from the build-mode panel model:
-/// the workspace number and name, the template picker for the main display,
-/// "Delete workspace…", "Save as template…" and Done. Each of your
-/// templates has a context menu to rename it or overwrite it with the zones
-/// being built. Every control sends its event at once; there is nothing to save.
+/// the workspace number and name, the row of its variants with "New
+/// variant…", the template picker for the build display, "Delete
+/// workspace…", "Save as template…" and Done. Each variant has a context
+/// menu to rename or delete it, and each of your templates one to rename it
+/// or overwrite it with the zones being built. Every control sends its event
+/// at once; there is nothing to save.
 struct BuildModePanelView: View {
     /// Tiles per row: the built-in templates fill the first row, and yours
     /// wrap onto the rows below, so a long list still fits.
@@ -41,6 +43,7 @@ struct BuildModePanelView: View {
                     .focused($isNameFocused)
                     .onSubmit { commitName(model) }
             }
+            variantRow(model)
             if model.templates.count > Self.columns.count * Self.visibleRows {
                 ScrollView { templateGrid(model) }
                     .frame(height: CGFloat(Self.visibleRows) * Self.rowHeight)
@@ -64,6 +67,44 @@ struct BuildModePanelView: View {
         .onChange(of: isNameFocused) { _, focused in if !focused { commitName(model) } }
         // Done, Esc, ⌃⌥⌘M and a switch all end build mode: the typed name is kept.
         .onDisappear { commitName(model) }
+    }
+
+    /// One button per variant, the active one filled like the current
+    /// template, then "New variant…".
+    private func variantRow(_ model: BuildModePanelModel) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Array(model.variants.enumerated()), id: \.offset) { index, name in
+                    let isActive = index == model.activeVariant
+                    Button {
+                        engine.send(.chooseVariant(index, on: model.display))
+                    } label: {
+                        Text(name).lineLimit(1)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5).fill(
+                                    isActive ? Color.accentColor.opacity(0.25) : Color.clear)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5).stroke(
+                                    isActive ? Color.accentColor : Color.secondary, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .help("\(name)\nControl-click to rename or delete it.")
+                    .contextMenu {
+                        Button("Rename…") { engine.openRenameVariant(index) }
+                        Button("Delete…") {
+                            VariantDeleteConfirmation.ask(
+                                engine: engine, variant: index, named: name, on: model.display)
+                        }
+                        .disabled(!model.canDeleteVariant)
+                    }
+                }
+                Button("New variant…") { engine.openNewVariant() }
+                    .disabled(!model.canAddVariant)
+            }
+        }
     }
 
     private func templateGrid(_ model: BuildModePanelModel) -> some View {

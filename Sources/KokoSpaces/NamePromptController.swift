@@ -6,8 +6,9 @@ import SwiftUI
 /// Owns the name prompt (SW-17): a floating, non-activating panel hosting
 /// `NamePromptView`, shown while the name prompt model exists: for a new
 /// workspace, for the workspace Rename… asks a new name for, for the
-/// template Save as template… asks a name for, or for the template of
-/// yours Rename… asks a new name for. It makes
+/// template Save as template… asks a name for, for the template of yours
+/// Rename… asks a new name for, or for the variant "New variant…" or a
+/// variant's Rename… asks a name for. It makes
 /// itself key, Spotlight-style, so typing reaches its field while the app
 /// the user works in stays active: `NSApp.activate()` can be refused.
 final class NamePromptController {
@@ -29,14 +30,15 @@ final class NamePromptController {
     /// asks for a new one, Save as template… for a template's or a
     /// template's Rename… for its new one, and hides it once the name is
     /// confirmed or the prompt is cancelled. A new workspace's prompt
-    /// replaces a pending rename or template prompt,
+    /// replaces a pending rename, template or variant prompt,
     /// which then does not come back.
     func watchPrompt() {
         promptWatch = Task { [weak self, engine] in
             for await model in Observations({
                 NamePromptModel(
                     engine.state, renaming: engine.renaming, isNamingTemplate: engine.isNamingTemplate,
-                    renamingTemplate: engine.renamingTemplate)
+                    renamingTemplate: engine.renamingTemplate, isNamingVariant: engine.isNamingVariant,
+                    renamingVariant: engine.renamingVariant)
             }) {
                 guard let self else { return }
                 if let model {
@@ -44,6 +46,8 @@ final class NamePromptController {
                         engine.cancelRename()
                         engine.cancelSaveTemplate()
                         engine.cancelRenameTemplate()
+                        engine.cancelNewVariant()
+                        engine.cancelRenameVariant()
                     }
                     show(model)
                 } else {
@@ -69,6 +73,8 @@ final class NamePromptController {
             case .rename: "Rename workspace"
             case .saveTemplate: "Save as template"
             case .renameTemplate: "Rename template"
+            case .newVariant: "New variant"
+            case .renameVariant: "Rename variant"
             }
         guard !panel.isVisible || placedFor?.kind != model.kind || placedFor?.workspace != model.workspace
         else { return }

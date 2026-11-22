@@ -27,4 +27,8 @@ package enum Invariant: Equatable, Sendable, CaseIterable {
     case noWorkspaceShownTwice
     /// 10. `desk.buildDisplay` is set exactly when the view is building, and it names a connected display.
     case buildDisplayWhileBuilding
+    /// 11. Every workspace has 1 to 9 variants and `activeVariant` names one of them. Variant names are
+    ///     trimmed, not blank and unique ignoring case. No variant, in any configuration, places a member
+    ///     the workspace does not have.
+    case variantsWellFormed
 }
