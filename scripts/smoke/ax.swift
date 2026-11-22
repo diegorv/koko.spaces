@@ -26,7 +26,11 @@ if bid == "focused" {
 // window and brings the app to the front.
 if bid == "window", CommandLine.arguments.count >= 4, let id = CGWindowID(CommandLine.arguments[2]) {
     let args = CommandLine.arguments
+    // A minimized Terminal window is missing from the single-window query but
+    // still in the full list, so that is the fallback.
     let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]])?.first
+        ?? (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]])?
+            .first { ($0[kCGWindowNumber as String] as? CGWindowID) == id }
     guard let pid = info?[kCGWindowOwnerPID as String] as? pid_t else { print("not found"); exit(1) }
     let owner = AXUIElementCreateApplication(pid)
     let windows = (attr(owner, kAXWindowsAttribute) as? [AXUIElement]) ?? []
