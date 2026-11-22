@@ -1,0 +1,22 @@
+# 01: A template change and back keeps each window on its side
+
+**What to build:** Choosing a template moves each zoned window to the new zone that overlaps its old zone the most, the first on a tie (`docs/spec/build-mode-and-templates.md`, "Choosing a template"). Going Halves → Full → Halves therefore puts every window in the left half: on 2026-11-22, KokoBrain was on the left and Claude on the right of workspace 3; after Full and back to Halves both were on the left. The owner switches a workspace between "two apps side by side" and "one zone with the apps stacked" and expects the side-by-side view to come back as it was. Going back to a layout the workspace had before restores each window to the zone it had in that layout.
+
+**Files:** Sources/KokoCore/, Tests/KokoCoreTests/, docs/spec/
+
+**Blocked by:** none
+
+**Status:** needs-triage
+
+**Notes:**
+
+- Likely shape: each workspace remembers, per template (built-in or the owner's, by name) and display configuration, the zone each member had the last time that template was applied. Applying a template the workspace has a memory for restores those zones; a window with no memory (new since) falls back to today's overlap rule. aeroespace-space calls these variants: several named presets per workspace and one default.
+- Open questions for the owner:
+  1. Is the memory per template name, or a small set of named variants per workspace ("code", "stack") that a hotkey or the panel switches between?
+  2. Should a divider moved inside a layout be remembered with it?
+  3. Should switching variants be one hotkey (cycle) or the build panel only?
+- Multiple displays: the memory is per display configuration, like the zone layout (MVP 03 Issue 12).
+
+- [ ] The owner answers the open questions (recorded in Comments), then the Issue is set to ready-for-agent with test-first criteria.
+
+## Comments
