@@ -690,6 +690,124 @@ struct CrossingDisplaysTests {
         #expect(state.focusedDisplay == from)
     }
 
+    /// What an observation reports as the frontmost app's focused window.
+    enum Frontmost: CaseIterable, CustomTestStringConvertible {
+        /// Notes' window, tracked and shown on the AW2724HF.
+        case notes
+        /// A window koko does not track.
+        case untracked
+        /// Notes' window, in an observation of a display change.
+        case notesAfterADisplayChange
+
+        var testDescription: String {
+            switch self {
+            case .notes: "Notes"
+            case .untracked: "an untracked window"
+            case .notesAfterADisplayChange: "Notes after a display change"
+            }
+        }
+    }
+
+    /// Terminal, on the MacBook, has the keyboard as the last activation left
+    /// it; then an observation reports another frontmost window with no
+    /// activation for it, as after a launch on the real Mac (MVP 03 Issue
+    /// 21). A shown window koko tracks takes the keyboard there; an untracked
+    /// one, or one seen in a display change's observation, changes nothing.
+    @Test(arguments: arrangements, Frontmost.allCases)
+    func `the frontmost window an observation reports takes the keyboard when no activation named it`(
+        arrangement: OwnerDesk, frontmost: Frontmost
+    ) throws {
+        var state = desk(arrangement)
+        focus(&state, last: terminalBinding)
+        let before = state
+        var observation = Fixtures.observation(
+            displays: frontmost == .notesAfterADisplayChange ? arrangement.resized : arrangement.displays,
+            apps: [terminal(arrangement.onTheMacBook), notes(arrangement.onTheExternal)])
+        (observation.frontmostPID, observation.frontmostWindow) =
+            frontmost == .untracked ? (503, 31) : (notesBinding.pid, notesBinding.windowID)
+
+        _ = state.handle(.observed(observation))
+
+        expectInvariantsHold(state)
+        switch frontmost {
+        case .notes:
+            let notesKey = try key(state, notesBinding)
+            let notesMember = try #require(member(state, of: notesKey))
+            #expect(state.focusedWindow == notesKey)
+            #expect(state.focusedDisplay == external)
+            #expect(state.focusHistory.first == notesMember)
+            #expect(state.workspaces[try index(state, of: state.desk.shown[external])].lastFocused == notesMember)
+        case .untracked, .notesAfterADisplayChange:
+            #expect(state.focusedWindow == before.focusedWindow)
+            #expect(state.focusedDisplay == before.focusedDisplay)
+            #expect(state.focusHistory == before.focusHistory)
+        }
+    }
+
+    /// Terminal, alone in the MacBook's workspace and with the keyboard, is
+    /// sent to the AW2724HF's workspace, which activates koko. An
+    /// observation that lands before koko's activation still reports
+    /// Terminal in front, now on the AW2724HF: since it already is the
+    /// focused window, the keyboard stays on the display sent from (owner
+    /// answer 5), and koko's activation leaves it there.
+    @Test(arguments: arrangements)
+    func `an observation that still reports the window just sent in front keeps the keyboard on the display sent from`(
+        arrangement: OwnerDesk
+    ) throws {
+        var state = desk(arrangement)
+        let terminalKey = try key(state, terminalBinding)
+        focus(&state, last: terminalBinding)
+        let number = try #require(state.workspaces[try index(state, of: state.desk.shown[external])].number)
+        #expect(state.handle(.sendFrontWindow(toNumber: number)).last == .activateKoko)
+        guard case .shown(let sentTo)? = state.windows[terminalKey]?.visibility else {
+            Issue.record("not shown: \(String(describing: state.windows[terminalKey]?.visibility))")
+            return
+        }
+        var observation = Fixtures.observation(
+            displays: arrangement.displays, apps: [terminal(sentTo), notes(arrangement.onTheExternal)])
+        (observation.frontmostPID, observation.frontmostWindow) = (terminalBinding.pid, terminalBinding.windowID)
+
+        _ = state.handle(.observed(observation))
+        expectInvariantsHold(state)
+        #expect(state.focusedDisplay == macBook)
+        _ = state.handle(.activated(pid: Fixtures.kokoPID, focusedWindow: nil))
+
+        expectInvariantsHold(state)
+        #expect(state.focusedDisplay == macBook)
+    }
+
+    /// Notes has the keyboard on the AW2724HF; Terminal is dropped onto the
+    /// AW2724HF without it, so the drop's crossing hands it nothing. The
+    /// observation after the drop reports Terminal in front, as macOS does
+    /// once the drag's click has raised it: Terminal then takes the
+    /// keyboard on its new display (MVP 03 Issue 21, run 2).
+    @Test(arguments: arrangements)
+    func `a window dropped onto the other display without the keyboard takes it from the observation that follows`(
+        arrangement: OwnerDesk
+    ) throws {
+        var state = desk(arrangement)
+        let terminalKey = try key(state, terminalBinding)
+        let notesKey = try key(state, notesBinding)
+        focus(&state, last: notesBinding)
+        let start = arrangement.onTheMacBook
+        let moved = arrangement.movedToTheExternal
+        let drop = dragAndDrop(
+            &state, terminalBinding.windowID, pid: terminalBinding.pid, at: start,
+            by: CGPoint(x: start.x + 100, y: start.y + 10), to: CGPoint(x: moved.x + 100, y: moved.y + 10),
+            shift: true)
+        #expect(owner(state, of: terminalKey) == state.desk.shown[external])
+        #expect(state.focusedWindow == notesKey)
+        var observation = Fixtures.observation(
+            displays: arrangement.displays, apps: [terminal(drop.frame), notes(arrangement.onTheExternal)])
+        (observation.frontmostPID, observation.frontmostWindow) = (terminalBinding.pid, terminalBinding.windowID)
+
+        _ = state.handle(.observed(observation))
+
+        expectInvariantsHold(state)
+        try expectTheKeyboardFollows(
+            &state, terminalKey, of: terminalBinding, from: macBook, to: external, among: arrangement.displays)
+    }
+
     // MARK: During show all
 
     @Test(arguments: arrangements)

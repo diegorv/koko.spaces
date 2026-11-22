@@ -340,6 +340,178 @@ struct EngineEveryDisplayTests {
         #expect(engine.state.focusedWindow == textEditKey)
     }
 
+    // MARK: The window with the keyboard, in the platform's order
+
+    private static let terminalPID: Int32 = 703
+    private static let terminal31 = LiveBinding(pid: terminalPID, processStart: 7_030, windowID: 31)
+
+    /// An Engine on arrangement A over `windowSystem` with its loop
+    /// running, as in the app: a scan's `observed` and `activated` reach the
+    /// core only through it, in the order they were sent.
+    private func runningEngine(_ windowSystem: FakeWindowSystem) async -> Engine {
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: Self.arrangements[0].displays), windowSystem: windowSystem,
+            runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: scheduler)
+        engine.start()
+        await engine.launching?.value
+        await settle(engine)
+        return engine
+    }
+
+    /// Lets the scan in flight and every queued event reach the core, and
+    /// the effects they start finish.
+    private func settle(_ engine: Engine) async {
+        await engine.scanning?.value
+        while engine.queuedEventCount > 0 { await Task.yield() }
+        await engine.waitForEffects()
+    }
+
+    /// `open -a Terminal` as the real Mac reported it on 2026-11-22: the app
+    /// is activated before Accessibility lists its window, so the scan that
+    /// activation asks for finds none, and its window is focused before koko
+    /// watches the app, so no focus change comes for it. The launch's own
+    /// scan then lists the window, at `frame`, and asks for no activation.
+    private func launchTerminal(_ engine: Engine, _ windowSystem: FakeWindowSystem, at frame: Frame) async {
+        var terminal = Self.app(pid: Self.terminalPID, "com.apple.Terminal", windowID: 31, frame: frame)
+        let opened = terminal.answer
+        terminal.answer = .answered([])
+        windowSystem.apps.append(terminal)
+        windowSystem.frontmostWindow = Self.terminal31.windowID
+        engine.requestScan(thenActivate: Self.terminalPID)
+        await settle(engine)
+        windowSystem.apps[windowSystem.apps.count - 1].answer = opened
+        engine.requestScan()
+        await settle(engine)
+    }
+
+    /// ⌃⌥⌘⇧ and `number`, as its default binding sends it.
+    private func sendBinding(_ number: Int) throws -> Event {
+        try #require(
+            HotkeySettings().bindings.first {
+                $0.keys == KeyCombination(Character("\(number)"), modifiers: [.control, .option, .command, .shift])
+            }
+        ).event
+    }
+
+    private func owner(of key: WindowKey, in engine: Engine) -> WorkspaceID? {
+        engine.state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id
+    }
+
+    /// The Issue's run 1: the MacBook shows the empty Workspace 1, so koko
+    /// is in front, and the AW2724HF shows Workspace 2 (Herdr, GitHub
+    /// Desktop). Terminal is launched and its window opens on the MacBook,
+    /// then another app moves it onto the AW2724HF by Accessibility, which
+    /// only a scan sees. Terminal stays in front all along, so no activation
+    /// names its window: the observations do. ⌃⌥⌘⇧1 sends it back.
+    @Test(.timeLimit(.minutes(1)))
+    func `a just-launched window moved onto the other display by Accessibility is sent back by the old number`()
+        async throws
+    {
+        let arrangement = Self.arrangements[0]
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 701, "dev.herdr.app", windowID: 21, frame: arrangement.onOther),
+            Self.app(
+                pid: 702, "com.github.GitHubClient", windowID: 22,
+                frame: Frame(x: 900, y: -700, width: 600, height: 500)),
+        ])
+        let engine = await runningEngine(windowSystem)
+        defer { engine.finish() }
+        let (macBook, external) = (OwnerDisplays.macBookID, OwnerDisplays.externalID)
+        #expect(engine.state.desk.shown == [macBook: WorkspaceID(rawValue: 1), external: WorkspaceID(rawValue: 2)])
+
+        await launchTerminal(engine, windowSystem, at: arrangement.onMain)
+        let terminalKey = try #require(engine.state.windows.values.first { $0.binding == Self.terminal31 }?.key)
+        #expect(owner(of: terminalKey, in: engine) == WorkspaceID(rawValue: 1))
+
+        windowSystem.move(Self.terminal31) { $0 = arrangement.movedToOther }
+        engine.requestScan()
+        await settle(engine)
+        #expect(owner(of: terminalKey, in: engine) == WorkspaceID(rawValue: 2))
+        let callsBefore = windowSystem.calls.count
+
+        engine.send(try sendBinding(1))
+        await settle(engine)
+
+        let calls = windowSystem.calls.dropFirst(callsBefore)
+        #expect(engine.state.invariantViolations() == [])
+        #expect(owner(of: terminalKey, in: engine) == WorkspaceID(rawValue: 1))
+        #expect(calls.contains { if case .restore(Self.terminal31, _) = $0 { true } else { false } })
+        let restored = try #require(windowSystem.frame(of: 31))
+        let macBookDisplay = try #require(arrangement.displays.first { $0.id == macBook })
+        #expect(macBookDisplay.frame.rect.contains(restored.center))
+    }
+
+    /// The Issue's run 2: GitHub Desktop, in Workspace 1 on the MacBook, was
+    /// focused last there. Terminal is launched and moved onto the
+    /// AW2724HF as in run 1, so it is in Workspace 2 and in front. A
+    /// mouse-down on its title bar (no activation: Terminal is already in
+    /// front), a drag and a drop on the MacBook move it into Workspace 1;
+    /// the scan after the drop sees it there. ⌃⌥⌘⇧2 sends Terminal back, not
+    /// GitHub Desktop.
+    @Test(.timeLimit(.minutes(1)))
+    func `a window dragged onto the other display is sent back by the old number, not that display's last focused`()
+        async throws
+    {
+        let arrangement = Self.arrangements[0]
+        let gitHub22 = LiveBinding(pid: 702, processStart: 7_020, windowID: 22)
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 701, "dev.herdr.app", windowID: 21, frame: arrangement.onOther),
+            Self.app(pid: 702, "com.github.GitHubClient", windowID: 22, frame: arrangement.onMain),
+        ])
+        let engine = await runningEngine(windowSystem)
+        defer { engine.finish() }
+        let (macBook, external) = (OwnerDisplays.macBookID, OwnerDisplays.externalID)
+        let gitHubKey = try #require(engine.state.windows.values.first { $0.binding == gitHub22 }?.key)
+        windowSystem.frontmostWindow = 22
+        engine.send(.activated(pid: 702, focusedWindow: 22))
+        await settle(engine)
+        #expect(engine.state.focusedDisplay == macBook)
+
+        await launchTerminal(engine, windowSystem, at: Frame(x: 600, y: 300, width: 700, height: 450))
+        let terminalKey = try #require(engine.state.windows.values.first { $0.binding == Self.terminal31 }?.key)
+        let start = arrangement.movedToOther
+        windowSystem.move(Self.terminal31) { $0 = start }
+        engine.requestScan()
+        await settle(engine)
+        #expect(owner(of: terminalKey, in: engine) == WorkspaceID(rawValue: 2))
+
+        let titleBar = CGPoint(x: start.x + 100, y: start.y + 10)
+        let cursor = CGPoint(x: 500, y: 200)
+        let dropped = Frame(
+            x: start.x + cursor.x - titleBar.x, y: start.y + cursor.y - titleBar.y, width: start.width,
+            height: start.height)
+        let underCursor = WindowListEntry(windowID: 31, pid: Self.terminalPID, layer: 0, bounds: start)
+        engine.send(.pointer(.down(location: titleBar, window: underCursor)))
+        windowSystem.move(Self.terminal31) { $0 = dropped }
+        engine.send(.pointer(.dragged(location: cursor, frame: dropped)))
+        engine.send(.pointer(.up(location: cursor, frame: dropped)))
+        engine.requestScan()
+        await settle(engine)
+        #expect(owner(of: terminalKey, in: engine) == WorkspaceID(rawValue: 1))
+        let callsBefore = windowSystem.calls.count
+
+        engine.send(try sendBinding(2))
+        await settle(engine)
+
+        let calls = windowSystem.calls.dropFirst(callsBefore)
+        #expect(engine.state.invariantViolations() == [])
+        #expect(owner(of: terminalKey, in: engine) == WorkspaceID(rawValue: 2))
+        #expect(calls.contains { if case .restore(Self.terminal31, _) = $0 { true } else { false } })
+        let restored = try #require(windowSystem.frame(of: 31))
+        let externalDisplay = try #require(arrangement.displays.first { $0.id == external })
+        #expect(externalDisplay.frame.rect.contains(restored.center))
+        #expect(owner(of: gitHubKey, in: engine) == WorkspaceID(rawValue: 1))
+        #expect(
+            !calls.contains { call in
+                switch call {
+                case .restore(let binding, _), .park(let binding, _): binding == gitHub22
+                case .focus, .activateKoko: false
+                }
+            })
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: arrangements)
     func `Rename… opens for the workspace of the other display while that display has the focus`(
         arrangement: Arrangement

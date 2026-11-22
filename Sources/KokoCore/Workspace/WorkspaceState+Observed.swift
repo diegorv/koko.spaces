@@ -186,10 +186,10 @@ extension WorkspaceState {
 
     /// The second step of `observe`: carries out `decision` and returns the
     /// effects. Tab swaps re-bind and refresh their window, gone windows are
-    /// forgotten, windows on another display cross, comebacks are followed
-    /// and, after a display change, the desk is re-asserted; then, once the
-    /// left mouse button is up, newcomers join and escaped windows are parked
-    /// again.
+    /// forgotten, the frontmost window takes the focus, windows on another
+    /// display cross, comebacks are followed and, after a display change, the
+    /// desk is re-asserted; then, once the left mouse button is up, newcomers
+    /// join and escaped windows are parked again.
     private mutating func apply(_ decision: Decision, of observation: Observation) -> [Effect] {
         let main = decision.main
         let isSettled = decision.isSettled
@@ -210,6 +210,7 @@ extension WorkspaceState {
         for key in decision.gone.sorted(by: { $0.rawValue < $1.rawValue }) {
             forgetWindow(key)
         }
+        if isSettled { takeFrontmostFocus(from: observation) }
         for key in crossings.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
             guard let crossing = crossings[key] else { continue }
             cross(key, to: crossing.display, at: crossing.frame)
@@ -412,5 +413,26 @@ extension WorkspaceState {
             }
         }
         return keys.sorted { $0.rawValue < $1.rawValue }
+    }
+
+    /// The frontmost app's focused window, as `observation` read it, when it
+    /// is a shown window koko tracks other than `focusedWindow`, takes the
+    /// focus as an activation of it would (`activate`, branch 1): it becomes
+    /// the focused window and its workspace's most recently focused member,
+    /// and its display the focused display. No activation may ever name it:
+    /// a just-launched app's first window is focused before koko watches the
+    /// app, and another app's late focus change can take the focus from it
+    /// (MVP 03 Issue 21). A frontmost window koko does not track, a parked
+    /// one, or none (a failed read reports none) changes nothing. `apply`
+    /// runs it before the crossings, so that `cross` hands the keyboard to
+    /// the frontmost window on its new display.
+    private mutating func takeFrontmostFocus(from observation: Observation) {
+        guard let pid = observation.frontmostPID, let windowID = observation.frontmostWindow,
+            let window = windows.values.first(where: { $0.binding.pid == pid && $0.binding.windowID == windowID }),
+            window.key != focusedWindow, case .shown = window.visibility
+        else { return }
+        markFocused(window.key)
+        focusedWindow = window.key
+        focusedDisplay = window.display
     }
 }

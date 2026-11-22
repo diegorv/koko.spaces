@@ -16,7 +16,7 @@ A second run, with a drag: Terminal is on the AW in workspace 2. A click on its 
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -26,10 +26,12 @@ A second run, with a drag: Terminal is on the AW in workspace 2. A click on its 
 - If `focusedWindow` cannot be trusted at the crossing, the rule may read the frontmost app's focused window from the observation instead. Pick the smallest change that holds for both runs above.
 - Multiple displays: this is a two-display behaviour. The hand check below is on two displays, in arrangement A.
 
-- [ ] Test first (SW-20): an Engine test that replays run 1 (launch, the platform's activation and scan order, the Accessibility move) fails before the fix and, after it, a send with the MacBook's number sends the Terminal window back.
-- [ ] Test first: the same for run 2 (click, drag, drop on the other display), where the send sends the dragged window and not the other display's previous most recent member.
-- [ ] docs/spec/send-and-hotkeys.md states what the rule reads, with its evidence.
+- [x] Test first (SW-20): an Engine test that replays run 1 (launch, the platform's activation and scan order, the Accessibility move) fails before the fix and, after it, a send with the MacBook's number sends the Terminal window back.
+- [x] Test first: the same for run 2 (click, drag, drop on the other display), where the send sends the dragged window and not the other display's previous most recent member.
+- [x] docs/spec/send-and-hotkeys.md states what the rule reads, with its evidence.
 - [ ] Manual check after install (agent on the owner's Mac, arrangement A; recorded in Comments): runs 1 and 2 send Terminal back. `scripts/smoke.sh displays` passes in A and B.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-22, branch `issue/21-issue-19-holds-on-the-real-mac`: Engine tests replay runs 1 and 2 and the send now targets the focused window after it crosses displays; docs/spec/send-and-hotkeys.md states what the rule reads. Full suite: 647 tests in 63 suites passed (exit 0). Reviews: round 1 CHANGES_REQUESTED (review.md), fix round ran, round 2 APPROVED (review-2.md). The manual check on the owner's Mac (runs 1 and 2, `scripts/smoke.sh displays` in A and B) is not yet done.

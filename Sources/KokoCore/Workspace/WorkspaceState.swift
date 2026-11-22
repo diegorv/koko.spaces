@@ -23,15 +23,15 @@ package struct WorkspaceState: Equatable, Sendable {
     /// the runtime state.
     package var focusHistory: [MemberID] = []
     /// The tracked window that has focus now, as the last `activated` event
-    /// left it; nil when the focused window is one koko does not track.
-    /// Transient, never part of the runtime state.
+    /// or observation left it; nil when the focused window is one koko does
+    /// not track. Transient, never part of the runtime state.
     package var focusedWindow: WindowKey?
     /// The display hotkeys and menu actions are to act on (ADR-0010): that
-    /// of the last activated tracked window, the last mouse-down, the last
-    /// switch, or the display the focused window crossed to. koko's own
-    /// activation and untracked windows leave it alone,
-    /// and it is nil once that display goes away. Transient, never part of
-    /// the runtime state.
+    /// of the last activated tracked window (or observation's frontmost
+    /// one), the last mouse-down, the last switch, or the display the
+    /// focused window crossed to. koko's own activation and untracked
+    /// windows leave it alone, and it is nil once that display goes away.
+    /// Transient, never part of the runtime state.
     package var focusedDisplay: DisplayID?
     /// The new workspace the name prompt asks a name for, while the prompt
     /// is open: from `newWorkspace` until its name is confirmed, it is
