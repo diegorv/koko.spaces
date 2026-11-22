@@ -12,6 +12,8 @@ First, before this Issue is launched, the owner runs the checks under "Checks to
 
 **Notes:**
 
+- Order (owner, 2026-11-22): this check runs last of all, after MVP 03 Issues 24 and 25 and after every Issue of `.scratch/daily-workflow-gaps/` (06, 01, 05, 04, 03, 02), so one final hand check and one spec pass cover MVP 03 and the gaps together. The unplug and lid checks (`scripts/smoke.sh unplug` and `unplug --lid`, Issues 03 and 07) are done at that point too, not before.
+
 - Gate: the owner fills in Results on main, in one commit that touches only this Issue file, before this Issue is launched. relay-lite turns any Status other than resolved or wontfix into a todo row, so ready-for-human alone does not hold this Issue back: a relay run stops after Issue 16, and this Issue is launched only by name. If any Results bullet is still the placeholder, the build refuses and changes no file.
 - Ready-for-human (SW-24): real displays, the lid and Accessibility moves cannot be faked, so the checks need the owner. Once Results is filled in, the spec rewrite needs no hand work and an agent can do it.
 - Arrangement A: the MacBook main at (0,0), 1470×956, the AW2724HF above at (-242,-1080), 1920×1080. Arrangement B: the AW2724HF main at (0,0), the MacBook below at (242,1080). Lid closed: the AW2724HF alone, as main.
