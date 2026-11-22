@@ -289,11 +289,12 @@ struct CrossingDisplaysTests {
     // MARK: By a drag
 
     /// Grabs window `windowID` of `pid` at `frame` by `titleBar`, moves it
-    /// until the cursor is at `cursor` and drops it there. Returns the
-    /// drop's effects and the dropped frame.
+    /// until the cursor is at `cursor` and drops it there, with ⇧ held from
+    /// the move on when `shift` is set. Returns the drop's effects and the
+    /// dropped frame.
     private func dragAndDrop(
         _ state: inout WorkspaceState, _ windowID: UInt32, pid: Int32, at frame: Frame, by titleBar: CGPoint,
-        to cursor: CGPoint
+        to cursor: CGPoint, shift: Bool = false
     ) -> (effects: [Effect], frame: Frame) {
         _ = state.handle(
             .pointer(.down(location: titleBar, window: Fixtures.listed(windowID, pid: pid, bounds: frame))))
@@ -303,13 +304,19 @@ struct CrossingDisplaysTests {
             height: frame.height)
         _ = state.handle(.pointer(.dragged(location: cursor, frame: dropped)))
         expectInvariantsHold(state)
+        if shift {
+            _ = state.handle(.pointer(.shiftChanged(isShiftDown: true)))
+            expectInvariantsHold(state)
+        }
         let effects = state.handle(.pointer(.up(location: cursor, frame: dropped)))
         expectInvariantsHold(state)
         return (effects, dropped)
     }
 
+    /// Holds ⇧ since zones work on every display (MVP 03 Issue 13): without
+    /// it, the drop snaps into the zone under the cursor (below).
     @Test(arguments: arrangements, [true, false])
-    func `a drop with the cursor and the window's centre on the other display moves it to the workspace shown there`(
+    func `a ⇧ drop with the cursor and the window's centre on the other display moves it to the workspace shown there`(
         arrangement: OwnerDesk, toTheExternal: Bool
     ) throws {
         var state = desk(arrangement)
@@ -325,7 +332,7 @@ struct CrossingDisplaysTests {
         let target = state.desk.shown[to]
 
         let drop = dragAndDrop(
-            &state, binding.windowID, pid: binding.pid, at: start, by: titleBar, to: cursor)
+            &state, binding.windowID, pid: binding.pid, at: start, by: titleBar, to: cursor, shift: true)
 
         #expect(drop.frame == moved)
         #expect(drop.effects == [])
@@ -339,8 +346,10 @@ struct CrossingDisplaysTests {
         #expect(state.drag == .idle)
     }
 
+    /// Holds ⇧ since zones work on every display (MVP 03 Issue 13): without
+    /// it, the drop snaps into the AW2724HF's zone under the cursor (below).
     @Test(arguments: arrangements)
-    func `a tall window dropped with the cursor on the AW2724HF and its centre on the MacBook keeps its workspace`(
+    func `a tall window ⇧-dropped with the cursor on the AW2724HF and its centre on the MacBook keeps its workspace`(
         arrangement: OwnerDesk
     ) throws {
         var state = desk(arrangement, terminalAt: arrangement.tallOnTheMacBook)
@@ -349,7 +358,7 @@ struct CrossingDisplaysTests {
 
         let drop = dragAndDrop(
             &state, 11, pid: 501, at: arrangement.tallOnTheMacBook, by: arrangement.tallTitleBar,
-            to: arrangement.tallCursor)
+            to: arrangement.tallCursor, shift: true)
 
         #expect(drop.effects == [])
         #expect(state.workspaces == before.workspaces)
@@ -364,6 +373,136 @@ struct CrossingDisplaysTests {
         #expect(memberships(state) == memberships(before))
         #expect(state.windows[moving]?.display == macBook)
         #expect(state.windows[moving]?.visibility == .shown(frame: drop.frame))
+    }
+
+    /// The zone of the workspace shown on `display` that holds `point`, as
+    /// its id and its frame in that display's visible frame.
+    private func zone(_ state: WorkspaceState, on display: DisplayID, at point: CGPoint) throws
+        -> (id: ZoneID, frame: Frame)
+    {
+        let shown = try #require(state.displays.first { $0.id == display })
+        let layout = try #require(
+            state.shownWorkspace(on: display)?.arrangements[state.currentConfiguration]?.zoneLayout)
+        let frames = layout.zones.map {
+            (id: $0.id, frame: Frame(ZoneGeometry.frame(for: $0.rect.fraction, in: shown.visibleFrame.rect)))
+        }
+        return try #require(frames.first { $0.frame.rect.contains(point) })
+    }
+
+    @Test(arguments: arrangements, [true, false])
+    func `a drop without ⇧ on a zone of the other display moves it to the workspace shown there, in that zone`(
+        arrangement: OwnerDesk, toTheExternal: Bool
+    ) throws {
+        var state = desk(arrangement)
+        let binding = toTheExternal ? terminalBinding : notesBinding
+        let moving = try key(state, binding)
+        let to = toTheExternal ? external : macBook
+        let start = toTheExternal ? arrangement.onTheMacBook : arrangement.onTheExternal
+        let moved = toTheExternal ? arrangement.movedToTheExternal : arrangement.movedToTheMacBook
+        let titleBar = CGPoint(x: start.x + 100, y: start.y + 10)
+        let cursor = CGPoint(x: moved.x + 100, y: moved.y + 10)
+        let memberID = try #require(member(state, of: moving))
+        let source = try index(state, of: owner(state, of: moving))
+        let target = state.desk.shown[to]
+        let expected = try zone(state, on: to, at: cursor)
+        let visible = try #require(arrangement.displays.first { $0.id == to }).visibleFrame.rect
+
+        _ = state.handle(
+            .pointer(
+                .down(location: titleBar, window: Fixtures.listed(binding.windowID, pid: binding.pid, bounds: start))))
+        _ = state.handle(.pointer(.dragged(location: cursor, frame: moved)))
+        expectInvariantsHold(state)
+        guard case .moving(_, let highlighted) = state.drag else {
+            Issue.record("not moving: \(state.drag)")
+            return
+        }
+        #expect(highlighted == expected.id)
+        let effects = state.handle(.pointer(.up(location: cursor, frame: moved)))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.restore(window: moving, binding: binding, frame: expected.frame)])
+        #expect(visible.contains(expected.frame.rect))
+        if arrangement.name == "A" && toTheExternal { #expect(expected.frame.y == -1_050) }
+        #expect(owner(state, of: moving) == target)
+        #expect(member(state, of: moving) == memberID)
+        #expect(placement(state, of: moving) == .zone(id: expected.id, display: to))
+        #expect(state.windows[moving]?.display == to)
+        #expect(state.windows[moving]?.visibility == .shown(frame: expected.frame))
+        #expect(state.workspaces[source].arrangements.values.allSatisfy { $0.placements[memberID] == nil })
+    }
+
+    @Test(arguments: arrangements, [true, false])
+    func `a drop with the cursor on the other display's menu bar, under no zone, makes a free placement there`(
+        arrangement: OwnerDesk, toTheExternal: Bool
+    ) throws {
+        var state = desk(arrangement)
+        let binding = toTheExternal ? terminalBinding : notesBinding
+        let moving = try key(state, binding)
+        let to = toTheExternal ? external : macBook
+        let start = toTheExternal ? arrangement.onTheMacBook : arrangement.onTheExternal
+        let moved = toTheExternal ? arrangement.movedToTheExternal : arrangement.movedToTheMacBook
+        let titleBar = CGPoint(x: start.x + 100, y: start.y + 10)
+        let onTheMenuBar = CGPoint(
+            x: moved.x + 100, y: try #require(arrangement.displays.first { $0.id == to }).frame.y + 10)
+        let target = state.desk.shown[to]
+
+        let drop = dragAndDrop(
+            &state, binding.windowID, pid: binding.pid, at: start, by: titleBar, to: onTheMenuBar)
+
+        #expect(drop.effects == [])
+        #expect(owner(state, of: moving) == target)
+        #expect(placement(state, of: moving) == .free(frame: drop.frame, display: to))
+        #expect(state.windows[moving]?.display == to)
+    }
+
+    @Test(arguments: arrangements)
+    func `a tall window dropped without ⇧ on a zone of the AW2724HF snaps there, whatever display holds its centre`(
+        arrangement: OwnerDesk
+    ) throws {
+        var state = desk(arrangement, terminalAt: arrangement.tallOnTheMacBook)
+        let moving = try key(state, terminalBinding)
+        let target = state.desk.shown[external]
+        let expected = try zone(state, on: external, at: arrangement.tallCursor)
+
+        let drop = dragAndDrop(
+            &state, 11, pid: 501, at: arrangement.tallOnTheMacBook, by: arrangement.tallTitleBar,
+            to: arrangement.tallCursor)
+
+        #expect(drop.effects == [.restore(window: moving, binding: terminalBinding, frame: expected.frame)])
+        #expect(owner(state, of: moving) == target)
+        #expect(placement(state, of: moving) == .zone(id: expected.id, display: external))
+        #expect(state.windows[moving]?.display == external)
+    }
+
+    /// While invariant 4 is suspended (a desk re-assert pending on the
+    /// button), a window can be shown on a display that shows another
+    /// workspace than its own.
+    @Test(arguments: arrangements)
+    func `a snap on the window's own display that shows another workspace writes the zone into its owner`(
+        arrangement: OwnerDesk
+    ) throws {
+        var state = desk(arrangement)
+        let moving = try key(state, terminalBinding)
+        let start = arrangement.movedToTheExternal
+        state.windows[moving]?.display = external
+        state.windows[moving]?.visibility = .shown(frame: start)
+        let source = owner(state, of: moving)
+        let shownThere = try index(state, of: state.desk.shown[external])
+        let before = state.workspaces[shownThere].arrangements
+        let titleBar = CGPoint(x: start.x + 100, y: start.y + 10)
+        let cursor = CGPoint(x: titleBar.x + 20, y: titleBar.y + 20)
+        let moved = Frame(x: start.x + 20, y: start.y + 20, width: start.width, height: start.height)
+        let expected = try zone(state, on: external, at: cursor)
+
+        _ = state.handle(
+            .pointer(.down(location: titleBar, window: Fixtures.listed(11, pid: 501, bounds: start))))
+        _ = state.handle(.pointer(.dragged(location: cursor, frame: moved)))
+        let effects = state.handle(.pointer(.up(location: cursor, frame: moved)))
+
+        #expect(effects == [.restore(window: moving, binding: terminalBinding, frame: expected.frame)])
+        #expect(owner(state, of: moving) == source)
+        #expect(placement(state, of: moving) == .zone(id: expected.id, display: external))
+        #expect(state.workspaces[shownThere].arrangements == before)
     }
 
     @Test(arguments: arrangements)

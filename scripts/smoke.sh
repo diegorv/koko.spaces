@@ -10,7 +10,8 @@
 #   parking      parked windows across six arrangements of a second display, and a window parked from the second display stays at its corner (needs displayplacer)
 #   race         an app activation followed at once by a switch: does the desk snap back?
 #   prompts      relaunch koko, then name prompt, Rename… and Esc, the keyboard after the last send and after a switch to an empty workspace, show all with a minimized window
-#   zones        drag snapping into both halves and the focus border (needs a two-zone layout such as Halves)
+#   zones        on every display, a drag there snaps into both halves and the focus border shows (needs a two-zone layout such as Halves on every display)
+#   inset        on every display, a snapped window's top is at the visible frame top plus barTopInset (needs a two-zone layout on every display)
 #   unplug       you unplug and replug the second display (--lid: close and open the lid); the desk survives it
 #   displays     windows moved or dragged onto the other display join its workspace, and a click there then ⌃⌥⌘ and a digit switches only that display, in arrangements A and B (needs displayplacer and "Click wallpaper to reveal desktop: Only in Stage Manager")
 #   teardown     close the windows setup opened
@@ -25,7 +26,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -f "scripts/smoke/$1.py" ] || { [ "$#" -eq 2 ] && [ "$2" != --lid ]; }; then
-    sed -n '6,16p' "$0" >&2
+    sed -n '6,17p' "$0" >&2
     exit 64
 fi
 

@@ -17,6 +17,9 @@ import json, os, re, subprocess, time, urllib.parse
 BIN = os.environ.get("KOKO_SMOKE_BIN", "")
 SNAP = os.path.expanduser("~/Library/Application Support/dev.diegorv.koko-spaces/snapshot.json")
 STATE = os.path.expanduser("~/Library/Application Support/dev.diegorv.koko-spaces/state.json")
+SETTINGS = os.path.expanduser("~/Library/Application Support/dev.diegorv.koko-spaces/settings.json")
+KOKO_CLI = [os.path.expanduser("~/.local/bin/koko"),
+            os.path.expanduser("~/Applications/koko.spaces.app/Contents/MacOS/koko")]
 BUNDLE = "dev.diegorv.koko-spaces"
 MODS = "{control down, option down, command down}"
 SHIFT_MODS = "{control down, option down, command down, shift down}"
@@ -60,6 +63,44 @@ def apps_by_number():
 def state():
     with open(STATE) as f:
         return json.load(f)
+
+
+def settings():
+    """koko's settings.json, or {} when there is none."""
+    try:
+        with open(SETTINGS) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+
+def koko_state():
+    """What the installed `koko state` prints: the displays, the workspace
+    each shows, and every workspace's windows and zones."""
+    cli = next(p for p in KOKO_CLI if os.path.exists(p))
+    return json.loads(subprocess.run([cli, "state"], capture_output=True, text=True, check=True).stdout)
+
+
+def shown_zones(key, desk=None):
+    """(number, zones) of the workspace koko state says the display with
+    this key shows; zones are fractions of that display's visible frame."""
+    desk = desk or koko_state()
+    shown = next((d["activeWorkspace"] for d in desk["displays"] if d["id"] == key), None)
+    workspace = next((w for w in desk["workspaces"] if w["id"] == shown), None)
+    return (workspace["number"], workspace["zones"]) if workspace else (None, [])
+
+
+def snap_into(app, screen, fx, fy=0.55):
+    """Drags the app's shown window by its title bar until the cursor is at
+    (fx, fy) of the screen's visible frame, and returns its frame after the
+    drop, or None when it shows nowhere."""
+    f = shown_frame(app)
+    if f is None:
+        return None
+    v = screen["visible"]
+    drag(f[0] + f[2] / 2, f[1] + 12, v["x"] + v["w"] * fx, v["y"] + v["h"] * fy)
+    sleep(2)
+    return shown_frame(app)
 
 
 def display_key(display_id):

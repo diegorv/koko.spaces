@@ -5,7 +5,8 @@ import KokoCore
 
 /// The zone overlay (SW-17): one borderless, click-through, non-activating
 /// panel above normal windows that draws `ZoneOverlayModel` of the Engine's
-/// state. Each zone is numbered and has its own colour; the highlighted one
+/// state, on the one display the model names (`panelFrame`). Each zone is
+/// numbered and has its own colour; the highlighted one
 /// is emphasised. A service, so it draws only while koko is trusted.
 @MainActor
 package final class ZoneOverlay: Service {
@@ -42,7 +43,7 @@ package final class ZoneOverlay: Service {
     package func start() {
         guard watching == nil, let engine else { return }
         let models = Observations { @MainActor [weak engine] in
-            engine.map { ZoneOverlayModel($0.state) } ?? ZoneOverlayModel(zones: [], highlighted: nil)
+            engine.map { ZoneOverlayModel($0.state) } ?? ZoneOverlayModel(display: nil, zones: [], highlighted: nil)
         }
         watching = Task { [weak self] in
             for await model in models {
@@ -62,7 +63,9 @@ package final class ZoneOverlay: Service {
         let appearance = ZoneOverlayAppearance(
             isReduceMotionOn: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         // The first screen holds the origin of both coordinate spaces (SW-41).
-        guard !model.zones.isEmpty, let mainDisplayHeight = NSScreen.screens.first?.frame.height else {
+        guard let panelFrame = engine.flatMap({ Self.panelFrame(for: model, displays: $0.state.displays) }),
+            let mainDisplayHeight = NSScreen.screens.first?.frame.height
+        else {
             hide(appearance)
             return
         }
@@ -70,7 +73,7 @@ package final class ZoneOverlay: Service {
             builtZones = model.zones
             rebuild(
                 model.zones.map { CoordinateFlip.flip($0.rect, mainDisplayHeight: mainDisplayHeight) },
-                labels: model.numbers)
+                in: CoordinateFlip.flip(panelFrame, mainDisplayHeight: mainDisplayHeight), labels: model.numbers)
         }
         for (index, view) in zoneViews.enumerated() {
             let isHighlighted = index == model.highlighted
@@ -118,16 +121,16 @@ package final class ZoneOverlay: Service {
         }
     }
 
-    /// Covers the zones' union with the panel and builds one view per zone,
-    /// labelled with its number. `rects` are in AppKit's global space.
-    private func rebuild(_ rects: [CGRect], labels: [Int]) {
+    /// Puts the panel at `panelFrame` and builds one view per zone,
+    /// labelled with its number. `rects` and `panelFrame` are in AppKit's
+    /// global space.
+    private func rebuild(_ rects: [CGRect], in panelFrame: CGRect, labels: [Int]) {
         for view in zoneViews { view.removeFromSuperview() }
         zoneViews = []
         numbers = []
-        let union = rects.dropFirst().reduce(rects.first ?? .zero) { $0.union($1) }
-        panel.setFrame(union, display: false)
+        panel.setFrame(panelFrame, display: false)
         for (rect, number) in zip(rects, labels) {
-            let frame = rect.offsetBy(dx: -union.minX, dy: -union.minY)
+            let frame = rect.offsetBy(dx: -panelFrame.minX, dy: -panelFrame.minY)
             let view = NSView(frame: frame)
             view.wantsLayer = true
             view.layer?.cornerRadius = 10
@@ -144,6 +147,18 @@ package final class ZoneOverlay: Service {
             view.addSubview(label)
             numbers.append(label)
         }
+    }
+
+    /// The panel's frame in the global space (SW-41): the union of the
+    /// model's zones, clipped to the frame of the one display the model
+    /// names, so the panel never spans two displays. Nil when there are no
+    /// zones or that display is not in `displays`.
+    package nonisolated static func panelFrame(for model: ZoneOverlayModel, displays: [Display]) -> CGRect? {
+        guard let first = model.zones.first, let display = displays.first(where: { $0.id == model.display })
+        else { return nil }
+        let union = model.zones.dropFirst().reduce(first.rect) { $0.union($1.rect) }
+        let frame = union.intersection(display.frame.rect)
+        return frame.isNull ? nil : frame
     }
 
     /// Scaled to the zone, so a narrow column does not get a number wider than it is.

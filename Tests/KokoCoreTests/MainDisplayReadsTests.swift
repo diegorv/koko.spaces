@@ -4,10 +4,10 @@ import Testing
 
 /// What still reads the main display while another display has the focus:
 /// the bar snapshot's `active`, which keeps that meaning for today's bar,
-/// and, until their own Issues move them (MVP 03 Issues 13 and 16), the
-/// focus border and divider resize. The status menu describes every
-/// display. Delete, send and cycle act on the focused display; the tests
-/// here pin that on the same desk.
+/// and, until MVP 03 Issue 16 moves it, divider resize. The status menu
+/// describes every display, and the focus border outlines the focused
+/// window on whichever display shows its workspace. Delete, send and cycle
+/// act on the focused display; the tests here pin that on the same desk.
 struct MainDisplayReadsTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -79,12 +79,14 @@ struct MainDisplayReadsTests {
         return frame
     }
 
+    /// Replaces Issue 09's pin of the focus border to the MacBook's
+    /// workspace: it now follows the focused window (MVP 03 Issue 13).
     @Test
     func
-        `with the focus on the AW2724HF, the bar's active workspace and the focus border follow the MacBook, and the menu both displays`()
+        `with the focus on the AW2724HF, the bar's active workspace follows the MacBook, the menu both displays, and the focus border the focused window`()
         throws
     {
-        let state = try desk()
+        var state = try desk()
 
         let menu = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
         let checked = menu.items.compactMap { item -> WorkspaceID? in
@@ -94,6 +96,12 @@ struct MainDisplayReadsTests {
         #expect(checked == [workspace1, workspace2])
         #expect(BarSnapshot(state: state, pid: 1, appName: { _ in nil }).active == workspace1.rawValue)
         #expect(FocusBorderModel(state).frame == (try shownFrame(state, key(1))))
+
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+
+        expectInvariantsHold(state)
+        #expect(BarSnapshot(state: state, pid: 1, appName: { _ in nil }).active == workspace1.rawValue)
+        #expect(FocusBorderModel(state).frame == (try shownFrame(state, key(3))))
     }
 
     @Test

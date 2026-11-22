@@ -12,7 +12,7 @@ struct DropTests {
     private let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
     private let main = Fixtures.mainDisplay.id
     private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
-    private let hidden = ZoneOverlayModel(zones: [], highlighted: nil)
+    private let hidden = ZoneOverlayModel(display: nil, zones: [], highlighted: nil)
 
     /// Workspace 1 with Terminal's windows 11 (key 1, member 1) and 12 (key 2, member 2).
     private func twoTerminalWindows(displays: [Display] = [Fixtures.mainDisplay]) -> WorkspaceState {
@@ -143,12 +143,14 @@ struct DropTests {
         #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: resized))
     }
 
+    /// Holds ⇧ since zones work on every display (MVP 03 Issue 13); without
+    /// it the drop snaps into the side display's zone (`CrossingDisplaysTests`).
     @Test
-    func `a drop with the cursor and the window's centre on another display moves it to the workspace shown there`() {
+    func `a ⇧ drop with the cursor and the window's centre on another display moves it to the workspace shown there`() {
         var state = twoTerminalWindows(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
 
         let drop = dragAndDrop(
-            &state, window: 11, at: terminalFrame, by: terminalTitleBar, to: CGPoint(x: 2_000, y: 300))
+            &state, window: 11, at: terminalFrame, by: terminalTitleBar, to: CGPoint(x: 2_000, y: 300), shift: true)
 
         #expect(drop.effects == [])
         expectCrossedToTheSideDisplay(state, 1, at: drop.frame)
@@ -213,14 +215,16 @@ struct DropTests {
         expectCrossedToTheSideDisplay(state, 2, at: onSide)
     }
 
+    /// Holds ⇧ since zones work on every display (MVP 03 Issue 13).
     @Test
-    func `a drop with the cursor on another display after the dragged window was seen there moves it there`() {
+    func `a ⇧ drop with the cursor on another display after the dragged window was seen there moves it there`() {
         var state = twoTerminalWindows(displays: bothDisplays)
         dragTerminalToRightHalf(&state)
         observe(&state, hangingOnSide, vimFrame)
         let onSide = CGPoint(x: 2_000, y: 300)
         let dropped = Frame(x: 1_980, y: 290, width: 800, height: 500)
         _ = state.handle(.pointer(.dragged(location: onSide, frame: dropped)))
+        _ = state.handle(.pointer(.shiftChanged(isShiftDown: true)))
 
         let effects = state.handle(.pointer(.up(location: onSide, frame: dropped)))
 
@@ -301,5 +305,104 @@ struct DropTests {
         var expected = before
         expected.drag = .idle
         #expect(state == expected)
+    }
+
+    // MARK: Zones of the display under the cursor
+
+    /// The zones of the workspace shown on `display`, as ids and global frames.
+    private func zones(_ state: WorkspaceState, on display: Display) throws -> [(id: ZoneID, frame: Frame)] {
+        let layout = try #require(
+            state.shownWorkspace(on: display.id)?.arrangements[state.currentConfiguration]?.zoneLayout)
+        return layout.zones.map {
+            (id: $0.id, frame: Frame(ZoneGeometry.frame(for: $0.rect.fraction, in: display.visibleFrame.rect)))
+        }
+    }
+
+    @Test
+    func `a move highlighting a MacBook zone that goes on to the AW2724HF highlights only its zones and snaps there`()
+        throws
+    {
+        let macBook = Fixtures.arrangementA[0]
+        let external = Fixtures.arrangementA[1]
+        var state = twoTerminalWindows(displays: Fixtures.arrangementA)
+        let macBookZones = try zones(state, on: macBook)
+        let externalZones = try zones(state, on: external)
+        _ = state.handle(
+            .pointer(.down(location: terminalTitleBar, window: Fixtures.listed(11, pid: 501, bounds: terminalFrame))))
+        func dragged(to cursor: CGPoint) -> Frame {
+            let frame = Frame(
+                x: terminalFrame.x + cursor.x - terminalTitleBar.x, y: terminalFrame.y + cursor.y - terminalTitleBar.y,
+                width: terminalFrame.width, height: terminalFrame.height)
+            _ = state.handle(.pointer(.dragged(location: cursor, frame: frame)))
+            expectInvariantsHold(state)
+            return frame
+        }
+        _ = dragged(to: CGPoint(x: 300, y: 40))
+        guard case .moving(_, let first) = state.drag else {
+            Issue.record("not moving: \(state.drag)")
+            return
+        }
+        #expect(first == macBookZones[0].id)
+
+        // 3 pt across the y = 0 seam, inside the AW2724HF's left zone.
+        let cursor = CGPoint(x: 300, y: -3)
+        let frame = dragged(to: cursor)
+        guard case .moving(_, let second) = state.drag else {
+            Issue.record("not moving: \(state.drag)")
+            return
+        }
+        #expect(second.map { id in externalZones.contains { $0.id == id } } ?? true)
+        #expect(second == externalZones[0].id)
+        let effects = state.handle(.pointer(.up(location: cursor, frame: frame)))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [.restore(window: WindowKey(rawValue: 1), binding: terminal11, frame: externalZones[0].frame)])
+        let shownThere = try #require(state.shownWorkspace(on: external.id))
+        #expect(
+            shownThere.arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: 1)]
+                == .zone(id: externalZones[0].id, display: external.id))
+        #expect(
+            !state.workspaces.contains {
+                $0.arrangements.values.contains {
+                    $0.placements.values.contains(.zone(id: macBookZones[0].id, display: macBook.id))
+                }
+            })
+    }
+
+    @Test
+    func
+        `with two displays whose zones touch, the cursor 3 pt over the seam highlights the zone of the display under it`()
+        throws
+    {
+        let left = Display(
+            id: DisplayID(uuid: "1A2B3C4D-0000-0000-0000-00000000000A", index: 0),
+            frame: Frame(x: 0, y: 0, width: 1_000, height: 800),
+            visibleFrame: Frame(x: 0, y: 0, width: 1_000, height: 800),
+            isMain: true)
+        let right = Display(
+            id: DisplayID(uuid: "1A2B3C4D-0000-0000-0000-00000000000B", index: 0),
+            frame: Frame(x: 1_000, y: 0, width: 1_000, height: 800),
+            visibleFrame: Frame(x: 1_000, y: 0, width: 1_000, height: 800), isMain: false)
+        var state = twoTerminalWindows(displays: [left, right])
+        let leftZones = try zones(state, on: left)
+        let rightZones = try zones(state, on: right)
+        _ = state.handle(
+            .pointer(.down(location: terminalTitleBar, window: Fixtures.listed(11, pid: 501, bounds: terminalFrame))))
+        for (cursor, expected) in [
+            (CGPoint(x: 900, y: 300), leftZones[1].id), (CGPoint(x: 1_003, y: 300), rightZones[0].id),
+            (CGPoint(x: 997, y: 300), leftZones[1].id),
+        ] {
+            let frame = Frame(
+                x: terminalFrame.x + cursor.x - terminalTitleBar.x, y: terminalFrame.y + cursor.y - terminalTitleBar.y,
+                width: terminalFrame.width, height: terminalFrame.height)
+            _ = state.handle(.pointer(.dragged(location: cursor, frame: frame)))
+            expectInvariantsHold(state)
+            guard case .moving(_, let highlighted) = state.drag else {
+                Issue.record("not moving at \(cursor): \(state.drag)")
+                continue
+            }
+            #expect(highlighted == expected, "cursor at \(cursor)")
+        }
     }
 }

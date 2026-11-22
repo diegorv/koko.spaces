@@ -23,7 +23,7 @@ Smoke:
 
 **Blocked by:** 12
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -39,15 +39,39 @@ Smoke:
 - Owner question 6 (one layout per workspace) shapes `zones(on:)`; it is settled by Issue 12.
 - Multiple displays: this Issue brings zones, snap, the overlay and the focus border to every display. Status to record in the spec: core- and Engine-tested on fixture A; overlay and border hand-checked on the AW2724HF in arrangements A and B; the border with the AW2724HF as main hand-checked once; three displays not checked.
 
-- [ ] Test first (SW-20): on fixture A with the MacBook showing workspace 1 and the AW showing workspace 2, a drag of a workspace 1 window with the cursor on the AW2724HF highlights the AW's zones. The drop without ⇧ makes it a member of workspace 2 with `.zone(id, display: AW)` in workspace 2's layout, workspace 1 has no placement for it, and one restore puts it inside the AW's visibleFrame (top at y = -1050 on plain fixture A; the inset is checked by `scripts/smoke.sh inset`). The same drop with ⇧ held, or with no zone highlighted, records a free placement.
-- [ ] Test first: a state `.moving(grab, highlighted: <a MacBook zone id>)` followed by a drag whose cursor is on the AW gives a highlight that is an AW zone or nil, and a drop there never writes the MacBook zone. A second case uses two test displays whose zones touch, with the cursor within 6 pt of the other display's zone, and expects the zone of the display under the cursor (DragTrackerTests or DropTests).
-- [ ] Test first: ZoneOverlayModelTests with the cursor on the AW: the model names the AW and lists only its zones; with the cursor on the MacBook, only the MacBook's. In build mode with no window moving, the model names the main display; in build mode while a shown window moves without ⇧ with the cursor on the AW, it names the AW.
-- [ ] Test first: the pure overlay panel-frame function, given one display's zones, returns a rect inside that display's frame; given the model on fixture A, it never spans both displays.
-- [ ] Test first: FocusBorderModelTests: a focused zoned window on the AW, in the workspace shown there, gets the border; a focused free window on the AW does not; a zoned member of a hidden workspace does not.
-- [ ] Test first: EnginePointerTests, two-display case: a drop on an AW zone emits one restore at the AW zone's frame.
-- [ ] The tests listed in Notes are replaced, not weakened, and the Comments name each one.
+- [x] Test first (SW-20): on fixture A with the MacBook showing workspace 1 and the AW showing workspace 2, a drag of a workspace 1 window with the cursor on the AW2724HF highlights the AW's zones. The drop without ⇧ makes it a member of workspace 2 with `.zone(id, display: AW)` in workspace 2's layout, workspace 1 has no placement for it, and one restore puts it inside the AW's visibleFrame (top at y = -1050 on plain fixture A; the inset is checked by `scripts/smoke.sh inset`). The same drop with ⇧ held, or with no zone highlighted, records a free placement.
+- [x] Test first: a state `.moving(grab, highlighted: <a MacBook zone id>)` followed by a drag whose cursor is on the AW gives a highlight that is an AW zone or nil, and a drop there never writes the MacBook zone. A second case uses two test displays whose zones touch, with the cursor within 6 pt of the other display's zone, and expects the zone of the display under the cursor (DragTrackerTests or DropTests).
+- [x] Test first: ZoneOverlayModelTests with the cursor on the AW: the model names the AW and lists only its zones; with the cursor on the MacBook, only the MacBook's. In build mode with no window moving, the model names the main display; in build mode while a shown window moves without ⇧ with the cursor on the AW, it names the AW.
+- [x] Test first: the pure overlay panel-frame function, given one display's zones, returns a rect inside that display's frame; given the model on fixture A, it never spans both displays.
+- [x] Test first: FocusBorderModelTests: a focused zoned window on the AW, in the workspace shown there, gets the border; a focused free window on the AW does not; a zoned member of a hidden workspace does not.
+- [x] Test first: EnginePointerTests, two-display case: a drop on an AW zone emits one restore at the AW zone's frame.
+- [x] The tests listed in Notes are replaced, not weakened, and the Comments name each one.
 - [ ] Manual check after install (owner, in arrangements A and B; recorded in Comments): with "Displays have separate Spaces" on, dragging a window on the AW2724HF shows the zone overlay on the AW only, and the focus border appears around a snapped window there; `scripts/smoke.sh zones` and `scripts/smoke.sh inset` pass (displayplacer); by sight, the zones sit about 3-4 pt over the 58 pt bar on both displays, as on the MacBook today. In A, the owner snaps a window to the AW's bottom half, and the Comments record whether the border's outer half shows on the MacBook.
-- [ ] docs/spec/zones-drag-and-snap.md and docs/spec/focus-border.md describe snap, overlay and border on every display, each with its multi-display status.
-- [ ] The typecheck check and the full suite pass.
+- [x] docs/spec/zones-drag-and-snap.md and docs/spec/focus-border.md describe snap, overlay and border on every display, each with its multi-display status.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+### 2026-11-22, branch issue/13-snap-overlay-and-border-on-every-display (build)
+
+New tests (tests and code went in one commit, so the red runs are not in history): `CrossingDisplaysTests` "a drop without ⇧ on a zone of the other display moves it to the workspace shown there, in that zone", "a drop with the cursor on the other display's menu bar, under no zone, makes a free placement there" (both A and B, both directions), "a tall window dropped without ⇧ on a zone of the AW2724HF snaps there, whatever display holds its centre" and, from review round 1 (red first), "a snap on the window's own display that shows another workspace writes the zone into its owner"; `DropTests` "a move highlighting a MacBook zone that goes on to the AW2724HF highlights only its zones and snaps there" and "with two displays whose zones touch, the cursor 3 pt over the seam highlights the zone of the display under it"; `ZoneOverlayModelTests` "a drag with the cursor on the side display shows only the side display's zones" and "in build mode the overlay shows the main display without a move and the cursor's display during one"; `FocusBorderModelTests` "a focused zoned window on the AW2724HF, in the workspace shown there, is outlined", "a focused free window on the AW2724HF has no border", "a focused zoned member of a hidden workspace has no border with two displays"; `EnginePointerTests` "on arrangement A a drop on a zone of the AW2724HF emits one restore at that zone's frame"; `ZoneOverlayTests` (KokoPlatform, new file) for `ZoneOverlay.panelFrame(for:displays:)`, four tests.
+
+Replaced under owner decision 2 (old name → new name):
+- `ZoneOverlayModelTests` "no zones show before a drag moves, while it resizes, or with the cursor on another display" → "no zones show before a drag moves or while it resizes"; its `onTheSideDisplay` case moved to the new "a drag with the cursor on the side display shows only the side display's zones", which expects the side display's zones.
+- Issue 04's `ZoneOverlayModelTests` "a drag of a window on the AW2724HF shows no zones over either display and its drop snaps nowhere" → "a drag of a window on the AW2724HF shows the zones of the display under the cursor and snaps there".
+- `MembersOnEveryDisplayTests` "a free drop that stays on the AW2724HF records the dropped frame there in its workspace" → "a ⇧ drop that stays on the AW2724HF records the dropped frame there in its workspace" (holds ⇧, same free-placement assertions); the `byDrag` case of "a window placed in a zone and moved from the MacBook to the AW2724HF keeps its member in the AW2724HF's workspace, placed freely" holds ⇧, name unchanged.
+- Issue 06's `CrossingDisplaysTests` "a drop with the cursor and the window's centre on the other display moves it to the workspace shown there" → "a ⇧ drop with the cursor and the window's centre on the other display moves it to the workspace shown there"; "a tall window dropped with the cursor on the AW2724HF and its centre on the MacBook keeps its workspace" → "a tall window ⇧-dropped with the cursor on the AW2724HF and its centre on the MacBook keeps its workspace". Both hold ⇧ with the same assertions.
+- `DropTests` "a drop with the cursor and the window's centre on another display moves it to the workspace shown there" → "a ⇧ drop with the cursor and the window's centre on another display moves it to the workspace shown there"; "a drop with the cursor on another display after the dragged window was seen there moves it there" → "a ⇧ drop with the cursor on another display after the dragged window was seen there moves it there". Both hold ⇧.
+- Issue 09's `MainDisplayReadsTests` "with the focus on the AW2724HF, the bar's active workspace and the focus border follow the MacBook, and the menu both displays" → "with the focus on the AW2724HF, the bar's active workspace follows the MacBook, the menu both displays, and the focus border the focused window" (after focusing Notes on the AW2724HF the border is Notes' frame; the bar keeps the MacBook's workspace).
+
+Changed in form: every `ZoneOverlayModel(zones:highlighted:)` in ZoneOverlayModelTests and DropTests gains `display:` (`Fixtures.mainDisplay.id`, or nil when hidden), nothing else.
+
+Guard counters: none stopped firing; `RandomSequenceTests` and `EngineRandomSequenceTests` pass with every `> 0` guard.
+
+Defaults taken: a snap onto another display crosses whatever display holds the dropped frame's centre (the restore puts the window inside the zone's display), so the tall-window rule applies to free drops only; with the cursor on no display (a gap) there is no highlight, the overlay hides in the normal view and shows the main display in build mode; the overlay panel is the zones' union clipped to the named display's `frame` (not its visibleFrame), nil with no zones or a display not connected.
+
+Checks: typecheck (`swift build --build-tests && scripts/lint.sh`) passes; the touched and related test files pass one by one. Full suite and the manual check not run here.
+
+### 2026-11-22, branch issue/13-snap-overlay-and-border-on-every-display (deliver)
+
+Snap, zone overlay and focus border now follow the display under the cursor (or the focused window) on every display. Review round 1: CHANGES_REQUESTED (empty Comments, stale displays.md behavior, stale test names in five specs, snap writing into the shown workspace instead of the owner); all four fixed (59f9d45, 670e2a7, 2d571ac, c866d41). Round 2: APPROVED with one nit (stale DropTests name and free-placement wording in zones-drag-and-snap.md), fixed in b5b7ce5. Round 3: APPROVED, no findings. Tests: `swift build --build-tests` and `scripts/lint.sh` exit 0; full suite (`swift test`) at b5b7ce5 exit 0, 606 tests in 63 suites, 0 failures. The owner's manual check in arrangements A and B is still open.

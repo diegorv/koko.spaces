@@ -112,4 +112,74 @@ struct FocusBorderModelTests {
         #expect(FocusBorderModel(building) == none)
         #expect(FocusBorderModel(showingAll) == none)
     }
+
+    // MARK: Arrangement A
+
+    private let external = Fixtures.externalID
+    /// The left half of the AW2724HF's visible frame in arrangement A.
+    private let externalLeftHalf = Frame(x: -242, y: -1_050, width: 960, height: 1_050)
+
+    /// Arrangement A after a first launch: Terminal's window 11 (key 1) in
+    /// the left zone of the MacBook's workspace, and Notes' windows 21 (key 2)
+    /// in the left zone of the AW2724HF's workspace and 22 (key 3) free there.
+    private func zonedOnBothDisplays() throws -> WorkspaceState {
+        let macBook = Fixtures.arrangementA[0]
+        var state = Fixtures.launchedState(
+            displays: Fixtures.arrangementA,
+            apps: [
+                Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame)]),
+                Fixtures.app(
+                    pid: 502, bundleID: "com.apple.Notes",
+                    windows: [
+                        Fixtures.window(21, Frame(x: -142, y: -950, width: 960, height: 630)),
+                        Fixtures.window(22, Frame(x: 900, y: -900, width: 600, height: 400)),
+                    ]),
+            ])
+        let configuration = state.currentConfiguration
+        for (key, display, frame) in [
+            (key(1), macBook.id, Frame(x: 0, y: 33, width: 735, height: 857)), (key(2), external, externalLeftHalf),
+        ] {
+            let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[display] })
+            let member = try #require(state.workspaces[index].members.values.first { $0.window == key }?.id)
+            let left = try #require(state.workspaces[index].arrangements[configuration]?.zoneLayout?.zones.first)
+            state.workspaces[index].arrangements[configuration]?.placements[member] = .zone(
+                id: left.id, display: display)
+            state.windows[key]?.visibility = .shown(frame: frame)
+        }
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test func `a focused zoned window on the AW2724HF, in the workspace shown there, is outlined`() throws {
+        var state = try zonedOnBothDisplays()
+
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+
+        expectInvariantsHold(state)
+        #expect(FocusBorderModel(state) == FocusBorderModel(frame: externalLeftHalf))
+    }
+
+    @Test func `a focused free window on the AW2724HF has no border`() throws {
+        var state = try zonedOnBothDisplays()
+
+        _ = state.handle(.activated(pid: 502, focusedWindow: 22))
+
+        expectInvariantsHold(state)
+        #expect(FocusBorderModel(state) == none)
+    }
+
+    @Test func `a focused zoned member of a hidden workspace has no border with two displays`() throws {
+        var state = try zonedOnBothDisplays()
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        let first = state.desk.shown[Fixtures.macBookID]
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.setBuildMode(false))
+        // Invariant 4 parks such a window; the model does not rely on it.
+        state.windows[key(1)]?.visibility = .shown(frame: Frame(x: 0, y: 33, width: 735, height: 857))
+        state.focusedWindow = key(1)
+
+        #expect(state.desk.shown[Fixtures.macBookID] != first)
+        #expect(!state.desk.shown.values.contains { $0 == first })
+        #expect(FocusBorderModel(state) == none)
+    }
 }

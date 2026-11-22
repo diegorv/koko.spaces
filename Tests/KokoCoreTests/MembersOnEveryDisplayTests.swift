@@ -170,7 +170,9 @@ struct MembersOnEveryDisplayTests {
         #expect(owner(state, of: notesKey) == workspace2)
     }
 
-    @Test func `a free drop that stays on the AW2724HF records the dropped frame there in its workspace`() throws {
+    /// Holds ⇧ since zones work on every display (MVP 03 Issue 13); without
+    /// it the drop snaps into the AW2724HF's zone (`ZoneOverlayModelTests`).
+    @Test func `a ⇧ drop that stays on the AW2724HF records the dropped frame there in its workspace`() throws {
         var state = desk()
         let titleBar = CGPoint(x: 300, y: -940)
         let cursor = CGPoint(x: 600, y: -840)
@@ -180,6 +182,7 @@ struct MembersOnEveryDisplayTests {
         expectInvariantsHold(state)
         #expect(state.drag.grab?.window == notesKey)
         _ = state.handle(.pointer(.dragged(location: cursor, frame: dropped)))
+        _ = state.handle(.pointer(.shiftChanged(isShiftDown: true)))
         expectInvariantsHold(state)
         let effects = state.handle(.pointer(.up(location: cursor, frame: dropped)))
 
@@ -216,6 +219,8 @@ struct MembersOnEveryDisplayTests {
             _ = state.handle(
                 .pointer(.down(location: titleBar, window: Fixtures.listed(11, pid: 501, bounds: rightHalf))))
             _ = state.handle(.pointer(.dragged(location: cursor, frame: onTheExternal)))
+            // Without ⇧ the drop would snap into the AW2724HF's zone (MVP 03 Issue 13).
+            _ = state.handle(.pointer(.shiftChanged(isShiftDown: true)))
             _ = state.handle(.pointer(.up(location: cursor, frame: onTheExternal)))
             expectInvariantsHold(state)
         } else {

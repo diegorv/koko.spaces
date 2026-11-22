@@ -432,4 +432,44 @@ struct EnginePointerTests {
         #expect(windowSystem.calls == callsBefore)
         #expect(windowSystem.frame(of: 11) == Self.rightHalf)
     }
+
+    // MARK: Two displays
+
+    @Test func `on arrangement A a drop on a zone of the AW2724HF emits one restore at that zone's frame`() async throws
+    {
+        let terminalWindow = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: Self.terminalFrame)
+        ])
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: OwnerDisplays.arrangementA), windowSystem: terminalWindow,
+            runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: scheduler)
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        let external = OwnerDisplays.arrangementA[1]
+        let leftHalf = Frame(x: -242, y: -1_050, width: 960, height: 1_050)
+        let titleBar = CGPoint(x: 60, y: 70)
+        let cursor = CGPoint(x: 100, y: -500)
+        let dropped = Frame(
+            x: Self.terminalFrame.x + cursor.x - titleBar.x, y: Self.terminalFrame.y + cursor.y - titleBar.y,
+            width: Self.terminalFrame.width, height: Self.terminalFrame.height)
+        let listed = WindowListEntry(windowID: 11, pid: 501, layer: 0, bounds: Self.terminalFrame)
+
+        engine.send(.pointer(.down(location: titleBar, window: listed)))
+        engine.send(.pointer(.dragged(location: cursor, frame: dropped)))
+        engine.send(.pointer(.up(location: cursor, frame: dropped)))
+        for _ in 0..<10_000 where engine.queuedEventCount > 0 { await Task.yield() }
+        await engine.waitForEffects()
+        engine.finish()
+        await loop.value
+
+        let restores = terminalWindow.calls.filter { if case .restore = $0 { true } else { false } }
+        #expect(restores == [.restore(terminal, leftHalf)])
+        #expect(terminalWindow.frame(of: 11) == leftHalf)
+        #expect(external.visibleFrame.rect.contains(leftHalf.rect))
+        let key = try #require(key(of: 11, in: engine))
+        #expect(engine.state.shownWorkspace(on: external.id)?.members.values.contains { $0.window == key } == true)
+    }
 }

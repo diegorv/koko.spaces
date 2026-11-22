@@ -1,43 +1,45 @@
 /// What the zone overlay draws: a projection of the state and its drag,
-/// never an effect. The active workspace's zones on the main display show
-/// all through build mode, and otherwise while a shown window of the main
-/// display moves on it without ⇧. Such a move highlights the zone a drop
-/// would snap to. A drag of another display's window shows no zones, and
-/// show all shows nothing (OQ-4).
+/// never an effect. While a shown window moves without ⇧, it draws the zones
+/// of the display under the cursor and highlights the zone a drop would snap
+/// to, in the normal view and in build mode alike. In build mode with no
+/// such move it draws the main display's zones. Otherwise it draws nothing,
+/// and show all shows nothing (OQ-4). It draws one display at a time.
 package struct ZoneOverlayModel: Equatable, Sendable {
+    /// The one display whose zones are drawn; nil when hidden.
+    package var display: DisplayID?
     /// Global frames (SW-41), in zone layout order.
     package var zones: [Frame]
     /// The index in `zones` of the highlighted zone.
     package var highlighted: Int?
 
-    package init(zones: [Frame], highlighted: Int?) {
+    package init(display: DisplayID?, zones: [Frame], highlighted: Int?) {
+        self.display = display
         self.zones = zones
         self.highlighted = highlighted
     }
 
     package init(_ state: WorkspaceState) {
-        var isSnapping = false
-        var highlighted: ZoneID?
+        var snapping: (display: DisplayID, highlighted: ZoneID?)?
         if case .moving(let grab, let zone) = state.drag, !grab.isShiftDown,
-            case .shown = state.windows[grab.window]?.visibility, state.isSnappable(grab),
-            state.mainDisplay?.frame.rect.contains(grab.cursor) == true
+            case .shown = state.windows[grab.window]?.visibility,
+            let display = state.displays.first(where: { $0.frame.rect.contains(grab.cursor) })
         {
-            isSnapping = true
-            highlighted = zone
+            snapping = (display.id, zone)
         }
-        let isShowing =
+        let display: DisplayID? =
             switch state.desk.view {
-            case .building: true
-            case .normal: isSnapping
-            case .showingAll: false
+            case .building: snapping?.display ?? state.mainDisplay?.id
+            case .normal: snapping?.display
+            case .showingAll: nil
             }
-        guard isShowing else {
-            self.init(zones: [], highlighted: nil)
+        guard let display else {
+            self.init(display: nil, zones: [], highlighted: nil)
             return
         }
-        let zones = state.mainDisplayZones()
+        let zones = state.zones(on: display)
         self.init(
-            zones: zones.map(\.frame), highlighted: highlighted.flatMap { id in zones.firstIndex { $0.id == id } })
+            display: display, zones: zones.map(\.frame),
+            highlighted: snapping?.highlighted.flatMap { id in zones.firstIndex { $0.id == id } })
     }
 
     /// The number drawn on each zone, in `zones` order: its place in the zone layout, from 1.

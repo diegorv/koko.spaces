@@ -39,25 +39,29 @@ extension WorkspaceState {
         }
     }
 
-    /// The `pointer` drop rule (the spec's "Core rules"), in the workspace
-    /// the grabbed window is a member of. A move onto a highlighted zone
-    /// without ⇧ snaps: the placement becomes the zone and the window is
-    /// restored to its frame. A resize without ⇧ of a window placed in a
-    /// zone by an edge inside the zone layout moves that edge's divider
-    /// (`moveDividers`). Both only for a window on the main display
-    /// (`isSnappable`). A move with ⇧ or outside every zone, or any other
-    /// resize, records a free placement at the dropped frame on the window's
-    /// own display (`TrackedWindow.display`). A move dropped with the cursor
-    /// on another display than the window's own crosses to the workspace
-    /// shown there with a free placement at the dropped frame (`cross`), when
-    /// that frame is centred there too; otherwise it changes nothing. A
-    /// click that never moved changes nothing.
+    /// The `pointer` drop rule (the spec's "Core rules"). A move without ⇧
+    /// onto a highlighted zone of the display under the cursor snaps: the
+    /// window first crosses to the workspace shown there when that display
+    /// is not its own (`cross`), whatever display holds its dropped frame's
+    /// centre, then the placement becomes the zone in the workspace it is a
+    /// member of (the one shown on that display while invariant 4 holds) and
+    /// the window is restored to the zone's frame. A resize
+    /// without ⇧ of a window placed in a zone by an edge inside the zone
+    /// layout moves that edge's divider (`moveDividers`), only for a window
+    /// on the main display until MVP 03 Issue 16. Any other move dropped
+    /// with the cursor on another display than the window's own crosses to
+    /// the workspace shown there with a free placement at the dropped frame
+    /// (`cross`), when that frame is centred there too; otherwise it changes
+    /// nothing. A move with ⇧ or outside every zone, or any other resize,
+    /// records a free placement at the dropped frame on the window's own
+    /// display (`TrackedWindow.display`) in the workspace it is a member of.
+    /// A click that never moved changes nothing.
     ///
     /// A free frame whose centre is not on the window's own display is not
     /// recorded (invariant 6); the next observation decides where the window
-    /// belongs, by its centre. A tall window dropped with the cursor on one
-    /// display and its centre on another is left to it, so that it does not
-    /// change workspace twice.
+    /// belongs, by its centre. A tall window dropped freely with the cursor
+    /// on one display and its centre on another is left to it, so that it
+    /// does not change workspace twice.
     private mutating func drop() -> [Effect] {
         switch drag {
         case .idle, .armed: return []
@@ -70,24 +74,25 @@ extension WorkspaceState {
             let member = workspaces[workspace].members.values.first(where: { $0.window == grab.window })?.id
         else { return [] }
 
-        if case .moving = drag,
-            let destination = displays.first(where: { $0.id != own.id && $0.frame.rect.contains(grab.cursor) })
+        let configuration = currentConfiguration
+        let underCursor = displays.first(where: { $0.frame.rect.contains(grab.cursor) })
+        if !grab.isShiftDown, case .moving(_, let highlighted?) = drag, let target = underCursor,
+            let zone = zones(on: target.id).first(where: { $0.id == highlighted })
         {
+            if target.id != own.id { cross(grab.window, to: target, at: zone.frame) }
+            guard let owner = owner(of: grab.window) else { return [] }
+            workspaces[owner].arrangements[configuration]?.placements[member] = .zone(
+                id: zone.id, display: target.id)
+            windows[grab.window]?.visibility = .shown(frame: zone.frame)
+            return [.restore(window: grab.window, binding: window.binding, frame: zone.frame)]
+        }
+        if case .moving = drag, let destination = underCursor, destination.id != own.id {
             if destination.frame.rect.contains(grab.frame.center) {
                 cross(grab.window, to: destination, at: grab.frame)
             }
             return []
         }
-        let configuration = currentConfiguration
-        if isSnappable(grab), !grab.isShiftDown, case .moving(_, let highlighted?) = drag,
-            let zone = mainDisplayZones().first(where: { $0.id == highlighted })
-        {
-            workspaces[workspace].arrangements[configuration]?.placements[member] = .zone(
-                id: zone.id, display: main.id)
-            windows[grab.window]?.visibility = .shown(frame: zone.frame)
-            return [.restore(window: grab.window, binding: window.binding, frame: zone.frame)]
-        }
-        if isSnappable(grab), !grab.isShiftDown, case .resizing = drag,
+        if window.display == main.id, !grab.isShiftDown, case .resizing = drag,
             let restores = moveDividers(for: grab, of: member, in: workspace, on: main)
         {
             return restores
@@ -162,23 +167,15 @@ extension WorkspaceState {
         return restores
     }
 
-    /// Whether the grabbed window snaps, highlights zones and moves dividers:
-    /// only on the main display, whose workspace's zones those are, until
-    /// zones work on every display (snap: MVP 03 Issue 13; dividers: Issue
-    /// 16). A zoned window a switch shows on another display is resized to a
-    /// free placement there.
-    func isSnappable(_ grab: Grab) -> Bool {
-        windows[grab.window]?.display == mainDisplay?.id
-    }
-
-    /// The zones of the one layout of the workspace shown on the main
-    /// display, as global frames in its visible frame.
-    func mainDisplayZones() -> [(id: ZoneID, frame: Frame)] {
-        guard let main = mainDisplay,
-            let layout = shownWorkspace(on: main.id)?.arrangements[currentConfiguration]?.zoneLayout
+    /// The zones of the one layout of the workspace shown on `display`, as
+    /// global frames in that display's visible frame; none when it shows no
+    /// workspace or is not connected.
+    func zones(on display: DisplayID) -> [(id: ZoneID, frame: Frame)] {
+        guard let shown = displays.first(where: { $0.id == display }),
+            let layout = shownWorkspace(on: display)?.arrangements[currentConfiguration]?.zoneLayout
         else { return [] }
         return layout.zones.map {
-            ($0.id, Frame(ZoneGeometry.frame(for: $0.rect.fraction, in: main.visibleFrame.rect)))
+            ($0.id, Frame(ZoneGeometry.frame(for: $0.rect.fraction, in: shown.visibleFrame.rect)))
         }
     }
 
@@ -212,15 +209,14 @@ extension WorkspaceState {
             {
                 drag = .resizing(grab)
             } else if abs(frame.x - start.x) >= tuning.moveThreshold || abs(frame.y - start.y) >= tuning.moveThreshold {
-                drag = .moving(grab, highlighted: isSnappable(grab) ? highlight(at: location, replacing: nil) : nil)
+                drag = .moving(grab, highlighted: highlight(at: location, replacing: nil))
             } else {
                 drag = .armed(grab)
             }
         case .moving(var grab, let highlighted):
             grab.cursor = location
             grab.frame = frame
-            drag = .moving(
-                grab, highlighted: isSnappable(grab) ? highlight(at: location, replacing: highlighted) : nil)
+            drag = .moving(grab, highlighted: highlight(at: location, replacing: highlighted))
         case .resizing(var grab):
             grab.cursor = location
             grab.frame = frame
@@ -229,13 +225,17 @@ extension WorkspaceState {
     }
 
     /// The zone to highlight with the cursor at `location`: the smallest zone
-    /// under it. Once the cursor has left `current`, the highlight stays
-    /// there until the cursor is the highlight inset outside it; inside
-    /// `current`, it moves to a smaller zone within once the cursor is the
-    /// inset inside that zone. Under no zone there is none.
+    /// under it among the zones of the display under the cursor (`zones(on:)`).
+    /// Once the cursor has left `current`, the highlight stays there until
+    /// the cursor is the highlight inset outside it; inside `current`, it
+    /// moves to a smaller zone within once the cursor is the inset inside
+    /// that zone. `current` is looked up among that display's zones only, so
+    /// a zone of a display the cursor has left is never kept. Under no zone,
+    /// or with the cursor on no display, there is none.
     private func highlight(at location: CGPoint, replacing current: ZoneID?) -> ZoneID? {
         let inset = DragTuning.standard.highlightInset
-        let zones = mainDisplayZones()
+        guard let display = displays.first(where: { $0.frame.rect.contains(location) }) else { return nil }
+        let zones = zones(on: display.id)
         guard let index = ZoneGeometry.smallestZone(at: location, in: zones.map(\.frame.rect)) else { return nil }
         let candidate = zones[index]
         guard let current, current != candidate.id,
