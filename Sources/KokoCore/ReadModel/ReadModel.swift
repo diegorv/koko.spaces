@@ -77,15 +77,31 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
-    /// One zone, as fractions of its display's visible frame, origin top-left.
+    /// One zone, as fractions of the visible frame of the display showing
+    /// its workspace, origin top-left.
     package struct Zone: Encodable, Equatable, Sendable {
-        /// The key of the display whose layout the zone belongs to.
-        package let display: String
+        /// The key of the display showing the zone's workspace; nil, encoded
+        /// as `null`, for a hidden workspace.
+        package let display: String?
         package let id: Int
         package let x: Double
         package let y: Double
         package let width: Double
         package let height: Double
+
+        private enum CodingKeys: String, CodingKey {
+            case display, id, x, y, width, height
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(display, forKey: .display)
+            try container.encode(id, forKey: .id)
+            try container.encode(x, forKey: .x)
+            try container.encode(y, forKey: .y)
+            try container.encode(width, forKey: .width)
+            try container.encode(height, forKey: .height)
+        }
     }
 
     /// One workspace. `id`, `number` and `name` are independent values.
@@ -96,8 +112,8 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         package let name: String
         /// Ordered by member id, which is the order the windows joined.
         package let windows: [Window]
-        /// The current display configuration's zones, display by display in
-        /// the state's display order.
+        /// The zones of the workspace's one layout for the current display
+        /// configuration, in layout order.
         package let zones: [Zone]
 
         private enum CodingKeys: String, CodingKey {
@@ -114,7 +130,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
-    package static let currentSchemaVersion = 2
+    package static let currentSchemaVersion = 3
 
     package let schemaVersion: Int
     /// Every connected display, the main display first, then the others by
@@ -156,12 +172,11 @@ package struct ReadModel: Encodable, Equatable, Sendable {
                     app: appName(member.app), bundleId: member.app.rawValue, display: window.display.key,
                     title: window.fingerprint.title, placement: placement, zone: zone)
             }
-            let zones = state.displays.flatMap { display in
-                (arrangement?.zoneLayouts[display.id]?.zones ?? []).map {
-                    Zone(
-                        display: display.id.key, id: $0.id.rawValue, x: $0.rect.x, y: $0.rect.y, width: $0.rect.w,
-                        height: $0.rect.h)
-                }
+            let shownOn = state.desk.shown.first { $0.value == workspace.id }?.key.key
+            let zones = (arrangement?.zoneLayout?.zones ?? []).map {
+                Zone(
+                    display: shownOn, id: $0.id.rawValue, x: $0.rect.x, y: $0.rect.y, width: $0.rect.w,
+                    height: $0.rect.h)
             }
             return Workspace(
                 id: workspace.id.rawValue, number: workspace.number, name: workspace.name, windows: windows,

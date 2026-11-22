@@ -11,16 +11,16 @@ package struct BuildModePanelModel: Equatable, Sendable {
     package let display: DisplayID
     /// The built-in templates, then your own, in the order the picker lists them.
     package let templates: [Template]
-    /// The index in `templates` of the one the zone layout on `display`
-    /// equals, zone for zone; nil when it equals none. The first such one
-    /// wins, so a template of yours with a built-in's zones never shows as
-    /// current: the built-in does.
+    /// The index in `templates` of the one the zone layout of the workspace
+    /// `display` shows equals, zone for zone; nil when it equals none. The
+    /// first such one wins, so a template of yours with a built-in's zones
+    /// never shows as current: the built-in does.
     package let current: Int?
     /// "Delete workspace…" is enabled only while there are more workspaces
     /// than connected displays (OQ-5).
     package let canDelete: Bool
     /// "Save as template…", and overwriting one of yours, are enabled only
-    /// while `display` has zones to save.
+    /// while the workspace `display` shows has zones to save.
     package let canSaveTemplate: Bool
 
     /// `userTemplates` are your own, from the settings, listed after the

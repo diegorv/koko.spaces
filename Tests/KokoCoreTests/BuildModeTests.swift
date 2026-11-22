@@ -153,13 +153,11 @@ struct BuildModeTests {
         #expect(
             state.workspaces[0].arrangements[configuration]
                 == Arrangement(
-                    zoneLayouts: [
-                        main: ZoneLayout(zones: [
-                            Zone(id: ZoneID(rawValue: 5), rect: ZoneRect(0, 0, 1.0 / 3, 1)),
-                            Zone(id: ZoneID(rawValue: 6), rect: ZoneRect(1.0 / 3, 0, 1.0 / 3, 1)),
-                            Zone(id: ZoneID(rawValue: 7), rect: ZoneRect(2.0 / 3, 0, 1.0 / 3, 1)),
-                        ])
-                    ],
+                    zoneLayout: ZoneLayout(zones: [
+                        Zone(id: ZoneID(rawValue: 5), rect: ZoneRect(0, 0, 1.0 / 3, 1)),
+                        Zone(id: ZoneID(rawValue: 6), rect: ZoneRect(1.0 / 3, 0, 1.0 / 3, 1)),
+                        Zone(id: ZoneID(rawValue: 7), rect: ZoneRect(2.0 / 3, 0, 1.0 / 3, 1)),
+                    ]),
                     placements: [
                         MemberID(rawValue: 1): .zone(id: ZoneID(rawValue: 7), display: main),
                         MemberID(rawValue: 2): .free(frame: vimFrame, display: main),
@@ -223,6 +221,54 @@ struct BuildModeTests {
         #expect(state.handle(.chooseTemplate(Template(name: "None", zones: []), on: main)) == [])
         expectInvariantsHold(state)
         #expect(state.handle(.chooseTemplate(try template("Thirds"), on: unknown)) == [])
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
+    /// Arrangement A: the MacBook's workspace holds Terminal's window 11
+    /// (key 1) in the right half of its one layout, placed from the
+    /// AW2724HF as a switch there leaves it.
+    private func placedFromTheExternal() throws -> WorkspaceState {
+        var state = Fixtures.launchedState(
+            displays: Fixtures.arrangementA,
+            apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame)])])
+        let configuration = state.currentConfiguration
+        let zone = try #require(state.workspaces[0].arrangements[configuration]?.zoneLayout?.zones[1])
+        state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)] = .zone(
+            id: zone.id, display: Fixtures.externalID)
+        state.windows[key(1)]?.visibility = .shown(
+            frame: Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: Fixtures.arrangementA[0].visibleFrame.rect)))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[Fixtures.macBookID] == workspace1)
+        return state
+    }
+
+    @Test
+    func
+        `choosing Thirds on the MacBook replaces its workspace's one layout and moves a member placed from the AW2724HF to the overlapping zone`()
+        throws
+    {
+        var state = try placedFromTheExternal()
+        let thirds = try template("Thirds")
+        let configuration = state.currentConfiguration
+
+        let effects = state.handle(.chooseTemplate(thirds, on: Fixtures.macBookID))
+
+        expectInvariantsHold(state)
+        let layout = try #require(state.workspaces[0].arrangements[configuration]?.zoneLayout)
+        #expect(layout.zones.map(\.rect) == thirds.zones)
+        let rightThird = Frame(x: 980, y: 33, width: 490, height: 857)
+        #expect(effects == [.restore(window: key(1), binding: terminal11, frame: rightThird)])
+        #expect(
+            state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)]
+                == .zone(id: layout.zones[2].id, display: Fixtures.externalID))
+    }
+
+    @Test func `choosing a template on the AW2724HF changes nothing until build mode works on every display`() throws {
+        var state = try placedFromTheExternal()
+        let before = state
+
+        #expect(state.handle(.chooseTemplate(try template("Thirds"), on: Fixtures.externalID)) == [])
         expectInvariantsHold(state)
         #expect(state == before)
     }

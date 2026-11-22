@@ -18,7 +18,7 @@ struct NewWorkspaceTests {
             state.workspaces.append(
                 Workspace(
                     id: state.nextIDs.mintWorkspaceID(), number: number, name: "Workspace \(number)",
-                    arrangements: [state.currentConfiguration: Arrangement(zoneLayouts: [:], placements: [:])]))
+                    arrangements: [state.currentConfiguration: Arrangement(zoneLayout: nil, placements: [:])]))
         }
         expectInvariantsHold(state)
         return state
@@ -42,12 +42,10 @@ struct NewWorkspaceTests {
         #expect(
             created.arrangements == [
                 state.currentConfiguration: Arrangement(
-                    zoneLayouts: [
-                        main: ZoneLayout(zones: [
-                            Zone(id: ZoneID(rawValue: 3), rect: halves.zones[0]),
-                            Zone(id: ZoneID(rawValue: 4), rect: halves.zones[1]),
-                        ])
-                    ],
+                    zoneLayout: ZoneLayout(zones: [
+                        Zone(id: ZoneID(rawValue: 3), rect: halves.zones[0]),
+                        Zone(id: ZoneID(rawValue: 4), rect: halves.zones[1]),
+                    ]),
                     placements: [:])
             ])
         #expect(state.workspaces.map(\.number) == [1, 2, 3, 4])

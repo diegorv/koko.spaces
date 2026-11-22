@@ -51,7 +51,7 @@ struct SwitchTests {
         expectInvariantsHold(state)
         let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
         let rightZone = try #require(
-            state.workspaces[index].arrangements[state.currentConfiguration]?.zoneLayouts[main]
+            state.workspaces[index].arrangements[state.currentConfiguration]?.zoneLayout
         )
         .zones[1].id
         state.workspaces[index].arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: 3)] =

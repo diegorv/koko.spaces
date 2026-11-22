@@ -124,7 +124,7 @@ struct LeftAloneComebackTests {
 
     @Test func `a parked member of the active workspace whose app is unhidden is restored to its placement`() throws {
         var state = twoWorkspaces(isMailMinimized: false)
-        let zones = try #require(state.workspaces[0].arrangements[state.currentConfiguration]?.zoneLayouts[main])
+        let zones = try #require(state.workspaces[0].arrangements[state.currentConfiguration]?.zoneLayout)
         state.workspaces[0].arrangements[state.currentConfiguration]?.placements[member(2)] =
             .zone(id: zones.zones[1].id, display: main)
         _ = state.handle(observed(Fixtures.window(31, parked(mailFrame), isAppHidden: true)))

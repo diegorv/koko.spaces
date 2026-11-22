@@ -45,7 +45,7 @@ extension WorkspaceState {
             let index = workspaces.firstIndex(where: { $0.id == workspace }),
             let target = workspaces.firstIndex(where: { $0.id == destination })
         else { return [] }
-        let empty = Arrangement(zoneLayouts: [:], placements: [:])
+        let empty = Arrangement(zoneLayout: nil, placements: [:])
         let moved = workspaces[index].members.values.compactMap(\.window).sorted { $0.rawValue < $1.rawValue }
         for member in workspaces[index].members.values {
             guard let key = member.window, let window = windows[key] else { continue }

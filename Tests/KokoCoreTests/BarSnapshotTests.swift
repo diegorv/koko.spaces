@@ -13,7 +13,7 @@ struct BarSnapshotTests {
     private func workspace(_ id: Int, number: Int?, name: String, in state: WorkspaceState) -> Workspace {
         Workspace(
             id: WorkspaceID(rawValue: id), number: number, name: name,
-            arrangements: [state.currentConfiguration: Arrangement(zoneLayouts: [:], placements: [:])])
+            arrangements: [state.currentConfiguration: Arrangement(zoneLayout: nil, placements: [:])])
     }
 
     @Test func `the Contract's example keeps id, number and name apart and gives the active workspace's id`() {

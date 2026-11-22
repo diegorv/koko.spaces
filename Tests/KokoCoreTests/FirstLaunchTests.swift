@@ -3,7 +3,7 @@ import Testing
 
 struct FirstLaunchTests {
 
-    @Test func `a first launch on one display creates Workspace 1 with Halves on the main display`() throws {
+    @Test func `a first launch on one display creates Workspace 1 with one Halves layout`() throws {
         var state = WorkspaceState()
         let effects = state.handle(Fixtures.firstLaunch())
 
@@ -20,9 +20,9 @@ struct FirstLaunchTests {
         #expect(state.currentConfiguration == configuration)
         #expect(Array(workspace.arrangements.keys) == [configuration])
         let arrangement = try #require(workspace.arrangements[configuration])
-        #expect(Array(arrangement.zoneLayouts.keys) == [Fixtures.mainDisplay.id])
+        #expect(arrangement.zoneLayout != nil)
         let halves = try #require(BuiltInTemplates.all.first { $0.name == "Halves" })
-        #expect(arrangement.zoneLayouts[Fixtures.mainDisplay.id]?.zones.map(\.rect) == halves.zones)
+        #expect(arrangement.zoneLayout?.zones.map(\.rect) == halves.zones)
         #expect(arrangement.placements.isEmpty)
     }
 
@@ -42,6 +42,8 @@ struct FirstLaunchTests {
         #expect(launch == [])
         #expect(state.workspaces.map(\.name) == ["Workspace 1"])
         #expect(state.desk.shown == [:])
+        let halves = BuiltInTemplates.all.first { $0.name == "Halves" }?.zones
+        #expect(state.workspaces.first?.arrangements.values.first?.zoneLayout?.zones.map(\.rect) == halves)
 
         let observed = state.handle(.observed(Fixtures.observation(apps: [terminal])))
 
@@ -73,13 +75,14 @@ struct FirstLaunchTests {
         expectInvariantsHold(state)
         #expect(state.displays == [Fixtures.mainDisplay, Fixtures.sideDisplay])
         let configuration = DisplayConfigurationID(displays: [Fixtures.mainDisplay.id, Fixtures.sideDisplay.id])
-        #expect(state.workspaces.first?.arrangements[configuration]?.zoneLayouts.keys.first == Fixtures.mainDisplay.id)
+        let halves = BuiltInTemplates.all.first { $0.name == "Halves" }?.zones
+        #expect(state.workspaces.first?.arrangements[configuration]?.zoneLayout?.zones.map(\.rect) == halves)
     }
 
     @Test func `every zone copied into Workspace 1 gets its own id`() throws {
         let state = Fixtures.launchedState()
         let layout = try #require(
-            state.workspaces.first?.arrangements[state.currentConfiguration]?.zoneLayouts[Fixtures.mainDisplay.id])
+            state.workspaces.first?.arrangements[state.currentConfiguration]?.zoneLayout)
 
         #expect(Set(layout.zones.map(\.id)).count == layout.zones.count)
     }
@@ -88,17 +91,16 @@ struct FirstLaunchTests {
         var state = Fixtures.launchedState()
         let halvesBefore = try #require(BuiltInTemplates.all.first { $0.name == "Halves" })
         let configuration = state.currentConfiguration
-        let main = Fixtures.mainDisplay.id
 
-        state.workspaces[0].arrangements[configuration]?.zoneLayouts[main]?.zones[0].rect.w = 0.3
-        state.workspaces[0].arrangements[configuration]?.zoneLayouts[main]?.zones.removeLast()
+        state.workspaces[0].arrangements[configuration]?.zoneLayout?.zones[0].rect.w = 0.3
+        state.workspaces[0].arrangements[configuration]?.zoneLayout?.zones.removeLast()
 
-        #expect(state.workspaces[0].arrangements[configuration]?.zoneLayouts[main]?.zones.map(\.rect.w) == [0.3])
+        #expect(state.workspaces[0].arrangements[configuration]?.zoneLayout?.zones.map(\.rect.w) == [0.3])
         #expect(BuiltInTemplates.all.first { $0.name == "Halves" } == halvesBefore)
         #expect(halvesBefore.zones.map(\.w) == [0.5, 0.5])
         let relaunched = Fixtures.launchedState()
         #expect(
-            relaunched.workspaces[0].arrangements[configuration]?.zoneLayouts[main]?.zones.map(\.rect)
+            relaunched.workspaces[0].arrangements[configuration]?.zoneLayout?.zones.map(\.rect)
                 == halvesBefore.zones)
     }
 

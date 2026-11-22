@@ -545,10 +545,11 @@ struct DisplayChangeKeepsWorkspacesTests {
 
     // MARK: Arrangements
 
-    @Test(arguments: [true, false])
-    func `seeding an unseen configuration keeps the survivors' layouts and lands the gone display's placements on main`(
-        mainHasALayout: Bool
-    ) throws {
+    @Test
+    func
+        `seeding an unseen configuration copies each workspace's one layout, keeps every zone placement's id and lands the gone display's placements on main`()
+        throws
+    {
         var world = world([11, 21, 31])
         var state = launch(Fixtures.arrangementA, world)
         let (terminal, notes, mail) = (try key(state, 11), try key(state, 21), try key(state, 31))
@@ -557,20 +558,14 @@ struct DisplayChangeKeepsWorkspacesTests {
         )
         let external = Fixtures.arrangementA[1]
         let main = Fixtures.arrangementA[0]
-        let awLayout = ZoneLayout(zones: [
-            Zone(id: ZoneID(rawValue: 90), rect: ZoneRect(0, 0, 0.5, 1)),
-            Zone(id: ZoneID(rawValue: 91), rect: ZoneRect(0.5, 0, 0.5, 1)),
-        ])
         let own = try index(state, of: workspace1)
         let other = try index(state, of: workspace2)
-        let macBookLayout = try #require(state.workspaces[own].arrangements[arrangement]?.zoneLayouts[macBook])
-        let mainLayoutOfOther = state.workspaces[other].arrangements[arrangement]?.zoneLayouts[macBook]
+        let macBookLayout = try #require(state.workspaces[own].arrangements[arrangement]?.zoneLayout)
+        let awLayout = try #require(state.workspaces[other].arrangements[arrangement]?.zoneLayout)
         state.workspaces[own].arrangements[arrangement]?.placements[terminalMember] = .zone(
             id: macBookLayout.zones[1].id, display: macBook)
-        state.workspaces[other].arrangements[arrangement]?.zoneLayouts[external.id] = awLayout
-        if !mainHasALayout { state.workspaces[other].arrangements[arrangement]?.zoneLayouts[macBook] = nil }
         state.workspaces[other].arrangements[arrangement]?.placements[mailMember] = .zone(
-            id: ZoneID(rawValue: 91), display: external.id)
+            id: awLayout.zones[1].id, display: external.id)
         expectInvariantsHold(state)
         world.frames[21] = notesMovedOntoTheMacBook
         world.frames[31] = mailMovedOntoTheMacBook
@@ -580,25 +575,45 @@ struct DisplayChangeKeepsWorkspacesTests {
         #expect(
             state.workspaces[own].arrangements[laptopAlone]
                 == Arrangement(
-                    zoneLayouts: [macBook: macBookLayout],
+                    zoneLayout: macBookLayout,
                     placements: [terminalMember: .zone(id: macBookLayout.zones[1].id, display: macBook)]))
-        let seeded = try #require(state.workspaces[other].arrangements[laptopAlone])
         #expect(
-            seeded.placements[notesMember]
-                == .free(
-                    frame: mapped(notesFrame, from: external.visibleFrame, into: main.visibleFrame), display: macBook))
-        if mainHasALayout {
-            #expect(seeded.zoneLayouts == [macBook: try #require(mainLayoutOfOther)])
-            let rightHalf = Frame(x: 718, y: -1050, width: 960, height: 1050)
-            #expect(
-                seeded.placements[mailMember]
-                    == .free(
-                        frame: mapped(rightHalf, from: external.visibleFrame, into: main.visibleFrame), display: macBook
-                    ))
-        } else {
-            #expect(seeded.zoneLayouts == [macBook: awLayout])
-            #expect(seeded.placements[mailMember] == .zone(id: ZoneID(rawValue: 91), display: macBook))
-        }
+            state.workspaces[other].arrangements[laptopAlone]
+                == Arrangement(
+                    zoneLayout: awLayout,
+                    placements: [
+                        notesMember: .free(
+                            frame: mapped(notesFrame, from: external.visibleFrame, into: main.visibleFrame),
+                            display: macBook),
+                        mailMember: .zone(id: awLayout.zones[1].id, display: macBook),
+                    ]))
+    }
+
+    @Test
+    func
+        `after a lid close the AW2724HF alone resolves the MacBook workspace's zones in its own visible frame, the layout keeping its ids`()
+        throws
+    {
+        var world = world([11])
+        var state = launch(Fixtures.arrangementA, world)
+        let terminal = try key(state, 11)
+        let own = try index(state, of: workspace1)
+        let layout = try #require(state.workspaces[own].arrangements[arrangement]?.zoneLayout)
+        let terminalMember = try member(state, terminal)
+        state.workspaces[own].arrangements[arrangement]?.placements[terminalMember] = .zone(
+            id: layout.zones[1].id, display: macBook)
+        expectInvariantsHold(state)
+        world.frames[11] = Frame(x: 200, y: 200, width: 800, height: 500)
+
+        let effects = observe(&state, Fixtures.lidClosed, &world)
+
+        #expect(state.desk.shown == [external: workspace1])
+        #expect(state.workspaces[own].arrangements[lidClosed]?.zoneLayout == layout)
+        let rightHalf = Frame(
+            ZoneGeometry.frame(for: layout.zones[1].rect.fraction, in: Fixtures.lidClosed[0].visibleFrame.rect))
+        #expect(rightHalf == Frame(x: 960, y: 30, width: 960, height: 1050))
+        #expect(restores(of: terminal, in: effects) == [rightHalf])
+        #expect(state.windows[terminal]?.visibility == .shown(frame: rightHalf))
     }
 
     @Test
@@ -627,10 +642,42 @@ struct DisplayChangeKeepsWorkspacesTests {
         #expect(memberships(state) == before)
     }
 
-    // MARK: Arrangement B gaps until Issues 12 and 13
+    // MARK: Zone layouts on either display
 
-    @Test func `in arrangement B the zones shown are those of a layout keyed to the AW2724HF, none without one`() throws
+    @Test
+    func
+        `a layout chosen in arrangement B on the AW2724HF gives the same zone fractions in the MacBook's visible frame when the workspace shows there`()
+        throws
     {
+        var world = World(frames: [11: terminalFrame])
+        var state = launch(Fixtures.arrangementB, world)
+        let terminal = try key(state, 11)
+        #expect(state.desk.shown == [external: workspace1, macBook: workspace2])
+        let thirds = try #require(BuiltInTemplates.all.first { $0.name == "Thirds" })
+        world.apply(state.handle(.chooseTemplate(thirds, on: external)))
+        let own = try index(state, of: workspace1)
+        let layout = try #require(state.workspaces[own].arrangements[arrangement]?.zoneLayout)
+        #expect(layout.zones.map(\.rect) == thirds.zones)
+        let terminalMember = try member(state, terminal)
+        state.workspaces[own].arrangements[arrangement]?.placements[terminalMember] = .zone(
+            id: layout.zones[2].id, display: external)
+        world.apply(state.handle(.newWorkspace))
+        _ = state.handle(.setBuildMode(false))
+        _ = state.handle(.pointer(.down(location: CGPoint(x: 900, y: 1500), window: nil)))
+        expectInvariantsHold(state)
+        #expect(state.focusedDisplay == macBook)
+
+        let effects = state.handle(.switchToNumber(1, display: nil))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[macBook] == workspace1)
+        let macBookB = Fixtures.arrangementB[1]
+        let rightThird = Frame(ZoneGeometry.frame(for: thirds.zones[2].fraction, in: macBookB.visibleFrame.rect))
+        #expect(restores(of: terminal, in: effects) == [rightThird])
+        #expect(state.workspaces[own].arrangements[arrangement]?.zoneLayout == layout)
+    }
+
+    @Test func `in arrangement B the main display's workspace shows its own zones on the AW2724HF`() throws {
         var world = world([11, 21, 31])
         var state = launch(Fixtures.arrangementA, world)
         world.shift([11, 21, 31], by: shift)
@@ -638,31 +685,20 @@ struct DisplayChangeKeepsWorkspacesTests {
         _ = state.handle(.setBuildMode(true))
         #expect(state.desk.shown[external] == workspace2)
 
-        #expect(ZoneOverlayModel(state).zones == [])
-
-        let index = try index(state, of: workspace2)
-        state.workspaces[index].arrangements[arrangement]?.zoneLayouts[external] = ZoneLayout(zones: [
-            Zone(id: ZoneID(rawValue: 90), rect: ZoneRect(0, 0, 0.5, 1))
-        ])
-
-        #expect(ZoneOverlayModel(state).zones == [Frame(x: 0, y: 30, width: 960, height: 1050)])
+        #expect(
+            ZoneOverlayModel(state).zones == [
+                Frame(x: 0, y: 30, width: 960, height: 1050), Frame(x: 960, y: 30, width: 960, height: 1050),
+            ])
     }
 
-    @Test(arguments: [true, false])
-    func `in arrangement B a drop snaps into a zone of a layout keyed to the AW2724HF, and is free without one`(
-        hasALayout: Bool
-    ) throws {
+    @Test func `in arrangement B a drop on the AW2724HF snaps into a zone of its workspace's layout`() throws {
         var world = world([11, 21, 31])
         var state = launch(Fixtures.arrangementA, world)
         world.shift([11, 21, 31], by: shift)
         _ = observe(&state, Fixtures.arrangementB, &world)
         let notes = try key(state, 21)
         let index = try index(state, of: workspace2)
-        if hasALayout {
-            state.workspaces[index].arrangements[arrangement]?.zoneLayouts[external] = ZoneLayout(zones: [
-                Zone(id: ZoneID(rawValue: 90), rect: ZoneRect(0, 0, 0.5, 1))
-            ])
-        }
+        let left = try #require(state.workspaces[index].arrangements[arrangement]?.zoneLayout?.zones.first)
         let frame = shifted(notesFrame, by: shift)
         let titleBar = CGPoint(x: frame.x + 300, y: frame.y + 10)
         let cursor = CGPoint(x: 500, y: 600)
@@ -675,21 +711,14 @@ struct DisplayChangeKeepsWorkspacesTests {
         let effects = state.handle(.pointer(.up(location: cursor, frame: dropped)))
 
         expectInvariantsHold(state)
-        let placement = state.workspaces[index].arrangements[arrangement]?.placements[try member(state, notes)]
-        if hasALayout {
-            let leftHalf = Frame(x: 0, y: 30, width: 960, height: 1050)
-            #expect(effects == [.restore(window: notes, binding: binding(21), frame: leftHalf)])
-            #expect(placement == .zone(id: ZoneID(rawValue: 90), display: external))
-        } else {
-            #expect(effects == [])
-            #expect(placement == .free(frame: dropped, display: external))
-        }
+        let leftHalf = Frame(x: 0, y: 30, width: 960, height: 1050)
+        #expect(effects == [.restore(window: notes, binding: binding(21), frame: leftHalf)])
+        #expect(
+            state.workspaces[index].arrangements[arrangement]?.placements[try member(state, notes)]
+                == .zone(id: left.id, display: external))
     }
 
-    @Test
-    func `a state saved in arrangement B shows no zones on the MacBook in A for a workspace with no MacBook layout`()
-        throws
-    {
+    @Test func `a state saved in arrangement B shows its workspace's zones on the MacBook in A`() throws {
         var world = World(frames: [11: shifted(terminalFrame, by: shift)])
         let state = launch(Fixtures.arrangementB, world)
         let saved = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
@@ -706,7 +735,10 @@ struct DisplayChangeKeepsWorkspacesTests {
         _ = relaunched.handle(.setBuildMode(true))
 
         let shown = try #require(relaunched.shownWorkspace(on: macBook))
-        #expect(shown.arrangements[arrangement]?.zoneLayouts[macBook] == nil)
-        #expect(ZoneOverlayModel(relaunched).zones == [])
+        #expect(shown.arrangements[arrangement]?.zoneLayout != nil)
+        #expect(
+            ZoneOverlayModel(relaunched).zones == [
+                Frame(x: 0, y: 33, width: 735, height: 857), Frame(x: 735, y: 33, width: 735, height: 857),
+            ])
     }
 }

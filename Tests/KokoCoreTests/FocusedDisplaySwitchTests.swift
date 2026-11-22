@@ -286,7 +286,7 @@ struct FocusedDisplaySwitchTests {
         var desk = desk()
         let index = try #require(desk.state.workspaces.firstIndex { $0.id == workspace3 })
         let configuration = desk.state.currentConfiguration
-        let layout = try #require(desk.state.workspaces[index].arrangements[configuration]?.zoneLayouts[macBook])
+        let layout = try #require(desk.state.workspaces[index].arrangements[configuration]?.zoneLayout)
         let zone = try #require(layout.zones.first)
         let members = desk.state.workspaces[index].members.values
         let vim = try #require(members.first { $0.window == key(12) }?.id)

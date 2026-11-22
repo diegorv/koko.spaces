@@ -60,7 +60,7 @@ extension WorkspaceState {
 
     /// The `newWorkspace` rule: a workspace with the lowest free number from
     /// 1 to 9 (none when all nine are taken), named after it, with a copy of
-    /// the default template on the main display and no members. The main
+    /// the default template as its zone layout and no members. The main
     /// display, not the focused one until MVP 03 Issue 14, shows it and
     /// becomes the focused display, every window of the workspace it hid is
     /// parked (and, from show all, those of every hidden workspace), the view
@@ -80,7 +80,7 @@ extension WorkspaceState {
 
     /// Adds an empty workspace with the lowest free number from 1 to 9
     /// (none when all nine are taken), named after it, with a copy of the
-    /// default template on the main display, and returns its id. It is
+    /// default template as its zone layout, and returns its id. It is
     /// shown nowhere yet.
     mutating func mintWorkspace() -> WorkspaceID {
         let taken = Set(workspaces.compactMap(\.number))
@@ -113,7 +113,7 @@ extension WorkspaceState {
             let destination = previous ?? lowestHiddenWorkspace(),
             let target = workspaces.firstIndex(where: { $0.id == destination })
         else { return [] }
-        let empty = Arrangement(zoneLayouts: [:], placements: [:])
+        let empty = Arrangement(zoneLayout: nil, placements: [:])
         for member in workspaces[index].members.values {
             guard let key = member.window, let window = windows[key] else { continue }
             let frame =
@@ -133,16 +133,11 @@ extension WorkspaceState {
         return reassertEveryDisplay() + focusEffect(on: main.id)
     }
 
-    /// An arrangement with a copy of the default template on the main
-    /// display (OQ-6) and no placements; without a main display, no zones.
+    /// An arrangement with a copy of the default template as its zone
+    /// layout (OQ-6) and no placements.
     mutating func mintDefaultArrangement() -> Arrangement {
-        var zoneLayouts: [DisplayID: ZoneLayout] = [:]
-        if let main = mainDisplay,
-            let template = BuiltInTemplates.all.first(where: { $0.name == BuiltInTemplates.defaultName })
-        {
-            zoneLayouts[main.id] = ZoneLayout(copying: template, ids: &nextIDs)
-        }
-        return Arrangement(zoneLayouts: zoneLayouts, placements: [:])
+        let template = BuiltInTemplates.all.first { $0.name == BuiltInTemplates.defaultName }
+        return Arrangement(zoneLayout: template.map { ZoneLayout(copying: $0, ids: &nextIDs) }, placements: [:])
     }
 
     /// "Workspace n" for a numbered workspace; an unnumbered one takes the
@@ -242,17 +237,16 @@ extension WorkspaceState {
             width: frame.width)
     }
 
-    /// Where a placement puts a window on `display`: a zone, looked up in the
-    /// layout of the placement's display, becomes the zone's frame within
+    /// Where a placement puts a window on `display`, the display showing its
+    /// workspace: a zone, looked up by id in the arrangement's one layout
+    /// whatever display the placement names, becomes the zone's frame within
     /// `display`'s visible frame, and a free placement's frame is mapped onto
     /// `display` (`frame(_:mappedOnto:)`). Nil when the zone is not in the
     /// arrangement.
     func frame(of placement: Placement, in arrangement: Arrangement?, on display: Display) -> Frame? {
         switch placement {
-        case .zone(let id, let layoutDisplay):
-            guard let zone = arrangement?.zoneLayouts[layoutDisplay]?.zones.first(where: { $0.id == id }) else {
-                return nil
-            }
+        case .zone(let id, _):
+            guard let zone = arrangement?.zoneLayout?.zones.first(where: { $0.id == id }) else { return nil }
             return Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: display.visibleFrame.rect))
         case .free(let frame, _):
             return self.frame(frame, mappedOnto: display)

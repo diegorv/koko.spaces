@@ -49,7 +49,7 @@ struct DropTests {
     }
 
     private func rightZone(_ state: WorkspaceState) throws -> ZoneID {
-        try #require(state.shownWorkspace(on: main)?.arrangements[state.currentConfiguration]?.zoneLayouts[main]).zones[
+        try #require(state.shownWorkspace(on: main)?.arrangements[state.currentConfiguration]?.zoneLayout).zones[
             1
         ].id
     }

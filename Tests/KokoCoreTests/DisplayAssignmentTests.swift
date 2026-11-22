@@ -36,7 +36,7 @@ struct DisplayAssignmentTests {
         let configuration = state.currentConfiguration
         var workspace = Workspace(
             id: state.nextIDs.mintWorkspaceID(), number: number, name: name,
-            arrangements: [configuration: Arrangement(zoneLayouts: [:], placements: [:])])
+            arrangements: [configuration: Arrangement(zoneLayout: nil, placements: [:])])
         if withMember {
             let key = state.nextIDs.mintWindowKey()
             let member = state.nextIDs.mintMemberID()
@@ -147,7 +147,7 @@ struct DisplayAssignmentTests {
         #expect(minted.members == [:])
         #expect(state.workspaces.map(\.number) == [1, 2, 3, 4])
         #expect(state.desk.shown == [macBook: workspace1, external: minted.id])
-        let layout = try #require(minted.arrangements[state.currentConfiguration]?.zoneLayouts[macBook])
+        let layout = try #require(minted.arrangements[state.currentConfiguration]?.zoneLayout)
         let template = BuiltInTemplates.all.first { $0.name == BuiltInTemplates.defaultName }
         #expect(layout.zones.map(\.rect) == template?.zones)
     }
@@ -168,16 +168,17 @@ struct DisplayAssignmentTests {
 
     // MARK: Relaunch
 
-    /// The state an Issue 02 build wrote in arrangement A (schema 2): one
-    /// desk entry, the MacBook's, and Workspace 1 holding Terminal's window
-    /// 11. It breaks today's invariant 1 on purpose.
+    /// The desk an Issue 02 build wrote in arrangement A, in today's schema
+    /// (a schema 2 file itself is set aside): one desk entry, the MacBook's,
+    /// and Workspace 1 holding Terminal's window 11. It breaks today's
+    /// invariant 1 on purpose.
     private func issue02State() -> WorkspaceState {
         var state = Fixtures.launchedState(
             displays: [Fixtures.arrangementA[0]], apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, frame)])])
         let arrangement = state.workspaces[0].arrangements.values.first
         state.displays = Fixtures.arrangementA
         state.workspaces[0].arrangements = [state.currentConfiguration: arrangement].compactMapValues { $0 }
-        #expect(state.schemaVersion == 2)
+        #expect(state.schemaVersion == RuntimeStateCodec.currentSchemaVersion)
         #expect(state.desk.shown == [macBook: workspace1])
         return state
     }

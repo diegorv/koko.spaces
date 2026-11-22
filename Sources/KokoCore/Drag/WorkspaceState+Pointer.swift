@@ -100,7 +100,8 @@ extension WorkspaceState {
     }
 
     /// The divider half of the drop rule for a resize of a member placed in a
-    /// zone on the main display: each edge of the window that moved and lies
+    /// zone of its workspace's layout, whatever display the placement names,
+    /// on the main display: each edge of the window that moved and lies
     /// inside the layout moves its divider to where it was dropped, left,
     /// right, top, bottom in turn, each on the zones the previous one left.
     /// Which zone edge a window edge is comes from the zone, so a window not
@@ -114,8 +115,8 @@ extension WorkspaceState {
     ) -> [Effect]? {
         let configuration = currentConfiguration
         guard let arrangement = workspaces[workspace].arrangements[configuration],
-            case .zone(let id, main.id) = arrangement.placements[member],
-            let layout = arrangement.zoneLayouts[main.id],
+            case .zone(let id, _) = arrangement.placements[member],
+            let layout = arrangement.zoneLayout,
             let index = layout.zones.firstIndex(where: { $0.id == id }),
             let dropped = ZoneGeometry.fraction(of: grab.frame.rect, in: main.visibleFrame.rect)
         else { return nil }
@@ -140,11 +141,11 @@ extension WorkspaceState {
 
         let changed = Set(zip(layout.zones, rects).filter { $0.rect != $1 }.map(\.0.id))
         let newZones = zip(layout.zones, rects).map { Zone(id: $0.id, rect: $1) }
-        workspaces[workspace].arrangements[configuration]?.zoneLayouts[main.id] = ZoneLayout(zones: newZones)
+        workspaces[workspace].arrangements[configuration]?.zoneLayout = ZoneLayout(zones: newZones)
 
         var targets: [WindowKey: Frame] = [:]
         for (placed, placement) in arrangement.placements {
-            guard case .zone(let zone, main.id) = placement, placed == member || changed.contains(zone),
+            guard case .zone(let zone, _) = placement, placed == member || changed.contains(zone),
                 let key = workspaces[workspace].members[placed]?.window,
                 let rect = newZones.first(where: { $0.id == zone })?.rect
             else { continue }
@@ -170,10 +171,11 @@ extension WorkspaceState {
         windows[grab.window]?.display == mainDisplay?.id
     }
 
-    /// The zones of the active workspace on the main display, as global frames.
+    /// The zones of the one layout of the workspace shown on the main
+    /// display, as global frames in its visible frame.
     func mainDisplayZones() -> [(id: ZoneID, frame: Frame)] {
         guard let main = mainDisplay,
-            let layout = shownWorkspace(on: main.id)?.arrangements[currentConfiguration]?.zoneLayouts[main.id]
+            let layout = shownWorkspace(on: main.id)?.arrangements[currentConfiguration]?.zoneLayout
         else { return [] }
         return layout.zones.map {
             ($0.id, Frame(ZoneGeometry.frame(for: $0.rect.fraction, in: main.visibleFrame.rect)))

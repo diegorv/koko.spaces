@@ -24,9 +24,9 @@ struct MainDisplayReadsTests {
 
     /// Arrangement A: Workspace 1 on the MacBook with Terminal's windows 11
     /// and 12 (keys 1 and 2) both in the left half, 11 focused; Workspace 2
-    /// on the AW2724HF with Notes' window 21 (key 3) in the left half of the
-    /// MacBook's layout, as a switch onto the AW2724HF leaves it, at that
-    /// zone's frame there; Workspace 3 hidden and empty, the MacBook's
+    /// on the AW2724HF with Notes' window 21 (key 3) in the left half of its
+    /// layout, placed from the MacBook as a switch onto the AW2724HF leaves
+    /// it, at that zone's frame there; Workspace 3 hidden and empty, the MacBook's
     /// `previous`. Then a click on the AW2724HF's bare desktop focuses it.
     private func desk() throws -> WorkspaceState {
         let terminal = Fixtures.app(
@@ -46,7 +46,7 @@ struct MainDisplayReadsTests {
         let configuration = state.currentConfiguration
         let one = try #require(state.workspaces.firstIndex { $0.id == workspace1 })
         let two = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
-        let layout = try #require(state.workspaces[one].arrangements[configuration]?.zoneLayouts[macBook])
+        let layout = try #require(state.workspaces[one].arrangements[configuration]?.zoneLayout)
         let left = try #require(layout.zones.first)
         for window in [1, 2] {
             let member = try #require(state.workspaces[one].members.values.first { $0.window == key(window) }?.id)
@@ -56,10 +56,11 @@ struct MainDisplayReadsTests {
                 frame: Frame(ZoneGeometry.frame(for: left.rect.fraction, in: macBookDisplay.visibleFrame.rect)))
         }
         let note = try #require(state.workspaces[two].members.values.first { $0.window == key(3) }?.id)
-        state.workspaces[two].arrangements[configuration]?.zoneLayouts[macBook] = layout
-        state.workspaces[two].arrangements[configuration]?.placements[note] = .zone(id: left.id, display: macBook)
+        let notesLeft = try #require(state.workspaces[two].arrangements[configuration]?.zoneLayout?.zones.first)
+        state.workspaces[two].arrangements[configuration]?.placements[note] = .zone(
+            id: notesLeft.id, display: macBook)
         state.windows[key(3)]?.visibility = .shown(
-            frame: Frame(ZoneGeometry.frame(for: left.rect.fraction, in: externalDisplay.visibleFrame.rect)))
+            frame: Frame(ZoneGeometry.frame(for: notesLeft.rect.fraction, in: externalDisplay.visibleFrame.rect)))
 
         _ = state.handle(.activated(pid: 501, focusedWindow: 11))
         _ = state.handle(.pointer(.down(location: CGPoint(x: 1500, y: -100), window: nil)))
@@ -93,6 +94,17 @@ struct MainDisplayReadsTests {
         #expect(checked == [workspace1, workspace2])
         #expect(BarSnapshot(state: state, pid: 1, appName: { _ in nil }).active == workspace1.rawValue)
         #expect(FocusBorderModel(state).frame == (try shownFrame(state, key(1))))
+    }
+
+    @Test
+    func `with the focus on the AW2724HF, the active zones are those of the one layout of the MacBook's workspace`()
+        throws
+    {
+        var state = try desk()
+        let two = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        state.workspaces[two].arrangements[state.currentConfiguration]?.zoneLayout?.zones[0].rect.w = 0.3
+
+        #expect(state.activeZonesOnMainDisplay == [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)])
     }
 
     @Test
@@ -163,8 +175,8 @@ struct MainDisplayReadsTests {
         let note = try #require(two.members.values.first { $0.window == key(3) }?.id)
         #expect(onTheExternal.effects == [])
         #expect(
-            two.arrangements[configuration]?.zoneLayouts
-                == before.first { $0.id == workspace2 }?.arrangements[configuration]?.zoneLayouts)
+            two.arrangements[configuration]?.zoneLayout
+                == before.first { $0.id == workspace2 }?.arrangements[configuration]?.zoneLayout)
         #expect(
             two.arrangements[configuration]?.placements[note] == .free(frame: onTheExternal.dropped, display: external))
 
@@ -173,7 +185,7 @@ struct MainDisplayReadsTests {
         let one = try #require(state.workspaces.first { $0.id == workspace1 })
         #expect(!onTheMacBook.effects.isEmpty)
         #expect(
-            one.arrangements[configuration]?.zoneLayouts[macBook]
-                != before.first { $0.id == workspace1 }?.arrangements[configuration]?.zoneLayouts[macBook])
+            one.arrangements[configuration]?.zoneLayout
+                != before.first { $0.id == workspace1 }?.arrangements[configuration]?.zoneLayout)
     }
 }

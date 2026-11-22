@@ -64,7 +64,7 @@ struct DeleteTests {
         var state = threeWorkspaces()
         // A zone placement in the deleted workspace does not travel: the last shown frame does.
         let zone = try #require(
-            workspace(workspace1, in: state).arrangements[state.currentConfiguration]?.zoneLayouts[main]?.zones.first
+            workspace(workspace1, in: state).arrangements[state.currentConfiguration]?.zoneLayout?.zones.first
         )
         state.workspaces[0].arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: 1)] = .zone(
             id: zone.id, display: main)

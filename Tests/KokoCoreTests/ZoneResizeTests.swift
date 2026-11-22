@@ -31,7 +31,7 @@ struct ZoneResizeTests {
     }
 
     private func zones(_ state: WorkspaceState) throws -> [Zone] {
-        try #require(try arrangement(state).zoneLayouts[main]).zones
+        try #require(try arrangement(state).zoneLayout).zones
     }
 
     private func shownFrame(_ state: WorkspaceState, _ key: Int) throws -> Frame {
@@ -96,7 +96,7 @@ struct ZoneResizeTests {
     ) throws {
         let after = try arrangement(state)
         let newZones = try zones(state)
-        let oldZones = try #require(before.zoneLayouts[main]).zones
+        let oldZones = try #require(before.zoneLayout).zones
         #expect(newZones.map(\.id) == oldZones.map(\.id), sourceLocation: sourceLocation)
         #expect(newZones.count == expected.count, sourceLocation: sourceLocation)
         for (zone, rect) in zip(newZones, expected) {
@@ -124,6 +124,31 @@ struct ZoneResizeTests {
         var state = try launched(windows: 2)
         try snap(&state, 1, toZone: 0)
         try snap(&state, 2, toZone: 1)
+        let before = try arrangement(state)
+
+        let effects = try resize(&state, 1, to: Frame(x: 0, y: 33, width: 0.62 * 1512, height: 949))
+
+        try expectDividerMoved(
+            state, from: before, to: [ZoneRect(0, 0, 0.62, 1), ZoneRect(0.62, 0, 0.38, 1)], effects: effects,
+            restored: [(1, 0), (2, 1)])
+    }
+
+    @Test
+    func
+        `a resize in a workspace whose members were placed from the AW2724HF moves the divider and restores both windows`()
+        throws
+    {
+        var state = try launched(windows: 2)
+        try snap(&state, 1, toZone: 0)
+        try snap(&state, 2, toZone: 1)
+        let configuration = state.currentConfiguration
+        let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[main] })
+        let ids = try zones(state).map(\.id)
+        for (member, zone) in [(1, 0), (2, 1)] {
+            state.workspaces[index].arrangements[configuration]?.placements[MemberID(rawValue: member)] = .zone(
+                id: ids[zone], display: Fixtures.externalID)
+        }
+        expectInvariantsHold(state)
         let before = try arrangement(state)
 
         let effects = try resize(&state, 1, to: Frame(x: 0, y: 33, width: 0.62 * 1512, height: 949))
@@ -261,7 +286,7 @@ struct ZoneResizeTests {
 
         #expect(effects == [])
         let after = try arrangement(state)
-        #expect(after.zoneLayouts == before.zoneLayouts)
+        #expect(after.zoneLayout == before.zoneLayout)
         #expect(after.placements[MemberID(rawValue: 1)] == .free(frame: resized, display: main))
         #expect(after.placements[MemberID(rawValue: 2)] == before.placements[MemberID(rawValue: 2)])
         #expect(state.windows[key(1)]?.visibility == .shown(frame: resized))
@@ -279,7 +304,7 @@ struct ZoneResizeTests {
 
         #expect(effects == [])
         let after = try arrangement(state)
-        #expect(after.zoneLayouts == before.zoneLayouts)
+        #expect(after.zoneLayout == before.zoneLayout)
         #expect(after.placements[MemberID(rawValue: 1)] == .free(frame: resized, display: main))
         #expect(after.placements[MemberID(rawValue: 2)] == before.placements[MemberID(rawValue: 2)])
         #expect(state.windows[key(1)]?.visibility == .shown(frame: resized))
@@ -295,7 +320,7 @@ struct ZoneResizeTests {
         try #require(state.desk.shown[main] == WorkspaceID(rawValue: 1))
         let other = try #require(state.workspaces.first { $0.id == WorkspaceID(rawValue: 2) })
         #expect(
-            other.arrangements[state.currentConfiguration]?.zoneLayouts[main]?.zones.map(\.rect.fraction)
+            other.arrangements[state.currentConfiguration]?.zoneLayout?.zones.map(\.rect.fraction)
                 == BuiltInTemplates.all.first { $0.name == "Halves" }?.zones.map(\.fraction))
         try snap(&state, 1, toZone: 0)
         try snap(&state, 2, toZone: 1)

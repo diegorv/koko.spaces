@@ -138,6 +138,26 @@ struct EngineRuntimeStateTests {
         #expect(engine.state.desk.shown == [laptop.id: workspace.id])
     }
 
+    @Test
+    func `an Issue 02 to 11 runtime state, schema 2, is set aside and koko runs a first launch`() async throws {
+        _ = await launch(with: file)
+        let written = try #require(file.contents)
+        var root = try #require(try JSONSerialization.jsonObject(with: written) as? [String: Any])
+        root["schemaVersion"] = 2
+        let bytes = try JSONSerialization.data(withJSONObject: root)
+        let version2 = FakeRuntimeStateFile(contents: bytes)
+
+        let engine = await launch(with: version2)
+
+        #expect(version2.badContents == bytes)
+        var expected = WorkspaceState()
+        _ = expected.handle(
+            .launched(persisted: nil, observation: try #require(windowSystem.lastObservation), bootSession: bootSession)
+        )
+        #expect(engine.state == expected)
+        #expect(try version2.writtenState()?.workspaces == expected.workspaces)
+    }
+
     // MARK: Writing after each event
 
     @Test func `a membership change is written once per event`() async throws {

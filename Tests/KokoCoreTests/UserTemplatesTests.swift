@@ -19,10 +19,10 @@ struct UserTemplatesTests {
             displays: [display], apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame)])])
         let configuration = state.currentConfiguration
         if let zones {
-            state.workspaces[0].arrangements[configuration]?.zoneLayouts[display.id] = ZoneLayout(
+            state.workspaces[0].arrangements[configuration]?.zoneLayout = ZoneLayout(
                 zones: zones.enumerated().map { Zone(id: ZoneID(rawValue: 100 + $0.offset), rect: $0.element) })
         }
-        let first = state.workspaces[0].arrangements[configuration]?.zoneLayouts[display.id]?.zones.first
+        let first = state.workspaces[0].arrangements[configuration]?.zoneLayout?.zones.first
         if let first {
             state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)] = .zone(
                 id: first.id, display: display.id)

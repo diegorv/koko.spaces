@@ -29,7 +29,7 @@ struct CycleZoneTests {
         ])
         for rawValue in leftAlone { state.windows[key(rawValue)]?.isLeftAlone = true }
         let configuration = state.currentConfiguration
-        let rightZone = try #require(state.workspaces[0].arrangements[configuration]?.zoneLayouts[main]).zones[1].id
+        let rightZone = try #require(state.workspaces[0].arrangements[configuration]?.zoneLayout).zones[1].id
         for rawValue in zoned {
             state.workspaces[0].arrangements[configuration]?.placements[member(rawValue)] =
                 .zone(id: rightZone, display: main)
@@ -55,6 +55,23 @@ struct CycleZoneTests {
             #expect(state.focusHistory.first == member(next))
             #expect(state.windows == windows)
         }
+    }
+
+    @Test func `members of the same zone stack whatever display their placement names`() throws {
+        var state = try desk(zoned: [1, 2], front: 11)
+        let configuration = state.currentConfiguration
+        guard case .zone(let zone, _)? = state.workspaces[0].arrangements[configuration]?.placements[member(2)] else {
+            Issue.record("member 2 is not in a zone")
+            return
+        }
+        state.workspaces[0].arrangements[configuration]?.placements[member(2)] = .zone(
+            id: zone, display: Fixtures.sideDisplay.id)
+        expectInvariantsHold(state)
+
+        let effects = state.handle(.cycleZone)
+
+        expectInvariantsHold(state)
+        #expect(effects == [.focus(window: key(2), binding: terminal12)])
     }
 
     @Test func `the next window is found from the front one, wherever it is in the order`() throws {
@@ -122,7 +139,7 @@ struct CycleZoneTests {
         let configuration = state.currentConfiguration
         for (index, stacked) in [(0, [1, 2]), (1, [3, 4])] {
             let zone = try #require(
-                state.workspaces[index].arrangements[configuration]?.zoneLayouts[Fixtures.macBookID]?.zones.first?.id)
+                state.workspaces[index].arrangements[configuration]?.zoneLayout?.zones.first?.id)
             for rawValue in stacked {
                 state.workspaces[index].arrangements[configuration]?.placements[member(rawValue)] = .zone(
                     id: zone, display: Fixtures.macBookID)

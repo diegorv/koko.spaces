@@ -304,7 +304,7 @@ struct EnginePointerTests {
     private func expectSplit(
         at split: Double, in engine: Engine, sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
-        let zones = try #require(try arrangement(in: engine).zoneLayouts[laptop.id]).zones
+        let zones = try #require(try arrangement(in: engine).zoneLayout).zones
         #expect(zones.count == 2, sourceLocation: sourceLocation)
         #expect(abs(zones[0].rect.w - split) < 1e-9, "left zone \(zones[0].rect)", sourceLocation: sourceLocation)
         #expect(abs(zones[1].rect.x - split) < 1e-9, "right zone \(zones[1].rect)", sourceLocation: sourceLocation)
@@ -428,7 +428,7 @@ struct EnginePointerTests {
             try placement(of: notes, in: engine)
                 == .free(frame: Frame(x: 0, y: 33, width: 900, height: 949), display: laptop.id))
         #expect(try placement(of: terminal, in: engine) == terminalPlacement)
-        #expect(try arrangement(in: engine).zoneLayouts == before.zoneLayouts)
+        #expect(try arrangement(in: engine).zoneLayout == before.zoneLayout)
         #expect(windowSystem.calls == callsBefore)
         #expect(windowSystem.frame(of: 11) == Self.rightHalf)
     }

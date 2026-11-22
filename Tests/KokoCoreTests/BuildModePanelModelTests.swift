@@ -46,7 +46,7 @@ struct BuildModePanelModelTests {
         #expect(try #require(BuildModePanelModel(state)).canSaveTemplate)
 
         let configuration = state.currentConfiguration
-        state.workspaces[0].arrangements[configuration]?.zoneLayouts[main] = nil
+        state.workspaces[0].arrangements[configuration]?.zoneLayout = nil
 
         #expect(try #require(BuildModePanelModel(state)).canSaveTemplate == false)
     }
@@ -86,7 +86,7 @@ struct BuildModePanelModelTests {
     @Test func `a zone layout that equals no template marks none`() throws {
         var state = building()
         let configuration = state.currentConfiguration
-        state.workspaces[0].arrangements[configuration]?.zoneLayouts[main] = ZoneLayout(zones: [
+        state.workspaces[0].arrangements[configuration]?.zoneLayout = ZoneLayout(zones: [
             Zone(id: ZoneID(rawValue: 50), rect: ZoneRect(0, 0, 0.5, 1)),
             Zone(id: ZoneID(rawValue: 51), rect: ZoneRect(0.5, 0, 0.25, 1)),
         ])

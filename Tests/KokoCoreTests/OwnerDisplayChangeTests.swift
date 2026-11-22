@@ -68,7 +68,7 @@ struct OwnerDisplayChangeTests {
     private func placeInTheRightHalf(_ state: inout WorkspaceState, workspace index: Int, member: MemberID) throws {
         let main = try #require(state.mainDisplay)
         let configuration = state.currentConfiguration
-        let zone = try #require(state.workspaces[index].arrangements[configuration]?.zoneLayouts[main.id]).zones[1]
+        let zone = try #require(state.workspaces[index].arrangements[configuration]?.zoneLayout).zones[1]
         state.workspaces[index].arrangements[configuration]?.placements[member] = .zone(id: zone.id, display: main.id)
     }
 

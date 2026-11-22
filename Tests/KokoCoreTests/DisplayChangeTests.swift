@@ -58,7 +58,7 @@ struct DisplayChangeTests {
     /// Puts `member` of the workspace at `index` in the right half of the main display.
     private func placeInTheRightHalf(_ state: inout WorkspaceState, workspace index: Int, member: MemberID) throws {
         let configuration = state.currentConfiguration
-        let zone = try #require(state.workspaces[index].arrangements[configuration]?.zoneLayouts[laptop.id]).zones[1]
+        let zone = try #require(state.workspaces[index].arrangements[configuration]?.zoneLayout).zones[1]
         state.workspaces[index].arrangements[configuration]?.placements[member] = .zone(id: zone.id, display: laptop.id)
     }
 
@@ -90,8 +90,8 @@ struct DisplayChangeTests {
         var state = try twoWorkspaces()
         let before = state
         let previous = before.currentConfiguration
-        let layout1 = try #require(before.workspaces[0].arrangements[previous]?.zoneLayouts[laptop.id])
-        let layout2 = try #require(before.workspaces[2].arrangements[previous]?.zoneLayouts[laptop.id])
+        let layout1 = try #require(before.workspaces[0].arrangements[previous]?.zoneLayout)
+        let layout2 = try #require(before.workspaces[2].arrangements[previous]?.zoneLayout)
 
         _ = state.handle(observed([externalAlone]))
 
@@ -100,7 +100,7 @@ struct DisplayChangeTests {
         #expect(
             state.workspaces[0].arrangements[lidClosed]
                 == Arrangement(
-                    zoneLayouts: [externalAlone.id: layout1],
+                    zoneLayout: layout1,
                     placements: [
                         member(1): .free(frame: onTheExternalDisplay(terminalFrame), display: externalAlone.id),
                         member(2): .zone(id: layout1.zones[1].id, display: externalAlone.id),
@@ -108,7 +108,7 @@ struct DisplayChangeTests {
         #expect(
             state.workspaces[2].arrangements[lidClosed]
                 == Arrangement(
-                    zoneLayouts: [externalAlone.id: layout2],
+                    zoneLayout: layout2,
                     placements: [
                         member(3): .free(
                             frame: Frame(x: 100.0 * 2560 / 1440, y: 160, width: 800.0 * 2560 / 1440, height: 960),
@@ -252,12 +252,12 @@ struct DisplayChangeTests {
 
     @Test
     func
-        `another display made main with the same displays connected switches nothing and keeps the zone layouts and zone placements on their display`()
+        `another display made main with the same displays connected switches nothing and keeps each workspace's zone layout and zone placements`()
         throws
     {
         var state = try twoWorkspaces()
         let configuration = state.currentConfiguration
-        let layout2 = try #require(state.workspaces[2].arrangements[configuration]?.zoneLayouts[laptop.id])
+        let layout2 = try #require(state.workspaces[2].arrangements[configuration]?.zoneLayout)
         let externalMain = Display(
             id: externalBeside.id, frame: Frame(x: 0, y: 0, width: 2560, height: 1440),
             visibleFrame: Frame(x: 0, y: 0, width: 2560, height: 1440), isMain: true)
@@ -266,16 +266,15 @@ struct DisplayChangeTests {
             visibleFrame: Frame(x: -1440, y: 0, width: 1440, height: 900), isMain: false)
 
         let desk = state.desk
+        let layouts = state.workspaces.map { $0.arrangements[configuration]?.zoneLayout }
 
         let effects = state.handle(observed([externalMain, laptopLeft]))
 
         expectInvariantsHold(state)
         #expect(state.currentConfiguration == configuration)
         #expect(state.desk == desk)
-        #expect(
-            state.workspaces.map { $0.arrangements[configuration].map { Array($0.zoneLayouts.keys) } } == [
-                [laptop.id], [laptop.id], [laptop.id],
-            ])
+        #expect(layouts.allSatisfy { $0 != nil })
+        #expect(state.workspaces.map { $0.arrangements[configuration]?.zoneLayout } == layouts)
         #expect(
             state.workspaces[2].arrangements[configuration]?.placements[member(4)]
                 == .zone(id: layout2.zones[1].id, display: laptop.id))

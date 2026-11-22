@@ -16,7 +16,7 @@ extension WorkspaceState {
             display: display.id, visibility: .shown(frame: candidate.frame), isLeftAlone: candidate.isLeftAlone)
         let member = Member(id: nextIDs.mintMemberID(), app: app.bundleID, window: key, fingerprint: nil)
         workspaces[index].members[member.id] = member
-        workspaces[index].arrangements[currentConfiguration, default: Arrangement(zoneLayouts: [:], placements: [:])]
+        workspaces[index].arrangements[currentConfiguration, default: Arrangement(zoneLayout: nil, placements: [:])]
             .placements[member.id] = .free(frame: candidate.frame, display: display.id)
         return key
     }
@@ -38,7 +38,7 @@ extension WorkspaceState {
         }
         if workspaces[source].lastFocused == id { workspaces[source].lastFocused = nil }
         workspaces[target].members[id] = member
-        workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayouts: [:], placements: [:])]
+        workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayout: nil, placements: [:])]
             .placements[id] = placement
         member.window.map { windows[$0]?.display = display }
     }
@@ -59,7 +59,7 @@ extension WorkspaceState {
         let placement = Placement.free(frame: frame, display: display.id)
         if target == source || (desk.view == .showingAll && isHidden(workspaces[source].id)) {
             let configuration = currentConfiguration
-            workspaces[source].arrangements[configuration, default: Arrangement(zoneLayouts: [:], placements: [:])]
+            workspaces[source].arrangements[configuration, default: Arrangement(zoneLayout: nil, placements: [:])]
                 .placements[member] = placement
             windows[key]?.display = display.id
         } else {

@@ -13,7 +13,7 @@ struct StatusMenuModelTests {
             state.workspaces.append(
                 Workspace(
                     id: WorkspaceID(rawValue: offset + 2), number: number, name: name,
-                    arrangements: [state.currentConfiguration: Arrangement(zoneLayouts: [:], placements: [:])]))
+                    arrangements: [state.currentConfiguration: Arrangement(zoneLayout: nil, placements: [:])]))
         }
         state.desk.shown[Fixtures.mainDisplay.id] = WorkspaceID(rawValue: 4)
         return state
@@ -429,7 +429,7 @@ struct StatusMenuModelTests {
         state.workspaces.append(
             Workspace(
                 id: WorkspaceID(rawValue: 3), number: 3, name: "Spare",
-                arrangements: [state.currentConfiguration: Arrangement(zoneLayouts: [:], placements: [:])]))
+                arrangements: [state.currentConfiguration: Arrangement(zoneLayout: nil, placements: [:])]))
         state.desk.shown = [
             Fixtures.macBookID: WorkspaceID(rawValue: 1), Fixtures.externalID: WorkspaceID(rawValue: 2),
         ]

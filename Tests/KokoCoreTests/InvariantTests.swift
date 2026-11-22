@@ -25,7 +25,7 @@ struct InvariantTests {
     private func secondWorkspace(in state: WorkspaceState, number: Int?) -> Workspace {
         Workspace(
             id: WorkspaceID(rawValue: 2), number: number, name: "Workspace 2",
-            arrangements: [state.currentConfiguration: Arrangement(zoneLayouts: [:], placements: [:])])
+            arrangements: [state.currentConfiguration: Arrangement(zoneLayout: nil, placements: [:])])
     }
 
     @Test func `a workspace holding one shown window breaks no invariant`() {

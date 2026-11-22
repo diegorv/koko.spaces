@@ -25,7 +25,7 @@ struct RelaunchTests {
             terminal([Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim")])
         ])
         let configuration = state.currentConfiguration
-        let rightHalf = try #require(state.workspaces[0].arrangements[configuration]?.zoneLayouts[main]?.zones.last)
+        let rightHalf = try #require(state.workspaces[0].arrangements[configuration]?.zoneLayout?.zones.last)
         state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)] = .zone(
             id: rightHalf.id, display: main)
         return state
@@ -359,7 +359,7 @@ struct RelaunchTests {
                 id: WorkspaceID(rawValue: 2), number: 2, name: "Music", members: [member.id: member],
                 arrangements: [
                     configuration: Arrangement(
-                        zoneLayouts: [main: thirds], placements: [member.id: .free(frame: notesFrame, display: main)])
+                        zoneLayout: thirds, placements: [member.id: .free(frame: notesFrame, display: main)])
                 ]))
         before.desk = Desk(
             shown: [main: WorkspaceID(rawValue: 2)], previous: [main: WorkspaceID(rawValue: 1)], view: .normal)
@@ -382,8 +382,8 @@ struct RelaunchTests {
         #expect(state.workspaces.map(\.number) == [1, 2])
         #expect(state.workspaces.map(\.name) == ["Workspace 1", "Music"])
         #expect(
-            state.workspaces.map { $0.arrangements[configuration]?.zoneLayouts }
-                == before.workspaces.map { $0.arrangements[configuration]?.zoneLayouts })
+            state.workspaces.map { $0.arrangements[configuration]?.zoneLayout }
+                == before.workspaces.map { $0.arrangements[configuration]?.zoneLayout })
         #expect(state.desk == before.desk)
 
         #expect(Set(state.windows.keys) == [WindowKey(rawValue: 3), WindowKey(rawValue: 4), WindowKey(rawValue: 5)])

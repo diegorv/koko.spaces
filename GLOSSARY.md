@@ -53,7 +53,7 @@ One rectangle of a zone layout, stored as fractions of a display's visible frame
 _Avoid_: slot, cell, tile, area
 
 **Zone layout**:
-The set of zones a workspace uses on one display. Each workspace owns its own copy per display, so editing it changes only that workspace on that display. From MVP 03's zones stage on (ADR-0010), a workspace has one zone layout per display configuration, and it follows the workspace to whichever display shows it.
+The set of zones a workspace uses, one per display configuration: it follows the workspace to whichever display shows it, and its fractions are resolved in that display's visible frame (ADR-0010). Each workspace owns its own copy, so editing it changes only that workspace.
 _Avoid_: zone set, preset, grid, bare "layout"
 
 **Template**:
@@ -85,7 +85,7 @@ The pure part of the core that follows a drag from mouse-down to drop (idle, arm
 _Avoid_: drag manager
 
 **Arrangement**:
-Everything a workspace remembers for one display configuration: the zone layout of each display and the placement of each member.
+Everything a workspace remembers for one display configuration: the workspace's zone layout and the placement of each member.
 _Avoid_: layout (alone), setup, scene
 
 ## Displays and the desk
@@ -121,7 +121,7 @@ _Avoid_: saved workspace, lost workspace
 ## Switching
 
 **Switch**:
-Showing a workspace on one display: its members come back to their placements there, that display's previous workspace is parked, and its zone layouts take effect. The other displays are untouched. Switching to a workspace another display already shows only moves focus there; no window moves (ADR-0010).
+Showing a workspace on one display: its members come back to their placements there, that display's previous workspace is parked, and its zone layout takes effect there. The other displays are untouched. Switching to a workspace another display already shows only moves focus there; no window moves (ADR-0010).
 _Avoid_: launch, load, restore (for the whole operation), apply
 
 **Park / parked**:

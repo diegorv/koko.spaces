@@ -141,7 +141,7 @@ struct CrossingDisplaysTests {
         let target = try index(state, of: state.desk.shown[to])
         let memberID = try #require(member(state, of: moving))
         state.workspaces[source].arrangements[laptopAlone] = Arrangement(
-            zoneLayouts: [:],
+            zoneLayout: nil,
             placements: [memberID: .free(frame: Frame(x: 1, y: 1, width: 10, height: 10), display: macBook)])
         state.windows[moving]?.parkedTopLeft = CGPoint(x: 1, y: 1)
         expectInvariantsHold(state)

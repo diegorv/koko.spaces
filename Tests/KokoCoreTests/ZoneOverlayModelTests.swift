@@ -44,9 +44,8 @@ struct ZoneOverlayModelTests {
     func `the smallest zone under the cursor is highlighted`() throws {
         var state = grabbedTerminal()
         let configuration = state.currentConfiguration
-        let main = Fixtures.mainDisplay.id
         let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[Fixtures.mainDisplay.id] })
-        state.workspaces[index].arrangements[configuration]?.zoneLayouts[main] = ZoneLayout(zones: [
+        state.workspaces[index].arrangements[configuration]?.zoneLayout = ZoneLayout(zones: [
             Zone(id: ZoneID(rawValue: 50), rect: ZoneRect(0, 0, 1, 1)),
             Zone(id: ZoneID(rawValue: 51), rect: ZoneRect(0, 0, 0.5, 1)),
         ])

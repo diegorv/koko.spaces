@@ -21,7 +21,7 @@ struct FocusBorderModelTests {
         let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[Fixtures.mainDisplay.id] })
         let configuration = state.currentConfiguration
         let leftZone = try #require(
-            state.workspaces[index].arrangements[configuration]?.zoneLayouts[Fixtures.mainDisplay.id]
+            state.workspaces[index].arrangements[configuration]?.zoneLayout
         )
         .zones[0].id
         state.workspaces[index].arrangements[configuration]?.placements[MemberID(rawValue: 1)] =

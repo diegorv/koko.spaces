@@ -31,9 +31,9 @@ struct ReadModelTests {
 
     /// Two displays showing different workspaces: "Code" on the main
     /// display holds a free Notes window and a zoned Terminal window;
-    /// "Empty" on the side display has a zone there and no window; the
-    /// unnumbered, hidden "Overflow" holds a window of an app whose name is
-    /// unknown, untitled and parked from the side display.
+    /// "Empty" on the side display has one zone and no window; the
+    /// unnumbered, hidden "Overflow" has one zone and holds a window of an
+    /// app whose name is unknown, untitled and parked from the side display.
     private var state: WorkspaceState {
         var state = WorkspaceState()
         state.bootSession = Fixtures.bootSession
@@ -65,7 +65,7 @@ struct ReadModelTests {
                     ]),
                 arrangements: [
                     configuration: Arrangement(
-                        zoneLayouts: [main.id: halves],
+                        zoneLayout: halves,
                         placements: [
                             MemberID(rawValue: 1): .free(frame: shown, display: main.id),
                             MemberID(rawValue: 3): .zone(id: ZoneID(rawValue: 2), display: main.id),
@@ -73,13 +73,13 @@ struct ReadModelTests {
                 ]),
             Workspace(
                 id: WorkspaceID(rawValue: 3), number: 2, name: "Empty",
-                arrangements: [configuration: Arrangement(zoneLayouts: [side.id: full], placements: [:])]),
+                arrangements: [configuration: Arrangement(zoneLayout: full, placements: [:])]),
             Workspace(
                 id: WorkspaceID(rawValue: 2), number: nil, name: "Overflow",
                 members: Dictionary(uniqueKeysWithValues: [member(2, app: "org.example.Unnamed", window: 2)]),
                 arrangements: [
                     configuration: Arrangement(
-                        zoneLayouts: [:],
+                        zoneLayout: ZoneLayout(zones: [Zone(id: ZoneID(rawValue: 4), rect: ZoneRect(0, 0, 1, 1))]),
                         placements: [MemberID(rawValue: 2): .free(frame: shownOnSide, display: side.id)])
                 ]),
         ]
@@ -89,8 +89,11 @@ struct ReadModelTests {
 
     /// Pins the read model's keys and values: a renamed field, a dropped
     /// `null`, or a change in order fails here, and so does a projection of
-    /// the main display alone.
-    @Test func `two displays, a zoned and a free window and an empty workspace encode to the exact JSON`() throws {
+    /// the main display alone. A zone names the display showing its
+    /// workspace, `null` for the hidden one.
+    @Test func `two displays, a zoned and a free window, an empty and a hidden workspace encode to the exact JSON`()
+        throws
+    {
         let state = state
         expectInvariantsHold(state)
 
@@ -135,7 +138,7 @@ struct ReadModelTests {
                       }
                     }
                   ],
-                  "schemaVersion" : 2,
+                  "schemaVersion" : 3,
                   "workspaces" : [
                     {
                       "id" : 1,
@@ -211,7 +214,14 @@ struct ReadModelTests {
                         }
                       ],
                       "zones" : [
-
+                        {
+                          "display" : null,
+                          "height" : 1,
+                          "id" : 4,
+                          "width" : 1,
+                          "x" : 0,
+                          "y" : 0
+                        }
                       ]
                     }
                   ]
@@ -229,7 +239,7 @@ struct ReadModelTests {
                   "displays" : [
 
                   ],
-                  "schemaVersion" : 2,
+                  "schemaVersion" : 3,
                   "workspaces" : [
 
                   ]

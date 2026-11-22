@@ -1,4 +1,6 @@
-/// The zones a workspace uses on one display. Each workspace owns its own copy.
+/// The zones of a workspace for one display configuration, as fractions of
+/// a visible frame: whichever display shows the workspace resolves them in
+/// its own. Each workspace owns its own copy.
 package struct ZoneLayout: Codable, Equatable, Sendable {
     package var zones: [Zone]
 

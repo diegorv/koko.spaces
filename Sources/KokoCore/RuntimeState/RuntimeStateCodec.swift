@@ -14,8 +14,13 @@ package enum RuntimeStateCodec {
     /// 1 → 2 converts nothing: by owner decision (ADR-0010) an MVP 02 file,
     /// whose desk has one active workspace, is refused, set aside as
     /// `state.json.bad`, and koko starts from zero.
+    ///
+    /// 2 → 3 converts nothing either: a file of MVP 03 Issues 02 to 11, with
+    /// a zone layout per display in each arrangement, is refused the same
+    /// way (owner, 2026-11-21); each arrangement now has one layout.
     package static let migrations: [Migration] = [
-        { _ in throw RuntimeStateError.unsupportedSchemaVersion(1) }
+        { _ in throw RuntimeStateError.unsupportedSchemaVersion(1) },
+        { _ in throw RuntimeStateError.unsupportedSchemaVersion(2) },
     ]
 
     /// The version this build writes: one more than the number of steps.

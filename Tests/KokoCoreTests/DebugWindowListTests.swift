@@ -23,7 +23,7 @@ struct DebugWindowListTests {
         for (id, number, name, windowID) in [(2, nil, "Scratch", UInt32(12)), (3, 2, "Code", UInt32(21))] {
             var workspace = Workspace(
                 id: WorkspaceID(rawValue: id), number: number, name: name,
-                arrangements: [configuration: Arrangement(zoneLayouts: [:], placements: [:])])
+                arrangements: [configuration: Arrangement(zoneLayout: nil, placements: [:])])
             let memberID = state.workspaces[0].members.first { member in
                 member.value.window.flatMap { state.windows[$0]?.binding.windowID } == windowID
             }?.key

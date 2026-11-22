@@ -27,8 +27,7 @@ struct DragTrackerTests {
 
     private func leftZone(_ state: WorkspaceState) throws -> ZoneID {
         try #require(
-            state.shownWorkspace(on: Fixtures.mainDisplay.id)?.arrangements[state.currentConfiguration]?.zoneLayouts[
-                Fixtures.mainDisplay.id]
+            state.shownWorkspace(on: Fixtures.mainDisplay.id)?.arrangements[state.currentConfiguration]?.zoneLayout
         )
         .zones[0].id
     }

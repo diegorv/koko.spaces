@@ -29,8 +29,8 @@ extension WorkspaceState {
     /// Each workspace's arrangement for the new display configuration
     /// [OQ-3]: with the same displays connected (another main display, a
     /// display moved or at another resolution), the current one, its zone
-    /// layouts and zone placements keeping their display and its free frames
-    /// following theirs. For a configuration seen before, the one stored
+    /// layout and zone placements unchanged and its free frames following
+    /// their display. For a configuration seen before, the one stored
     /// there, whose free frames keep the coordinates they were stored in; one
     /// whose centre is not on its own display now is centred on that
     /// display's visible frame, and one whose display is gone on the main
@@ -97,45 +97,21 @@ extension WorkspaceState {
         }
 
         /// `last`, the arrangement for the outgoing configuration, seeded
-        /// into the new one. The displays still connected keep their zone
-        /// layouts and placements, free frames following their display. A
-        /// gone display's free placements land on the main display. The zone
-        /// layout of the first gone display that has one, in the stored
-        /// order, is copied onto the main display when the main display has
-        /// none, and its zone placements then name the main display; every
-        /// other gone display's zone placement becomes a free placement on
-        /// the main display at its zone's frame in that display's visible
-        /// frame, mapped proportionally.
+        /// into the new one: its one zone layout is copied with its zone ids,
+        /// so every zone placement keeps its zone; one that names a gone
+        /// display names the main display instead. Free frames follow their
+        /// display, a gone display's landing on the main display.
         func seeded(from last: Arrangement) -> Arrangement {
-            var zoneLayouts = last.zoneLayouts.filter { connected.contains($0.key) }
-            var copied: DisplayID?
-            for display in gone where zoneLayouts[main.id] == nil {
-                guard let layout = last.zoneLayouts[display.id] else { continue }
-                zoneLayouts[main.id] = layout
-                copied = display.id
-            }
-            var placements: [MemberID: Placement] = [:]
-            for (member, placement) in last.placements {
+            let placements = last.placements.mapValues { placement -> Placement in
                 switch placement {
-                case .zone(_, let display) where connected.contains(display):
-                    placements[member] = placement
-                case .zone(let id, let display) where display == copied:
-                    placements[member] = .zone(id: id, display: main.id)
                 case .zone(let id, let display):
-                    // A zone that no longer exists leaves the member to the
-                    // free placement at its window's frame below.
-                    guard let source = gone.first(where: { $0.id == display }),
-                        let zone = last.zoneLayouts[display]?.zones.first(where: { $0.id == id })
-                    else { continue }
-                    let frame = Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: source.visibleFrame.rect))
-                    let mapped = Self.frame(frame, mappedFrom: source.visibleFrame, into: main.visibleFrame)
-                    placements[member] = .free(frame: Self.frame(mapped, keptOn: main), display: main.id)
+                    return .zone(id: id, display: connected.contains(display) ? display : main.id)
                 case .free(let frame, _):
                     let moved = fromOldDisplays(frame)
-                    placements[member] = .free(frame: moved.frame, display: moved.display)
+                    return .free(frame: moved.frame, display: moved.display)
                 }
             }
-            return Arrangement(zoneLayouts: zoneLayouts, placements: placements)
+            return Arrangement(zoneLayout: last.zoneLayout, placements: placements)
         }
 
         for key in windows.keys {
