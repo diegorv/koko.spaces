@@ -184,22 +184,45 @@ struct ObservedTests {
 
     // MARK: Displays
 
+    /// Expects window 12 (key and member 2) to be a member of the workspace
+    /// the side display shows, placed freely at `frame` there and shown
+    /// there, and workspace 1 to hold window 11 (key and member 1) alone.
+    private func expectCrossedToTheSideDisplay(
+        _ state: WorkspaceState, at frame: Frame, sourceLocation: SourceLocation = #_sourceLocation
+    ) {
+        let side = Fixtures.sideDisplay.id
+        let key = WindowKey(rawValue: 2)
+        let member = MemberID(rawValue: 2)
+        let shownThere = state.workspaces.first { $0.id == state.desk.shown[side] }
+        #expect(shownThere?.id != state.workspaces.first?.id, sourceLocation: sourceLocation)
+        #expect(shownThere?.members[member]?.window == key, sourceLocation: sourceLocation)
+        #expect(
+            shownThere?.arrangements[state.currentConfiguration]?.placements[member]
+                == .free(frame: frame, display: side), sourceLocation: sourceLocation)
+        #expect(state.windows[key]?.display == side, sourceLocation: sourceLocation)
+        #expect(state.windows[key]?.visibility == .shown(frame: frame), sourceLocation: sourceLocation)
+        #expect(
+            memberWindows(state) == [MemberID(rawValue: 1): WindowKey(rawValue: 1)], sourceLocation: sourceLocation)
+        #expect(placements(state)?.keys.map(\.self) == [MemberID(rawValue: 1)], sourceLocation: sourceLocation)
+    }
+
     @Test
-    func `a window now centred on another display, with the display configuration unchanged, leaves its workspace`() {
+    func
+        `a window now centred on another display, with the display configuration unchanged, moves to the workspace shown there`()
+    {
         let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
         var state = twoTerminalWindows(displays: displays)
         let onSide = Frame(x: 2000, y: 200, width: 800, height: 500)
 
-        _ = state.handle(
+        let effects = state.handle(
             .observed(
                 Fixtures.observation(
                     displays: displays,
                     apps: [terminal([Fixtures.window(11, terminalFrame), Fixtures.window(12, onSide)])])))
 
         expectInvariantsHold(state)
-        #expect(Array(state.windows.keys) == [WindowKey(rawValue: 1)])
-        #expect(memberWindows(state) == [MemberID(rawValue: 1): WindowKey(rawValue: 1)])
-        #expect(placements(state)?.keys.map(\.self) == [MemberID(rawValue: 1)])
+        #expect(effects == [])
+        expectCrossedToTheSideDisplay(state, at: onSide)
     }
 
     /// The main display with a display beside each side edge: no parking
@@ -304,7 +327,7 @@ struct ObservedTests {
             bundleID: "com.apple.Terminal", x: 1511, y: 941, landedAtY: 941, stays: true),
     ])
     func
-        `a shown window centred on another display stays in its workspace only while at its own park point and not left alone`(
+        `a shown window centred on another display stays in its workspace only while at its own park point and not left alone, and otherwise moves to the workspace shown there`(
             row: ParkPointRow
         )
     {
@@ -343,9 +366,7 @@ struct ObservedTests {
             #expect(state.windows == before.windows)
             #expect(state.workspaces == before.workspaces)
         } else {
-            #expect(Array(state.windows.keys) == [WindowKey(rawValue: 1)])
-            #expect(memberWindows(state) == [MemberID(rawValue: 1): WindowKey(rawValue: 1)])
-            #expect(placements(state)?.keys.map(\.self) == [MemberID(rawValue: 1)])
+            expectCrossedToTheSideDisplay(state, at: atPoint)
         }
     }
 
@@ -629,7 +650,9 @@ struct ObservedTests {
     }
 
     @Test
-    func `a window seen shown on the main display no longer counts as at the position it was observed parked at`() {
+    func
+        `a window seen shown on the main display no longer counts as at the position it was observed parked at, and crosses from there`()
+    {
         let displays = besideBothSides
         var state = twoTerminalWindows(displays: displays)
         parkObserveAndShow(&state, at: 941, displays: displays)
@@ -656,8 +679,7 @@ struct ObservedTests {
         #expect(state.windowsLeftAtParkPoint(in: seenAgain) == [])
         #expect(state.handle(.observed(seenAgain)) == [])
         expectInvariantsHold(state)
-        #expect(Array(state.windows.keys) == [WindowKey(rawValue: 1)])
-        #expect(memberWindows(state) == [MemberID(rawValue: 1): WindowKey(rawValue: 1)])
+        expectCrossedToTheSideDisplay(state, at: Frame(x: 1511, y: 941, width: 600, height: 400))
     }
 
     @Test

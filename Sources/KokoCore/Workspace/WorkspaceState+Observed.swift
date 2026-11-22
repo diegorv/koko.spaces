@@ -4,9 +4,10 @@ extension WorkspaceState {
     /// The `observed` rule (the spec's "Core rules"): diffs the observation
     /// against the state. New managed windows join the workspace shown on the
     /// display that holds their centre once the left mouse button is up,
-    /// gone windows and windows moved to a display other than their own
-    /// (`TrackedWindow.display`) leave unless shown at their own park point,
-    /// still being moved by koko or held by koko's drag, a native-tab swap re-binds its window
+    /// gone windows leave, shown windows moved to a display other than their
+    /// own (`TrackedWindow.display`) cross to the workspace shown there
+    /// (`cross`) unless at their own park point, still being moved by koko or
+    /// held by koko's drag, a native-tab swap re-binds its window
     /// key (ADR-0004), and titles and left-alone states refresh. A window
     /// whose left-alone state ends out of place takes the desk with it (see
     /// `followComebacks`). A parked window seen centred on a display away
@@ -20,13 +21,15 @@ extension WorkspaceState {
     /// joined here: `handle` rescues them after this rule.
     ///
     /// A locked session, an observation with no display (sleep and wake
-    /// glitches) or one before the first launch is ignored entirely.
+    /// glitches) or one before the first launch is ignored entirely. Without
+    /// `allowsCrossings` (a relaunch's) no window crosses: the relaunch puts
+    /// it back on the display that shows its workspace.
     ///
     /// It first decides what each sighting means (`decide`), then applies
     /// that decision (`apply`).
-    mutating func observe(_ observation: Observation) -> [Effect] {
+    mutating func observe(_ observation: Observation, allowsCrossings: Bool = true) -> [Effect] {
         guard isLaunched, !observation.isSessionLocked, !observation.displays.isEmpty else { return [] }
-        guard let decision = decide(observation) else { return [] }
+        guard let decision = decide(observation, allowsCrossings: allowsCrossings) else { return [] }
         return apply(decision, of: observation)
     }
 
@@ -36,16 +39,18 @@ extension WorkspaceState {
         /// The main display once the observation's displays are adopted.
         let main: Display
         /// The displays are unchanged and no desk re-assert is pending: only
-        /// then do windows leave or escape.
+        /// then do windows cross or escape.
         let isSettled: Bool
+        /// Whether windows may cross at all (`observe`).
+        let allowsCrossings: Bool
         /// The windows left alone before the observation refreshed them.
         let wasLeftAlone: [WindowKey]
         /// Tracked windows CoreGraphics no longer lists, or whose app is no
         /// longer running, that no tab swap explains.
         let gone: Set<WindowKey>
         /// Tracked windows now centred on a display other than their own
-        /// (`Refresh.leaves`), kept apart from gone ones.
-        let leftForAnotherDisplay: Set<WindowKey>
+        /// (`Refresh.crosses`), with that display and their frame there.
+        let crossings: [WindowKey: (display: Display, frame: Frame)]
         /// A gone window and the one new window of its app that is the same
         /// window with a new id (ADR-0004).
         let tabSwaps: [(window: WindowKey, candidate: WindowCandidate)]
@@ -71,7 +76,7 @@ extension WorkspaceState {
     /// sightings into a `Decision`. Not pure: those changes happen here, in
     /// this order, and `apply` reads the refreshed left-alone states. Nil
     /// when no main display remains.
-    private mutating func decide(_ observation: Observation) -> Decision? {
+    private mutating func decide(_ observation: Observation, allowsCrossings: Bool) -> Decision? {
         // A plug, an unplug, a closed lid, another main display, or a known
         // display's frame changing alone (a resolution change): every frame
         // the state keeps follows the new displays first, no window leaves
@@ -86,7 +91,7 @@ extension WorkspaceState {
         assignWorkspacesToDisplays()
         guard let main = mainDisplay else { return nil }
         // Until a display change's re-assert has run, the observation counts
-        // as one after a change: no window leaves or escapes.
+        // as one after a change: no window crosses or escapes.
         let isSettled = isSameConfiguration && !isDeskReassertPending
 
         let wasLeftAlone = windows.values.filter(\.isLeftAlone).map(\.key)
@@ -105,12 +110,12 @@ extension WorkspaceState {
 
         var joining: [Newcomer] = []
         var strays: [(app: ObservedApp, candidate: WindowCandidate)] = []
-        var leftForAnotherDisplay: Set<WindowKey> = []
+        var crossings: [WindowKey: (display: Display, frame: Frame)] = [:]
         var escaped: Set<WindowKey> = []
         func record(_ outcome: Refresh, of key: WindowKey) {
             switch outcome {
             case .stays: break
-            case .leaves: leftForAnotherDisplay.insert(key)
+            case .crosses(let display, let frame): crossings[key] = (display, frame)
             case .escaped: escaped.insert(key)
             }
         }
@@ -118,11 +123,11 @@ extension WorkspaceState {
             guard case .answered(let candidates) = app.answer else { continue }
             for candidate in candidates {
                 if let key = tracked[Sighting(pid: app.pid, windowID: candidate.windowID)] {
-                    guard !gone.contains(key), !leftForAnotherDisplay.contains(key) else { continue }
+                    guard !gone.contains(key), crossings[key] == nil else { continue }
                     record(
                         refresh(
                             key, from: candidate, main: main, observation: observation,
-                            isSettled: isSettled),
+                            isSettled: isSettled, allowsCrossings: allowsCrossings),
                         of: key)
                 } else if eligibility.isManaged(candidate, of: app, at: observation.time) {
                     if let display = displays.first(where: { $0.frame.rect.contains(candidate.frame.center) }) {
@@ -162,8 +167,8 @@ extension WorkspaceState {
         }
 
         return Decision(
-            main: main, isSettled: isSettled, wasLeftAlone: wasLeftAlone, gone: gone,
-            leftForAnotherDisplay: leftForAnotherDisplay, tabSwaps: tabSwaps,
+            main: main, isSettled: isSettled, allowsCrossings: allowsCrossings, wasLeftAlone: wasLeftAlone,
+            gone: gone, crossings: crossings, tabSwaps: tabSwaps,
             newcomers: joining.indices.filter { !swapped.contains($0) }.map { joining[$0] },
             escaped: escaped)
     }
@@ -180,8 +185,8 @@ extension WorkspaceState {
     }
 
     /// The second step of `observe`: carries out `decision` and returns the
-    /// effects. Tab swaps re-bind and refresh their window, gone windows and
-    /// those left for another display are forgotten, comebacks are followed
+    /// effects. Tab swaps re-bind and refresh their window, gone windows are
+    /// forgotten, windows on another display cross, comebacks are followed
     /// and, after a display change, the desk is re-asserted; then, once the
     /// left mouse button is up, newcomers join and escaped windows are parked
     /// again.
@@ -189,16 +194,25 @@ extension WorkspaceState {
         let main = decision.main
         let isSettled = decision.isSettled
         var escaped = decision.escaped
+        var crossings = decision.crossings
         for swap in decision.tabSwaps {
             windows[swap.window]?.binding.windowID = swap.candidate.windowID
-            let outcome = refresh(
-                swap.window, from: swap.candidate, main: main, observation: observation, isSettled: isSettled)
-            if outcome == .escaped { escaped.insert(swap.window) }
+            switch refresh(
+                swap.window, from: swap.candidate, main: main, observation: observation, isSettled: isSettled,
+                allowsCrossings: decision.allowsCrossings)
+            {
+            case .stays: break
+            case .crosses(let display, let frame): crossings[swap.window] = (display, frame)
+            case .escaped: escaped.insert(swap.window)
+            }
         }
 
-        let leaving = decision.gone.union(decision.leftForAnotherDisplay)
-        for key in leaving.sorted(by: { $0.rawValue < $1.rawValue }) {
+        for key in decision.gone.sorted(by: { $0.rawValue < $1.rawValue }) {
             forgetWindow(key)
+        }
+        for key in crossings.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let crossing = crossings[key] else { continue }
+            cross(key, to: crossing.display, at: crossing.frame)
         }
         // Followed whatever the button, since the left-alone states are
         // already refreshed, and before new windows join, so that they join
@@ -256,9 +270,10 @@ extension WorkspaceState {
     /// What an observation means for one tracked window.
     private enum Refresh {
         case stays
-        /// It is now centred on a display other than its own, with the displays settled, and not a shown
-        /// window at its own park point, one koko is still moving, or one koko's drag holds.
-        case leaves
+        /// It is shown and now centred, at `frame`, on `display`, which is
+        /// not its own, with the displays settled, and not at its own park
+        /// point, still being moved by koko or held by koko's drag.
+        case crosses(Display, frame: Frame)
         /// It is parked, yet centred on a display away from its park point.
         case escaped
     }
@@ -270,7 +285,7 @@ extension WorkspaceState {
     }
 
     /// Refreshes a tracked window from its app's answer and says whether it
-    /// stays, leaves, or escaped its parked position.
+    /// stays, crosses to another display, or escaped its parked position.
     ///
     /// A parked window keeps its visibility and last shown frame. Seen at a
     /// park point (`isParkPoint`), it records the top-left macOS reports for
@@ -286,11 +301,12 @@ extension WorkspaceState {
     /// (`TrackedWindow.display`), so a frame on no display is never kept,
     /// and never while koko is still moving it (`Observation.windowsBeingMoved`),
     /// when it stays whatever its position. A shown window centred on another
-    /// connected display leaves, unless it is at its own park point or koko's
-    /// drag holds it (`drag`), when the drop decides.
+    /// connected display crosses there, unless it is at its own park point or
+    /// koko's drag holds it (`drag`), when the drop decides; its frame is
+    /// adopted by the crossing (`cross`), not here.
     private mutating func refresh(
         _ key: WindowKey, from candidate: WindowCandidate, main: Display, observation: Observation,
-        isSettled: Bool
+        isSettled: Bool, allowsCrossings: Bool
     ) -> Refresh {
         guard var window = windows[key] else { return .stays }
         defer { windows[key] = window }
@@ -318,7 +334,7 @@ extension WorkspaceState {
         }
         // A restore in flight, or one that failed, leaves the window at its
         // park point, whose centre another display can hold when no parking
-        // corner is clear or macOS put the park elsewhere; it has not left.
+        // corner is clear or macOS put the park elsewhere; it has not crossed.
         // Its frame is not adopted.
         if !window.isLeftAlone,
             isAtParkPoint(window, topLeft: CGPoint(x: candidate.frame.x, y: candidate.frame.y))
@@ -328,10 +344,10 @@ extension WorkspaceState {
         // A tall window dragged by its title can have its centre on a
         // neighbour display before the cursor: the drop decides, by the cursor.
         if drag.grab?.window == key { return .stays }
-        let isOnAnotherDisplay = observation.displays.contains {
-            $0.id != window.display && $0.frame.rect.contains(centre)
-        }
-        return isSettled && isOnAnotherDisplay ? .leaves : .stays
+        guard isSettled, allowsCrossings,
+            let destination = displays.first(where: { $0.id != window.display && $0.frame.rect.contains(centre) })
+        else { return .stays }
+        return .crosses(destination, frame: candidate.frame)
     }
 
     /// How far, in points on each axis, an observed top-left may be from a

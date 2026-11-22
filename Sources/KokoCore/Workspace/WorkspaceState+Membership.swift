@@ -21,14 +21,55 @@ extension WorkspaceState {
         return key
     }
 
+    /// Moves the member `id` from the workspace at `source` to the one at
+    /// `target`, keeping its member id: its placements in `source` go, in
+    /// every configuration, `source` no longer remembers it as its most
+    /// recently focused member, and it is placed at `placement` in
+    /// `target`'s current configuration. Its window takes `display` as its
+    /// display: the destination of a crossing, the window's own display for
+    /// a send, the restoring display for a bring-in.
+    mutating func moveMember(
+        _ id: MemberID, from source: Int, to target: Int, placement: Placement, display: DisplayID
+    ) {
+        guard let member = workspaces[source].members[id] else { return }
+        workspaces[source].members[id] = nil
+        for configuration in workspaces[source].arrangements.keys {
+            workspaces[source].arrangements[configuration]?.placements[id] = nil
+        }
+        if workspaces[source].lastFocused == id { workspaces[source].lastFocused = nil }
+        workspaces[target].members[id] = member
+        workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayouts: [:], placements: [:])]
+            .placements[id] = placement
+        member.window.map { windows[$0]?.display = display }
+    }
+
+    /// A shown window now at `frame`, centred on `display`, which is not
+    /// its own: it is shown there, out of any park position, and its member
+    /// moves to the workspace shown on `display` with a free placement at
+    /// `frame` (ADR-0010). During show all a member of a workspace no
+    /// display shows keeps its workspace, as does a member of the workspace
+    /// `display` already shows: it only takes `display` and the free placement.
+    mutating func cross(_ key: WindowKey, to display: Display, at frame: Frame) {
+        guard let source = owner(of: key),
+            let member = workspaces[source].members.values.first(where: { $0.window == key })?.id,
+            let target = workspaces.firstIndex(where: { $0.id == desk.shown[display.id] })
+        else { return }
+        windows[key]?.visibility = .shown(frame: frame)
+        windows[key]?.parkedTopLeft = nil
+        let placement = Placement.free(frame: frame, display: display.id)
+        if target == source || (desk.view == .showingAll && isHidden(workspaces[source].id)) {
+            let configuration = currentConfiguration
+            workspaces[source].arrangements[configuration, default: Arrangement(zoneLayouts: [:], placements: [:])]
+                .placements[member] = placement
+            windows[key]?.display = display.id
+        } else {
+            moveMember(member, from: source, to: target, placement: placement, display: display.id)
+        }
+    }
+
     /// The index of the workspace `key` is a member of.
     func owner(of key: WindowKey) -> Int? {
         workspaces.firstIndex { $0.members.values.contains { $0.window == key } }
-    }
-
-    /// The connected display that shows `workspace`, nil while it is hidden.
-    func display(showing workspace: WorkspaceID) -> Display? {
-        displays.first { desk.shown[$0.id] == workspace }
     }
 
     /// Stops tracking the window: it leaves every workspace, with its

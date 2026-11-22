@@ -45,8 +45,9 @@ struct RandomEvents {
     /// Draws the hotkey presses apart from `generator`, so that adding a kind
     /// of press barely changes which other events a seed draws.
     private var hotkeys: SplitMix64
-    /// Draws which display an escaped window lands on apart from
-    /// `generator`, for the same reason.
+    /// Draws which display an escaped window lands on, and which shown
+    /// window crosses to which other display, apart from `generator`, for
+    /// the same reason.
     private var escapes: SplitMix64
     /// The number to send the front window to next, after focusing it.
     private var pendingSend: Int?
@@ -137,7 +138,12 @@ struct RandomEvents {
         }
         if roll < 0.335 { return .newWorkspace }
         if roll < 0.45, !isButtonDown { return mouseDown(state) }
-        if roll < 0.6 { escape(seenBy: state) } else if roll < 0.7 { bringBackOneLeftAloneWindow(seenBy: state) }
+        if roll < 0.6 {
+            escape(seenBy: state)
+            crossOneShownWindow(seenBy: state)
+        } else if roll < 0.7 {
+            bringBackOneLeftAloneWindow(seenBy: state)
+        }
         return .observed(observation())
     }
 
@@ -493,6 +499,28 @@ struct RandomEvents {
         apps[app].windows[window].frame.x = centre.x - apps[app].windows[window].frame.width / 2
         apps[app].windows[window].frame.y = centre.y - apps[app].windows[window].frame.height / 2
         parked.remove(apps[app].windows[window].windowID)
+    }
+
+    /// Now and then a window the core shows is moved, by hand or by
+    /// Accessibility, until it is centred on a display other than its own,
+    /// so that it crosses there. Only while the displays are the ones
+    /// `state` knows, as for an escape.
+    private mutating func crossOneShownWindow(seenBy state: WorkspaceState) {
+        guard Double.random(in: 0..<1, using: &escapes) < 0.3,
+            state.displays.allSatisfy(displays.contains), displays.allSatisfy(state.displays.contains)
+        else { return }
+        let shown = state.windows.values.filter { if case .shown = $0.visibility { true } else { false } }
+            .sorted { $0.key.rawValue < $1.key.rawValue }
+        guard let window = shown.randomElement(using: &escapes),
+            let display = displays.filter({ $0.id != window.display }).randomElement(using: &escapes)?.frame.rect,
+            let app = apps.firstIndex(where: { $0.pid == window.binding.pid }),
+            let index = apps[app].windows.firstIndex(where: { $0.windowID == window.binding.windowID })
+        else { return }
+        let centre = CGPoint(
+            x: Double.random(in: display.minX..<display.maxX, using: &escapes),
+            y: Double.random(in: display.minY..<display.maxY, using: &escapes))
+        apps[app].windows[index].frame.x = centre.x - apps[app].windows[index].frame.width / 2
+        apps[app].windows[index].frame.y = centre.y - apps[app].windows[index].frame.height / 2
     }
 
     /// A window left alone comes back: restored from the Dock, out of native

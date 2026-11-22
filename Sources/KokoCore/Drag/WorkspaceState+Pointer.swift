@@ -42,13 +42,17 @@ extension WorkspaceState {
     /// (`moveDividers`). Both only for a window on the main display
     /// (`isSnappable`). A move with ⇧ or outside every zone, or any other
     /// resize, records a free placement at the dropped frame on the window's
-    /// own display (`TrackedWindow.display`). A drop with the cursor on
-    /// another display than the window's own takes the window out of every
-    /// workspace. A click that never moved changes nothing.
+    /// own display (`TrackedWindow.display`). A move dropped with the cursor
+    /// on another display than the window's own crosses to the workspace
+    /// shown there with a free placement at the dropped frame (`cross`), when
+    /// that frame is centred there too; otherwise it changes nothing. A
+    /// click that never moved changes nothing.
     ///
     /// A free frame whose centre is not on the window's own display is not
     /// recorded (invariant 6); the next observation decides where the window
-    /// belongs.
+    /// belongs, by its centre. A tall window dropped with the cursor on one
+    /// display and its centre on another is left to it, so that it does not
+    /// change workspace twice.
     private mutating func drop() -> [Effect] {
         switch drag {
         case .idle, .armed: return []
@@ -61,8 +65,12 @@ extension WorkspaceState {
             let member = workspaces[workspace].members.values.first(where: { $0.window == grab.window })?.id
         else { return [] }
 
-        if displays.contains(where: { $0.id != own.id && $0.frame.rect.contains(grab.cursor) }) {
-            forgetWindow(grab.window)
+        if case .moving = drag,
+            let destination = displays.first(where: { $0.id != own.id && $0.frame.rect.contains(grab.cursor) })
+        {
+            if destination.frame.rect.contains(grab.frame.center) {
+                cross(grab.window, to: destination, at: grab.frame)
+            }
             return []
         }
         let configuration = currentConfiguration

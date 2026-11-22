@@ -88,17 +88,11 @@ extension WorkspaceState {
         guard let main = mainDisplay, let target = workspaces.firstIndex(where: { $0.id == shownOnMainDisplay }),
             let member = workspaces[source].members.values.first(where: { $0.window == window.key })
         else { return [] }
-        workspaces[source].members[member.id] = nil
-        for configuration in workspaces[source].arrangements.keys {
-            workspaces[source].arrangements[configuration]?.placements[member.id] = nil
-        }
-        if workspaces[source].lastFocused == member.id { workspaces[source].lastFocused = nil }
-        workspaces[target].members[member.id] = member
-        workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayouts: [:], placements: [:])]
-            .placements[member.id] = .free(frame: frame, display: window.display)
+        moveMember(
+            member.id, from: source, to: target, placement: .free(frame: frame, display: window.display),
+            display: main.id)
         let restored = self.frame(frame, mappedOnto: main)
         windows[window.key]?.visibility = .shown(frame: restored)
-        windows[window.key]?.display = main.id
         markFocused(window.key)
         focusedWindow = window.key
         return [.restore(window: window.key, binding: window.binding, frame: restored)]

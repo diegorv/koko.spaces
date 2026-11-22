@@ -4,9 +4,9 @@ import Testing
 
 /// A window on any display is a member of the workspace shown there, with a
 /// free placement on that display, and a hidden window parks at its own
-/// display's corner (ADR-0010). Until later Issues a window moved to another
-/// display leaves its workspace, and a display change hides the external
-/// display's workspace.
+/// display's corner (ADR-0010). A window moved to another display moves to
+/// the workspace shown there (`CrossingDisplaysTests`). Until later Issues a
+/// display change hides the external display's workspace.
 struct MembersOnEveryDisplayTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -191,12 +191,14 @@ struct MembersOnEveryDisplayTests {
         #expect(state.windows[notesKey]?.visibility == .shown(frame: dropped))
     }
 
-    // MARK: Crossing displays (until Issue 06)
+    // MARK: Crossing displays
 
     @Test(arguments: [false, true])
-    func `a window moved from the MacBook to the AW2724HF leaves its workspace and rejoins there as a new member`(
-        byDrag: Bool
-    ) throws {
+    func
+        `a window placed in a zone and moved from the MacBook to the AW2724HF keeps its member in the AW2724HF's workspace, placed freely`(
+            byDrag: Bool
+        ) throws
+    {
         var state = desk()
         let rightHalf = Frame(x: 735, y: 33, width: 735, height: 857)
         let rightZone = try #require(
@@ -220,18 +222,18 @@ struct MembersOnEveryDisplayTests {
             _ = observe(&state, [terminal(onTheExternal), notes(), mail()])
         }
 
-        #expect(state.windows[terminalKey] == nil)
         #expect(state.workspaces[0].members.isEmpty)
+        #expect(state.workspaces[0].arrangements.values.allSatisfy { $0.placements.isEmpty })
+        #expect(owner(state, of: terminalKey) == workspace2)
+        #expect(state.workspaces[1].members[terminalMember]?.window == terminalKey)
+        #expect(placement(state, of: terminalKey) == .free(frame: onTheExternal, display: external))
+        #expect(state.windows[terminalKey]?.display == external)
 
+        let after = state
         _ = observe(&state, [terminal(onTheExternal), notes(), mail()])
 
-        let key = try #require(state.windows.first { $0.value.binding == terminalBinding }?.key)
-        #expect(key != terminalKey)
-        #expect(owner(state, of: key) == workspace2)
-        let member = try #require(state.workspaces[1].members.values.first { $0.window == key }?.id)
-        #expect(member != terminalMember)
-        #expect(placement(state, of: key) == .free(frame: onTheExternal, display: external))
-        #expect(state.windows[key]?.display == external)
+        #expect(state.workspaces == after.workspaces)
+        #expect(state.windows == after.windows)
     }
 
     // MARK: Switching on the MacBook
@@ -485,7 +487,7 @@ struct MembersOnEveryDisplayTests {
     }
 
     @Test
-    func `a MacBook member found on the AW2724HF at a relaunch is forgotten and joins the AW2724HF's workspace next`()
+    func `a MacBook member found on the AW2724HF at a relaunch keeps its workspace and is restored onto the MacBook`()
         throws
     {
         let state = desk()
@@ -500,14 +502,13 @@ struct MembersOnEveryDisplayTests {
                 bootSession: Fixtures.bootSession))
 
         expectInvariantsHold(relaunched)
-        #expect(effects == [])
-        #expect(relaunched.windows[terminalKey] == nil)
+        #expect(effects == [.restore(window: terminalKey, binding: terminalBinding, frame: terminalFrame)])
+        #expect(memberships(relaunched) == memberships(state))
+        #expect(relaunched.windows[terminalKey]?.display == macBook)
 
-        _ = observe(&relaunched, apps)
+        _ = observe(&relaunched, [terminal(), notes(), mail()])
 
-        let key = try #require(relaunched.windows.first { $0.value.binding == terminalBinding }?.key)
-        #expect(owner(relaunched, of: key) == workspace2)
-        #expect(relaunched.windows[key]?.display == external)
+        #expect(memberships(relaunched) == memberships(state))
     }
 
     // MARK: Comebacks and ⌘Tab
@@ -608,8 +609,9 @@ struct MembersOnEveryDisplayTests {
     }
 
     /// Interim, until Issue 07: a left-alone window is not parked, so after
-    /// its display became the main one it is found on the AW2724HF and leaves.
-    @Test func `a minimized AW2724HF window loses its workspace on a resolution change and rejoins the new one there`()
+    /// its display became the main one it is found on the AW2724HF and
+    /// crosses to the workspace shown there.
+    @Test func `a minimized AW2724HF window moves to the workspace the AW2724HF shows after a resolution change`()
         throws
     {
         var state = desk()
@@ -623,21 +625,22 @@ struct MembersOnEveryDisplayTests {
         #expect(owner(state, of: notesKey) == workspace2)
         #expect(state.windows[notesKey]?.display == macBook)
 
+        let member = try #require(state.workspaces[1].members.values.first { $0.window == notesKey }?.id)
         _ = state.handle(.observed(Fixtures.observation(displays: Self.externalResized, apps: minimized)))
 
         expectInvariantsHold(state)
-        #expect(state.windows[notesKey] == nil)
+        let shownOnTheExternal = try #require(state.desk.shown[external])
+        #expect(shownOnTheExternal != workspace2)
+        #expect(owner(state, of: notesKey) == shownOnTheExternal)
+        #expect(state.workspaces.first { $0.id == shownOnTheExternal }?.members[member]?.window == notesKey)
+        #expect(state.windows[notesKey]?.display == external)
 
+        let crossed = memberships(state)
         _ = state.handle(
             .observed(Fixtures.observation(displays: Self.externalResized, apps: [terminal(), notes(), mail()])))
 
         expectInvariantsHold(state)
-        let key = try #require(state.windows.first { $0.value.binding == notesBinding }?.key)
-        #expect(key != notesKey)
-        #expect(state.windows[key]?.display == external)
-        let shownOnTheExternal = try #require(state.desk.shown[external])
-        #expect(shownOnTheExternal != workspace2)
-        #expect(owner(state, of: key) == shownOnTheExternal)
+        #expect(memberships(state) == crossed)
     }
 
     @Test func `a resolution change seen with the button down parks the AW2724HF's windows once the button is up`() {

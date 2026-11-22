@@ -12,6 +12,7 @@
 #   prompts      relaunch koko, then name prompt, Rename… and Esc, the keyboard after the last send and after a switch to an empty workspace, show all with a minimized window
 #   zones        drag snapping into both halves and the focus border (needs a two-zone layout such as Halves)
 #   unplug       you unplug and replug the second display (--lid: close and open the lid); the desk survives it
+#   displays     windows moved or dragged onto the other display join its workspace, in arrangements A and B (needs displayplacer)
 #   teardown     close the windows setup opened
 #
 # Needs: koko running and trusted, three workspaces not shown on another
@@ -24,7 +25,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -f "scripts/smoke/$1.py" ] || { [ "$#" -eq 2 ] && [ "$2" != --lid ]; }; then
-    sed -n '6,15p' "$0" >&2
+    sed -n '6,16p' "$0" >&2
     exit 64
 fi
 

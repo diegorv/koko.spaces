@@ -33,7 +33,8 @@ struct RandomSequenceTests {
     /// sent to another workspace, escaped and was parked again, was seen
     /// parked on a display other than the main one and kept its workspace, appeared off
     /// every display and was rescued, survived a crash, a quit or a reboot,
-    /// or was dragged, snapped, placed freely or dropped on another display,
+    /// or was dragged, snapped or placed freely, changed workspace by
+    /// crossing to another display, seen there or dropped there,
     /// or moved by a new template, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, no
     /// workspace renamed or no new workspace cancelled, or in which show all
@@ -84,14 +85,15 @@ struct RandomSequenceTests {
         var arms = 0
         var snaps = 0
         var freeDrops = 0
-        var dropsOnAnotherDisplay = 0
+        var crossingsByObservation = 0
+        var crossingsByDrop = 0
         var plugs = 0
         var unplugs = 0
         var lidCloses = 0
         var mainDisplayChanges = 0
         var otherDisplayWorkspaces = 0
-        // Four times the other tests' length: drops on another display need
-        // a second display and a drag that ends there, and a template that
+        // Four times the other tests' length: crossings by a drop need a
+        // second display and a drag that ends there, and a template that
         // moves a window needs a member in a zone, which a thousand events
         // do not reach for every seed.
         for step in 1...4_000 {
@@ -126,6 +128,7 @@ struct RandomSequenceTests {
                     before.windows[$0.key] == nil && $0.display != state.mainDisplay?.id
                 }
                 leaves += before.windows.keys.count { state.windows[$0] == nil }
+                crossingsByObservation += Self.windowsThatChangedWorkspace(before: before, after: state)
                 tabSwaps += state.windows.values.count {
                     before.windows[$0.key].map(\.binding.windowID) ?? $0.binding.windowID != $0.binding.windowID
                 }
@@ -181,8 +184,8 @@ struct RandomSequenceTests {
             case .pointer(.up):
                 if !effects.isEmpty {
                     snaps += 1
-                } else if state.windows.count < before.windows.count {
-                    dropsOnAnotherDisplay += 1
+                } else if Self.windowsThatChangedWorkspace(before: before, after: state) > 0 {
+                    crossingsByDrop += 1
                 } else if state.workspaces != before.workspaces {
                     freeDrops += 1
                 }
@@ -237,7 +240,8 @@ struct RandomSequenceTests {
         #expect(arms > 0, "seed \(seed)")
         #expect(snaps > 0, "seed \(seed)")
         #expect(freeDrops > 0, "seed \(seed)")
-        #expect(dropsOnAnotherDisplay > 0, "seed \(seed)")
+        #expect(crossingsByObservation > 0, "seed \(seed)")
+        #expect(crossingsByDrop > 0, "seed \(seed)")
         #expect(plugs > 0, "seed \(seed)")
         #expect(unplugs > 0, "seed \(seed)")
         #expect(lidCloses > 0, "seed \(seed)")
@@ -334,6 +338,20 @@ struct RandomSequenceTests {
         for outcome in expected {
             #expect(outcomes[outcome, default: 0] > 0, "seed \(seed): no \(outcome)")
         }
+    }
+
+    /// The windows tracked in `before` and `after` under the same key whose
+    /// workspace differs between them: a crossing to another display.
+    private static func windowsThatChangedWorkspace(before: WorkspaceState, after: WorkspaceState) -> Int {
+        func owners(_ state: WorkspaceState) -> [WindowKey: WorkspaceID] {
+            var owners: [WindowKey: WorkspaceID] = [:]
+            for workspace in state.workspaces {
+                for member in workspace.members.values { member.window.map { owners[$0] = workspace.id } }
+            }
+            return owners
+        }
+        let (old, new) = (owners(before), owners(after))
+        return new.count { key, workspace in old[key].map { $0 != workspace } ?? false }
     }
 
     /// The windows parked in `before` that `observation` sees centred on a

@@ -7,7 +7,7 @@ workspace of its own, and the windows on it are its members; the checks
 drive the main display's, so they pick their workspaces from main_numbers()
 through roles().
 
-main_numbers(), screens(), shown_on() and the window-id helpers read
+main_numbers(), screens(), shown_on(), workspace_of() and the window-id helpers read
 state.json, koko's runtime state (schema 2): its `desk.shown` keyed by
 display key, its `displays` and its `windows`. They change with that schema
 until the snapshot describes every display.
@@ -84,6 +84,19 @@ def shown_on(key):
         return None
     workspace = s["desk"]["shown"].get(key)
     return next((w.get("number") for w in s["workspaces"] if w["id"] == workspace), None)
+
+
+def workspace_of(window_id):
+    """The number of the workspace state.json holds the tracked window with
+    this CoreGraphics id in, or None for a window koko does not track or an
+    unnumbered workspace."""
+    s = state()
+    key = next((k for k, w in s["windows"].items() if w["binding"]["windowID"] == window_id), None)
+    if key is None:
+        return None
+    workspace = next((w for w in s["workspaces"] if any(str(m.get("window")) == key for m in w["members"].values())),
+                     None)
+    return workspace.get("number") if workspace else None
 
 
 def roles():

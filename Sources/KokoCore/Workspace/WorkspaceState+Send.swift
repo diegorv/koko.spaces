@@ -37,15 +37,10 @@ extension WorkspaceState {
         guard target != source else { return [] }
         guard isHidden(workspaces[target].id) else { return [.announce("Workspace \(number) is on another display")] }
 
-        workspaces[source].members[memberID] = nil
-        for configuration in workspaces[source].arrangements.keys {
-            workspaces[source].arrangements[configuration]?.placements[memberID] = nil
-        }
-        workspaces[source].lastFocused = nil
-        workspaces[target].members[memberID] = member
+        moveMember(
+            memberID, from: source, to: target, placement: .free(frame: frame, display: main.id),
+            display: window.display)
         workspaces[target].lastFocused = memberID
-        workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayouts: [:], placements: [:])]
-            .placements[memberID] = .free(frame: frame, display: main.id)
         guard desk.view != .showingAll else { return [] }
         windows[key]?.visibility = .parked(lastShown: frame)
         let park = Effect.park(

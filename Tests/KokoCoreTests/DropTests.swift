@@ -28,6 +28,26 @@ struct DropTests {
         state.activeWorkspace?.arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: member)]
     }
 
+    /// Expects the window with key and member `number` to be a member of the
+    /// workspace the side display shows, placed freely at `frame` there, and
+    /// no longer of the active one.
+    private func expectCrossedToTheSideDisplay(
+        _ state: WorkspaceState, _ number: Int, at frame: Frame, sourceLocation: SourceLocation = #_sourceLocation
+    ) {
+        let side = Fixtures.sideDisplay.id
+        let key = WindowKey(rawValue: number)
+        let member = MemberID(rawValue: number)
+        let shownThere = state.workspaces.first { $0.id == state.desk.shown[side] }
+        #expect(shownThere?.members[member]?.window == key, sourceLocation: sourceLocation)
+        #expect(
+            shownThere?.arrangements[state.currentConfiguration]?.placements[member]
+                == .free(frame: frame, display: side), sourceLocation: sourceLocation)
+        #expect(state.windows[key]?.display == side, sourceLocation: sourceLocation)
+        #expect(state.windows[key]?.visibility == .shown(frame: frame), sourceLocation: sourceLocation)
+        #expect(state.activeWorkspace?.members[member] == nil, sourceLocation: sourceLocation)
+        #expect(placement(state, number) == nil, sourceLocation: sourceLocation)
+    }
+
     private func rightZone(_ state: WorkspaceState) throws -> ZoneID {
         try #require(state.activeWorkspace?.arrangements[state.currentConfiguration]?.zoneLayouts[main]).zones[1].id
     }
@@ -122,17 +142,15 @@ struct DropTests {
     }
 
     @Test
-    func `a drop with the cursor on another display takes the window out of its workspace`() {
+    func `a drop with the cursor and the window's centre on another display moves it to the workspace shown there`() {
         var state = twoTerminalWindows(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
 
         let drop = dragAndDrop(
             &state, window: 11, at: terminalFrame, by: terminalTitleBar, to: CGPoint(x: 2_000, y: 300))
 
         #expect(drop.effects == [])
-        #expect(state.windows[WindowKey(rawValue: 1)] == nil)
-        #expect(state.activeWorkspace?.members[MemberID(rawValue: 1)] == nil)
-        #expect(placement(state, 1) == nil)
-        #expect(state.windows[WindowKey(rawValue: 2)] != nil)
+        expectCrossedToTheSideDisplay(state, 1, at: drop.frame)
+        #expect(state.activeWorkspace?.members[MemberID(rawValue: 2)]?.window == WindowKey(rawValue: 2))
     }
 
     // MARK: Observed during a drag
@@ -182,19 +200,19 @@ struct DropTests {
     }
 
     @Test
-    func `during a drag another window centred on another display still leaves`() {
+    func `during a drag another window centred on another display still moves to the workspace shown there`() {
         var state = twoTerminalWindows(displays: bothDisplays)
         dragTerminalToRightHalf(&state)
+        let onSide = Frame(x: 2_000, y: 200, width: 800, height: 500)
 
-        observe(&state, hangingOnSide, Frame(x: 2_000, y: 200, width: 800, height: 500))
+        observe(&state, hangingOnSide, onSide)
 
-        #expect(state.windows[WindowKey(rawValue: 1)] != nil)
-        #expect(state.windows[WindowKey(rawValue: 2)] == nil)
-        #expect(state.activeWorkspace?.members[MemberID(rawValue: 2)] == nil)
+        #expect(state.activeWorkspace?.members[MemberID(rawValue: 1)]?.window == WindowKey(rawValue: 1))
+        expectCrossedToTheSideDisplay(state, 2, at: onSide)
     }
 
     @Test
-    func `a drop with the cursor on another display after the dragged window was seen there still takes it out`() {
+    func `a drop with the cursor on another display after the dragged window was seen there moves it there`() {
         var state = twoTerminalWindows(displays: bothDisplays)
         dragTerminalToRightHalf(&state)
         observe(&state, hangingOnSide, vimFrame)
@@ -206,12 +224,11 @@ struct DropTests {
 
         expectInvariantsHold(state)
         #expect(effects == [])
-        #expect(state.windows[WindowKey(rawValue: 1)] == nil)
-        #expect(placement(state, 1) == nil)
+        expectCrossedToTheSideDisplay(state, 1, at: dropped)
     }
 
     @Test
-    func `a free drop with the window centred on another display takes it out at the next observation`() {
+    func `a free drop with the window centred on another display moves it there at the next observation`() {
         var state = twoTerminalWindows(displays: bothDisplays)
         dragTerminalToRightHalf(&state)
         observe(&state, hangingOnSide, vimFrame)
@@ -223,8 +240,7 @@ struct DropTests {
 
         observe(&state, hangingOnSide, vimFrame, isLeftMouseDown: false)
 
-        #expect(state.windows[WindowKey(rawValue: 1)] == nil)
-        #expect(state.activeWorkspace?.members[MemberID(rawValue: 1)] == nil)
+        expectCrossedToTheSideDisplay(state, 1, at: hangingOnSide)
     }
 
     @Test

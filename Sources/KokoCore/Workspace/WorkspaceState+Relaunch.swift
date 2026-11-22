@@ -17,11 +17,13 @@ extension WorkspaceState {
     /// Then the desk resumes (ADR-0005), after a crash and after a quit
     /// alike: a matched window is taken as shown on the display CoreGraphics
     /// lists it centred on, and as parked when that is no connected display.
-    /// A shown member of a workspace shown on another display is forgotten,
-    /// so the next observation adds it to the workspace shown where it is,
-    /// as a window moved there would be. Every connected display is then
-    /// re-asserted, so only windows out of place get an effect: the windows
-    /// of hidden workspaces that `quit` put back on screen are parked again.
+    /// No window changes workspace (owner answer 10, 2026-11-21): the
+    /// relaunch's observation crosses none, and a shown member found on a
+    /// display other than the one showing its workspace is restored onto
+    /// that display at its placement there. Every connected display is
+    /// re-asserted, so only windows out of place get an effect: those, and
+    /// the windows of hidden workspaces that `quit` put back on screen,
+    /// which are parked again.
     /// Unknown windows centred on no display are rescued.
     mutating func relaunch(
         from persisted: WorkspaceState, observation: Observation, bootSession: BootSessionID
@@ -51,7 +53,7 @@ extension WorkspaceState {
         // The re-parks `observe` returns are left to `assertDesk`, which
         // parks every shown window out of place; so is a desk re-assert
         // pending on the left mouse button.
-        _ = observe(observation)
+        _ = observe(observation, allowsCrossings: false)
         // `observe` ignores a locked or display-less observation, and an
         // unchanged display set skips `adoptDisplays`: the state's own
         // displays still each need a workspace (a state written when only
@@ -59,7 +61,6 @@ extension WorkspaceState {
         assignWorkspacesToDisplays()
         isDeskReassertPending = false
         takeVisibilities(from: observation)
-        forgetShownMembersOnAnotherDisplay()
         return rescue(observation) + reassertEveryDisplay()
     }
 
@@ -90,19 +91,6 @@ extension WorkspaceState {
             case (.parked, nil):
                 break
             }
-        }
-    }
-
-    /// Forgets every shown window, not left alone, whose workspace is shown
-    /// on a display other than its own: the MVP 02 leave of a window moved
-    /// to another display.
-    private mutating func forgetShownMembersOnAnotherDisplay() {
-        for key in windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
-            guard let window = windows[key], !window.isLeftAlone, case .shown = window.visibility,
-                let owner = owner(of: key), let shownOn = display(showing: workspaces[owner].id),
-                shownOn.id != window.display
-            else { continue }
-            forgetWindow(key)
         }
     }
 
