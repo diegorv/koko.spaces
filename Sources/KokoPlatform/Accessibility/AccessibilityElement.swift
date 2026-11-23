@@ -37,15 +37,21 @@ enum AccessibilityElement {
 
     /// Carries out `steps`, in order, on the window of `app` (whose process is
     /// `pid`) with the CoreGraphics id `windowID`, and returns that window.
-    ///
-    /// Every step runs even after one fails, so a flag turned off is always put
-    /// back; the first failure is thrown after the last step. Throws the
-    /// `AXError` of the failed call, or `invalidUIElement`, before any step,
-    /// when the app lists no window with that id.
+    /// Throws as `window(_:inApp:)`, before any step, and then as the other
+    /// `perform`.
     @discardableResult
     static func perform(
         _ steps: [AccessibilityStep], onWindow windowID: UInt32, inApp app: AXUIElement, pid: Int32
     ) throws -> AXUIElement {
+        let window = try window(windowID, inApp: app)
+        try perform(steps, onWindow: window, inApp: app, pid: pid)
+        return window
+    }
+
+    /// The window of `app` with the CoreGraphics id `windowID`, carrying the
+    /// messaging timeout. Throws the `AXError` of reading the app's windows,
+    /// or `invalidUIElement` when the app lists no window with that id.
+    static func window(_ windowID: UInt32, inApp app: AXUIElement) throws -> AXUIElement {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
         guard error == .success else { throw AccessibilityError(error) }
@@ -54,6 +60,18 @@ enum AccessibilityElement {
             throw AccessibilityError(.invalidUIElement)
         }
         AXUIElementSetMessagingTimeout(window, AccessibilityWorker.messagingTimeout)
+        return window
+    }
+
+    /// Carries out `steps`, in order, on `window` of `app` (whose process is
+    /// `pid`).
+    ///
+    /// Every step runs even after one fails, so a flag turned off is always put
+    /// back; the first failure is thrown after the last step, as the `AXError`
+    /// of the failed call.
+    static func perform(
+        _ steps: [AccessibilityStep], onWindow window: AXUIElement, inApp app: AXUIElement, pid: Int32
+    ) throws {
         var firstFailure: AccessibilityError?
         for step in steps {
             do {
@@ -63,7 +81,6 @@ enum AccessibilityElement {
             }
         }
         if let firstFailure { throw firstFailure }
-        return window
     }
 
     /// The top-left `window` reports; nil when it cannot be read.
@@ -152,7 +169,9 @@ enum AccessibilityElement {
         return AXValueGetType(typed) == type ? typed : nil
     }
 
-    private static func frame(of window: AXUIElement) throws -> Frame? {
+    /// The frame `window` reports; nil when it has none. Throws only when the
+    /// app did not answer in time.
+    static func frame(of window: AXUIElement) throws -> Frame? {
         guard let position = try value(window, kAXPositionAttribute, type: .cgPoint),
             let size = try value(window, kAXSizeAttribute, type: .cgSize)
         else { return nil }

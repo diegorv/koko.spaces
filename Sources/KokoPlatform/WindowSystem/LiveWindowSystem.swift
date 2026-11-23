@@ -86,7 +86,7 @@ package final class LiveWindowSystem: WindowSystem {
     }
 
     package func restore(_ window: LiveBinding, to frame: Frame) async throws {
-        try await worker(for: window).restore(window: window.windowID, to: frame)
+        try await worker(for: window).restore(window: window.windowID, to: frame, displays: Self.displayFrames)
     }
 
     package func park(_ window: LiveBinding, at position: CGPoint) async throws -> CGPoint? {
@@ -155,6 +155,16 @@ package final class LiveWindowSystem: WindowSystem {
     private static var isSessionLocked: Bool {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
         return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
+
+    /// The active displays' bounds, in the global space with its origin at
+    /// the main display's top-left that window positions use.
+    private static var displayFrames: [Frame] {
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success else { return [] }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return [] }
+        return ids.prefix(Int(count)).map { Frame(CGDisplayBounds($0)) }
     }
 
     /// The process start time in seconds since 1970, from the kernel; 0 when

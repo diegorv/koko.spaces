@@ -35,13 +35,18 @@ extension AccessibilityWorker {
     }
 
     /// Brings one of the app's windows to `frame` with the restore plan, read
-    /// and carried out in one call on its thread.
-    package func restore(window windowID: UInt32, to frame: Frame) async throws {
+    /// and carried out in one call on its thread. `displays` are the display
+    /// frames the plan tells a move to another display by; a window whose
+    /// frame cannot be read is restored as one that stays on its display.
+    package func restore(window windowID: UInt32, to frame: Frame, displays: [Frame]) async throws {
         try await run { [pid] app in
             let isOn = try AccessibilityElement.isEnhancedUserInterfaceOn(ofApp: app)
+            let window = try AccessibilityElement.window(windowID, inApp: app)
+            let current = try? AccessibilityElement.frame(of: window)
             try AccessibilityElement.perform(
-                AccessibilityPlan.restore(to: frame, isEnhancedUserInterfaceOn: isOn), onWindow: windowID, inApp: app,
-                pid: pid)
+                AccessibilityPlan.restore(
+                    to: frame, from: current, displays: displays, isEnhancedUserInterfaceOn: isOn),
+                onWindow: window, inApp: app, pid: pid)
         }
     }
 

@@ -1,0 +1,35 @@
+VERDICT: APPROVED
+
+## Acceptance criteria
+
+- [met] Test first: a platform test of the plan (or the window system fake) shows that restoring a frame whose right edge lies past the source display's right edge, onto a display that holds it, ends at the full frame. It fails before the change. — `Tests/KokoPlatformTests/AccessibilityPlanTests.swift:30-39` (`a restore from the MacBook onto the AW2724HF ends at the whole frame, past the MacBook's right edge`, arrangements A and B; target right edges 1600 and 1759, past the MacBook's 1470 and 1712, inside the AW2724HF) runs the plan through `RecordedWindow` and expects the full frame. It passes on the branch. I checked the red myself: in a scratch copy outside the repo, with the cross-display branch of `AccessibilityPlan.restore` turned off (`if false, …`), the test failed with width 1370.0 (A) and 1520.0 (B), the Issue's numbers. The test runs against a model of macOS built from the discovery probe, not real AX. The Issue allows a plan test, and SW-22/SW-24 leave real AX to the manual check.
+- [met] Restores within one display keep their behaviour (the existing Accessibility plan tests pass). — The diff only adds lines to `AccessibilityPlanTests.swift` (one hunk at line 27). The two existing restore tests (lines 9-28) are unchanged and pass, and they cover the default `from: nil` path. A new test, `a restore within one display keeps the size, position, size order`, covers a known frame on the same display. `scripts/test-file.sh Tests/KokoPlatformTests/AccessibilityPlanTests.swift`: exit 0, 8 of 8.
+- [met] `docs/spec/displays.md` says a restore onto another display gets the whole frame. — `docs/spec/displays.md:149` now says "A restore onto another display gets the whole frame koko asks for, as far as that display holds it", with the reason and the Issue 15 numbers. Line 151 cites `AccessibilityPlan.swift:20-46` (correct: `restore` plus `display(holding:)`) and the new test by its exact name.
+- [met] The typecheck check and the full suite pass. — I ran the typecheck: `swift build --build-tests` exit 0 and `scripts/lint.sh` exit 0. Targeted tests: `AccessibilityPlanTests.swift` 8 of 8 and `AccessibilityWorkerTests.swift` 4 of 4, both exit 0. `AccessibilityElement.swift` and `LiveWindowSystem.swift` have no test files of their own. Deliver runs the full suite, not this review.
+- [not met] Manual check after install (agent on the owner's Mac, recorded in Comments): a free Chrome window opened by the check on the AW2724HF at (100,-900,1500,800) in A, and at (192,84,1567,803) in B, comes back within 2 pt after ⌃⌥⌘→/←, three times each. `scripts/smoke.sh displays` passes 3 runs out of 3, apart from failures caused only by Issue 16's case (an app resizing itself after a restore). Never close T3 Code or Herdr. — Not done. The Issue's Comments hold nothing from an install check, and the build report says so too. Only the discovery probe (arrangement A, `work/15/discovery.md`) backs the live behaviour. This is the post-install hand check, so it does not hold back the verdict, but Issues 13 and 14 still wait on it.
+
+## Findings
+
+1. minor — `docs/spec/parking-and-rescue.md:93`: the evidence `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:46-67` is now stale. The split moved the "every step runs even after one fails" loop it cites to lines 72-84, and 46-67 now point at the forwarding `perform` and `window(_:inApp:)`. Fix: cite `AccessibilityElement.swift:72-84`.
+2. minor — `docs/spec/eligibility-and-first-launch.md:21`: the evidence `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:127-132` pointed at `attribute(_:_:)` on main. The 17 inserted lines moved it to 144-149, and 127-132 now land in `focusedWindowID(ofApp:)`. The branch updated other citations that shifted but missed this one and finding 1. Fix: cite `AccessibilityElement.swift:144-149`.
+3. minor — `Tests/KokoPlatformTests/AccessibilityPlanTests.swift:66`: `struct Trip` is an internal top-level type in a suite file. SW-42 says a test file declares exactly one top-level type, named after the suite, with shared helpers in `Support/`. Every other test file keeps its extra types `private`, and `Trip` is a generic name in the whole `KokoPlatformTests` module. Fix: nest it as `AccessibilityPlanTests.Trip`, which stays visible to `@Test(arguments:)`.
+4. nit — `docs/spec/displays.md:149`: "A restore within one display sizes, moves and sizes the window again, as before." "as before" describes the change, not the current behaviour. Fix: drop "as before".
+5. nit — `Sources/KokoPlatform/Accessibility/AccessibilityPlan.swift:25-26`: no test covers a current frame on no display, which keeps size, position, size (for example a frame read while the window is fully off-screen). The nil-current case is covered by the existing tests. Fix (optional): add one row with `from` outside every display and expect the old order.
+
+## Other checks
+
+- Correctness: the plan picks the display with the largest overlap for both frames and orders position first only when both are known and differ. Restores within one display, unknown frames and frames off every display keep the old order, so drags, zones, accordion and below-the-bar restores are unchanged. A parked window counts as on its parking display (the one-point sliver); the parking corner is one no other display reaches, so the source is right. `try? frame(of:)` only adds a read, and a hung app already fails earlier at `isEnhancedUserInterfaceOn`. `CGDisplayBounds` uses the same global top-left space as AX positions (SW-41). The error behaviour of the split `perform` matches main: `invalidUIElement` comes before any step, and the first step failure is thrown after the last step.
+- Arithmetic of the model (verified by the scratch run above): today's order with the old plan gives 1370 (A) and 1520 (B), and the new order gives the full frame. The reverse trip ends exact.
+- Scope: the changes stay in the platform plan, the worker, `LiveWindowSystem` (display bounds) and the spec, as the Issue's notes ask. The `AccessibilityElement` split is what lets the worker read the window's frame once. The citation updates in `switching-and-show-all.md` and `parking-and-rescue.md:13,200` are correct. No scope creep.
+- Commits: conventional subjects, with no `(Issue NN)` suffix.
+- My test verdict rests on `Tests/KokoPlatformTests/AccessibilityPlanTests.swift` (on the branch, and the red run in the scratch copy) and `Tests/KokoPlatformTests/AccessibilityWorkerTests.swift`. I did not run the full suite or any check on the real Mac.
+
+## Resolution
+
+All five findings were correct and are fixed; none rejected.
+
+1. `docs/spec/parking-and-rescue.md:93` cites `AccessibilityElement.swift:72-84`.
+2. `docs/spec/eligibility-and-first-launch.md:21` cites `AccessibilityElement.swift:144-149`.
+3. `Trip` is nested as `AccessibilityPlanTests.Trip` (in an extension of the suite).
+4. `docs/spec/displays.md:149` no longer says "as before".
+5. Added `a restore from a frame on no display keeps the size, position, size order`.

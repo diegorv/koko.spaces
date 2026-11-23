@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -13,11 +13,12 @@
 - Issue 13 and Issue 14 rely on this round trip. Their manual criteria (`scripts/smoke.sh displays` 3 of 3) wait on this Issue.
 - Multiple displays: arrangement A (AW2724HF above, right edge of the MacBook at 1470) and B (AW2724HF main, MacBook below at (242,1080), right edge 1712). A display to the right of the main one was not tried.
 
-- [ ] Test first: a platform test of the plan (or the window system fake) shows that restoring a frame whose right edge lies past the source display's right edge, onto a display that holds it, ends at the full frame. It fails before the change.
-- [ ] Restores within one display keep their behaviour (the existing Accessibility plan tests pass).
-- [ ] `docs/spec/displays.md` says a restore onto another display gets the whole frame.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: a platform test of the plan (or the window system fake) shows that restoring a frame whose right edge lies past the source display's right edge, onto a display that holds it, ends at the full frame. It fails before the change.
+- [x] Restores within one display keep their behaviour (the existing Accessibility plan tests pass).
+- [x] `docs/spec/displays.md` says a restore onto another display gets the whole frame.
+- [x] The typecheck check and the full suite pass.
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): a free Chrome window opened by the check on the AW2724HF at (100,-900,1500,800) in A, and at (192,84,1567,803) in B, comes back within 2 pt after ⌃⌥⌘→/←, three times each. `scripts/smoke.sh displays` passes 3 runs out of 3, apart from failures caused only by Issue 16's case (an app resizing itself after a restore). Never close T3 Code or Herdr.
 
 ## Comments
 - 2026-11-23, owner: open it and run it.
+- 2026-11-23, deliver (branch issue/15-a-window-restored-onto-another-display-keeps-its-width): a restore reads the window's frame and the displays, so a restore onto another display ends at the whole frame; spec `docs/spec/displays.md` says so. Review fixes (162795f): citations, nested `Trip`, an off-display test pinning the old order. Tests: full suite (swift test) at 162795f exit=0 (303 tests in 40 suites and 875 tests in 73 suites passed); build, lint and AccessibilityPlanTests 9/9 pass. Reviews: round 1 APPROVED, round 2 APPROVED. The manual check after install is still open (owner's Mac).

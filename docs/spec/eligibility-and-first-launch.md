@@ -18,7 +18,7 @@ Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:55-62`, `EligibilityTe
 
 koko scans only regular apps, and never its own process: menu-bar (accessory) apps and background apps are not asked for their windows at all, so their windows (a menu-bar app's settings window, for example) are never managed. A window that the CoreGraphics window list does not show, or whose position and size Accessibility cannot read, is dropped before the rule runs. If the app's window list cannot be read, or any window attribute cannot complete in time, the whole app counts as not answering for that scan and none of its windows is decided, rather than some being missed (only the last step, a failed read becoming "not answering", is tested: `AppAnswerReadingTests.a read that failed is not answering, never an app with no windows`). The rule's own checks on the app's policy and on koko repeat the app filter, and only those core checks have tests.
 
-Evidence: `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:27-29`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:53-56`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:18-35`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:127-132`, `Sources/KokoPlatform/WindowSystem/AppAnswer+Reading.swift:7-12`
+Evidence: `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:27-29`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:53-56`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:18-35`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:144-149`, `Sources/KokoPlatform/WindowSystem/AppAnswer+Reading.swift:7-12`
 
 ### A window gets 5 seconds to look like a standard window
 
