@@ -95,7 +95,7 @@ The rankings place the rest differently; see [Where the rankings differ](#where-
 | --- | --- | --- | --- |
 | **Templates with apps** (applied to an empty workspace) | Tier 3 | Tier 2, after a "save a zone layout as a template" step | A discounts setup-time features; B keeps the owner's order but builds the smaller zones-only template first. Both note that most zones stay empty on apply, because running apps already belong to other workspaces. |
 | **Save a zone layout as your own template** (no Issue yet) | Tier 3, as the first step of templates | Tier 2, its own slice | Same reason. It needs a new Issue either way. |
-| **CLI, first version** (an agent reads the state, sends windows and places them in zones) | Tier 3 | Tier 2 | A: arranging is a setup task, and presets cover the repeatable case. B: the owner placed the CLI right after MVP 02 and templates. Both cut it to a much smaller first version (no revision guards, dry-run, watch stream, apply plans or exit-code table). |
+| **CLI, first version** (an agent reads the state, sends windows and places them in zones) | Tier 3 | Tier 2 | A: arranging is a setup task, and presets cover the repeatable case. B: the owner placed the CLI right after MVP 02 and templates. Both cut it to a much smaller first version (no revision guards, dry-run, watch stream, apply plans or exit-code table). (2026-11-23: the owner took up the CLI in `.scratch/cli-evolution`, which keeps dry-run, revision guards, the confirmation flag and the exit-code table; see ADR-0013.) |
 | **Cycle the windows in a zone** (MVP 04 Issue 04) | Tier 2 | Tier 3 | Cheap either way. Its place depends only on D9: if you stack windows, it moves to Tier 1. |
 | **An "always visible" app list** (instead of MVP 04 shared windows; no Issue yet) | Tier 2 | Tier 3 | An everyday need for Slack or Music, but nothing shows the owner wants it. Depends on D6. |
 | **Swap two workspace numbers** (MVP 05 Issue 02) | Tier 3 | Tier 2 | Tiny and pure, but needed once after setup, and rename plus send already works around it. |
@@ -155,6 +155,7 @@ What happens if each is never built.
 
 - Dry-run and revision guards, a confirmation flag, the exit-code table, extra verbs, a verify step, retiring `snapshot.json`, an MCP server, most open questions: the agent acts, re-reads the state and corrects itself. Keep `snapshot.json`; the bar depends on it.
 - The no-launch rule for a CLI switch: the owner chose it knowingly ("differs from the hotkey by design"); it costs an origin field threaded through two tested paths.
+- 2026-11-23: the owner took up the CLI in `.scratch/cli-evolution`, which keeps dry-run, revision guards, the confirmation flag and the exit-code table (see [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md)).
 
 ## Too complex
 

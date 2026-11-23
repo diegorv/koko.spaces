@@ -1,8 +1,9 @@
 import Foundation
 
 /// The `koko` command line as a pure function: the arguments, a reader of
-/// `state.json` and the app-name lookup in, what to print and the exit
-/// status out. The executable only does the I/O. It reads, never writes.
+/// `state.json`, the app-name lookup, the client's own version and a way to
+/// ask the running app in, what to print and the exit status out. The
+/// executable only does the I/O. It reads, never writes.
 package enum KokoCommand {
     /// What the process prints on standard output and standard error, and its exit status.
     package struct Outcome: Equatable, Sendable {
@@ -13,6 +14,8 @@ package enum KokoCommand {
 
     package static let help = """
         usage: koko state
+               koko ping
+               koko --version
 
         Prints koko's desk as JSON for agents and scripts: the displays and the
         workspace each display shows and, per workspace, its number, name, windows
@@ -25,27 +28,65 @@ package enum KokoCommand {
         desk by one delayed write: koko writes a change of window titles alone a few
         seconds late. When koko is not running, this is the desk as koko last saw it.
 
-        Exit status: 0 printed, 1 no state file or one that cannot be read, 2 usage.
+        koko ping asks the running app for its version, pid, readiness and trust,
+        and prints its reply as one line of JSON; 69 means koko is not running or
+        not responding. koko --version prints this koko's version and build.
+
+        Exit status: 0 printed, 1 no state file or one that cannot be read, 2 usage,
+        69 koko is not running or not responding.
 
         """
 
     /// `readStateFile` gives the bytes of `state.json`, nil when there is no
     /// file; it is called only for `koko state`. `stateFilePath` names the
-    /// file in messages.
+    /// file in messages. `ask` sends a request to the running app; it is
+    /// called only for a command the app answers. `version` is this client's
+    /// own build, for `--version` and the warning when koko runs another build.
     package static func run(
         arguments: [String], stateFilePath: String, readStateFile: () throws -> Data?,
-        appName: (BundleID) -> String?
+        appName: (BundleID) -> String?, version: AppVersion, ask: (CommandRequest) -> CommandTransportResult
     ) -> Outcome {
-        switch arguments {
-        case ["state"]:
-            return state(path: stateFilePath, readStateFile: readStateFile, appName: appName)
-        case ["--help"], ["-h"], ["help"], ["state", "--help"], ["state", "-h"]:
+        switch CommandParser.parse(arguments) {
+        case .help:
             return Outcome(output: help, error: "", status: 0)
-        case []:
-            return Outcome(output: "", error: help, status: 2)
-        default:
-            let problem = "koko: unknown arguments: \(arguments.joined(separator: " "))\n\n"
-            return Outcome(output: "", error: problem + help, status: 2)
+        case .usage(let problem):
+            return Outcome(output: "", error: (problem.map { "koko: \($0)\n\n" } ?? "") + help, status: 2)
+        case .offline(.state):
+            return state(path: stateFilePath, readStateFile: readStateFile, appName: appName)
+        case .offline(.version):
+            return Outcome(output: "koko \(version.wireText ?? "unknown")\n", error: "", status: 0)
+        case .socket(let request):
+            return answer(ask(request), version: version)
+        }
+    }
+
+    private static func answer(_ result: CommandTransportResult, version: AppVersion) -> Outcome {
+        let status = result.exitStatus
+        switch result {
+        case .notRunning:
+            return Outcome(output: "", error: "koko: koko is not running\n", status: status)
+        case .notResponding:
+            return Outcome(output: "", error: "koko: koko is not responding\n", status: status)
+        case .pathTooLong(let path):
+            return Outcome(output: "", error: "koko: socket path too long: \(path)\n", status: status)
+        case .reply(let reply):
+            // The output and the status stay the same; a build with no
+            // version of its own has nothing to compare.
+            var warning = ""
+            if let own = version.wireText, reply.app != own {
+                warning = "koko: warning: koko \(reply.app) is running, and this is koko \(own)\n"
+            }
+            switch reply.outcome {
+            case .ping:
+                do {
+                    let line = try reply.line()
+                    return Outcome(output: String(decoding: line, as: UTF8.self) + "\n", error: warning, status: status)
+                } catch {
+                    return Outcome(output: "", error: "koko: cannot encode the reply: \(error)\n", status: 69)
+                }
+            case .failure(let failure):
+                return Outcome(output: "", error: warning + "koko: \(failure.message)\n", status: status)
+            }
         }
     }
 

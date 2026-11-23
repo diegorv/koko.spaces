@@ -38,4 +38,17 @@ struct AppVersionTests {
         #expect(version.shortVersion != nil)
         #expect(version.build != nil)
     }
+
+    @Test(arguments: [
+        (AppVersion(shortVersion: "0.4.0", build: "57"), "0.4.0 (57)"),
+        (AppVersion(shortVersion: "0.4.0", build: nil), "0.4.0"),
+        (AppVersion(shortVersion: nil, build: "57"), "unknown (57)"),
+    ])
+    func `the wire text is the short version and the build`(version: AppVersion, wireText: String) {
+        #expect(version.wireText == wireText)
+    }
+
+    @Test func `a build with neither key has no wire text`() {
+        #expect(AppVersion(shortVersion: nil, build: nil).wireText == nil)
+    }
 }

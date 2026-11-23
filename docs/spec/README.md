@@ -61,6 +61,7 @@ Counts are behaviors by kind (core / corner case / safety), then how many are `u
 | [Focus border](focus-border.md) | Outline around the focused zoned window, set in Settings | 14 / 2 / 2 | 6 | 2 | Zoned windows only |
 | [Bar bridge](bar-bridge.md) | Snapshot file, change notification, `koko://switch` URL, top inset | 9 / 6 / 3 | 4 | 7 | One inset for every display; a URL that launches koko does not switch |
 | [koko state](koko-state.md) | The read-only `koko state` command and its JSON | 3 / 1 / 0 | 1 | 0 | Read-only; lags the live desk by one delayed write; no positions or shown state |
+| [koko CLI](cli.md) | `koko ping`, `--version`, and the per-user socket the CLI asks the running app on | 3 / 1 / 0 | 0 | 1 | Only `ping` asks the app; nothing changes the desk yet; the app's own socket is not tested end to end |
 
 ## Multiple displays at a glance
 

@@ -2,9 +2,9 @@ import Foundation
 import KokoCore
 import KokoPlatform
 
-/// The `koko` executable: only the I/O around `KokoCommand`. It reads the
-/// installed app's `state.json` and never writes it; no socket, and koko
-/// need not be running.
+/// The `koko` executable: only the I/O around `KokoCommand`. `koko state`
+/// reads the installed app's `state.json` and never writes it, so koko need
+/// not be running; `koko ping` asks the running app over the command socket.
 @main
 enum KokoCLI {
     /// The app's bundle id, which names its Application Support folder. Fixed,
@@ -13,6 +13,7 @@ enum KokoCLI {
 
     @MainActor static func main() {
         let url = LiveRuntimeStateFile(bundleID: bundleID).url
+        let client = LiveCommandSocketClient(path: CommandSocketPath(bundleID: bundleID))
         let outcome = KokoCommand.run(
             arguments: Array(CommandLine.arguments.dropFirst()), stateFilePath: url.path,
             readStateFile: {
@@ -22,9 +23,20 @@ enum KokoCLI {
                     return nil
                 }
             },
-            appName: AppDisplayName.of)
+            appName: AppDisplayName.of, version: appVersion(),
+            ask: { client.send($0) })
         FileHandle.standardOutput.write(Data(outcome.output.utf8))
         FileHandle.standardError.write(Data(outcome.error.utf8))
         exit(outcome.status)
+    }
+
+    /// The version of the app bundle this binary is in. Run through the
+    /// `~/.local/bin/koko` link, `Bundle.main` looks beside the link and finds
+    /// no Info.plist, so the bundle is found from the executable's real path,
+    /// `koko.spaces.app/Contents/MacOS/koko`.
+    private static func appVersion() -> AppVersion {
+        let app = Bundle.main.executableURL?.resolvingSymlinksInPath()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return AppVersion(infoDictionary: app.flatMap { Bundle(url: $0) }?.infoDictionary)
     }
 }

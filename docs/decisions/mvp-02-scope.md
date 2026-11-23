@@ -50,6 +50,7 @@ Run on the MacBook Air with the AW2724HF external display, mostly through [`scri
 - Workspace-name HUD, send and follow, swapping workspace numbers.
 - New built-in zone shapes, gaps between zones, spanning two zones, Esc to cancel a drag.
 - A visible launch-at-login error, an alert on quitting without the Accessibility permission, a CLI that changes anything.
+  - 2026-11-23: the owner reopened "a CLI that changes anything"; see `.scratch/cli-evolution/spec.md` and [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md).
 
 ## Docs aligned with the code
 

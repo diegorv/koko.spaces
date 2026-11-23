@@ -21,6 +21,8 @@ struct KokoSpacesApp: App {
     private let systemCenter = LiveSystemNotificationCenter()
     /// Kept for the app's lifetime: a second copy's request to show koko.
     private let showRequests: AnyObject
+    /// Answers `koko` commands; stopped when termination begins.
+    private let commandSocket: LiveCommandSocketServer
 
     init() {
         let bundleID = KokoSpacesMain.bundleID
@@ -69,9 +71,10 @@ struct KokoSpacesApp: App {
             resetter: TCCAccessibilityEntryResetter(bundleID: bundleID))
         buildModePanel = BuildModePanelController(engine: engine)
         namePrompt = NamePromptController(engine: engine)
+        let version = AppVersion(infoDictionary: Bundle.main.infoDictionary)
         settingsWindow = SettingsWindowController(
             engine: engine, hotkeys: hotkeys, launchAtLogin: LaunchAtLogin(service: LiveLoginItemService()),
-            version: AppVersion(infoDictionary: Bundle.main.infoDictionary))
+            version: version)
         // Story 89: a second copy hands over to this one; it shows the setup window while untrusted.
         showRequests = systemCenter.addObserver(forName: LiveInstanceDetector.showRequest) {
             [engine, setupWindow, logger] in
@@ -79,6 +82,20 @@ struct KokoSpacesApp: App {
             if engine.trust != .trusted { setupWindow.show() }
         }
         engine.start()
+        // Not a Service: ping answers while koko is untrusted and before launch.
+        // A second copy never gets here (SingleInstance), so it never takes the socket.
+        let app = version.wireText ?? "unknown"
+        commandSocket = LiveCommandSocketServer(path: CommandSocketPath(bundleID: bundleID), app: app) {
+            [engine] request in
+            switch request {
+            case .ping:
+                .ping(
+                    app: app, pid: ProcessInfo.processInfo.processIdentifier, isReady: engine.state.isLaunched,
+                    trust: engine.trust)
+            }
+        }
+        commandSocket.start()
+        AppDelegate.commandSocket = commandSocket
         setupWindow.watchTrust()
         buildModePanel.watchBuildMode()
         namePrompt.watchPrompt()

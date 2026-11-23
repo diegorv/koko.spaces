@@ -1,0 +1,294 @@
+import Foundation
+import KokoCore
+import os
+
+/// The running app's end of the command socket (ADR-0013). It is not a
+/// `Service`: services stop while koko is untrusted, and ping must answer
+/// then too. It knows nothing about the Engine: the composition root passes
+/// the handler that answers each request.
+///
+/// A dedicated thread does the blocking work: `accept`, the peer uid check
+/// and the read of the one request line. It yields each request into one
+/// ordered stream (SW-7), and a main-actor task answers them one at a time,
+/// so replies keep the order of the requests, then writes the reply off the
+/// main actor and closes the connection.
+@MainActor
+package final class LiveCommandSocketServer {
+    /// The longest request line, not counting its newline.
+    package nonisolated static let maxLineLength = 64 * 1024
+
+    /// SW-28: one subsystem for every log, one category per area.
+    private nonisolated static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "socket")
+
+    private let path: CommandSocketPath
+    private let app: String
+    private let handler: @MainActor (CommandRequest) async -> CommandReply
+    private let idleTimeout: Duration
+    /// The write end of the pipe that wakes the listening thread; nil while
+    /// the server does not listen.
+    private var wakeFD: Int32?
+    private var thread: Thread?
+    private var task: Task<Void, Never>?
+    private var continuation: AsyncStream<Connection>.Continuation?
+
+    /// An accepted connection from koko's own user, with its decoded request line.
+    private struct Connection: Sendable {
+        let fd: Int32
+        let request: CommandRequest.Decoded
+    }
+
+    /// `app` is the app's version text, for the `protocol_mismatch` reply the
+    /// server writes itself. A client that sends no complete line within
+    /// `idleTimeout` is dropped.
+    package init(
+        path: CommandSocketPath, app: String, handler: @escaping @MainActor (CommandRequest) async -> CommandReply,
+        idleTimeout: Duration = .seconds(2)
+    ) {
+        self.path = path
+        self.app = app
+        self.handler = handler
+        self.idleTimeout = idleTimeout
+    }
+
+    /// Starts listening; false, after logging why, when it does not: the path
+    /// is too long, another server holds the socket, or a call failed.
+    @discardableResult
+    package func start() -> Bool {
+        guard wakeFD == nil else { return true }
+        guard !path.isTooLong else {
+            Self.logger.error("socket path too long, not listening: \(self.path.path, privacy: .public)")
+            return false
+        }
+        do {
+            try FileManager.default.createDirectory(at: path.folder, withIntermediateDirectories: true)
+        } catch {
+            Self.logger.error("cannot create the socket folder: \(error, privacy: .public)")
+            return false
+        }
+        // The umask decides the mode of a new folder, and an existing one keeps
+        // its own, so set it every time. It keeps others out between `bind`
+        // and the socket's own `chmod`.
+        guard chmod(path.folder.path, 0o700) == 0 else { return failed("chmod the socket folder") }
+        guard removeStaleSocket() else { return false }
+        guard let listener = bindListener() else { return false }
+        var ends: [Int32] = [0, 0]
+        guard pipe(&ends) == 0 else {
+            close(listener)
+            unlink(path.path)
+            return failed("pipe")
+        }
+        // The thread closes the read end when it exits, early too (a failed
+        // poll or listener), so `stop()` may write to a pipe with no reader:
+        // without this the SIGPIPE kills koko before the windows come back.
+        _ = fcntl(ends[1], F_SETNOSIGPIPE, 1)
+        let (stream, continuation) = AsyncStream.makeStream(of: Connection.self)
+        let thread = Thread { [idleTimeout, wake = ends[0]] in
+            Self.acceptConnections(
+                on: listener, wake: wake, idleTimeout: idleTimeout, continuation: continuation)
+        }
+        thread.name = "koko command socket"
+        thread.start()
+        task = Task { [handler, app] in
+            for await connection in stream {
+                await Self.answer(connection, app: app, handler: handler)
+            }
+        }
+        wakeFD = ends[1]
+        self.thread = thread
+        self.continuation = continuation
+        Self.logger.info("listening")
+        return true
+    }
+
+    /// Stops listening: removes the socket file, so no new client finds it,
+    /// wakes the thread, which closes the listener, ends the stream and
+    /// cancels the task. Does nothing when the server does not listen, so a
+    /// server that found the socket held never removes it.
+    package func stop() {
+        guard let wakeFD else { return }
+        unlink(path.path)
+        var byte: UInt8 = 1
+        write(wakeFD, &byte, 1)
+        close(wakeFD)
+        self.wakeFD = nil
+        thread?.cancel()
+        thread = nil
+        continuation?.finish()
+        continuation = nil
+        task?.cancel()
+        task = nil
+        Self.logger.info("stopped listening")
+    }
+
+    private func failed(_ call: String) -> Bool {
+        let text = SocketCalls.errorText(errno)
+        Self.logger.error("cannot \(call, privacy: .public), not listening: \(text, privacy: .public)")
+        return false
+    }
+
+    /// Probes a socket file already at the path: a refused connection means a
+    /// file left by a crash, which is removed; an accepted one means another
+    /// server owns the path, which is left alone. True when the path is free.
+    private func removeStaleSocket() -> Bool {
+        var info = stat()
+        guard lstat(path.path, &info) == 0 else { return errno == ENOENT ? true : failed("stat the socket") }
+        let probe = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard probe >= 0 else { return failed("open a probe socket") }
+        let result = path.withAddress { connect(probe, $0, $1) }
+        let code = errno
+        close(probe)
+        if result == 0 {
+            Self.logger.error("another server holds the socket, not listening: \(self.path.path, privacy: .public)")
+            return false
+        }
+        guard code == ECONNREFUSED else {
+            errno = code
+            return failed("probe the socket")
+        }
+        guard unlink(path.path) == 0 || errno == ENOENT else { return failed("remove the stale socket") }
+        Self.logger.notice("removed a stale socket")
+        return true
+    }
+
+    /// The bound, 0600, listening socket; nil after logging when a call fails.
+    private func bindListener() -> Int32? {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else {
+            _ = failed("open the socket")
+            return nil
+        }
+        guard path.withAddress({ bind(fd, $0, $1) }) == 0 else {
+            _ = failed("bind the socket")
+            close(fd)
+            return nil
+        }
+        guard chmod(path.path, 0o600) == 0, Darwin.listen(fd, SOMAXCONN) == 0 else {
+            _ = failed("chmod or listen on the socket")
+            close(fd)
+            unlink(path.path)
+            return nil
+        }
+        return fd
+    }
+
+    /// The listening thread's loop. It owns `listener` and `wake` and closes
+    /// both when `stop()` wakes it, so no other thread closes an fd it may be
+    /// polling. Darwin's `close` does not wake a blocked `accept`, hence the poll.
+    private nonisolated static func acceptConnections(
+        on listener: Int32, wake: Int32, idleTimeout: Duration, continuation: AsyncStream<Connection>.Continuation
+    ) {
+        defer {
+            close(listener)
+            close(wake)
+            continuation.finish()
+        }
+        let serverUID = getuid()
+        var watched = [
+            pollfd(fd: listener, events: Int16(POLLIN), revents: 0),
+            pollfd(fd: wake, events: Int16(POLLIN), revents: 0),
+        ]
+        while true {
+            let ready = poll(&watched, 2, -1)
+            if ready < 0 && errno == EINTR { continue }
+            guard ready > 0 else {
+                logger.error("cannot poll the socket: \(SocketCalls.errorText(errno), privacy: .public)")
+                return
+            }
+            guard watched[1].revents == 0 else { return }
+            guard watched[0].revents & Int16(POLLIN) != 0 else {
+                logger.error("the listening socket failed, not listening any more")
+                return
+            }
+            let fd = accept(listener, nil, nil)
+            guard fd >= 0 else {
+                let code = errno
+                // The listener stays ready while accept keeps failing (EMFILE),
+                // so poll returns at once: back off instead of spinning.
+                if code != EINTR && code != ECONNABORTED {
+                    logger.error("cannot accept a connection: \(SocketCalls.errorText(code), privacy: .public)")
+                    usleep(100_000)
+                }
+                continue
+            }
+            guard let request = admit(fd, serverUID: serverUID, idleTimeout: idleTimeout) else {
+                close(fd)
+                continue
+            }
+            if case .terminated = continuation.yield(Connection(fd: fd, request: request)) {
+                close(fd)
+                return
+            }
+        }
+    }
+
+    /// The decoded request line of a connection from koko's own user; nil
+    /// when the peer is another user, or the line does not come, is too long
+    /// or is not request JSON.
+    private nonisolated static func admit(_ fd: Int32, serverUID: uid_t, idleTimeout: Duration)
+        -> CommandRequest.Decoded?
+    {
+        var peerUID: uid_t = 0
+        var peerGID: gid_t = 0
+        guard getpeereid(fd, &peerUID, &peerGID) == 0 else { return nil }
+        guard CommandPeer.isAllowed(peerUID: peerUID, serverUID: serverUID) else {
+            logger.notice("closed a connection from uid \(peerUID, privacy: .public)")
+            return nil
+        }
+        SocketCalls.setNoSigPipe(fd)
+        SocketCalls.setTimeout(fd, option: SO_RCVTIMEO, idleTimeout)
+        // Bounds the reply's write too, for a client that never reads.
+        SocketCalls.setTimeout(fd, option: SO_SNDTIMEO, idleTimeout)
+        guard let line = readLine(fd) else { return nil }
+        let request = CommandRequest.decode(line: line)
+        return request == .invalid ? nil : request
+    }
+
+    /// Reads up to `maxLineLength` + 1 bytes for one line; nil on a timeout,
+    /// an error, EOF before a newline, or no newline in time.
+    private nonisolated static func readLine(_ fd: Int32) -> Data? {
+        var buffer = [UInt8](repeating: 0, count: maxLineLength + 1)
+        var count = 0
+        while count < buffer.count {
+            let read = buffer.withUnsafeMutableBytes { bytes in
+                Darwin.read(fd, bytes.baseAddress.map { $0 + count }, bytes.count - count)
+            }
+            if read < 0 && errno == EINTR { continue }
+            guard read > 0 else { return nil }
+            if let newline = buffer[count..<count + read].firstIndex(of: UInt8(ascii: "\n")) {
+                return Data(buffer[..<newline])
+            }
+            count += read
+        }
+        return nil
+    }
+
+    private static func answer(
+        _ connection: Connection, app: String, handler: @MainActor (CommandRequest) async -> CommandReply
+    ) async {
+        let reply: CommandReply
+        switch connection.request {
+        case .request(let request):
+            reply = await handler(request)
+        case .protocolMismatch(let version):
+            reply = .protocolMismatch(app: app, requestProtocol: version)
+        case .invalid:
+            close(connection.fd)
+            return
+        }
+        await send(reply, to: connection.fd)
+    }
+
+    /// Encodes and writes the reply line, then closes the connection, off the
+    /// main actor (SW-3, SW-45).
+    @concurrent private nonisolated static func send(_ reply: CommandReply, to fd: Int32) async {
+        defer { close(fd) }
+        do {
+            let line = try reply.line()
+            if !SocketCalls.writeAll(line + [UInt8(ascii: "\n")], to: fd) {
+                logger.notice("could not write a reply: \(SocketCalls.errorText(errno), privacy: .public)")
+            }
+        } catch {
+            logger.error("cannot encode a reply: \(error, privacy: .public)")
+        }
+    }
+}

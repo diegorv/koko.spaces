@@ -11,9 +11,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Handed over by the composition root: SwiftUI creates this delegate
     /// itself, so the Engine cannot be passed to an initializer.
     static var engine: Engine?
+    /// Handed over by the composition root, as the Engine is.
+    static var commandSocket: LiveCommandSocketServer?
     private let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "url")
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // No command is answered while windows come back, and the socket file goes.
+        Self.commandSocket?.stop()
         guard let engine = Self.engine else { return .terminateNow }
         engine.terminate { sender.reply(toApplicationShouldTerminate: true) }
         return .terminateLater

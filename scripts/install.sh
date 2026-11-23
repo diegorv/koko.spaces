@@ -76,5 +76,5 @@ else
 fi
 case ":$PATH:" in
     *":$link_dir:"*) ;;
-    *) echo "warning: $link_dir is not on PATH; add it to run koko state" >&2 ;;
+    *) echo "warning: $link_dir is not on PATH; add it to run koko" >&2 ;;
 esac

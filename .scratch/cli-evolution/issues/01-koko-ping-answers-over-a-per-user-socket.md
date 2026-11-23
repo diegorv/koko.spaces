@@ -39,7 +39,7 @@ This Issue also writes ADR-0013 (the socket transport), adds a dated line under 
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 - Spec: `.scratch/cli-evolution/spec.md`. Read the Contract section (Socket, Reply, the exit-code table, `koko ping`) and the Implementation Decisions section (pure parts in KokoCore, platform parts in KokoPlatform, No new dependency). Issue 02 (the Engine request path) runs in parallel and shares no code with this Issue. Do not touch `Engine.swift`.
@@ -96,20 +96,23 @@ This Issue also writes ADR-0013 (the socket transport), adds a dated line under 
   - `LiveCommandSocketTests."a client that sends nothing is dropped and the next client is answered"`
   - `LiveCommandSocketTests."stop removes the socket file"`
 
-- [ ] Test first: every case named in Notes fails before the change and passes after.
-- [ ] Guard (passes before and after): the `KokoCommandTests` cases for `koko state`, the missing, unreadable and undecodable file, help and usage still pass unchanged. Only the help text changes, gaining `ping` and `--version`.
-- [ ] `docs/adr/0013-cli-over-a-per-user-socket.md` records:
+- [x] Test first: every case named in Notes fails before the change and passes after.
+- [x] Guard (passes before and after): the `KokoCommandTests` cases for `koko state`, the missing, unreadable and undecodable file, help and usage still pass unchanged. Only the help text changes, gaining `ping` and `--version`.
+- [x] `docs/adr/0013-cli-over-a-per-user-socket.md` records:
   - the per-user Unix socket in its own 0700 folder, the 0600 socket and the peer uid check;
   - one JSON line per request with a 64 KiB cap, and `protocol` in every message. The socket uses `protocol` instead of `schemaVersion` because it is not a file (SW-35);
   - why the socket is not trust-gated, and why it starts after the single-instance check;
   - the stale-socket probe and the teardown at termination;
   - the rejected alternatives: `/tmp`, TCP, Network.framework (it hides the fd that `getpeereid` needs) and a port of AeroSpace's code;
   - that the owner's 2026-11-23 request reopens the MVP 02 cut and the archived cli-control spec, and that the ADR contradicts no accepted ADR (ADR-0009's bar bridge landed first and is unchanged).
-- [ ] `docs/decisions/mvp-02-scope.md` gains a dated line under the cut at `:52`: the owner reopened it on 2026-11-23, see `.scratch/cli-evolution/spec.md` and ADR-0013.
-- [ ] `docs/decisions/future-candidates.md` gains a dated line under its "CLI, first version" row (`:98`) and another under its CLI cut list (`**CLI**`, `:154-157`): on 2026-11-23 the owner took up the CLI in `.scratch/cli-evolution`, which keeps dry-run, revision guards, the confirmation flag and the exit-code table. Find both by their text if the lines have moved.
-- [ ] `docs/spec/cli.md` exists, laid out like `docs/spec/koko-state.md`, with Behaviors, Not covered and Fixed values sections. It covers `ping`, the socket (path, modes, peer check, one line per connection, 64 KiB, 2 s, the stale probe, teardown), exit 69 for not running, not responding and protocol mismatch, and an evidence list (files and test names) for each behaviour. `docs/spec/README.md` gains its row next to `koko state` (`:63`).
-- [ ] `GLOSSARY.md` gains Command socket and Reply, written in the format of the existing entries (`**Term**:`, a definition, `_Avoid_:`), using the domain-modeling skill.
-- [ ] `scripts/install.sh:79` reads `add it to run koko`. `bash -n scripts/install.sh` passes.
-- [ ] The typecheck check and the full suite pass.
+- [x] `docs/decisions/mvp-02-scope.md` gains a dated line under the cut at `:52`: the owner reopened it on 2026-11-23, see `.scratch/cli-evolution/spec.md` and ADR-0013.
+- [x] `docs/decisions/future-candidates.md` gains a dated line under its "CLI, first version" row (`:98`) and another under its CLI cut list (`**CLI**`, `:154-157`): on 2026-11-23 the owner took up the CLI in `.scratch/cli-evolution`, which keeps dry-run, revision guards, the confirmation flag and the exit-code table. Find both by their text if the lines have moved.
+- [x] `docs/spec/cli.md` exists, laid out like `docs/spec/koko-state.md`, with Behaviors, Not covered and Fixed values sections. It covers `ping`, the socket (path, modes, peer check, one line per connection, 64 KiB, 2 s, the stale probe, teardown), exit 69 for not running, not responding and protocol mismatch, and an evidence list (files and test names) for each behaviour. `docs/spec/README.md` gains its row next to `koko state` (`:63`).
+- [x] `GLOSSARY.md` gains Command socket and Reply, written in the format of the existing entries (`**Term**:`, a definition, `_Avoid_:`), using the domain-modeling skill.
+- [x] `scripts/install.sh:79` reads `add it to run koko`. `bash -n scripts/install.sh` passes.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-23, build: `Bundle.main.infoDictionary` is **not** found through a symlink. On an ad hoc signed copy of `scripts/bundle.sh`'s app, `Contents/MacOS/koko --version` printed `koko 0.1.0 (1)`, but a link to it printed `koko unknown`. `KokoCLI.appVersion()` now resolves `Bundle.main.executableURL` through the link and reads the bundle three folders up; after that, both printed `koko 0.1.0 (1)`. A plain `swift build` binary still prints `koko unknown`, so it prints no mismatch warning.
+- 2026-11-23, deliver (branch `issue/01-koko-ping-answers-over-a-per-user-socket`): `koko ping` over a per-user command socket, ADR-0013, `docs/spec/cli.md`, glossary entries and doc updates. Reviews: round 1 CHANGES_REQUESTED, fix round, round 2 APPROVED with no findings. Full suite: 940 tests in 77 suites passed, exit 0.

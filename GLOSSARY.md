@@ -264,6 +264,14 @@ _Avoid_: view state, menu controller
 What `koko state` prints for agents and scripts: a pure projection of the runtime state with a `schemaVersion` of its own (the workspace each display shows and, per workspace, its windows with app and title, its zones and each window's placement), so the runtime state's shape can change without breaking readers. The `koko` tool reads `state.json` and never writes it; koko need not be running, and the data can lag the live desk by one delayed title write.
 _Avoid_: state dump, snapshot (that is the bar's)
 
+**Command socket**:
+The private channel through which the `koko` command asks the running app, open only to the user koko runs as: one request and one reply per connection. It answers whether or not koko is trusted; when nothing answers on it, koko is not running as far as the command is concerned.
+_Avoid_: IPC, server, port, API
+
+**Reply**:
+The running app's one answer to one `koko` request over the command socket: a success, or an error with a code, a message and the valid choices. Every reply names the app build and the protocol that wrote it.
+_Avoid_: response, result, output (that is what `koko` prints)
+
 **Window system**:
 The protocol through which the Engine reads observations and carries out window effects. The live implementation talks to Accessibility and the CoreGraphics window list; a fake keeps an in-memory window table for tests.
 _Avoid_: AX layer, window manager
