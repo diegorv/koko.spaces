@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -22,3 +22,4 @@
 - [ ] Manual check after install (agent on the owner's Mac, arrangement A, recorded in Comments): with TextEdit seated in a zone of a workspace on the MacBook and not running, `open -a TextEdit` then ⌘N, an AppleScript `activate` + `make new document`, and `open -a TextEdit file.txt` each put the document window in the zone, 3 times each. TextEdit is quit afterwards and its seat is removed with ⇧-drag.
 
 ## Comments
+- 2026-11-22, owner: run it (triaged to ready-for-agent).
