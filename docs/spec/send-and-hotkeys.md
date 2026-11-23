@@ -107,6 +107,8 @@ When you press ⌃⌥⌘⇧ and a digit, the front window leaves the workspace s
 - It becomes the target's most recently focused member, so switching there focuses it.
 - No display switches workspace. Sending to the workspace another display shows is its own behavior, below.
 
+`koko send` does the same from a script or a terminal (see [koko send](cli.md#koko-send)).
+
 Membership is per window: another window of the same app stays where it is. Release-gate item 7 checked this by hand ("⌃⌥⌘⇧2 on a terminal: it disappears. On 2, it is at the same frame").
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:46-62`, `SeatsTests."a send to a hidden workspace that seats the app gives the zone, parks the window, and the next switch restores it to the zone"`, `SeatsTests."sending a seated app's last zoned window away removes its seat in the source and keeps it in the variant's other arrangements"`, `SendTests.sending moves the front window to the workspace at its frame, parks it and focuses the next most recently focused member`, `SendTests.two windows of one app sent to different workspaces stay apart and each comes back at its own frame`, `SwitchTests.after two windows are sent to a workspace, a switch to it focuses the last one sent`
@@ -216,6 +218,8 @@ Evidence: `Sources/KokoPlatform/Hotkeys/HotkeyService.swift:118-128`
 `core` · `tested` · `multi-display`
 
 ⌃⌥⌘ and F-n put the front window in zone n of the workspace shown on the focused display, else the main one, as a drop of that window on that zone would: its placement for the current display configuration becomes that zone, naming that display, and the window is restored to the zone's frame in that display's visible frame. Zone n is the n-th zone of the zone layout, the number build mode draws on it (see [Build mode](build-mode-and-templates.md)); a divider move keeps the order, so the numbers stay. The front window is the one a send and ⌃⌥⌘C act on (above). A zone that already holds windows takes it stacked, and koko then focuses it, so it comes in front of them and ⌃⌥⌘C goes on to the others; the focus also makes it the most recently focused member. A window already in zone n is restored there again and focused. The focus border then outlines it at the zone's frame. The drop and the hotkey go through one rule (`snap`), so they leave the same placement and frame. An app that keeps a larger minimum size keeps its own frame, and the next scan shows it on the HUD (see [A window that does not fit its zone](zones-drag-and-snap.md#a-window-that-does-not-fit-its-zone)).
+
+`koko zone` does the same from a script or a terminal (see [koko zone](cli.md#koko-zone)).
 
 With fewer than n zones, or none, the HUD shows "No zone n" and nothing moves. This check comes before the front window, so the HUD shows even with no front window. With zone n present and no front window, or a front window that is left alone or not on screen, nothing happens, silently, like a send. During show all nothing happens and no HUD shows, as a drop does nothing then. In build mode the hotkey works as in the normal view, on the focused display, which may not be the build display. Before the first launch nothing happens. No state is added: `state.json` does not change.
 

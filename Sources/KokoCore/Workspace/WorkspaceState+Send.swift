@@ -35,13 +35,10 @@ extension WorkspaceState {
     /// focused: a window sent to a hidden workspace stays shown until show
     /// all ends, and one sent to another display is still restored there.
     mutating func sendFrontWindow(toNumber number: Int) -> [Effect] {
-        guard let main = mainDisplay, let sourceDisplay = targetDisplay,
-            let source = workspaces.firstIndex(where: { $0.id == desk.shown[sourceDisplay] }),
-            let memberID = workspaces[source].lastFocused,
-            let member = workspaces[source].members[memberID],
-            let key = member.window, let window = windows[key], !window.isLeftAlone,
-            case .shown(let frame) = window.visibility
+        guard let main = mainDisplay, let sourceDisplay = targetDisplay, let front = frontWindow(on: sourceDisplay)
         else { return [] }
+        let (source, member, window, frame) = (front.workspace, front.member, front.window, front.frame)
+        let (memberID, key) = (member.id, window.key)
         guard let target = workspaces.firstIndex(where: { $0.number == number }) else {
             return [Self.noWorkspace(number)]
         }
@@ -75,6 +72,22 @@ extension WorkspaceState {
         let focus = focusShownMember(ofWorkspaceAt: source, preferring: focusHistory)
         guard focus.isEmpty else { return [move] + focus }
         return [move, .activateKoko]
+    }
+
+    /// The front window of the workspace shown on `display`: its most
+    /// recently focused member, with that workspace's index, when the
+    /// member's window is shown, at `frame`, and not left alone; nil
+    /// otherwise. A send, ⌃⌥⌘F-n and the CLI's `send` and `zone` checks all
+    /// go through it, so the rules and the CLI's refusals agree.
+    func frontWindow(on display: DisplayID) -> (
+        workspace: Int, member: Member, window: TrackedWindow, frame: Frame
+    )? {
+        guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[display] }),
+            let memberID = workspaces[index].lastFocused, let member = workspaces[index].members[memberID],
+            let key = member.window, let window = windows[key], !window.isLeftAlone,
+            case .shown(let frame) = window.visibility
+        else { return nil }
+        return (index, member, window, frame)
     }
 
     /// Focuses the workspace's shown member (not left alone) that comes first

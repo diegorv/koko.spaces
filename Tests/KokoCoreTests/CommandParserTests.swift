@@ -66,4 +66,69 @@ struct CommandParserTests {
     func `switch --help is help`(arguments: [String]) {
         #expect(CommandParser.parse(arguments) == .help)
     }
+
+    @Test(arguments: [
+        (
+            ["send", "3"],
+            CommandParser.Parsed.socket(.send(workspace: "3", isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (
+            ["send", "--json", "Mail", "--if-rev", "68444:13", "--dry-run"],
+            .socket(.send(workspace: "Mail", isDryRun: true, ifRevision: "68444:13"), json: true)
+        ),
+        (["zone", "2"], .socket(.zone(number: 2, isDryRun: false, ifRevision: nil), json: false)),
+        (
+            ["zone", "--dry-run", "12", "--json", "--if-rev", "1:2"],
+            .socket(.zone(number: 12, isDryRun: true, ifRevision: "1:2"), json: true)
+        ),
+    ])
+    func `send takes a workspace and zone a zone number, each with the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["send", "3", "--display", "main"], "send acts on the focused display; it takes no --display"),
+        (["send", "--display", "2", "3", "--json"], "send acts on the focused display; it takes no --display"),
+        (["send", "3", "--display"], "send acts on the focused display; it takes no --display"),
+        (["zone", "2", "--display", "main"], "zone acts on the focused display; it takes no --display"),
+        (["zone", "--display", "main", "2"], "zone acts on the focused display; it takes no --display"),
+        (["zone", "0"], "zone needs a zone number of 1 or more: 0"),
+        (["zone", "x"], "zone needs a zone number of 1 or more: x"),
+        (["zone", "-1"], "unknown option for zone: -1"),
+        (["zone", "+1"], "zone needs a zone number of 1 or more: +1"),
+        (["zone", "01"], "zone needs a zone number of 1 or more: 01"),
+        (["zone", "99999999999999999999"], "zone needs a zone number of 1 or more: 99999999999999999999"),
+        (["zone"], "zone needs a zone number"),
+        (["zone", "--json"], "zone needs a zone number"),
+        (["zone", "1", "2"], "zone takes one zone number: 1 2"),
+        (["send"], "send needs a workspace"),
+        (["send", "--dry-run"], "send needs a workspace"),
+        (["send", "2", "3"], "send takes one workspace: 2 3"),
+        (["send", "2", "--window", "4"], "unknown option for send: --window"),
+    ])
+    func `send and zone refuse --display`(arguments: [String], problem: String) {
+        var didAsk = false
+
+        let outcome = KokoCommand.run(
+            arguments: arguments, stateFilePath: "/nowhere/state.json", readStateFile: { nil }, appName: { _ in nil },
+            version: AppVersion(shortVersion: "0.4.0", build: "57"),
+            ask: { _ in
+                didAsk = true
+                return .notRunning
+            })
+
+        #expect(CommandParser.parse(arguments) == .usage(problem: problem))
+        #expect(outcome.status == 2)
+        #expect(outcome.error.hasPrefix("koko: \(problem)\n"))
+        #expect(!didAsk)
+    }
+
+    @Test(arguments: [
+        ["send", "--help"], ["send", "3", "-h"], ["zone", "--help"], ["zone", "2", "--display", "-h"],
+    ])
+    func `send --help and zone --help are help`(arguments: [String]) {
+        #expect(CommandParser.parse(arguments) == .help)
+    }
 }

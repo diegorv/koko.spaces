@@ -25,7 +25,7 @@ Both commands move the focus exactly as their hotkeys do, because they send the 
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -62,10 +62,12 @@ Docs:
 - `KokoCommandTests."send --help and zone --help print the command's help and never ask koko"` (stdout names the arguments and the mutation flags, exit 0, `didAsk` false)
 - `EngineRequestTests."koko zone 1 snaps the front window and answers after the write"` (Engine from fakes as in `EngineHotkeyTests."⌃⌥⌘F2 restores the front window to zone 2's frame through the window system"`, `Tests/KokoPlatformTests/EngineHotkeyTests.swift:140-155`; the reply comes after the held `FakeRuntimeStateFile` write, has `changed: true` and the focused display, and `FakeWindowSystem.calls` ends with the restore at the zone's frame and then the focus)
 
-- [ ] Test first: every case named in Notes fails before the change and passes after.
-- [ ] Guard (passes before and after): `SendTests`, `PutInZoneTests`, `ShowAllTests` and `EngineHotkeyTests` pass unchanged, including after the front-window guard is shared.
-- [ ] `koko send --help` and `koko zone --help` print their help from `KokoCommand.help` and never connect.
-- [ ] `docs/spec/cli.md` gains `send` and `zone`, as listed in Notes. `docs/spec/send-and-hotkeys.md` links to it from both sections.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named in Notes fails before the change and passes after.
+- [x] Guard (passes before and after): `SendTests`, `PutInZoneTests`, `ShowAllTests` and `EngineHotkeyTests` pass unchanged, including after the front-window guard is shared.
+- [x] `koko send --help` and `koko zone --help` print their help from `KokoCommand.help` and never connect.
+- [x] `docs/spec/cli.md` gains `send` and `zone`, as listed in Notes. `docs/spec/send-and-hotkeys.md` links to it from both sections.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-23, branch issue/05-koko-send-and-koko-zone-move-the-front-window: `koko send` and `koko zone` move the front window through the Engine request path (with `--dry-run`, `--if-rev`), share the front-window guard, print help from `KokoCommand.help`, and are documented in `docs/spec/cli.md`. Review round 1 APPROVED with findings 1-4; fixes for 1-3 landed, 4 rejected. Review round 2 APPROVED (one optional nit: no send `--dry-run` Engine test). Full suite `swift test` passed at cfc29a5 (exit=0, 366 tests in 44 suites and 990 tests in 79 suites); typecheck, lint, CommandResolverTests 18/18 and EngineRequestTests 30/30 pass.

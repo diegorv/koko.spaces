@@ -183,6 +183,19 @@ struct KokoCommandTests {
         #expect(!didAsk)
     }
 
+    @Test(arguments: [["send", "--help"], ["send", "3", "-h"], ["zone", "--help"], ["zone", "2", "-h"]])
+    func `send --help and zone --help print the command's help and never ask koko`(arguments: [String]) {
+        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
+
+        #expect(outcome.status == 0)
+        #expect(outcome.error == "")
+        #expect(outcome.output == KokoCommand.help)
+        #expect(outcome.output.contains("koko send <workspace> [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(outcome.output.contains("koko zone <n> [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(!didAsk)
+        #expect(!didRead)
+    }
+
     @Test func `help says the data can lag the live desk`() {
         #expect(KokoCommand.help.contains("lag"))
     }

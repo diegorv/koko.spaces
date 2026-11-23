@@ -668,4 +668,80 @@ struct EngineRequestTests {
         #expect(mutation.changed)
         #expect(mutation.display == OwnerDisplays.macBookID.key)
     }
+
+    // MARK: koko send and koko zone
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko zone 1 snaps the front window and answers after the write`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        let before = try #require(await engine.read { _, revision in revision })
+        await engine.waitForEffects()
+        let leftHalf = Frame(x: 0, y: 33, width: 756, height: 949)
+        file.holdsWrites = true
+        let (writes, start) = (file.writeCount, log.calls.count)
+
+        let replying = Task {
+            let reply = await engine.reply(to: .zone(number: 1, isDryRun: false, ifRevision: nil), app: app)
+            log.record(.replied)
+            return reply
+        }
+        await yield { file.writeCount > writes }
+        await yield { log.calls.contains(.replied) }
+        #expect(!log.calls.contains(.replied))
+        file.release()
+        let reply = await replying.value
+        await engine.waitForEffects()
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(mutation.revision != before)
+        #expect(mutation.display == laptop.id.key)
+        #expect(mutation.messages == [])
+        #expect(!mutation.isDryRun && !mutation.isFocusOnly)
+        #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
+        #expect(windowSystem.calls.suffix(2) == [.restore(terminal11, leftHalf), .focus(terminal11)])
+        #expect(windowSystem.frame(of: 11) == leftHalf)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko send 2 sends the front window and answers after the write`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        let before = try #require(await engine.read { _, revision in revision })
+        await engine.waitForEffects()
+        file.holdsWrites = true
+        let (writes, start, effects) = (file.writeCount, log.calls.count, windowSystem.calls.count)
+
+        let replying = Task {
+            let reply = await engine.reply(to: .send(workspace: "2", isDryRun: false, ifRevision: nil), app: app)
+            log.record(.replied)
+            return reply
+        }
+        await yield { file.writeCount > writes }
+        await yield { log.calls.contains(.replied) }
+        #expect(!log.calls.contains(.replied))
+        file.release()
+        let reply = await replying.value
+        await engine.waitForEffects()
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(mutation.revision != before)
+        #expect(mutation.display == laptop.id.key)
+        #expect(mutation.messages == [])
+        #expect(!mutation.isDryRun && !mutation.isFocusOnly)
+        #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
+        #expect(windowSystem.calls[effects...].contains { if case .park(terminal11, _) = $0 { true } else { false } })
+    }
 }

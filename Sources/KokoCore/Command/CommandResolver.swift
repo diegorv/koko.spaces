@@ -64,6 +64,56 @@ package enum CommandResolver {
                 events: [event], resolution: CommandResolution(display: other ?? display, isFocusOnly: other != nil)))
     }
 
+    /// `koko send`: the workspace first, so a typo is named even with no
+    /// front window, which the hotkey stays silent on; then its number, then
+    /// the front window of the target display (`frontWindow(on:)`, the
+    /// rule's own guard). A send to the front window's own workspace
+    /// resolves to no events. During show all a send goes through, as the
+    /// hotkey's does. `display` is the target display, also when the window
+    /// lands on another one.
+    package static func resolveSend(
+        workspace workspaceSelector: String, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let workspace: Workspace
+        switch self.workspace(workspaceSelector, in: state) {
+        case .success(let resolved): workspace = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard let number = workspace.number else { return .failure(refused("send needs a numbered workspace")) }
+        guard let display = state.targetDisplay, let front = state.frontWindow(on: display) else {
+            return .failure(refused("no front window"))
+        }
+        let events: [Event] =
+            state.workspaces[front.workspace].id == workspace.id ? [] : [.sendFrontWindow(toNumber: number)]
+        return .success(Resolved(events: events, resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// `koko zone`: in the order of the `putFrontWindowInZone` rule, so the
+    /// CLI and the hotkey refuse the same case first: show all, then zone
+    /// `number` in the layout of the target display's workspace, then the
+    /// front window. `no_such_zone` lists the zone numbers there.
+    package static func resolveZone(_ number: Int, in state: WorkspaceState) -> Result<Resolved, CommandReply.Failure> {
+        guard state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
+        let zones = state.targetDisplay.map(state.zones(on:)) ?? []
+        // `number >= 1` first: the socket decodes any Int, and `Int.min - 1` traps.
+        guard number >= 1, zones.indices.contains(number - 1) else {
+            return .failure(
+                CommandReply.Failure(
+                    code: .noSuchZone, message: "No zone \(number)", choices: zones.indices.map { String($0 + 1) }))
+        }
+        guard let display = state.targetDisplay, state.frontWindow(on: display) != nil else {
+            return .failure(refused("no front window"))
+        }
+        return .success(
+            Resolved(
+                events: [.putFrontWindowInZone(number)],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    private static func refused(_ message: String) -> CommandReply.Failure {
+        CommandReply.Failure(code: .refused, message: message, choices: [])
+    }
+
     /// `focused` (and nil) is the target display, `main` the main display,
     /// `1`...`n` counts `displaysInReadingOrder`, and anything else is a
     /// display key. Each must name a connected display.

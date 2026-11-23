@@ -1,6 +1,6 @@
 # koko CLI
 
-The `koko` command asks the running app over a per-user socket and prints its reply, for scripts, Raycast and agents. Today three commands ask the app: `koko ping`; `koko state`, which falls back to the runtime state file when koko is not running and whose JSON is described in [koko state](koko-state.md); and `koko switch`, the first command that changes the desk, which sets the contract every later one reuses (selectors, reply, error and exit codes, `--json`, `--dry-run`, `--if-rev`, busy states). The decision behind the socket is [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md), and the plan for the rest of the commands is `.scratch/cli-evolution/spec.md`.
+The `koko` command asks the running app over a per-user socket and prints its reply, for scripts, Raycast and agents. Today five commands ask the app: `koko ping`; `koko state`, which falls back to the runtime state file when koko is not running and whose JSON is described in [koko state](koko-state.md); `koko switch`, the first command that changes the desk, which sets the contract every later one reuses (selectors, reply, error and exit codes, `--json`, `--dry-run`, `--if-rev`, busy states); and `koko send` and `koko zone`, which move the front window. The decision behind the socket is [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md), and the plan for the rest of the commands is `.scratch/cli-evolution/spec.md`.
 
 ## Behaviors
 
@@ -53,6 +53,49 @@ Raycast: a script command calls the binary by its full path, since Raycast's `PA
 Success prints nothing, so Raycast shows nothing; `koko switch 9 --display main` with no workspace 9 exits 3 with "koko: No workspace 9" on standard error.
 
 Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parseSwitch`), `Sources/KokoCore/Command/CommandResolver.swift`, `Sources/KokoPlatform/Engine/Engine+Command.swift`, `CommandParserTests."switch takes a workspace, a display and the mutation flags"`, `CommandParserTests."switch without a workspace, with an unknown flag or with --if-rev and no value is a usage error"`, `CommandRequestTests."switch encodes its selectors and flags as one sorted line"`, `CommandResolverTests."switch 2 resolves to switchToNumber on the focused display"`, `CommandResolverTests."an unnumbered workspace resolves to switchTo with its id and display"`, `CommandResolverTests."a workspace the other display shows resolves with focusOnly and that display"`, `EngineRequestTests."a switch is answered after state.json is written, with the new revision and the display used"`, `EngineRequestTests."a switch to a workspace the other display shows answers focusOnly and moves no window"`, `LiveCommandSocketTests."koko switch over the socket switches the desk and the windows get their restores"`
+
+### koko send
+
+`core` · `tested` · `multi-display`
+
+```
+koko send <workspace> [--dry-run] [--if-rev <revision>] [--json]
+```
+
+A send does exactly what ⌃⌥⌘⇧ and a digit does (see [Sending the front window](send-and-hotkeys.md#sending-the-front-window)): the front window of the focused display leaves its workspace and joins the one named. The client sends `{"command":"send","dryRun":…,"ifRevision":…,"protocol":1,"workspace":…}`. The workspace is a [selector](#workspace-and-display-selectors), resolved in the app (`CommandResolver.resolveSend`), which checks in this order:
+
+1. The workspace: an unknown one is `no_such_workspace`, with the selectors that exist as choices, and a shared name is `ambiguous`. This comes before the front window, so the CLI names a typo even where the hotkey stays silent.
+2. Its number: a workspace with none (past nine) is `refused`, "send needs a numbered workspace". Sending by id is Issue 09.
+3. The front window: with none, or one that is left alone or not on screen, it is `refused`, "no front window".
+4. A send to the workspace the front window is already in sends no event and replies `ok: true, changed: false`.
+
+Otherwise the app sends the hotkey's own event, `sendFrontWindow(toNumber:)`, so the focus moves as after the hotkey: to the next most recently focused window of the source workspace, or to koko when none is left. The send records no seat: the window takes the target workspace's seat for its app, if there is one. During show all a send goes through, as the hotkey's does: the membership changes, nothing is parked and nothing is focused. A send to the workspace another display shows restores the window there. The reply's `display` is the focused display's key, also when the window lands on another display, and `messages` is empty: the "No workspace n" text never comes up, since the resolver refuses that case first.
+
+### koko zone
+
+`core` · `tested` · `multi-display`
+
+```
+koko zone <n> [--dry-run] [--if-rev <revision>] [--json]
+```
+
+`koko zone n` does exactly what ⌃⌥⌘ and F-n does (see [Putting the front window in a zone](send-and-hotkeys.md#putting-the-front-window-in-a-zone)): the front window of the focused display goes in zone n of its workspace's layout, the `zones[].number` of `koko state`. The client sends `{"command":"zone","dryRun":…,"ifRevision":…,"protocol":1,"zone":n}`. `n` is a whole number of 1 or more in plain digits; anything else (`0`, `x`, `01`, `+1`) is a usage error. There is no upper cap in the client: only the app knows the layout. The app (`CommandResolver.resolveZone`) checks in the order the hotkey's rule does, so both refuse the same case first:
+
+1. Show all: `refused`, "show all is on". A send is allowed then; a zone is not, as a drop does nothing during show all.
+2. The zone: a layout with fewer than n zones is `no_such_zone`, "No zone n", with the zone numbers `"1"`...`"k"` as choices, empty with no layout. This comes before the front window, as on the hotkey.
+3. The front window: with none, or one that is left alone or not on screen, `refused`, "no front window".
+
+Otherwise the app sends `putFrontWindowInZone(n)`: the window is snapped to the zone, joins any windows stacked there, and is focused, and its app is seated in that zone (`snap` calls `seatApp`), as after the hotkey. The reply's `display` is the focused display's key, and `messages` is empty.
+
+### What both share
+
+`core` · `tested`
+
+Neither command takes `--display`: they act on the focused display, as their hotkeys do. A `--display` anywhere is a usage error (exit 2) decided before any connection: "koko: send acts on the focused display; it takes no --display" (or "zone …"). A missing argument or a second one is a usage error too. `--dry-run`, `--if-rev` and `--json` work as for `switch`, and during a drag, an open prompt or a pending desk re-assert each command does what its hotkey does. That last part is inferred, not tested for send and zone: both go through the same `commandReply` path and reducer as `switch`, whose `EngineRequestTests."a switch while the name prompt is open closes it, as the hotkey does"` covers the open prompt.
+
+"Front window" is koko's own focus tracking (see [Which window counts as the front window](send-and-hotkeys.md#which-window-counts-as-the-front-window)), not whatever macOS has in front. koko does not track Raycast's panel, so from a Raycast script command the front window is the window you were using before Raycast opened. From a terminal, it is the terminal's own window if koko tracks it, so `koko send 3` typed in a tracked terminal sends the terminal itself. Agents that need to name a window use `--window <key>` (Issue 09).
+
+Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parseSend`, `parseZone`, `helpOrDisplay`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveSend`, `resolveZone`), `Sources/KokoCore/Workspace/WorkspaceState+Send.swift` (`frontWindow(on:)`), `Sources/KokoPlatform/Engine/Engine+ReadModel.swift` (`reply(to:app:)`), `CommandParserTests."send takes a workspace and zone a zone number, each with the mutation flags"`, `CommandParserTests."send and zone refuse --display"`, `CommandRequestTests."send and zone encode their argument and flags as one sorted line"`, `CommandResolverTests."send 3 resolves to sendFrontWindow and zone 2 to putFrontWindowInZone"`, `CommandResolverTests."send or zone with no front window is refused"`, `CommandResolverTests."zone past the layout gives no such zone with the zone numbers"`, `CommandResolverTests."zone during show all is refused, send during show all is not"`, `CommandResolverTests."send to an unnumbered workspace is refused"`, `CommandResolverTests."send to an unknown workspace names it before the front window is checked"`, `CommandResolverTests."send to the window's own workspace answers changed false"`, `KokoCommandTests."send --help and zone --help print the command's help and never ask koko"`, `CommandResolverTests."zone below 1 gives no such zone"`, `EngineRequestTests."koko zone 1 snaps the front window and answers after the write"`, `EngineRequestTests."koko send 2 sends the front window and answers after the write"`, `SendTests`, `PutInZoneTests` (the rules the resolver mirrors)
 
 ### Workspace and display selectors
 
@@ -111,7 +154,7 @@ The JSON code is the contract; the exit code groups codes for shells.
 | --- | --- |
 | 0 | ok, no-op included |
 | 1 | `koko state` fell back to `state.json`, and the file is missing, unreadable or undecodable |
-| 2 | `usage`, decided before any connection: an unknown command or flag, a missing workspace, a second workspace, `--display` or `--if-rev` with no value |
+| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or second argument, `--display` or `--if-rev` with no value, `--display` on `send` or `zone`, a zone number that is not 1 or more |
 | 3 | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | `not_trusted`, `not_ready`, `refused`, `shutting_down` |
 | 5 | `revision_conflict` |
@@ -141,7 +184,7 @@ Evidence: `EngineRequestTests."a switch while the name prompt is open closes it,
 
 `core` · `tested` · `hand-checked`
 
-`koko --help`, `-h`, `help`, a command's `--help` or `-h` (`koko switch --help` among them), usage errors and `koko --version` never touch the socket or the state file, so they work with koko closed. A command's `--help` prints the general help, which holds every command's usage. `koko --version` prints `koko <version (build)>` and exits 0 (`koko unknown` for a build with neither value). Run through the `~/.local/bin/koko` link, the binary finds its app bundle from its executable's real path, because `Bundle.main` looks beside the link.
+`koko --help`, `-h`, `help`, a command's `--help` or `-h` (`koko switch --help`, `koko send --help` and `koko zone --help` among them), usage errors and `koko --version` never touch the socket or the state file, so they work with koko closed. A command's `--help` prints the general help, which holds every command's usage. `koko --version` prints `koko <version (build)>` and exits 0 (`koko unknown` for a build with neither value). Run through the `~/.local/bin/koko` link, the binary finds its app bundle from its executable's real path, because `Bundle.main` looks beside the link.
 
 Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parse`), `Sources/KokoCLI/KokoCLI.swift`, `KokoCommandTests."help, a command's help, --version and usage errors never ask koko"`, `AppVersionTests."the wire text is the short version and the build"`. The link was checked by hand on an ad hoc signed copy of the bundle (Issue 01 Comments).
 
@@ -175,7 +218,7 @@ Evidence: `Sources/KokoPlatform/CommandSocket/LiveCommandSocketClient.swift`, `S
 
 ## Not covered
 
-- Commands that change the desk other than `switch`. (Why: later Issues of `.scratch/cli-evolution/`.)
+- Commands that change the desk other than `switch`, `send` and `zone`, and `send` and `zone` by window key. (Why: later Issues of `.scratch/cli-evolution/`.)
 - A reply comes after the state write, not after the windows land, because effects are not awaited; a window left at its park point is only logged. (Why: the verify gap the spec states.)
 - A peer of another user being closed is tested only as the pure uid check; the live tests run as one user. (Why: a second user cannot be faked in a test.)
 - The app's own socket at launch and at quit is not tested end to end; the server is tested with a stub handler and with the Engine's `reply(to:app:)` on fakes. (Why: the composition root has no test seam; checked by reading `KokoSpacesApp.init` and `AppDelegate.applicationShouldTerminate`.)

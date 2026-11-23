@@ -16,6 +16,8 @@ package enum KokoCommand {
         usage: koko state [--offline]
                koko ping
                koko switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko send <workspace> [--dry-run] [--if-rev <revision>] [--json]
+               koko zone <n> [--dry-run] [--if-rev <revision>] [--json]
                koko --version
 
         Prints koko's desk as JSON for agents and scripts: the displays and the
@@ -49,11 +51,19 @@ package enum KokoCommand {
         revision is no longer the one given. Success prints nothing; --json prints
         the reply, or the error, as one line of JSON.
 
+        koko send moves the front window of the focused display to a workspace, as
+        ⌃⌥⌘⇧ and a digit does; the workspace is chosen as for koko switch and must
+        have a number. koko zone puts that window in zone n of the focused display's
+        layout, as ⌃⌥⌘ and F-n does, and is refused during show all. The front window
+        is the window koko last saw focused there: from a terminal koko tracks, it is
+        the terminal's own window. Neither takes --display. Both take --dry-run,
+        --if-rev and --json as koko switch does, and are refused with no front window.
+
         Exit status: 0 done or printed, 1 no state file or one that cannot be read,
-        2 usage, 3 no such workspace or display, or an ambiguous name, 4 koko is not
-        trusted, not ready, refused or shutting down, 5 the revision changed, 69 koko
-        is not running (for a command that needs it), not responding, or speaks
-        another protocol.
+        2 usage, 3 no such workspace, display or zone, or an ambiguous name, 4 koko is
+        not trusted, not ready, refused or shutting down, 5 the revision changed,
+        69 koko is not running (for a command that needs it), not responding, or
+        speaks another protocol.
 
         """
 

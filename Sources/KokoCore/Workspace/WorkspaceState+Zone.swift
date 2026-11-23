@@ -13,12 +13,9 @@ extension WorkspaceState {
         guard let display = targetDisplay, desk.view != .showingAll else { return [] }
         let zones = zones(on: display)
         guard zones.indices.contains(number - 1) else { return [.announce("No zone \(number)")] }
-        guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[display] }),
-            let member = workspaces[index].lastFocused,
-            let key = workspaces[index].members[member]?.window, let window = windows[key], !window.isLeftAlone,
-            case .shown = window.visibility
-        else { return [] }
-        let restore = snap(key, member: member, ofWorkspaceAt: index, to: zones[number - 1], on: display)
+        guard let front = frontWindow(on: display) else { return [] }
+        let (index, member) = (front.workspace, front.member.id)
+        let restore = snap(front.window.key, member: member, ofWorkspaceAt: index, to: zones[number - 1], on: display)
         return restore + focusShownMember(ofWorkspaceAt: index, preferring: [member])
     }
 

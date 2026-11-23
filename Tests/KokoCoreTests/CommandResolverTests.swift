@@ -1,9 +1,8 @@
 import KokoCore
 import Testing
 
-/// `koko switch`'s selectors resolved against the current desk: the
-/// display first, then the workspace, into the hotkey's event or a refusal
-/// with the valid choices.
+/// `koko switch`, `send` and `zone` resolved against the current desk into
+/// the hotkey's event or a refusal with the valid choices.
 struct CommandResolverTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -154,5 +153,129 @@ struct CommandResolverTests {
         expectInvariantsHold(state)
         #expect(state.desk.shown == before.desk.shown)
         #expect(state.focusedDisplay == external)
+    }
+
+    // MARK: send and zone
+
+    /// Arrangement A with Terminal's window 11 in Workspace 1 on the MacBook
+    /// and Notes' window 21 in Workspace 2 on the AW2724HF, then
+    /// `extraWorkspaces` hidden empty workspaces from Workspace 3 on, the
+    /// last one named `lastName`. Notes' window gets the focus last, so the
+    /// AW2724HF is the focused display and window 21 its front window.
+    private func frontDesk(extraWorkspaces: Int = 1, lastName: String = "") -> WorkspaceState {
+        var state = TwoDisplayDesk.launched()
+        for count in 1...extraWorkspaces {
+            _ = state.handle(.newWorkspace)
+            if let prompt = state.namePrompt {
+                _ = state.handle(.rename(prompt, to: count == extraWorkspaces ? lastName : ""))
+            }
+        }
+        _ = state.handle(.switchTo(workspace1))
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        #expect(state.targetDisplay == external)
+        #expect(state.targetWorkspace?.lastFocused == MemberID(rawValue: 2))
+        return state
+    }
+
+    private func refused(_ message: String) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+        .failure(CommandReply.Failure(code: .refused, message: message, choices: []))
+    }
+
+    @Test func `send 3 resolves to sendFrontWindow and zone 2 to putFrontWindowInZone`() {
+        let state = frontDesk()
+
+        #expect(
+            CommandResolver.resolveSend(workspace: "3", in: state)
+                == resolved([.sendFrontWindow(toNumber: 3)], display: external))
+        #expect(CommandResolver.resolveZone(2, in: state) == resolved([.putFrontWindowInZone(2)], display: external))
+    }
+
+    enum NoFrontWindow: CaseIterable {
+        case noMostRecentlyFocusedMember, leftAlone
+    }
+
+    @Test(arguments: NoFrontWindow.allCases)
+    func `send or zone with no front window is refused`(_ situation: NoFrontWindow) throws {
+        var state = frontDesk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        switch situation {
+        case .noMostRecentlyFocusedMember: state.workspaces[index].lastFocused = nil
+        case .leftAlone: state.windows[WindowKey(rawValue: 2)]?.isLeftAlone = true
+        }
+        expectInvariantsHold(state)
+
+        #expect(CommandResolver.resolveSend(workspace: "3", in: state) == refused("no front window"))
+        #expect(CommandResolver.resolveZone(1, in: state) == refused("no front window"))
+    }
+
+    @Test func `zone past the layout gives no such zone with the zone numbers`() throws {
+        var state = frontDesk()
+        let noSuchZone = { (choices: [String]) -> Result<CommandResolver.Resolved, CommandReply.Failure> in
+            .failure(CommandReply.Failure(code: .noSuchZone, message: "No zone 3", choices: choices))
+        }
+
+        #expect(CommandResolver.resolveZone(3, in: state) == noSuchZone(["1", "2"]))
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        state.workspaces[index].lastFocused = nil
+        #expect(CommandResolver.resolveZone(3, in: state) == noSuchZone(["1", "2"]))
+        state.workspaces[index].arrangements[state.currentConfiguration]?.zoneLayout = nil
+        expectInvariantsHold(state)
+        #expect(CommandResolver.resolveZone(3, in: state) == noSuchZone([]))
+    }
+
+    /// The socket decodes any `Int`, so a zone below 1 reaches the resolver.
+    @Test(arguments: [0, -1, Int.min])
+    func `zone below 1 gives no such zone`(number: Int) {
+        #expect(
+            CommandResolver.resolveZone(number, in: frontDesk())
+                == .failure(CommandReply.Failure(code: .noSuchZone, message: "No zone \(number)", choices: ["1", "2"])))
+    }
+
+    @Test func `zone during show all is refused, send during show all is not`() {
+        var state = frontDesk()
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .showingAll)
+
+        #expect(CommandResolver.resolveZone(1, in: state) == refused("show all is on"))
+        #expect(CommandResolver.resolveZone(9, in: state) == refused("show all is on"))
+        #expect(
+            CommandResolver.resolveSend(workspace: "3", in: state)
+                == resolved([.sendFrontWindow(toNumber: 3)], display: external))
+    }
+
+    @Test(arguments: ["id:10", "spare"])
+    func `send to an unnumbered workspace is refused`(selector: String) {
+        let state = frontDesk(extraWorkspaces: 8, lastName: "Spare")
+        #expect(state.workspaces.count == 10)
+        #expect(state.workspaces.last?.id == WorkspaceID(rawValue: 10))
+        #expect(state.workspaces.last?.number == nil)
+
+        #expect(
+            CommandResolver.resolveSend(workspace: selector, in: state) == refused("send needs a numbered workspace"))
+    }
+
+    @Test func `send to an unknown workspace names it before the front window is checked`() throws {
+        var state = frontDesk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        state.workspaces[index].lastFocused = nil
+
+        #expect(
+            CommandResolver.resolveSend(workspace: "7", in: state)
+                == .failure(
+                    CommandReply.Failure(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2", "3"])))
+    }
+
+    @Test func `send to the window's own workspace answers changed false`() {
+        let state = frontDesk()
+        var sent = state
+
+        let result = CommandResolver.resolveSend(workspace: "2", in: state)
+        _ = sent.handle(.sendFrontWindow(toNumber: 2))
+
+        #expect(result == resolved([], display: external))
+        #expect(sent == state)
     }
 }

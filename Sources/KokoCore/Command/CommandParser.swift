@@ -21,7 +21,12 @@ package enum CommandParser {
     }
 
     package static func parse(_ arguments: [String]) -> Parsed {
-        if arguments.first == "switch" { return parseSwitch(Array(arguments.dropFirst())) }
+        switch arguments.first {
+        case "switch": return parseSwitch(Array(arguments.dropFirst()))
+        case "send": return parseSend(Array(arguments.dropFirst()))
+        case "zone": return parseZone(Array(arguments.dropFirst()))
+        default: break
+        }
         return switch arguments {
         case ["--help"], ["-h"], ["help"], ["state", "--help"], ["state", "-h"], ["ping", "--help"], ["ping", "-h"]:
             .help
@@ -52,6 +57,57 @@ package enum CommandParser {
             workspace: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
+    }
+
+    /// `send <workspace> [--dry-run] [--if-rev <revision>] [--json]`.
+    private static func parseSend(_ arguments: [String]) -> Parsed {
+        if let parsed = helpOrDisplay(arguments, command: "send") { return parsed }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "send", valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "send needs a workspace")
+        case 1: break
+        default: return .usage(problem: "send takes one workspace: \(flags.operands.joined(separator: " "))")
+        }
+        let request = CommandRequest.send(
+            workspace: flags.operands[0], isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `zone <n> [--dry-run] [--if-rev <revision>] [--json]`, `n` a whole
+    /// number of 1 or more written as plain digits. There is no upper cap:
+    /// only the app knows how many zones the layout has.
+    private static func parseZone(_ arguments: [String]) -> Parsed {
+        if let parsed = helpOrDisplay(arguments, command: "zone") { return parsed }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "zone", valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "zone needs a zone number")
+        case 1: break
+        default: return .usage(problem: "zone takes one zone number: \(flags.operands.joined(separator: " "))")
+        }
+        let operand = flags.operands[0]
+        guard operand.first != "0", operand.allSatisfy({ $0.isASCII && $0.isNumber }),
+            let number = Int(operand, radix: 10)
+        else { return .usage(problem: "zone needs a zone number of 1 or more: \(operand)") }
+        let request = CommandRequest.zone(
+            number: number, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// Help, or the usage error for a `--display` anywhere, for a command
+    /// on the front window of the focused display, which never takes one;
+    /// nil when neither applies.
+    private static func helpOrDisplay(_ arguments: [String], command: String) -> Parsed? {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        guard arguments.contains("--display") else { return nil }
+        return .usage(problem: "\(command) acts on the focused display; it takes no --display")
     }
 
     /// The flags every command that may change the desk takes, `--json`,

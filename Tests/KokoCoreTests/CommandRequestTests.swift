@@ -35,6 +35,25 @@ struct CommandRequestTests {
     }
 
     @Test(arguments: [
+        (
+            CommandRequest.send(workspace: "3", isDryRun: false, ifRevision: nil),
+            #"{"command":"send","dryRun":false,"protocol":1,"workspace":"3"}"#
+        ),
+        (
+            .zone(number: 2, isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"zone","dryRun":true,"ifRevision":"68444:13","protocol":1,"zone":2}"#
+        ),
+    ])
+    func `send and zone encode their argument and flags as one sorted line`(
+        request: CommandRequest, expected: String
+    ) throws {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
+    @Test(arguments: [
         (#"{"command":"ping","protocol":2}"#, 2),
         (#"{"command":"warp","protocol":7,"extra":[1]}"#, 7),
     ])
