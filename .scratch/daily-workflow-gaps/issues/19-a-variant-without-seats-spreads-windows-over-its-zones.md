@@ -10,7 +10,7 @@ With this Issue, step 3 picks among the zones that are still empty. A window the
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -128,3 +128,10 @@ Multiple displays: the rule works per arrangement and does not depend on the dis
 ## Comments
 
 - 2026-11-23: drafted from .scratch/aeroespace-fork/hand-test.md (finding 3); open questions in Notes.
+- 2026-11-23, owner's answers: the recommended default for every owner question in Notes, so "What to build" stands as written:
+  1. B (the recommended option in Notes).
+  2. The overlap rule, in member id order.
+  3. A zone with a placed window or a seated app is taken; an accordion zone is like any zone.
+  4. Only a variant change spreads; a template choice in build mode does not.
+  5. No: a window placed by this rule does not seat its app.
+  Status set to ready-for-agent.

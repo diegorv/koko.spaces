@@ -8,7 +8,7 @@ With this Issue, under the recommended defaults (Owner questions in Notes), koko
 
 **Blocked by:** 16
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -111,3 +111,10 @@ Multiple displays: the check runs on whichever display shows the window, against
 
 ## Comments
 - 2026-11-23: drafted from .scratch/aeroespace-fork/hand-test.md (finding 1); open questions in Notes.
+- 2026-11-23, owner's answers: the recommended default for every owner question in Notes, so "What to build" stands as written:
+  1. A: report only; koko leaves the window where its app put it.
+  2. The HUD only, one combined message per batch.
+  3. On every answer to a restore of a zoned window.
+  4. Larger than the asked frame by more than 4 pt on either side, zoned windows only.
+  5. "GitHub Desktop doesn't fit its zone: 960 × 803 pt in 735 × 803".
+  Status set to ready-for-agent.

@@ -8,7 +8,7 @@ With this Issue, under the recommended defaults (Owner questions in Notes), a ne
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -100,3 +100,12 @@ If the owner picks 2(b), 2(c), 3(b), 4(b) or 4(c), split it into its own Issue; 
 ## Comments
 - 2026-11-23: drafted from .scratch/aeroespace-fork/hand-test.md (finding 2); open questions in Notes.
 - 2026-11-23, review of the draft: line numbers moved to main at 52117b6 (Issue 16 landed); the rule-versus-seat, focus and crossing-unseat questions are settled by Issue 03's decision, the ruled-window path and Issue 04's accepted default, so they moved out of the owner questions; question 2 gained the "seated in exactly one workspace" option; question 1 names Issue 04 answer 1.3; guards added for two windows in one observation; manual check steps (4) and (5) fixed so their preconditions hold.
+- 2026-11-23, owner's answers: the recommended default for every owner question in Notes, so "What to build" stands as written:
+  1. (a) Yes, only when that workspace has no window of the app yet.
+  2. (a) No: a hidden workspace still needs an app rule.
+  3. (a) Yes, the moved window takes the keyboard.
+  4. (a) The app rule always wins.
+  5. (a) No: a window moved onto another display by its app or by Accessibility stays free.
+  6. (a) Keep today's rule.
+  7. (a) No app-rule offer in this Issue.
+  Status set to ready-for-agent.
