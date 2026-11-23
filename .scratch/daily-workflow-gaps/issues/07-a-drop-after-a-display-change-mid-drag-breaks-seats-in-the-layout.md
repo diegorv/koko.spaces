@@ -8,7 +8,7 @@ The reviewer's trace of steps 4225–4285: the last workspace move is at step 42
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -19,3 +19,4 @@ The reviewer's trace of steps 4225–4285: the last workspace move is at step 42
 - [ ] With the fix, `RandomSequenceTests` passes for the three seeds at `workspaceMove` weight 0.005 as well as 0.012.
 
 ## Comments
+- 2026-11-22, owner: run it after Issue 08 (triaged to ready-for-agent).
