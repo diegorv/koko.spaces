@@ -22,3 +22,6 @@
 ## Comments
 - 2026-11-23, owner: open it and run it.
 - 2026-11-23, deliver (branch issue/15-a-window-restored-onto-another-display-keeps-its-width): a restore reads the window's frame and the displays, so a restore onto another display ends at the whole frame; spec `docs/spec/displays.md` says so. Review fixes (162795f): citations, nested `Trip`, an off-display test pinning the old order. Tests: full suite (swift test) at 162795f exit=0 (303 tests in 40 suites and 875 tests in 73 suites passed); build, lint and AccessibilityPlanTests 9/9 pass. Reviews: round 1 APPROVED, round 2 APPROVED. The manual check after install is still open (owner's Mac).
+- 2026-11-23, hand check by the agent on the owner's Mac (main at c3f9757 installed with scripts/install.sh, arrangement A unless said; settings.json and state.json backed up first and restored byte for byte after; the HUD read through Accessibility):
+  - A free Chrome window opened by the check in workspace 4 on the AW2724HF, set to (100,-900,1500,800) in A: ⌃⌥⌘→ shows it at (261,165,1148,645) on the MacBook, ⌃⌥⌘← brings it back at exactly (100,-900,1500,800), 3 of 3. In B at (192,84,1567,803): back exact, 3 of 3. Pass.
+  - Not done: `scripts/smoke.sh displays` 3 of 3. It needs "Click wallpaper to reveal desktop: Only in Stage Manager", which the agent was not allowed to set. The criterion stays open for that.
