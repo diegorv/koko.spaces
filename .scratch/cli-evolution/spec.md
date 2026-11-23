@@ -158,6 +158,7 @@ Some errors are decided by the client, with no server reply: `usage`, `not_runni
 - at the top level: `source` (`"live"` or `"file"`), `revision`, `pid`, `ready` (`state.isLaunched`, which turns true once the first `launched` event has given koko its workspaces), `trust` (`"trusted"`, `"untrusted"` or `"revoked"`) and `focusedDisplay` (a display key);
 - `showingAll` (`desk.view == .showingAll`), from both sources;
 - `windows[].key` and `windows[].leftAlone`;
+- `windows[].windowID` and `windows[].pid`: the CoreGraphics window id and app pid of the window's live binding, from both sources and outside the revision key (owner request for `.scratch/real-e2e`, Issue 03);
 - `zones[].number`;
 - `displays[].name`: the name macOS gives the display, or null. It is a live field, outside the revision key;
 - each workspace's `variants`: `[{"active", "name", "number", "zones"}]` in variant order, `number` 1-based. `zones` lists the variant's zones for the current display configuration in layout order, each `{"accordion", "apps", "height", "number", "width", "x", "y"}` with `apps` the seated bundle ids, and is `[]` for a variant with no layout there. A variant zone has no `id` and no `display`.
