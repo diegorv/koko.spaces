@@ -28,7 +28,7 @@ package struct UserSettings: Equatable, Sendable {
     /// workspace a ruled window opens for is shown there when it is connected.
     package var preferredDisplays: [Int: DisplayID]
 
-    /// The built-in settings by default: no border, a width of 6, no inset,
+    /// The built-in settings by default: no border, a width of 3, no inset,
     /// an accordion padding of 30, no templates of your own, today's
     /// hotkeys, no variants, no app rules, no preferred displays.
     package init(

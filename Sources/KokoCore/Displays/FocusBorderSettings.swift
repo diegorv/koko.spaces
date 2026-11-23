@@ -31,7 +31,7 @@ package enum FocusBorderSettings {
     }
 
     /// The width when the key is unset or not a positive number.
-    package static let defaultWidth = 6.0
+    package static let defaultWidth = 3.0
 
     /// The colour of a first launch with no `focusBorderColor` defaults key,
     /// and the one the Settings toggle turns the border on with: `#C4A7E7`,

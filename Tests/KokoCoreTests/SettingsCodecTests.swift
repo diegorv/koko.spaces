@@ -60,11 +60,11 @@ struct SettingsCodecTests {
         #expect(try SettingsCodec.decode(SettingsCodec.encode(settings)) == settings)
     }
 
-    @Test func `the built-in settings are no border, a width of 6 and no inset`() {
+    @Test func `the built-in settings are no border, a width of 3 and no inset`() {
         let settings = UserSettings()
 
         #expect(settings.focusBorderColor == nil)
-        #expect(settings.focusBorderWidth == 6)
+        #expect(settings.focusBorderWidth == 3)
         #expect(settings.barTopInset == 0)
         #expect(settings.templates == [])
         #expect(settings.hotkeys == HotkeySettings())
@@ -363,7 +363,7 @@ struct SettingsCodecTests {
 
         #expect(opaque["schemaVersion"] as? Int == SettingsCodec.currentSchemaVersion)
         #expect(opaque["focusBorderColor"] as? String == "#FF8000")
-        #expect(opaque["focusBorderWidth"] as? Double == 6)
+        #expect(opaque["focusBorderWidth"] as? Double == 3)
         #expect(opaque["barTopInset"] as? Double == 54)
         #expect(translucent["focusBorderColor"] as? String == "#FF800033")
     }
@@ -483,7 +483,7 @@ struct SettingsCodecTests {
         #expect(try SettingsCodec.decode(Data("{\"schemaVersion\": 1}".utf8)) == UserSettings())
     }
 
-    @Test func `a bad colour is no border and a width that is not positive is 6, as with the defaults keys`() throws {
+    @Test func `a bad colour is no border and a width that is not positive is 3, as with the defaults keys`() throws {
         let root: [String: Any] = [
             "schemaVersion": 1, "focusBorderColor": "orange", "focusBorderWidth": -2, "barTopInset": 30,
         ]

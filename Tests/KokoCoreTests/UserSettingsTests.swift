@@ -40,7 +40,7 @@ struct UserSettingsTests {
         #expect(
             settings.focusBorder
                 == FocusBorderSettings.Style(
-                    color: FocusBorderSettings.color(fromDefaultsValue: "#C4A7E7")!, width: 6))
+                    color: FocusBorderSettings.color(fromDefaultsValue: "#C4A7E7")!, width: 3))
     }
 
     @Test func `the defaults values become the settings`() {

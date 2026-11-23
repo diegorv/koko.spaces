@@ -28,18 +28,18 @@ struct FocusBorderSettingsTests {
     }
 
     @Test(arguments: [
-        (raw: nil as (any Sendable)?, expected: 6.0),
+        (raw: nil as (any Sendable)?, expected: 3.0),
         (raw: NSNumber(value: 8), expected: 8.0),
         (raw: NSNumber(value: 2.5), expected: 2.5),
         (raw: "8", expected: 8.0),
-        (raw: NSNumber(value: 0), expected: 6.0),
-        (raw: NSNumber(value: -3), expected: 6.0),
-        (raw: "-3", expected: 6.0),
-        (raw: "abc", expected: 6.0),
-        (raw: "nan", expected: 6.0),
-        (raw: "inf", expected: 6.0),
+        (raw: NSNumber(value: 0), expected: 3.0),
+        (raw: NSNumber(value: -3), expected: 3.0),
+        (raw: "-3", expected: 3.0),
+        (raw: "abc", expected: 3.0),
+        (raw: "nan", expected: 3.0),
+        (raw: "inf", expected: 3.0),
     ])
-    func `a defaults value becomes the border width and anything not a positive number counts as 6`(
+    func `a defaults value becomes the border width and anything not a positive number counts as 3`(
         raw: (any Sendable)?, expected: Double
     ) {
         #expect(FocusBorderSettings.width(fromDefaultsValue: raw) == expected)
