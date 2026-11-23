@@ -11,7 +11,8 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         case .sendFamily: "Send window to workspace"
         case .zoneFamily: "Put window in zone"
         case .newWorkspace: "New workspace"
-        case .buildMode: "Build mode"
+        // Names the menu's "Arrange This Workspace" and the glossary's build mode.
+        case .buildMode: "Arrange workspace (build mode)"
         case .showAll: "Show all windows"
         case .back: "Previous workspace"
         case .cycle: "Cycle stacked windows"

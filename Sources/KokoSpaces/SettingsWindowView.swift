@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The Settings window's content, drawn from the Settings window model and
 /// the Engine's settings: a sidebar of pages with the version under it, and
-/// the page picked in it. General has the Launch at login checkbox, the
+/// the page picked in it, whose title is the window's. General has the Launch at login checkbox, the
 /// approval row while one is pending, and Restore defaults; Hotkeys the
 /// hotkeys (recorded and applied at once); Apps the app rules and Displays
 /// each workspace's preferred display (applied from the next observation);
@@ -16,9 +16,10 @@ struct SettingsWindowView: View {
     let hotkeys: HotkeyService
     let launchAtLogin: LaunchAtLogin
     let version: AppVersion
+    /// The page shown, kept while koko runs (the controller keeps it).
+    let navigation: SettingsNavigation
 
-    /// The page shown, kept while koko runs (the controller keeps this view).
-    @State private var page: SettingsWindowModel.Page = .general
+    private var page: SettingsWindowModel.Page { navigation.page }
 
     var body: some View {
         let settings = engine.settings
@@ -33,27 +34,25 @@ struct SettingsWindowView: View {
                 uniquingKeysWith: { first, _ in first }),
             preferredDisplays: settings.preferredDisplays,
             connectedDisplays: engine.state.displaysInReadingOrder.map(\.id), displayNames: LiveDisplayProvider.names())
-        HStack(spacing: 0) {
+        NavigationSplitView {
             sidebar(footer: model.footer)
-            Divider()
-            VStack(alignment: .leading, spacing: 4) {
-                Text(page.title)
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                if let note = page.note {
-                    Text(note)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        } detail: {
+            // The grouped Form scrolls on its own, so a long page never
+            // grows the window past a small laptop screen.
+            Form { pageContent(model) }
+                .formStyle(.grouped)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if let note = page.note {
+                        Text(note)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 12)
+                    }
                 }
-                // The grouped Form scrolls on its own, so a long page never
-                // grows the window past a small laptop screen.
-                Form { pageContent(model) }
-                    .formStyle(.grouped)
-                    .padding(.horizontal, -20)
-            }
-            .padding(.top, 20)
-            .padding(.horizontal, 20)
+                .navigationTitle(page.title)
         }
         .alert(SettingsWindowModel.restoreDefaultsQuestion, isPresented: $isConfirmingRestore) {
             Button(SettingsWindowModel.restoreDefaultsTitle, role: .destructive) {
@@ -71,28 +70,30 @@ struct SettingsWindowView: View {
         }
         .onDisappear { stopRecording() }
         // A recording on a page no longer shown would take the next press unseen.
-        .onChange(of: page) { stopRecording() }
-        .frame(width: 680)
-        .frame(minHeight: 520, idealHeight: 560)
+        .onChange(of: navigation.page) { stopRecording() }
+        .frame(minWidth: 680, idealWidth: 680, minHeight: 520, idealHeight: 560)
     }
 
     /// One row per page, with its symbol, and the version and build under them.
     private func sidebar(footer: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            List(
-                SettingsWindowModel.Page.allCases, id: \.self,
-                selection: Binding(get: { page }, set: { picked in picked.map { page = $0 } })
-            ) { page in
-                Label(page.title, systemImage: page.symbol)
-            }
-            .listStyle(.sidebar)
+        List(
+            SettingsWindowModel.Page.allCases, id: \.self,
+            selection: Binding(get: { page }, set: { picked in picked.map { navigation.page = $0 } })
+        ) { page in
+            Label(page.title, systemImage: page.symbol)
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             Text(footer)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
         }
-        .frame(width: 180)
+        // A settings window always shows its pages, so the sidebar cannot be hidden.
+        .toolbar(removing: .sidebarToggle)
+        .navigationSplitViewColumnWidth(180)
     }
 
     @ViewBuilder private func pageContent(_ model: SettingsWindowModel) -> some View {
@@ -100,7 +101,7 @@ struct SettingsWindowView: View {
         case .general: generalSections(model.items)
         case .hotkeys: hotkeysSection(model.hotkeys)
         case .apps: appsSection(model)
-        case .displays: workspaceDisplaysSection(model.workspaceDisplays)
+        case .displays: workspaceDisplaysSection(model.workspaceDisplays, hint: model.workspaceDisplaysHint)
         case .appearance:
             focusBorderSection
             layoutSection
@@ -125,8 +126,14 @@ struct SettingsWindowView: View {
                         label(SettingsWindowModel.launchAtLoginTitle, SettingsWindowModel.launchAtLoginDescription)
                     }
                 case .loginItemApproval:
-                    Button(SettingsWindowModel.loginItemApprovalTitle) {
-                        launchAtLogin.openLoginItemsSettings()
+                    LabeledContent {
+                        Button(SettingsWindowModel.loginItemApprovalButtonTitle) {
+                            launchAtLogin.openLoginItemsSettings()
+                        }
+                    } label: {
+                        label(
+                            SettingsWindowModel.loginItemApprovalTitle,
+                            SettingsWindowModel.loginItemApprovalDescription)
                     }
                 }
             }
@@ -164,13 +171,12 @@ struct SettingsWindowView: View {
                 LabeledContent(item.row.title) {
                     HStack {
                         if item.isUnavailable {
-                            Text(SettingsWindowModel.unavailableHotkeyNote)
-                                .foregroundStyle(.red)
+                            Label(
+                                SettingsWindowModel.unavailableHotkeyNote, systemImage: "exclamationmark.triangle.fill"
+                            )
+                            .foregroundStyle(.red)
                         }
-                        Button(recording == item.row ? SettingsWindowModel.recordingPrompt : item.shortcut) {
-                            if recording == item.row { stopRecording() } else { startRecording(item.row) }
-                        }
-                        .monospaced()
+                        shortcutButton(item)
                     }
                 }
                 if let refusal, refusal.row == item.row {
@@ -182,46 +188,64 @@ struct SettingsWindowView: View {
         }
     }
 
-    /// The app rule row selected for "−".
-    @State private var selectedApp: BundleID?
+    /// The combination as a button: a click records the next press, a
+    /// second click stops; prominent while it records.
+    @ViewBuilder private func shortcutButton(_ item: SettingsWindowModel.HotkeyItem) -> some View {
+        let isRecording = recording == item.row
+        let button = Button(isRecording ? SettingsWindowModel.recordingPrompt : item.shortcut) {
+            if isRecording { stopRecording() } else { startRecording(item.row) }
+        }
+        .monospaced()
+        if isRecording { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+    }
 
-    /// One row per app rule with a workspace picker from 1 to 9; "+" adds a
-    /// rule to workspace 1 for an app chosen in /Applications, or selects its
-    /// row when it has one, and "−" removes the selected rule.
+    /// One row per app rule with a workspace picker from 1 to 9 and a button
+    /// that removes it, a note while there is none, and Add App…, which adds
+    /// a rule to workspace 1 for an app chosen in /Applications.
     private func appsSection(_ model: SettingsWindowModel) -> some View {
         Section {
+            if model.appRules.isEmpty {
+                Text(SettingsWindowModel.appsEmptyNote)
+                    .foregroundStyle(.secondary)
+            }
             // Rows, not a List: a List inside the grouped form gets a scroll
-            // view of its own. A click on a row selects it.
+            // view of its own.
             ForEach(model.appRules, id: \.app) { item in
-                Picker(
-                    item.name,
-                    selection: Binding(
-                        get: { item.workspace }, set: { engine.setAppRule(for: item.app, workspace: $0) })
-                ) {
-                    ForEach(Array(zip(AppRule.numbers, model.workspaceTitles)), id: \.0) { number, title in
-                        Text(title).tag(number)
+                LabeledContent(item.name) {
+                    HStack {
+                        Picker(
+                            item.name,
+                            selection: Binding(
+                                get: { item.workspace }, set: { engine.setAppRule(for: item.app, workspace: $0) })
+                        ) {
+                            ForEach(Array(zip(AppRule.numbers, model.workspaceTitles)), id: \.0) { number, title in
+                                Text(title).tag(number)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        Button {
+                            engine.setAppRule(for: item.app, workspace: nil)
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .help(SettingsWindowModel.removeAppLabel(item.name))
+                        .accessibilityLabel(SettingsWindowModel.removeAppLabel(item.name))
                     }
                 }
-                .padding(4)
-                .background(selectedApp == item.app ? Color.accentColor.opacity(0.2) : .clear)
-                .contentShape(Rectangle())
-                .onTapGesture { selectedApp = item.app }
             }
+        } footer: {
             HStack {
-                Button("+") { chooseApp(among: model.appRules) }
-                Button("−") {
-                    guard let app = selectedApp else { return }
-                    engine.setAppRule(for: app, workspace: nil)
-                    selectedApp = nil
-                }
-                .disabled(selectedApp == nil)
+                Spacer()
+                Button(SettingsWindowModel.addAppTitle, systemImage: "plus") { chooseApp(among: model.appRules) }
             }
         }
     }
 
-    /// Opens a panel on /Applications for one app. An app with a rule gets
-    /// its row selected, another one a rule to workspace 1; a bundle without
-    /// an id changes nothing.
+    /// Opens a panel on /Applications for one app. An app without a rule
+    /// gets one to workspace 1; an app with a rule, or a bundle without an
+    /// id, changes nothing.
     private func chooseApp(among rules: [SettingsWindowModel.AppRuleItem]) {
         let panel = NSOpenPanel()
         panel.directoryURL = URL(filePath: "/Applications", directoryHint: .isDirectory)
@@ -233,12 +257,13 @@ struct SettingsWindowView: View {
         else { return }
         let app = BundleID(rawValue: id)
         if !rules.contains(where: { $0.app == app }) { engine.setAppRule(for: app, workspace: 1) }
-        selectedApp = app
     }
 
     /// One pop-up per workspace number: any display, a connected display, or
     /// the saved one while it is not connected.
-    private func workspaceDisplaysSection(_ rows: [SettingsWindowModel.WorkspaceDisplayItem]) -> some View {
+    private func workspaceDisplaysSection(_ rows: [SettingsWindowModel.WorkspaceDisplayItem], hint: String?)
+        -> some View
+    {
         Section {
             ForEach(rows, id: \.number) { row in
                 Picker(
@@ -251,6 +276,10 @@ struct SettingsWindowView: View {
                         Text(choice.title).tag(choice)
                     }
                 }
+            }
+        } footer: {
+            if let hint {
+                Text(hint)
             }
         }
     }
@@ -286,7 +315,7 @@ struct SettingsWindowView: View {
 
     /// Off is no colour, so no border; the colour and the width show only while it is on.
     @ViewBuilder private var focusBorderSection: some View {
-        Section {
+        Section(SettingsWindowModel.focusBorderSectionTitle) {
             Toggle(
                 isOn: Binding(
                     get: { engine.settings.focusBorderColor != nil },
@@ -312,51 +341,42 @@ struct SettingsWindowView: View {
                     label(SettingsWindowModel.focusBorderColorTitle, SettingsWindowModel.focusBorderColorDescription)
                 }
                 // The Engine refuses a width that is not finite and positive.
-                LabeledContent {
-                    TextField(
-                        SettingsWindowModel.focusBorderWidthTitle,
-                        value: Binding(
-                            get: { engine.settings.focusBorderWidth }, set: { engine.setFocusBorderWidth($0) }),
-                        format: .number
-                    )
-                    .labelsHidden()
-                    .frame(width: 80)
-                } label: {
-                    label(SettingsWindowModel.focusBorderWidthTitle, SettingsWindowModel.focusBorderWidthDescription)
-                }
+                numberRow(
+                    SettingsWindowModel.focusBorderWidthTitle, SettingsWindowModel.focusBorderWidthDescription,
+                    value: Binding(get: { engine.settings.focusBorderWidth }, set: { engine.setFocusBorderWidth($0) }))
             }
         }
     }
 
-    /// The bar top inset and the accordion padding, each a number field
-    /// beside its title and description.
+    /// The bar top inset and the accordion padding.
     private var layoutSection: some View {
-        Section {
+        Section(SettingsWindowModel.layoutSectionTitle) {
             // The Engine refuses a negative or non-finite inset.
-            LabeledContent {
-                TextField(
-                    SettingsWindowModel.barTopInsetTitle,
-                    value: Binding(get: { engine.settings.barTopInset }, set: { engine.setBarTopInset($0) }),
-                    format: .number
-                )
-                .labelsHidden()
-                .frame(width: 80)
-            } label: {
-                label(SettingsWindowModel.barTopInsetTitle, SettingsWindowModel.barTopInsetDescription)
-            }
+            numberRow(
+                SettingsWindowModel.barTopInsetTitle, SettingsWindowModel.barTopInsetDescription,
+                value: Binding(get: { engine.settings.barTopInset }, set: { engine.setBarTopInset($0) }))
             // Applies at once; the Engine refuses a negative or non-finite padding.
-            LabeledContent {
-                TextField(
-                    SettingsWindowModel.accordionPaddingTitle,
-                    value: Binding(
-                        get: { engine.settings.accordionPadding }, set: { engine.setAccordionPadding($0) }),
-                    format: .number
-                )
-                .labelsHidden()
-                .frame(width: 80)
-            } label: {
-                label(SettingsWindowModel.accordionPaddingTitle, SettingsWindowModel.accordionPaddingDescription)
+            numberRow(
+                SettingsWindowModel.accordionPaddingTitle, SettingsWindowModel.accordionPaddingDescription,
+                value: Binding(get: { engine.settings.accordionPadding }, set: { engine.setAccordionPadding($0) }))
+        }
+    }
+
+    /// A bordered number field with a stepper beside its title and
+    /// description. A step past what the Engine accepts changes nothing.
+    private func numberRow(_ title: String, _ description: String, value: Binding<Double>) -> some View {
+        LabeledContent {
+            HStack(spacing: 4) {
+                TextField(title, value: value, format: .number)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 60)
+                Stepper(title, value: value, step: 1)
+                    .labelsHidden()
             }
+        } label: {
+            label(title, description)
         }
     }
 

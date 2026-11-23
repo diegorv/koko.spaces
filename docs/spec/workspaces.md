@@ -116,7 +116,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:86-92`, `So
 
 `core` · `tested`
 
-The menu's Delete submenu lists every workspace, in the order of the workspace rows, as "2 · Code" (the name alone for an unnumbered one). The build-mode panel's Delete workspace… acts on the workspace being built. Choosing one, koko comes to the front and asks "Delete “name”?" with the buttons Delete and Cancel; the alert sits above the zone overlay and the build-mode panel. Its second line says where the windows go: "Its windows stay on screen and move to “target”." for a workspace a display shows, or for any workspace during show all, and "Its windows come back on screen and move to “target”." for a hidden one.
+The menu's Delete Workspace submenu lists every workspace, in the order of the workspace rows, as "2 · Code" (the name alone for an unnumbered one, or for one still named "Workspace 2"). The build-mode panel's Delete workspace… acts on the workspace being built. Choosing one, koko comes to the front and asks "Delete “name”?" with the buttons Delete and Cancel; the alert sits above the zone overlay and the build-mode panel. Its second line says where the windows go: "Its windows stay on screen and move to “target”." for a workspace a display shows, or for any workspace during show all, and "Its windows come back on screen and move to “target”." for a hidden one.
 
 The delete acts from the display that was focused when the alert opened, the delete's display (see [Switching](switching-and-show-all.md#which-display-a-switch-acts-on)). The alert records it, so clicking Delete, which focuses the display under the click, does not change where the windows go.
 

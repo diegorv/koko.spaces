@@ -66,7 +66,10 @@ struct HotkeyRowTests {
     static let duplicates: [(HotkeyRow, KeyCombination, String)] = [
         (.newWorkspace, KeyCombination("C", modifiers: hyper), "⌃⌥⌘C is already used by Cycle stacked windows."),
         (.cycle, KeyCombination("L", modifiers: hyper), "⌃⌥⌘L is already used by Cycle variants."),
-        (.cycleVariant, KeyCombination("M", modifiers: hyper), "⌃⌥⌘M is already used by Build mode."),
+        (
+            .cycleVariant, KeyCombination("M", modifiers: hyper),
+            "⌃⌥⌘M is already used by Arrange workspace (build mode)."
+        ),
         (
             .showAll, KeyCombination("→", modifiers: hyper),
             "⌃⌥⌘→ is already used by Move workspace to next display."
@@ -168,7 +171,8 @@ struct HotkeyRowTests {
     @Test func `the rows are listed in table order with their titles`() {
         #expect(
             HotkeyRow.allCases.map(\.title) == [
-                "Switch to workspace", "Send window to workspace", "Put window in zone", "New workspace", "Build mode",
+                "Switch to workspace", "Send window to workspace", "Put window in zone", "New workspace",
+                "Arrange workspace (build mode)",
                 "Show all windows", "Previous workspace", "Cycle stacked windows", "Cycle variants",
                 "Move workspace to next display", "Move workspace to previous display",
             ])

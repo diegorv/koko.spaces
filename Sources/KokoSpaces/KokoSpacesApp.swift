@@ -90,7 +90,7 @@ struct KokoSpacesApp: App {
             StatusMenu(
                 engine: engine, hotkeys: hotkeys, probes: probes,
                 openSetup: { [setupWindow] in setupWindow.show() },
-                openSettings: { [settingsWindow] in settingsWindow.show() },
+                openSettings: { [settingsWindow] page in settingsWindow.show(page: page) },
                 rename: { [engine] in engine.openRename() }
             ) { [logger] in
                 logger.info("quit from the menu")

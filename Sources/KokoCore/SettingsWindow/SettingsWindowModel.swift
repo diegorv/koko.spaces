@@ -9,8 +9,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// The "Launch at login" checkbox, ticked only while the login item is
         /// enabled (story 88).
         case launchAtLogin(isChecked: Bool)
-        /// "Waiting for approval in System Settings…", which opens the Login
-        /// Items pane; shown only while the login item requires approval.
+        /// "Waiting for approval", with a button that opens the Login Items
+        /// pane; shown only while the login item requires approval.
         case loginItemApproval
     }
 
@@ -120,12 +120,14 @@ package struct SettingsWindowModel: Equatable, Sendable {
 
     package static let launchAtLoginTitle = "Launch at login"
     package static let launchAtLoginDescription = "Opens koko when you log in."
-    package static let loginItemApprovalTitle = "Waiting for approval in System Settings…"
+    package static let loginItemApprovalTitle = "Waiting for approval"
+    package static let loginItemApprovalDescription = "Allow koko in System Settings › General › Login Items."
+    package static let loginItemApprovalButtonTitle = "Open System Settings…"
     /// The border's on/off toggle; off is no colour, so no border.
     package static let focusBorderTitle = "Focus border"
     package static let focusBorderDescription = "Draws a border around the focused window in a zone."
     package static let focusBorderColorTitle = "Color"
-    package static let focusBorderColorDescription = "The border's colour and opacity."
+    package static let focusBorderColorDescription = "The border's color and opacity."
     package static let focusBorderWidthTitle = "Width (points)"
     package static let focusBorderWidthDescription = "How thick the border is."
     package static let barTopInsetTitle = "Bar top inset (points)"
@@ -139,14 +141,23 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let focusBorderOnColor = FocusBorderSettings.Color(
         red: 10 / 255, green: 132 / 255, blue: 1, alpha: 1)
     /// Shown on a hotkey row whose combination macOS or another app refused.
-    package static let unavailableHotkeyNote = "unavailable"
+    package static let unavailableHotkeyNote = "Unavailable"
     /// Shown in place of the combination while a row records.
     package static let recordingPrompt = "Press keys…"
     package static let hotkeysNote =
         "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9, zones keep F1–F9, and each takes the modifiers you press."
     package static let appsNote = "A new window of each app opens in its workspace."
+    /// Shown on the Apps page in place of the rows while there is no rule.
+    package static let appsEmptyNote = "No app rules yet. Add an app to open its new windows in a workspace."
+    package static let addAppTitle = "Add App…"
+    /// What VoiceOver reads for a rule's remove button.
+    package static func removeAppLabel(_ name: String) -> String { "Remove \(name)" }
+    package static let focusBorderSectionTitle = "Focus border"
+    /// The header over the bar top inset and the accordion padding.
+    package static let layoutSectionTitle = "Layout"
     package static let workspaceDisplaysNote =
         "When an app's rule opens its window in a hidden workspace, that workspace appears on the display picked here, if it is connected."
+    package static let singleDisplayHint = "Only one display is connected, so every workspace opens on it."
     package static let anyDisplayTitle = "Any display"
     /// A saved preferred display that is not connected.
     package static let notConnectedTitle = "Not connected"
@@ -157,7 +168,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let restoreDefaultsButtonTitle = "Restore…"
     package static let restoreDefaultsQuestion = "Restore the default settings?"
     package static let restoreDefaultsDetail =
-        "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border colour stay."
+        "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border color stay."
 
     /// The Launch at login checkbox and, while approval is pending, the approval row.
     package let items: [Item]
@@ -168,10 +179,14 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// One row per app rule, in settings order.
     package let appRules: [AppRuleItem]
     /// The title of each workspace number from 1 to 9, in order: "2 · Web"
-    /// with the name of the workspace that has the number, else "Workspace 2".
+    /// with the name of the workspace that has the number, else "Workspace 2"
+    /// (also when that is its name).
     package let workspaceTitles: [String]
     /// One row per workspace number from 1 to 9.
     package let workspaceDisplays: [WorkspaceDisplayItem]
+    /// `singleDisplayHint` while fewer than two displays are connected, when
+    /// a pick here cannot change where a workspace appears; else nil.
+    package let workspaceDisplaysHint: String?
 
     /// `workspaceNames` names the workspaces by number, `appNames` the apps
     /// macOS knows, `connectedDisplays` the displays in the order the
@@ -207,9 +222,10 @@ package struct SettingsWindowModel: Equatable, Sendable {
             AppRuleItem(app: $0.app, name: appNames[$0.app] ?? $0.app.rawValue, workspace: $0.workspace)
         }
         let titles = AppRule.numbers.map { number in
-            workspaceNames[number].map { "\(number) · \($0)" } ?? "Workspace \(number)"
+            workspaceNames[number].map { StatusMenuModel.title(number: number, name: $0) } ?? "Workspace \(number)"
         }
         workspaceTitles = titles
+        workspaceDisplaysHint = connectedDisplays.count < 2 ? Self.singleDisplayHint : nil
         let any = DisplayChoice(display: nil, title: Self.anyDisplayTitle)
         let connected = connectedDisplays.map { DisplayChoice(display: $0, title: displayNames[$0] ?? $0.key) }
         workspaceDisplays = zip(AppRule.numbers, titles).map { number, title in

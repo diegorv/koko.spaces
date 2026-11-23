@@ -8,8 +8,8 @@ struct StatusMenu: View {
     let hotkeys: HotkeyService
     let probes: DebugProbes
     let openSetup: () -> Void
-    /// Settings…: opens the Settings window.
-    let openSettings: () -> Void
+    /// Opens the Settings window on a page, or on the page last shown for nil.
+    let openSettings: (SettingsWindowModel.Page?) -> Void
     /// Rename…: opens the name prompt for the workspace shown on the target display.
     let rename: () -> Void
     let quit: () -> Void
@@ -18,16 +18,20 @@ struct StatusMenu: View {
         let model = StatusMenuModel(
             state: engine.state, trust: engine.trust, isNativeTilingOn: engine.isNativeTilingOn,
             hotkeys: engine.settings.hotkeys, unavailableHotkeys: hotkeys.unavailable)
+        // The warning rows come first; a divider sets them apart from the workspaces.
+        let warnings = model.items.prefix { Self.isWarning($0) }.count
         ForEach(model.items, id: \.self) { item in
             switch item {
             case .accessibilityNeeded(let detail):
-                Button(StatusMenuModel.accessibilityNeededTitle, action: openSetup)
+                Button(
+                    StatusMenuModel.accessibilityNeededTitle, systemImage: "exclamationmark.triangle", action: openSetup
+                )
                 if let detail {
                     // A disabled row: the second line of the Accessibility row.
                     Text(detail)
                 }
             case .nativeTilingOn:
-                Button(StatusMenuModel.nativeTilingTitle, action: openSetup)
+                Button(StatusMenuModel.nativeTilingTitle, systemImage: "exclamationmark.triangle", action: openSetup)
             case .workspace(let row):
                 // The checkmarks follow the state; a click on any row, a checked one
                 // too, switches the target display to it (on the workspace that
@@ -35,6 +39,7 @@ struct StatusMenu: View {
                 // shows it moves the focus there).
                 let toggle = Toggle(
                     row.title, isOn: Binding(get: { row.isChecked }, set: { _ in engine.choose(item) }))
+                if warnings > 0, item == model.items[warnings] { Divider() }
                 Group {
                     if let shortcut = row.shortcut {
                         toggle.keyboardShortcut(Self.keyboardShortcut(shortcut))
@@ -49,6 +54,7 @@ struct StatusMenu: View {
                     .keyboardShortcut(Self.keyboardShortcut(model.newWorkspaceShortcut))
                     .disabled(!model.canSwitch)
             case .arrangeWorkspace:
+                Divider()
                 Button(StatusMenuModel.arrangeWorkspaceTitle) { engine.choose(item) }
                     .keyboardShortcut(Self.keyboardShortcut(model.arrangeWorkspaceShortcut))
                     .disabled(!model.canSwitch)
@@ -66,20 +72,31 @@ struct StatusMenu: View {
                     }
                 }
                 .disabled(!isEnabled || !model.canSwitch)
-            case .unavailableHotkey(let keys):
-                // A disabled row, like the Accessibility row's second line.
-                Text(StatusMenuModel.unavailableHotkeyTitle(keys))
+            case .unavailableHotkeys(let count):
+                Divider()
+                Button(StatusMenuModel.unavailableHotkeysTitle(count: count), systemImage: "exclamationmark.triangle") {
+                    openSettings(.hotkeys)
+                }
             case .settings:
                 Divider()
-                Button(StatusMenuModel.settingsTitle, action: openSettings)
+                Button(StatusMenuModel.settingsTitle) { openSettings(nil) }
                     .keyboardShortcut(Self.keyboardShortcut(StatusMenuModel.settingsShortcut))
             case .debug:
                 Divider()
                 DebugMenu(engine: engine, probes: probes)
             case .quit:
-                Button("Quit", action: quit)
+                Button(StatusMenuModel.quitTitle, action: quit)
                     .keyboardShortcut("q")
             }
+        }
+    }
+
+    private static func isWarning(_ item: StatusMenuModel.Item) -> Bool {
+        switch item {
+        case .accessibilityNeeded, .nativeTilingOn: true
+        case .workspace, .newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteMenu, .unavailableHotkeys,
+            .settings, .debug, .quit:
+            false
         }
     }
 

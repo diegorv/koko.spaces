@@ -17,7 +17,14 @@ struct SettingsWindowModelTests {
 
     @Test func `the rows keep the titles they had in the menu`() {
         #expect(SettingsWindowModel.launchAtLoginTitle == "Launch at login")
-        #expect(SettingsWindowModel.loginItemApprovalTitle == "Waiting for approval in System Settings…")
+    }
+
+    @Test func `a pending approval says what it waits for and offers to open System Settings`() {
+        #expect(SettingsWindowModel.loginItemApprovalTitle == "Waiting for approval")
+        #expect(
+            SettingsWindowModel.loginItemApprovalDescription
+                == "Allow koko in System Settings › General › Login Items.")
+        #expect(SettingsWindowModel.loginItemApprovalButtonTitle == "Open System Settings…")
     }
 
     @Test func `the border and inset rows have their titles`() {
@@ -52,7 +59,7 @@ struct SettingsWindowModelTests {
                 == "Resets the hotkeys, the focus border width and the accordion padding.")
         #expect(SettingsWindowModel.restoreDefaultsButtonTitle == "Restore…")
         #expect(SettingsWindowModel.focusBorderDescription == "Draws a border around the focused window in a zone.")
-        #expect(SettingsWindowModel.focusBorderColorDescription == "The border's colour and opacity.")
+        #expect(SettingsWindowModel.focusBorderColorDescription == "The border's color and opacity.")
         #expect(SettingsWindowModel.focusBorderWidthDescription == "How thick the border is.")
         #expect(
             SettingsWindowModel.barTopInsetDescription
@@ -105,7 +112,7 @@ struct SettingsWindowModelTests {
             ])
 
         #expect(model.hotkeys.filter(\.isUnavailable).map(\.row) == [.sendFamily, .showAll])
-        #expect(SettingsWindowModel.unavailableHotkeyNote == "unavailable")
+        #expect(SettingsWindowModel.unavailableHotkeyNote == "Unavailable")
     }
 
     @Test func `the zone row is unavailable when ⌃⌥⌘F4 failed to register`() {
@@ -128,7 +135,7 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.restoreDefaultsQuestion == "Restore the default settings?")
         #expect(
             SettingsWindowModel.restoreDefaultsDetail
-                == "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border colour stay."
+                == "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border color stay."
         )
     }
 
@@ -154,12 +161,14 @@ struct SettingsWindowModelTests {
 
     @Test func `a workspace number reads with the name of the workspace that has it, else as Workspace n`() {
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: [2: "Web", 4: "Music"])
+            loginItem: .notRegistered, version: version,
+            workspaceNames: [1: "Workspace 1", 2: "Web", 4: "Music", 5: "Workspace 7"])
 
+        // A name that is already "Workspace n" for its own number gets no number in front.
         #expect(
             model.workspaceTitles == [
-                "Workspace 1", "2 · Web", "Workspace 3", "4 · Music", "Workspace 5", "Workspace 6", "Workspace 7",
-                "Workspace 8", "Workspace 9",
+                "Workspace 1", "2 · Web", "Workspace 3", "4 · Music", "5 · Workspace 7", "Workspace 6",
+                "Workspace 7", "Workspace 8", "Workspace 9",
             ])
         #expect(model.workspaceDisplays.map(\.title) == model.workspaceTitles)
         #expect(model.workspaceDisplays.map(\.number) == Array(1...9))
@@ -192,5 +201,26 @@ struct SettingsWindowModelTests {
             SettingsWindowModel.workspaceDisplaysNote
                 == "When an app's rule opens its window in a hidden workspace, that workspace appears on the display picked here, if it is connected."
         )
+    }
+
+    @Test func `the apps page says what to do while it has no rule, and its buttons say what they do`() {
+        #expect(
+            SettingsWindowModel.appsEmptyNote == "No app rules yet. Add an app to open its new windows in a workspace.")
+        #expect(SettingsWindowModel.addAppTitle == "Add App…")
+        #expect(SettingsWindowModel.removeAppLabel("Google Chrome") == "Remove Google Chrome")
+    }
+
+    @Test func `the appearance page groups its rows under headers`() {
+        #expect(SettingsWindowModel.focusBorderSectionTitle == "Focus border")
+        #expect(SettingsWindowModel.layoutSectionTitle == "Layout")
+    }
+
+    @Test func `with one display connected the displays page says a second one is needed`() {
+        let one = SettingsWindowModel(loginItem: .notRegistered, version: version, connectedDisplays: [macBook])
+        let two = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: [macBook, external])
+
+        #expect(one.workspaceDisplaysHint == "Only one display is connected, so every workspace opens on it.")
+        #expect(two.workspaceDisplaysHint == nil)
     }
 }

@@ -40,39 +40,41 @@ package struct StatusMenuModel: Equatable, Sendable {
             self.isEnabled = isEnabled
         }
 
-        /// The number and the name, as "2 · Code"; the name alone when unnumbered.
-        package var title: String { number.map { "\($0) · \(name)" } ?? name }
+        /// The number and the name, as "2 · Code"; the name alone when
+        /// unnumbered or when it is already "Workspace 2".
+        package var title: String { StatusMenuModel.title(number: number, name: name) }
     }
 
     /// One entry in the menu, in the order it is drawn.
     package enum Item: Hashable, Sendable {
-        /// "Accessibility permission needed", which opens the setup window
+        /// "Accessibility Permission Needed", which opens the setup window
         /// (stories 9, 19). `detail` is a second line, set after a revocation.
         case accessibilityNeeded(detail: String?)
-        /// "macOS window tiling is on…", which opens the whole setup window,
+        /// "macOS Window Tiling Is On…", which opens the whole setup window,
         /// the same as the Accessibility row (story 13).
         case nativeTilingOn
         /// Switches to the row's workspace on click (story 50).
         case workspace(WorkspaceRow)
-        /// "New workspace" with its hotkey, which gives an empty desk (story 22).
+        /// "New Workspace" with its hotkey, which gives an empty desk (story 22).
         case newWorkspace
-        /// "Arrange this workspace" with the build-mode hotkey, which enters
+        /// "Arrange This Workspace" with the build-mode hotkey, which enters
         /// build mode for the main display's workspace (story 38).
         case arrangeWorkspace
-        /// "Show all windows" with its hotkey, which brings every parked
+        /// "Show All Windows" with its hotkey, which brings every parked
         /// window back until the next switch (story 61).
         case showAll
         /// "Rename…", which opens the name prompt for the workspace shown on
         /// the target display (story 73).
         case rename
-        /// The "Delete" submenu, one row per workspace in the order of the
+        /// The "Delete Workspace" submenu, one row per workspace in the order of the
         /// workspace rows; a row asks to confirm deleting its workspace
         /// (story 74). Disabled while there are no more workspaces than
         /// connected displays (OQ-5).
         case deleteMenu(rows: [DeleteRow], isEnabled: Bool)
-        /// A disabled row naming a hotkey that failed to register, most
-        /// likely because another app holds it.
-        case unavailableHotkey(KeyCombination)
+        /// "2 Hotkeys Unavailable…", counting the hotkeys that failed to
+        /// register (most likely another app holds them); it opens the
+        /// Settings window's Hotkeys page, which names each one.
+        case unavailableHotkeys(count: Int)
         /// "Settings…" with ⌘,, which opens the Settings window.
         case settings
         /// The Debug submenu, in every MVP 01 build, for the platform check.
@@ -87,27 +89,29 @@ package struct StatusMenuModel: Equatable, Sendable {
             case .newWorkspace: .newWorkspace
             case .arrangeWorkspace: .setBuildMode(true)
             case .showAll: .showAll
-            case .accessibilityNeeded, .nativeTilingOn, .rename, .deleteMenu, .unavailableHotkey, .settings, .debug,
+            case .accessibilityNeeded, .nativeTilingOn, .rename, .deleteMenu, .unavailableHotkeys, .settings, .debug,
                 .quit:
                 nil
             }
         }
     }
 
-    package static let accessibilityNeededTitle = "Accessibility permission needed"
+    // Menu items are in title case, the macOS convention.
+    package static let accessibilityNeededTitle = "Accessibility Permission Needed"
     /// The Accessibility row's second line once the permission was revoked (story 10).
     package static let revokedDetail = "Windows stay parked until the permission is granted again."
-    package static let nativeTilingTitle = "macOS window tiling is on…"
-    package static let newWorkspaceTitle = "New workspace"
-    package static let arrangeWorkspaceTitle = "Arrange this workspace"
-    package static let showAllTitle = "Show all windows"
+    package static let nativeTilingTitle = "macOS Window Tiling Is On…"
+    package static let newWorkspaceTitle = "New Workspace"
+    package static let arrangeWorkspaceTitle = "Arrange This Workspace"
+    package static let showAllTitle = "Show All Windows"
     package static let renameTitle = "Rename…"
     /// The build-mode panel's button, which deletes the workspace being built.
     package static let deleteWorkspaceTitle = "Delete workspace…"
-    package static let deleteMenuTitle = "Delete"
+    package static let deleteMenuTitle = "Delete Workspace"
     /// The label during show all, a temporary view (story 18).
     package static let showAllLabel = "All windows"
     package static let settingsTitle = "Settings…"
+    package static let quitTitle = "Quit koko.spaces"
     /// The Settings… row's shortcut, the macOS convention. A menu-bar agent has
     /// no main menu, so it is meant to work only while the status menu is open.
     package static let settingsShortcut = KeyCombination(",", modifiers: [.command])
@@ -122,6 +126,11 @@ package struct StatusMenuModel: Equatable, Sendable {
     package let label: String
     /// The label carries a warning glyph while koko is not trusted (story 19).
     package let showsWarning: Bool
+    /// What VoiceOver reads for the menu bar item: the app's name, the
+    /// warning while the glyph shows it, then the label.
+    package var accessibilityLabel: String {
+        (["koko.spaces"] + (showsWarning ? [Self.accessibilityNeededTitle] : []) + [label]).joined(separator: ", ")
+    }
     /// The workspace rows, New workspace, Arrange this workspace, Show all
     /// windows and the Delete submenu are enabled only while trusted: with the
     /// effect dispatcher stopped, a switch would record parks and restores
@@ -129,9 +138,9 @@ package struct StatusMenuModel: Equatable, Sendable {
     package let canSwitch: Bool
     /// The Accessibility row while not trusted, the tiling row while tiling is
     /// on; then the workspaces by number, then creation, unnumbered ones last;
-    /// then New workspace, Arrange this workspace, Show all windows, Rename
-    /// and the Delete submenu, and a row for each unavailable hotkey; then
-    /// Settings…, Debug and Quit (story 17).
+    /// then New workspace, Rename and the Delete submenu; then Arrange this
+    /// workspace and Show all windows; then one row counting the unavailable
+    /// hotkeys, if any; then Settings…, Debug and Quit (story 17).
     package let items: [Item]
     /// The shortcut the New workspace row shows: the new-workspace hotkey.
     package let newWorkspaceShortcut: KeyCombination
@@ -175,9 +184,16 @@ package struct StatusMenuModel: Equatable, Sendable {
         name.count > width ? String(name.prefix(max(width - 1, 0))) + "…" : name
     }
 
-    /// The title of the row for a hotkey that failed to register.
-    package static func unavailableHotkeyTitle(_ keys: KeyCombination) -> String {
-        "\(keys.name) is unavailable"
+    /// The title of the row counting the hotkeys that failed to register.
+    package static func unavailableHotkeysTitle(count: Int) -> String {
+        "\(count) \(count == 1 ? "Hotkey" : "Hotkeys") Unavailable…"
+    }
+
+    /// "2 · Code"; the name alone when unnumbered, or when it is already
+    /// "Workspace 2", so the number is not read twice.
+    package static func title(number: Int?, name: String) -> String {
+        guard let number, name != "Workspace \(number)" else { return name }
+        return "\(number) · \(name)"
     }
 
     package init(
@@ -214,7 +230,7 @@ package struct StatusMenuModel: Equatable, Sendable {
                     }))
         }
         items += [
-            .newWorkspace, .arrangeWorkspace, .showAll, .rename,
+            .newWorkspace, .rename,
             .deleteMenu(
                 rows: ordered.map { workspace in
                     DeleteRow(
@@ -223,8 +239,9 @@ package struct StatusMenuModel: Equatable, Sendable {
                             != nil)
                 },
                 isEnabled: state.workspaces.count > state.displays.count),
+            .arrangeWorkspace, .showAll,
         ]
-        items += unavailableHotkeys.map(Item.unavailableHotkey)
+        if !unavailableHotkeys.isEmpty { items.append(.unavailableHotkeys(count: unavailableHotkeys.count)) }
         self.items = items + [.settings, .debug, .quit]
     }
 }

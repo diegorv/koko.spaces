@@ -85,8 +85,8 @@ struct StatusMenuModelTests {
 
         #expect(
             model.items == [
-                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .arrangeWorkspace,
-                .showAll, .rename, onlyDeleteMenu, .settings, .debug, .quit,
+                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .rename,
+                onlyDeleteMenu, .arrangeWorkspace, .showAll, .settings, .debug, .quit,
             ])
     }
 
@@ -103,7 +103,7 @@ struct StatusMenuModelTests {
                 row(2, "Music · 0 windows", number: 3),
                 row(3, "Scratch · 0 windows", number: nil),
                 row(5, "Later · 0 windows", number: nil),
-                .newWorkspace, .arrangeWorkspace, .showAll, .rename, fiveDeleteMenu,
+                .newWorkspace, .rename, fiveDeleteMenu, .arrangeWorkspace, .showAll,
                 .settings, .debug, .quit,
             ])
         #expect(model.label == "Code")
@@ -148,10 +148,10 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, .arrangeWorkspace, .showAll, .rename, onlyDeleteMenu,
+                .newWorkspace, .rename, onlyDeleteMenu, .arrangeWorkspace, .showAll,
                 .settings, .debug, .quit,
             ])
-        #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility permission needed")
+        #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility Permission Needed")
     }
 
     @Test func `after a revocation the Accessibility row also says windows stay parked until it is granted`() {
@@ -181,7 +181,7 @@ struct StatusMenuModelTests {
 
         #expect(on.items.filter { $0 == .nativeTilingOn }.count == 1)
         #expect(!off.items.contains(.nativeTilingOn))
-        #expect(StatusMenuModel.nativeTilingTitle == "macOS window tiling is on…")
+        #expect(StatusMenuModel.nativeTilingTitle == "macOS Window Tiling Is On…")
     }
 
     @Test func `untrusted with tiling on lists the Accessibility row, then the tiling row, then the workspaces`() {
@@ -192,16 +192,17 @@ struct StatusMenuModelTests {
             model.items == [
                 .accessibilityNeeded(detail: nil), .nativeTilingOn,
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, .arrangeWorkspace, .showAll, .rename, onlyDeleteMenu,
+                .newWorkspace, .rename, onlyDeleteMenu, .arrangeWorkspace, .showAll,
                 .settings, .debug, .quit,
             ])
     }
 
-    @Test func `after the Delete submenu comes Settings… with ⌘, and launch at login is not in the menu`() {
+    @Test func `after Show all windows comes Settings… with ⌘, and launch at login is not in the menu`() {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
 
-        #expect(Array(model.items.drop { $0 != onlyDeleteMenu }.dropFirst()) == [.settings, .debug, .quit])
+        #expect(Array(model.items.drop { $0 != .showAll }.dropFirst()) == [.settings, .debug, .quit])
+        #expect(StatusMenuModel.quitTitle == "Quit koko.spaces")
         #expect(StatusMenuModel.settingsTitle == "Settings…")
         #expect(StatusMenuModel.settingsShortcut.name == "⌘,")
         #expect(StatusMenuModel.settingsShortcut.keyEquivalent == ",")
@@ -225,7 +226,7 @@ struct StatusMenuModelTests {
 
         #expect(model.items.contains(.newWorkspace))
         #expect(StatusMenuModel.Item.newWorkspace.action == .newWorkspace)
-        #expect(StatusMenuModel.newWorkspaceTitle == "New workspace")
+        #expect(StatusMenuModel.newWorkspaceTitle == "New Workspace")
         #expect(model.newWorkspaceShortcut.name == "⌃⌥⌘N")
         #expect(model.newWorkspaceShortcut.keyEquivalent == "n")
         #expect(model.newWorkspaceShortcut.modifiers == [.control, .option, .command])
@@ -237,25 +238,25 @@ struct StatusMenuModelTests {
 
         #expect(model.items.contains(.arrangeWorkspace))
         #expect(StatusMenuModel.Item.arrangeWorkspace.action == .setBuildMode(true))
-        #expect(StatusMenuModel.arrangeWorkspaceTitle == "Arrange this workspace")
+        #expect(StatusMenuModel.arrangeWorkspaceTitle == "Arrange This Workspace")
         #expect(model.arrangeWorkspaceShortcut.name == "⌃⌥⌘M")
         #expect(model.arrangeWorkspaceShortcut.keyEquivalent == "m")
     }
 
     @Test
     func
-        `Show all windows shows all with ⌃⌥⌘0, Rename and the panel's Delete workspace are named with an ellipsis, and the menu's submenu is Delete`()
+        `Show all windows shows all with ⌃⌥⌘0, Rename and the panel's Delete workspace are named with an ellipsis, and the menu's submenu is Delete Workspace`()
     {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
 
         #expect(StatusMenuModel.Item.showAll.action == .showAll)
-        #expect(StatusMenuModel.showAllTitle == "Show all windows")
+        #expect(StatusMenuModel.showAllTitle == "Show All Windows")
         #expect(model.showAllShortcut.name == "⌃⌥⌘0")
         #expect(model.showAllShortcut.keyEquivalent == "0")
         #expect(StatusMenuModel.renameTitle == "Rename…")
         #expect(StatusMenuModel.deleteWorkspaceTitle == "Delete workspace…")
-        #expect(StatusMenuModel.deleteMenuTitle == "Delete")
+        #expect(StatusMenuModel.deleteMenuTitle == "Delete Workspace")
     }
 
     @Test func `the Delete submenu is enabled only while more than one workspace is left`() {
@@ -334,7 +335,7 @@ struct StatusMenuModelTests {
             if case .deleteMenu(let rows, _) = item { rows } else { nil }
         }
         #expect(rows.count == 1)
-        #expect(rows.first?.map(\.title) == ["1 · Workspace 1", "2 · Code", "3 · Music", "Scratch", "Later"])
+        #expect(rows.first?.map(\.title) == ["Workspace 1", "2 · Code", "3 · Music", "Scratch", "Later"])
         #expect(rows.first?.map(\.id) == [1, 4, 2, 3, 5].map(WorkspaceID.init(rawValue:)))
     }
 
@@ -368,21 +369,47 @@ struct StatusMenuModelTests {
         #expect(items.map(\.action) == [nil, nil, nil, nil, nil, nil, nil])
     }
 
-    @Test func `a hotkey that failed to register shows as a disabled row naming its key combination`() {
-        let refused = KeyCombination("3", modifiers: [.control, .option, .command, .shift])
+    @Test func `hotkeys that failed to register show as one row counting them, after Show all windows`() {
+        let refused = [
+            KeyCombination("3", modifiers: [.control, .option, .command, .shift]),
+            KeyCombination("0", modifiers: [.control, .option, .command]),
+        ]
 
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false,
-            unavailableHotkeys: [refused])
+            unavailableHotkeys: refused)
 
         #expect(
             model.items == [
-                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .arrangeWorkspace,
-                .showAll, .rename, onlyDeleteMenu, .unavailableHotkey(refused),
+                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .rename,
+                onlyDeleteMenu, .arrangeWorkspace, .showAll, .unavailableHotkeys(count: 2),
                 .settings, .debug, .quit,
             ])
-        #expect(StatusMenuModel.unavailableHotkeyTitle(refused) == "⌃⌥⌘⇧3 is unavailable")
-        #expect(StatusMenuModel.Item.unavailableHotkey(refused).action == nil)
+        #expect(StatusMenuModel.Item.unavailableHotkeys(count: 2).action == nil)
+    }
+
+    @Test(arguments: [(1, "1 Hotkey Unavailable…"), (2, "2 Hotkeys Unavailable…")])
+    func `the unavailable hotkeys row counts them`(count: Int, title: String) {
+        #expect(StatusMenuModel.unavailableHotkeysTitle(count: count) == title)
+    }
+
+    @Test func `with every hotkey registered there is no unavailable hotkeys row`() {
+        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
+
+        #expect(!model.items.contains { if case .unavailableHotkeys = $0 { true } else { false } })
+    }
+
+    @Test func `VoiceOver reads the menu bar item as koko.spaces and the workspaces shown`() {
+        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
+
+        #expect(model.accessibilityLabel == "koko.spaces, Workspace 1")
+    }
+
+    @Test(arguments: [AccessibilityTrust.untrusted, .revoked])
+    func `VoiceOver hears that permission is needed while the warning glyph shows`(trust: AccessibilityTrust) {
+        let model = StatusMenuModel(state: Fixtures.launchedState(), trust: trust, isNativeTilingOn: false)
+
+        #expect(model.accessibilityLabel == "koko.spaces, Accessibility Permission Needed, Workspace 1")
     }
 
     private func workspaceRows(_ model: StatusMenuModel) -> [StatusMenuModel.WorkspaceRow] {
