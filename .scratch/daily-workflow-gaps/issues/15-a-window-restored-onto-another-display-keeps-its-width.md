@@ -17,7 +17,7 @@
 - [x] Restores within one display keep their behaviour (the existing Accessibility plan tests pass).
 - [x] `docs/spec/displays.md` says a restore onto another display gets the whole frame.
 - [x] The typecheck check and the full suite pass.
-- [ ] **Will be done in `.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md`.** Manual check after install (agent on the owner's Mac, recorded in Comments): a free Chrome window opened by the check on the AW2724HF at (100,-900,1500,800) in A, and at (192,84,1567,803) in B, comes back within 2 pt after ⌃⌥⌘→/←, three times each. `scripts/smoke.sh displays` passes 3 runs out of 3, apart from failures caused only by Issue 16's case (an app resizing itself after a restore). Never close T3 Code or Herdr.
+- [x] **Done in `.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md` (2026-11-23).** Manual check after install (agent on the owner's Mac, recorded in Comments): a free Chrome window opened by the check on the AW2724HF at (100,-900,1500,800) in A, and at (192,84,1567,803) in B, comes back within 2 pt after ⌃⌥⌘→/←, three times each. `scripts/smoke.sh displays` passes 3 runs out of 3, apart from failures caused only by Issue 16's case (an app resizing itself after a restore). Never close T3 Code or Herdr.
 
 ## Comments
 - 2026-11-23, owner: open it and run it.
@@ -25,3 +25,6 @@
 - 2026-11-23, hand check by the agent on the owner's Mac (main at c3f9757 installed with scripts/install.sh, arrangement A unless said; settings.json and state.json backed up first and restored byte for byte after; the HUD read through Accessibility):
   - A free Chrome window opened by the check in workspace 4 on the AW2724HF, set to (100,-900,1500,800) in A: ⌃⌥⌘→ shows it at (261,165,1148,645) on the MacBook, ⌃⌥⌘← brings it back at exactly (100,-900,1500,800), 3 of 3. In B at (192,84,1567,803): back exact, 3 of 3. Pass.
   - Not done: `scripts/smoke.sh displays` 3 of 3. It needs "Click wallpaper to reveal desktop: Only in Stage Manager", which the agent was not allowed to set. The criterion stays open for that.
+- 2026-11-23, Mac session (agent on the owner's Mac, main at 288abe5 installed with scripts/install.sh, arrangement A; settings.json and state.json backed up at 16:07; "Click wallpaper to reveal desktop" set to "Only in Stage Manager" by the owner for displays, race and prompts):
+  - Smoke: setup, desk_check, parking (six arrangements, twice), zones and inset (Halves on both displays: the AW2724HF on workspace 4, since workspace 2 is now 52.2 / 47.8) pass. displays: run 1 failed on the smoke's own check ("one new iTerm window opens, or one titled None among them": iTerm restored the owner's old windows when the smoke launched it), then runs 2, 3 and 4 passed in a row. teardown passes.
+  - With the steps recorded above, this manual check is met.

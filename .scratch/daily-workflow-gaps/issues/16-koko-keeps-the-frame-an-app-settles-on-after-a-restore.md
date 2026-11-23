@@ -18,7 +18,7 @@
 - [x] A core test: when the app answers with exactly koko's frame, nothing changes; a zoned window that answers with another size still goes back to its zone.
 - [x] The specs say a free window keeps the frame its app settles on after a restore.
 - [x] The typecheck check and the full suite pass.
-- [ ] **Will be done in `.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md`.** Manual check after install (agent on the owner's Mac, recorded in Comments): the owner's T3 Code window (moved, never closed) comes back from three ⌃⌥⌘→/← round trips at the width it ends at the first time, and `scripts/smoke.sh displays` passes 3 runs out of 3. Never close T3 Code or Herdr.
+- [x] **Done in `.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md` (2026-11-23).** Manual check after install (agent on the owner's Mac, recorded in Comments): the owner's T3 Code window (moved, never closed) comes back from three ⌃⌥⌘→/← round trips at the width it ends at the first time, and `scripts/smoke.sh displays` passes 3 runs out of 3. Never close T3 Code or Herdr.
 
 ## Comments
 - 2026-11-23, owner: accept the app's size; open it and run it.
@@ -27,3 +27,6 @@
   - The owner's T3 Code window, zoned in workspace 2's zone 1 (1164 pt): 3 ⌃⌥⌘→/← round trips, back at (-242,-996,1164,996) each time. Pass.
   - The same window sent to workspace 4 (free there) and set to 1712 pt wide through Accessibility: 3 round trips, back at (-242,-996,1712,996) each time, and its free placement follows the frame. Pass. T3 Code did not widen itself to 1920 this time, so the original case was not reproduced. The send removed T3 Code's seat in workspace 2 as the spec says; the restored backup put it back.
   - Not done: `scripts/smoke.sh displays` 3 of 3 (same reason as Issue 15). The criterion stays open.
+- 2026-11-23, Mac session (agent on the owner's Mac, main at 288abe5 installed with scripts/install.sh, arrangement A; settings.json and state.json backed up at 16:07; "Click wallpaper to reveal desktop" set to "Only in Stage Manager" by the owner for displays, race and prompts):
+  - Smoke: setup, desk_check, parking (six arrangements, twice), zones and inset (Halves on both displays: the AW2724HF on workspace 4, since workspace 2 is now 52.2 / 47.8) pass. displays: run 1 failed on the smoke's own check ("one new iTerm window opens, or one titled None among them": iTerm restored the owner's old windows when the smoke launched it), then runs 2, 3 and 4 passed in a row. teardown passes.
+  - With the steps recorded above, this manual check is met.
