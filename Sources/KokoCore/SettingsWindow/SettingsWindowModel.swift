@@ -124,7 +124,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let loginItemApprovalDescription = "Allow koko in System Settings › General › Login Items."
     package static let loginItemApprovalButtonTitle = "Open System Settings…"
     /// The border's on/off toggle; off is no colour, so no border.
-    package static let focusBorderTitle = "Focus border"
+    package static let focusBorderTitle = "Show focus border"
     package static let focusBorderDescription = "Draws a border around the focused window in a zone."
     package static let focusBorderColorTitle = "Color"
     package static let focusBorderColorDescription = "The border's color and opacity."

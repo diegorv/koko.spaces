@@ -28,7 +28,7 @@ struct SettingsWindowModelTests {
     }
 
     @Test func `the border and inset rows have their titles`() {
-        #expect(SettingsWindowModel.focusBorderTitle == "Focus border")
+        #expect(SettingsWindowModel.focusBorderTitle == "Show focus border")
         #expect(SettingsWindowModel.focusBorderColorTitle == "Color")
         #expect(SettingsWindowModel.focusBorderWidthTitle == "Width (points)")
         #expect(SettingsWindowModel.barTopInsetTitle == "Bar top inset (points)")
