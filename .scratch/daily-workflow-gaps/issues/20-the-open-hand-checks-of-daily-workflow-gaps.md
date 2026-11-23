@@ -1,0 +1,41 @@
+# 20: The open hand checks of daily-workflow-gaps
+
+**What to build:** Nothing in the code. Issues 01–19 are delivered, but seven of them still have an unticked "Manual check after install": 06, 13, 14, 15, 16, 17 and 18. This Issue gathers what is left of those checks in one place, with the setup each needs, so one session on the owner's Mac can close them. Each result goes into the original Issue's Comments, and that Issue's manual box is ticked only when its whole check is met. This Issue is resolved when every criterion below is ticked or the owner closes one on purpose.
+
+What already passed is recorded in each Issue's Comments (hand checks of 2026-11-22 and 2026-11-23). It is not repeated here. What is still missing is mostly `scripts/smoke.sh`, plus one check that needs a person's hands.
+
+**Files:** .scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md, .scratch/daily-workflow-gaps/issues/13-a-wide-free-window-keeps-its-width-through-a-round-trip.md, .scratch/daily-workflow-gaps/issues/14-a-free-window-keeps-the-frame-another-app-gives-it.md, .scratch/daily-workflow-gaps/issues/15-a-window-restored-onto-another-display-keeps-its-width.md, .scratch/daily-workflow-gaps/issues/16-koko-keeps-the-frame-an-app-settles-on-after-a-restore.md, .scratch/daily-workflow-gaps/issues/17-an-app-that-refuses-its-zone-size-is-reported.md, .scratch/daily-workflow-gaps/issues/18-a-seated-app-that-opens-elsewhere-goes-to-its-seat.md, .scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md
+
+**Blocked by:** none
+
+**Status:** ready-for-human
+
+**Notes:**
+
+- Gate: not for an AFK build. It needs the owner's Mac free for about 45 minutes and the owner's hands for one check. A relay-lite build that picks it must refuse it (`refused: true`) and change nothing.
+- Run it on a fresh install of `main` (`scripts/install.sh`), in arrangement A: MacBook main, with the AW2724HF above at (-242,-1080).
+
+Setup and rules (from the 2026-11-23 hand check):
+- Back up `settings.json` and `state.json` from `~/Library/Application Support/dev.diegorv.koko-spaces/` first. At the end, quit koko, copy both back byte for byte, start koko, then switch each display away and back so the shown windows go back to their placements. ⌃⌥⌘F1–F9 and drops record seats. A send or a crossing removes the app's seat when it was the app's last zoned window there. The restore undoes all of that.
+- `smoke.sh displays`, `race` and `prompts` need System Settings › Desktop & Dock › "Click wallpaper to reveal desktop" set to "Only in Stage Manager" (`com.apple.WindowManager EnableStandardClickToShowDesktop` = 0). The pointer tool refuses to click without it (`scripts/smoke/pointer.swift:8-19`). Set it for the runs and unset it after. Either the owner sets it, or the owner allows the agent to run `defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false` and later `defaults delete com.apple.WindowManager EnableStandardClickToShowDesktop`.
+- `smoke.sh zones` and `inset` need a two-zone Halves layout on the workspace each display shows. They measure halves (`scripts/smoke/zones.py:27-33`). The owner's workspace 2 is 60.6 / 39.4, so show a Halves workspace on the AW2724HF for these (workspace 4 is Halves).
+- Never close or quit Herdr or T3 Code. Quit only apps the check launched, and close only windows it opened.
+- Before any key a check sends to a window, confirm that window has the keyboard. `kk.focus` returns False when it does not. Chrome on the other display needs Chrome's AppleScript (`set index of window to 1`) to take the focus. A key sent without that check reaches the owner's window instead: on 2026-11-23 a ⌃⌥⌘F2 snapped the owner's Chrome.
+
+Known failures to expect (not caused by these Issues, still open):
+- After a display arrangement change, the first per-display switch (by `koko://switch` or ⌃⌥⌘ and a digit) is sometimes lost; later ones work. Seen with the AW2724HF below the MacBook and in A. It makes `smoke.sh parking` fail in its two "below" arrangements (6 failures on 2026-11-23). It may also fail runs of `displays`. The same parking smoke passed all six arrangements on 2026-11-22. Not diagnosed yet. A display change does ask for a scan (`LiveObservationTriggers.swift:59`). It needs its own Issue. A smoke failure caused only by it is recorded as such and does not count against the Issues below.
+- ⌃⌥⌘F-n does nothing on DaisyDisk's window: koko does not take it as the front window, while a drag snaps it. Found in Issue 17's check. Not part of any criterion here.
+
+Out of scope: the open manual checks of other features (`mvp-03-multi-display` 5, `zone-layout-editor` 4, `mvp-02-daily-polish` 2).
+
+- [ ] Smoke suite on the fresh install, each check run on its own: `scripts/smoke.sh setup`, `desk_check`, `zones` (Halves on both displays), `inset`, `parking`, `prompts`, `race`, `displays`, `teardown`. Record each result here. `race` has a known corner case (its run 9, a switch 0 ms after Spotify, MVP 03 Issue 23); record it, it does not count.
+- [ ] `scripts/smoke.sh displays` passes 3 runs out of 3 (it runs A and B), apart from failures caused only by the lost first switch. This closes the smoke part of Issues 13, 14, 15 and 16, whose other steps already passed. Tick each of those Issues' manual box when this passes.
+- [ ] Issue 17: its "Then `scripts/smoke.sh` setup, desk_check, zones, parking, displays and teardown each pass" holds. Steps (1)–(5) passed on 2026-11-23. Tick its manual box.
+- [ ] Issue 18: its "`scripts/smoke.sh` setup, desk_check, zones, parking and displays" pass. Steps (1)–(5) passed on 2026-11-23. Tick its manual box.
+- [ ] Issue 06 (owner's hands): on the MacBook's own keyboard, press fn+⌃⌥⌘F1 on a focused window in a Halves workspace. Record whether koko puts the window in zone 1 or macOS takes the key. F1–F9 are media keys on this Mac (`com.apple.keyboard.fnState` unset). The rest of Issue 06's check passed on 2026-11-22, and its smoke part is covered by the first criterion here. Tick its manual box.
+- [ ] Optional, Issue 16: if T3 Code widens itself to 1920 after a restore (the original case, not reproduced on 2026-11-23), check that koko keeps 1920 through three ⌃⌥⌘→/← round trips. Record it in Issue 16's Comments.
+- [ ] `settings.json` and `state.json` are back byte for byte, the wallpaper setting is unset, and every window the check opened is closed.
+
+## Comments
+
+- 2026-11-23: gathered from the unticked manual checks of Issues 06, 13–18 after the hand check of 15–19 (see their Comments).
