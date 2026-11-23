@@ -3,8 +3,9 @@ import KokoCore
 import KokoPlatform
 
 /// The `koko` executable: only the I/O around `KokoCommand`. `koko state`
-/// reads the installed app's `state.json` and never writes it, so koko need
-/// not be running; `koko ping` asks the running app over the command socket.
+/// asks the running app over the command socket first and falls back to the
+/// installed app's `state.json`, which it never writes, when koko is not
+/// running; `koko ping` asks the running app over the command socket.
 @main
 enum KokoCLI {
     /// The app's bundle id, which names its Application Support folder. Fixed,

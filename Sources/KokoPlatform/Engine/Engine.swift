@@ -8,6 +8,7 @@ import enum KokoCore.AccessibilityTrust
 import struct KokoCore.BarSnapshot
 import struct KokoCore.BootSessionID
 import struct KokoCore.BundleID
+import struct KokoCore.DisplayID
 import enum KokoCore.Effect
 import enum KokoCore.Event
 import struct KokoCore.ReadModel
@@ -66,8 +67,10 @@ package final class Engine {
     @ObservationIgnored let deskChangeNotifier: (any DeskChangeNotifier)?
     /// koko's process id, for the snapshot.
     @ObservationIgnored let pid: Int32
-    /// The name macOS shows for an app, for the snapshot.
+    /// The name macOS shows for an app, for the snapshot and the read model.
     @ObservationIgnored let appName: @MainActor (BundleID) -> String?
+    /// The name macOS gives each connected display, for the read model.
+    @ObservationIgnored let displayNames: @MainActor () -> [DisplayID: String]
     @ObservationIgnored let bootSession: BootSessionID
     @ObservationIgnored let trustSource: any TrustSource
     @ObservationIgnored let nativeTilingDetector: any NativeTilingDetector
@@ -170,7 +173,7 @@ package final class Engine {
 
     /// `reparkCapped` and `leftAtParkPoint` default to a log line. With no
     /// `barSnapshotFile` no snapshot is built or written. `saveSettings`
-    /// defaults to writing nothing.
+    /// defaults to writing nothing, and `displayNames` to no names.
     package init(
         displayProvider: any DisplayProvider, windowSystem: any WindowSystem, runtimeStateFile: any RuntimeStateFile,
         bootSession: BootSessionID, trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector,
@@ -179,6 +182,7 @@ package final class Engine {
         leftAtParkPoint: (@MainActor (WindowKey) -> Void)? = nil,
         barSnapshotFile: (any BarSnapshotFile)? = nil, deskChangeNotifier: (any DeskChangeNotifier)? = nil,
         pid: Int32 = 0, appName: @escaping @MainActor (BundleID) -> String? = { _ in nil },
+        displayNames: @escaping @MainActor () -> [DisplayID: String] = { [:] },
         settings: UserSettings = UserSettings(),
         saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async -> Void = { _, _ in }
     ) {
@@ -196,6 +200,7 @@ package final class Engine {
         self.deskChangeNotifier = deskChangeNotifier
         self.pid = pid
         self.appName = appName
+        self.displayNames = displayNames
         self.bootSession = bootSession
         self.trustSource = trustSource
         self.nativeTilingDetector = nativeTilingDetector

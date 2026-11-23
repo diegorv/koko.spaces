@@ -12,7 +12,42 @@ struct KokoCommandTests {
     }
 
     private let version = AppVersion(shortVersion: "0.4.0", build: "57")
-    private let pingReply = CommandReply.ping(app: "0.4.0 (57)", pid: 68444, isReady: true, trust: .trusted)
+    private let pingReply = CommandReply.ping(
+        app: "0.4.0 (57)", pid: 68444, isReady: true, trust: .trusted, revision: "68444:13")
+
+    private var fallbackLine: String {
+        "koko: koko is not running, so this is the desk from \(path) as koko last saw it\n"
+    }
+
+    /// A launched state with one titled Terminal window, as `state.json` holds it.
+    private func stateFile() throws -> Data {
+        let state = Fixtures.launchedState(apps: [
+            Fixtures.app(
+                pid: 501, bundleID: "com.apple.Terminal",
+                windows: [Fixtures.window(11, Frame(x: 40, y: 60, width: 800, height: 500), title: "~")])
+        ])
+        expectInvariantsHold(state)
+        return try RuntimeStateCodec.encode(state)
+    }
+
+    /// Runs `arguments` with koko answering `answer` and the state file
+    /// `file`, and records whether either was used.
+    private func run(
+        _ arguments: [String], answer: CommandTransportResult, file: Data?
+    ) -> (outcome: KokoCommand.Outcome, didAsk: Bool, didRead: Bool) {
+        var (didAsk, didRead) = (false, false)
+        let outcome = KokoCommand.run(
+            arguments: arguments, stateFilePath: path,
+            readStateFile: {
+                didRead = true
+                return file
+            }, appName: appName, version: version,
+            ask: { _ in
+                didAsk = true
+                return answer
+            })
+        return (outcome, didAsk, didRead)
+    }
 
     private func run(_ arguments: [String], file: Data?) -> KokoCommand.Outcome {
         KokoCommand.run(
@@ -36,21 +71,76 @@ struct KokoCommandTests {
     }
 
     @Test func `koko state prints the read model of the state file, decoded with the runtime state's codec`() throws {
-        let state = Fixtures.launchedState(apps: [
-            Fixtures.app(
-                pid: 501, bundleID: "com.apple.Terminal",
-                windows: [Fixtures.window(11, Frame(x: 40, y: 60, width: 800, height: 500), title: "~")])
-        ])
-        expectInvariantsHold(state)
-        let file = try RuntimeStateCodec.encode(state)
+        let file = try stateFile()
 
         let outcome = run(["state"], file: file)
 
         let expected = try ReadModel(state: RuntimeStateCodec.decode(file), appName: appName).encoded()
         #expect(outcome.status == 0)
-        #expect(outcome.error == "")
+        #expect(outcome.error == fallbackLine)
         #expect(outcome.output == String(decoding: expected, as: UTF8.self) + "\n")
         #expect(outcome.output.contains(#""title" : "~""#))
+    }
+
+    @Test func `state prints the live read model when koko answers`() throws {
+        let model = try ReadModel(
+            state: Fixtures.launchedState(), appName: appName,
+            live: ReadModelLiveInputs(revision: "68444:13", pid: 68444, trust: .trusted, displayNames: [:])
+        ).encoded()
+        let text = String(decoding: model, as: UTF8.self)
+
+        let (outcome, didAsk, didRead) = run(
+            ["state"], answer: .reply(CommandReply(app: "0.4.0 (57)", outcome: .state(text))), file: nil)
+
+        #expect(didAsk)
+        #expect(!didRead)
+        #expect(outcome.output == text + "\n")
+        #expect(outcome.error == "")
+        #expect(outcome.status == 0)
+    }
+
+    @Test func `state falls back to state.json with source file and a line on stderr when koko is not running`()
+        throws
+    {
+        let (outcome, didAsk, didRead) = run(["state"], answer: .notRunning, file: try stateFile())
+
+        #expect(didAsk && didRead)
+        #expect(outcome.output.contains(#""source" : "file""#))
+        #expect(outcome.error == fallbackLine)
+        #expect(outcome.status == 0)
+    }
+
+    @Test func `state --offline never asks koko`() throws {
+        let file = try stateFile()
+
+        let (outcome, didAsk, didRead) = run(["state", "--offline"], answer: .reply(pingReply), file: file)
+
+        let expected = try ReadModel(state: RuntimeStateCodec.decode(file), appName: appName).encoded()
+        #expect(!didAsk)
+        #expect(didRead)
+        #expect(outcome.output == String(decoding: expected, as: UTF8.self) + "\n")
+        #expect(outcome.output.contains(#""source" : "file""#))
+        #expect(outcome.error == "")
+        #expect(outcome.status == 0)
+    }
+
+    @Test func `state with koko not responding exits 69 and reads no file`() throws {
+        let (outcome, _, didRead) = run(["state"], answer: .notResponding, file: try stateFile())
+
+        #expect((outcome.output, outcome.error, outcome.status) == ("", "koko: koko is not responding\n", 69))
+        #expect(!didRead)
+    }
+
+    /// The app is running, so the file would show a desk it has moved on from.
+    @Test func `state with a protocol mismatch reply exits 69 and reads no file`() throws {
+        let reply = CommandReply.protocolMismatch(app: "0.4.0 (57)", requestProtocol: 2)
+
+        let (outcome, _, didRead) = run(["state"], answer: .reply(reply), file: try stateFile())
+
+        #expect(outcome.output == "")
+        #expect(outcome.error == "koko: koko speaks protocol 1, and this request used protocol 2\n")
+        #expect(outcome.status == 69)
+        #expect(!didRead)
     }
 
     @Test func `a missing state file exits non-zero with a message naming the path`() {
@@ -84,19 +174,13 @@ struct KokoCommandTests {
 
     @Test(arguments: [["--help"], ["-h"], ["help"], ["state", "--help"], ["state", "-h"]])
     func `help prints on standard output without reading the state file`(arguments: [String]) {
-        var didRead = false
-
-        let outcome = KokoCommand.run(
-            arguments: arguments, stateFilePath: path,
-            readStateFile: {
-                didRead = true
-                return nil
-            }, appName: appName, version: version, ask: { _ in .notRunning })
+        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
 
         #expect(outcome.status == 0)
         #expect(outcome.error == "")
         #expect(outcome.output == KokoCommand.help)
         #expect(!didRead)
+        #expect(!didAsk)
     }
 
     @Test func `help says the data can lag the live desk`() {
@@ -107,13 +191,15 @@ struct KokoCommandTests {
         #expect(KokoCommand.help.contains("When koko is not running, this is the desk as koko last saw it."))
     }
 
-    @Test(arguments: [[], ["status"], ["state", "extra"]])
+    @Test(arguments: [[], ["status"], ["state", "extra"], ["state", "--offline", "extra"], ["state", "--json"]])
     func `a usage error exits 2 with the help on standard error`(arguments: [String]) {
-        let outcome = run(arguments, file: nil)
+        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
 
         #expect(outcome.status == 2)
         #expect(outcome.output == "")
         #expect(outcome.error.hasSuffix(KokoCommand.help))
+        #expect(!didAsk)
+        #expect(!didRead)
     }
 
     @Test func `ping prints koko's reply and exits 0`() {
@@ -122,7 +208,8 @@ struct KokoCommandTests {
         #expect(asked == [.ping])
         #expect(
             outcome.output
-                == #"{"app":"0.4.0 (57)","ok":true,"pid":68444,"protocol":1,"ready":true,"trust":"trusted"}"# + "\n")
+                == #"{"app":"0.4.0 (57)","ok":true,"pid":68444,"protocol":1,"ready":true,"revision":"68444:13","trust":"trusted"}"#
+                + "\n")
         #expect(outcome.error == "")
         #expect(outcome.status == 0)
     }
@@ -173,6 +260,7 @@ struct KokoCommandTests {
         (["state", "--help"], KokoCommand.help, 0), (["state", "-h"], KokoCommand.help, 0),
         (["ping", "--help"], KokoCommand.help, 0), (["ping", "-h"], KokoCommand.help, 0),
         (["--version"], "koko 0.4.0 (57)\n", 0), ([], "", 2), (["status"], "", 2), (["state", "extra"], "", 2),
+        (["state", "--offline", "extra"], "", 2), (["state", "--json"], "", 2),
         (["ping", "--json"], "", 2), (["ping", "extra"], "", 2), (["--version", "extra"], "", 2),
     ]
 

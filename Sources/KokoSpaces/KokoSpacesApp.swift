@@ -56,7 +56,8 @@ struct KokoSpacesApp: App {
             services: services, hud: LiveHUD(scheduler: scheduler),
             scheduler: scheduler, barSnapshotFile: LiveBarSnapshotFile(bundleID: bundleID),
             deskChangeNotifier: LiveDeskChangeNotifier(), pid: ProcessInfo.processInfo.processIdentifier,
-            appName: AppDisplayName.of, settings: settings, saveSettings: { await settingsFile.save($0, fields: $1) })
+            appName: AppDisplayName.of, displayNames: LiveDisplayProvider.names, settings: settings,
+            saveSettings: { await settingsFile.save($0, fields: $1) })
         triggers.engine = engine
         hotkeys.engine = engine
         pointer.connect(to: engine)
@@ -82,17 +83,11 @@ struct KokoSpacesApp: App {
             if engine.trust != .trusted { setupWindow.show() }
         }
         engine.start()
-        // Not a Service: ping answers while koko is untrusted and before launch.
+        // Not a Service: ping and state answer while koko is untrusted and before launch.
         // A second copy never gets here (SingleInstance), so it never takes the socket.
         let app = version.wireText ?? "unknown"
         commandSocket = LiveCommandSocketServer(path: CommandSocketPath(bundleID: bundleID), app: app) {
-            [engine] request in
-            switch request {
-            case .ping:
-                .ping(
-                    app: app, pid: ProcessInfo.processInfo.processIdentifier, isReady: engine.state.isLaunched,
-                    trust: engine.trust)
-            }
+            [engine] request in await engine.reply(to: request, app: app)
         }
         commandSocket.start()
         AppDelegate.commandSocket = commandSocket

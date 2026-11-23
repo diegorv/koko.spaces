@@ -9,7 +9,8 @@ import Testing
 @MainActor
 struct LiveCommandSocketTests {
     private static let app = "0.4.0 (57)"
-    private static let pingReply = CommandReply.ping(app: app, pid: 68444, isReady: true, trust: .trusted)
+    private static let pingReply = CommandReply.ping(
+        app: app, pid: 68444, isReady: true, trust: .trusted, revision: "68444:13")
 
     private let folder = FileManager.default.temporaryDirectory
         .appending(path: "k-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
@@ -103,7 +104,7 @@ struct LiveCommandSocketTests {
         #expect(first.start())
         let second = LiveCommandSocketServer(
             path: path, app: "9.9.9 (99)",
-            handler: { _ in .ping(app: "9.9.9 (99)", pid: 1, isReady: false, trust: .revoked) })
+            handler: { _ in .ping(app: "9.9.9 (99)", pid: 1, isReady: false, trust: .revoked, revision: "1:0") })
 
         #expect(!second.start())
         second.stop()
@@ -209,5 +210,39 @@ struct LiveCommandSocketTests {
 
         #expect(!FileManager.default.fileExists(atPath: folder.path))
         #expect(await Self.ask(long) == .pathTooLong(long.path))
+    }
+
+    /// `koko state` through the real client, off the main actor, where the server answers.
+    @concurrent private static func runState(_ path: CommandSocketPath) async -> KokoCommand.Outcome {
+        let client = LiveCommandSocketClient(path: path)
+        return KokoCommand.run(
+            arguments: ["state"], stateFilePath: "/nowhere/state.json", readStateFile: { nil }, appName: { _ in nil },
+            version: AppVersion(shortVersion: "0.4.0", build: "57"), ask: { client.send($0) })
+    }
+
+    @Test func `state over the socket returns the engine's read model`() async throws {
+        defer { removeFolder() }
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [OwnerDisplays.arrangementA[0]]),
+            windowSystem: FakeWindowSystem(apps: []), runtimeStateFile: FakeRuntimeStateFile(log: CallLog()),
+            bootSession: BootSessionID(rawValue: 1), trustSource: FakeTrustSource(initial: true),
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: FakeScheduler(), pid: 68_444)
+        engine.start()
+        defer { engine.finish() }
+        await engine.launching?.value
+        let server = LiveCommandSocketServer(path: path, app: Self.app) { await engine.reply(to: $0, app: Self.app) }
+        defer { server.stop() }
+        #expect(server.start())
+
+        let outcome = await Self.runState(path)
+
+        let model = try #require(await engine.readModel())
+        #expect(model.ready)
+        let expected = String(decoding: try model.encoded(), as: UTF8.self) + "\n"
+        #expect(outcome.output == expected)
+        #expect(outcome.output.contains(#""source" : "live""#))
+        #expect(outcome.error == "")
+        #expect(outcome.status == 0)
     }
 }

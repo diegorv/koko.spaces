@@ -1,0 +1,44 @@
+import KokoCore
+
+extension Engine {
+    /// The live read model: built on the loop between two steps from the
+    /// state and the revision the read hands it, with koko's pid, the trust
+    /// reading at that moment and the display names. Nil once the loop's
+    /// stream has finished.
+    package func readModel() async -> ReadModel? {
+        await read { state, revision in
+            let live = ReadModelLiveInputs(
+                revision: revision, pid: self.pid, trust: self.trust, displayNames: self.displayNames())
+            return ReadModel(state: state, appName: self.appName, live: live)
+        }
+    }
+
+    /// The command socket's answer to `request`. `ping` and `state` need no
+    /// trust and no launch; both read through the loop, so readiness and
+    /// trust always match the revision. Once the loop's stream has finished
+    /// the answer is `shutting_down`.
+    package func reply(to request: CommandRequest, app: String) async -> CommandReply {
+        switch request {
+        case .ping:
+            let ping = await read { state, revision in
+                CommandReply.Ping(pid: self.pid, isReady: state.isLaunched, trust: self.trust, revision: revision)
+            }
+            guard let ping else { return .shuttingDown(app: app) }
+            return CommandReply(app: app, outcome: .ping(ping))
+        case .state:
+            guard let model = await readModel() else { return .shuttingDown(app: app) }
+            do {
+                return CommandReply(app: app, outcome: .state(try await Self.text(of: model)))
+            } catch {
+                let failure = CommandReply.Failure(
+                    code: .refused, message: "cannot encode the read model: \(error)", choices: [])
+                return CommandReply(app: app, outcome: .failure(failure))
+            }
+        }
+    }
+
+    /// The text `koko state` prints, encoded off the main actor (SW-45).
+    @concurrent private nonisolated static func text(of model: ReadModel) async throws -> String {
+        String(decoding: try model.encoded(), as: UTF8.self)
+    }
+}

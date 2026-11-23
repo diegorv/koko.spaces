@@ -60,8 +60,8 @@ Counts are behaviors by kind (core / corner case / safety), then how many are `u
 | [Permissions and setup](permissions-and-setup.md) | Accessibility trust, setup window, native tiling detection | 10 / 2 / 2 | 2 | 6 | Quitting while the permission is revoked leaves windows parked |
 | [Focus border](focus-border.md) | Outline around the focused zoned window, set in Settings | 14 / 2 / 2 | 6 | 2 | Zoned windows only |
 | [Bar bridge](bar-bridge.md) | Snapshot file, change notification, `koko://switch` URL, top inset | 9 / 6 / 3 | 4 | 7 | One inset for every display; a URL that launches koko does not switch |
-| [koko state](koko-state.md) | The read-only `koko state` command and its JSON | 3 / 1 / 0 | 1 | 0 | Read-only; lags the live desk by one delayed write; no positions or shown state |
-| [koko CLI](cli.md) | `koko ping`, `--version`, and the per-user socket the CLI asks the running app on | 3 / 1 / 0 | 0 | 1 | Only `ping` asks the app; nothing changes the desk yet; the app's own socket is not tested end to end |
+| [koko state](koko-state.md) | The `koko state` command: the live desk with a revision from the running app, `state.json` as the fallback, and its JSON | 3 / 1 / 0 | 1 | 0 | No positions or parked state; show all and variants are printed; the fallback lags the live desk by one delayed write |
+| [koko CLI](cli.md) | `koko ping`, `koko state`, `--version`, and the per-user socket the CLI asks the running app on | 4 / 1 / 0 | 0 | 1 | Only `ping` and `state` ask the app; nothing changes the desk yet; the app's own socket is not tested end to end |
 
 ## Multiple displays at a glance
 

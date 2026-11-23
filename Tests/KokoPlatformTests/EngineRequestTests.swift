@@ -403,4 +403,84 @@ struct EngineRequestTests {
         #expect(reply == EngineReply(revision: "68444:1", result: .failure(refusal)))
         #expect(handled == [])
     }
+
+    // MARK: State and ping
+
+    @Test func `a state read carries the revision perform returned and the current trust`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        let reply = await engine.perform(mutation([.newWorkspace]))
+
+        let model = try #require(await engine.readModel())
+
+        #expect(reply.revision == "68444:2")
+        #expect(model.revision == reply.revision)
+        #expect(model.pid == 68_444)
+        #expect(model.trust == .trusted)
+        #expect(model.source == .live)
+        #expect(model.ready)
+        #expect(model.focusedDisplay != nil)
+        #expect(model.focusedDisplay == engine.state.targetDisplay?.key)
+    }
+
+    @Test func `ping reads readiness, trust and the revision between two loop steps`() async {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.newWorkspace)
+
+        let reply = await engine.reply(to: .ping, app: "0.4.0 (57)")
+
+        #expect(reply == .ping(app: "0.4.0 (57)", pid: 68_444, isReady: true, trust: .trusted, revision: "68444:2"))
+    }
+
+    @Test func `a state read after finish gives nil and the socket answers shutting_down`() async {
+        let engine = await launchedEngine()
+        engine.finish()
+
+        let model = await engine.readModel()
+        let state = await engine.reply(to: .state, app: "0.4.0 (57)")
+        let ping = await engine.reply(to: .ping, app: "0.4.0 (57)")
+
+        #expect(model == nil)
+        #expect(state == .shuttingDown(app: "0.4.0 (57)"))
+        #expect(ping == .shuttingDown(app: "0.4.0 (57)"))
+        #expect(CommandTransportResult.reply(state).exitStatus == 4)
+    }
+
+    /// The two ways koko can be untrusted when an agent asks for the state.
+    enum Untrusted: String, CaseIterable, Sendable {
+        /// Never granted: no launch starts.
+        case beforeLaunch
+        /// Granted, launched, then revoked.
+        case revokedAfterLaunch
+    }
+
+    @Test(arguments: Untrusted.allCases)
+    func `state answers while untrusted with ready false`(_ situation: Untrusted) async throws {
+        let trustSource = FakeTrustSource(initial: situation == .revokedAfterLaunch)
+        let engine: Engine
+        switch situation {
+        case .beforeLaunch:
+            engine = makeEngine(trustSource: trustSource)
+            engine.start()
+        case .revokedAfterLaunch:
+            engine = await launchedEngine(trustSource: trustSource)
+            trustSource.report(false)
+        }
+        defer { engine.finish() }
+
+        let model = try #require(await engine.readModel())
+
+        switch situation {
+        case .beforeLaunch:
+            #expect(model.trust == .untrusted)
+            #expect(!model.ready)
+            #expect(model.displays.isEmpty)
+            #expect(model.workspaces.isEmpty)
+        case .revokedAfterLaunch:
+            #expect(model.trust == .revoked)
+            #expect(model.ready)
+        }
+        #expect(model.source == .live)
+    }
 }

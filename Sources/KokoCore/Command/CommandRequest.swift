@@ -4,6 +4,8 @@ import Foundation
 package enum CommandRequest: Equatable, Sendable {
     /// Whether koko is running and answering; it needs no trust and no launch.
     case ping
+    /// The live read model; it needs no trust and no launch either.
+    case state
 
     /// What the server makes of one request line.
     package enum Decoded: Equatable, Sendable {
@@ -45,13 +47,14 @@ extension CommandRequest: Codable {
     }
 
     private enum Command: String, Codable {
-        case ping
+        case ping, state
     }
 
     package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         switch try container.decode(Command.self, forKey: .command) {
         case .ping: self = .ping
+        case .state: self = .state
         }
     }
 
@@ -59,6 +62,7 @@ extension CommandRequest: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
         case .ping: try container.encode(Command.ping, forKey: .command)
+        case .state: try container.encode(Command.state, forKey: .command)
         }
         try container.encode(CommandProtocol.version, forKey: .protocolVersion)
     }

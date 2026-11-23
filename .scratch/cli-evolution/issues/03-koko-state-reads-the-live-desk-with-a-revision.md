@@ -30,7 +30,7 @@ Output:
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -92,17 +92,18 @@ If the build gets too big: split the pure part (schema 6, `ReadModelLiveInputs`,
 
 Multiple displays: `displays`, `activeWorkspace` and each window's and zone's `display` already cover every display. `focusedDisplay` is new. It is the display a hotkey would act on, and `--display focused` in Issue 04 resolves to the same display. Status to record in the spec: core-tested on fixture A with focus on the AW2724HF, and Engine-tested on the fixtures the Engine tests use. Hand-checked on arrangement A in this Issue's manual check. Arrangement B, the lid closed and three displays are not tested.
 
-- [ ] Test first: every case named in Notes under Test first fails before the change and passes after.
-- [ ] Guard: with koko not running (`ask` returns `.notRunning`), the existing `KokoCommandTests` cases for a missing, unreadable or undecodable file still exit 1 with exactly the same messages, and with no fallback line. Only the expected JSON gains the schema 6 keys.
-- [ ] Guard: `KokoCommandTests."help prints on standard output without reading the state file"` and the usage-error cases also assert that `ask` is never called. `"help says the data can lag the live desk"` and `"help says that without koko running the data is the desk as koko last saw it"` pass with the updated help.
-- [ ] Guard (passes before and after): `BarSnapshotTests`, `EngineBarSnapshotTests` and Issue 02's `ReadModelTests."the revision key ignores titles and app names"` pass unchanged. The bar snapshot output is byte-identical, and the revision key is still built with no live inputs.
-- [ ] `docs/spec/koko-state.md`: "What it prints" (`:11-17`) documents schema 6: the new keys, which are `null` from the file, and the version history line. "It reads the state file and never writes" (`:21-27`) becomes the live and file sources, `--offline`, the fallback with its stderr line, and the 5 s timeout with exit 69 and no fallback. The lag note moves to the file source. "Errors, help and the exit status" (`:29-35`) adds 69. Not covered (`:47-49`): the bullet on the live desk goes, the bullet on positions, focus and show all says the focused display, show all, the left-alone mark and the variants are now printed (positions, the shown or parked state and build mode stay out), and changing anything stays not covered until Issue 04. Document `variants[].zones` and `displays[].name`. Fixed values (`:64-66`) give `6`, the 5 s timeout and exit 69. Multiple displays (`:53-58`) gains the `focusedDisplay` bullet with the status from Notes. Evidence lists the new files and test names.
-- [ ] `docs/spec/README.md:63`: the koko state row is no longer "Read-only" from disk. It says the command reads the live desk with a revision, with `state.json` as the fallback. Its "Biggest gaps" cell drops "no positions or shown state" for "no positions or parked state; show all and variants are printed", and the counts follow the sections.
-- [ ] `GLOSSARY.md` Read model (`:263-265`): the model comes from the running app when koko runs, with a revision, trust, readiness and the focused display, and from `state.json` otherwise, where it can lag by one delayed title write. "koko need not be running" stays true for the fallback.
-- [ ] `docs/spec/cli.md` (created by Issue 01) gains `state`: live first, the fallback, `--offline`, the 5 s timeout, `source`, and `revision` on `ping`.
-- [ ] `scripts/smoke/kk.py` was read, and `koko_state()` still parses `koko state` from both sources. It is changed only if a docstring names the read model's schema.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named in Notes under Test first fails before the change and passes after.
+- [x] Guard: with koko not running (`ask` returns `.notRunning`), the existing `KokoCommandTests` cases for a missing, unreadable or undecodable file still exit 1 with exactly the same messages, and with no fallback line. Only the expected JSON gains the schema 6 keys.
+- [x] Guard: `KokoCommandTests."help prints on standard output without reading the state file"` and the usage-error cases also assert that `ask` is never called. `"help says the data can lag the live desk"` and `"help says that without koko running the data is the desk as koko last saw it"` pass with the updated help.
+- [x] Guard (passes before and after): `BarSnapshotTests`, `EngineBarSnapshotTests` and Issue 02's `ReadModelTests."the revision key ignores titles and app names"` pass unchanged. The bar snapshot output is byte-identical, and the revision key is still built with no live inputs.
+- [x] `docs/spec/koko-state.md`: "What it prints" (`:11-17`) documents schema 6: the new keys, which are `null` from the file, and the version history line. "It reads the state file and never writes" (`:21-27`) becomes the live and file sources, `--offline`, the fallback with its stderr line, and the 5 s timeout with exit 69 and no fallback. The lag note moves to the file source. "Errors, help and the exit status" (`:29-35`) adds 69. Not covered (`:47-49`): the bullet on the live desk goes, the bullet on positions, focus and show all says the focused display, show all, the left-alone mark and the variants are now printed (positions, the shown or parked state and build mode stay out), and changing anything stays not covered until Issue 04. Document `variants[].zones` and `displays[].name`. Fixed values (`:64-66`) give `6`, the 5 s timeout and exit 69. Multiple displays (`:53-58`) gains the `focusedDisplay` bullet with the status from Notes. Evidence lists the new files and test names.
+- [x] `docs/spec/README.md:63`: the koko state row is no longer "Read-only" from disk. It says the command reads the live desk with a revision, with `state.json` as the fallback. Its "Biggest gaps" cell drops "no positions or shown state" for "no positions or parked state; show all and variants are printed", and the counts follow the sections.
+- [x] `GLOSSARY.md` Read model (`:263-265`): the model comes from the running app when koko runs, with a revision, trust, readiness and the focused display, and from `state.json` otherwise, where it can lag by one delayed title write. "koko need not be running" stays true for the fallback.
+- [x] `docs/spec/cli.md` (created by Issue 01) gains `state`: live first, the fallback, `--offline`, the 5 s timeout, `source`, and `revision` on `ping`.
+- [x] `scripts/smoke/kk.py` was read, and `koko_state()` still parses `koko state` from both sources. It is changed only if a docstring names the read model's schema.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-23, owner via the real-e2e planning session: added `windows[].windowID` and `windows[].pid` to schema 6 (What to build, How to build, Test first). The e2e suite in `.scratch/real-e2e/` joins koko's windows to the windows macOS lists by this id instead of by title.
+- 2026-11-23, branch `issue/03-koko-state-reads-the-live-desk-with-a-revision`: `koko state` asks the running app first (5 s timeout, exit 69, `--offline`, `state.json` fallback with a stderr line); read model schema 6 with live inputs, variants, window keys and zone numbers; specs, README, GLOSSARY and cli.md updated. Fix round: KokoCLI doc comment, spec commas, exit 4 row in cli.md. Full suite (swift test) at 4c5b360: 956 tests in 77 suites passed. Reviews: round 1 APPROVED, round 2 APPROVED (one nit on exit 4 wording in koko-state.md, not a regression).

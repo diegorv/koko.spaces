@@ -13,7 +13,7 @@ package enum CommandParser {
     }
 
     package enum Offline: Equatable, Sendable {
-        /// `koko state`: the read model of `state.json`.
+        /// `koko state --offline`: the read model of `state.json`.
         case state
         /// `koko --version`: the client's own build.
         case version
@@ -23,7 +23,8 @@ package enum CommandParser {
         switch arguments {
         case ["--help"], ["-h"], ["help"], ["state", "--help"], ["state", "-h"], ["ping", "--help"], ["ping", "-h"]:
             .help
-        case ["state"]: .offline(.state)
+        case ["state"]: .socket(.state)
+        case ["state", "--offline"]: .offline(.state)
         case ["--version"]: .offline(.version)
         case ["ping"]: .socket(.ping)
         case []: .usage(problem: nil)

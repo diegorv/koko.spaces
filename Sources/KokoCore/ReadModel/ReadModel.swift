@@ -4,7 +4,9 @@ import Foundation
 /// runtime state in a shape of its own, versioned by `schemaVersion`, so the
 /// runtime state can change without breaking readers. It never carries the
 /// runtime state's own fields or types. Every key is always present: a
-/// missing value is `null`, a list is always an array.
+/// missing value is `null`, a list is always an array. The running app
+/// builds it with `ReadModelLiveInputs`; from `state.json` the live-only
+/// keys are `null`.
 package struct ReadModel: Encodable, Equatable, Sendable {
     /// A rectangle in points, origin at the main display's top-left, y
     /// growing downward.
@@ -27,9 +29,12 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         /// The id of the workspace the display shows; nil, encoded as
         /// `null`, when it shows none.
         package let activeWorkspace: Int?
+        /// The name macOS gives the display; a live value, nil, encoded as
+        /// `null`, from the file or when macOS gives none.
+        package let name: String?
 
         private enum CodingKeys: String, CodingKey {
-            case id, isMain, frame, visibleFrame, activeWorkspace
+            case id, isMain, frame, visibleFrame, activeWorkspace, name
         }
 
         package func encode(to encoder: any Encoder) throws {
@@ -39,6 +44,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             try container.encode(frame, forKey: .frame)
             try container.encode(visibleFrame, forKey: .visibleFrame)
             try container.encode(activeWorkspace, forKey: .activeWorkspace)
+            try container.encode(name, forKey: .name)
         }
     }
 
@@ -49,6 +55,9 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             case zone, free
         }
 
+        /// The window key's raw value: stable while koko tracks the window,
+        /// across native-tab swaps too.
+        package let key: Int
         /// The name macOS shows for the app; nil, encoded as `null`, when it cannot.
         package let app: String?
         package let bundleId: String
@@ -61,19 +70,30 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         package let placement: Placement?
         /// The zone's id for a zone placement, else nil, encoded as `null`.
         package let zone: Int?
+        /// The window is left alone: koko does not move it.
+        package let leftAlone: Bool
+        /// The CoreGraphics window id and the app's pid of the window's live
+        /// binding. From the file they are the binding koko last saw, which a
+        /// relaunch or a reboot makes stale.
+        package let windowID: UInt32
+        package let pid: Int32
 
         private enum CodingKeys: String, CodingKey {
-            case app, bundleId, display, title, placement, zone
+            case key, app, bundleId, display, title, placement, zone, leftAlone, windowID, pid
         }
 
         package func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(key, forKey: .key)
             try container.encode(app, forKey: .app)
             try container.encode(bundleId, forKey: .bundleId)
             try container.encode(display, forKey: .display)
             try container.encode(title, forKey: .title)
             try container.encode(placement, forKey: .placement)
             try container.encode(zone, forKey: .zone)
+            try container.encode(leftAlone, forKey: .leftAlone)
+            try container.encode(windowID, forKey: .windowID)
+            try container.encode(pid, forKey: .pid)
         }
     }
 
@@ -84,6 +104,8 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         /// as `null`, for a hidden workspace.
         package let display: String?
         package let id: Int
+        /// The zone's 1-based position in layout order, the n of ⌃⌥⌘F-n.
+        package let number: Int
         package let x: Double
         package let y: Double
         package let width: Double
@@ -96,7 +118,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         package let apps: [String]
 
         private enum CodingKeys: String, CodingKey {
-            case display, id, x, y, width, height, accordion, apps
+            case display, id, number, x, y, width, height, accordion, apps
         }
 
         package func encode(to encoder: any Encoder) throws {
@@ -105,10 +127,65 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             try container.encode(apps, forKey: .apps)
             try container.encode(display, forKey: .display)
             try container.encode(id, forKey: .id)
+            try container.encode(number, forKey: .number)
             try container.encode(x, forKey: .x)
             try container.encode(y, forKey: .y)
             try container.encode(width, forKey: .width)
             try container.encode(height, forKey: .height)
+        }
+    }
+
+    /// One zone of a variant: a workspace zone without `id`, since zone ids
+    /// are not selectors, and without `display`, since an inactive variant
+    /// is shown nowhere.
+    package struct VariantZone: Encodable, Equatable, Sendable {
+        /// The zone's 1-based position in the variant's layout order.
+        package let number: Int
+        package let x: Double
+        package let y: Double
+        package let width: Double
+        package let height: Double
+        package let accordion: AccordionDirection?
+        /// The bundle ids seated in the zone, in seat order.
+        package let apps: [String]
+
+        private enum CodingKeys: String, CodingKey {
+            case number, x, y, width, height, accordion, apps
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(accordion, forKey: .accordion)
+            try container.encode(apps, forKey: .apps)
+            try container.encode(number, forKey: .number)
+            try container.encode(x, forKey: .x)
+            try container.encode(y, forKey: .y)
+            try container.encode(width, forKey: .width)
+            try container.encode(height, forKey: .height)
+        }
+    }
+
+    /// One of a workspace's variants.
+    package struct Variant: Encodable, Equatable, Sendable {
+        /// True for the variant that arranges the workspace.
+        package let active: Bool
+        package let name: String
+        /// The variant's 1-based position in the workspace's variants.
+        package let number: Int
+        /// The zones of the variant's layout for the current display
+        /// configuration, in layout order; empty when it has none there.
+        package let zones: [VariantZone]
+
+        private enum CodingKeys: String, CodingKey {
+            case active, name, number, zones
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(active, forKey: .active)
+            try container.encode(name, forKey: .name)
+            try container.encode(number, forKey: .number)
+            try container.encode(zones, forKey: .zones)
         }
     }
 
@@ -123,9 +200,11 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         /// The zones of the workspace's one layout for the current display
         /// configuration, in layout order.
         package let zones: [Zone]
+        /// In the workspace's variant order.
+        package let variants: [Variant]
 
         private enum CodingKeys: String, CodingKey {
-            case id, number, name, windows, zones
+            case id, number, name, windows, zones, variants
         }
 
         package func encode(to encoder: any Encoder) throws {
@@ -135,12 +214,43 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             try container.encode(name, forKey: .name)
             try container.encode(windows, forKey: .windows)
             try container.encode(zones, forKey: .zones)
+            try container.encode(variants, forKey: .variants)
         }
     }
 
-    package static let currentSchemaVersion = 5
+    /// Where the model was built: in the running app, or from `state.json`.
+    package enum Source: String, Encodable, Equatable, Sendable {
+        case live, file
+    }
+
+    /// The read model's spelling of an Accessibility trust reading.
+    package enum Trust: String, Encodable, Equatable, Sendable {
+        case trusted, untrusted, revoked
+
+        init(_ trust: AccessibilityTrust) {
+            switch trust {
+            case .trusted: self = .trusted
+            case .untrusted: self = .untrusted
+            case .revoked: self = .revoked
+            }
+        }
+    }
+
+    package static let currentSchemaVersion = 6
 
     package let schemaVersion: Int
+    package let source: Source
+    /// The live-only values, each nil, encoded as `null`, from the file:
+    /// the Engine's revision token, its pid, its trust reading, and the key
+    /// of the display a hotkey would act on, which koko never saves.
+    package let revision: String?
+    package let pid: Int32?
+    package let trust: Trust?
+    package let focusedDisplay: String?
+    /// `state.isLaunched`: the first `launched` event gave koko its workspaces.
+    package let ready: Bool
+    /// The desk is in show all.
+    package let showingAll: Bool
     /// Every connected display, the main display first, then the others by
     /// frame (x, then y), as the bar snapshot lists them; empty before the
     /// first launch.
@@ -149,16 +259,27 @@ package struct ReadModel: Encodable, Equatable, Sendable {
     package let workspaces: [Workspace]
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, displays, workspaces
+        case schemaVersion, source, revision, pid, trust, focusedDisplay, ready, showingAll, displays, workspaces
     }
 
-    /// `appName` gives the name macOS shows for an app, or nil when it cannot.
-    package init(state: WorkspaceState, appName: (BundleID) -> String?) {
+    /// `appName` gives the name macOS shows for an app, or nil when it
+    /// cannot. With no `live`, the model is the file's: `source` is
+    /// `"file"` and every live-only value is nil. The focused display comes
+    /// only with `live`, since a decoded state has no focus and its
+    /// `targetDisplay` would silently be the main display.
+    package init(state: WorkspaceState, appName: (BundleID) -> String?, live: ReadModelLiveInputs? = nil) {
         schemaVersion = Self.currentSchemaVersion
+        source = live == nil ? .file : .live
+        revision = live?.revision
+        pid = live?.pid
+        trust = live.map { Trust($0.trust) }
+        focusedDisplay = live == nil ? nil : state.targetDisplay?.key
+        ready = state.isLaunched
+        showingAll = state.desk.view == .showingAll
         displays = state.displaysInReadingOrder.map {
             Display(
                 id: $0.id.key, isMain: $0.isMain, frame: Frame($0.frame), visibleFrame: Frame($0.visibleFrame),
-                activeWorkspace: state.desk.shown[$0.id]?.rawValue)
+                activeWorkspace: state.desk.shown[$0.id]?.rawValue, name: live?.displayNames[$0.id])
         }
         let configuration = state.currentConfiguration
         workspaces = state.workspaces.map { workspace in
@@ -177,30 +298,44 @@ package struct ReadModel: Encodable, Equatable, Sendable {
                     (placement, zone) = (nil, nil)
                 }
                 return Window(
-                    app: appName(member.app), bundleId: member.app.rawValue, display: window.display.key,
-                    title: window.fingerprint.title, placement: placement, zone: zone)
+                    key: key.rawValue, app: appName(member.app), bundleId: member.app.rawValue,
+                    display: window.display.key, title: window.fingerprint.title, placement: placement, zone: zone,
+                    leftAlone: window.isLeftAlone, windowID: window.binding.windowID, pid: window.binding.pid)
             }
             let shownOn = state.desk.shown.first { $0.value == workspace.id }?.key.key
-            let zones = (arrangement?.zoneLayout?.zones ?? []).map {
+            let zones = (arrangement?.zoneLayout?.zones ?? []).enumerated().map { index, zone in
                 Zone(
-                    display: shownOn, id: $0.id.rawValue, x: $0.rect.x, y: $0.rect.y, width: $0.rect.w,
-                    height: $0.rect.h, accordion: $0.accordion,
-                    apps: (arrangement?.seats[$0.id] ?? []).map(\.rawValue))
+                    display: shownOn, id: zone.id.rawValue, number: index + 1, x: zone.rect.x, y: zone.rect.y,
+                    width: zone.rect.w, height: zone.rect.h, accordion: zone.accordion,
+                    apps: (arrangement?.seats[zone.id] ?? []).map(\.rawValue))
+            }
+            let variants = workspace.variants.enumerated().map { index, variant in
+                let arrangement = variant.arrangements[configuration]
+                let zones = (arrangement?.zoneLayout?.zones ?? []).enumerated().map { number, zone in
+                    VariantZone(
+                        number: number + 1, x: zone.rect.x, y: zone.rect.y, width: zone.rect.w, height: zone.rect.h,
+                        accordion: zone.accordion, apps: (arrangement?.seats[zone.id] ?? []).map(\.rawValue))
+                }
+                return Variant(
+                    active: index == workspace.activeVariant, name: variant.name, number: index + 1, zones: zones)
             }
             return Workspace(
                 id: workspace.id.rawValue, number: workspace.number, name: workspace.name, windows: windows,
-                zones: zones)
+                zones: zones, variants: variants)
         }
     }
 
-    /// What the Engine's revision compares: the read model of `state` with
-    /// every title and app name nil, so a title change never moves the
-    /// revision. It never looks up an app name, so building it on the
-    /// Engine's loop stays cheap.
+    /// What the Engine's revision compares: the file's read model of
+    /// `state`, so no live-only value is in it, with every title and app
+    /// name nil and every window's binding zeroed, so neither a title change
+    /// nor a native-tab swap that rebinds a window id moves the revision. It
+    /// never looks up an app name, so building it on the Engine's loop stays
+    /// cheap.
     package static func revisionKey(of state: WorkspaceState) -> ReadModel {
         var state = state
         for key in state.windows.keys {
             state.windows[key]?.fingerprint.title = nil
+            state.windows[key]?.binding = LiveBinding(pid: 0, processStart: 0, windowID: 0)
         }
         return ReadModel(state: state, appName: { _ in nil })
     }
@@ -208,6 +343,13 @@ package struct ReadModel: Encodable, Equatable, Sendable {
     package func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(source, forKey: .source)
+        try container.encode(revision, forKey: .revision)
+        try container.encode(pid, forKey: .pid)
+        try container.encode(trust, forKey: .trust)
+        try container.encode(focusedDisplay, forKey: .focusedDisplay)
+        try container.encode(ready, forKey: .ready)
+        try container.encode(showingAll, forKey: .showingAll)
         try container.encode(displays, forKey: .displays)
         try container.encode(workspaces, forKey: .workspaces)
     }

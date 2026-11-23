@@ -13,27 +13,34 @@ package enum KokoCommand {
     }
 
     package static let help = """
-        usage: koko state
+        usage: koko state [--offline]
                koko ping
                koko --version
 
         Prints koko's desk as JSON for agents and scripts: the displays and the
         workspace each display shows and, per workspace, its number, name, windows
-        (app, bundle id, display, title), zones and where each window goes (a zone,
-        or free). The JSON has its own schemaVersion; it is not the runtime state
-        file, whose shape can change.
+        (app, bundle id, display, title), zones, variants and where each window goes
+        (a zone, or free). The JSON has its own schemaVersion; it is not the runtime
+        state file, whose shape can change.
 
-        It reads state.json in koko's Application Support folder, so koko does not
-        need to be running, and it never writes anything. The data can lag the live
-        desk by one delayed write: koko writes a change of window titles alone a few
-        seconds late. When koko is not running, this is the desk as koko last saw it.
+        koko state asks the running koko first: its source is "live", with the
+        revision, trust, readiness and focused display. When koko is not running, or
+        with --offline, it reads state.json in koko's Application Support folder
+        instead, never writing anything: its source is "file".
+        When koko is not running, this is the desk as koko last saw it.
+        A line on standard error then says so. A "file" desk can lag the live desk
+        by one delayed write: koko writes a change of window titles alone a few
+        seconds late. When koko does not answer within 5 seconds, koko state exits
+        69 and reads no file.
 
-        koko ping asks the running app for its version, pid, readiness and trust,
-        and prints its reply as one line of JSON; 69 means koko is not running or
-        not responding. koko --version prints this koko's version and build.
+        koko ping asks the running app for its version, pid, readiness, trust and
+        revision, and prints its reply as one line of JSON; 69 means koko is not
+        running or not responding. koko --version prints this koko's version and
+        build.
 
         Exit status: 0 printed, 1 no state file or one that cannot be read, 2 usage,
-        69 koko is not running or not responding.
+        4 koko is shutting down, 69 koko is not running (for a command that needs
+        it), not responding, or speaks another protocol.
 
         """
 
@@ -55,9 +62,27 @@ package enum KokoCommand {
             return state(path: stateFilePath, readStateFile: readStateFile, appName: appName)
         case .offline(.version):
             return Outcome(output: "koko \(version.wireText ?? "unknown")\n", error: "", status: 0)
+        case .socket(.state):
+            return liveState(
+                ask(.state), path: stateFilePath, readStateFile: readStateFile, appName: appName, version: version)
         case .socket(let request):
             return answer(ask(request), version: version)
         }
+    }
+
+    /// The live read model, or the file's when koko is not running. Every
+    /// other answer is the reply's own outcome and reads no file: a hung or
+    /// mismatched koko is running, so the file would look like a stale desk.
+    private static func liveState(
+        _ result: CommandTransportResult, path: String, readStateFile: () throws -> Data?,
+        appName: (BundleID) -> String?, version: AppVersion
+    ) -> Outcome {
+        guard result == .notRunning else { return answer(result, version: version) }
+        let file = state(path: path, readStateFile: readStateFile, appName: appName)
+        guard file.status == 0 else { return file }
+        return Outcome(
+            output: file.output,
+            error: "koko: koko is not running, so this is the desk from \(path) as koko last saw it\n", status: 0)
     }
 
     private static func answer(_ result: CommandTransportResult, version: AppVersion) -> Outcome {
@@ -84,6 +109,8 @@ package enum KokoCommand {
                 } catch {
                     return Outcome(output: "", error: "koko: cannot encode the reply: \(error)\n", status: 69)
                 }
+            case .state(let model):
+                return Outcome(output: model + "\n", error: warning, status: status)
             case .failure(let failure):
                 return Outcome(output: "", error: warning + "koko: \(failure.message)\n", status: status)
             }

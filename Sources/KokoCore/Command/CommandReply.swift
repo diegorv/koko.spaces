@@ -14,6 +14,10 @@ package struct CommandReply: Equatable, Sendable {
     package enum Outcome: Equatable, Sendable {
         /// `koko ping`'s answer.
         case ping(Ping)
+        /// `koko state`'s answer: the text `ReadModel.encoded()` gave, which
+        /// the client prints as it is, so it is byte for byte what the file
+        /// path prints.
+        case state(String)
         /// A refused or failed request: `ok` is false.
         case failure(Failure)
     }
@@ -24,11 +28,14 @@ package struct CommandReply: Equatable, Sendable {
         /// `state.isLaunched`: the first `launched` event gave koko its workspaces.
         package let isReady: Bool
         package let trust: AccessibilityTrust
+        /// The Engine's revision token, read with `isReady` between two loop steps.
+        package let revision: String
 
-        package init(pid: Int32, isReady: Bool, trust: AccessibilityTrust) {
+        package init(pid: Int32, isReady: Bool, trust: AccessibilityTrust, revision: String) {
             self.pid = pid
             self.isReady = isReady
             self.trust = trust
+            self.revision = revision
         }
     }
 
@@ -53,8 +60,16 @@ package struct CommandReply: Equatable, Sendable {
         self.outcome = outcome
     }
 
-    package static func ping(app: String, pid: Int32, isReady: Bool, trust: AccessibilityTrust) -> CommandReply {
-        CommandReply(app: app, outcome: .ping(Ping(pid: pid, isReady: isReady, trust: trust)))
+    package static func ping(
+        app: String, pid: Int32, isReady: Bool, trust: AccessibilityTrust, revision: String
+    ) -> CommandReply {
+        CommandReply(app: app, outcome: .ping(Ping(pid: pid, isReady: isReady, trust: trust, revision: revision)))
+    }
+
+    /// The error reply of a request the Engine no longer answers.
+    package static func shuttingDown(app: String) -> CommandReply {
+        CommandReply(
+            app: app, outcome: .failure(Failure(code: .shuttingDown, message: "koko is shutting down", choices: [])))
     }
 
     /// The server's answer to a request in `requestProtocol`.
@@ -75,7 +90,7 @@ package struct CommandReply: Equatable, Sendable {
 
 extension CommandReply: Codable {
     private enum CodingKeys: String, CodingKey {
-        case app, error, ok, pid, ready, trust
+        case app, error, ok, pid, ready, revision, state, trust
         case protocolVersion = "protocol"
     }
 
@@ -116,11 +131,16 @@ extension CommandReply: Codable {
         let app = try container.decode(String.self, forKey: .app)
         let outcome: Outcome
         if try container.decode(Bool.self, forKey: .ok) {
-            outcome = .ping(
-                Ping(
-                    pid: try container.decode(Int32.self, forKey: .pid),
-                    isReady: try container.decode(Bool.self, forKey: .ready),
-                    trust: try container.decode(Trust.self, forKey: .trust).reading))
+            if let state = try container.decodeIfPresent(String.self, forKey: .state) {
+                outcome = .state(state)
+            } else {
+                outcome = .ping(
+                    Ping(
+                        pid: try container.decode(Int32.self, forKey: .pid),
+                        isReady: try container.decode(Bool.self, forKey: .ready),
+                        trust: try container.decode(Trust.self, forKey: .trust).reading,
+                        revision: try container.decode(String.self, forKey: .revision)))
+            }
         } else {
             outcome = .failure(try container.decode(Failure.self, forKey: .error))
         }
@@ -137,6 +157,10 @@ extension CommandReply: Codable {
             try container.encode(ping.pid, forKey: .pid)
             try container.encode(ping.isReady, forKey: .ready)
             try container.encode(Trust(ping.trust), forKey: .trust)
+            try container.encode(ping.revision, forKey: .revision)
+        case .state(let state):
+            try container.encode(true, forKey: .ok)
+            try container.encode(state, forKey: .state)
         case .failure(let failure):
             try container.encode(false, forKey: .ok)
             try container.encode(failure, forKey: .error)

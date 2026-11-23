@@ -10,6 +10,13 @@ struct CommandRequestTests {
         #expect(CommandRequest.decode(line: line) == .request(.ping))
     }
 
+    @Test func `state encodes as one sorted line with the protocol`() throws {
+        let line = try CommandRequest.state.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == #"{"command":"state","protocol":1}"#)
+        #expect(CommandRequest.decode(line: line) == .request(.state))
+    }
+
     @Test(arguments: [
         (#"{"command":"ping","protocol":2}"#, 2),
         (#"{"command":"warp","protocol":7,"extra":[1]}"#, 7),

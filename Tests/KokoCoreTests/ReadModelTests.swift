@@ -119,6 +119,7 @@ struct ReadModelTests {
                       },
                       "id" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                       "isMain" : true,
+                      "name" : null,
                       "visibleFrame" : {
                         "height" : 949,
                         "width" : 1512,
@@ -136,6 +137,7 @@ struct ReadModelTests {
                       },
                       "id" : "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21#0",
                       "isMain" : false,
+                      "name" : null,
                       "visibleFrame" : {
                         "height" : 1415,
                         "width" : 2560,
@@ -144,27 +146,74 @@ struct ReadModelTests {
                       }
                     }
                   ],
-                  "schemaVersion" : 5,
+                  "focusedDisplay" : null,
+                  "pid" : null,
+                  "ready" : true,
+                  "revision" : null,
+                  "schemaVersion" : 6,
+                  "showingAll" : false,
+                  "source" : "file",
+                  "trust" : null,
                   "workspaces" : [
                     {
                       "id" : 1,
                       "name" : "Code",
                       "number" : 1,
+                      "variants" : [
+                        {
+                          "active" : true,
+                          "name" : "Variant 1",
+                          "number" : 1,
+                          "zones" : [
+                            {
+                              "accordion" : null,
+                              "apps" : [
+
+                              ],
+                              "height" : 1,
+                              "number" : 1,
+                              "width" : 0.5,
+                              "x" : 0,
+                              "y" : 0
+                            },
+                            {
+                              "accordion" : "vertical",
+                              "apps" : [
+                                "com.apple.Terminal",
+                                "com.apple.Notes"
+                              ],
+                              "height" : 1,
+                              "number" : 2,
+                              "width" : 0.5,
+                              "x" : 0.5,
+                              "y" : 0
+                            }
+                          ]
+                        }
+                      ],
                       "windows" : [
                         {
                           "app" : "Notes",
                           "bundleId" : "com.apple.Notes",
                           "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
+                          "key" : 1,
+                          "leftAlone" : false,
+                          "pid" : 501,
                           "placement" : "free",
                           "title" : "Groceries",
+                          "windowID" : 11,
                           "zone" : null
                         },
                         {
                           "app" : "Terminal",
                           "bundleId" : "com.apple.Terminal",
                           "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
+                          "key" : 3,
+                          "leftAlone" : false,
+                          "pid" : 503,
                           "placement" : "zone",
                           "title" : "~ — zsh",
+                          "windowID" : 13,
                           "zone" : 2
                         }
                       ],
@@ -177,6 +226,7 @@ struct ReadModelTests {
                           "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                           "height" : 1,
                           "id" : 1,
+                          "number" : 1,
                           "width" : 0.5,
                           "x" : 0,
                           "y" : 0
@@ -190,6 +240,7 @@ struct ReadModelTests {
                           "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                           "height" : 1,
                           "id" : 2,
+                          "number" : 2,
                           "width" : 0.5,
                           "x" : 0.5,
                           "y" : 0
@@ -200,6 +251,26 @@ struct ReadModelTests {
                       "id" : 3,
                       "name" : "Empty",
                       "number" : 2,
+                      "variants" : [
+                        {
+                          "active" : true,
+                          "name" : "Variant 1",
+                          "number" : 1,
+                          "zones" : [
+                            {
+                              "accordion" : null,
+                              "apps" : [
+
+                              ],
+                              "height" : 1,
+                              "number" : 1,
+                              "width" : 1,
+                              "x" : 0,
+                              "y" : 0
+                            }
+                          ]
+                        }
+                      ],
                       "windows" : [
 
                       ],
@@ -212,6 +283,7 @@ struct ReadModelTests {
                           "display" : "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21#0",
                           "height" : 1,
                           "id" : 3,
+                          "number" : 1,
                           "width" : 1,
                           "x" : 0,
                           "y" : 0
@@ -222,13 +294,37 @@ struct ReadModelTests {
                       "id" : 2,
                       "name" : "Overflow",
                       "number" : null,
+                      "variants" : [
+                        {
+                          "active" : true,
+                          "name" : "Variant 1",
+                          "number" : 1,
+                          "zones" : [
+                            {
+                              "accordion" : null,
+                              "apps" : [
+
+                              ],
+                              "height" : 1,
+                              "number" : 1,
+                              "width" : 1,
+                              "x" : 0,
+                              "y" : 0
+                            }
+                          ]
+                        }
+                      ],
                       "windows" : [
                         {
                           "app" : null,
                           "bundleId" : "org.example.Unnamed",
                           "display" : "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21#0",
+                          "key" : 2,
+                          "leftAlone" : false,
+                          "pid" : 502,
                           "placement" : "free",
                           "title" : null,
+                          "windowID" : 12,
                           "zone" : null
                         }
                       ],
@@ -241,6 +337,7 @@ struct ReadModelTests {
                           "display" : null,
                           "height" : 1,
                           "id" : 4,
+                          "number" : 1,
                           "width" : 1,
                           "x" : 0,
                           "y" : 0
@@ -279,11 +376,593 @@ struct ReadModelTests {
                   "displays" : [
 
                   ],
-                  "schemaVersion" : 5,
+                  "focusedDisplay" : null,
+                  "pid" : null,
+                  "ready" : false,
+                  "revision" : null,
+                  "schemaVersion" : 6,
+                  "showingAll" : false,
+                  "source" : "file",
+                  "trust" : null,
                   "workspaces" : [
 
                   ]
                 }
                 """)
+    }
+
+    // MARK: Schema 6
+
+    private let live = ReadModelLiveInputs(revision: "68444:13", pid: 68444, trust: .trusted, displayNames: [:])
+
+    private let halves = ZoneLayout(zones: [
+        Zone(id: ZoneID(rawValue: 1), rect: ZoneRect(0, 0, 0.5, 1)),
+        Zone(id: ZoneID(rawValue: 2), rect: ZoneRect(0.5, 0, 0.5, 1)),
+    ])
+
+    private let full = ZoneLayout(zones: [Zone(id: ZoneID(rawValue: 3), rect: ZoneRect(0, 0, 1, 1))])
+
+    private let shown = Frame(x: 40, y: 60, width: 800, height: 500)
+
+    /// Encodes `value` as `ReadModel.encoded()` does.
+    private func json(_ value: some Encodable) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return String(decoding: try encoder.encode(value), as: UTF8.self)
+    }
+
+    /// Arrangement A, launched: "Code" on the MacBook holds one titled
+    /// Terminal window in the first of two zones, "Web" on the AW2724HF is
+    /// empty, and the AW2724HF has focus.
+    private var arrangementAState: WorkspaceState {
+        var state = WorkspaceState()
+        state.bootSession = Fixtures.bootSession
+        state.displays = Fixtures.arrangementA
+        let configuration = state.currentConfiguration
+        let macBook = Fixtures.macBookID
+        let window = tracked(
+            1, app: "com.apple.Terminal", title: "~", visibility: .shown(frame: shown), display: macBook)
+        state.windows = [window.key: window]
+        state.workspaces = [
+            Workspace(
+                id: WorkspaceID(rawValue: 1), number: 1, name: "Code",
+                members: Dictionary(uniqueKeysWithValues: [member(1, app: "com.apple.Terminal", window: 1)]),
+                arrangements: [
+                    configuration: Arrangement(
+                        zoneLayout: halves,
+                        placements: [MemberID(rawValue: 1): .zone(id: ZoneID(rawValue: 1), display: macBook)])
+                ]),
+            Workspace(
+                id: WorkspaceID(rawValue: 2), number: 2, name: "Web",
+                arrangements: [configuration: Arrangement(zoneLayout: nil, placements: [:])]),
+        ]
+        state.desk = Desk(
+            shown: [macBook: WorkspaceID(rawValue: 1), Fixtures.externalID: WorkspaceID(rawValue: 2)], view: .normal)
+        state.focusedDisplay = Fixtures.externalID
+        return state
+    }
+
+    /// One display showing "Code", whose Terminal window is free and left
+    /// alone, arranged by `variants` with the one at `active` in use.
+    private func variantState(_ variants: [Variant], active: Int, leftAlone: Bool = true) -> WorkspaceState {
+        var state = WorkspaceState()
+        state.bootSession = Fixtures.bootSession
+        state.displays = [main]
+        var window = tracked(
+            1, app: "com.apple.Terminal", title: "~", visibility: .shown(frame: shown), display: main.id)
+        window.isLeftAlone = leftAlone
+        state.windows = [window.key: window]
+        var workspace = Workspace(
+            id: WorkspaceID(rawValue: 1), number: 1, name: "Code",
+            members: Dictionary(uniqueKeysWithValues: [member(1, app: "com.apple.Terminal", window: 1)]),
+            arrangements: [:])
+        workspace.variants = variants
+        workspace.activeVariant = active
+        state.workspaces = [workspace]
+        state.desk = Desk(shown: [main.id: WorkspaceID(rawValue: 1)], view: .normal)
+        return state
+    }
+
+    /// An arrangement for the one-display configuration of `variantState`
+    /// that keeps its Terminal window free.
+    private func freeTerminal(_ layout: ZoneLayout, seats: [ZoneID: [BundleID]] = [:]) -> [DisplayConfigurationID:
+        Arrangement]
+    {
+        [
+            DisplayConfigurationID(displays: [main.id]): Arrangement(
+                zoneLayout: layout, placements: [MemberID(rawValue: 1): .free(frame: shown, display: main.id)],
+                seats: seats)
+        ]
+    }
+
+    @Test
+    func
+        `a live read model gives source, revision, pid, ready, trust, the focused display, window keys and zone numbers`()
+        throws
+    {
+        let state = arrangementAState
+        expectInvariantsHold(state)
+
+        let data = try ReadModel(state: state, appName: appName, live: live).encoded()
+
+        #expect(
+            String(decoding: data, as: UTF8.self) == """
+                {
+                  "displays" : [
+                    {
+                      "activeWorkspace" : 1,
+                      "frame" : {
+                        "height" : 956,
+                        "width" : 1470,
+                        "x" : 0,
+                        "y" : 0
+                      },
+                      "id" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+                      "isMain" : true,
+                      "name" : null,
+                      "visibleFrame" : {
+                        "height" : 857,
+                        "width" : 1470,
+                        "x" : 0,
+                        "y" : 33
+                      }
+                    },
+                    {
+                      "activeWorkspace" : 2,
+                      "frame" : {
+                        "height" : 1080,
+                        "width" : 1920,
+                        "x" : -242,
+                        "y" : -1080
+                      },
+                      "id" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+                      "isMain" : false,
+                      "name" : null,
+                      "visibleFrame" : {
+                        "height" : 1050,
+                        "width" : 1920,
+                        "x" : -242,
+                        "y" : -1050
+                      }
+                    }
+                  ],
+                  "focusedDisplay" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+                  "pid" : 68444,
+                  "ready" : true,
+                  "revision" : "68444:13",
+                  "schemaVersion" : 6,
+                  "showingAll" : false,
+                  "source" : "live",
+                  "trust" : "trusted",
+                  "workspaces" : [
+                    {
+                      "id" : 1,
+                      "name" : "Code",
+                      "number" : 1,
+                      "variants" : [
+                        {
+                          "active" : true,
+                          "name" : "Variant 1",
+                          "number" : 1,
+                          "zones" : [
+                            {
+                              "accordion" : null,
+                              "apps" : [
+
+                              ],
+                              "height" : 1,
+                              "number" : 1,
+                              "width" : 0.5,
+                              "x" : 0,
+                              "y" : 0
+                            },
+                            {
+                              "accordion" : null,
+                              "apps" : [
+
+                              ],
+                              "height" : 1,
+                              "number" : 2,
+                              "width" : 0.5,
+                              "x" : 0.5,
+                              "y" : 0
+                            }
+                          ]
+                        }
+                      ],
+                      "windows" : [
+                        {
+                          "app" : "Terminal",
+                          "bundleId" : "com.apple.Terminal",
+                          "display" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+                          "key" : 1,
+                          "leftAlone" : false,
+                          "pid" : 501,
+                          "placement" : "zone",
+                          "title" : "~",
+                          "windowID" : 11,
+                          "zone" : 1
+                        }
+                      ],
+                      "zones" : [
+                        {
+                          "accordion" : null,
+                          "apps" : [
+
+                          ],
+                          "display" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+                          "height" : 1,
+                          "id" : 1,
+                          "number" : 1,
+                          "width" : 0.5,
+                          "x" : 0,
+                          "y" : 0
+                        },
+                        {
+                          "accordion" : null,
+                          "apps" : [
+
+                          ],
+                          "display" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+                          "height" : 1,
+                          "id" : 2,
+                          "number" : 2,
+                          "width" : 0.5,
+                          "x" : 0.5,
+                          "y" : 0
+                        }
+                      ]
+                    },
+                    {
+                      "id" : 2,
+                      "name" : "Web",
+                      "number" : 2,
+                      "variants" : [
+                        {
+                          "active" : true,
+                          "name" : "Variant 1",
+                          "number" : 1,
+                          "zones" : [
+
+                          ]
+                        }
+                      ],
+                      "windows" : [
+
+                      ],
+                      "zones" : [
+
+                      ]
+                    }
+                  ]
+                }
+                """)
+    }
+
+    /// A decoded `state.json` has no focus, so the focus set here is what
+    /// would leak if the file model read `targetDisplay`.
+    @Test func `a read model from the file has source file and null revision, pid, trust and focused display`()
+        throws
+    {
+        let state = arrangementAState
+        #expect(state.focusedDisplay == Fixtures.externalID)
+
+        let text = String(decoding: try ReadModel(state: state, appName: appName).encoded(), as: UTF8.self)
+
+        #expect(text.contains(#""source" : "file""#))
+        for key in ["revision", "pid", "trust", "focusedDisplay"] {
+            #expect(text.contains("\"\(key)\" : null,"))
+        }
+        #expect(text.contains(#""ready" : true"#))
+    }
+
+    @Test func `show all, left-alone windows and the variants are in the model and in the revision key`() throws {
+        let before = variantState(
+            [
+                Variant(name: "Variant 1", arrangements: freeTerminal(halves)),
+                Variant(name: "Wide", arrangements: freeTerminal(full)),
+            ],
+            active: 1)
+        var state = before
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+
+        let data = try ReadModel(state: state, appName: appName).encoded()
+
+        #expect(
+            String(decoding: data, as: UTF8.self) == """
+                {
+                  "displays" : [
+                    {
+                      "activeWorkspace" : 1,
+                      "frame" : {
+                        "height" : 982,
+                        "width" : 1512,
+                        "x" : 0,
+                        "y" : 0
+                      },
+                      "id" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
+                      "isMain" : true,
+                      "name" : null,
+                      "visibleFrame" : {
+                        "height" : 949,
+                        "width" : 1512,
+                        "x" : 0,
+                        "y" : 33
+                      }
+                    }
+                  ],
+                  "focusedDisplay" : null,
+                  "pid" : null,
+                  "ready" : true,
+                  "revision" : null,
+                  "schemaVersion" : 6,
+                  "showingAll" : true,
+                  "source" : "file",
+                  "trust" : null,
+                  "workspaces" : [
+                    {
+                      "id" : 1,
+                      "name" : "Code",
+                      "number" : 1,
+                      "variants" : [
+                        {
+                          "active" : false,
+                          "name" : "Variant 1",
+                          "number" : 1,
+                          "zones" : [
+                            {
+                              "accordion" : null,
+                              "apps" : [
+
+                              ],
+                              "height" : 1,
+                              "number" : 1,
+                              "width" : 0.5,
+                              "x" : 0,
+                              "y" : 0
+                            },
+                            {
+                              "accordion" : null,
+                              "apps" : [
+
+                              ],
+                              "height" : 1,
+                              "number" : 2,
+                              "width" : 0.5,
+                              "x" : 0.5,
+                              "y" : 0
+                            }
+                          ]
+                        },
+                        {
+                          "active" : true,
+                          "name" : "Wide",
+                          "number" : 2,
+                          "zones" : [
+                            {
+                              "accordion" : null,
+                              "apps" : [
+
+                              ],
+                              "height" : 1,
+                              "number" : 1,
+                              "width" : 1,
+                              "x" : 0,
+                              "y" : 0
+                            }
+                          ]
+                        }
+                      ],
+                      "windows" : [
+                        {
+                          "app" : "Terminal",
+                          "bundleId" : "com.apple.Terminal",
+                          "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
+                          "key" : 1,
+                          "leftAlone" : true,
+                          "pid" : 501,
+                          "placement" : "free",
+                          "title" : "~",
+                          "windowID" : 11,
+                          "zone" : null
+                        }
+                      ],
+                      "zones" : [
+                        {
+                          "accordion" : null,
+                          "apps" : [
+
+                          ],
+                          "display" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
+                          "height" : 1,
+                          "id" : 3,
+                          "number" : 1,
+                          "width" : 1,
+                          "x" : 0,
+                          "y" : 0
+                        }
+                      ]
+                    }
+                  ]
+                }
+                """)
+        #expect(ReadModel.revisionKey(of: state) != ReadModel.revisionKey(of: before))
+
+        let twins = variantState(
+            [
+                Variant(name: "Variant 1", arrangements: freeTerminal(full)),
+                Variant(name: "Wide", arrangements: freeTerminal(full)),
+            ],
+            active: 1)
+        var cycled = twins
+        _ = cycled.handle(.cycleVariant)
+        expectInvariantsHold(cycled)
+        #expect(cycled.workspaces[0].activeVariant == 0)
+        #expect(cycled.windows == twins.windows)
+        #expect(ReadModel.revisionKey(of: cycled) != ReadModel.revisionKey(of: twins))
+
+        var noLongerLeftAlone = before
+        noLongerLeftAlone.windows[WindowKey(rawValue: 1)]?.isLeftAlone = false
+        #expect(ReadModel.revisionKey(of: noLongerLeftAlone) != ReadModel.revisionKey(of: before))
+    }
+
+    @Test
+    func
+        `each variant lists its zones and seated apps for the current display configuration, and none for a variant with no layout there`()
+        throws
+    {
+        let elsewhere = DisplayConfigurationID(displays: [side.id])
+        let terminal = BundleID(rawValue: "com.apple.Terminal")
+        let state = variantState(
+            [
+                Variant(name: "Variant 1", arrangements: freeTerminal(halves)),
+                Variant(name: "Wide", arrangements: freeTerminal(full, seats: [ZoneID(rawValue: 3): [terminal]])),
+                Variant(name: "Elsewhere", arrangements: [elsewhere: Arrangement(zoneLayout: full, placements: [:])]),
+            ], active: 0, leftAlone: false)
+        expectInvariantsHold(state)
+
+        let workspace = try #require(ReadModel(state: state, appName: appName).workspaces.first)
+
+        #expect(
+            try json(workspace.variants) == """
+                [
+                  {
+                    "active" : true,
+                    "name" : "Variant 1",
+                    "number" : 1,
+                    "zones" : [
+                      {
+                        "accordion" : null,
+                        "apps" : [
+
+                        ],
+                        "height" : 1,
+                        "number" : 1,
+                        "width" : 0.5,
+                        "x" : 0,
+                        "y" : 0
+                      },
+                      {
+                        "accordion" : null,
+                        "apps" : [
+
+                        ],
+                        "height" : 1,
+                        "number" : 2,
+                        "width" : 0.5,
+                        "x" : 0.5,
+                        "y" : 0
+                      }
+                    ]
+                  },
+                  {
+                    "active" : false,
+                    "name" : "Wide",
+                    "number" : 2,
+                    "zones" : [
+                      {
+                        "accordion" : null,
+                        "apps" : [
+                          "com.apple.Terminal"
+                        ],
+                        "height" : 1,
+                        "number" : 1,
+                        "width" : 1,
+                        "x" : 0,
+                        "y" : 0
+                      }
+                    ]
+                  },
+                  {
+                    "active" : false,
+                    "name" : "Elsewhere",
+                    "number" : 3,
+                    "zones" : [
+
+                    ]
+                  }
+                ]
+                """)
+        let active = workspace.variants[0].zones
+        #expect(active.map(\.number) == workspace.zones.map(\.number))
+        #expect(active.map(\.accordion) == workspace.zones.map(\.accordion))
+        #expect(active.map(\.apps) == workspace.zones.map(\.apps))
+        #expect(
+            active.map { [$0.x, $0.y, $0.width, $0.height] }
+                == workspace.zones.map { [$0.x, $0.y, $0.width, $0.height] })
+
+        var reseated = state
+        reseated.workspaces[0].variants[1].arrangements[state.currentConfiguration]?.seats = [
+            ZoneID(rawValue: 3): [BundleID(rawValue: "com.apple.Notes")]
+        ]
+        expectInvariantsHold(reseated)
+        #expect(ReadModel.revisionKey(of: reseated) != ReadModel.revisionKey(of: state))
+    }
+
+    @Test func `display names are live and null from the file`() throws {
+        let state = arrangementAState
+        let named = ReadModelLiveInputs(
+            revision: "68444:13", pid: 68444, trust: .trusted,
+            displayNames: [Fixtures.macBookID: "Built-in Retina Display"])
+
+        let liveModel = ReadModel(state: state, appName: appName, live: named)
+        let fileModel = ReadModel(state: state, appName: appName)
+
+        #expect(liveModel.displays.map(\.name) == ["Built-in Retina Display", nil])
+        let text = String(decoding: try liveModel.encoded(), as: UTF8.self)
+        #expect(text.contains(#""name" : "Built-in Retina Display","#))
+        #expect(text.contains(#""name" : null,"#))
+        #expect(fileModel.displays.map(\.name) == [nil, nil])
+        #expect(ReadModel.revisionKey(of: state).displays.map(\.name) == [nil, nil])
+    }
+
+    @Test func `each window carries its CoreGraphics window id and pid, from both sources, outside the revision key`()
+        throws
+    {
+        var state = arrangementAState
+        state.windows[WindowKey(rawValue: 1)]?.binding = LiveBinding(pid: 4242, processStart: 10, windowID: 77)
+        let expected = """
+            [
+              {
+                "app" : "Terminal",
+                "bundleId" : "com.apple.Terminal",
+                "display" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+                "key" : 1,
+                "leftAlone" : false,
+                "pid" : 4242,
+                "placement" : "zone",
+                "title" : "~",
+                "windowID" : 77,
+                "zone" : 1
+              }
+            ]
+            """
+
+        let liveWindows = ReadModel(state: state, appName: appName, live: live).workspaces[0].windows
+        let fileWindows = ReadModel(state: state, appName: appName).workspaces[0].windows
+
+        #expect(try json(liveWindows) == expected)
+        #expect(try json(fileWindows) == expected)
+        var swapped = state
+        swapped.windows[WindowKey(rawValue: 1)]?.binding.windowID = 78
+        #expect(ReadModel.revisionKey(of: swapped) == ReadModel.revisionKey(of: state))
+    }
+
+    /// Zone ids are minted by every template apply, so they are not selectors: the number is.
+    @Test func `zones carry their 1-based number in layout order`() throws {
+        let shuffled = ZoneLayout(zones: [
+            Zone(id: ZoneID(rawValue: 7), rect: ZoneRect(0, 0, 0.25, 1)),
+            Zone(id: ZoneID(rawValue: 3), rect: ZoneRect(0.25, 0, 0.5, 1)),
+            Zone(id: ZoneID(rawValue: 5), rect: ZoneRect(0.75, 0, 0.25, 1)),
+        ])
+        let state = variantState([Variant(name: "Variant 1", arrangements: freeTerminal(shuffled))], active: 0)
+        expectInvariantsHold(state)
+
+        let workspace = try #require(ReadModel(state: state, appName: appName).workspaces.first)
+
+        #expect(workspace.zones.map(\.id) == [7, 3, 5])
+        #expect(workspace.zones.map(\.number) == [1, 2, 3])
+        #expect(workspace.variants[0].zones.map(\.number) == [1, 2, 3])
     }
 }
