@@ -48,6 +48,35 @@ extension WorkspaceState {
         return arrangement.zoneLayout?.zones.first { arrangement.seats[$0.id]?.contains(app) == true }?.id
     }
 
+    /// The index of the workspace a seat sends a new window `candidate` of
+    /// `app` that opened on `display` to (daily-workflow-gaps Issue 18): the
+    /// first, in `workspaces` order, shown on another display whose
+    /// arrangement in use seats `app` and that has no member of `app` yet.
+    /// Only in the normal view with no name prompt open, for an app with a
+    /// bundle id and no app rule (the rule decides, whatever its number), a
+    /// window not left alone, and when the workspace shown on `display` does
+    /// not seat `app`. Nil otherwise: the window joins where it opened. A
+    /// hidden workspace is never named: only an app rule brings a window
+    /// there. The caller checks that the observation is settled and that it
+    /// is not a relaunch's.
+    func seatingWorkspace(of app: ObservedApp, _ candidate: WindowCandidate, openedOn display: Display) -> Int? {
+        let bundleID = app.bundleID
+        guard desk.view == .normal, namePrompt == nil, !bundleID.rawValue.isEmpty, !candidate.isLeftAlone,
+            !appRules.contains(where: { $0.app == bundleID })
+        else { return nil }
+        if let opened = workspaces.firstIndex(where: { $0.id == desk.shown[display.id] }),
+            seatedZone(of: bundleID, inWorkspaceAt: opened) != nil
+        {
+            return nil
+        }
+        return workspaces.indices.first { index in
+            let workspace = workspaces[index].id
+            return desk.shown.contains { $0.key != display.id && $0.value == workspace }
+                && seatedZone(of: bundleID, inWorkspaceAt: index) != nil
+                && !workspaces[index].members.values.contains { $0.app == bundleID }
+        }
+    }
+
     /// A window that just joined the workspace shown on `display` with a free
     /// placement goes to its app's seat there: its placement becomes that
     /// zone, and a shown window that is not left alone is snapped there

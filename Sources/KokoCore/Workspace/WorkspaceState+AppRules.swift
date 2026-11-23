@@ -16,7 +16,11 @@ extension WorkspaceState {
 
     /// Puts the desk in step with the ruled newcomers, which joined their
     /// rule's workspace as shown on the display they opened on, in
-    /// observation order. The last one not left alone decides: it becomes
+    /// observation order. A newcomer a seat sent to the workspace another
+    /// display shows (`seatingWorkspace`) counts as one: its workspace is
+    /// shown, so when it decides no display changes workspace, it is
+    /// restored into the seat's zone there and takes the keyboard. The last
+    /// one not left alone decides: it becomes
     /// its workspace's most recently focused member, and the display T that
     /// shows its workspace, else the workspace's preferred display
     /// (`preferredDisplays`) when connected, else `targetDisplay`, switches

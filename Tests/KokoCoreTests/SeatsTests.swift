@@ -101,11 +101,13 @@ struct SeatsTests {
         return effects
     }
 
-    private func observe(_ state: inout WorkspaceState, _ apps: [ObservedApp], displays: [Display]? = nil)
-        -> [Effect]
-    {
-        let effects = state.handle(
-            .observed(Fixtures.observation(displays: displays ?? [Fixtures.mainDisplay], apps: apps)))
+    private func observe(
+        _ state: inout WorkspaceState, _ apps: [ObservedApp], displays: [Display]? = nil,
+        isLeftMouseDown: Bool = false
+    ) -> [Effect] {
+        var observation = Fixtures.observation(displays: displays ?? [Fixtures.mainDisplay], apps: apps)
+        observation.isLeftMouseDown = isLeftMouseDown
+        let effects = state.handle(.observed(observation))
         expectInvariantsHold(state)
         return effects
     }
@@ -599,5 +601,364 @@ struct SeatsTests {
         #expect(state.currentConfiguration == alone)
         #expect(state.workspaces[0].arrangements[alone]?.seats == [left: [chrome]])
         #expect(state.workspaces[0].arrangements[withSide]?.seats == [left: [chrome], right: [notes]])
+    }
+
+    // MARK: A seat on the other display
+
+    /// Zone 1 of the MacBook's Halves on fixture A.
+    private let macBookLeft = Frame(x: 0, y: 33, width: 735, height: 857)
+    /// Zone 2 of the AW2724HF's Halves on fixture A.
+    private let externalRight = Frame(x: 718, y: -1_050, width: 960, height: 1_050)
+    /// Centred on the AW2724HF.
+    private let onTheExternal = Frame(x: 100, y: -900, width: 800, height: 500)
+
+    private func terminalApp(_ windows: [WindowCandidate]) -> ObservedApp {
+        Fixtures.app(pid: 501, windows: windows)
+    }
+
+    private func terminal(_ windowID: UInt32) -> LiveBinding {
+        LiveBinding(pid: 501, processStart: 5_010, windowID: windowID)
+    }
+
+    private func notesOnA(_ windowID: UInt32) -> LiveBinding {
+        LiveBinding(pid: 502, processStart: 5_020, windowID: windowID)
+    }
+
+    private func observeOnA(_ state: inout WorkspaceState, _ apps: [ObservedApp], isLeftMouseDown: Bool = false)
+        -> [Effect]
+    {
+        observe(&state, apps, displays: Fixtures.arrangementA, isLeftMouseDown: isLeftMouseDown)
+    }
+
+    /// `TwoDisplayDesk.launched()` with Terminal seated in zone 1 of the
+    /// MacBook's workspace (`onTheMacBook`), else Notes in zone 2 of the
+    /// AW2724HF's, that window then closed while its app runs on, and the
+    /// other display focused by a click on its bare desktop. The other app's
+    /// window stays where it was.
+    private func deskSeatingAway(onTheMacBook: Bool) -> WorkspaceState {
+        var state = TwoDisplayDesk.launched()
+        if onTheMacBook {
+            put(&state, pid: 501, window: 11, inZone: 1)
+            _ = observeOnA(&state, [terminalApp([]), notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)])])
+            TwoDisplayDesk.focus(TwoDisplayDesk.external.id, in: &state)
+        } else {
+            put(&state, pid: 502, window: 21, inZone: 2)
+            _ = observeOnA(&state, [terminalApp([Fixtures.window(11, TwoDisplayDesk.terminalFrame)]), notesApp([])])
+            TwoDisplayDesk.focus(TwoDisplayDesk.macBook.id, in: &state)
+        }
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test(arguments: [true, false])
+    func
+        `on fixture A a new window of an app seated in the workspace the MacBook shows, opening on the AW2724HF, goes to that seat on the MacBook and takes the keyboard`(
+            onTheMacBook: Bool
+        ) throws
+    {
+        var state = deskSeatingAway(onTheMacBook: onTheMacBook)
+        let (seatDisplay, openedOn) =
+            onTheMacBook
+            ? (TwoDisplayDesk.macBook.id, TwoDisplayDesk.external.id)
+            : (TwoDisplayDesk.external.id, TwoDisplayDesk.macBook.id)
+        let seatWorkspace = try #require(state.desk.shown[seatDisplay])
+        let openedWorkspace = try #require(state.desk.shown[openedOn])
+        let zone = try zones(state, of: seatWorkspace)[onTheMacBook ? 0 : 1]
+        let before = state.desk
+        let apps =
+            onTheMacBook
+            ? [
+                terminalApp([Fixtures.window(12, onTheExternal)]),
+                notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+            ]
+            : [
+                terminalApp([Fixtures.window(11, TwoDisplayDesk.terminalFrame)]),
+                notesApp([Fixtures.window(22, TwoDisplayDesk.terminalFrame)]),
+            ]
+        let binding = onTheMacBook ? terminal(12) : notesOnA(22)
+
+        let effects = observeOnA(&state, apps)
+
+        #expect(placement(state, 3, in: seatWorkspace) == .zone(id: zone, display: seatDisplay))
+        #expect(state.workspaces.first { $0.id == openedWorkspace }?.members[member(3)] == nil)
+        #expect(state.windows[key(3)]?.display == seatDisplay)
+        #expect(
+            effects == [
+                .restore(window: key(3), binding: binding, frame: onTheMacBook ? macBookLeft : externalRight),
+                .focus(window: key(3), binding: binding),
+            ])
+        #expect(state.desk.shown == before.shown)
+        #expect(state.desk.previous == before.previous)
+        #expect(state.focusedDisplay == seatDisplay)
+    }
+
+    @Test
+    func
+        `on fixture A a seated app's new window opening on the other display while the left button is down waits, then goes to its seat once the button is up`()
+    {
+        var state = deskSeatingAway(onTheMacBook: true)
+        let apps = [
+            terminalApp([Fixtures.window(12, onTheExternal)]),
+            notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+        ]
+
+        #expect(observeOnA(&state, apps, isLeftMouseDown: true) == [])
+        #expect(state.windows[key(3)] == nil)
+
+        #expect(
+            observeOnA(&state, apps) == [
+                .restore(window: key(3), binding: terminal(12), frame: macBookLeft),
+                .focus(window: key(3), binding: terminal(12)),
+            ])
+    }
+
+    @Test
+    func
+        `on fixture A a seated app's new window stays free where it opened when the workspace that seats it already has a window of that app`()
+        throws
+    {
+        var state = TwoDisplayDesk.launched()
+        put(&state, pid: 501, window: 11, inZone: 1)
+        TwoDisplayDesk.focus(TwoDisplayDesk.external.id, in: &state)
+        let aw = state.desk.shown[TwoDisplayDesk.external.id]
+
+        let effects = observeOnA(
+            &state,
+            [
+                terminalApp([Fixtures.window(11, macBookLeft), Fixtures.window(12, onTheExternal)]),
+                notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+            ])
+
+        #expect(effects == [])
+        let macBookWorkspace = state.desk.shown[TwoDisplayDesk.macBook.id]
+        #expect(
+            placement(state, 1, in: macBookWorkspace)
+                == .zone(id: try zones(state, of: macBookWorkspace)[0], display: TwoDisplayDesk.macBook.id))
+        #expect(placement(state, 3, in: aw) == .free(frame: onTheExternal, display: TwoDisplayDesk.external.id))
+    }
+
+    @Test
+    func
+        `two new windows of a seated app opening on the other display in one observation: the first goes to the seat, the second stays free where it opened`()
+        throws
+    {
+        var state = deskSeatingAway(onTheMacBook: true)
+        let macBookWorkspace = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
+        let aw = try #require(state.desk.shown[TwoDisplayDesk.external.id])
+        let second = Frame(x: 200, y: -800, width: 800, height: 500)
+
+        let effects = observeOnA(
+            &state,
+            [
+                terminalApp([Fixtures.window(12, onTheExternal), Fixtures.window(13, second)]),
+                notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+            ])
+
+        #expect(
+            placement(state, 3, in: macBookWorkspace)
+                == .zone(id: try zones(state, of: macBookWorkspace)[0], display: TwoDisplayDesk.macBook.id))
+        #expect(placement(state, 4, in: aw) == .free(frame: second, display: TwoDisplayDesk.external.id))
+        #expect(
+            effects == [
+                .restore(window: key(3), binding: terminal(12), frame: macBookLeft),
+                .focus(window: key(3), binding: terminal(12)),
+            ])
+    }
+
+    @Test
+    func
+        `on fixture A a new window of an app seated both where it opened and in the other display's workspace takes the seat where it opened`()
+        throws
+    {
+        var state = TwoDisplayDesk.launched()
+        _ = observeOnA(&state, [terminalApp([]), notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)])])
+        let terminalID = BundleID(rawValue: "com.apple.Terminal")
+        let macBookWorkspace = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
+        let aw = try #require(state.desk.shown[TwoDisplayDesk.external.id])
+        for (workspace, zoneIndex) in [(macBookWorkspace, 0), (aw, 1)] {
+            let index = try #require(state.workspaces.firstIndex { $0.id == workspace })
+            let zone = try zones(state, of: workspace)[zoneIndex]
+            state.workspaces[index].arrangements[state.currentConfiguration]?.seats = [zone: [terminalID]]
+        }
+        expectInvariantsHold(state)
+        let desk = state.desk
+
+        let effects = observeOnA(
+            &state,
+            [
+                terminalApp([Fixtures.window(12, onTheExternal)]),
+                notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+            ])
+
+        #expect(
+            placement(state, 3, in: aw) == .zone(id: try zones(state, of: aw)[1], display: TwoDisplayDesk.external.id))
+        #expect(effects == [.restore(window: key(3), binding: terminal(12), frame: externalRight)])
+        #expect(state.workspaces.first { $0.id == macBookWorkspace }?.members[member(3)] == nil)
+        #expect(state.desk.shown == desk.shown)
+    }
+
+    @Test
+    func
+        `a new window of an app seated only in a hidden workspace joins where it opened, free, and no display switches`()
+        throws
+    {
+        var state = TwoDisplayDesk.launched()
+        _ = observeOnA(&state, [terminalApp([]), notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)])])
+        TwoDisplayDesk.focus(TwoDisplayDesk.macBook.id, in: &state)
+        let macBookWorkspace = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
+        _ = state.handle(.newWorkspace)
+        if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
+        _ = state.handle(.setBuildMode(false))
+        let hidden = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
+        _ = state.handle(.switchTo(macBookWorkspace))
+        let index = try #require(state.workspaces.firstIndex { $0.id == hidden })
+        let zone = try zones(state, of: hidden)[0]
+        state.workspaces[index].arrangements[state.currentConfiguration]?.seats = [
+            zone: [BundleID(rawValue: "com.apple.Terminal")]
+        ]
+        expectInvariantsHold(state)
+        let desk = state.desk
+        let aw = try #require(desk.shown[TwoDisplayDesk.external.id])
+        #expect(!desk.shown.values.contains(hidden))
+
+        let effects = observeOnA(
+            &state,
+            [
+                terminalApp([Fixtures.window(12, onTheExternal)]),
+                notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+            ])
+
+        #expect(effects == [])
+        let joined = try #require(state.windows.values.first { $0.binding.windowID == 12 }?.key)
+        let owner = state.workspaces.first { $0.members.values.contains { $0.window == joined } }?.id
+        #expect(owner == aw)
+        #expect(state.desk == desk)
+    }
+
+    @Test(arguments: ["build mode", "name prompt", "show all", "arrangement B", "left alone"])
+    func
+        `no seat moves a new window to the other display in build mode (a new workspace's name prompt open, which is also build mode), during show all, in the first scan of arrangement B (same displays, the AW2724HF made main, so the configuration and its seats stay but the scan is not settled), or when it opens left alone`(
+            when: String
+        ) throws
+    {
+        var state = deskSeatingAway(onTheMacBook: true)
+        let macBookWorkspace = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
+        var displays = Fixtures.arrangementA
+        var window = Fixtures.window(12, onTheExternal)
+        switch when {
+        case "build mode": _ = state.handle(.setBuildMode(true))
+        case "name prompt": _ = state.handle(.newWorkspace)
+        case "show all": _ = state.handle(.showAll)
+        case "arrangement B":
+            displays = Fixtures.arrangementB
+            window = Fixtures.window(12, Frame(x: 100, y: 100, width: 800, height: 500))
+        default: window = Fixtures.window(12, onTheExternal, isAppHidden: true)
+        }
+        let configuration = state.currentConfiguration
+        let view = state.desk.view
+
+        _ = observe(
+            &state, [terminalApp([window]), notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)])],
+            displays: displays)
+
+        #expect(state.currentConfiguration == configuration)
+        let joined = try #require(state.windows.values.first { $0.binding.windowID == 12 }?.key)
+        let owner = state.workspaces.first { $0.members.values.contains { $0.window == joined } }?.id
+        #expect(owner == state.desk.shown[TwoDisplayDesk.external.id])
+        #expect(owner != macBookWorkspace)
+        #expect(state.windows[joined]?.display == TwoDisplayDesk.external.id)
+        #expect(state.desk.view == view)
+    }
+
+    @Test(arguments: [true, false])
+    func `a relaunch and a first launch move no new window to its seat on the other display`(isRelaunch: Bool) throws {
+        let persisted = isRelaunch ? deskSeatingAway(onTheMacBook: true) : nil
+        let halves = [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)]
+        let variants =
+            isRelaunch
+            ? [:]
+            : [
+                1: [
+                    VariantDefinition(
+                        name: "Variant 1", zones: halves,
+                        seats: [VariantSeat(zone: 1, apps: [BundleID(rawValue: "com.apple.Terminal")])])
+                ]
+            ]
+        var state = WorkspaceState()
+
+        let effects = state.handle(
+            .launched(
+                persisted: persisted,
+                observation: Fixtures.observation(
+                    displays: Fixtures.arrangementA,
+                    apps: [
+                        terminalApp([Fixtures.window(12, onTheExternal)]),
+                        notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+                    ]),
+                bootSession: Fixtures.bootSession, variants: variants))
+
+        expectInvariantsHold(state)
+        let macBookWorkspace = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
+        let aw = try #require(state.desk.shown[TwoDisplayDesk.external.id])
+        #expect(
+            state.workspaces.first { $0.id == macBookWorkspace }?.arrangements[state.currentConfiguration]?.seats
+                .isEmpty == false)
+        let joined = try #require(state.windows.values.first { $0.binding.windowID == 12 }?.key)
+        let member = try #require(
+            state.workspaces.first { $0.id == aw }?.members.values.first { $0.window == joined }?.id)
+        #expect(
+            placement(state, member.rawValue, in: aw)
+                == .free(frame: onTheExternal, display: TwoDisplayDesk.external.id))
+        #expect(effects.allSatisfy { if case .restore(joined, _, _) = $0 { false } else { true } })
+        #expect(effects.allSatisfy { if case .focus(joined, _) = $0 { false } else { true } })
+        if let persisted { #expect(state.desk.shown == persisted.desk.shown) }
+    }
+
+    @Test
+    func
+        `in one observation a seat-moved new window followed by a ruled one whose hidden workspace replaces the seat's: the ruled one decides and the seated one parks in its zone`()
+        throws
+    {
+        var state = deskSeatingAway(onTheMacBook: true)
+        let macBookWorkspace = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
+        let aw = try #require(state.desk.shown[TwoDisplayDesk.external.id])
+        _ = state.handle(.newWorkspace)
+        if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
+        _ = state.handle(.setBuildMode(false))
+        let hidden = try #require(state.desk.shown[TwoDisplayDesk.external.id])
+        _ = state.handle(.switchTo(aw))
+        let hiddenIndex = try #require(state.workspaces.firstIndex { $0.id == hidden })
+        let number = try #require(state.workspaces[hiddenIndex].number)
+        #expect(
+            state.handle(
+                .appRulesChanged(
+                    rules: [AppRule(app: chrome, workspace: number)],
+                    preferredDisplays: [number: TwoDisplayDesk.macBook.id])) == [])
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[TwoDisplayDesk.macBook.id] == macBookWorkspace)
+        #expect(state.desk.shown[TwoDisplayDesk.external.id] == aw)
+
+        let effects = observeOnA(
+            &state,
+            [
+                terminalApp([Fixtures.window(12, onTheExternal)]),
+                notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+                chromeApp([Fixtures.window(61, Frame(x: 200, y: -800, width: 800, height: 500))]),
+            ])
+
+        let seated = try #require(state.windows.values.first { $0.binding.windowID == 12 }?.key)
+        let ruled = try #require(state.windows.values.first { $0.binding.windowID == 61 }?.key)
+        let seatedMember = try #require(
+            state.workspaces.first { $0.id == macBookWorkspace }?.members.values.first { $0.window == seated }?.id)
+        let zone = try zones(state, of: macBookWorkspace)[0]
+        if case .zone(zone, _)? = placement(state, seatedMember.rawValue, in: macBookWorkspace) {
+        } else {
+            Issue.record("the seated window is not in the seat's zone")
+        }
+        #expect(state.workspaces[hiddenIndex].members.values.contains { $0.window == ruled })
+        #expect(state.desk.shown[TwoDisplayDesk.macBook.id] == hidden)
+        #expect(state.desk.shown[TwoDisplayDesk.external.id] == aw)
+        if case .parked = state.windows[seated]?.visibility {} else { Issue.record("the seated window is not parked") }
+        #expect(effects.allSatisfy { if case .focus(seated, _) = $0 { false } else { true } })
     }
 }

@@ -160,6 +160,7 @@ struct RandomEvents {
         } else if roll < 0.7 {
             bringBackOneLeftAloneWindow(seenBy: state)
         }
+        openSeatedWindowElsewhere(seenBy: state)
         return .observed(observation())
     }
 
@@ -698,6 +699,52 @@ struct RandomEvents {
             y: Double.random(in: display.minY..<display.maxY, using: &escapes))
         apps[app].windows[index].frame.x = centre.x - apps[app].windows[index].frame.width / 2
         apps[app].windows[index].frame.y = centre.y - apps[app].windows[index].frame.height / 2
+    }
+
+    /// When a display shows a workspace that seats an app with no app rule
+    /// and holds no window of it, now and then a new standard window of that
+    /// app, running and not hidden, opens centred on another display whose
+    /// workspace does not seat it, so that it goes to its seat on the first
+    /// display: the other draws seldom meet that desk. Only in the normal
+    /// view with no name prompt, the button up and the displays the ones
+    /// `state` knows. Drawn from `escapes`, like `crossOneShownWindow`, and
+    /// only then, so that it barely changes which other events a seed draws.
+    private mutating func openSeatedWindowElsewhere(seenBy state: WorkspaceState) {
+        guard state.desk.view == .normal, state.namePrompt == nil, !isButtonDown, !isSessionLocked,
+            state.displays.allSatisfy(displays.contains), displays.allSatisfy(state.displays.contains)
+        else { return }
+        func seats(_ workspace: Workspace?) -> Set<BundleID> {
+            guard let arrangement = workspace?.arrangements[state.currentConfiguration],
+                let layout = arrangement.zoneLayout
+            else { return [] }
+            return Set(layout.zones.flatMap { arrangement.seats[$0.id] ?? [] })
+        }
+        let ruled = Set(state.appRules.map(\.app))
+        let openings = displays.flatMap { seatDisplay in
+            let workspace = state.shownWorkspace(on: seatDisplay.id)
+            let present = Set(workspace?.members.values.map(\.app) ?? [])
+            return seats(workspace).subtracting(present).subtracting(ruled).sorted { $0.rawValue < $1.rawValue }
+                .flatMap { app in
+                    displays.filter { $0.id != seatDisplay.id && !seats(state.shownWorkspace(on: $0.id)).contains(app) }
+                        .flatMap { display in
+                            apps.indices.filter {
+                                apps[$0].bundleID == app && !apps[$0].isKoko && apps[$0].isAnswering
+                                    && apps[$0].policy == .regular && !apps[$0].windows.contains(where: \.isAppHidden)
+                            }
+                            .map { (app: $0, display: display) }
+                        }
+                }
+        }
+        guard !openings.isEmpty, Double.random(in: 0..<1, using: &escapes) < 0.3,
+            let (app, display) = openings.randomElement(using: &escapes)
+        else { return }
+        let visible = display.visibleFrame
+        apps[app].windows.append(
+            WindowCandidate(
+                role: "AXWindow", subrole: "AXStandardWindow", windowID: newWindowID(),
+                frame: Frame(
+                    x: visible.x + visible.width / 4, y: visible.y + visible.height / 4, width: visible.width / 2,
+                    height: visible.height / 2), title: "Window 1"))
     }
 
     /// A window left alone comes back: restored from the Dock, out of native

@@ -20,7 +20,7 @@ User's vision, in their words (translated): "Something practical: a shortcut or 
 13. Bringing a window that belongs to another workspace: moves it by default; holding ⌥ on drop (or "Share" in the "+" menu) shares it instead.
 14. Removing/moving: ⌃⌥⌘⇧1–9 sends the front window to workspace n; in build mode each window/zone has an ✕ to remove it from the workspace.
 15. Day to day (outside build mode): dragging any window shows the zones; dropping snaps and updates the live workspace. Holding ⇧ while dragging = free placement, and the free frame is remembered too.
-16. New window opening while in a workspace: joins it; if the workspace has a "missing" zone waiting for that app, it fills it; otherwise it stays where macOS opened it. koko never re-arranges what the user arranged.
+16. New window opening while in a workspace: joins it; if the workspace has a "missing" zone waiting for that app, it fills it; otherwise it stays where macOS opened it. koko never re-arranges what the user arranged. (Amended by daily-workflow-gaps Issues 03 and 18: an app rule, or a seat in the workspace another display shows, sends the new window there.)
 17. Missing apps on entering a workspace (setting = show): a discreet HUD "Chrome and Slack missing — Open", fades after a few seconds; clicking opens and fits them.
 18. First launch with windows open and no workspaces: everything open becomes "Workspace 1", nothing moves.
 19. ⌘Tab / Dock to an app: if the app has a visible window in the current workspace, focus it; only otherwise switch to the workspace that owns the activated window.

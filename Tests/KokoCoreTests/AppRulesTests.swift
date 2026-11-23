@@ -429,6 +429,34 @@ struct AppRulesTests {
             ])
     }
 
+    /// `desk()` with Chrome seated in zone 1 of Workspace 3, which the
+    /// AW2724HF shows and which has no Chrome window. A rule to Workspace 1
+    /// is one whose workspace is shown where the window opens.
+    @Test(arguments: [2, 1])
+    func `an app rule wins over a seat in the workspace the other display shows`(ruledTo number: Int) throws {
+        var state = desk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace3 })
+        let zone = try #require(
+            state.workspaces[index].arrangements[state.currentConfiguration]?.zoneLayout?.zones.first?.id)
+        state.workspaces[index].arrangements[state.currentConfiguration]?.seats = [zone: [chrome]]
+        expectInvariantsHold(state)
+        setRules(&state, [rule(chrome, to: number)])
+
+        let effects = observe(&state, [terminal, notes, chromeApp([Fixtures.window(31, chromeFrame)])])
+
+        let chromeKey = try key(of: 31, in: state)
+        #expect(!state.workspaces[index].members.values.contains { $0.app == chrome })
+        if number == 2 {
+            #expect(owner(of: chromeKey, in: state) == workspace2)
+            #expect(state.desk.shown == [macBook: workspace2, external: workspace3])
+        } else {
+            #expect(owner(of: chromeKey, in: state) == workspace1)
+            #expect(placement(of: chromeKey, in: state) == .free(frame: chromeFrame, display: macBook))
+            #expect(effects == [])
+            #expect(state.desk.shown == [macBook: workspace1, external: workspace3])
+        }
+    }
+
     /// As for any seated newcomer left alone (`seatNewcomer`), the window gets
     /// the zone and is not moved, not even when it comes back.
     @Test func `a ruled window that opens left alone gets its seat's zone and keeps it through its comeback`()

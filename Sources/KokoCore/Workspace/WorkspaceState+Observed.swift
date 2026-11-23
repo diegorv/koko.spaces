@@ -232,8 +232,10 @@ extension WorkspaceState {
     /// desk is re-asserted; then, once the left mouse button is up, newcomers
     /// join and, with `seatsNewcomers`, go to their app's seat
     /// (`seatNewcomer`); with the displays settled, a ruled newcomer
-    /// (`ruledWorkspace`) joins its rule's workspace instead and the desk
-    /// follows it (`followAppRules`). Then escaped windows are parked again
+    /// (`ruledWorkspace`) joins its rule's workspace instead and, outside a
+    /// relaunch, one with no rule whose app is seated in the workspace
+    /// another display shows (`seatingWorkspace`) joins that workspace; the
+    /// desk follows both (`followAppRules`). Then escaped windows are parked again
     /// and, with the displays settled, windows over the bar are moved below
     /// it (`keepBelowBar`), their restores ahead of the rest. The seat
     /// restores follow the comeback's restores and come before its parks;
@@ -286,6 +288,14 @@ extension WorkspaceState {
         var ruled: [WindowKey] = []
         for newcomer in decision.newcomers {
             if isSettled, let index = ruledWorkspace(of: newcomer.app, openedOn: newcomer.display) {
+                ruled.append(joinWorkspace(at: index, on: newcomer.display, newcomer.candidate, of: newcomer.app))
+                continue
+            }
+            // Asked after the earlier newcomers joined, so a second new
+            // window of the app finds the first in the seat's workspace.
+            if isSettled, seatsNewcomers,
+                let index = seatingWorkspace(of: newcomer.app, newcomer.candidate, openedOn: newcomer.display)
+            {
                 ruled.append(joinWorkspace(at: index, on: newcomer.display, newcomer.candidate, of: newcomer.app))
                 continue
             }

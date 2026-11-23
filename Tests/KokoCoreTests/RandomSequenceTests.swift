@@ -111,6 +111,7 @@ struct RandomSequenceTests {
         var switchesLeavingTheOtherDisplays = 0
         var ruledJoins = 0
         var ruledSwitches = 0
+        var seatsOnTheOtherDisplay = 0
         var workspaceMoves = 0
         var zoneSizeReports = 0
         // Six times the other tests' length: crossings by a drop need a
@@ -170,6 +171,7 @@ struct RandomSequenceTests {
                 let ruled = Self.ruledJoins(in: observation, before: before, after: state)
                 ruledJoins += ruled
                 if ruled > 0, state.desk.shown != before.desk.shown { ruledSwitches += 1 }
+                seatsOnTheOtherDisplay += Self.seatsOnTheOtherDisplay(in: observation, before: before, after: state)
                 unplugHides += Self.workspacesHiddenAsReturning(before: before, after: state)
                 replugRestores += Self.returningWorkspacesShownAgain(before: before, after: state)
             case .activated:
@@ -309,6 +311,7 @@ struct RandomSequenceTests {
         #expect(switchesLeavingTheOtherDisplays > 0, "seed \(seed)")
         #expect(ruledJoins > 0, "seed \(seed)")
         #expect(ruledSwitches > 0, "seed \(seed)")
+        #expect(seatsOnTheOtherDisplay > 0, "seed \(seed)")
         #expect(workspaceMoves > 0, "seed \(seed)")
         #expect(zoneSizeReports > 0, "seed \(seed)")
     }
@@ -553,6 +556,33 @@ struct RandomSequenceTests {
                 let rule = after.appRules.first(where: { $0.app == window.fingerprint.app }),
                 let owner = after.workspaces.first(where: { $0.members.values.contains { $0.window == window.key } }),
                 owner.number == rule.workspace,
+                let candidate = observation.apps.first(where: { $0.pid == window.binding.pid }).flatMap({ app in
+                    if case .answered(let candidates) = app.answer {
+                        candidates.first { $0.windowID == window.binding.windowID }
+                    } else {
+                        nil
+                    }
+                }),
+                let display = before.displays.first(where: { $0.frame.rect.contains(candidate.frame.center) })
+            else { return false }
+            return before.desk.shown[display.id] != owner.id
+        }
+    }
+
+    /// The windows `observation` saw for the first time, of an app with no
+    /// rule, that joined a workspace in a zone while the display holding
+    /// their centre showed another one: a seat on the other display.
+    private static func seatsOnTheOtherDisplay(
+        in observation: Observation, before: WorkspaceState, after: WorkspaceState
+    )
+        -> Int
+    {
+        after.windows.values.count { window in
+            guard before.windows[window.key] == nil,
+                !after.appRules.contains(where: { $0.app == window.fingerprint.app }),
+                let owner = after.workspaces.first(where: { $0.members.values.contains { $0.window == window.key } }),
+                let member = owner.members.values.first(where: { $0.window == window.key }),
+                case .zone? = owner.arrangements[after.currentConfiguration]?.placements[member.id],
                 let candidate = observation.apps.first(where: { $0.pid == window.binding.pid }).flatMap({ app in
                     if case .answered(let candidates) = app.answer {
                         candidates.first { $0.windowID == window.binding.windowID }

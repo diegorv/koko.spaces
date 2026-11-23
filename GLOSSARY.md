@@ -65,11 +65,11 @@ A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…
 _Avoid_: preset, library layout, shared layout
 
 **Seat**:
-An app a variant names for one of its zones, per display configuration. Snapping a window to a zone seats its app there; a seated app's window that opens in or joins the workspace goes to that zone, and a variant change gathers it from a hidden workspace. A seat outlives its window.
+An app a variant names for one of its zones, per display configuration. Snapping a window to a zone seats its app there; a seated app's window that opens in or joins the workspace goes to that zone, and a variant change gathers it from a hidden workspace. A seated app's new window that opens on another display, whose workspace does not seat it, goes to its seat when this workspace is shown and has no window of the app yet. A seat never switches a display. A seat outlives its window.
 _Avoid_: slot, pin, preset (alone)
 
 **App rule**:
-An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, and the desk follows it there. It never moves a window koko already tracks.
+An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, and the desk follows it there. It never moves a window koko already tracks. A rule wins over a seat: a ruled app's new window is never moved by a seat elsewhere.
 _Avoid_: window rule, on-window-detected, home workspace
 
 **Placement**:

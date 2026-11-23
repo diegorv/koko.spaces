@@ -164,6 +164,36 @@ struct CrossingDisplaysTests {
         #expect(state.workspaces[source].arrangements.values.allSatisfy { $0.placements[memberID] == nil })
     }
 
+    /// Issue 04 owner answer 2.3 (consistency review): a crossing never seats a window.
+    @Test
+    func `a seated app's window moved onto the other display by another app stays free there, and no seat moves it`()
+        throws
+    {
+        let arrangement = Self.arrangements[0]
+        var state = desk(arrangement)
+        let moving = try key(state, terminalBinding)
+        let target = try index(state, of: state.desk.shown[external])
+        let zone = try #require(
+            state.workspaces[target].arrangements[state.currentConfiguration]?.zoneLayout?.zones.first?.id)
+        state.workspaces[target].arrangements[state.currentConfiguration]?.seats = [
+            zone: [BundleID(rawValue: "com.apple.Terminal")]
+        ]
+        expectInvariantsHold(state)
+        let moved = arrangement.movedToTheExternal
+        let visible = try #require(arrangement.displays.first { $0.id == external }?.visibleFrame)
+        #expect(visible.rect.contains(moved.rect))
+
+        let effects = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: arrangement.displays, apps: [terminal(moved), notes(arrangement.onTheExternal)])))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(owner(state, of: moving) == state.workspaces[target].id)
+        #expect(placement(state, of: moving) == .free(frame: moved, display: external))
+    }
+
     @Test(arguments: arrangements, ["a display change", "a pending re-assert", "koko moving it", "koko's drag"])
     func `the same sighting changes no membership while the displays are unsettled, koko moves it or its drag holds it`(
         arrangement: OwnerDesk, gate: String

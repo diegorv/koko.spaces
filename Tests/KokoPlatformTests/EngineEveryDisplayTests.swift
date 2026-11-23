@@ -731,4 +731,44 @@ struct EngineEveryDisplayTests {
         #expect(windowSystem.frame(of: 11) == arrangement.onMain)
         #expect(!windowSystem.calls.contains(.focus(newcomer.binding)))
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func
+        `on arrangement A a seated app's new window opening on the AW2724HF is restored into its seat on the MacBook and focused`()
+        async throws
+    {
+        let arrangement = Self.arrangements[0]
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: arrangement.onMain),
+            Self.app(pid: 502, "com.apple.Notes", windowID: 21, frame: arrangement.onOther),
+        ])
+        let engine = await launchedEngine(arrangement, windowSystem)
+        let macBook = try #require(arrangement.displays.first { $0.isMain })
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        await engine.process(.putFrontWindowInZone(1))
+        await engine.waitForEffects()
+        let zoneFrame = try #require(windowSystem.frame(of: 11))
+        #expect(zoneFrame != arrangement.onMain)
+
+        windowSystem.apps[0].answer = .answered([])
+        await engine.process(
+            .observed(await windowSystem.observe(displays: arrangement.displays, time: .seconds(1))))
+        windowSystem.apps[0].answer = .answered([
+            WindowCandidate(
+                role: "AXWindow", subrole: "AXStandardWindow", windowID: 12, frame: arrangement.movedToOther)
+        ])
+        await engine.process(
+            .observed(await windowSystem.observe(displays: arrangement.displays, time: .seconds(2))))
+        await engine.waitForEffects()
+
+        #expect(engine.state.invariantViolations() == [])
+        #expect(windowSystem.frame(of: 12) == zoneFrame)
+        let visible = macBook.visibleFrame
+        #expect(zoneFrame.x >= visible.x && zoneFrame.x + zoneFrame.width <= visible.x + visible.width)
+        #expect(zoneFrame.y >= visible.y && zoneFrame.y + zoneFrame.height <= visible.y + visible.height)
+        let newcomer = try #require(engine.state.windows.values.first { $0.binding.windowID == 12 })
+        #expect(newcomer.display == macBook.id)
+        #expect(windowSystem.calls.contains(.focus(newcomer.binding)))
+        #expect(windowSystem.frame(of: 21) == arrangement.onOther)
+    }
 }
