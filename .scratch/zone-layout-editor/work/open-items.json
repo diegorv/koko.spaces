@@ -1,0 +1,950 @@
+[
+  {
+    "item": "plonk-port-fit",
+    "verdict": "corrected",
+    "final_answer": "Yes, the pure geometry ports onto koko's types. koko's ZoneRect, FractionRect and Clamped are trimmed copies of Plonk's, with the same x/y/w/h Double fields, the same top-left origin and the same fractions of the visible frame. The only renames are FracRect to FractionRect and frac to fraction, and declarations need `package` access. Some functions are already in koko: overlaps, union, neighbour, nearest and covered (Sources/KokoCore/Zones/ZoneGeometry.swift:33-110). Their tests are ported too (ZoneGeometryTests.swift:10-18, ZoneLayoutTests.swift:37-124, BuiltInTemplatesTests.swift).\n\nWhat is left to copy: split and removeAndHeal, plus snapValue and grid. minSide can reuse koko's minimumZoneFraction, which is also 0.1. The archived Issue drops keyboard editing, so adjust is optional (.scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:11).\n\nPlonk's stops (fifths and sixths) should not be ported. The Issue asks for halves, thirds and quarters, which koko's magnetStops already has. Adding the fifths would break the existing ZoneDividerTests case that drags a Halves divider to 0.42 and expects it to stay there: 0.42 - 0.4 = 0.019999999999999962, which is under the 0.02 tolerance, so it would snap to 0.4.\n\nWhat does need porting is the `to edges:` part of magnet. The Issue asks for a snap to neighbouring edges, so koko's internal magnet(_:tolerance:) and movingDivider both gain an edges input.\n\nRightClickCatcher pulls in nothing from the rest of Plonk, only SwiftUI and AppKit. Its comment is about macOS 13, and koko targets macOS 26.\n\nADR-0008 says to copy, tidy to koko's standards, port the tests with the code and keep the MIT text in a root notices file. koko does this with a 'Copied from Plonk (MIT, Copyright (c) 2026 ostapondo), <path>' header on each copied file and line 11 of THIRD_PARTY_NOTICES.md.",
+    "corrections": [
+      {
+        "claim": "nearest, covered, index(named:), duplicateName and withoutDuplicateNames were not checked for presence in koko; the spanning/covered/neighbour/nearest tests were not checked.",
+        "correction": "nearest and covered are already ported, along with union and neighbour. Their Plonk tests (ZoneSetEditingTests, spanning through spanningAZoneWithItselfChangesNothing) are already ported as backtick tests in ZoneLayoutTests. Only the name functions are absent, and they are not needed because koko has no zone names.",
+        "evidence": "koko Sources/KokoCore/Zones/ZoneGeometry.swift:70-84 (nearest), 89-96 (covered), 33-37 (union), 46-61 (neighbour). Tests/KokoCoreTests/ZoneLayoutTests.swift:1 header 'Ported from Plonk ... (ZoneSetEditingTests)', tests at 37, 42, 51, 57, 64, 72, 79, 88, 95, 104, 110, 116, 120, 124."
+      },
+      {
+        "claim": "`stops`: ports as-is, or koko's magnetStops is kept.",
+        "correction": "Do not port Plonk's stops. The Issue asks for halves, thirds, quarters and neighbouring edges, which is koko's magnetStops plus edges. Plonk's 2...6 stops add 1/5..4/5 and 1/6, 5/6. With 2/5 = 0.4 as a stop, the existing ZoneDividerTests case 'Halves, zone 0 right edge to 0.42, expect 0.42' would snap to 0.4, because abs(0.4-0.42) = 0.019999999999999962 < magnetDistance 0.02. That test would fail.",
+        "evidence": "Issue 01-zone-layout-editor.md:6; koko ZoneGeometry+Divider.swift:14; Plonk Zones.swift:69-75; Tests/KokoCoreTests/ZoneDividerTests.swift:55-57; DragTuning.swift:21 (magnetDistance 0.02); float check: python 0.42-0.4."
+      },
+      {
+        "claim": "Not checked whether koko tests or callers depend on the 5 stops.",
+        "correction": "The only caller of koko's magnet is movingDivider, which uses a fixed tolerance, DragTuning.standard.magnetDistance. ZoneDividerTests checks the stops indirectly: 0.49 goes to 0.5, 0.34 goes to 1/3, 0.42 stays 0.42, and the tolerance is 0.02. Also, koko's magnet, magnetStops and minimumZoneFraction are internal, not package. Only movingDivider and Edge are package.",
+        "evidence": "grep of Sources and Tests: magnet appears only at ZoneGeometry+Divider.swift:18 and 89. ZoneDividerTests.swift:48-57 and 100-102. ZoneGeometry+Divider.swift:11, 14, 18 (no `package`) vs 5 and 40."
+      },
+      {
+        "claim": "`adjust` ports as-is and its tests should be ported for the new functions.",
+        "correction": "adjust does port as-is, but the archived Issue explicitly drops keyboard editing, and adjust is Plonk's keyboard step (FullscreenZoneEditorView.swift:177-178). Unless the owner wants arrow-key editing, adjust and its seven tests (anArrowMovesAZoneByOneGridStep through anIndexOutsideTheSetAdjustsNothing) are not needed. snapValue and grid are still needed by split.",
+        "evidence": "Issue 01-zone-layout-editor.md:11 ('zone names, per-layout gaps and keyboard editing are dropped'); Plonk Zones.swift:234-261; Plonk ZoneGeometryTests.swift:185-223."
+      },
+      {
+        "claim": "Porting Plonk's magnet adds `edges:`, a decision for the owner; ZoneCanvas drag code is replaced by movingDivider.",
+        "correction": "The Issue already settles this: the editor reuses movingDivider and adds the snap to neighbouring edges. So movingDivider itself needs an edges input, and today it has none. Plonk derives those edges from the zones not being moved (ZoneCanvas.edges(on:excluding:)), and movingDivider would have to exclude its own run's edges in the same way. A second difference: movingDivider's tolerance is a fixed 0.02 of the frame, while Plonk's is 12 points converted per canvas size.",
+        "evidence": "Issue 01-zone-layout-editor.md:6; koko ZoneGeometry+Divider.swift:40 and 89; Plonk ZoneCanvas.swift:39-40 (magnetPoints 12), 126-142 (pull), 158-162 (edges excluding moved)."
+      },
+      {
+        "claim": "Plonk ZoneCanvas `apply` and `pull` move edges by clamping and do not heal runs.",
+        "correction": "This is partly true. Plonk does move several zones together: begin() collects every zone whose edge is within a 12-point band, so it acts like a divider. But the grouping is by proximity, not koko's run-growing, and a drag that would overlap is dropped (lastValid) rather than clamped to the minimum. The conclusion stands: replace this code with movingDivider rather than port it.",
+        "evidence": "Plonk ZoneCanvas.swift:27-30 (resize items 'behave like a divider'), 86-99 (lastValid), 194-217 (begin with 12-point band), 222-249 (apply)."
+      },
+      {
+        "claim": "Symbols the editor views reference: ZoneCanvas.swift and FullscreenZoneEditorView.swift.",
+        "correction": "The prior check missed ZoneCanvas+Drawing.swift (84 lines). It holds the delete button that calls removeAndHeal and is only shown when count > 1, plus Ink.zone(index) for colours. koko already has the Ink palette as ZoneOverlayAppearance.palette. FullscreenZoneEditorView also depends on AppModel, String(localized:), Config.gapLimit and the zone-name API.",
+        "evidence": "Plonk ZoneCanvas+Drawing.swift:12, 34-36; FullscreenZoneEditorView.swift:10, 56, 76, 150, 160, 200-218; koko Sources/KokoPlatform/ZoneOverlay/ZoneOverlayAppearance.swift:2, 10."
+      },
+      {
+        "claim": "Plonk ZoneRect line evidence: name 17-24, init?(dict:) 26-31, cleanName/decoder 43-82.",
+        "correction": "The actual lines: the name field is at 18, nameLimit at 22, the init at 24-27, init?(dict:) at 29-38, frac at 40, asDict at 42-46, cleanName at 53-61, isRefusedName at 66-68 and the custom decoder at 75-82. The content of the claim is right.",
+        "evidence": "references/Plonk/App/Sources/plonk/ZoneRect.swift:9-82."
+      },
+      {
+        "claim": "Not checked: koko's deployment target and whether its editor would be SwiftUI or AppKit.",
+        "correction": "koko targets macOS 26 and already uses SwiftUI in the KokoSpaces app target. RightClickCatcher's reason ('SwiftUI on macOS 13 cannot report a right-click') was written for an older OS, so it may or may not still be needed. I did not check whether macOS 26 SwiftUI reports a right-click natively.",
+        "evidence": "Package.swift:1 (swift-tools 6.2), :12 (platforms .macOS(.v26)); import SwiftUI in Sources/KokoSpaces/BuildModePanelView.swift and others; Plonk RightClickCatcher.swift:3-4."
+      },
+      {
+        "claim": "Holes may break koko code that assumes templates tile the display (not checked).",
+        "correction": "No Sources code checks tiling. The only tiling checks are BuiltInTemplatesTests on built-in templates, and the per-move area check in ZoneDividerTests, which compares before and after a move and holds with holes. One thing to watch: ZoneLayout.zone(overlappingMost:) returns the first zone even when the overlap is 0 (the best starts at -infinity), so a placement that sits in a hole after a layout change still maps to zone 1.",
+        "evidence": "grep -i 'tiling|tiles the|area - 1' over Sources finds only native-tiling strings; BuiltInTemplatesTests.swift:29-34; ZoneDividerTests.swift:72-73; ZoneLayout.swift:26-33."
+      }
+    ],
+    "problems": [
+      {
+        "problem": "Adopting Plonk's stops (fifths and sixths) would break an existing koko test and goes beyond the Issue.",
+        "severity": "major",
+        "evidence": "ZoneDividerTests.swift:55-57 expects 0.42 to stay at 0.42. With a 0.4 stop and tolerance 0.02, abs(0.4-0.42) = 0.019999999999999962 < 0.02, so it snaps. Issue 01:6 asks only for halves, thirds and quarters.",
+        "recommendation": "Keep koko's magnetStops. Port only the `to edges:` parameter, for example magnet(_:to edges: [Double] = [], tolerance:)."
+      },
+      {
+        "problem": "movingDivider cannot snap to neighbouring edges, which the Issue requires of the editor's divider drag.",
+        "severity": "major",
+        "evidence": "ZoneGeometry+Divider.swift:40 has no edges parameter. Line 89 calls magnet(position, tolerance:) with stops only. Issue 01:6 says the editor 'adds the snap to neighbouring edges'.",
+        "recommendation": "Extend movingDivider to collect the edges, on the same axis, of zones outside the moved run (as Plonk's ZoneCanvas.edges(on:excluding:) does at :158-162) and pass them to magnet. Add tests next to ZoneDividerTests."
+      },
+      {
+        "problem": "Zones are addressed by index. split appends the new zone at the end, which keeps existing indices. removeAndHeal removes one zone, so every later index shifts. It also does not report which zones grew. koko carries ZoneIDs, accordion marks and seats per zone, and the archived Issue wants a deleted zone's members moved to the zone that grew.",
+        "severity": "major",
+        "evidence": "Plonk Zones.swift:224, 229 (append), 271 (remove), 293 (expand without reporting the indices). koko Zone.swift:3, 8. VariantSeat.swift:5, 15-16 (seats by zone number, or by ZoneID at runtime). TemplateAccordion.swift:5. Issue 01:9 and 19.",
+        "recommendation": "Have the editor work on [Zone], call the [ZoneRect] functions on the rects, and map back: on a split, the kept zone keeps its id and the appended one gets ids.mintZoneID(); on a delete, the input indices above the removed one shift down by one. Either have removeAndHeal also return the grown indices, or diff the rects. The owner decides where seats and members of a deleted zone go when several zones grow, or when none do (a hole)."
+      },
+      {
+        "problem": "split snaps the cut to a 0.05 grid (snapValue), while divider drags use the magnet. That gives two snapping styles in one editor.",
+        "severity": "minor",
+        "evidence": "Plonk Zones.swift:63-65, 215; koko ZoneGeometry+Divider.swift:18-26.",
+        "recommendation": "Keep Plonk's behaviour (a click-split lands on a tidy twentieth) and say so in the editor ticket, or have split use the magnet instead. This is an owner or design choice."
+      },
+      {
+        "problem": "koko ZoneRect does no range check on decode, while Plonk's init?(dict:) does. split and removeAndHeal assume rects inside 0...1.",
+        "severity": "minor",
+        "evidence": "koko ZoneRect.swift:4-15 (synthesized Codable); VariantDefinition.swift:33 and Template.swift:27 decode a plain [ZoneRect]; no 1.0001 or range check anywhere in Sources (grep). Plonk ZoneRect.swift:29-38.",
+        "recommendation": "State in the editor ticket what happens to an out-of-range zone from a hand-edited settings.json: show it as it is, clamp it, or refuse it. This does not block the port."
+      },
+      {
+        "problem": "Ported functions and constants need `package` access, and koko's existing magnet, magnetStops and minimumZoneFraction are internal. Ported tests use `import KokoCore` without @testable, as koko does, so any test that calls magnet directly needs it to be `package`.",
+        "severity": "minor",
+        "evidence": "ZoneGeometry+Divider.swift:11, 14, 18 (internal); koko tests import KokoCore without @testable (ZoneGeometryTests.swift:3, ZoneDividerTests.swift:1); Plonk tests use @testable import plonk (ZoneGeometryTests.swift:3).",
+        "recommendation": "Mark the new split, removeAndHeal, snapValue, grid and an edge-aware magnet `package`. Reuse minimumZoneFraction in place of minSide (both are 0.1), so there is one minimum."
+      },
+      {
+        "problem": "Attribution must be extended for the new copy.",
+        "severity": "minor",
+        "evidence": "ADR-0008 Consequences: 'The notices file must be updated whenever new code is copied' and 'Each copy ticket names its source and lists what was removed'. THIRD_PARTY_NOTICES.md:11 lists the Zones files and the ported tests. ZoneDividerTests is koko's own and is not listed.",
+        "recommendation": "Put split and removeAndHeal (and snapValue/grid) in a file headed 'Copied from Plonk (MIT, Copyright (c) 2026 ostapondo), App/Sources/plonk/Zones.swift (split, removeAndHeal, snapValue, grid)'. Put the ported tests in a file headed 'Ported from Plonk ... ZoneGeometryTests.swift (ZoneGeometryTests)'. Add both to the list at THIRD_PARTY_NOTICES.md:11, and add RightClickCatcher there too if it is copied."
+      }
+    ],
+    "owner_questions": [
+      "Keyboard editing: the archived Issue drops it (Issue 01:11). Option A: drop `adjust` and its 7 tests, which means less code. Option B: port adjust for arrow-key move and resize, which costs about 30 lines plus 7 tests and a keyboard UI.",
+      "Magnet stops: Option A: keep koko's 1/4, 1/3, 1/2, 2/3, 3/4 and add only edge-alignment. This needs no test change and matches Issue 01:6. Option B: take Plonk's fifths and sixths, which changes movingDivider for window resizing too and breaks ZoneDividerTests.swift:55-57.",
+      "When removeAndHeal grows several zones (a column of neighbours) or leaves a hole, where do the deleted zone's seats and window members go: the first zone that grew, the zone overlapping it most, or a free placement? Each choice needs a reducer test (Issue 01:19).",
+      "Click-split snapping: keep Plonk's 0.05 grid on split (a tidy cut, but not under the pointer), or snap the cut with the magnet like dividers (consistent, but fewer tidy fractions)?",
+      "Right-click split: copy RightClickCatcher (49 lines, AppKit hitTest trick), or first check whether SwiftUI on macOS 26 reports a right-click natively? ⇧-click alone would also meet Issue 01:5."
+    ],
+    "still_not_checked": [
+      "Whether SwiftUI on macOS 26 can report a right-click without RightClickCatcher (no docs looked up).",
+      "The full bodies of Plonk FullscreenZoneEditorView.swift (282 lines) and ZoneCanvas.swift lines 141-193 and 1-80, beyond the grepped dependency lines.",
+      "Plonk RightClickCatcher's behaviour under Swift 6 strict concurrency (NSViewRepresentable and the onClick closure isolation). Not compiled.",
+      "koko's WorkspaceState and reducer code paths that would apply an edited ZoneLayout (draft and Done), and how placements map when zone ids change.",
+      "Whether any koko Sources code besides ZoneLayout.zone(overlappingMost:) behaves differently when a layout has a hole (only grepped for tiling assumptions).",
+      "No build or test run: the float result for 0.42 comes from a Python arithmetic check, not from running ZoneDividerTests with Plonk's stops."
+    ]
+  },
+  {
+    "item": "holes",
+    "verdict": "corrected",
+    "final_answer": "The check's main finding holds. Holes break nothing in hit-testing, the drag highlight, drops, the overlay, accordion, seats, the F-n keys, invariants, new-window placement or settings load. Two code paths are wrong with holes and need a rule. First, `ZoneLayout.zone(overlappingMost:)` returns the first zone when nothing overlaps (ZoneLayout.swift:30). Second, `movingDivider` lets a zone grow across a hole into a zone outside its run, which creates an overlap (ZoneGeometry+Divider.swift:84-89). A third rule is needed for the editor. Plonk's `removeAndHeal` can leave a hole (Plonk Zones.swift:263-265, :297), so the editor must say where members and seats of a deleted zone go when no zone grew, or when several did. The archived Issue also needs rewording at :7 and :19 to match.\n\nThe check needs four corrections. The zero-overlap bug is not \"latent today\": hand-edited variant zones in settings.json already reach it. The divider overlap also happens on an edge shared with another zone when part of the edge borders a hole. The tests do call the Plonk helpers. Two path:line citations were off.",
+    "corrections": [
+      {
+        "claim": "The zero-overlap case in `zone(overlappingMost:)` is latent today and becomes reachable only once holes exist; it never happened with built-in templates.",
+        "correction": "It can already happen today. Variants in settings.json can be written by hand, and their zones are only checked for positive size and staying inside the unit square, so a layout with a hole is accepted. A changed variant definition goes through `replaceZones`, which uses `zone(overlappingMost:)`. Hand-edited templates go through it too when chosen in build mode (`chooseTemplate`). Only the built-in templates are tilings.",
+        "evidence": "VariantDefinition.swift:4-6 ('koko writes these ... so variants can be made and edited by hand while koko is quit'). WorkspaceState+VariantDefinitions.swift:106-107 (`arrangement.replaceZones(with: definition.zones, ...)`) and :141-144 (`fits` checks bounds only). WorkspaceState+BuildMode.swift:75 (chooseTemplate calls replaceZones). Template.swift:25-31 (no geometry check). The check's own settings fact admits 'a hand-edited settings.json can already carry holes and overlaps today', which contradicts 'latent'."
+      },
+      {
+        "claim": "`movingDivider` overlaps a non-run zone only when an edge borders a hole, i.e. the one-sided case (`after` empty, highest = 1).",
+        "correction": "It also happens when the dragged edge is shared with a zone in the run but part of the edge borders a hole. Example: A(0,0,.5,1), B(.5,0,.5,.5), C(.7,.5,.3,.5), with a hole at (.5,.5,.2,.5). Drag A's right edge to .8. The run is {A, B}: lowest = .1 and highest = B.far - .1 = .9, so .8 is allowed. A becomes (0,0,.8,1) and overlaps C on x .7-.8, y .5-1. C is not in the run because its near edge is at .7, not .5. This is the GLOSSARY case 'an edge it shares with another zone', so even a two-sided divider needs the overlap check.",
+        "evidence": "ZoneGeometry+Divider.swift:58-62 (pending holds only edges on the line), :64-80 (run growth), :84-85 (bounds come only from run members), :91-102 (no check against non-run zones). GLOSSARY.md:88."
+      },
+      {
+        "claim": "The Tests grep found no direct callers of `union`, `neighbour`, `nearest(to:)`, `covered` or `overlaps`.",
+        "correction": "The tests call all of them. Only Sources has no caller outside Zones/ apart from `movingDivider` and `smallestZone`. Holes still cannot break them at runtime, because no production code calls them.",
+        "evidence": "Tests/KokoCoreTests/ZoneLayoutTests.swift:38,43-44,52,54,58-59 (union and covered), :66,74,81 (neighbour), :105-121 (nearest). ZoneDividerTests.swift:77, ZoneGeometryTests.swift:12,17 and BuiltInTemplatesTests.swift:21,33 call `overlaps`. The Sources grep finds only Pointer.swift:137,151,189,250 and Accordion.swift:43,48."
+      },
+      {
+        "claim": "The Variants path falls back to a free placement at WorkspaceState+Variants.swift:78-81. BuildMode.swift:62-82 is chooseTemplate.",
+        "correction": "The free fallback is at :62-68. Lines :77-87 are the restore loop. `chooseTemplate` is at WorkspaceState+BuildMode.swift:67-90 (its doc comment is :56-66). The behaviour the check describes is right; only the line numbers were off.",
+        "evidence": "WorkspaceState+Variants.swift:62-68 (`guard incoming.placements[id] == nil ... .free(frame: frame, display: window.display)`). WorkspaceState+BuildMode.swift:67-75."
+      }
+    ],
+    "problems": [
+      {
+        "problem": "`zone(overlappingMost:)` returns the first zone when nothing overlaps. With a hole, a member or seat whose old zone lies over the hole in the new layout goes to zone 1, which is an arbitrary choice.",
+        "severity": "major",
+        "evidence": "ZoneLayout.swift:27-32: `best` starts nil, so `-.infinity + 1e-9` lets an overlap of 0 win, and later zeros fail `0 > 0 + 1e-9`. ZoneRect.swift:20-24 returns 0 for disjoint rects. Callers: Arrangement.swift:47 and :54, WorkspaceState+Variants.swift:53. No test covers zero overlap (ZoneLayoutTests.swift:141-153 test only positive overlaps).",
+        "recommendation": "The owner picks the rule. If it becomes 'nil at zero overlap', `replaceZones` must turn the member into a free placement at its window's frame. Today it leaves a dangling zone id (Arrangement.swift:46-48) and silently drops the seat (:54). The dangling id does fall back to the last shown frame per docs/spec/zones-drag-and-snap.md:95, but leaves the stale id in the state. Add a ZoneLayoutTests case for disjoint rects."
+      },
+      {
+        "problem": "`movingDivider` can make zones overlap across a hole, both for a one-sided edge (highest defaults to 1, lowest to 0) and for a shared edge whose line partly borders a hole. The result is applied with no overlap check.",
+        "severity": "major",
+        "evidence": "ZoneGeometry+Divider.swift:84-89 and :91-102. Pointer.swift:150-160 stores the result. Plonk's `adjust` rejects overlap (Plonk Zones.swift:259, `guard !overlaps(result, at: [index]) else { return nil }`). koko's `overlaps` exists (ZoneGeometry.swift:100) but no Sources code calls it. ZoneDividerTests has no hole fixture (its only layouts are built-ins plus the test at :92-97).",
+        "recommendation": "Clamp the target to the nearest edge of any non-run zone the moving edge would cross, or reject the move when `ZoneGeometry.overlaps(result, at: runIndices)` is true. Add divider tests for both the one-sided and the partly-shared case. The same function is planned for the editor's divider drags, so the fix serves both."
+      },
+      {
+        "problem": "Deleting a zone in the editor with holes allowed has no rule for its members and seats. The archived Issue requires moving them 'to the zone that grew'. With a hole, no zone grew. With a full row or column, several zones grew. Plonk's `removeAndHeal` returns only rects, so the grower must be found by diffing, and indices after the deleted zone shift down by one.",
+        "severity": "major",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:7 ('Deleting a zone makes its neighbour grow to fill the gap') and :19 ('moves members of a deleted zone to the zone that grew'). Plonk Zones.swift:263-265 (falls back to leaving a gap), :289-294 (expands every matching neighbour), :270 (`result.remove(at: index)`). Arrangement.swift:42 (`replaceZones` mints new ids for all zones, which conflicts with Issue :19's 'keeps the zone ids of untouched zones').",
+        "recommendation": "Decide the rule for a deleted zone with no grower: free placement at the current frame, nearest zone, or first zone. Also decide the rule for several growers, for example the largest overlap with the deleted rect. Done should map members and seats by zone id rather than through `replaceZones`, so untouched zones keep their ids. Reword Issue :7 and :19 to match the holes decision."
+      },
+      {
+        "problem": "GLOSSARY says a divider move keeps the layout a tiling. Once holes are allowed, that is no longer true.",
+        "severity": "minor",
+        "evidence": "GLOSSARY.md:88. ZoneDividerTests.swift:66 test name '... keeps the layout a tiling'.",
+        "recommendation": "Reword it to say that a divider move never makes zones overlap, once the overlap rule above exists."
+      },
+      {
+        "problem": "Leaving a zone into a hole drops the drag highlight at once, with no inset hysteresis. In build mode the overlay shows a hole only as an absence, and a hole at the display border shrinks the panel to the zones' bounding box.",
+        "severity": "minor",
+        "evidence": "Pointer.swift:250 returns nil before the hysteresis at :252-264. ZoneOverlay.swift:159-165 (`panelFrame` is the union of the zones). ZoneOverlay.swift:36 (`ignoresMouseEvents = true`, so the panel is click-through and its size has no input effect).",
+        "recommendation": "Accept it, or have the editor draw the empty area itself. No change is needed in the drag path."
+      }
+    ],
+    "owner_questions": [
+      "When a window's old zone overlaps nothing in the new layout, where does the window go? (a) A free placement at its current frame: the window does not move, and `replaceZones` needs a small change plus a test. (b) The first zone, as today: no code change, but a window can jump across the screen. (c) The nearest zone by distance: new geometry code plus tests.",
+      "Can a divider drag move an edge into a zone that is not on that divider? (a) Clamp it at that zone's edge: the drag stops there, which costs one more bound in movingDivider. (b) Reject the whole move: simple with `overlaps`, but the drag then snaps back. (c) Allow the overlap: no code, but zones overlap and the smallest-zone hit rule decides which one the cursor gets.",
+      "Where do the windows and seats of a deleted zone go when the delete leaves a hole? (a) A free placement where the windows are now, with the seats dropped: no window moves. (b) The nearest remaining zone: the windows move. When a whole row grew, which zone gets them: the one overlapping the deleted rect most, or the first?",
+      "An edge next to a hole is a divider with zones on one side only. Should dragging it take the zone all the way to the display border (today's default, Divider.swift:84-85), or only up to the next zone's edge?"
+    ],
+    "still_not_checked": [
+      "Runtime behaviour. Nothing was built or run.",
+      "Cross-display `frame(_:mappedOnto:)` and display-change paths (WorkspaceState+DisplayChange.swift:167 and the surrounding code), apart from confirming they assign free placements.",
+      "WorkspaceState+Observed.swift in full: only the placement assignments at :335 and :504 were seen, both free.",
+      "Plonk's editor views (FullscreenZoneEditorView.swift, ZoneCanvas.swift, RightClickCatcher.swift), and whether Plonk's editor drag checks overlap beyond `adjust`.",
+      "docs/spec/build-mode-and-templates.md and docs/spec/zone-resize.md, for any wording about tiling.",
+      "RuntimeStateCodec, beyond grep lines that show it does not validate zone geometry.",
+      "The magnet's effect on the divider example: with a 0.02 tolerance, .8 is not within reach of the .75 stop, so the target stays .8. The tolerance comes from DragTuning.swift:21, and the arithmetic was done by hand, not run."
+    ]
+  },
+  {
+    "item": "deleted-zone-members",
+    "verdict": "corrected",
+    "final_answer": "Koko has no way to delete one zone today. The only paths that drop zones replace the whole layout through Arrangement.replaceZones: a template choice, the settings.json read-back at relaunch, and (by overlap) a variant switch's fallback. The earlier check's main recommendation is wrong. Done should not call replaceZones as it is. That function gives every zone a new id and moves every member, not only the deleted zone's, by largest overlap. So any divider drag or split in the same draft can move windows across zones. Example: Halves edited to 80/20 sends the right zone's windows to the left zone (overlap 0.3 against 0.2). This also breaks the archived Issue's requirement that zones keep stable ids. Done should work the way a divider drag does today (Pointer.swift:25): surviving zones keep their id and accordion mark, and only the deleted zone's members and seats need a new home. When heal grows one or more neighbours, use largest overlap with the deleted rect (Plonk's removeAndHeal can grow a whole row or column). With a hole, the overlap rule returns zone 1 at overlap 0, so a hole needs its own rule. The option that fits koko's rules is a free placement at the window's current frame, the variant fallback (Variants.swift:62-68). The seats of the deleted zone must also be removed explicitly. Otherwise a seat that outlives its window breaks invariant 12 or, after a remap to zone 1, makes the next variant change gather that app into zone 1. Other variants need no work. The settings copy needs no hand renumbering: it is written by the engine after the event, with numbers taken from the final layout.",
+    "corrections": [
+      {
+        "claim": "The editor's Done can reuse Arrangement.replaceZones directly; it remaps members and seats by largest overlap, which works for heal.",
+        "correction": "Done cannot reuse it as it is. replaceZones gives every zone a new id and remaps every member, deleted zone or not, by overlap against the new rects. A draft that also moves a divider or splits a zone sends windows across zones: from Halves to 80/20, the old right zone (0.5,0,0.5,1) overlaps the new left zone by 0.3 and the new right zone by 0.2, so the right zone's windows land on the left. After a 70/30 split, the split zone's windows go to the bigger half even when it is the new one. A diff with stable ids, as a divider drag already does, avoids this. Only the deleted zone's members and seats are remapped.",
+        "evidence": "Sources/KokoCore/Workspace/Arrangement.swift:41-51 (every .zone placement remapped), Sources/KokoCore/Zones/ZoneLayout.swift:19-22 (new ids for all), Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:158-160 (divider drag keeps ids and marks), .scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:9,19 ('Zones keep stable ids', 'keeps the zone ids of untouched zones, and moves members of a deleted zone to the zone that grew'), references Plonk Zones.swift:211-231 (split keeps the original at its index and appends the new half)"
+      },
+      {
+        "claim": "The draft must renumber zone numbers consistently before Done writes accordion marks and seats to settings.json; Done must write the settings once.",
+        "correction": "No renumbering in the draft is needed. The settings copy is derived from runtime ids when written: VariantSeat.seats(of:) and TemplateAccordion.marks(of:) number the final layout's zones in order. The Engine writes settings automatically after any event that changes the current zones (writeVariantsIfChanged), so a single Done event gives a single write. Zone numbers only matter for UI that holds them across Done, such as the panel's rows (not checked).",
+        "evidence": "Sources/KokoCore/Settings/VariantSeat.swift:14-18; Sources/KokoCore/Workspace/WorkspaceState+VariantDefinitions.swift:10-24; Sources/KokoPlatform/Engine/Engine+Variants.swift:4-17"
+      },
+      {
+        "claim": "A placement left pointing at a deleted id: accordionStack still counts it.",
+        "correction": "It counts only for the missing id itself. accordionLayouts and zoneFrame ask only about zones in the layout, and zone ids are minted from a counter and never reused, so a stale id affects no visible stack. It is still inert: frame(of:) returns nil and the window is never restored.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Accordion.swift:26-34, 55-66; Sources/KokoCore/Workspace/IDCounters.swift:26-29; Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:256-266"
+      },
+      {
+        "claim": "Done's edit applies to the active variant in the current display configuration only, as a template choice does (the only precedent).",
+        "correction": "There are two precedents that disagree. chooseTemplate and seatApp change the current configuration only. The settings hand-edit read-back applies a zone change to every configuration the variant has. This is an owner choice, not a settled rule.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:72-76; Sources/KokoCore/Workspace/WorkspaceState+VariantDefinitions.swift:98-110 and doc :36-39"
+      },
+      {
+        "claim": "The settings hand-edit that removes all zones leaves members unplaced; invariant 3 not checked against that path.",
+        "correction": "At relaunch, a workspace whose variants were changed by the entry is reactivated on variant 0 through activateVariant (seat, then overlap, then a free placement at the current frame). So the active variant's members are placed again. Unplaced members in a non-active variant are allowed, because invariant 3 checks only the active variant.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:89-97; Sources/KokoCore/Workspace/WorkspaceState+Invariants.swift:48-58"
+      }
+    ],
+    "problems": [
+      {
+        "problem": "Calling replaceZones for the whole draft moves windows out of zones that were only resized or split, not deleted.",
+        "severity": "blocker",
+        "evidence": "Arrangement.swift:45-51 remaps every .zone placement by overlap. Halves to 80/20 gives the old right zone overlap 0.3 with the new left zone and 0.2 with the new right zone (ZoneRect.swift:20-24, ZoneLayout.swift:26-33).",
+        "recommendation": "Apply Done as a diff with stable ids. Surviving zones keep id and mark, rebuilt as Zone(id:rect:accordion:) the way Pointer.swift:158-160 does. Split halves get a new minted id (Plonk split keeps the original at its index). Only members and seats of deleted ids are remapped. Then restore the windows of every zone whose rect changed, the way Pointer.swift:157-175 builds `changed`, and let the accordion pass handle accordion stacks."
+      },
+      {
+        "problem": "Hole case: zone(overlappingMost:) never returns nil while any zone exists. A deleted zone that overlaps nothing sends its members and seats to zone 1 at overlap 0.",
+        "severity": "major",
+        "evidence": "ZoneLayout.swift:27-31 (first zone beats -infinity + 1e-9; later zones at 0 do not beat 0 + 1e-9)",
+        "recommendation": "Use overlap only among zones with overlap > 0, which are the zones heal grew. With none, use the variant fallback: a free placement at the window's current frame (shown, else last shown) on its display (Variants.swift:62-68, Membership.swift:29-30). Nothing moves, which fits 'windows do not move during editing'."
+      },
+      {
+        "problem": "Seats of a deleted zone whose app has no window left are not reached by a per-member reseat. Left behind, they break invariant 12. Remapped to zone 1 in a hole, they make the next variant change gather a window of that app from a hidden workspace into zone 1.",
+        "severity": "major",
+        "evidence": "Seats.swift:15-23 (reseat runs per app; 'a seat outlives its window'), Seats.swift:81-110 (gatherSeatedApps), Invariants.swift:153-169",
+        "recommendation": "In Done, handle seats[deletedID] explicitly. With heal, move the list to the grown zone that overlaps most, appended. With a hole, drop the list (unseat). Then call reseat for the apps whose members were made free, after the layout no longer has the deleted id (reseat reads the layout at Seats.swift:28)."
+      },
+      {
+        "problem": "removeAndHeal can grow several zones at once (a full row or column of neighbours), not one 'zone that grew'.",
+        "severity": "minor",
+        "evidence": "references/Plonk/App/Sources/plonk/Zones.swift:266-299 (expands every matching index in one direction)",
+        "recommendation": "Send the deleted zone's members to the grown zone that overlaps the deleted rect most, the first on a tie, all as one group. This matches the tie rule of Issue 11. Write it in the reducer test the archived Issue asks for (:19)."
+      },
+      {
+        "problem": "The archived editor Issue says each edit applies at once and Esc reverts (UX-1). The draft-on-Done model is recommended but not confirmed. The deleted-member rule depends on which one is chosen: with live edits, windows move on every delete.",
+        "severity": "minor",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:8,20",
+        "recommendation": "Get the owner's decision before writing the reducer tests. Rewrite the Issue's acceptance criteria to match."
+      },
+      {
+        "problem": "Invariant 3 must hold after Done. Any rule chosen must leave every member of a deleted zone with a placement. A stale .zone(id) is tolerated by the code but makes the window inert.",
+        "severity": "minor",
+        "evidence": "Invariants.swift:48-58; Switch.swift:256-266",
+        "recommendation": "Add a reducer test: after deleting a zone with a hole, every member has a placement whose zone is in the layout or is free, and checkInvariants reports nothing."
+      }
+    ],
+    "owner_questions": [
+      "Hole with no grown zone: (a) free placement at the window's current frame. Nothing moves and this is the existing variant fallback, but the window floats over an empty area and its app loses its seat. (b) Move to the nearest surviving zone. Windows stay zoned, but this needs a new distance rule koko does not have, and it moves windows at Done. (c) Today's overlap rule, which in a hole means zone 1. No new code, but the window jumps to an unrelated zone. Recommended: (a).",
+      "Seats of a deleted zone in a hole: drop them, which is consistent with a free placement removing a seat (spec build-mode-and-templates.md:136), or move them to some zone, which needs a rule. Recommended: drop.",
+      "Apply Done to the current display configuration only, as chooseTemplate does, or to every configuration of the active variant, as the settings hand-edit does (VariantDefinitions.swift:98-110)? Current only is simpler. Every configuration keeps one layout shape everywhere, but other configurations' windows get remapped without being seen.",
+      "Confirm the draft model (Done applies once, Esc discards) over the archived Issue's 'each edit applies at once' (01-zone-layout-editor.md:8). It decides whether deleted-zone windows move during editing."
+    ],
+    "still_not_checked": [
+      "Behaviour of ZoneOverlayModel, BuildModePanelModel and Sources/KokoPlatform/Engine when a layout has a hole or when zone ids change or vanish at Done; whether the panel holds zone ids or numbers across an event.",
+      "Drop-target resolution and zones(on:) with a hole (what a drop onto an empty area does).",
+      "Whether any code resolves a zone id across variants or configurations: only the files read here were checked (Accordion, Switch, Seats, Variants, BuildMode, Pointer, VariantDefinitions); no exhaustive grep was done.",
+      "Tests: only grep hits for replaceZones/overlappingMost (ZoneLayoutTests) were seen; VariantTests, SeatsTests and BuildModeTests contents were not read.",
+      "Plonk's adjust/overlaps/magnet and its tests; only split and removeAndHeal were read.",
+      "Issue 01's full Comments and the review files under .scratch/daily-workflow-gaps/work/."
+    ]
+  },
+  {
+    "item": "zone-ids",
+    "verdict": "corrected",
+    "final_answer": "The core answer holds. A fresh ZoneID comes from one counter (IDCounters.nextZone) that only goes up. The counter is part of WorkspaceState, is saved in state.json, and a relaunch keeps it. So an id minted by a split can't collide with anything, and a deleted zone's id is never handed out again. Templates and settings.json hold no ids, only rects. A template apply (chooseTemplate → replaceZones) gives every zone a new id and moves members and seats to the new zone that overlaps their old one most.\n\nThe other agent got three things wrong:\n1. It said every layout path mints new ids. Two paths already keep them: the divider drag rebuilds the layout with the same ids, and the accordion toggle changes a zone in place. What no path does yet is add or remove a zone while keeping the others' ids.\n2. It said ids belong to one arrangement. They don't: addVariant copies the active variant's arrangements, and a display change copies the last configuration's layout and seats, so the same ZoneID can sit in several variants and configurations. This is harmless, because every lookup by id stays inside one arrangement.\n3. It worried that writing settings.json on Done could re-mint ids. That can't happen during a session: settings are only read back at launch. At relaunch the ids change only if settings.json was edited by hand or its last write fell behind the state.\n\nIt also missed one risk. If a deleted zone leaves a hole, its rect overlaps no remaining zone. A replaceZones-style remap then sends its windows and seats to zone 1, not to a neighbour, so Done needs its own rule for deleted zones. Finally, Plonk's split adds the new half as the last zone and its delete shifts the zones after it down by one. That changes zone numbers (the F-n hotkeys and the numbers settings.json uses) but not ids.",
+    "corrections": [
+      {
+        "claim": "Every path that builds a layout today mints all-new ids, so there is no \"keep the original id\" path yet; only two ZoneLayout initialisers exist that matter.",
+        "correction": "Two paths keep ids today. The divider drag rebuilds the layout with each zone's id and accordion kept, through a third initialiser, ZoneLayout(zones:), which mints nothing. The accordion toggle changes a zone in place. What does not exist yet is a path that adds or removes zones while keeping the other ids.",
+        "evidence": "Sources/KokoCore/Zones/ZoneLayout.swift:7-9 (init(zones:) mints nothing); Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:158-160 (Zone(id: $0.id, rect: $1, accordion: $0.accordion), then ZoneLayout(zones: newZones)); Sources/KokoCore/Workspace/WorkspaceState+Accordion.swift:125-128"
+      },
+      {
+        "claim": "Ids are local to one arrangement and are not shared between variants or between display configurations. Each (variant, configuration) holds its own ZoneLayout with its own minted ids.",
+        "correction": "Ids are shared. addVariant copies the active variant's arrangements unchanged, ids and seats included. A display change copies the last configuration's zoneLayout and seats into the new configuration. So the same ZoneID can appear in several variants and configurations. Only fresh ids are unique everywhere. This is harmless because every lookup by id stays inside one arrangement, and activateVariant moves members between variants by rect overlap, not by id. An editor that keeps id 5 on a split in variant B while a copied variant A still has id 5 at the old rect breaks nothing.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Variants.swift:125-129 (Variant(name:, arrangements: workspaces[workspace].arrangements)); Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:110-121 (seeded: Arrangement(zoneLayout: last.zoneLayout, ..., seats: last.seats)), :153-154, :169; Sources/KokoCore/Workspace/WorkspaceState+Variants.swift:49-53 (remap via outgoing rect and zone(overlappingMost:))"
+      },
+      {
+        "claim": "Writing settings on Done and then going through adopt could re-mint ids and undo id stability. Whether adopt runs on a write from koko itself is not checked.",
+        "correction": "adoptVariantDefinitions is only called at launch: on a first launch with savedIn nil, and on a relaunch. A settings write during a session never re-mints ids. At relaunch it calls replaceZones only when the saved configuration's rects or marks differ from settings.json, which means a hand edit or a settings write that fell behind the state.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:160; Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:89; grep of Sources finds no other caller; doc comment at Sources/KokoCore/Workspace/WorkspaceState+VariantDefinitions.swift:26-28 ('Reads back ... at launch'); compare at :92-94"
+      },
+      {
+        "claim": "The only code that remaps placements by overlap today is Arrangement.replaceZones.",
+        "correction": "activateVariant also remaps by overlap. A member that has no placement in the incoming variant goes to the incoming zone that overlaps its outgoing zone most. replaceZones is the only code that remaps seats when zones are replaced.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Variants.swift:42-53; Sources/KokoCore/Workspace/Arrangement.swift:52-57"
+      }
+    ],
+    "problems": [
+      {
+        "problem": "Reusing the overlap remap (zone(overlappingMost:)) for a deleted zone sends its windows and seats to zone 1 when the delete leaves a hole. With a hole, the deleted rect overlaps no remaining zone. Every overlap is 0, and 0 beats the starting value of -infinity, so the first zone wins.",
+        "severity": "major",
+        "evidence": "Sources/KokoCore/Zones/ZoneLayout.swift:26-33 (best starts at -.infinity; the first zone with overlap 0 is taken); hole behaviour of /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/Plonk/App/Sources/plonk/Zones.swift:263-298 ('Falls back to leaving a gap'); owner decision that holes are acceptable",
+        "recommendation": "Done needs its own rule for removed zones, separate from replaceZones. When heal grows neighbours, move the deleted zone's seats and members to a neighbour that grew. When it leaves a hole, drop the seat and make each zone-placed member free (or keep its current frame), unless the owner prefers moving them to the nearest zone."
+      },
+      {
+        "problem": "A deleted zone leaves seats[deletedId] and .zone(id: deletedId) placements behind. A leftover seat breaks invariant 12. A leftover placement fails quietly: frame(of:) returns nil, so activateVariant, send and build-mode activate skip the window. replaceZones also skips any member whose id is not in the old layout, so the stale placement would outlive a later template apply. Nothing in the invariants checks that a .zone placement's id is in the layout.",
+        "severity": "major",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Invariants.swift:158-162 (seat zone must be in layout), :48-58 (placements only checked for presence); Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:257-262; Sources/KokoCore/Workspace/WorkspaceState+Variants.swift:81-84; Sources/KokoCore/Workspace/Arrangement.swift:46-48",
+        "recommendation": "The Done operation must clean up seats and placements for every removed id in the edited arrangement, in that variant's current configuration only. Add a test that runs invariantViolations() after a delete."
+      },
+      {
+        "problem": "Done can't reuse replaceZones. replaceZones gives every zone a new id and remaps by overlap, which throws away the ids the editor kept. A new Arrangement operation is needed that takes the draft zones with their ids and the list of removed ids.",
+        "severity": "major",
+        "evidence": "Sources/KokoCore/Workspace/Arrangement.swift:37-59 (ZoneLayout(rects:...) mints every id); the closest existing operation that keeps ids is Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:158-160",
+        "recommendation": "Add an operation such as applyDraft(zones: [Zone], removed: [ZoneID: ZoneID?]) on Arrangement or WorkspaceState, test-first, following the divider-drag pattern for kept ids."
+      },
+      {
+        "problem": "Plonk's geometry works on plain rect arrays, so the port has to carry ids by index. split keeps the zone at its index and adds the new half at the end. removeAndHeal removes at the index, so every later zone's number drops by one, and grows neighbours in place. Zone numbers drive the F-n hotkeys and the positional seat and accordion numbers in settings.json. Ids stay correct; numbers shift.",
+        "severity": "minor",
+        "evidence": "/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/Plonk/App/Sources/plonk/Zones.swift:211-232 (result[index] = kept; result.append(newHalf)), :266-271 (result.remove(at: index)); Sources/KokoCore/Workspace/WorkspaceState+Zone.swift:21 (zones[number - 1]); Sources/KokoCore/Settings/VariantSeat.swift:13-28; Sources/KokoCore/Zones/TemplateAccordion.swift (marks numbered by layout order)",
+        "recommendation": "Keep Plonk's order: the new half goes last and later zones shift down on delete. Tell the owner that a delete renumbers the zones after it. Map ids with the same index arithmetic."
+      },
+      {
+        "problem": "If the draft mints from a copy of nextIDs, Done must write the copy's counter back to state. Otherwise the next mint reuses an id the draft already placed in the layout. If the draft mints from the real nextIDs, an Esc only wastes a few ids, which is harmless.",
+        "severity": "minor",
+        "evidence": "Sources/KokoCore/Workspace/IDCounters.swift:26-29; Sources/KokoCore/Workspace/WorkspaceState.swift:16; nothing checks nextZone against the largest id in use (grep for nextZone in Sources finds only IDCounters.swift)",
+        "recommendation": "Mint at Done time in the reducer, or have Done take the draft's counter. Add a test that the next mint after Done does not collide."
+      },
+      {
+        "problem": "Split and heal need an accordion rule. A koko Zone carries accordion, and Plonk's comment says the kept zone keeps everything it carries while the new half 'starts with nothing'. When heal grows several neighbours, each keeps its own mark and the deleted zone's mark is lost.",
+        "severity": "minor",
+        "evidence": "Sources/KokoCore/Zones/Zone.swift:8; /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/Plonk/App/Sources/plonk/Zones.swift:216-218",
+        "recommendation": "Default: the kept half keeps its mark, the new half has none, grown neighbours keep their own marks, and the deleted zone's mark is dropped. Confirm with the owner."
+      }
+    ],
+    "owner_questions": [
+      "When a delete leaves a hole, what happens to that zone's windows and seat? (a) Drop the seat and make each window free where it stands: no window moves, but the app is no longer seated. (b) Move both to the nearest remaining zone: windows move on Done, and 'nearest' needs a new geometry rule plus tests. (c) Overlap remap as replaceZones does: no new code, but everything lands on zone 1, which is almost certainly wrong.",
+      "When heal grows several neighbours, which one gets the deleted zone's windows and seat? (a) The first grown neighbour in layout order: simple and predictable. (b) The neighbour that gained the most area: same cost, since overlap already does this when the heal is clean. (c) Spread windows across all grown neighbours: more code and more windows moving.",
+      "Accordion mark on split: (a) the new half starts unmarked, as Plonk's comment suggests, which costs nothing; (b) the new half copies the mark, a one-line change, but surprising if the user wanted only one accordion.",
+      "Is it acceptable that deleting zone k renumbers zones k+1 to n, which changes their F-n hotkeys and zone numbers in build mode? The alternative is to keep a placeholder in the array, which complicates every consumer of layout order."
+    ],
+    "still_not_checked": [
+      "Tests: no test file was read beyond grep hits (RelaunchTests.swift:67 shows nextIDs kept across a relaunch; RuntimeStateCodecTests.swift:68-71, :404 set nextZone).",
+      "Engine (KokoPlatform) timing of the settings.json write after state changes, and what happens when that write fails or lags. Only its effect at relaunch was reasoned about.",
+      "What happens to ids when state.json is refused: the doc says koko starts from zero (RuntimeStateCodec.swift:14-39), but the engine fallback code was not read.",
+      "The app-layer editor files (FullscreenZoneEditorView.swift, ZoneCanvas.swift) and the archived Issue were not opened.",
+      "Every caller of a missing-zone lookup beyond Variants.swift:81-84, Switch.swift:257-262, Send.swift:58 and Activated.swift:117 (for example the accordion offsets and the overlay models) was not traced."
+    ]
+  },
+  {
+    "item": "done-apply",
+    "verdict": "corrected",
+    "final_answer": "No event today applies an arbitrary set of rects to a workspace in one step. The closest is chooseTemplate (Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:67-93). It guards on the build display, calls Arrangement.replaceZones (Arrangement.swift:38-59), which gives every zone a new id and remaps placements and seats by overlap, and then restores each moved, shown, not-left-alone window once, in window-key order. After that, handle()'s accordion pass skips windows the event already restored (WorkspaceState+Accordion.swift:80-114). The settings.json write needs no new code: Engine.process calls writeVariantsIfChanged() after every event (Engine.swift:283, Engine+Variants.swift:11-17). That write is an unawaited, serialized Task (Engine+Settings.swift:110-117). ADR-0005's write-before-effects rule covers state.json only.\n\nCopying chooseTemplate fails the archived Issue's own acceptance test. That test asks to keep the zone ids of untouched zones and to move members of a deleted zone to the zone that grew. So a \"replace zone layout\" event should follow moveDividers instead (WorkspaceState+Pointer.swift:158-177): rebuild ZoneLayout(zones:) with the ids kept, and restore only members of zones that changed. It takes chooseTemplate's guards and its restore loop. The new event has to add:\n- reducer-side minting of ids for new zones, because the UI cannot reach nextIDs;\n- a rule for members and seats of deleted zones;\n- the same rect check the launch reader uses, which drops the whole variant if one rect is bad;\n- a rule for the empty layout: no layout, and members given free placements.\n\nTransient UI state outside the reducer already exists as Engine properties marked \"Not core state\" (Engine.swift:29-51). Only the four template and variant prompt flags are cleared when build mode ends (Engine.swift:270-275). BuildModePanelModel is a pure projection, not held state. Esc is a global build-mode hotkey that sends .setBuildMode(false) (HotkeyBinding.swift:10). It is suppressed only while a name prompt is open (HotkeyService.swift:79-88), so an editor that uses Esc to discard needs the same suppression.",
+    "corrections": [
+      {
+        "claim": "With holes, layout.zone(overlappingMost:) may return nil, so a member of a deleted zone keeps a stale .zone(id) placement. A zone that overlaps nothing loses its seats.",
+        "correction": "zone(overlappingMost:) returns nil only when the new layout has no zones at all. When a zone overlaps nothing, its overlap is 0, which beats the starting value of -infinity, so the function returns the FIRST zone of the layout. Members and seats of a deleted zone over a hole therefore move to zone 1 and join its seat list. They are not lost and not left pointing at a missing zone. Stale placements happen only for an empty rect list.",
+        "evidence": "Sources/KokoCore/Zones/ZoneLayout.swift:26-33 (best starts nil, compared against -.infinity + tieTolerance); ZoneRect.swift:20-24 (overlap is clamped to >= 0); Arrangement.swift:46-55"
+      },
+      {
+        "claim": "renaming, isNamingTemplate, renamingTemplate, isNamingVariant, renamingVariant and isRecordingHotkey are cleared in process when desk.view != .building (Engine.swift ~272-289).",
+        "correction": "Only isNamingTemplate, renamingTemplate, isNamingVariant and renamingVariant are cleared when build mode ends. renaming and isRecordingHotkey are not. renamingVariant is also cleared when the build display's variant names change. The lines are 270-282.",
+        "evidence": "Sources/KokoPlatform/Engine/Engine.swift:270-275 (four flags), 279-282 (renamingVariant on name change)"
+      },
+      {
+        "claim": "cleaned() keeps zones only if they sit inside the unit square with positive size.",
+        "correction": "cleaned() drops the WHOLE variant definition when any one of its zones is outside the unit square (1e-9 slack) or has no size. At the next launch, a variant the entry does not list is removed. So if Done stores one bad rect, writeVariantsIfChanged writes it out and the next launch deletes that variant, or ignores the entry if no definition is left. The reducer guard is required, not optional.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+VariantDefinitions.swift:134-151 (fits = allSatisfy, guard ... continue), doc :30-34 and :46 ('A variant the entry does not list is removed'), :65-66"
+      },
+      {
+        "claim": "ADR-0005: a replace event gets 'written before effects' for free, and settings.json is written after the event.",
+        "correction": "ADR-0005 covers state.json only, and that part is true: persist() awaits the write for any non-title change before effects go out. The settings.json write is a Task that is chained but not awaited, so it is not ordered against the restores. The order in code is handle, then writeVariantsIfChanged (which only starts the Task), then await persist, then dispatch.",
+        "evidence": "docs/adr/0005-runtime-state-written-before-effects.md:11; Engine.swift:266,283,292,301; Engine+Settings.swift:110-117; Engine+RuntimeState.swift:39-43"
+      },
+      {
+        "claim": "A new .replaceZoneLayout event could copy chooseTemplate almost verbatim.",
+        "correction": "Copying it breaks the archived Issue's acceptance criteria. The Issue says zones keep stable ids, and its reducer test asks to keep the zone ids of untouched zones and move members of a deleted zone to the zone that grew. replaceZones gives every zone a new id. The id-keeping pattern is moveDividers. It builds Zone(id: old.id, rect:, accordion:), stores ZoneLayout(zones:), and restores only members of changed zones, so placements and seats need no remap. Since the UI cannot mint ZoneIDs (ids.mintZoneID() runs on the state's nextIDs), the event must carry the existing ids plus a 'new zone' marker, and the reducer mints the new ids.",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md ('Zones keep stable ids...', acceptance item 2); Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:158-177; Sources/KokoCore/Zones/ZoneLayout.swift:19-22"
+      },
+      {
+        "claim": "Not checked: how Esc is handled in build mode today.",
+        "correction": "Esc is a global hotkey while building, bound to .setBuildMode(false). HotkeyService registers it whenever desk.view == .building and no NamePromptModel is showing. An open editor would lose Esc to 'leave build mode' unless HotkeyService also turns the build-mode bindings off while the editor is open. If the draft is cleared when build mode ends, that Esc would discard the draft, but it would also end build mode.",
+        "evidence": "Sources/KokoCore/Hotkeys/HotkeyBinding.swift:7-10; Sources/KokoPlatform/Hotkeys/HotkeyService.swift:19-22, 79-88"
+      },
+      {
+        "claim": "The archived Issue is the starting point for the Done/Esc design.",
+        "correction": "The Issue specifies the opposite model: 'Each edit applies at once ... Esc reverts to the zone layout the editor opened with, and Done closes the editor', with a reducer test for Esc after several edits. The recommended draft model (Done applies once, Esc discards) contradicts this, so the Issue has to be rewritten if the owner confirms the draft.",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md (bullet 4 and acceptance item 3)"
+      }
+    ],
+    "problems": [
+      {
+        "problem": "Empty layout from Done ('delete every zone'): replaceZones with [] stores a non-nil ZoneLayout(zones: []), which goes against the documented convention that zoneLayout is nil when there are no zones. Zone placements keep ids that no longer exist, and seats are cleared. No invariant catches the dangling ids, and frame(of:) returns nil for them, so those windows are silently not restored. The precedent in adoptVariantDefinitions sets the layout to nil and drops zone placements, but it relies on a later activateVariant to place the members again. Without that, invariant 3 (every member placed) breaks.",
+        "severity": "major",
+        "evidence": "Arrangement.swift:3-5, 41-57; WorkspaceState+Switch.swift:256-262; WorkspaceState+VariantDefinitions.swift:99-104, doc :39; Invariant.swift:10-11 (invariant 3), whole list 1-37 (none checks that a zone placement names an existing zone)",
+        "recommendation": "Either refuse an empty draft, as chooseTemplate does at BuildMode.swift:68, or set zoneLayout = nil, clear seats, and give each zoned member a free placement at its current frame (as activateVariant step 3 does, WorkspaceState+Variants.swift:62-68). This is an owner decision."
+      },
+      {
+        "problem": "If the reducer does not reject bad rects, a stored rect outside the unit square or with zero size is written to settings.json, and the next launch removes the whole variant.",
+        "severity": "major",
+        "evidence": "WorkspaceState+VariantDefinitions.swift:134-151 and doc :30-34, :46; Engine+Variants.swift:11-17",
+        "recommendation": "The replace reducer should reject (return []) any draft with a rect that fails the same check cleaned() uses (w>0, h>0, inside [0,1] with 1e-9 slack)."
+      },
+      {
+        "problem": "Seats of deleted zones: with kept ids, a deleted zone's seats would break invariant 12 (a seat key must be a zone of the layout) unless they are dropped or moved. With the overlap rule they go to the zone overlapping most, or to zone 1 over a hole.",
+        "severity": "major",
+        "evidence": "Invariant.swift:34-37; WorkspaceState+Invariants.swift:153-169; ZoneLayout.swift:26-33",
+        "recommendation": "Specify the rule: drop the seats, or join them to the neighbour that grew. Use the same rule for members, or give members free placements. Then add a reducer test that checks invariant 12."
+      },
+      {
+        "problem": "Esc conflict: the global build-mode Esc hotkey ends build mode, so the editor's own Esc-to-discard would never reach the editor.",
+        "severity": "major",
+        "evidence": "HotkeyBinding.swift:10; HotkeyService.swift:79-88",
+        "recommendation": "Add an Engine 'editor open' flag and include it in HotkeyService.wanted's isBuilding test, as is done for NamePromptModel. Or decide that Esc ends build mode and with it discards the draft."
+      },
+      {
+        "problem": "The draft goes stale while build mode stays open: pointer divider drops (moveDividers), chooseTemplate, setAccordion, chooseVariant/cycleVariant, display changes and switches all change the active layout or the workspace under the draft.",
+        "severity": "minor",
+        "evidence": "WorkspaceState+Pointer.swift:103-107,129-179; WorkspaceState+Variants.swift:96-113; Engine.swift:270-282 (existing clean-up pattern)",
+        "recommendation": "Store a snapshot of the workspace id, variant index and configuration with the draft. Drop the draft in process when any of them changes, as renamingVariant is dropped at Engine.swift:282, or have the reducer refuse a stale base."
+      },
+      {
+        "problem": "Only the active variant and the current display configuration are replaced. Other variants and configurations keep their layouts. variantDefinitions writes only the current configuration for every variant.",
+        "severity": "minor",
+        "evidence": "Workspace.swift:30-36; WorkspaceState+BuildMode.swift:72-76; WorkspaceState+VariantDefinitions.swift:10-24",
+        "recommendation": "Spell this out in the rewritten Issue, the same scope as chooseTemplate (UX-8)."
+      },
+      {
+        "problem": "Adding a new Event case touches more than apply(): the random-sequence test generator builds layout events, and the new event should be added there so the invariant fuzzing covers it.",
+        "severity": "minor",
+        "evidence": "Tests/KokoCoreTests/Support/RandomEvents.swift:225,295,315; Event.swift:3-4 (exhaustive switch, SW-40); WorkspaceState+Handle.swift:37-130",
+        "recommendation": "Add the case to RandomEvents, and add reducer tests next to SeatsTests.swift:459-464 and AccordionZoneTests.swift:336-412, which cover chooseTemplate today."
+      }
+    ],
+    "owner_questions": [
+      "Draft or live edits? The archived Issue says each edit applies at once and Esc reverts. The recommendation says a draft, with Done applying once and Esc discarding. With the draft, windows move once and settings.json is written once, but the user sees no live preview with real windows, and the Issue has to be rewritten. With live edits there are N restores and N settings writes per session, and the Issue's tests stand as written.",
+      "Stable ids or new ids on Done? With new ids (copy chooseTemplate) the reducer is the smallest, but every placement and seat is remapped by overlap, and the Issue's acceptance test 'keeps the zone ids of untouched zones' fails. With kept ids (the moveDividers pattern) the event has to carry ids and mint new ones, plus a rule for deleted zones.",
+      "What happens to members and seats of a deleted zone? (a) The overlap rule: the most-overlapping zone, or zone 1 over a hole. This is surprising over a hole. (b) The neighbour that grew in removeAndHeal: needs the editor to report it. (c) Free placement at the current frame and seats dropped: nothing jumps, but seats are lost.",
+      "Can Done apply an empty layout? Refusing it, as chooseTemplate does, is simple. Allowing it needs layout = nil, seats cleared and every member given a free placement.",
+      "What does Esc do in the editor? Close the editor only: HotkeyService needs a flag. End build mode: no hotkey change, and the draft is discarded along with it."
+    ],
+    "still_not_checked": [
+      "The Engine+RuntimeState debounce beyond persist() lines 39-63, and how saveSettings merges fields into the file (UserSettings encoding).",
+      "Whether a second display showing the same workspace's configuration, or show-all, matters for the replace. chooseTemplate restores only in the build display's visible frame.",
+      "The test bodies in SeatsTests, AccordionZoneTests and BuildModeTests: whether they already check invariant 12 after chooseTemplate.",
+      "How Plonk's removeAndHeal reports which neighbour grew. Only the signature and the remove-by-index at Zones.swift:266-271 were read, so the 'zone that grew' rule cannot be confirmed to be derivable.",
+      "Whether an Engine draft property on the @Observable Engine re-renders the panel and overlays on every drag step, which could cost performance."
+    ]
+  },
+  {
+    "item": "magnet",
+    "verdict": "corrected",
+    "final_answer": "The overall picture holds. Koko's magnet snaps a dropped divider to 5 stops (1/4, 1/3, 1/2, 2/3, 3/4) when it is strictly within 0.02 of the visible frame on the moved axis (ZoneGeometry+Divider.swift:14-26, DragTuning.swift:21). Plonk's snaps to halves through sixths, which is 11 distinct values, not 14, plus the edges of the zones that are not moving. Its tolerance is 12 points, converted per axis against the canvas size, and it is applied live during the drag (Zones.swift:69-95, ZoneCanvas.swift:40, :127-139, :160-164, :107). Koko's magnet has exactly one production path: movingDivider:89, called from WorkspaceState+Pointer.swift:151 when a zoned window is resized by an inner edge. Drag-snap does not use it. Three things pin its values: ZoneDividerTests.swift:48-57 (0.49, 0.34, 0.42), :100-101 (== 0.02), and the integration case ZoneResizeTests.swift:217 (49 percent), which the other check missed. docs/spec/zone-resize.md:28-32 also documents the values, and the owner hand-checked them (check 2). Recommendation: the editor uses Plonk's magnet (stops, neighbour edges and 12 points, applied during the drag) through its own entry point. Koko's divider resize stays as it is. Its 0.02 fraction is owner hand-checked, and a 12-point tolerance would break the 49 percent case on both test displays. movingDivider has to be callable without its built-in snap. That is a must, not an option, because its 0.02 pull also catches free positions the editor left unsnapped and makes the divider jump 30 to 100 points. Whether the editor adds fifths and sixths is an owner question. The archived Issue says only halves, thirds, quarters and neighbouring edges.",
+    "corrections": [
+      {
+        "claim": "Plonk's stops make 14 distinct values.",
+        "correction": "There are 11 distinct values: 1/6, 1/5, 1/4, 1/3, 2/5, 1/2, 3/5, 2/3, 3/4, 4/5, 5/6. Parts 2 to 6 insert 15 values, and 2/4, 3/6, 2/6 and 4/6 collapse into 1/2, 1/3 and 2/3. For these cases IEEE division gives exactly the same doubles, so the Set de-duplicates them. The check's own list also had 11 values plus 2/6 and 4/6, which it admitted were duplicates.",
+        "evidence": "Plonk App/Sources/plonk/Zones.swift:69-75. I counted with exact fractions in a one-line python3 computation; that was arithmetic, not a test run."
+      },
+      {
+        "claim": "Test line 96 uses 0.53, which snaps to 0.5.",
+        "correction": "The magnet never runs in that case. movingDivider returns the zones unchanged at the `guard lowest <= highest` (line 88), before the magnet at line 89. Even if it ran, |0.53 - 0.5| is about 0.03, not below 0.02, so it would not snap.",
+        "evidence": "Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:88-89; Tests/KokoCoreTests/ZoneDividerTests.swift:92-97"
+      },
+      {
+        "claim": "With Plonk's stops, 0.42 is 0.02 from 2/5, so it would not snap at tolerance 0.02 (strict <).",
+        "correction": "In doubles, 0.42 - 0.4 = 0.019999999999999962, which is below 0.02. So with Plonk's stops at koko's 0.02 tolerance, 0.42 would snap to 0.4 and break the 'kept' case at ZoneDividerTests.swift:55-57. The opposite case is 0.62 - 0.6 = 0.020000000000000018, which does not snap, but only by float noise.",
+        "evidence": "ZoneDividerTests.swift:55-57 and :27-32; python3 double arithmetic (same IEEE-754 doubles as Swift)"
+      },
+      {
+        "claim": "Case 0.62 is 0.0467 from 3/5.",
+        "correction": "0.62 is 0.02 from 3/5. It is 0.0467 from 2/3. It sits on the tolerance boundary and survives only because the difference comes out a hair above 0.02.",
+        "evidence": "ZoneDividerTests.swift:28-32; Zones.swift:69-75"
+      },
+      {
+        "claim": "Double snapping: only a neighbour-edge snap landing within 0.02 of a koko stop would shift.",
+        "correction": "Any position the editor leaves unsnapped is also pulled when it lies within 0.02 of a koko stop. Example: 0.49 on a 1920-point canvas is 19 points from 1/2, so Plonk's 12-point magnet keeps it, but movingDivider's 0.02 (38 points) pulls it to 0.5. That is a jump of 30 to 100 points depending on the display, the very behaviour Plonk's comment says its magnet was written to avoid. The check is right that Plonk's own new stops (1/5, 2/5, 3/5, 4/5, 1/6, 5/6) sit 0.05 or more from every koko stop.",
+        "evidence": "ZoneGeometry+Divider.swift:89; Plonk Zones.swift:81-87; Plonk ZoneCanvas.swift:40, :134-139"
+      },
+      {
+        "claim": "Tests pin the 0.02 value directly and the 5 stops through behaviour (ZoneDividerTests only).",
+        "correction": "An integration test also pins the magnet: ZoneResizeTests `a middle edge dropped at 49 percent snaps back to the half and restores the resized window` resizes to 0.49 and expects 0.5/0.5. It runs on every desk (the main fixture and the AW2724HF). The spec section 'The magnet pulls the divider to halves, thirds and quarters' records the values, cites these tests and is marked hand-checked (check 2). The check listed docs as not checked.",
+        "evidence": "Tests/KokoCoreTests/ZoneResizeTests.swift:217-221; docs/spec/zone-resize.md:28-32, :158; docs/decisions/open-questions.md:44; .scratch/zone-resize/spec.md:13, :27"
+      },
+      {
+        "claim": "Plonk's stops, edge snapping and per-axis point tolerance are all required for an editor that behaves like Plonk's.",
+        "correction": "That holds only if the target is Plonk's behaviour. The archived Issue asks for 'halves, thirds, quarters and neighbouring edges', meaning koko's stops plus edges, with no fifths or sixths, and says the editor reuses movingDivider. Adding fifths and sixths goes beyond the Issue and is the owner's call.",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:6; .scratch/zone-resize/work/01/discovery.md:18 (stops were trimmed on purpose)"
+      }
+    ],
+    "problems": [
+      {
+        "problem": "movingDivider always applies koko's 0.02 magnet. Every editor drag routed through it gets a second, larger snap that overrides Plonk's 12-point magnet, including on free positions.",
+        "severity": "major",
+        "evidence": "Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:89 reads DragTuning.standard.magnetDistance with no parameter; .scratch/zone-resize/work/01/discovery.md:24 ('no tolerance parameter until MVP 04 needs one')",
+        "recommendation": "Give movingDivider a snap or tolerance parameter that defaults to today's magnet, or split out an unsnapped core. The editor passes its own pre-snapped value with the snap off. The resize caller at WorkspaceState+Pointer.swift:151 and ZoneDividerTests keep the default, so no existing test changes."
+      },
+      {
+        "problem": "Plonk's magnet runs live on every drag event (pull in onChanged), and the release keeps what was drawn. Koko's magnet runs once, at the drop. The editor has to follow Plonk's live model for the drawn divider to match the kept one.",
+        "severity": "minor",
+        "evidence": "Plonk ZoneCanvas.swift:95-110 (onChanged pull, onEnded keeps lastValid, comment at :107)",
+        "recommendation": "In the editor, apply the magnet in the drag handler on the draft zones, and commit the draft on release or Done (per the recommended draft model)."
+      },
+      {
+        "problem": "Switching koko's divider resize to 12 points would break owner-checked behaviour and tests. Tolerance would depend on display width: 0.49 to 0.5 is about 15 points on a 1512-point display and about 19 points on 1920, both above 12. The 0.34 to 1/3 case is about 10 points on 1512 but about 12.8 points on 1920. Adding fifths at 0.02 breaks the 0.42 case.",
+        "severity": "major",
+        "evidence": "ZoneDividerTests.swift:49-57, :100-101; ZoneResizeTests.swift:217-221; docs/spec/zone-resize.md:30, :40 (about 151 pt for 0.1, so a visible width of about 1512), :158 (AW2724HF is 1920 wide)",
+        "recommendation": "Leave koko's divider resize unchanged (5 stops, 0.02). Any change needs owner approval, because it would rewrite pinned tests and a hand-checked spec section."
+      },
+      {
+        "problem": "Koko has no neighbour-edge helper. Plonk's edges(on:excluding:) returns both edges of every zone not being moved, including the frame borders 0 and 1, from the canvas's own zones.",
+        "severity": "minor",
+        "evidence": "Plonk ZoneCanvas.swift:160-164; grep of koko Sources found no equivalent",
+        "recommendation": "Port it as a pure function over the draft ZoneRects, excluding the divider's run (the zones movingDivider would change), and test it next to the magnet."
+      },
+      {
+        "problem": "Plonk converts the tolerance with the canvas size, not the display size. In a non-fullscreen preview canvas, 12 points is a larger fraction of the screen.",
+        "severity": "minor",
+        "evidence": "Plonk ZoneCanvas.swift:40, :135, :139 (size comes from the GeometryReader; a `fullscreen` flag exists at :49)",
+        "recommendation": "The koko editor is full-screen over one display (archived Issue line 3), so canvas size equals the visible frame in points. Pass that size explicitly to the editor's magnet."
+      }
+    ],
+    "owner_questions": [
+      "Stops in the editor: (a) koko's 5 stops plus neighbour edges, as the archived Issue line 6 says. This is the smallest change and matches the divider resize. (b) Plonk's 11 stops plus neighbour edges. This is a direct port with Plonk's tests, but the editor and the resize snap differently, and it means more snap points to learn.",
+      "Tolerance in the editor: (a) 12 points per axis, as in Plonk. The pull feels the same on every display, but it differs from the resize magnet (about 30 to 100 points). (b) 0.02 of the frame, the same as the resize. Consistent, but on a 5120-point display it pulls from 102 points away, the jump Plonk's comment warns about.",
+      "Divider resize by window edge: keep it as it is, with 5 stops and 0.02, which the owner hand-checked (recommended, no test changes). Or align it with the editor, which needs approval to rewrite ZoneDividerTests.swift:49-57 and :100-101, ZoneResizeTests.swift:217, docs/spec/zone-resize.md:28-32 and a fresh hand check."
+    ],
+    "still_not_checked": [
+      "No tests were run; the float-boundary results (0.42 and 0.62 against 2/5 and 3/5) come from python3 double arithmetic, not from Swift",
+      "The exact visible-frame widths of the ZoneResizeTests desks; 1512 is inferred from docs/spec/zone-resize.md:40 (about 151 pt for 0.1) and 1920 for the AW2724HF from :158",
+      "The body of Plonk's apply(items:dx:dy:) and how its resize items are chosen (ZoneCanvas.swift beyond :95-164)",
+      "Whether Sources/KokoApp or other modules read DragTuning fields indirectly; the grep for magnet, magnetDistance and movingDivider across the repo found only the listed uses",
+      "Real-world feel of 12 points against 0.02 in an editor"
+    ]
+  },
+  {
+    "item": "platform-input",
+    "verdict": "corrected",
+    "final_answer": "An editor panel per display is feasible on koko's platform layer, but the check overstates the main risk and misses two points. koko's mouse tap only listens and can't swallow clicks. A press on the editor still arms koko's drag tracker on the app window underneath, because windowUnderCursor skips any window not on layer 0. The editor gets the click, though, so that window never moves. Its bounds don't change, the drag stays armed, and an armed drop does nothing (WorkspaceState+Pointer.swift:65,76,209-236). So an ordinary divider drag cannot move or snap the window. The real risk is narrower. If something else moves or resizes a window while the button is down, an armed grab can turn into a move or a resize, and the drop then records a free or snapped placement or moves dividers. The likely trigger is the Done click itself, if applying the draft moves windows before the mouse-up is processed. The resized-candidate switch makes this worse (PointerService.swift:211-225). Each mouse-up also asks for a scan, and every press changes the focused display and the desktop-click tracking. The build-mode Esc is a system-wide Carbon hotkey while building with no name prompt open, so it would leave build mode before the editor ever sees Esc. The regular hotkeys also stay live. Eligibility never manages koko's own windows. koko already has a non-activating panel that becomes key (the name prompt), so it doesn't need to activate itself the way Plonk does. A borderless panel does need a canBecomeKey override. If koko does activate itself, that path is already handled: the activation clears focusedWindow and starts no switch. The check missed that koko's zone fractions are relative to Display.visibleFrame, which is the screen's visible frame minus the status-bar inset. If the editor copies Plonk's screen.visibleFrame, every zone will be off by that inset. Plonk itself keeps a draft: Esc and Cancel discard it, Save & Apply writes it and moves windows. Plonk does not suspend its drag-snap while the editor is open.",
+    "corrections": [
+      {
+        "claim": "A drag on the editor over a tracked window can become a move or resize of that window, show snap highlights, and snap or free-place it on mouse-up.",
+        "correction": "The press only arms. follow() moves from armed to moving or resizing only when the grabbed window's own bounds, read from the window list, change. drop() returns [] for .idle and .armed, and the code says a click that never moved changes nothing. The editor takes the mouse, so the window underneath does not move and nothing is snapped or placed. The residual risk is a window moved by something else while the button is down, such as the Done click's restores racing the mouse-up handling. switchToResizedCandidate can then move the grab to a resized nearby window, which drops as a resize and moves dividers. That race is PLAUSIBLE, not confirmed.",
+        "evidence": "Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:65,74-77,103-107,209-236; Sources/KokoPlatform/Pointer/PointerService.swift:180-189,197-225"
+      },
+      {
+        "claim": "HotkeyService evidence: setBuildModeBindings at HotkeyService.swift:144-158; build-mode Esc registered at HotkeyService.swift:41-44.",
+        "correction": "HotkeyService.swift has 138 lines. setBuildModeBindings is at 118-128 and register() at 130-137. Lines 41-42 are stored properties. Esc gets passed in at KokoSpacesApp.swift:41 (buildModeBindings: HotkeyBinding.buildMode).",
+        "evidence": "Sources/KokoPlatform/Hotkeys/HotkeyService.swift:41-42,118-137; Sources/KokoSpaces/KokoSpacesApp.swift:41"
+      },
+      {
+        "claim": "Could not confirm whether koko calls setActivationPolicy; making koko active is new behaviour; whether the Engine filters koko's pid on appActivated is not checked.",
+        "correction": "Sources contains no setActivationPolicy call (grep), so the bundle's LSUIElement=true decides the policy. koko already activates itself for Settings, Setup, confirmation alerts, and via the activateKoko effect when a switch leaves no shown member. The Engine's handling is documented. An activation of koko arrives as activated(pid: koko, focusedWindow: nil), because koko is never scanned and focusedWindow(of:) returns nil for it. That clears focusedWindow, sets focusedDisplay to desktopClickDisplay when one is set, and starts no switch.",
+        "evidence": "Sources/KokoSpaces/SettingsWindowController.swift:33-37; Sources/KokoSpaces/DeleteConfirmation.swift:19; Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:304-311; Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:29,100-102,149-152; Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:108-111; Sources/KokoPlatform/Engine/Engine+Observing.swift:38-41; Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:20-37"
+      },
+      {
+        "claim": "Keyboard focus requires either activating koko as Plonk does or an untested non-activating panel overriding canBecomeKey.",
+        "correction": "koko already ships a non-activating panel that becomes key: NamePromptController uses a titled .nonactivatingPanel shown with makeKeyAndOrderFront, chosen because NSApp.activate() can be refused. A borderless editor panel would need canBecomeKey overridden, as Plonk's EditorWindow does, because borderless windows refuse key status by default. Activation is not required.",
+        "evidence": "Sources/KokoSpaces/NamePromptController.swift:11-13,86,90-91; /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/Plonk/App/Sources/plonk/WindowPresenter.swift:287-291"
+      },
+      {
+        "claim": "Plonk's editor: Esc handled through onEscape (implicitly a close), no mention of draft semantics or of Plonk's drag-snap while editing.",
+        "correction": "In Plonk, edits stay in a draft until Save & Apply, and Cancel and Esc discard it: onExitCommand(done), the Cancel button calls done, and EditorWindow's Esc calls closeFullscreenEditor. Save writes the set and relays out every screen that uses it right away. Plonk does not suspend its drag-snap while the editor is open. It only skips previewZones.",
+        "evidence": "/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/Plonk/App/Sources/plonk/FullscreenZoneEditorView.swift:3-7,15,42,78; WindowPresenter.swift:148,165-169; AppDelegate+Zones.swift:13-24"
+      },
+      {
+        "claim": "Eligibility skips the editor via the own-pid filter, AXStandardWindow, layer 0 and !isKoko.",
+        "correction": "Correct. koko is also dropped earlier by the activationPolicy == .regular filter, because an LSUIElement app is not .regular. windowUnderCursor and grab() would also ignore a koko window: grab needs a tracked window.",
+        "evidence": "Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:29; Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:194-201; Bundle/Info.plist:36-37"
+      }
+    ],
+    "problems": [
+      {
+        "problem": "Drag tracker races with applying the draft. A press on Done arms a grab on the app window under the button. If applying moves or resizes that window, or a window near the cursor, before the mouse-up is handled, the up turns the armed grab into a move or resize. The drop then snaps to the zone under the cursor, records a free placement, or moves dividers on the layout that was just applied.",
+        "severity": "major",
+        "evidence": "Sources/KokoPlatform/Pointer/PointerService.swift:172-189,197-225; Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:38-41,88-113,129-179",
+        "recommendation": "Make grab() refuse to arm while the editor is open, next to the existing .showingAll guard (WorkspaceState+Pointer.swift:195). Keep the flag on until the Done click's mouse-up has been handled, or apply the draft after the up. Cover it with a core test: press over a tracked window while the editor is open, then up with a changed frame, and expect no placement change."
+      },
+      {
+        "problem": "Frame basis. koko's zones are fractions of Display.visibleFrame, which is NSScreen.visibleFrame minus the status-bar topInset. Plonk sizes its editor to screen.visibleFrame. A straight port would draw and edit every zone offset by the bar inset.",
+        "severity": "major",
+        "evidence": "Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:9-22; Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:184-190; /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/Plonk/App/Sources/plonk/WindowPresenter.swift:144-146,160",
+        "recommendation": "Size each editor panel from koko's Display.visibleFrame, flipped with CoordinateFlip, and use PanelPlacement.index(of:in:) to match a DisplayID to an NSScreen (PanelPlacement.swift:35-46)."
+      },
+      {
+        "problem": "Esc conflict. The build-mode Esc (setBuildMode(false)) is a system-wide Carbon hotkey that swallows the key while building with no name prompt open, so an editor opened from build mode never gets Esc for discard.",
+        "severity": "major",
+        "evidence": "Sources/KokoCore/Hotkeys/HotkeyBinding.swift:11-14; Sources/KokoPlatform/Hotkeys/HotkeyService.swift:19-22,79-90,118-128; Sources/KokoPlatform/Hotkeys/CarbonHotkeyRegistry.swift:6-9",
+        "recommendation": "Add an editor-open term to HotkeyService.wanted, the way the name prompt turns isBuildModeOn off, so Esc reaches the editor."
+      },
+      {
+        "problem": "Regular global hotkeys (switch, send, show all, new workspace, the build-mode toggle) stay registered while the editor is open and can change the workspace and layout under the draft.",
+        "severity": "major",
+        "evidence": "Sources/KokoPlatform/Hotkeys/HotkeyService.swift:79-90,95-110",
+        "recommendation": "Decide which bindings are suspended while editing. The isRecording path, which registers nothing, is a ready pattern (HotkeyService.swift:80,88)."
+      },
+      {
+        "problem": "Overlay and HUD can cover the editor. ZoneOverlay and LiveHUD are both .screenSaver and call orderFrontRegardless when they appear, so one that appears after an editor at .screenSaver draws over it. Both are click-through, so the effect is visual only. In build mode the overlay keeps drawing the saved layout, not the draft. The build panel and name prompt sit at screenSaver+1 and alerts at +2.",
+        "severity": "minor",
+        "evidence": "Sources/KokoPlatform/ZoneOverlay/ZoneOverlay.swift:35-36,92-97; Sources/KokoPlatform/HUD/LiveHUD.swift:36,58-59; Sources/KokoCore/Drag/ZoneOverlayModel.swift:33-38; Sources/KokoSpaces/BuildModePanelController.swift:58; Sources/KokoSpaces/DeleteConfirmation.swift:18",
+        "recommendation": "Hide the zone overlay on the edited display while editing, and choose the editor's level relative to the build panel: hide the build panel, or put the editor at screenSaver+1 below the prompt and alerts."
+      },
+      {
+        "problem": "Side effects of every editor click. Each press sets focusedDisplay, and a press over bare desktop sets desktopClickDisplay. Each mouse-up requests a scan, which can bring in app changes while the user edits. If the editor activates koko, focusedWindow is cleared.",
+        "severity": "minor",
+        "evidence": "Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:13-19; Sources/KokoPlatform/Pointer/PointerService.swift:89,189; Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:33-36",
+        "recommendation": "Accept these, or skip the pointer path while the editor is open. Use a non-activating key panel so focusedWindow survives."
+      }
+    ],
+    "owner_questions": [
+      "Does the editor open from inside build mode or on its own? Inside build mode, Esc must be taken from build mode while editing (small HotkeyService change), and Esc then means discard rather than leave build mode. On its own, the build-mode hotkey and overlay never interfere, but the editor needs its own entry point.",
+      "Which global hotkeys stay live while editing? Suspending all of them, like a Settings row recording, is simplest and keeps the draft's base stable, but the user can't switch workspaces mid-edit. Keeping them means the draft can be rebased under the user.",
+      "Activate koko like Plonk, or use a non-activating key panel like the name prompt? Activating takes focus from the user's app and clears koko's focusedWindow. Non-activating keeps the user's app frontmost but needs a canBecomeKey override on a borderless panel.",
+      "One editor on the build display, or one per display? Per display means one panel, one draft and one Done/Esc scope per display, with its frame taken from each display's visibleFrame including the bar inset."
+    ],
+    "still_not_checked": [
+      "Runtime behaviour on macOS 26: a borderless key panel at screenSaver level, with Spaces, full-screen apps, and activation refusal for an LSUIElement app. Nothing was built or run.",
+      "Whether a Done click's restores can actually land before PointerService handles the mouse-up. The ordering of the async window-list read against the AX restores is not measured.",
+      "Whether a Carbon hotkey registered by koko fires before its own key window's keyDown. Assumed from the CarbonHotkeyRegistry comment that it swallows the key; not tested in-process.",
+      "Whether AppKit's constrainFrameRect changes a borderless panel that exactly covers a non-main display's visible frame. FocusBorderPanel needed an override for a frame that spans displays; the single-screen case was not checked.",
+      "BuildModePanelView internals, the full effects of setBuildMode(false), and how the Engine applies a changed zone layout (restore effects) on Done.",
+      "The AX-notification path (startWatching) with a koko panel present. Only observe() is confirmed to skip koko's pid.",
+      "Plonk's ZoneCanvas and FullscreenZoneEditorView gesture code beyond the host, Esc and RightClickCatcher; Plonk's MouseTools and DragSnap taps."
+    ]
+  },
+  {
+    "item": "blockers",
+    "verdict": "corrected",
+    "final_answer": "I could confirm two of the prerequisites. Build mode (mvp-01 #16) is done (.scratch/mvp-01-one-display/ledger.md:53, :105), and the MVP 01 release gate passed (ledger.md:131). The zone-resize reference is also done: Issues 01, 02 and 04 are merged, Issue 03 was checked by hand (checks 1-6 pass, check 7 fails only with JankyBorders), and ZoneGeometry.movingDivider is a pure function on fractional ZoneRects, so the editor can reuse it. Its magnet only snaps to 1/4, 1/3, 1/2, 2/3 and 3/4 (ZoneGeometry+Divider.swift:14). It does not snap to neighbouring edges; that part is still to build.\n\nThe \"release gates of MVP 01 to 03\" condition is out of date, not just partly met. The archive was written before MVP 01 shipped (archive/README.md:3). In that plan, MVP 02 was \"Apps that come back\" and MVP 03 was \"Several displays\" (mvp-01-one-display/spec.md:425-426), and the archived MVP 04 spec points at .scratch/archive/mvp-02-templates-with-apps (spec.md:22). The MVPs built since then (mvp-02-daily-polish, mvp-03-multi-display) are different plans, and neither has a release-gate section in its spec. MVP 03's stand-in for a gate is its last Issue: Issue 17, the owner's two-display hand check (mvp-03 spec.md:28). Issue 17 is todo and blocked by Issue 25, which is also todo, and its Results section is still a placeholder.\n\nmvp-01-hardening is not complete either. Its Issue 05, the hand check of parked positions on this Mac, is still todo and ready-for-human (ledger.md:42). The check only said Issue 05 was \"delivered as ready-for-human\", which hides that it is still open.\n\nSo the owner has to restate the prerequisite (wait for MVP 03 #25 and #17, or waive the gate for the editor) before the Issue can be taken.\n\nWhat would have to be reopened in future-candidates.md:\n- :173 (Too complex) proposes more templates and split/delete in build mode instead of a separate full-screen editor.\n- :144 (Corner cases) drops Esc revert, Done and snapping to neighbouring edges in favour of \"re-pick a template to undo\".\n- :107 (Tier 3) says the cheapest fix for missing zone shapes is a new built-in template.\n- :185 (Already covered) says divider drags are covered enough by zone resize.\n- D5 (:50) and D9 (:54) are still open owner questions.\n\ndocs/spec/build-mode-and-templates.md:201 and GLOSSARY.md:175 and :185-187 still call the editor MVP 04.\n\nSince the archived Issue was written, zones have gained stable ZoneIDs (Zone.swift:3), accordion marks (:8), variants and seats. The Issue says nothing about any of them.",
+    "corrections": [
+      {
+        "claim": "The 'gates of MVP 01 to 03 passed' condition is only partly met today (MVP 02, mvp-03-multi-display and hardening are read as the MVPs it names).",
+        "correction": "The condition names MVPs from the roadmap written before MVP 01 shipped: MVP 02 'Apps that come back' and MVP 03 'Several displays'. Those plans were archived and replaced by mvp-02-daily-polish and mvp-03-multi-display, so the condition cannot be met as written. The owner has to restate it, not just tick it off.",
+        "evidence": ".scratch/archive/README.md:3 ('Plans written before MVP 01 shipped'); .scratch/mvp-01-one-display/spec.md:425-426 (old MVP 02/03 definitions); .scratch/archive/mvp-04-edit-and-share/spec.md:5, :22 (refers to .scratch/archive/mvp-02-templates-with-apps); .scratch/mvp-02-daily-polish/spec.md:1-12 (a different scope)"
+      },
+      {
+        "claim": "mvp-01-hardening: Issues 01-04 and 06-08 are done, and 05 was delivered as ready-for-human.",
+        "correction": "Issue 05 is still 'todo' in the ledger and 'ready-for-human' in its file. Its hand check (parked positions on this Mac) has not been recorded, so hardening is not complete.",
+        "evidence": ".scratch/mvp-01-hardening/ledger.md:42 (05 todo), :61; .scratch/mvp-01-hardening/issues/05-parked-positions-on-this-mac.md:13"
+      },
+      {
+        "claim": "No MVP 03 gate Log line exists (implying the only gap is a missing Log line).",
+        "correction": "MVP 03's spec has no Release gate section at all; grep finds no 'gate' or 'release' in it. Its gate is in practice Issue 17, the owner's two-display hand check, described as 'the last Issue'. Issue 17 is also ordered after every daily-workflow-gaps Issue (01-06, all done now) and after MVP 03 Issue 25.",
+        "evidence": ".scratch/mvp-03-multi-display/spec.md:28; issues/17-two-display-hand-check-and-spec.md:15, :17, :46; ledger.md:54, :62"
+      },
+      {
+        "claim": "Not checked: whether zone-resize Issue 03's hand check passed.",
+        "correction": "Checked. The owner ran it on this Mac: checks 1-6 pass, and check 7 fails while JankyBorders is running. That failure is accepted through Issue 05 (wontfix); the workaround is to grab the edge from inside the window.",
+        "evidence": ".scratch/zone-resize/ledger.md:40 (03 done, no sha), :58 (05 wontfix), :59 ('owner's check on this Mac: checks 1-6 pass; check 7 fails with JankyBorders running')"
+      },
+      {
+        "claim": "MVP 03 Issue 16 being done means movingDivider works on every display.",
+        "correction": "movingDivider works on fractions of the visible frame and has no display in it. What MVP 03 #16 made work on every display is the pointer path that calls it. For the editor, what matters is that the geometry is pure and takes [ZoneRect].",
+        "evidence": "Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:28-41; Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:151; .scratch/mvp-03-multi-display/ledger.md:53"
+      },
+      {
+        "claim": "Not checked: whether mvp-02 has a separate hand-check record.",
+        "correction": "MVP 02's spec is docs/decisions/mvp-02-scope.md. Neither it nor .scratch/mvp-02-daily-polish/spec.md defines a release gate; mvp-02-scope.md:3 only says MVP 01's gate passed. MVP 02 Issue 23 (done) recorded only the multi-display hand checks of 2026-11-21. That is not a release gate, and several 'manual check open' notes in Log lines are never closed (ledger :67, :69, :71, :75, :83, :85, :89, :91, :93, :98, :105, :107, :109).",
+        "evidence": "docs/decisions/mvp-02-scope.md:3; .scratch/mvp-02-daily-polish/ledger.md:60, :115; issues/23-the-spec-records-the-multi-display-hand-checks.md:1-15"
+      },
+      {
+        "claim": "Lists of what to reopen in future-candidates.md: lines 50, 54, 144, 173.",
+        "correction": "Also :107 (Tier 3, 'Missing zone shapes': the cheapest fix is a built-in template; split/delete only if many custom shapes are wanted, D9) and :185 (Already covered: divider drags with snap points are 'covered enough by zone resize; a divider between two empty zones cannot be moved'). Line 144 sits under 'Corner cases' (heading :110), and line 173 under 'Too complex' (heading :159).",
+        "evidence": "docs/decisions/future-candidates.md:107, :110, :144, :159, :173, :185"
+      },
+      {
+        "claim": "The build-mode doc's 4th item and the glossary say the editor is MVP 04.",
+        "correction": "It is the first bullet of 'Not covered' in build-mode-and-templates.md (line 201). The glossary says it twice: in build mode's _Avoid_ line (:175) and in the Zone layout editor entry (:185-187).",
+        "evidence": "docs/spec/build-mode-and-templates.md:199-201; GLOSSARY.md:175, :185-187"
+      }
+    ],
+    "problems": [
+      {
+        "problem": "The prerequisite 'release gates of MVP 01 to 03 passed' names MVPs from the archived roadmap that were never built in that form, so it cannot be met as written.",
+        "severity": "blocker",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:14; .scratch/mvp-01-one-display/spec.md:425-426; .scratch/archive/README.md:3",
+        "recommendation": "Owner restates the prerequisite for the editor in terms of the current MVPs: wait for MVP 03 #25 and #17, or waive the gate. Record it in the new Issue."
+      },
+      {
+        "problem": "MVP 03's closing hand check (Issue 17) has not run: Issue 25 is todo, and 17's Results are a placeholder.",
+        "severity": "major",
+        "evidence": ".scratch/mvp-03-multi-display/ledger.md:54, :62; issues/17-two-display-hand-check-and-spec.md:46",
+        "recommendation": "If the owner keeps the gate, the editor waits for Issue 25 to be built and for the owner to commit 17's Results. Otherwise the waiver goes in the editor Issue."
+      },
+      {
+        "problem": "mvp-01-hardening Issue 05 (hand check of parked positions) is still todo.",
+        "severity": "minor",
+        "evidence": ".scratch/mvp-01-hardening/ledger.md:42",
+        "recommendation": "Owner decides whether it matters for the editor. It is not one of the MVPs the archived Issue names, and it is unrelated to zones."
+      },
+      {
+        "problem": "Four places in future-candidates.md argue against the editor, and two owner questions there are still open.",
+        "severity": "major",
+        "evidence": "docs/decisions/future-candidates.md:50 (D5), :54 (D9), :107, :144, :173, :185",
+        "recommendation": "Record the owner's decision (editor wanted; holes allowed; draft with Done/Esc if confirmed). Update these lines, or add a 'departs from' note under :189."
+      },
+      {
+        "problem": "The archived Issue predates variants, seats, accordion zones and per-display-configuration arrangements, and says nothing about how split or delete treats them. Zones do have stable ZoneIDs and accordion marks today.",
+        "severity": "major",
+        "evidence": "Sources/KokoCore/Zones/Zone.swift:3, :8; Sources/KokoCore/Zones/ZoneLayout.swift:1-3, :11-22; GLOSSARY.md:67-68 (Seat), :100, :103-104 (Variant)",
+        "recommendation": "The new Issue states the editor's scope: the active variant's layout for the current display configuration. It also says what happens to a deleted zone's seats and its accordion mark, and which zone a split keeps the id of."
+      },
+      {
+        "problem": "Archived Issue 01 is 'needs-triage' and its archived ledger row says todo. The archive README says no archived Issue is ready for an agent.",
+        "severity": "major",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:16; .scratch/archive/mvp-04-edit-and-share/ledger.md:38; .scratch/archive/README.md:3",
+        "recommendation": "Write a new Issue in a live .scratch/<feature>/ folder rather than running the archived one."
+      },
+      {
+        "problem": "The archived Issue's edit model (each edit applies at once, Esc reverts) conflicts with the recommended draft model (Done applies once). The archived spec's C12 note about a transient opening snapshot also conflicts with it.",
+        "severity": "minor",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:8, :19-20; .scratch/archive/mvp-04-edit-and-share/spec.md:38, :64; GLOSSARY.md:10 ('no save step')",
+        "recommendation": "Once the owner confirms the draft model, rewrite the reducer acceptance criteria."
+      },
+      {
+        "problem": "Snapping to neighbouring edges does not exist in koko's magnet: it only knows fractional stops.",
+        "severity": "minor",
+        "evidence": "Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:14, :89",
+        "recommendation": "Count neighbour-edge snapping as new work: port Plonk's magnet or extend the stops."
+      }
+    ],
+    "owner_questions": [
+      "Editor prerequisite: (a) wait for MVP 03 #25 and the #17 hand check, which delays the editor until Issue 25 is built and the owner's hand-check sitting is done; (b) waive the gate for the editor, which ships it before the multi-display behaviour is hand-checked; (c) need only the MVP 01 gate (passed) plus zone-resize (done).",
+      "Does mvp-01-hardening Issue 05 (hand check of parked positions) have to close before the editor? Running it costs one hand-check sitting. Leaving it open leaves the parked-position facts unchecked on this Mac, which has no effect on the editor.",
+      "D9 (has a zone shape been missing?) and D5 (how often a workspace is built from scratch): answer them now, or record the editor request as overriding future-candidates.md:107, :144, :173 and :185.",
+      "Scope of an edit: the active variant's layout for the current display configuration only, or every variant? And what happens to the seats and the accordion mark of a deleted or split zone?",
+      "Confirm the draft model (Done applies once, Esc discards) over the archived Issue's live-apply plus Esc-revert."
+    ],
+    "still_not_checked": [
+      "The Plonk source files (Zones.swift, ZoneGeometryTests.swift, RightClickCatcher.swift): not read.",
+      "Whether the MVP 01 release gate list itself had failing items: the Log line at mvp-01-one-display/ledger.md:131 was read, the gate's results were not.",
+      "The Comments sections of zone-resize Issue 03 and mvp-01-hardening Issue 05: not read.",
+      "The content of daily-workflow-gaps Issues 17-19 (needs-triage, not in the ledger). I did not check whether they touch zone layouts or affect MVP 03 #17's order.",
+      "The current editor UI files (FullscreenZoneEditorView.swift, ZoneCanvas.swift): I did not check whether they exist in this repo.",
+      "Archived MVP 04 Issues 02-04 and the archived spec beyond the lines grep returned."
+    ]
+  },
+  {
+    "item": "displays",
+    "verdict": "corrected",
+    "final_answer": "The editor should edit one zone layout: `arrangements[currentConfiguration].zoneLayout` of the active variant of the workspace shown on `desk.buildDisplay`. It should draw over that display's `visibleFrame`, which already has the menu bar, the Dock and the bar's top inset taken off. A layout is stored as fractions and belongs to the workspace, not to a display, so \"this workspace on this display only\" really means this workspace, this variant and this set of connected displays (the display configuration). The check was wrong on one central point. Build mode does not end on every plug or unplug. It ends only when the build display itself is gone or now shows another workspace. Plugging in a display, or unplugging another one (closing the lid while building on the external display, for example), keeps build mode running while the configuration id changes under it. So an open draft can end up aimed at a configuration that is no longer current. Its target has to be pinned (display, workspace, variant, configuration), and a configuration change needs a rule of its own. The build display can also move without build mode ending: ⌃⌥⌘N while building creates a new workspace and makes the target display the build display. Build mode survives a relaunch, but a transient draft would not. The check said nothing reads or edits a layout for an unconnected configuration. That is too strong: a stored layout is read back when its configuration returns, and a hand-edited settings.json variant replaces the layout in every configuration at launch. No UI can edit a layout for an unconnected configuration on its own, though, and there is no frame to draw it on, so it should stay out of scope. Issue 01 asks for stable zone ids. The divider path (WorkspaceState+Pointer.swift:129-177) keeps ids and restores the windows whose zone rect changed. `replaceZones` gives every zone a new id, so it does not fit as the Done path.",
+    "corrections": [
+      {
+        "claim": "Build mode already ends if the user plugs or unplugs a display while a draft is open, because the configuration id changes (problem 1).",
+        "correction": "Build mode ends only when the build display is no longer connected or shows a different workspace than before. Plugging in a display, or losing a display other than the build display (a lid close while building on the AW2724HF), changes currentConfiguration and keeps build mode on. The draft would then point at a configuration that is not current, so it needs its own rule: discard, or re-target to the new configuration's stored or seeded arrangement.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:54-56 and :76-78; docs/spec/build-mode-and-templates.md:225 ('closing the lid while building on the AW2724HF keeps building there', DisplayChangeTests)"
+      },
+      {
+        "claim": "A switch clears buildDisplay at Switch.swift:41, :82 and :137.",
+        "correction": ":41 (switchDesk) and :137 (cancelNewWorkspace) clear it. :82 is newWorkspace, which sets buildDisplay to the target display and enters build mode. It has no guard against already building, so ⌃⌥⌘N during build mode moves the build display and changes the shown workspace while build mode goes on.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:74-85; Sources/KokoCore/Workspace/Desk.swift:12-15 ('the target display when build mode started or ⌃⌥⌘N was pressed'); docs/spec/build-mode-and-templates.md:185"
+      },
+      {
+        "claim": "A relaunch drops build mode if buildDisplay is nil.",
+        "correction": "True, but incomplete. Otherwise build mode is saved in state.json and resumes after a relaunch on the same display, once the display is confirmed connected. A transient editor draft would be lost while build mode comes back.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:62-66; docs/spec/persistence-and-recovery.md:195"
+      },
+      {
+        "claim": "Owner answer 6 is at docs/decisions/mvp-03-scope.md:108.",
+        "correction": "Line 108 is answer 1. Answer 6 (the same layout scaled to the MacBook, one layout per workspace and display configuration) is at line 113. The owner accepted the recommendations for 1 to 8 (line 104), and ADR-0010:50 records it.",
+        "evidence": "docs/decisions/mvp-03-scope.md:104, :108, :113; docs/adr/0010-a-workspace-per-display.md:50"
+      },
+      {
+        "claim": "The code stores a layout for an unconnected configuration, but nothing reads or edits it.",
+        "correction": "Code does read and write those layouts. A stored arrangement is read back as it is when its configuration returns. adoptVariantDefinitions, run at launch, replaces the zone layout in every configuration a variant has when the settings.json copy differs from the saved one (a hand edit). forgetPlacements clears placements in every configuration. What is true: no UI reads or edits one specific unconnected configuration's layout, and nothing gives it a frame to draw on.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:146-152; Sources/KokoCore/Workspace/WorkspaceState+VariantDefinitions.swift:26-49 and :95-111; Sources/KokoCore/Workspace/Workspace.swift:54-60"
+      },
+      {
+        "claim": "The divider drag writes to the current configuration's layout (evidence: WorkspaceState+BuildMode.swift:9-12).",
+        "correction": "The claim is right, but BuildMode.swift:9-12 is activeZonesOnBuildDisplay. The divider write is moveDividers. It keeps zone ids and accordion marks, writes arrangements[currentConfiguration].zoneLayout, and restores the moved member plus every shown member whose zone rect changed. Unlike chooseTemplate, this path is not limited to the build display: it acts on the window's own display.",
+        "evidence": "Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:129-177"
+      },
+      {
+        "claim": "Every variant of every workspace gets an arrangement copied from the configuration just left.",
+        "correction": "Only variants that have an arrangement for the outgoing configuration are seeded. A variant with none is skipped (`continue`).",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:153-156"
+      },
+      {
+        "claim": "A Dock or menu-bar change alone is not a display change, so the editor would not hear about it.",
+        "correction": "It is not a display change, but the state still takes the new displays (including visibleFrame) on every observation with the same displays. An editor that reads Display from engine state would see the new visibleFrame. It only gets no display-change event.",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:86-91 and :205-211; docs/spec/displays.md:117"
+      },
+      {
+        "claim": "Applying a draft on Done maps to Arrangement.replaceZones, the existing path a draft would reuse.",
+        "correction": "replaceZones gives every zone a new id and re-seats by overlap. Issue 01 asks for stable ids (line 9) and a test that untouched zones keep their ids (line 19). The id-preserving, rect-change-restoring pattern is moveDividers. replaceZones fails that acceptance criterion if used as is.",
+        "evidence": "Sources/KokoCore/Workspace/Arrangement.swift:37-59; .scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:9 and :19; Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:157-176"
+      }
+    ],
+    "problems": [
+      {
+        "problem": "A configuration change during editing does not end build mode unless the build display is lost or changes workspace. A draft keyed to the old configuration would be applied to, or compared against, the wrong arrangement.",
+        "severity": "major",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift:76-78; docs/spec/build-mode-and-templates.md:225",
+        "recommendation": "Pin the draft to (buildDisplay, workspace id, activeVariant, configuration id). On any change to one of them, discard the draft (the safe default) or ask the owner whether to re-target it. Add a reducer test for a lid close while building on the external display with a draft open."
+      },
+      {
+        "problem": "⌃⌥⌘N while building moves the build display and replaces the shown workspace without ending build mode.",
+        "severity": "major",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:74-85",
+        "recommendation": "Block ⌃⌥⌘N while the editor is open, or treat it as discarding the draft. This needs a rule."
+      },
+      {
+        "problem": "Issue 01 describes live edits with Esc reverting ('Each edit applies at once ... Esc reverts to the zone layout the editor opened with'). The recommended draft model (windows do not move, Done applies once) contradicts the archived Issue text and its acceptance tests.",
+        "severity": "major",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:8 and :19-20",
+        "recommendation": "The owner must confirm the draft model, and the Issue's acceptance criteria must be rewritten to match before work starts."
+      },
+      {
+        "problem": "Done writes settings.json too: the variants copy holds zone rects for the current configuration only, and only for numbered workspaces. An edit to an unnumbered workspace stays in state.json only. A layout edited in one configuration shows up in settings.json only while that configuration is current.",
+        "severity": "minor",
+        "evidence": "Sources/KokoCore/Workspace/WorkspaceState+VariantDefinitions.swift:4-24; docs/spec/persistence-and-recovery.md:165",
+        "recommendation": "State in the editor's spec that Done updates settings.json's `variants` for the current configuration, and only for numbered workspaces."
+      },
+      {
+        "problem": "The existing overlay panel is sized to the union of the zones clipped to display.frame, not to visibleFrame. With holes allowed (and a layout that can be nil or empty), a full-screen editor that reused it would not cover the empty areas.",
+        "severity": "minor",
+        "evidence": "Sources/KokoPlatform/ZoneOverlay/ZoneOverlay.swift:159-165; Sources/KokoCore/Workspace/Arrangement.swift:3-6 (nil layout)",
+        "recommendation": "Size the editor from Display.visibleFrame of the build display, flipped about the main display's height as the overlay does, and do not reuse panelFrame."
+      },
+      {
+        "problem": "Build mode persists across a relaunch, but a draft would not. After a crash, koko comes back in build mode with the draft gone.",
+        "severity": "minor",
+        "evidence": "docs/spec/persistence-and-recovery.md:195; Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:62-66",
+        "recommendation": "Accept the loss (it is visible and recoverable) and say so in the spec. Do not persist the draft."
+      },
+      {
+        "problem": "A preferred display (ADR-0011) does not tie a layout to a display. The check did not consider it. It only routes ruled windows' switches, so it does not change which layout the editor edits.",
+        "severity": "minor",
+        "evidence": "docs/adr/0011-a-workspace-may-prefer-a-display.md:11-14 and :18",
+        "recommendation": "No action is needed. Mention it so the editor does not imply 'this display's layout'."
+      }
+    ],
+    "owner_questions": [
+      "Draft model: should edits be live with Esc reverting (as archived Issue 01:8 says), or a draft that Done applies once? With live edits, windows move during editing, Esc must restore the layout and placements, and Issue 01's tests stay as written. With a draft, windows stay put while editing, Issue 01's acceptance criteria must be rewritten, and Done needs an id-preserving apply path.",
+      "When the configuration changes during editing but the build display survives (a lid close while building on the external display, or a display plugged in), should the draft be discarded, or re-targeted to the new configuration's arrangement? Discarding is simple and safe, but the user loses their edits. Re-targeting keeps the edits but writes into a layout the user never saw (one that may have been seeded from the old configuration or stored independently).",
+      "Should ⌃⌥⌘N, a switch, show all, a workspace move and a variant switch be blocked while the editor is open, or should they discard the draft? Blocking takes key-handling work in the platform layer. Discarding is consistent with Esc but loses edits silently unless announced.",
+      "Should editing a layout for an unconnected configuration stay out of scope? Leaving it out costs nothing now. Building it needs a proxy frame that does not have the real aspect ratio or bar inset."
+    ],
+    "still_not_checked": [
+      "Whether Plonk's editor assumes one screen or picks a screen (Plonk sources not opened).",
+      "Where BuildModePanelController and the name prompt would sit relative to a full-screen editor window (docs/spec/build-mode-and-templates.md:221 read; Sources/KokoSpaces/BuildModePanelController.swift not read).",
+      "activateVariant's handling of other configurations, and whether ⌃⌥⌘L (variant switch) is reachable or would need blocking while the editor is open (WorkspaceState+Variants.swift read only from line 120 on).",
+      "Real-Mac behaviour of a full-screen overlay window during unplug or lid close; the spec records these as core-tested only.",
+      "Mirrored displays and three-display setups (docs/spec/displays.md:314 and :95 say they were not checked).",
+      "Test bodies named in the spec were not opened or run, per the read-only rule.",
+      "Whether deleting the last zone gives an empty ZoneLayout or a nil zoneLayout, and how the reducer treats each."
+    ]
+  },
+  {
+    "item": "records-to-fix",
+    "verdict": "corrected",
+    "final_answer": "The other check is mostly right. These records need changes. (1) .scratch/aeroespace-fork/spec.md: line 10 ('already uses koko daily') and line 12 ('No visual editor is planned') contradict the owner. Lines 3, 9, 138, 149, 153 and question 14 (line 189) need a dated amendment. hand-test.md has no 'daily' claim; its only match is line 7, about the one preset. (2) docs/decisions/future-candidates.md lines 50, 54, 107, 144, 173 and 185 need a dated 'superseded by owner decision 2026-11-23' note. The same goes for the working files classify-e1.md, ranking-A.md and ranking-B.md. The classify-e1 verdict was not 'too complex' in the end: a reviewer changed it to core 'discuss' plus a 'corner case' for Esc and Done (classify-e1.md:13, :115). (3) docs/decisions/ux-decisions.md: decision 1 at line 6 ('There is no Save button or step ... change the layout ... persisted immediately') is what a draft that only Done applies would override. It needs a dated exception, and the roadmap row at :40/:43 needs a note too. (4) The archived MVP 04 spec contradicts the holes decision directly at :19 ('zone layouts never have holes I did not ask for'). It also assumes live edits at :13, :20, :32, :38 and :50. C13 at :65 is out of date: movingDivider and magnet now exist (Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:18,40). In Issue 01, lines 7, 8, 14, 19 and 20 need rewriting. Issue 02 is already wontfix (02-save-layout-as-template.md:5), even though ledger.md:39 still says todo. (5) Three records go stale only once the editor ships, so change them then: GLOSSARY.md, docs/spec/build-mode-and-templates.md and docs/spec/zone-resize.md. In GLOSSARY.md that means :88 'the layout stays a tiling', :173 'saved as it happens', :175, :185-186 and :59-61, plus new terms for draft, split, heal and hole, keeping hole apart from the spacing gap in zones-drag-and-snap.md:67. In build-mode-and-templates.md it means :201 and :81, plus the README.md:56 row. In zone-resize.md it means :15-26. Where the feature lives: per docs/agents/issue-tracker.md:7-10 and :16, in a new live directory such as `.scratch/zone-editor/`, with spec.md and issues/01-<slug>.md, each with a `Status:` line. It should not stay under .scratch/archive/, whose README.md:3 says Issues there are 'not ready for an agent'. The ledger.md is written by relay-lite, not by hand (archive ledger.md:3).",
+    "corrections": [
+      {
+        "claim": "classify-e1.md classifies the editor as 'too complex'.",
+        "correction": "That was the first classifier's verdict. The reviewer split it, and the bundled final class is: core (split and delete, with a clickable surface) 'discuss'; divider drag 'already covered'; Esc revert snapshot and Done 'corner case', no longer 'too complex'. A supersession note should cite the final class.",
+        "evidence": "docs/decisions/future-candidates/classify-e1.md:10 'too complex'; :13 'Reviewer: Extra part B `too complex` → split'; :115 'core ... `discuss`; divider drag `already covered`; Esc revert snapshot and Done `corner case` (reviewer, was `too ...'"
+      },
+      {
+        "claim": "Archived Issue 02 (save layout as template) depends on 01 and can be copied or left out of scope.",
+        "correction": "Issue 02 is already closed as wontfix and its work moved to templates with apps. 'Save as template…' exists (MVP 02). Only its ledger row is stale ('todo'). It should not be carried into the new feature.",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/02-save-layout-as-template.md:3-7 'What to build: nothing in this phase ... Status: wontfix'; ledger.md:39 'todo'; docs/decisions/future-candidates.md:187 'closed as `wontfix` ... its ledger row still says `todo`'; GLOSSARY.md:64 '\"Save as template…\" (MVP 02)'"
+      },
+      {
+        "claim": "ux-decisions.md needs only a dated note on the roadmap row (:40) and new entries; it has no contradiction.",
+        "correction": "Decision 1 at ux-decisions.md:6 says there is no Save step and that changing the layout is persisted immediately. A draft that only Done applies is a deliberate exception to it, so the decision itself needs a dated exception (still marked 'recommended' until the owner confirms). This is the UX-1 that the archived spec cites at :20 and :32.",
+        "evidence": "docs/decisions/ux-decisions.md:6 '1. A workspace is always live and saves itself. There is no Save button or step. Whatever the user does in it (snap a window, change the layout, add an app) is persisted immediately.'"
+      },
+      {
+        "claim": "The archived spec's conflict with the holes decision is only Issue 01's 'neighbour grow to fill the gap'.",
+        "correction": "The archived spec's story 3 says outright that layouts never have holes. That is the line that contradicts the owner's decision. The testing decision at :38 and release gate item 1 at :50 ('edits show at once') also assume live edits. Issue 01:19 ('moves members of a deleted zone to the zone that grew') needs a rule for when no zone grows. Issue 01:14 ('release gates of MVP 01 to 03 passed') and spec :5 ('detailed after MVP 01 to 03 are in daily use') are preconditions the owner may now waive.",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/spec.md:19 'so that zone layouts never have holes I did not ask for. [BRIEF-3]'; :38 'Live edits, Esc and Done are reducer tests'; :50 'edits show at once'; issues/01-zone-layout-editor.md:14, :19"
+      },
+      {
+        "claim": "Archived spec C13 (:65, 'ZoneGeometry has no split or resize function today') stands as a note.",
+        "correction": "It is partly out of date. koko now has movingDivider and magnet, and an overlaps function under that name. Only split and removeAndHeal are missing. Porting Plonk's magnet/overlaps may duplicate koko's existing functions, and zone-resize says Plonk's adjust moves one zone, not a divider.",
+        "evidence": "Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:18 'static func magnet', :40 'package static func movingDivider'; Sources/KokoCore/Zones/ZoneGeometry.swift:100 'package static func overlaps'; .scratch/zone-resize/spec.md:29 'Plonk's editor moves one zone at a time (`Zones.swift:231`, `adjust`), not a divider ... MVP 04's zone layout editor reuses this function for its divider drags'"
+      },
+      {
+        "claim": "GLOSSARY.md:87-88 Divider needs only a note that it also covers editor drags.",
+        "correction": "GLOSSARY.md:88 also says 'the layout stays a tiling', which is false once holes are allowed. GLOSSARY.md:173 (Build mode) says 'Everything done in build mode is saved as it happens', which conflicts with an editor draft opened from build mode. A new 'hole' term must be kept apart from 'gap', which in the specs means spacing between zones (docs/spec/zones-drag-and-snap.md:67-71 'No gaps between zones ... gap parameter').",
+        "evidence": "GLOSSARY.md:88; GLOSSARY.md:173; docs/spec/zones-drag-and-snap.md:67-71"
+      }
+    ],
+    "problems": [
+      {
+        "problem": "The archived MVP 04 spec states the opposite of the owner's holes decision.",
+        "severity": "major",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/spec.md:19 'so that zone layouts never have holes I did not ask for'",
+        "recommendation": "In the new .scratch/zone-editor/spec.md, rewrite the story: a delete heals when a neighbour (or a full row/column of them) fills the space cleanly; otherwise it leaves a hole (owner, 2026-11-23)."
+      },
+      {
+        "problem": "The draft model conflicts with UX decision 1 and with the as-built build-mode rule that everything saves as it happens. It is not yet owner-confirmed.",
+        "severity": "major",
+        "evidence": "docs/decisions/ux-decisions.md:6; GLOSSARY.md:173; archived spec.md:20, :32",
+        "recommendation": "Record the draft as 'recommended, awaiting owner' in the new spec. Once confirmed, add a dated exception to ux-decisions decision 1 (or ADR-0012). Settle what Esc does with the editor open in build mode (archived spec B17 at :63)."
+      },
+      {
+        "problem": "Holes break the 'tiling' invariant stated in the glossary, the build-mode spec and the zone-resize spec, and in test names.",
+        "severity": "major",
+        "evidence": "GLOSSARY.md:88 'the layout stays a tiling'; docs/spec/build-mode-and-templates.md:81 'no gap between zones' (with test 'every template tiles the whole display' at :83); docs/spec/zone-resize.md:26 test 'keeps the layout a tiling'",
+        "recommendation": "Keep the invariant for built-in templates. State in the new spec what movingDivider does next to a hole, and what a template saved from a holed layout means. Update the glossary and specs when the editor ships."
+      },
+      {
+        "problem": "Deleting a zone that leaves a hole needs a rule for its members, seats and accordion mark. Archived Issue 01:19 assumes 'the zone that grew', which does not exist when a hole remains.",
+        "severity": "major",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md:19; GLOSSARY.md:68 (Seat), :55 (Accordion zone); docs/spec/build-mode-and-templates.md:138 (seats per variant and configuration)",
+        "recommendation": "Ask the owner (see owner_questions) and write the answer into the new Issue's acceptance criteria."
+      },
+      {
+        "problem": "Several future-candidates lines frame the editor as conditional or replaced, and the file says 'Nothing here is decided'.",
+        "severity": "minor",
+        "evidence": "docs/decisions/future-candidates.md:3, :50 (D5), :54 (D9), :107, :144, :173, :185",
+        "recommendation": "Add one dated owner-decision note (for example under 'Decisions for the owner') that marks these lines superseded, and do not rewrite the analysis. Do the same in classify-e1.md (:9-37, :115, :123), ranking-A.md (:30, :34, :114-115, :183) and ranking-B.md (:26, :124-126, :189)."
+      },
+      {
+        "problem": "The aeroespace-fork decision block records a false fact and a superseded plan.",
+        "severity": "major",
+        "evidence": ".scratch/aeroespace-fork/spec.md:10 'The owner already uses koko daily'; :12 'No visual editor is planned'; :9 one preset used as evidence; :149, :153, :189",
+        "recommendation": "Append a dated amendment instead of silently editing the 2026-11-23 decision. Line 10 becomes 'not yet using koko for real' and line 12 'editor wanted, built in koko (not a fork), see .scratch/zone-editor/'. Record that option (a) was chosen for line 149 and that question 14 is answered. Lines 154-157 are unaffected."
+      },
+      {
+        "problem": "Stale ledger row and preconditions in the archive could mislead an agent that reads them.",
+        "severity": "minor",
+        "evidence": ".scratch/archive/mvp-04-edit-and-share/ledger.md:38-39 (01 and 02 'todo'); ledger.md:3 'written only by /relay-lite:run ... never edit it by hand'; .scratch/archive/README.md:3",
+        "recommendation": "Leave the archive ledger alone, since it is hand-edit forbidden. Point the archived Issue 01 at the new home with a Comments note, or leave it, because the archive README already says its Issues are not backlog. Let relay-lite create the new feature's ledger."
+      }
+    ],
+    "owner_questions": [
+      "Confirm the draft model (Done applies once, Esc discards, windows do not move while editing) or keep UX-1 live edits. Draft: needs an exception to ux-decisions decision 1 and transient state outside state.json. Live: every edit moves windows and writes state.json, and Esc needs a stored snapshot (archived C12).",
+      "With the editor open inside build mode, what does Esc do: discard the draft and stay in build mode, discard and leave, or leave? Esc is today a global hotkey bound to setBuildMode(false) (archived spec.md:63; build-mode-and-templates.md:21).",
+      "When a deleted zone leaves a hole, where do its windows go on Done: to the nearest remaining zone, to a free placement at their current frame, or is the delete refused while the zone holds windows? And are its seats and accordion mark dropped?",
+      "May a user template be saved from a layout with a hole? If yes, the 'every template covers the whole area' rule (build-mode-and-templates.md:81) holds only for built-ins.",
+      "Does the editor edit only the active variant's layout for the build display's current configuration, or can it pick another variant or configuration? The archived spec predates variants and ADR-0010 (GLOSSARY.md:59-61, :104).",
+      "Is a new ADR wanted for 'holes allowed' and 'draft applied on Done' (next number 0012), or are entries in ux-decisions.md enough?"
+    ],
+    "still_not_checked": [
+      "I did not read the Plonk files (Zones.swift, ZoneGeometryTests.swift, RightClickCatcher.swift). I also did not check THIRD_PARTY_NOTICES.md beyond confirming it has a Plonk section at lines 5-7, so I cannot say whether more Plonk code needs a new notice entry.",
+      "I did not read every line of classify-*.md, ranking-A.md or ranking-B.md. Editor mentions beyond the grep hits may exist.",
+      "I did not check .scratch/aeroespace-fork/work/*.json or the daily-workflow-gaps Issues for wording about the editor or daily use.",
+      "I did not check whether `koko state` output (docs/spec/koko-state.md) would need a change for layouts with holes.",
+      "I did not confirm that 'UX-1' in the archived spec maps to decision 1 in ux-decisions.md; this is inferred from the numbering.",
+      "I did not check the owner's presets.toml or settings.json, which are outside the repo."
+    ]
+  }
+]

@@ -21,3 +21,5 @@ It is a trimmed port of Plonk's editor: zone names, per-layout gaps and keyboard
 - [ ] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-23: superseded by `.scratch/zone-layout-editor/` (spec and Issues 01-05), written from two multi-agent reviews of this Issue and the owner's answers. This file stays as reference.

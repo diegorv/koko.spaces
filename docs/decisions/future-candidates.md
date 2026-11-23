@@ -47,11 +47,11 @@ These gate several units at once. The first one matters most.
 | D2 | **How hard should a reboot re-match?** Simple: records whose window is gone become missing members, and D1's rule fills them as apps restore their windows. Or the scored assignment (Issues 08 and 09: frame, document, normalized title, creation order, a `guessed` flag), with guessed windows parked out of sight (Q9). | MVP 02 Issues 03, 08, 09. Both rankings recommend the simple form first and a real reboot test before anything more. |
 | D3 | **Is a lid-open laptop plus an external display daily use?** Answered on 2026-11-21: daily dual-display use. | All of MVP 03 except the parking corner; MVP 02 Issues 06 and 15 (skip them, since `.scratch/mvp-03-multi-display/` Issues 04-06 replace them); templates per display configuration. |
 | D4 | **Should koko launch apps for you at all?** (an Open button, a reopen policy) | MVP 02 Issues 04 (reopen), 10, 11, 12 (the button), 14; templates applying apps; the CLI no-launch rule. The alternative is a reminder only: you reopen the app and D1's rule puts it back. |
-| D5 | **How often is a workspace built from scratch, or would you ask an agent to arrange one, once apps come back?** Also: apply a template only to an empty workspace, or merge, instead of decision 4b's replace. | Templates with apps; the whole CLI group; the MVP 04 zone editor. |
+| D5 | **How often is a workspace built from scratch, or would you ask an agent to arrange one, once apps come back?** Also: apply a template only to an empty workspace, or merge, instead of decision 4b's replace. | Templates with apps; the whole CLI group; the MVP 04 zone editor (now `.scratch/zone-layout-editor/`, wanted by the owner, 2026-11-23). |
 | D6 | **Shared windows: is one frame shown in every workspace enough** (an "always visible" app list), or must each workspace place the window differently? | MVP 04 Issue 03. The app list is in no Issue yet. |
 | D7 | **The missing-apps offer: on every entry, or once per quit / with a dismiss?** | MVP 02 Issues 04 and 12, and how urgent the ✕ in build mode is. |
 | D8 | **The per-workspace closed-app policy picker: now, or only with reopen?** | MVP 02 Issue 01's picker. The alternative is a fixed "show missing" plus the ✕ in build mode. |
-| D9 | Quick yes/no questions: do you stack windows of different apps in one zone? Has a zone shape been missing since MVP 01? Has a hotkey ever clashed with another app? | MVP 04 Issue 04 (cycle), MVP 04 Issue 01 (editor), MVP 05 Issue 01 (configurable hotkeys). |
+| D9 | Quick yes/no questions: do you stack windows of different apps in one zone? Has a zone shape been missing since MVP 01? Has a hotkey ever clashed with another app? | MVP 04 Issue 04 (cycle), MVP 04 Issue 01 (editor), MVP 05 Issue 01 (configurable hotkeys). Editor part answered 2026-11-23: wanted, see `.scratch/zone-layout-editor/spec.md`. |
 
 ## Ordered list
 
@@ -104,7 +104,7 @@ Both rankings put these in Tier 3, "only if a need shows up":
 
 - **Every display's windows become members** (archived MVP 03 Issue 01, cheap form: free placements only, no zones on the second display). The largest item in any plan: it removes an invariant, needs per-display mapping and seeding, and has never been hand-checked on two displays. Moves to Tier 2 only if D3 says daily. D3 said daily, so it is planned in `.scratch/mvp-03-multi-display/` (Issues 04-06). Then a template per display (archived MVP 03 Issue 03, picker follows the cursor's display) and zones on the second display.
 - **Scored reboot re-match** (MVP 02 Issues 08 and 09, simplified to exact title, then the only window of its app, then frame, then guess). Only if item 3's real reboot test puts windows in the wrong place.
-- **Missing zone shapes** (MVP 04 Issue 01's need). Cheapest version: add the shape to the built-in templates (one table entry, no UI). Split and delete in build mode only if many custom shapes are wanted (D9).
+- **Missing zone shapes** (MVP 04 Issue 01's need). Cheapest version: add the shape to the built-in templates (one table entry, no UI). Split and delete in build mode only if many custom shapes are wanted (D9). (Superseded 2026-11-23: the owner wants the zone layout editor; see `.scratch/zone-layout-editor/spec.md` and ADR-0012.)
 - **Reopen on enter and the per-workspace policy picker** (MVP 02 Issue 04 reopen + Issue 01 picker). After item 6, if D4 and D8 say yes.
 
 ## Corner cases
@@ -141,7 +141,7 @@ What happens if each is never built.
 
 **Edit and share (MVP 04)**
 
-- Esc reverting the zone editor, Done, snapping to neighbouring edges: re-pick a template to undo.
+- Esc reverting the zone editor, Done, snapping to neighbouring edges: re-pick a template to undo. (Superseded 2026-11-23: the owner wants the zone layout editor; see `.scratch/zone-layout-editor/spec.md` and ADR-0012.)
 - ⌘Tab remembering a shared window's last workspace, a template apply that shares a window, shared windows on another display or missing from two workspaces: these exist only if full sharing is built.
 
 **Polish (MVP 05)**
@@ -170,7 +170,7 @@ Each line names the simpler alternative.
 | Templates per display configuration | One entry; bump the schema when MVP 03 lands |
 | Templates "replace" removes members (decision 4b) | Apply only to an empty workspace, or merge |
 | MVP 04 Issue 03 full sharing (a placement per workspace, refit on switch, share on drop, about nine code paths that assume one owner per window) | The "always visible" app list. Share on drop cannot work as specified: a window from another workspace is parked, so there is nothing to drag. |
-| MVP 04 Issue 01's separate full-screen editor with Esc revert | More built-in templates; split and delete inside build mode if needed |
+| MVP 04 Issue 01's separate full-screen editor with Esc revert | More built-in templates; split and delete inside build mode if needed. (Superseded 2026-11-23: the owner wants the zone layout editor; see `.scratch/zone-layout-editor/spec.md` and ADR-0012.) |
 | MVP 05 Issue 01's settings window, key recorder, conflict warnings, live rebinding | Bindings read from data at launch, or edit the constant |
 | MVP 05 Issue 03's zone-layout and window-snapshot thumbnails | The bar already shows each workspace's number and apps. Snapshots would also need the Screen Recording permission. |
 | CLI `watch` stream | The existing change notification plus `koko state` |
@@ -182,7 +182,7 @@ Each line names the simpler alternative.
 - **Seeing workspaces with their apps and clicking to switch** (MVP 05 Issue 03's need): the owner's bar does this through the [bar bridge](../spec/bar-bridge.md).
 - **Switching from a launcher** (CLI): `koko://switch?number=N`.
 - **One way in for every input** (CLI prerequisite): every input is already an `Event`.
-- **Dragging a divider with snap points** (MVP 04 Issue 01): covered enough by [zone resize](../spec/zone-resize.md); a divider between two empty zones cannot be moved.
+- **Dragging a divider with snap points** (MVP 04 Issue 01): covered enough by [zone resize](../spec/zone-resize.md); a divider between two empty zones cannot be moved. (Superseded 2026-11-23: the owner wants the zone layout editor; see `.scratch/zone-layout-editor/spec.md` and ADR-0012.)
 - **Per-configuration arrangements, identical monitors told apart, re-park when a display disappears, unmatched new main display, random tests with plug and unplug** (MVP 03): covered, but only while koko manages the main display alone. See [Displays](../spec/displays.md).
 - **Save a layout as a template** (MVP 04 Issue 02): not built. It was closed as `wontfix` and moved to templates with apps; its ledger row still says `todo`.
 

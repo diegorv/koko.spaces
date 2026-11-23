@@ -13,6 +13,11 @@ The owner chose option C after a hand test of koko on their Mac (`hand-test.md`)
 
 The questions at the end of this spec assumed the fork kept running. With option C they need no answer.
 
+Correction (owner, later on 2026-11-23). Two of the bullets above are wrong. Option C itself stands.
+- Line 9: presets.toml holds one preset only because the owner is not yet using koko for real. It is not evidence of which features the owner needs.
+- Line 10: the owner does not use koko daily yet.
+- Line 12: the owner wants a visual zone editor. It is planned in `.scratch/zone-layout-editor/`, with its decisions in ADR-0012, as native Swift in koko, not a fork.
+
 The owner plans to fork aeroespace-space (github.com/diegorv/aeroespace-space) so that the fork works only with koko.spaces and drops AeroSpace support. This spec records what koko lacks to cover aeroespace-space's use cases, what happens to the app's UI (the Tauri + Svelte editor "AeroSpace Presets") and to its integration interface (how it talks to the window manager), and how koko and the fork could be shaped. It starts from `.scratch/daily-workflow-gaps/` and completes it.
 
 The analysis ran on 2026-11-22 against aeroespace-space at `333d47a` and koko main. 30 Sonnet agents surveyed 10 areas of each repo and mapped 10 use-case groups. 12 Opus agents synthesized the gaps, the UI and three architecture options, and 3 Opus agents that had designed none of them evaluated the result: an architecture judge, an adversarial gap verifier and a completeness critic. The raw results, with path:line evidence for every claim, are in `work/` (`gaps.json`, `verifier.json`, `judge.json`, `critic.json`, `ui.json`, `arch.json`, `mappings.json`, `survey_open_questions.json`). Every agent was read-only: nothing was built, run or tested.
