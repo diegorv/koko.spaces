@@ -1,0 +1,24 @@
+# 16: koko keeps the frame an app settles on after a restore
+
+**What to build:** Found in Issue 14's hand check on the owner's Mac (2026-11-23, see Issue 14's Comments). After koko restores a free window, the first frame it sees for that window counts as the answer to koko's own restore (`isAnswerToKoko` in `WorkspaceState+Observed.swift`), and its placement is not changed (Issue 14's rule). The owner's T3 Code window is restored at (-242,-996,1712,996) and then widens itself to 1920 on its own. koko keeps 1712, so every ⌃⌥⌘→/← round trip puts it back at 1712, the app widens it again, and `scripts/smoke.sh displays` reports it off by 208 pt. Owner decision (2026-11-23): koko accepts the frame an app settles on after koko restores it as the window's free placement, the same way Issue 14 follows other apps' moves.
+
+**Blocked by:** 15
+
+**Status:** ready-for-agent
+
+**Notes:**
+
+- What changes: for a free window, the frame an app settles on after answering koko's restore becomes its free placement, when it differs from what koko asked for. The question is when the app has "settled": the first answer may be partway (an Electron window can answer at once and resize again shortly after). Look at the observation stream on the real Mac for T3 Code and VS Code before choosing (the first frame after the restore, or the last one within a short window, or the next observation with no koko effect pending).
+- What stays: koko's own frames (the restore it asked for, parking, the move below the bar) never become a placement; a zoned window still goes back to its zone; Issue 15's cut is a platform bug, not an app answer, and must be fixed there, not accepted here.
+- An app that keeps fighting (resizes every time koko restores it) must not make koko loop: koko restores once per restore event, as today.
+- Specs: `docs/spec/zones-drag-and-snap.md` and `docs/spec/displays.md` (what updates a free placement).
+- Multiple displays: the answer can arrive on either display; both in the hand check.
+
+- [ ] Test first: a core test where a free window is restored by koko, the next observation shows the app put it at another size, and a later switch away and back restores it at the app's size. It fails before the change.
+- [ ] A core test: when the app answers with exactly koko's frame, nothing changes; a zoned window that answers with another size still goes back to its zone.
+- [ ] The specs say a free window keeps the frame its app settles on after a restore.
+- [ ] The typecheck check and the full suite pass.
+- [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): the owner's T3 Code window (moved, never closed) comes back from three ⌃⌥⌘→/← round trips at the width it ends at the first time, and `scripts/smoke.sh displays` passes 3 runs out of 3. Never close T3 Code or Herdr.
+
+## Comments
+- 2026-11-23, owner: accept the app's size; open it and run it.
