@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -21,3 +21,4 @@
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): a free window about 1700 pt wide on the AW2724HF comes back within 2 pt of its frame after ⌃⌥⌘→ and ⌃⌥⌘←, three times each in arrangements A and B, and `scripts/smoke.sh displays` passes in A and B. Never close T3 Code or Herdr.
 
 ## Comments
+- 2026-11-23, owner: run it. No choice was given on what to remember, so the criteria stand: the window keeps the frame it had before the move until the user moves or resizes it; a resize on the other display is kept, scaled as today. Matches Issue 02's "a move there and back puts every window back at its frame".
