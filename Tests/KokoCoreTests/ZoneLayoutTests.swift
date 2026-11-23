@@ -127,4 +127,29 @@ struct ZoneLayoutTests {
             ZoneRect(span.x, span.y, span.w, span.h),
             thirds[1].x, thirds[1].y, thirds[1].w, thirds[1].h)
     }
+
+    // MARK: - the zone a layout change moves a window to
+
+    private func layout(_ rects: [ZoneRect]) -> ZoneLayout {
+        var ids = IDCounters()
+        return ZoneLayout(rects: rects, accordions: [], ids: &ids)
+    }
+
+    /// The three thirds' overlaps with the whole display are 1/3 computed
+    /// from different edges, so they differ in the last bits.
+    @Test func `the whole display over Thirds goes to the first third`() {
+        #expect(layout(thirds).zone(overlappingMost: ZoneRect(0, 0, 1, 1))?.rect == thirds[0])
+    }
+
+    @Test func `the whole display over Halves goes to the left half`() {
+        #expect(layout(halves).zone(overlappingMost: ZoneRect(0, 0, 1, 1))?.rect == halves[0])
+    }
+
+    @Test func `the 60 zone over Halves goes to the left half`() {
+        #expect(layout(halves).zone(overlappingMost: ZoneRect(0, 0, 0.6, 1))?.rect == halves[0])
+    }
+
+    @Test func `the 40 zone over Halves goes to the right half`() {
+        #expect(layout(halves).zone(overlappingMost: ZoneRect(0.6, 0, 0.4, 1))?.rect == halves[1])
+    }
 }

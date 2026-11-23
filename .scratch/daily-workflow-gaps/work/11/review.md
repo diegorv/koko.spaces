@@ -1,0 +1,28 @@
+VERDICT: APPROVED
+
+## Acceptance criteria
+
+- [met] Test first: from Full to Thirds, a window that fills the display goes to zone 1 (it goes to zone 3 today); from Full to Halves it still goes to zone 1; from 60 / 40 to Halves a window in the 60 zone goes to the left half. — `ZoneLayoutTests` adds "the whole display over Thirds goes to the first third", "the whole display over Halves goes to the left half", "the 60 zone over Halves goes to the left half" (and the 40 zone to the right half); `BuildModeTests."a Full window moves to the first third when Thirds is chosen"` covers it through `chooseTemplate`, and the existing `BuildModeTests."a zone that overlaps two new zones equally moves to the first of them"` still covers Full to Halves. Probe: with `ZoneLayout.swift` reverted to main, the Thirds test in ZoneLayoutTests and the new BuildModeTests test fail (2 issues: zone and restore frame); with the branch they pass (ZoneLayoutTests 18/18, BuildModeTests 24/24).
+- [met] A variant with three equal zones and no remembered placement puts a full-size window in zone 1. — `VariantTests."going into a Thirds variant with no placements puts each Full window in the first third"` (`Tests/KokoCoreTests/VariantTests.swift:213-230`) checks both Full windows land in the first Thirds zone and window 1 is shown at the first third's frame; it fails on main's `ZoneLayout.swift` (3 issues) and passes on the branch (22/22). The fallback in `WorkspaceState+Variants.swift:53` goes through the changed `zone(overlappingMost:)`.
+- [met] The specs that mention the tie rule say "equal within a tolerance". — `docs/spec/build-mode-and-templates.md:89` (template choice) and `:123` (variant memory) now say "equal within a tolerance"; a grep of `docs/`, `GLOSSARY.md` and `.scratch/daily-workflow-gaps/spec.md` for "on a tie" / "first of them" finds no other spec stating the tie rule (`:223` and `zone-resize.md:66` mention the overlap rule without a tie clause).
+- [met] The typecheck check and the full suite pass. — `swift build --build-tests` exit 0 and `scripts/lint.sh` exit 0, run in this review; the targeted test files (ZoneLayoutTests, BuildModeTests, VariantTests, SeatsTests, VariantDefinitionsTests) each exit 0. The full suite is deliver's to run.
+- [not met] Manual check after install (agent on the owner's Mac, recorded in Comments): on a workspace with two windows stacked in Full, choose Thirds in build mode; both land in the first third. — Needs an install on the owner's Mac after delivery; nothing is recorded in the Issue's Comments yet. Only deliver / the hand check can meet it, so it does not hold back the verdict.
+
+## Findings
+
+1. nit — `Sources/KokoCore/Workspace/WorkspaceState+Variants.swift:15` and `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:61-62`: the doc comments still say "the first on a tie" / "the first of them on a tie", while `Arrangement.swift:32-33` was changed to "the first of those equal within a tolerance, see `ZoneLayout.zone(overlappingMost:)`". Not wrong (a tie is now defined in `ZoneLayout`), but inconsistent with the one that changed. Fix: use the same wording, or point to `ZoneLayout.zone(overlappingMost:)`, in both comments.
+2. nit — `Sources/KokoCore/Zones/ZoneLayout.swift:34-37`: "Thirds of the whole display come out 1/3 apart from different edges" reads oddly (it is the overlaps that are 1/3, computed from edges at 0, 1/3 and 2/3). Fix: e.g. "The thirds' overlaps with the whole display are each 1/3 but are computed from different edges, so they differ in the last bits."
+3. nit — `Sources/KokoCore/Zones/ZoneLayout.swift:28-31`: the comparison is against the running best, not the maximum, so the tolerance is not transitive (overlaps x, x+0.6e-9, x+1.2e-9 pick the third). Irrelevant at 1e-9 with real layouts (the discovery notes it); no change needed.
+
+## Other checks
+
+- Correctness: the first zone always becomes `best` (`overlap > -inf`), all-zero overlaps still pick the first zone as `max(by:)` did, and a later zone wins only when larger by more than 1e-9. The 1e-9 absolute tolerance on unit-square areas is far below any real difference (60 / 40 against Halves differs by 0.4; a one-pixel divider move on a 5K display is about 2e-4 in one dimension).
+- All three callers (`Arrangement.replaceZones` for members and seats, `WorkspaceState+Variants.swift:53`) go through the one changed function; SeatsTests (19/19) and VariantDefinitionsTests (15/15) pass.
+- Scope: the diff touches only `ZoneLayout.swift`, one doc comment in `Arrangement.swift`, the three test files and the spec's two rule lines and one evidence line (the stale `ZoneLayout.swift:10-12` reference now names the function). No scope creep.
+- Test verdict rests on: `Tests/KokoCoreTests/ZoneLayoutTests.swift`, `Tests/KokoCoreTests/BuildModeTests.swift`, `Tests/KokoCoreTests/VariantTests.swift`, `Tests/KokoCoreTests/SeatsTests.swift`, `Tests/KokoCoreTests/VariantDefinitionsTests.swift`, each run with `scripts/test-file.sh` and read from its own exit status, plus the pre-fix probe above (the source file was restored with `git checkout`; the worktree was clean afterwards).
+
+## Resolution
+
+1. Fixed: `WorkspaceState+Variants.swift` and `WorkspaceState+BuildMode.swift` doc comments now say "the first of those equal within a tolerance" and point to `ZoneLayout.zone(overlappingMost:)`.
+2. Fixed: the `tieTolerance` comment in `ZoneLayout.swift` now says the thirds' overlaps with the whole display are each 1/3 but are computed from different edges, so they differ in the last bits.
+3. No change, as the finding says: the non-transitive tolerance does not matter at 1e-9 with real layouts.

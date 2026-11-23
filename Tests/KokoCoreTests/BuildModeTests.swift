@@ -193,6 +193,22 @@ struct BuildModeTests {
                 == .zone(id: ZoneID(rawValue: 6), display: main))
     }
 
+    @Test func `a Full window moves to the first third when Thirds is chosen`() throws {
+        // Full's one zone overlaps each third by a third of the display, equal within a tolerance.
+        var state = try rightHalfSnapped()
+        _ = state.handle(.chooseTemplate(try template("Full"), on: main))
+        expectInvariantsHold(state)
+        let configuration = state.currentConfiguration
+
+        let effects = state.handle(.chooseTemplate(try template("Thirds"), on: main))
+
+        expectInvariantsHold(state)
+        #expect(
+            state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)]
+                == .zone(id: ZoneID(rawValue: 6), display: main))
+        #expect(effects == [.restore(window: key(1), binding: terminal11, frame: leftThird)])
+    }
+
     @Test func `a minimized window in a zone gets the new zone and is not restored`() throws {
         var state = try rightHalfSnapped()
         _ = state.handle(

@@ -29,7 +29,8 @@ package struct Arrangement: Codable, Equatable, Sendable {
     /// the counters and the mark `accordions` gives its number (the old
     /// marks do not carry over), replaces the zone layout, and each member in
     /// a zone, whatever display its placement names, moves to the new zone
-    /// that overlaps its old one most (the first of them on a tie), keeping
+    /// that overlaps its old one most (the first of those equal within a
+    /// tolerance, see `ZoneLayout.zone(overlappingMost:)`), keeping
     /// that display. Free placements stay. Each seated zone's apps move the
     /// same way; old zones that land on one new zone join their lists, in
     /// the old layout's order. Returns the new zone of each member that moved.

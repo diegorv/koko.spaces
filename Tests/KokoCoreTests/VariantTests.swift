@@ -210,6 +210,25 @@ struct VariantTests {
         #expect(state.windows[key(4)]?.visibility == .shown(frame: frame(0, 0.5, on: macBook)))
     }
 
+    @Test func `going into a Thirds variant with no placements puts each Full window in the first third`() throws {
+        var state = desk()
+        run(&state, [.setBuildMode(true), .chooseTemplate(try template("Full"), on: macBook.id)])
+        let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[macBook.id] })
+        let thirds = ZoneLayout(rects: try template("Thirds").zones, accordions: [], ids: &state.nextIDs)
+        state.workspaces[index].variants.append(
+            Variant(
+                name: "thirds",
+                arrangements: [state.currentConfiguration: Arrangement(zoneLayout: thirds, placements: [:])]))
+        expectInvariantsHold(state)
+
+        run(&state, [.chooseVariant(1, on: macBook.id)])
+
+        let first = thirds.zones[0].id
+        #expect(try placement(state, 1) == .zone(id: first, display: macBook.id))
+        #expect(try placement(state, 2) == .zone(id: first, display: macBook.id))
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: frame(0, 1.0 / 3, on: macBook)))
+    }
+
     @Test func `going into a variant with no zones gives each member it does not place a free placement at its frame`()
         throws
     {

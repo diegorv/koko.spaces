@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -12,11 +12,12 @@
 - Every caller of `zone(overlappingMost:)` changes with the tolerance: `chooseTemplate`, a variant change's fallback (Issue 01), and any other overlap placement. Check each one's tests and the specs that describe "the first on a tie".
 - Pick the tolerance from the unit square (the zones are fractions), small enough not to merge real differences such as 60 / 40.
 
-- [ ] Test first: from Full to Thirds, a window that fills the display goes to zone 1 (it goes to zone 3 today); from Full to Halves it still goes to zone 1; from 60 / 40 to Halves a window in the 60 zone goes to the left half.
-- [ ] A variant with three equal zones and no remembered placement puts a full-size window in zone 1.
-- [ ] The specs that mention the tie rule say "equal within a tolerance".
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: from Full to Thirds, a window that fills the display goes to zone 1 (it goes to zone 3 today); from Full to Halves it still goes to zone 1; from 60 / 40 to Halves a window in the 60 zone goes to the left half.
+- [x] A variant with three equal zones and no remembered placement puts a full-size window in zone 1.
+- [x] The specs that mention the tie rule say "equal within a tolerance".
+- [x] The typecheck check and the full suite pass.
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): on a workspace with two windows stacked in Full, choose Thirds in build mode; both land in the first third.
 
 ## Comments
 - 2026-11-22, owner: run it (triaged to ready-for-agent).
+- 2026-11-22, branch issue/11-a-layout-change-on-a-tie-picks-the-first-zone: `ZoneLayout.zone(overlappingMost:)` treats overlaps equal within 1e-9 as a tie and keeps the first zone, so Full to Thirds puts a full window in zone 1; doc comments in Arrangement, Variants and BuildMode and the spec say "equal within a tolerance". Tests: build and lint exit 0; ZoneLayoutTests, BuildModeTests, VariantTests pass; full suite at b11df5a 862 tests in 72 suites passed. Reviews: round 1 APPROVED (nits fixed), round 2 APPROVED (comment-wrap nit only). Manual check on the owner's Mac still open.

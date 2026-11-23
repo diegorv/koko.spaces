@@ -12,8 +12,8 @@ extension WorkspaceState {
     /// 3. Any other member it does not place (it joined while another variant was
     ///    active) takes its placement in `outgoing` (by default the active
     ///    variant's arrangement), mapped: a zone goes to the incoming zone
-    ///    that overlaps it most, the first on a tie, as a template choice
-    ///    maps it; a free placement stays as it is. With no zones in the
+    ///    that overlaps it most (the first of those equal within a tolerance,
+    ///    `ZoneLayout.zone(overlappingMost:)`), as a template choice maps it; a free placement stays as it is. With no zones in the
     ///    incoming variant, or no placement to map, it gets a free placement
     ///    at its window's current frame (shown, else last shown) on its
     ///    window's display.

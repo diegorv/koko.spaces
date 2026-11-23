@@ -58,8 +58,8 @@ extension WorkspaceState {
     /// marks, of the active variant of the workspace shown on `display`, the
     /// build display, for the current display configuration only (UX-8).
     /// Each member in a zone, whatever display its placement names, moves to
-    /// the new zone that overlaps its old one most (the first of them on a
-    /// tie, `Arrangement.replaceZones`), and a shown window that is not left
+    /// the new zone that overlaps its old one most (the first of those equal
+    /// within a tolerance, `ZoneLayout.zone(overlappingMost:)`), and a shown window that is not left
     /// alone is restored to its `zoneFrame` there in `display`'s visible
     /// frame, in window-key order. Free placements stay. A template with no
     /// zones, or any display but the build display (outside build mode there
