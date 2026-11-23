@@ -1,0 +1,29 @@
+VERDICT: APPROVED
+
+## Acceptance criteria
+
+- [met] Test first: a test that fails today pins the border panel's frame for a window on a display above the main one (fixture A's AW2724HF), through whatever seam places the panel, and passes after the fix. — `Tests/KokoPlatformTests/FocusBorderTests.swift` pins the flip (`FocusBorder.panelFrame`, Spotify on the AW2724HF -> AppKit (-244,954,964,1000)) and the constraint (`FocusBorderPanel.constrainFrameRect` against `NSScreen.screens.first` keeps that frame). I checked the "fails today" claim with a scratch probe on this Mac (arrangement A connected: Built-in (0,0,1470,956), AW2724HF (-242,956,1920,1080)): a plain `NSPanel`'s `constrainFrameRect(target, to: screens.first)` returns (-244,0,964,1000), so the third test's `#expect` fails without the override. With the branch, `scripts/test-file.sh Tests/KokoPlatformTests/FocusBorderTests.swift` passes 3 of 3 (exit 0).
+- [met] The border outlines a focused window on the AW2724HF in arrangement A, and the MacBook's border is unchanged. — Probe on this Mac, with a panel set up like the border's (borderless, non-activating, `.floating`, `canJoinAllSpaces`/`transient`): shown at the MacBook border frame (-2,64,1474,807), then `setFrame` to (-244,954,964,1000). A plain `NSPanel` ends at (-244,0,964,1000) (CG y -44, the Issue's frame). The identity-override subclass ends at (-244,954,964,1000) (CG (-244,-998,964,1000)). The MacBook frame math is unchanged: `panelFrame` is the old flip-plus-outset expression moved into a function (diff of `FocusBorder.swift:84-97`), and the first test pins (-2,64,1474,807), which is CG (-2,85,1474,807). The check on the installed app is the last criterion's.
+- [met] `docs/spec/displays.md` and the focus-border spec say where the border is drawn on each display, with the multi-display status per arrangement. — `docs/spec/displays.md:287` adds a separate Focus border bullet: the panel placement, the fixture-A frames, A (fixed, installed check open), B (seen on 2026-11-21, coordinates not checked), the unclipped outer half, and left/right/three displays not checked. `docs/spec/focus-border.md:172` (Multiple displays) gives the same per display and per arrangement, and `:195` (Open points) now says what `FocusBorderTests` covers.
+- [met] The typecheck check and the full suite pass. — `swift build --build-tests` exit 0 with 0 warnings, and `scripts/lint.sh` exit 0. The targeted test files pass: `FocusBorderTests` (3/3), `CoordinateFlipTests` and `ZoneOverlayTests` (exit 0). The full suite is deliver's to run.
+- [not met] Manual check after install (agent on the owner's Mac, recorded in Comments): in arrangement A, focus a window on the AW2724HF and one on the MacBook and record each border window's frame (the smoke probe lists koko's layer-3 window); in arrangement B the same. No green line crosses the other display. — Not done yet. It runs after install, and arrangement B needs the owner to change the display arrangement. No Comment is recorded in the Issue. Deliver or the owner checks this; it does not hold back the review.
+
+## Findings
+
+1. minor — `Tests/KokoPlatformTests/FocusBorderTests.swift:33`: the constraint test builds a `FocusBorderPanel` directly. No test ties `FocusBorder`'s own panel to that type, so changing `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:32` back to `NSPanel(...)` would bring the bug back with all tests green. Fix (optional): have a test check the panel `FocusBorder` actually uses, for example through a `package` read-only accessor, or accept the gap and say so in the focus-border spec's Open points.
+2. nit — `Tests/KokoPlatformTests/FocusBorderTests.swift:33-39`: the constraint test depends on the real first screen. With no screen it fails at `#require`. On a first screen at least 1954 pt tall it would pass even without the override, so it only guards the fix on ordinary displays. The build report and discovery already note this; no change needed unless tests ever run headless.
+3. nit — `docs/spec/focus-border.md:29`: the evidence range `FocusBorder.swift:70-89` now covers `draw` (70-87) plus the first two lines of `panelFrame`'s doc comment. Fix: `:70-87`, or leave it, since the range still contains the restyle code it points at.
+
+## Checks this review ran
+
+- Typecheck: `swift build --build-tests` (exit 0, 0 warnings) and `scripts/lint.sh` (exit 0).
+- The test verdict rests on these files: `scripts/test-file.sh Tests/KokoPlatformTests/FocusBorderTests.swift` (exit 0, 3/3), `scripts/test-file.sh Tests/KokoPlatformTests/CoordinateFlipTests.swift` (exit 0), `scripts/test-file.sh Tests/KokoPlatformTests/ZoneOverlayTests.swift` (exit 0). No other test refers to `FocusBorder`, `FocusBorderPanel` or `panelFrame(around:)`.
+- AppKit probe (scratch Swift program, not in the repo), run on this Mac with arrangement A connected. Results are in the first two criteria.
+- Scope: the diff touches `FocusBorder.swift`, the new `FocusBorderPanel.swift`, the new test file, the two spec files and the workflow's discovery record. All of them are within the Issue. The README's behavior counts are unchanged and still right, since no behavior tag changed.
+- Not checked: the installed app; arrangement B; whether the outer 2 pt of a border on the AW2724HF's bottom edge shows on the MacBook's top edge. All three are for the manual check.
+
+## Resolution
+
+1. Fixed: `FocusBorder`'s stored panel is now declared `FocusBorderPanel` (`Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:21`), so building it as a plain `NSPanel(...)` again no longer compiles. The type checker ties the panel to the tested type, with no test-only accessor.
+2. No change, as the review says: the constraint test needs a real first screen shorter than 1954 pt, which every display koko runs on today has.
+3. Fixed: the evidence range in `docs/spec/focus-border.md:29` is now `FocusBorder.swift:70-87`.

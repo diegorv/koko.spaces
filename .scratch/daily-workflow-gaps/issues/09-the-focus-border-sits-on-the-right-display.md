@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -12,11 +12,12 @@
 - The x is right on both displays; only y is wrong, so a display above the main one is the case. A display to the left or right of the main one was not tried, and neither was arrangement B (AW2724HF main), which `docs/spec/displays.md` lists as not hand-checked for the border.
 - The zone overlay and the build-mode zone numbers on the AW2724HF were drawn in the right place during the same check (they cover (-242,-996,1920,996)), so compare how those panels are placed.
 
-- [ ] Test first: a test that fails today pins the border panel's frame for a window on a display above the main one (fixture A's AW2724HF), through whatever seam places the panel, and passes after the fix.
-- [ ] The border outlines a focused window on the AW2724HF in arrangement A, and the MacBook's border is unchanged.
-- [ ] `docs/spec/displays.md` and the focus-border spec say where the border is drawn on each display, with the multi-display status per arrangement.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: a test that fails today pins the border panel's frame for a window on a display above the main one (fixture A's AW2724HF), through whatever seam places the panel, and passes after the fix.
+- [x] The border outlines a focused window on the AW2724HF in arrangement A, and the MacBook's border is unchanged.
+- [x] `docs/spec/displays.md` and the focus-border spec say where the border is drawn on each display, with the multi-display status per arrangement.
+- [x] The typecheck check and the full suite pass.
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): in arrangement A, focus a window on the AW2724HF and one on the MacBook and record each border window's frame (the smoke probe lists koko's layer-3 window); in arrangement B the same. No green line crosses the other display.
 
 ## Comments
 - 2026-11-22, owner: run it (triaged to ready-for-agent).
+- 2026-11-22, agent (branch issue/09-the-focus-border-sits-on-the-right-display): the border panel is placed on the display that holds the focused window (fixes the frame on a display above the main one), the panel is declared as `FocusBorderPanel`, and `docs/spec` says where the border is drawn per display. Tests: full suite (swift test) passed, 852 tests in 72 suites, 0 failures, at 076f864; build with 0 warnings, lint and FocusBorderTests (3/3) pass. Reviews: round 1 APPROVED, round 2 APPROVED (after a fix round). The manual check on the owner's Mac (arrangements A and B) is still open.

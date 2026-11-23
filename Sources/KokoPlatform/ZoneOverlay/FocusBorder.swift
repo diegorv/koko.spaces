@@ -18,7 +18,7 @@ package final class FocusBorder: Service {
 
     /// Set by the composition root once the Engine exists; the Engine owns this service.
     package weak var engine: Engine?
-    private let panel: NSPanel
+    private let panel: FocusBorderPanel
     private let content: NSView
     /// The drawing last shown: every state change yields one, and most leave it as it was.
     private var drawn: Drawing?
@@ -29,7 +29,7 @@ package final class FocusBorder: Service {
 
     package init() {
         // Never activates: a panel that took focus would take it from the window it outlines.
-        panel = NSPanel(
+        panel = FocusBorderPanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -81,10 +81,18 @@ package final class FocusBorder: Service {
         content.layer?.borderWidth = width
         content.layer?.borderColor = CGColor(
             srgbRed: style.color.red, green: style.color.green, blue: style.color.blue, alpha: style.color.alpha)
-        // The border is centred on the window's edge.
-        let rect = CoordinateFlip.flip(frame.rect, mainDisplayHeight: mainDisplayHeight)
-            .insetBy(dx: -width / 2, dy: -width / 2)
-        panel.setFrame(rect, display: true)
+        panel.setFrame(
+            Self.panelFrame(around: frame.rect, width: width, mainDisplayHeight: mainDisplayHeight), display: true)
         panel.orderFrontRegardless()
+    }
+
+    /// The panel's frame in AppKit's global space (SW-41) for a border of
+    /// `width` around `windowFrame`, given in the core's space: centred on
+    /// the window's edge, so it reaches `width / 2` outside the window.
+    package nonisolated static func panelFrame(around windowFrame: CGRect, width: CGFloat, mainDisplayHeight: CGFloat)
+        -> CGRect
+    {
+        CoordinateFlip.flip(windowFrame, mainDisplayHeight: mainDisplayHeight)
+            .insetBy(dx: -width / 2, dy: -width / 2)
     }
 }
