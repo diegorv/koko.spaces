@@ -16,8 +16,9 @@
 - [x] A variant with three equal zones and no remembered placement puts a full-size window in zone 1.
 - [x] The specs that mention the tie rule say "equal within a tolerance".
 - [x] The typecheck check and the full suite pass.
-- [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): on a workspace with two windows stacked in Full, choose Thirds in build mode; both land in the first third.
+- [x] Manual check after install (agent on the owner's Mac, recorded in Comments): on a workspace with two windows stacked in Full, choose Thirds in build mode; both land in the first third.
 
 ## Comments
 - 2026-11-22, owner: run it (triaged to ready-for-agent).
 - 2026-11-22, branch issue/11-a-layout-change-on-a-tie-picks-the-first-zone: `ZoneLayout.zone(overlappingMost:)` treats overlaps equal within 1e-9 as a tie and keeps the first zone, so Full to Thirds puts a full window in zone 1; doc comments in Arrangement, Variants and BuildMode and the spec say "equal within a tolerance". Tests: build and lint exit 0; ZoneLayoutTests, BuildModeTests, VariantTests pass; full suite at b11df5a 862 tests in 72 suites passed. Reviews: round 1 APPROVED (nits fixed), round 2 APPROVED (comment-wrap nit only). Manual check on the owner's Mac still open.
+- 2026-11-22, hand check by the agent on the owner's Mac (main at 1a33535 installed, arrangement A): two Chrome windows opened by the check, stacked in Full on workspace 1 on the MacBook (both (0,87,1470,803), zone 31). Build mode, Thirds: both land in zone 1 (x 0), at (0,87,500,803) (Chrome's minimum width is 500 in a 490 pt third). Full and Thirds again: zone 1 again. Pass 2 of 2. Workspace 1 put back on Halves and the windows closed.
