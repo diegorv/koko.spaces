@@ -144,10 +144,13 @@ extension WorkspaceState {
         }
 
         // A native-tab swap: exactly one window of an app gone and exactly one
-        // new in the same observation is the same window with a new id. A
-        // parked window's new id sits at its park point, on no display: with
-        // no new window of the app on a display, its one stray is the swap,
-        // which stays parked instead of being rescued.
+        // new in the same observation, with the gone one's size, is the same
+        // window with a new id: a tab shows at its tab group's frame. A launch
+        // panel that closes as the app's next window opens (TextEdit's Open
+        // panel and ⌘N) differs in size, so that window is a newcomer and
+        // goes to its app's seat. A parked window's new id sits at its park
+        // point, on no display: with no new window of the app on a display,
+        // its one stray is the swap, which stays parked instead of being rescued.
         let goneByPID = Dictionary(grouping: goneWindows.filter { observation.runningPIDs.contains($0.binding.pid) }) {
             $0.binding.pid
         }
@@ -158,7 +161,15 @@ extension WorkspaceState {
         for (pid, goneOfApp) in goneByPID {
             guard goneOfApp.count == 1, let goneWindow = goneOfApp.first else { continue }
             if let indices = joiningByPID[pid] {
-                guard indices.count == 1, let index = indices.first else { continue }
+                let known =
+                    switch goneWindow.visibility {
+                    case .shown(let frame): frame
+                    case .parked(let lastShown): lastShown
+                    }
+                guard indices.count == 1, let index = indices.first,
+                    joining[index].candidate.frame.width == known.width,
+                    joining[index].candidate.frame.height == known.height
+                else { continue }
                 gone.remove(goneWindow.key)
                 swapped.insert(index)
                 tabSwaps.append((goneWindow.key, joining[index].candidate))

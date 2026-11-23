@@ -180,6 +180,32 @@ struct RescueTests {
         #expect(state.workspaces == before.workspaces)
     }
 
+    /// A parked member's window gone and the app's one new window on a
+    /// display: a swap only at the size the member was last shown at.
+    @Test(arguments: [true, false])
+    func `a parked member's one new window on a display is its tab swap only at its last shown size`(
+        atLastShownSize: Bool
+    ) {
+        var state = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame, title: "~")])])
+        _ = state.handle(.newWorkspace)
+        let key = WindowKey(rawValue: 1)
+        guard case .parked(let lastShown) = state.windows[key]?.visibility else {
+            Issue.record("window 11 is not parked")
+            return
+        }
+        let size = atLastShownSize ? lastShown : Frame(x: 0, y: 0, width: 586, height: 488)
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(12, Frame(x: 300, y: 200, width: size.width, height: size.height))])
+                ])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.values.map(\.binding.windowID) == [12])
+        #expect((state.windows[key] != nil) == atLastShownSize)
+    }
+
     @Test func `a parked member seen at its park point is not rescued`() {
         var state = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame, title: "~")])])
         _ = state.handle(.newWorkspace)

@@ -908,6 +908,27 @@ struct ObservedTests {
             ])
     }
 
+    @Test func `one window id gone and one new of another size for the same pid are a close and an open`() {
+        var state = twoTerminalWindows()
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([
+                        Fixtures.window(11, terminalFrame, title: "~"),
+                        Fixtures.window(13, Frame(x: 700, y: 300, width: 586, height: 488)),
+                    ])
+                ])))
+
+        expectInvariantsHold(state)
+        #expect(
+            state.windows.mapValues(\.binding.windowID) == [WindowKey(rawValue: 1): 11, WindowKey(rawValue: 3): 13])
+        #expect(
+            memberWindows(state) == [
+                MemberID(rawValue: 1): WindowKey(rawValue: 1), MemberID(rawValue: 3): WindowKey(rawValue: 3),
+            ])
+    }
+
     @Test func `one id gone in one app and one new in another app are a close and an open`() {
         var state = Fixtures.launchedState(apps: [terminal([Fixtures.window(11, terminalFrame)])])
 

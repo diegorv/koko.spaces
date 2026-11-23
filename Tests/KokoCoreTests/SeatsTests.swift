@@ -165,6 +165,32 @@ struct SeatsTests {
         #expect(effects == [.restore(window: key(2), binding: chrome(63, pid: 602), frame: leftHalf)])
     }
 
+    /// TextEdit opened from the Dock first shows its Open panel, which koko
+    /// manages, and ⌘N closes the panel as the document window opens at its
+    /// own frame: in one scan, or with a scan between them.
+    @Test(arguments: [true, false])
+    func
+        `a seated app's launch panel that closes as its next window opens leaves that window in the zone, restored to the zone's frame`(
+            inOneScan: Bool
+        ) throws
+    {
+        let documentFrame = Frame(x: 146, y: 71, width: 586, height: 488)
+        var state = desk()
+        put(&state, window: 61, inZone: 1)
+        let left = try zones(state)[0]
+        _ = observe(&state, [])
+        let panel = observe(&state, [chromeApp([Fixtures.window(71, otherFrame)], pid: 602)])
+        #expect(panel == [.restore(window: key(2), binding: chrome(71, pid: 602), frame: leftHalf)])
+        if !inOneScan { _ = observe(&state, [chromeApp([], pid: 602)]) }
+
+        let effects = observe(&state, [chromeApp([Fixtures.window(72, documentFrame)], pid: 602)])
+
+        #expect(state.windows.mapValues(\.binding) == [key(3): chrome(72, pid: 602)])
+        #expect(placement(state, 3) == .zone(id: left, display: main))
+        #expect(effects == [.restore(window: key(3), binding: chrome(72, pid: 602), frame: leftHalf)])
+        #expect(state.windows[key(3)]?.visibility == .shown(frame: leftHalf))
+    }
+
     @Test
     func
         `two apps snapped to one zone are both seated there in the order they were snapped, and a new window of either stacks there`()

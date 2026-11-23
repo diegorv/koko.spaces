@@ -241,6 +241,47 @@ struct BelowTheBarTests {
         expectInvariantsHold(state)
     }
 
+    /// TextEdit seated in zone 2 on the MacBook: its Open panel closes as its
+    /// document window opens under the menu bar, over the bar band, in one
+    /// scan or with a scan between. The seat's restore is the only move.
+    @Test(arguments: [true, false])
+    func `a seated app's window that opens over the bar after its launch panel gets one restore, to its zone`(
+        inOneScan: Bool
+    ) throws {
+        func textEdit(_ windows: [WindowCandidate], pid: Int32) -> ObservedApp {
+            Fixtures.app(pid: pid, bundleID: "com.apple.TextEdit", windows: windows)
+        }
+        func observe(_ state: inout WorkspaceState, _ apps: [ObservedApp]) -> [Effect] {
+            let effects = state.handle(.observed(Fixtures.observation(displays: Self.barred, apps: apps)))
+            expectInvariantsHold(state)
+            return effects
+        }
+        var state = Fixtures.launchedState(
+            displays: Self.barred,
+            apps: [textEdit([Fixtures.window(61, Frame(x: 100, y: 200, width: 800, height: 500))], pid: 601)])
+        _ = state.handle(.activated(pid: 601, focusedWindow: 61))
+        _ = state.handle(.putFrontWindowInZone(2))
+        expectInvariantsHold(state)
+        let zone = try #require(state.workspaces[0].arrangements[state.currentConfiguration]?.zoneLayout).zones[1]
+        let zoneFrame = Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: Self.macBook.visibleFrame.rect))
+        _ = observe(&state, [])
+        let panel = observe(
+            &state, [textEdit([Fixtures.window(71, Frame(x: 300, y: 200, width: 800, height: 500))], pid: 602)])
+        #expect(panel == [.restore(window: WindowKey(rawValue: 2), binding: Self.textEdit(71), frame: zoneFrame)])
+        if !inOneScan { _ = observe(&state, [textEdit([], pid: 602)]) }
+        let document = Frame(x: 146, y: Self.macBook.visibleFrame.y - Self.inset, width: 586, height: 488)
+
+        let effects = observe(&state, [textEdit([Fixtures.window(72, document)], pid: 602)])
+
+        #expect(effects == [.restore(window: WindowKey(rawValue: 3), binding: Self.textEdit(72), frame: zoneFrame)])
+        #expect(state.windows[WindowKey(rawValue: 3)]?.visibility == .shown(frame: zoneFrame))
+        #expect(observe(&state, [textEdit([Fixtures.window(72, zoneFrame)], pid: 602)]) == [])
+    }
+
+    private static func textEdit(_ windowID: UInt32) -> LiveBinding {
+        LiveBinding(pid: 602, processStart: 6_020, windowID: windowID)
+    }
+
     /// The observation during the drag sees the button down, or already up
     /// when it is read after the release but handled before the pointer's up.
     @Test(arguments: [true, false])

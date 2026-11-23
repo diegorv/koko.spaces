@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -15,11 +15,12 @@
 - Only TextEdit was tried. Other apps that show a panel or a splash window at launch may do the same.
 - Multiple displays: the failure is on one display (the MacBook); not tried with the seat on the AW2724HF.
 
-- [ ] Test first: a core test with a seated app whose first newcomer goes away and whose second newcomer opens on the same display fails before the fix and passes after it. The second window ends with the zone placement and a restore to the zone's frame.
-- [ ] A launch panel that koko manages does not leave the next window of its app unrestored. Whether the panel itself is managed is decided in Eligibility and recorded in the spec.
-- [ ] `docs/spec/windows-come-and-go.md` (seats) says what happens to an app's launch panel and the window after it.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: a core test with a seated app whose first newcomer goes away and whose second newcomer opens on the same display fails before the fix and passes after it. The second window ends with the zone placement and a restore to the zone's frame.
+- [x] A launch panel that koko manages does not leave the next window of its app unrestored. Whether the panel itself is managed is decided in Eligibility and recorded in the spec.
+- [x] `docs/spec/windows-come-and-go.md` (seats) says what happens to an app's launch panel and the window after it.
+- [x] The typecheck check and the full suite pass.
 - [ ] Manual check after install (agent on the owner's Mac, arrangement A, recorded in Comments): with TextEdit seated in a zone of a workspace on the MacBook and not running, `open -a TextEdit` then ⌘N, an AppleScript `activate` + `make new document`, and `open -a TextEdit file.txt` each put the document window in the zone, 3 times each. TextEdit is quit afterwards and its seat is removed with ⇧-drag.
 
 ## Comments
 - 2026-11-22, owner: run it (triaged to ready-for-agent).
+- 2026-11-22, agent (branch issue/08-a-launch-panel-takes-the-seat-meant-for-the-document-window): a launch panel's next window is no longer taken for a tab swap and gets its seat's zone placement and restore; the tab-swap rule now requires the parked member's last shown size; spec `docs/spec/windows-come-and-go.md` covers the launch panel and the window after it. Review fixes from round 1: tests for a seated window opening over the bar (BelowTheBarTests) and for a parked member's new id at another size (RescueTests). Tests: full suite (swift test) at 535230e exit 0, 295 tests in 39 suites and 851 tests in 72 suites passed, 0 failures; swift build --build-tests and scripts/lint.sh exit 0. Reviews: round 1 APPROVED, round 2 APPROVED (after the fix round). Manual check on the Mac still pending.
