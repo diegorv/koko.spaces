@@ -6,7 +6,7 @@ What already passed is recorded in each Issue's Comments (hand checks of 2026-11
 
 **Files:** .scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md, .scratch/daily-workflow-gaps/issues/13-a-wide-free-window-keeps-its-width-through-a-round-trip.md, .scratch/daily-workflow-gaps/issues/14-a-free-window-keeps-the-frame-another-app-gives-it.md, .scratch/daily-workflow-gaps/issues/15-a-window-restored-onto-another-display-keeps-its-width.md, .scratch/daily-workflow-gaps/issues/16-koko-keeps-the-frame-an-app-settles-on-after-a-restore.md, .scratch/daily-workflow-gaps/issues/17-an-app-that-refuses-its-zone-size-is-reported.md, .scratch/daily-workflow-gaps/issues/18-a-seated-app-that-opens-elsewhere-goes-to-its-seat.md, .scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md
 
-**Blocked by:** none
+**Blocked by:** 22
 
 **Status:** ready-for-human
 
@@ -23,7 +23,7 @@ Setup and rules (from the 2026-11-23 hand check):
 - Before any key a check sends to a window, confirm that window has the keyboard. `kk.focus` returns False when it does not. Chrome on the other display needs Chrome's AppleScript (`set index of window to 1`) to take the focus. A key sent without that check reaches the owner's window instead: on 2026-11-23 a ⌃⌥⌘F2 snapped the owner's Chrome.
 
 Known failures to expect (not caused by these Issues, still open):
-- After a display arrangement change, the first per-display switch (by `koko://switch` or ⌃⌥⌘ and a digit) is sometimes lost; later ones work. Seen with the AW2724HF below the MacBook and in A. It makes `smoke.sh parking` fail in its two "below" arrangements (6 failures on 2026-11-23). It may also fail runs of `displays`. The same parking smoke passed all six arrangements on 2026-11-22. Not diagnosed yet. A display change does ask for a scan (`LiveObservationTriggers.swift:59`). It needs its own Issue. A smoke failure caused only by it is recorded as such and does not count against the Issues below.
+- After a display arrangement change, the first per-display switch (by `koko://switch` or ⌃⌥⌘ and a digit) is sometimes lost; later ones work. Seen with the AW2724HF below the MacBook and in A. It makes `smoke.sh parking` fail in its two "below" arrangements (6 failures on 2026-11-23). It may also fail runs of `displays`. The same parking smoke passed all six arrangements on 2026-11-22. Issue 22 (`.scratch/daily-workflow-gaps/issues/22-a-switch-right-after-a-display-change-is-not-lost.md`) fixes it first; its manual check (the repro 5 of 5 and `smoke.sh parking`) can open this session. A smoke failure caused only by it is recorded as such and does not count against the Issues below.
 - ⌃⌥⌘F-n does nothing on DaisyDisk's window: koko does not take it as the front window, while a drag snaps it. Found in Issue 17's check. Not part of any criterion here.
 
 Out of scope: the open hand checks of `mvp-02-daily-polish` and `mvp-03-multi-display` are in Issue 21 (`.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md`), which runs right after this one. `zone-layout-editor` is not built yet, so its boxes are future criteria.
