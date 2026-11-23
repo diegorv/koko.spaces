@@ -39,7 +39,7 @@ The change (KokoCore only):
   2. Every member still unplaced, in ascending member id, takes the mapping and the fallback. For an outgoing `.zone`, the target is the zone that overlaps `from.rect` most among the incoming zones not taken yet, the first on a tie. With every zone taken, it is `zone(overlappingMost:)` over all zones, as today. An outgoing `.free` placement and the free fallback do not change.
 - A zone is taken when some member's placement in `incoming` is `.zone(id: zone, _)` on any display (zone frames ignore the display, `WorkspaceState+Switch.swift:256-266`), or when `incoming.seats[zone]` is not empty. Each pass-2 placement marks its zone taken for the next member.
 - Restricting the overlap search to the zones not taken can reuse `zone(overlappingMost:)` on `ZoneLayout(zones:)` (`ZoneLayout.swift:7`) built from the untaken zones. Overlaps of 0 then pick the first untaken zone, because the comparison starts from `-.infinity`. Keep the helper private in `WorkspaceState+Variants.swift`.
-- The order must be explicit (member id), not dictionary order. `RandomSequenceTests` replays each seed and expects the same state, and dictionary order can change between launches.
+- The order must be explicit (member id), not dictionary order. Swift does not fix a dictionary's order (it can differ between launches, and between two dictionaries with the same keys), and with this rule the order changes the result. `RandomSequenceTests` replays each seed and expects the same state.
 - No seat is written. A spread place is a placement only. So `variantDefinitions` does not change on a cycle, and the Engine writes no `settings.json` (`EngineVariantsTests."an event that changes no definition writes nothing"`, `Tests/KokoPlatformTests/EngineVariantsTests.swift:201`, stays green).
 - No new state, no new invariant, no schema step. Invariant 3 `everyMemberPlaced` and invariant 11 `variantsWellFormed` still hold: every member is still placed, and only members are placed.
 - KokoPlatform, the Engine and the app do not change. The fix only changes which frames come out of the core as `.restore` effects. A variant change still announces nothing.
@@ -128,6 +128,7 @@ Multiple displays: the rule works per arrangement and does not depend on the dis
 ## Comments
 
 - 2026-11-23: drafted from .scratch/aeroespace-fork/hand-test.md (finding 3); open questions in Notes.
+- 2026-11-23, review of the draft: citations checked at 3223f9c; the hand-test quote ("zone 5") corrected; the seat question became a default taken (the spec's "Recording" rule settles it); the "taken" question split into four options.
 - 2026-11-23, owner's answers: the recommended default for every owner question in Notes, so "What to build" stands as written:
   1. B (the recommended option in Notes).
   2. The overlap rule, in member id order.
