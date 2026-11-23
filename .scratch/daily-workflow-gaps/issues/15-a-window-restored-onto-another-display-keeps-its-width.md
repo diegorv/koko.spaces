@@ -17,7 +17,7 @@
 - [x] Restores within one display keep their behaviour (the existing Accessibility plan tests pass).
 - [x] `docs/spec/displays.md` says a restore onto another display gets the whole frame.
 - [x] The typecheck check and the full suite pass.
-- [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): a free Chrome window opened by the check on the AW2724HF at (100,-900,1500,800) in A, and at (192,84,1567,803) in B, comes back within 2 pt after ⌃⌥⌘→/←, three times each. `scripts/smoke.sh displays` passes 3 runs out of 3, apart from failures caused only by Issue 16's case (an app resizing itself after a restore). Never close T3 Code or Herdr.
+- [ ] **Will be done in `.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md`.** Manual check after install (agent on the owner's Mac, recorded in Comments): a free Chrome window opened by the check on the AW2724HF at (100,-900,1500,800) in A, and at (192,84,1567,803) in B, comes back within 2 pt after ⌃⌥⌘→/←, three times each. `scripts/smoke.sh displays` passes 3 runs out of 3, apart from failures caused only by Issue 16's case (an app resizing itself after a restore). Never close T3 Code or Herdr.
 
 ## Comments
 - 2026-11-23, owner: open it and run it.

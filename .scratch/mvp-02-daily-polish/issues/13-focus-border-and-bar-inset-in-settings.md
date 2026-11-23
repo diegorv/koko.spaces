@@ -13,7 +13,7 @@
 - Width has a sensible range (the existing settings parser clamps it); the field enforces the same range.
 
 - [x] Test first (SW-20): updating border settings yields the new border model; clearing the colour removes it.
-- [ ] Manual check after install: change colour and width and see the border change at once; change the inset, relaunch, see the bar gap change.
+- [ ] **Will be done in `.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md`.** Manual check after install: change colour and width and see the border change at once; change the inset, relaunch, see the bar gap change.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments

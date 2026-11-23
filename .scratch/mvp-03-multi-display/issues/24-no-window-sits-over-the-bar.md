@@ -23,7 +23,7 @@
 - [x] Test first: a free placement restored by a switch, and one mapped by a display change, land below the bar with one move and no second correction.
 - [x] Test first: a zoned window, a parked window, a minimized or fullscreen window, and any window with `barTopInset` 0 are not moved; nothing moves during koko's drag, and a ⇧ free drop over the bar band is moved down after the drop.
 - [x] docs/spec/bar-bridge.md and docs/spec/windows-come-and-go.md state the rule and its evidence; "Not covered" loses the free-window case.
-- [ ] Manual check after install (agent on the owner's Mac, arrangement A; recorded in Comments): with barTopInset 54, Chrome and Spotify opened, and a Terminal window moved by Accessibility to y = visible top, each ends with its top at the bar's bottom, on the MacBook and on the AW; `scripts/smoke.sh` setup, zones, inset and displays still pass.
+- [ ] **Will be done in `.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md`.** Manual check after install (agent on the owner's Mac, arrangement A; recorded in Comments): with barTopInset 54, Chrome and Spotify opened, and a Terminal window moved by Accessibility to y = visible top, each ends with its top at the bar's bottom, on the MacBook and on the AW; `scripts/smoke.sh` setup, zones, inset and displays still pass.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments

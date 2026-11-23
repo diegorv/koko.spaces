@@ -21,7 +21,7 @@
 - [x] A core test: a zoned window moved by another app still comes back to its zone after a switch away and back.
 - [x] The specs say a free window's placement follows a move or resize by any app, and zoned windows do not.
 - [x] The typecheck check and the full suite pass.
-- [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): a free Chrome window moved by AppleScript bounds, and another moved by Accessibility, each stay at the new frame after a switch away and back and after a ⌃⌥⌘→/← round trip, on the MacBook and on the AW2724HF. A zoned window moved by AppleScript goes back to its zone after a switch. `scripts/smoke.sh displays` passes 3 runs out of 3 (it runs A and B). Never close T3 Code or Herdr.
+- [ ] **Will be done in `.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md`.** Manual check after install (agent on the owner's Mac, recorded in Comments): a free Chrome window moved by AppleScript bounds, and another moved by Accessibility, each stay at the new frame after a switch away and back and after a ⌃⌥⌘→/← round trip, on the MacBook and on the AW2724HF. A zoned window moved by AppleScript goes back to its zone after a switch. `scripts/smoke.sh displays` passes 3 runs out of 3 (it runs A and B). Never close T3 Code or Herdr.
 
 ## Comments
 - 2026-11-23, owner: a free window's placement follows every move or resize koko observes (Raycast, Rectangle, the app, a script), except koko's own; run it.
