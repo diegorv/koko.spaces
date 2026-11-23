@@ -127,7 +127,7 @@ Some errors are decided by the client, with no server reply: `usage`, `not_runni
 - `changed` is true when the revision moved or the command wrote settings (`save`, `rule-set`, `rule-remove`, `prefer`), or, with `--dry-run`, when it would. A settings write does not move the revision (see Revision). A no-op, such as switching to the workspace already shown, is `ok: true, changed: false`.
 - `display` is the display the command acted on, or null for a command with no display (`rename`, `show-all`, `rule-set`, `rule-remove`, `prefer`). `send --window` also gives null when the window ends up parked (Issue 09).
 - `focusOnly` is true when `switch` named a workspace that another display shows. As with the hotkey, focus moves there and no window moves. `display` is then that other display. `koko focus` also replies `focusOnly: true`, with the window's display (Issue 14).
-- `messages` holds lines from the command layer first, then the core's HUD texts for the command, for example "No zone 4". The HUD still shows the core's texts, as it does for the hotkey. The command-layer lines are informational and the HUD never shows them: `delete`'s destination line (Issue 06) and the "Zone ids changed" line of `template` and `variant` (Issue 08).
+- `messages` holds lines from the command layer first, then the core's HUD texts for the command, for example "No zone 4". The HUD still shows the core's texts, as it does for the hotkey. The command-layer lines are informational and the HUD never shows them: `delete`'s destination line (Issue 06), the "Zone ids changed" line of `template` and `variant` (Issue 08) and of `variant-delete` when it deletes the active variant (Issue 12), and `seat`'s open-window line (Issue 13).
 - `workspace` is `{"id", "number", "name"}` for `new`, and null otherwise.
 - The client prints a warning on stderr when `app` differs from its own build.
 
@@ -137,7 +137,7 @@ Some errors are decided by the client, with no server reply: `usage`, `not_runni
 |---|---|
 | 0 | ok, no-op included |
 | 1 | `koko state` fell back to `state.json`, and the file is missing, unreadable or undecodable (unchanged) |
-| 2 | usage, decided by the client before any connection: unknown command or flag, missing argument, blank name, `delete` or `variant-delete` without `--yes` |
+| 2 | usage, decided by the client before any connection: unknown command or flag, missing argument, blank name or bundle id, `delete` or `variant-delete` without `--yes` |
 | 3 | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | `not_trusted`, `not_ready`, `refused` (with a reason), `shutting_down` |
 | 5 | `revision_conflict` |
@@ -221,7 +221,7 @@ Checked on 2026-11-23, on main at e4cd69e.
   - `CommandRequest` and `CommandReply`: Codable, encoded on one line with `.sortedKeys`, with exact-JSON tests.
   - `CommandParser`: argv in; a request, help or a usage error out; no I/O.
   - `CommandErrorCode`: a `String`, `Codable`, `CaseIterable` enum with a case for every reply error code in the table, mapped to its exit code by one switch with no default (SW-40, Issue 04).
-  - `CommandResolver`: takes the request, `WorkspaceState` and a small context (templates) and returns `[Event]`, command-layer messages and a `CommandResolution` (the display it chose, `focusOnly`, `workspace`), or a `CommandError` with choices. It checks up front what the reducer refuses silently: an unknown workspace, display, zone, template, variant or window; a refused delete (`deleteDestination` is nil); a blank name; no front window; a left-alone window; show all for `zone`.
+  - `CommandResolver`: takes the request, `WorkspaceState` and a small context (templates, app rules and preferred displays) and returns `[Event]`, command-layer messages and a `CommandResolution` (the display it chose, `focusOnly`, `workspace`), or a `CommandError` with choices. It checks up front what the reducer refuses silently: an unknown workspace, display, zone, template, variant or window; a refused delete (`deleteDestination` is nil); a blank name; no front window; a left-alone window; show all for `zone`; a window not on screen for `zone --window` and `focus`.
   - `KokoCommand.run` keeps its closure-injection shape and gains an `ask` closure that returns a reply, `notRunning` or `notResponding`.
 - **Platform parts in KokoPlatform:**
   - `CommandSocketPath`: one path builder shared by the app and the CLI. Like `LiveRuntimeStateFile`, it takes the folder as a parameter, so tests use a short temp path.
@@ -249,13 +249,13 @@ Checked on 2026-11-23, on main at e4cd69e.
   - `Event.switchTo` gains `display: DisplayID?`. As for `switchToNumber`, nil means the target display.
   - New core events: `applyTemplate(Template, on:)`, `applyVariant(Int, on:)`, `createWorkspace(name:display:)`, `sendWindow(WindowKey, to: WorkspaceID)` and `putWindowInZone(WindowKey, zone: Int)`. They have no build-mode guard and no prompt, and they reuse the existing rule bodies (`chooseTemplate`'s remap, `activateVariant`, `mintWorkspace`, `moveMember`, `snap`).
   - The existing events keep their guards and call the same code.
-  - Issues 12-15 add unguarded twins of `addVariant`, `renameVariant` and `deleteVariant`, seat and unseat events that address a variant's arrangement, `focusWindow(WindowKey)` and `swapShownWorkspaces(DisplayID, DisplayID)`. Issue 11 adds no event: it returns the existing `appRulesChanged`.
+  - Issues 12-15 add unguarded twins of `addVariant`, `renameVariant` and `deleteVariant`, `seatApp(BundleID, zone:variant:on:)` and `unseatApp(BundleID, variant:on:)`, which address a variant's arrangement (zone 1-based, variant 0-based), `focusWindow(WindowKey)` and `swapShownWorkspaces(from: DisplayID, to: DisplayID)`. Issue 11 adds no event: it returns the existing `appRulesChanged`.
   - Each new event gets a branch in `RandomEvents` and `RandomEngineRun`, and the twelve invariants (`Invariant.swift`) keep holding.
 - **Templates** come from `BuiltInTemplates.all` plus `settings.templates`. The Engine passes them to the resolver, and names are matched case-insensitively, as the build panel does.
 - **What `koko state` becomes:** live first, with the file as fallback. `source` says which it used, and `--offline` skips the socket.
 - **No launches** (D2, roadmap decision 2): no command produces an app launch, and today no effect can. This is a written rule for future `Effect` cases.
-- **No ask rule, no terminal protection** (roadmap decision 11, D5). `delete --yes` is the only confirmation, and a command may park the agent's own terminal.
-- **Focus.** `switch`, and `send` and `zone` without `--window`, focus as their hotkeys do. `send --window` and `zone --window` move no keyboard focus. `koko focus` moves it on purpose (Issue 14). `rule-set`, `rule-remove`, `prefer`, `seat` and `unseat` move no window and no focus.
+- **No ask rule, no terminal protection** (roadmap decision 11, D5). `delete --yes` and `variant-delete --yes` are the only confirmations, and a command may park the agent's own terminal.
+- **Focus.** `switch`, `move-workspace`, and `send` and `zone` without `--window`, focus as their hotkeys do. `send --window` and `zone --window` move no keyboard focus. `koko focus` moves it on purpose (Issue 14). `rule-set`, `rule-remove`, `prefer`, `seat` and `unseat` move no window and no focus. `variant-add`, `variant-rename` and `variant-delete` move no focus, and only `variant-delete` of the active variant moves windows (Issue 12).
 - **Verify gap.** A reply comes after the state write, not after the windows land, because effects are not awaited. A window left at its park point is only logged, and the read model has no field for it. The skill and `docs/spec/cli.md` state this limit.
 - **Docs.**
   - Issue 01 creates `docs/spec/cli.md`, and each later Issue adds to it.
@@ -309,7 +309,7 @@ Engineering choices that are not owner calls are fixed in the Contract and Imple
 
 Before the feature is called done, the owner checks the installed CLI by hand (SW-24), with every item on the same installed commit, recorded with the date in [work/release-gate.md](work/release-gate.md). A failure becomes a follow-up Issue. Items 1-5 can run once Issue 04 is installed; item 2's `zone` needs Issue 05; items 8-9 need Issue 10.
 
-Before item 1: record the installed commit, `koko --version` and `koko ping`'s `app`. Back up `settings.json` (`cp -p` to `$TMPDIR`), because `zone` and `save` write it; at the end quit koko from its menu, copy it back, check `cmp` prints nothing and relaunch. Never close or quit Herdr or T3 Code; quit only apps the check launched. The displays are in `docs/decisions/mvp-03-scope.md` (arrangement A: MacBook main, AW2724HF above; arrangement B: AW main; lid closed: AW alone). MVP 03 Issue 17's hand check uses the same arrangements and can run alongside.
+Before item 1: record the installed commit, `koko --version` and `koko ping`'s `app`. Back up `settings.json` (`cp -p` to `$TMPDIR`), because several commands write it (`zone`, `save`, `template`, `variant`, and the commands of Issues 11-13); at the end quit koko from its menu, copy it back, check `cmp` prints nothing and relaunch. Never close or quit Herdr or T3 Code; quit only apps the check launched. The displays are in `docs/decisions/mvp-03-scope.md` (arrangement A: MacBook main, AW2724HF above; arrangement B: AW main; lid closed: AW alone). MVP 03 Issue 17's hand check uses the same arrangements and can run alongside.
 
 1. **Socket and ping.** `ls -ld` on `socket/` shows `drwx------`; `ls -l` on `koko.sock` shows `srw-------`; `koko ping` answers with exit 0. After quitting from the menu the socket file is gone; after `kill -9` and a relaunch, `koko ping` answers again (stale file replaced).
 2. **Raycast.** Two script commands, `~/.local/bin/koko switch 2 --display main` and `koko zone 1` (no path, to see whether Raycast's PATH finds `koko`). Each acts within a second and shows nothing on success. Record what Raycast shows for `koko switch 9 --display main` (exit 3).
