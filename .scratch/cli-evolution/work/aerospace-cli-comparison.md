@@ -158,7 +158,7 @@ Sizes: S (one resolver plus an existing event or Engine call), M (new core event
 
 - **Synopsis:** `displays[].name` with a `--display name:<text>` selector (case-insensitive, `ambiguous` on a shared name); `displays[].previousWorkspace` (from `desk.previous`, per display, ADR-0010:18); `workspaces[].preferredDisplay`; `buildMode`.
 - **Why:** owners say "the Dell", not a UUID (AeroSpace matches monitor names by regex, MonitorDescription.swift:15-30). `previousWorkspace` lets an agent undo its own switch without a stateful `switch --previous` verb.
-- **Not proposed:** `focusedWindow`. Focus does not move the revision, so reading it and then acting without `--window` stays racy. The rule stays "always pass `--window`" (issues/10:16).
+- **Not proposed:** `focusedWindow`. Focus does not move the revision, so reading it and then acting without `--window` stays racy. The rule stays "always pass `--window`" (issues/10:17).
 - **Conflicts:** display names reopen spec.md:261. Build mode on/off is excluded there, but showing it is a read. `preferredDisplay` as a read does not touch spec.md:260's write exclusion, but is part of the settings decision.
 - **Size / priority:** S / **follow-up**.
 
@@ -229,7 +229,7 @@ koko:
 
 AeroSpace (`tmp/AeroSpace`, commit `6ed6af6`):
 - `docs/aerospace-*.adoc` (45 command docs), `docs/guide.adoc`
-- `Sources/Common/cmdArgs/impl/` (`ListWindowsCmdArgs`, `ListWorkspacesCmdArgs`, `ListMonitorsCmdArgs`, `ListModesCmdArgs`, `ConfigCmdArgs`, `SubscribeCmdArgs`, `ReloadConfigCmdArgs`, `RunCallbackCmdArgs`, `LayoutCmdArgs`, `WorkspaceCmdArgs`, `MoveNodeToWorkspaceCmdArgs`, `MoveNodeToMonitorCmdArgs`, `EnableCmdArgs`), `Sources/Common/cmdArgs/ExitCode.swift`, `ArgParser.swift`, `Sources/Common/util/commonUtil.swift`, `Sources/Common/model/AeroSpaceEnvVars.swift`
-- `Sources/AppBundle/server.swift`, `subscriptions.swift`, `layout/refresh.swift`, `tree/Workspace.swift`, `config/parseConfig.swift`, `model/MonitorDescription.swift`, `command/impl/` (`WorkspaceCommand`, `SummonWorkspaceCommand`, `MoveWorkspaceToMonitorCommand`, `WorkspaceBackAndForthCommand`, `MoveNodeToWorkspaceCommand`, `MoveNodeToMonitorCommand`, `CloseCommand`, `MacosNativeMinimizeCommand`, `ReloadConfigCommand`, `RunCallbackCommand`, `ListWindowsCommand`, `ListAppsCommand`), `mouse/moveWithMouse.swift`, `Sources/Cli/_main.swift`
+- `Sources/Common/cmdArgs/impl/` (`ListWindowsCmdArgs`, `ListWorkspacesCmdArgs`, `ListMonitorsCmdArgs`, `ListModesCmdArgs`, `ConfigCmdArgs`, `SubscribeCmdArgs`, `ReloadConfigCmdArgs`, `RunCallbackCmdArgs`, `LayoutCmdArgs`, `WorkspaceCmdArgs`, `MoveNodeToWorkspaceCmdArgs`, `MoveNodeToMonitorCmdArgs`, `EnableCmdArgs`), `Sources/Common/cmdArgs/ExitCode.swift`, `ArgParser.swift`, `Sources/Common/util/commonUtil.swift`, `Sources/Common/model/AeroSpaceEnvVars.swift`, `Sources/Common/model/MonitorDescription.swift`
+- `Sources/AppBundle/server.swift`, `subscriptions.swift`, `layout/refresh.swift`, `tree/Workspace.swift`, `config/parseConfig.swift`, `command/impl/` (`WorkspaceCommand`, `SummonWorkspaceCommand`, `MoveWorkspaceToMonitorCommand`, `WorkspaceBackAndForthCommand`, `MoveNodeToWorkspaceCommand`, `MoveNodeToMonitorCommand`, `CloseCommand`, `MacosNativeMinimizeCommand`, `ReloadConfigCommand`, `RunCallbackCommand`, `ListWindowsCommand`, `ListAppsCommand`), `mouse/moveWithMouse.swift`, `Sources/Cli/_main.swift`
 
 Not verified: whether a koko window key stays stable across launches, whether macOS can raise a window without focusing it, the `eval` grammar, and whether AeroSpace's `list-apps` includes apps with no window.
