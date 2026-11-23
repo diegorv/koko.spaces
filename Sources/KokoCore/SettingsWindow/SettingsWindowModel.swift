@@ -103,7 +103,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let restoreDefaultsTitle = "Restore defaults"
     package static let restoreDefaultsQuestion = "Restore the default settings?"
     package static let restoreDefaultsDetail =
-        "The hotkeys, the focus border and the bar top inset go back to their defaults. The inset applies after koko relaunches."
+        "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border colour stay."
 
     /// The Launch at login checkbox and, while approval is pending, the approval row.
     package let items: [Item]

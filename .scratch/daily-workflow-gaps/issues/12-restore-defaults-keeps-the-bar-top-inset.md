@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -15,11 +15,12 @@
 - Specs: `docs/spec/menu-bar-and-login.md` ("Restore defaults"), `docs/spec/bar-bridge.md` and `docs/spec/focus-border.md` describe what a restore resets.
 - Multiple displays: the inset and the colour apply to every display; nothing display-specific changes.
 
-- [ ] Test first: `UserSettingsTests` has a case where settings with `barTopInset` 54, a focus border colour, a focus border width of 8, a recorded hotkey and an accordion padding of 20 are restored. The inset stays 54 and the colour stays; the width, the hotkey and the padding are the defaults. It fails before the change.
-- [ ] `Engine.restoreDefaults` leaves `barTopInset` and `focusBorderColor` in `settings.json` as they were (an Engine settings test reads the file back), and the focus border stays drawn.
-- [ ] The confirmation's detail text says the inset and the colour stay, and the specs say Restore defaults keeps them.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: `UserSettingsTests` has a case where settings with `barTopInset` 54, a focus border colour, a focus border width of 8, a recorded hotkey and an accordion padding of 20 are restored. The inset stays 54 and the colour stays; the width, the hotkey and the padding are the defaults. It fails before the change.
+- [x] `Engine.restoreDefaults` leaves `barTopInset` and `focusBorderColor` in `settings.json` as they were (an Engine settings test reads the file back), and the focus border stays drawn.
+- [x] The confirmation's detail text says the inset and the colour stay, and the specs say Restore defaults keeps them.
+- [x] The typecheck check and the full suite pass.
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): with `barTopInset` 54 and `focusBorderColor` #00AE75, press Restore defaults and confirm. `settings.json` still has both, the Settings window shows them, and a zoned focused window keeps its green border. After quitting and starting koko, a zoned window on the AW2724HF sits at y -996.
 
 ## Comments
 - 2026-11-22, owner: Restore defaults keeps the bar top inset and the focus border colour; run it.
+- 2026-11-23, issue/12-restore-defaults-keeps-the-bar-top-inset: Restore defaults now keeps `barTopInset` and `focusBorderColor` (UserSettings.withDefaultsRestored, Engine.restoreDefaults), the confirmation text says they stay, and the specs say so. Review fixes: spec Evidence line numbers corrected and restore tests cited. Typecheck exit 0, lint exit 0, full suite (swift test at 7490dc9) exit 0, none failed. Review round 1 APPROVED (3 nits, 2 fixed, 1 no change), round 2 APPROVED. Manual check on the owner's Mac still open.

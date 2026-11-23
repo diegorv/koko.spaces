@@ -55,12 +55,13 @@ package struct UserSettings: Equatable, Sendable {
     }
 
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
-    /// border, bar top inset and accordion padding, with your templates
-    /// (their accordions too), the variants, the app rules and the preferred
-    /// displays kept.
+    /// border width and accordion padding, with the focus border colour, the
+    /// bar top inset, your templates (their accordions too), the variants,
+    /// the app rules and the preferred displays kept.
     package var withDefaultsRestored: UserSettings {
         UserSettings(
-            templates: templates, variants: variants, appRules: appRules, preferredDisplays: preferredDisplays)
+            focusBorderColor: focusBorderColor, barTopInset: barTopInset, templates: templates, variants: variants,
+            appRules: appRules, preferredDisplays: preferredDisplays)
     }
 
     /// The first-launch copy of the `focusBorderColor`, `focusBorderWidth`

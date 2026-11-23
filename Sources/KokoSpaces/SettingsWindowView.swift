@@ -76,8 +76,6 @@ struct SettingsWindowView: View {
             .alert(SettingsWindowModel.restoreDefaultsQuestion, isPresented: $isConfirmingRestore) {
                 Button(SettingsWindowModel.restoreDefaultsTitle, role: .destructive) {
                     refusal = nil
-                    // The border restored is off; turning it on starts from the system blue.
-                    colorBeforeOff = nil
                     engine.restoreDefaults()
                 }
                 Button("Cancel", role: .cancel) {}

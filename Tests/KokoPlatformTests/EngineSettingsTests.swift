@@ -61,7 +61,9 @@ struct EngineSettingsTests {
         case .appRule: file.appRules = [AppRule(app: chrome, workspace: 2)]
         case .preferredDisplay: file.preferredDisplays = [4: external]
         case .restoreDefaults:
-            file = UserSettings(templates: [mine], appRules: handEditedRules, preferredDisplays: handEditedDisplays)
+            file = UserSettings(
+                focusBorderColor: purple, barTopInset: 40, templates: [mine], appRules: handEditedRules,
+                preferredDisplays: handEditedDisplays)
         }
         return file
     }
@@ -297,7 +299,11 @@ struct EngineSettingsTests {
         #expect(saved.all.isEmpty)
     }
 
-    @Test func `restoring defaults writes the built-in hotkeys, border and inset and keeps the templates`() async {
+    @Test
+    func
+        `restoring defaults writes the built-in hotkeys and border width, keeps the inset, the colour and the templates, and the border stays drawn`()
+        async
+    {
         let saved = SavedSettings()
         let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
         let engine = engine(
@@ -309,8 +315,12 @@ struct EngineSettingsTests {
         engine.restoreDefaults()
         await engine.settingsWriting?.value
 
-        #expect(engine.settings == UserSettings(templates: [mine]))
-        #expect(saved.all == [UserSettings(templates: [mine])])
+        let restored = UserSettings(focusBorderColor: orange, barTopInset: 54, templates: [mine])
+        #expect(engine.settings == restored)
+        #expect(saved.all == [restored])
+        #expect(
+            engine.settings.focusBorder
+                == FocusBorderSettings.Style(color: orange, width: FocusBorderSettings.defaultWidth))
     }
 
     /// The laptop display of the Engine tests.

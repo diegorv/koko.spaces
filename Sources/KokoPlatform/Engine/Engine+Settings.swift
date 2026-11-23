@@ -82,14 +82,16 @@ extension Engine {
     }
 
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
-    /// border, bar top inset and accordion padding, applied as each setter
-    /// applies its own (the inset after a relaunch); your templates, the
-    /// variants, the app rules and the preferred displays are kept. Those
-    /// fields are written; the file keeps the others.
+    /// border width and accordion padding, applied as each setter applies
+    /// its own; the focus border colour, the bar top inset, your templates,
+    /// the variants, the app rules and the preferred displays are kept.
+    /// Those fields are written; the file keeps the others.
     package func restoreDefaults() {
         settings = settings.withDefaultsRestored
         writeSettings(
-            Set(SettingsField.allCases).subtracting([.templates, .variants, .appRules, .preferredDisplays]))
+            Set(SettingsField.allCases).subtracting([
+                .focusBorderColor, .barTopInset, .templates, .variants, .appRules, .preferredDisplays,
+            ]))
         send(.setAccordionPadding(settings.accordionPadding))
     }
 

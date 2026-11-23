@@ -60,23 +60,27 @@ struct UserSettingsTests {
 
     @Test
     func
-        `restoring defaults gives today's hotkeys table, no border and no inset, and keeps the templates and variants`()
+        `restoring defaults gives today's hotkeys table, the default width and padding, and keeps the inset, the colour, the templates and variants`()
     {
         let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
         let settings = UserSettings(
-            focusBorderColor: orange, focusBorderWidth: 6, barTopInset: 54, templates: [mine],
+            focusBorderColor: orange, focusBorderWidth: 8, barTopInset: 54, accordionPadding: 20, templates: [mine],
             hotkeys: HotkeySettings(
                 switchModifiers: [.control, .option], newWorkspace: KeyCombination("T", modifiers: [.command])),
             variants: [3: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]])
 
         let restored = settings.withDefaultsRestored
 
-        #expect(restored == UserSettings(templates: [mine], variants: settings.variants))
+        #expect(
+            restored
+                == UserSettings(
+                    focusBorderColor: orange, barTopInset: 54, templates: [mine], variants: settings.variants))
         #expect(restored.variants == [3: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]])
         #expect(restored.hotkeys.bindings == HotkeySettings().bindings)
-        #expect(restored.focusBorder == nil)
-        #expect(restored.focusBorderWidth == FocusBorderSettings.defaultWidth)
-        #expect(restored.barTopInset == 0)
+        #expect(
+            restored.focusBorder == FocusBorderSettings.Style(color: orange, width: FocusBorderSettings.defaultWidth))
+        #expect(restored.accordionPadding == AccordionPadding.defaultPoints)
+        #expect(restored.barTopInset == 54)
     }
 
     @Test func `restoring defaults sets the accordion padding back to 30 and keeps the templates' accordions`() {
@@ -98,6 +102,6 @@ struct UserSettingsTests {
 
         let restored = settings.withDefaultsRestored
 
-        #expect(restored == UserSettings(appRules: rules, preferredDisplays: preferred))
+        #expect(restored == UserSettings(barTopInset: 54, appRules: rules, preferredDisplays: preferred))
     }
 }

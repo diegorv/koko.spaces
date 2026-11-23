@@ -94,7 +94,7 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.restoreDefaultsQuestion == "Restore the default settings?")
         #expect(
             SettingsWindowModel.restoreDefaultsDetail
-                == "The hotkeys, the focus border and the bar top inset go back to their defaults. The inset applies after koko relaunches."
+                == "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border colour stay."
         )
     }
 
