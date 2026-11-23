@@ -33,8 +33,8 @@ package final class LiveHUD: HUD {
         panel.contentView = NSHostingView(rootView: HUDView(text: text))
         panel.setContentSize(panel.contentView?.fittingSize ?? NSSize(width: 240, height: 60))
         let screen = Self.placeInCorner(panel)
-        let line = EventLogLine.announced(text, on: screen?.localizedName)
-        EventLogLine.logger.info("\(line, privacy: .public)")
+        let line = EventLogLine.announced(on: screen?.localizedName)
+        EventLogLine.logger.info("\(line, privacy: .public): \(EventLogLine.oneLine(text), privacy: .private)")
         panel.alphaValue = 1
         panel.orderFrontRegardless()
 

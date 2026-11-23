@@ -4,9 +4,9 @@ import os
 /// The text of the `events` log lines: the steps a switch passes through,
 /// from the URL or hotkey to the Engine, the HUD and the dispatcher. Written
 /// public (SW-28): a line holds only event kinds, numbers, display and window
-/// keys and koko's own HUD texts, never a title or a frame. One HUD text is
-/// the exception: the zone-size report names an app and gives its window's
-/// size, kept public so the other HUD texts stay readable in `log stream`.
+/// keys, never a title or a frame. A HUD text can name an app or a workspace,
+/// so the HUD line keeps its screen public and writes the text private
+/// (`oneLine`).
 package enum EventLogLine {
     /// Shared by every step, so one predicate on the category reads them all.
     package static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "events")
@@ -46,11 +46,16 @@ package enum EventLogLine {
         return line + " effects \(effects)"
     }
 
-    /// The HUD showed `text` on the screen named `screen`; nil when it found no screen.
-    /// A multi-line text is joined with " / " so it stays one log line.
-    package static func announced(_ text: String, on screen: String?) -> String {
-        let oneLine = text.split(separator: "\n", omittingEmptySubsequences: false).joined(separator: " / ")
-        return "announce \"\(oneLine)\" on \(screen ?? "no screen")"
+    /// The public part of a HUD line: the screen named `screen` showed a text;
+    /// nil when the HUD found no screen.
+    package static func announced(on screen: String?) -> String {
+        "announce on \(screen ?? "no screen")"
+    }
+
+    /// A HUD text as one log line, for the HUD line's private part: a
+    /// multi-line text is joined with " / ".
+    package static func oneLine(_ text: String) -> String {
+        text.split(separator: "\n", omittingEmptySubsequences: false).joined(separator: " / ")
     }
 
     /// The dispatcher dropped a re-park of `window`.

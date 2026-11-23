@@ -83,17 +83,17 @@ struct EventLogLineTests {
         #expect(EventLogLine.hotkey(.toggleBuildMode) == "hotkey toggleBuildMode")
     }
 
-    @Test func `an announcement gives its text and the screen it is placed on`() {
-        #expect(EventLogLine.announced("No workspace 9", on: "AW2724HF") == "announce \"No workspace 9\" on AW2724HF")
-        #expect(EventLogLine.announced("No workspace 9", on: nil) == "announce \"No workspace 9\" on no screen")
+    @Test func `an announcement gives the screen it is placed on, not its text`() {
+        #expect(EventLogLine.announced(on: "AW2724HF") == "announce on AW2724HF")
+        #expect(EventLogLine.announced(on: nil) == "announce on no screen")
     }
 
-    @Test func `a multi-line announcement stays on one log line`() {
+    @Test func `a multi-line HUD text becomes one line for its private part`() {
         let text =
             "Mail doesn't fit its zone: 812 × 640 pt in 800 × 600\nNotes doesn't fit its zone: 500 × 400 pt in 480 × 400"
         #expect(
-            EventLogLine.announced(text, on: "AW2724HF")
-                == "announce \"Mail doesn't fit its zone: 812 × 640 pt in 800 × 600 / Notes doesn't fit its zone: 500 × 400 pt in 480 × 400\" on AW2724HF"
+            EventLogLine.oneLine(text)
+                == "Mail doesn't fit its zone: 812 × 640 pt in 800 × 600 / Notes doesn't fit its zone: 500 × 400 pt in 480 × 400"
         )
     }
 
