@@ -1,11 +1,10 @@
 /// What the Settings window shows: a pure projection of the login item
 /// status, koko's version, the hotkeys and those that failed to register,
 /// the app rules and the workspaces' preferred displays, with the window's
-/// pages and the titles and descriptions of the border, inset and padding
-/// rows, which the view draws from the Engine's settings; a sibling of the
-/// status menu model.
+/// pages and the titles and descriptions of its setting rows, which the
+/// view draws from the Engine's settings; a sibling of the status menu model.
 package struct SettingsWindowModel: Equatable, Sendable {
-    /// One row of the General page, in the order it is drawn.
+    /// A login item row of the General page, in the order it is drawn.
     package enum Item: Hashable, Sendable {
         /// The "Launch at login" checkbox, ticked only while the login item is
         /// enabled (story 88).
@@ -89,7 +88,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
-    /// One option of a Workspace displays pop-up.
+    /// One option of a Displays page pop-up.
     package struct DisplayChoice: Hashable, Sendable {
         /// Nil for "Any display".
         package let display: DisplayID?
@@ -124,7 +123,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let loginItemApprovalTitle = "Waiting for approval in System Settings…"
     /// The border's on/off toggle; off is no colour, so no border.
     package static let focusBorderTitle = "Focus border"
-    package static let focusBorderDescription = "Draws a border around the focused window."
+    package static let focusBorderDescription = "Draws a border around the focused window in a zone."
     package static let focusBorderColorTitle = "Color"
     package static let focusBorderColorDescription = "The border's colour and opacity."
     package static let focusBorderWidthTitle = "Width (points)"

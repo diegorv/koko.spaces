@@ -51,7 +51,7 @@ struct SettingsWindowModelTests {
             SettingsWindowModel.restoreDefaultsDescription
                 == "Resets the hotkeys, the focus border width and the accordion padding.")
         #expect(SettingsWindowModel.restoreDefaultsButtonTitle == "Restore…")
-        #expect(SettingsWindowModel.focusBorderDescription == "Draws a border around the focused window.")
+        #expect(SettingsWindowModel.focusBorderDescription == "Draws a border around the focused window in a zone.")
         #expect(SettingsWindowModel.focusBorderColorDescription == "The border's colour and opacity.")
         #expect(SettingsWindowModel.focusBorderWidthDescription == "How thick the border is.")
         #expect(
