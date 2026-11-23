@@ -1,5 +1,7 @@
 # CLI additions for agent customization: decision
 
+Status: applied. The owner said yes to every question on 2026-11-23 ([owner-answers-2026-11-23-cli-additions.md](owner-answers-2026-11-23-cli-additions.md)). A1-A6 are in [spec.md](../spec.md) and Issues 03, 08 and 10, and N1-N5 are Issues 11-15. Line numbers below are from cf683a6; the Issues cite the current ones.
+
 Date: 2026-11-23. Inputs: [aerospace-cli-comparison.md](aerospace-cli-comparison.md) (its 13 ranked gaps, smaller items and open questions), [spec.md](../spec.md), Issues 01-10 in [`issues/`](../issues/), [owner-answers-2026-11-23.md](owner-answers-2026-11-23.md), [restructure-review.md](restructure-review.md), and the code on main at cf683a6. Every claim a verdict rests on was re-checked in the code; the paths are cited inline. Nothing here is built, and this document edits neither spec.md nor any Issue: each section ends with the edits it implies.
 
 The question is the owner's: after cli-evolution, can an agent customize and automate workspaces, variants, templates, zones and arrangements from the command line? The answer today is that it can apply what a person built, and cannot read or author it. This document decides what to add.

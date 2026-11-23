@@ -5,7 +5,7 @@
 The skill teaches this loop:
 1. Run `koko ping`. Stop and tell the owner on `not_running` (exit 69), on `trust` other than `"trusted"`, or on `ready: false`.
 2. Run `koko state`. The desk is live only when `source` is `"live"`. With `"file"` it is the desk as koko last saw it, and the agent must not act on it.
-3. Plan with stable selectors: window `key`, workspace `id:<n>` or number, zone `number`, variant `number` (from each workspace's `variants`) and display key. Skip windows with `leftAlone: true`, which `send` and `zone` refuse. `showingAll: true` means `zone` is refused until a `switch` ends show all.
+3. Plan with stable selectors: window `key`, workspace `id:<n>` or number, zone `number`, variant `number` (from each workspace's `variants`) and display key. Skip windows with `leftAlone: true`, which `send` and `zone` refuse. `showingAll: true` means `zone` is refused until a `switch` ends show all. Choose a template by its `zones` in `koko templates`, and a variant by its `zones` and seated `apps` in `koko state`, not by name alone. Map the owner's name for a display ("the Dell") to its key with `displays[].name`.
 4. Check the plan with `--dry-run`.
 5. Act with `--if-rev` set to the revision just read. Each reply carries a new `revision`, and the next command passes that one.
 6. On `revision_conflict` (exit 5), read `koko state` again and plan again. Never retry the same command unchanged.
@@ -51,6 +51,7 @@ Install:
 
 **Notes:**
 - Spec: `.scratch/cli-evolution/spec.md`, sections Solution, Contract (Commands, the selectors, Reply, exit codes, Busy states, `koko ping`, `koko state`, Socket) and Implementation Decisions (No launches, No ask rule, Focus, Verify gap). The archived plan's agent surface is at `.scratch/archive/cli-control/spec.md:36-37`. It is input only. Its wording of the allow rule is superseded by `Bash(koko *)`, which is what the permission dialog writes, and its "main display only" premise is out of date.
+- Issues 11-15 run after this one (owner answer, second round). Each adds its own commands and rules to the skill and to `docs/spec/cli.md`'s command index, so this Issue covers only the commands of Issues 01-09.
 - Line numbers are from main at e4cd69e. Issues 01-09 edit some of these files first (Issue 01 rewords `scripts/install.sh:79`, and every Issue grows `docs/spec/cli.md`). Find the code by the names given if it moved.
 - Owner question with a default: the skill ships in the bundle and is linked into the user's skills folder. The link points at the bundle, not the repo, for two reasons. The skill then always matches the installed binary's commands. And a folder at the repo root (`skills/`, not `.claude/skills/`) never loads as a project skill in sessions in this repo.
 - Write the skill with the writing-for-agents skill. Keep it short and imperative, with exact commands. Frontmatter has `name: koko` and a `description` that says when to use it: arranging windows, workspaces, zones or displays of koko spaces on this Mac. Use the glossary's terms: Workspace (`GLOSSARY.md:9`), Zone (`:51`), Template (`:63`), Seat (`:67`), Variant (`:103`), Display (`:109`), Read model (`:263`), and Revision, Reply, Dry run and Command socket as Issues 01-04 add them.
