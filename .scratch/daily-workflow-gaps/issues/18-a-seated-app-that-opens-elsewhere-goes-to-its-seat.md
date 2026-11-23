@@ -15,7 +15,7 @@ With this Issue, under the recommended defaults (Owner questions in Notes), a ne
 - Line numbers are from main at 52117b6.
 - Issue 16 landed at 52117b6 and changed `refresh` and `followMove` in `WorkspaceState+Observed.swift` (now `:427-504`). This Issue changes `apply` in the same file (`:272-281`, unchanged by Issue 16).
 
-What the hand test does not say: whether workspace 1 was shown on the MacBook when the Terminal window opened, and whether workspace 1 already held a Terminal window (test 12 in the same run mentions a Terminal window). Under the recommended default of question 1, the hand-test case is fixed only when both hold: workspace 1 shown on the MacBook and no Terminal window in it. If workspace 1 was hidden, only an app rule (today) or question 2(b)/(c) brings the window there.
+The hand test's run log settles the conditions: just before the Terminal window opened, `koko state` showed workspace 1 on the MacBook and workspace 2 on the AW2724HF, and workspace 1 held no window (Terminal was not running; the window test 12 drags was opened later). So under the recommended default of question 1 the hand-test case is fixed. Had workspace 1 been hidden, only an app rule (today) or question 2(b)/(c) would bring the window there.
 
 What happens today:
 - A new window: `decide` keys each newcomer to the display that holds its centre (`Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:147-149`). `apply` waits for the button to be up (`:269`). For each newcomer it asks `ruledWorkspace` when the scan is settled (`:273`), and otherwise joins the workspace shown on its display and calls `seatNewcomer` (`:277-280`), unless `seatsNewcomers` is false (a relaunch).
