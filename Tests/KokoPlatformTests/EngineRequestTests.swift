@@ -395,7 +395,7 @@ struct EngineRequestTests {
         defer { engine.finish() }
         var handled: [Event] = []
         engine.didHandle = { event, _ in handled.append(event) }
-        let refusal = EngineRefusal.refused(code: "no_such_workspace", message: "No workspace 7", choices: ["1"])
+        let refusal = EngineRefusal.refused(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1"])
 
         let reply = await engine.perform(
             EngineMutation<Int>(ifRevision: nil, isDryRun: false) { _ in .failure(refusal) })
@@ -482,5 +482,190 @@ struct EngineRequestTests {
             #expect(model.ready)
         }
         #expect(model.source == .live)
+    }
+
+    // MARK: koko switch
+
+    private let app = "0.4.0 (57)"
+
+    private func switching(
+        _ workspace: String, display: String? = nil, isDryRun: Bool = false, ifRevision: String? = nil
+    ) -> CommandRequest {
+        .switch(workspace: workspace, display: display, isDryRun: isDryRun, ifRevision: ifRevision)
+    }
+
+    private func switched(
+        changed: Bool, revision: String, display: DisplayID, isDryRun: Bool = false, isFocusOnly: Bool = false
+    ) -> CommandReply {
+        CommandReply(
+            app: app,
+            outcome: .mutation(
+                .init(
+                    changed: changed, revision: revision, isDryRun: isDryRun, isFocusOnly: isFocusOnly,
+                    display: display.key, messages: [], workspace: nil)))
+    }
+
+    /// Arrangement A launched: Workspace 1 on the MacBook with Terminal's
+    /// windows, Workspace 2 on the AW2724HF, and Workspace 3, empty and
+    /// hidden; the focus is on the MacBook and the revision is `68444:3`.
+    private func arrangementAWithAHiddenWorkspace() async throws -> Engine {
+        let engine = await launchedEngine(displays: OwnerDisplays.arrangementA)
+        engine.send(.newWorkspace)
+        engine.send(.switchToNumber(1, display: nil))
+        let (state, revision) = try #require(await engine.read { ($0, $1) })
+        await engine.waitForEffects()
+        #expect(
+            state.desk.shown == [
+                OwnerDisplays.macBookID: WorkspaceID(rawValue: 1),
+                OwnerDisplays.externalID: WorkspaceID(rawValue: 2),
+            ])
+        #expect(state.workspaces.count == 3)
+        #expect(state.targetDisplay == OwnerDisplays.macBookID)
+        #expect(revision == "68444:3")
+        return engine
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a switch is answered after state.json is written, with the new revision and the display used`() async throws {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        file.holdsWrites = true
+        let (writes, start) = (file.writeCount, log.calls.count)
+
+        let replying = Task {
+            let reply = await engine.reply(to: switching("3", display: "main"), app: app)
+            log.record(.replied)
+            return reply
+        }
+        await yield { file.writeCount > writes }
+        await yield { log.calls.contains(.replied) }
+        #expect(!log.calls.contains(.replied))
+        file.release()
+        let reply = await replying.value
+
+        #expect(reply == switched(changed: true, revision: "68444:4", display: OwnerDisplays.macBookID))
+        #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
+        #expect(engine.state.desk.shown[OwnerDisplays.macBookID] == WorkspaceID(rawValue: 3))
+        #expect(CommandTransportResult.reply(reply).exitStatus == 0)
+    }
+
+    @Test func `a switch to the workspace the display already shows is ok and unchanged`() async throws {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        let shown = engine.state.desk.shown
+
+        let reply = await engine.reply(to: switching("1"), app: app)
+
+        #expect(reply == switched(changed: false, revision: "68444:3", display: OwnerDisplays.macBookID))
+        #expect(engine.state.desk.shown == shown)
+        #expect(CommandTransportResult.reply(reply).exitStatus == 0)
+    }
+
+    @Test func `a switch to a workspace the other display shows answers focusOnly and moves no window`() async throws {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        let (calls, shown) = (windowSystem.calls.count, engine.state.desk.shown)
+
+        let reply = await engine.reply(to: switching("2"), app: app)
+        await engine.waitForEffects()
+
+        #expect(
+            reply
+                == switched(changed: false, revision: "68444:3", display: OwnerDisplays.externalID, isFocusOnly: true))
+        #expect(engine.state.focusedDisplay == OwnerDisplays.externalID)
+        #expect(engine.state.desk.shown == shown)
+        let moves = windowSystem.calls[calls...].filter {
+            switch $0 {
+            case .restore, .park: true
+            case .focus, .activateKoko: false
+            }
+        }
+        #expect(moves.isEmpty)
+    }
+
+    /// Show all is in the read model, so ending it moves the revision.
+    @Test func `a focus-only switch that ends show all says changed`() async throws {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        engine.send(.showAll)
+        let revision = try #require(await engine.read { $1 })
+
+        let reply = await engine.reply(to: switching("2"), app: app)
+
+        #expect(revision == "68444:4")
+        #expect(
+            reply
+                == switched(changed: true, revision: "68444:5", display: OwnerDisplays.externalID, isFocusOnly: true))
+        #expect(engine.state.desk.view == .normal)
+    }
+
+    @Test func `a dry-run switch moves no window and keeps the revision`() async throws {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        let (writes, calls, state) = (file.writeCount, windowSystem.calls, engine.state)
+
+        let reply = await engine.reply(to: switching("3", isDryRun: true), app: app)
+        await engine.waitForEffects()
+
+        #expect(
+            reply == switched(changed: true, revision: "68444:3", display: OwnerDisplays.macBookID, isDryRun: true))
+        #expect(file.writeCount == writes)
+        #expect(windowSystem.calls == calls)
+        #expect(engine.state == state)
+        #expect(await engine.read { $1 } == "68444:3")
+    }
+
+    @Test func `a switch with a stale --if-rev is refused with the current revision`() async throws {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        let state = engine.state
+
+        let reply = await engine.reply(to: switching("3", ifRevision: "68444:2"), app: app)
+
+        guard case .failure(let failure, let revision) = reply.outcome else {
+            Issue.record("not refused: \(reply)")
+            return
+        }
+        #expect(failure.code == .revisionConflict)
+        #expect(revision == "68444:3")
+        #expect(engine.state == state)
+        #expect(CommandTransportResult.reply(reply).exitStatus == 5)
+    }
+
+    @Test func `a switch to a workspace that does not exist is refused with the choices and the revision`() async throws
+    {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+
+        let reply = await engine.reply(to: switching("7"), app: app)
+
+        #expect(
+            reply
+                == CommandReply(
+                    app: app,
+                    outcome: .failure(
+                        .init(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2", "3"]),
+                        revision: "68444:3")))
+    }
+
+    @Test func `a switch while the name prompt is open closes it, as the hotkey does`() async throws {
+        let engine = await launchedEngine(displays: OwnerDisplays.arrangementA)
+        defer { engine.finish() }
+        engine.send(.newWorkspace)
+        var hotkey = try #require(await engine.read { state, _ in state })
+        #expect(hotkey.namePrompt != nil)
+        _ = hotkey.handle(.switchToNumber(1, display: nil))
+
+        let reply = await engine.reply(to: switching("1"), app: app)
+
+        #expect(engine.state.namePrompt == nil)
+        #expect(engine.state.desk == hotkey.desk)
+        #expect(engine.state.workspaces == hotkey.workspaces)
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(mutation.display == OwnerDisplays.macBookID.key)
     }
 }

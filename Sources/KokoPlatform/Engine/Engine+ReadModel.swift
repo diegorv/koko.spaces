@@ -15,10 +15,15 @@ extension Engine {
 
     /// The command socket's answer to `request`. `ping` and `state` need no
     /// trust and no launch; both read through the loop, so readiness and
-    /// trust always match the revision. Once the loop's stream has finished
-    /// the answer is `shutting_down`.
+    /// trust always match the revision. A command that may change the desk
+    /// goes through `perform(_:)` (`commandReply`). Once the loop's stream
+    /// has finished the answer is `shutting_down`.
     package func reply(to request: CommandRequest, app: String) async -> CommandReply {
         switch request {
+        case .switch(let workspace, let display, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveSwitch(workspace: workspace, display: display, in: state)
+            }
         case .ping:
             let ping = await read { state, revision in
                 CommandReply.Ping(pid: self.pid, isReady: state.isLaunched, trust: self.trust, revision: revision)

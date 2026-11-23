@@ -422,4 +422,33 @@ struct SwitchTests {
                     shown: [Fixtures.mainDisplay.id: workspace2], previous: [Fixtures.mainDisplay.id: workspace1],
                     view: .normal))
     }
+
+    /// Arrangement A: Workspace 1 on the MacBook, Workspace 2 on the
+    /// AW2724HF, and Workspace 3 hidden, with the focus on the MacBook.
+    @Test(arguments: [
+        (Fixtures.externalID as DisplayID?, Fixtures.externalID),
+        (nil, Fixtures.macBookID),
+        (Fixtures.mainDisplay.id, Fixtures.macBookID),
+    ])
+    func `switchTo with a display switches that display, and nil switches the target display`(
+        display: DisplayID?, switched: DisplayID
+    ) {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        let workspace3 = WorkspaceID(rawValue: 3)
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.switchTo(workspace1))
+        expectInvariantsHold(state)
+        #expect(state.targetDisplay == Fixtures.macBookID)
+        var byNumber = state
+
+        let effects = state.handle(.switchTo(workspace3, display: display))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[switched] == workspace3)
+        #expect(state.desk.shown.count == 2)
+        #expect(state.focusedDisplay == switched)
+        // The same rule as a switch by number to that display.
+        #expect(effects == byNumber.handle(.switchToNumber(3, display: switched)))
+        #expect(state == byNumber)
+    }
 }

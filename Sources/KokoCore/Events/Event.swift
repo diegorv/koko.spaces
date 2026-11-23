@@ -18,9 +18,11 @@ package enum Event: Equatable, Sendable {
     /// An app was activated (⌘Tab, the Dock, a click) or its focused window changed. `focusedWindow`
     /// is the CoreGraphics id of the app's focused window, nil when it has none.
     case activated(pid: Int32, focusedWindow: UInt32?)
-    /// Show a workspace on the target display (`WorkspaceState.targetDisplay`);
-    /// for the one it shows, re-assert the desk.
-    case switchTo(WorkspaceID)
+    /// A menu row, or `koko switch`: show a workspace on `display`; for the
+    /// one it shows, re-assert the desk. Nil, or a display that is not
+    /// connected, means the target display (`WorkspaceState.targetDisplay`);
+    /// the menu sends nil.
+    case switchTo(WorkspaceID, display: DisplayID? = nil)
     /// ⌃⌥⌘ and a digit, or `koko://switch`: switch `display` to the
     /// workspace with that number, or announce that there is none. Nil, or a
     /// display that is not connected, means the target display; the hotkeys

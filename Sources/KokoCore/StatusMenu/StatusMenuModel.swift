@@ -85,7 +85,7 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// app handles itself.
         package var action: Event? {
             switch self {
-            case .workspace(let row): .switchTo(row.id)
+            case .workspace(let row): .switchTo(row.id, display: nil)
             case .newWorkspace: .newWorkspace
             case .arrangeWorkspace: .setBuildMode(true)
             case .showAll: .showAll

@@ -245,4 +245,62 @@ struct LiveCommandSocketTests {
         #expect(outcome.error == "")
         #expect(outcome.status == 0)
     }
+
+    /// `koko <arguments>` through the real client, off the main actor, where the server answers.
+    @concurrent private static func runKoko(_ arguments: [String], _ path: CommandSocketPath) async
+        -> KokoCommand.Outcome
+    {
+        let client = LiveCommandSocketClient(path: path)
+        return KokoCommand.run(
+            arguments: arguments, stateFilePath: "/nowhere/state.json", readStateFile: { nil }, appName: { _ in nil },
+            version: AppVersion(shortVersion: "0.4.0", build: "57"), ask: { client.send($0) })
+    }
+
+    @Test func `koko switch over the socket switches the desk and the windows get their restores`() async throws {
+        defer { removeFolder() }
+        let frame11 = Frame(x: 40, y: 60, width: 800, height: 500)
+        let frame12 = Frame(x: 600, y: 200, width: 600, height: 400)
+        let terminal = ObservedApp(
+            bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+            activationPolicy: .regular, isKoko: false,
+            answer: .answered([
+                WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 11, frame: frame11),
+                WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 12, frame: frame12),
+            ]))
+        let windowSystem = FakeWindowSystem(apps: [terminal])
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: OwnerDisplays.arrangementA), windowSystem: windowSystem,
+            runtimeStateFile: FakeRuntimeStateFile(log: CallLog()), bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: FakeScheduler(), pid: 68_444)
+        engine.start()
+        defer { engine.finish() }
+        await engine.launching?.value
+        engine.send(.newWorkspace)
+        engine.send(.switchToNumber(1, display: nil))
+        #expect(await engine.read { $1 } == "68444:3")
+        await engine.waitForEffects()
+        let server = LiveCommandSocketServer(path: path, app: Self.app) { await engine.reply(to: $0, app: Self.app) }
+        defer { server.stop() }
+        #expect(server.start())
+        let macBook = OwnerDisplays.macBookID.key
+
+        let away = await Self.runKoko(["switch", "3", "--json"], path)
+        await engine.waitForEffects()
+        let start = windowSystem.calls.count
+        let back = await Self.runKoko(["switch", "1", "--display", macBook], path)
+        await engine.waitForEffects()
+
+        #expect(
+            away.output
+                == #"{"app":"0.4.0 (57)","changed":true,"display":"\#(macBook)","dryRun":false,"focusOnly":false,"#
+                + #""messages":[],"ok":true,"protocol":1,"revision":"68444:4","workspace":null}"# + "\n")
+        #expect((away.error, away.status) == ("", 0))
+        #expect((back.output, back.error, back.status) == ("", "", 0))
+        #expect(engine.state.desk.shown[OwnerDisplays.macBookID] == WorkspaceID(rawValue: 1))
+        let restored = windowSystem.calls[start...].compactMap { call -> UInt32? in
+            if case .restore(let binding, _) = call { binding.windowID } else { nil }
+        }
+        #expect(Set(restored) == [11, 12])
+    }
 }

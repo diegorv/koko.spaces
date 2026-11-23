@@ -151,7 +151,9 @@ struct RandomEvents {
         if isButtonDown, chance(0.93) { return continuedDrag() }
         if roll < 0.18 { return activated(state) }
         if roll < 0.32, let target = state.workspaces.randomElement(using: &generator) {
-            return .switchTo(target.id)
+            // A menu row sends no display; `koko switch` names a connected one.
+            let display = Bool.random(using: &escapes) ? state.displays.randomElement(using: &escapes)?.id : nil
+            return .switchTo(target.id, display: display)
         }
         if roll < 0.335 { return .newWorkspace }
         if roll < 0.45, !isButtonDown { return mouseDown(state) }

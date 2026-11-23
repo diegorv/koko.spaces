@@ -52,7 +52,7 @@ No file format changes: `state.json`, `settings.json` and `snapshot.json` stay a
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -119,10 +119,12 @@ Docs and tests:
 - `KokoCommandTests."success prints nothing, --json prints the reply, an error prints its message on stderr"` (`@Test(arguments:)`; rows include a `.notRunning` transport result and a usage error such as `switch --json`, each with and without `--json`: stderr has the message, and with `--json` stdout is exactly `{"error":{"choices":[],"code":"not_running","message":"koko is not running"},"ok":false}` plus a newline, or the `usage` equivalent)
 - `LiveCommandSocketTests."koko switch over the socket switches the desk and the windows get their restores"` (real client and server on a short temp path, Engine from fakes; asserts the reply and `FakeWindowSystem.calls`)
 
-- [ ] Test first: every case named in Test first fails before the change and passes after.
-- [ ] Guard (passes before and must pass after): `SwitchTests`, `FocusedDisplaySwitchTests`, `StatusMenuModelTests`, `SwitchURLTests` and `EngineMenuTests` pass unchanged. The menu and `koko://switch` behave as before.
-- [ ] `RandomEvents` passes a display or nil for `switchTo`, `RandomEngineRun` has the `perform` input, `RandomSequenceTests` and `EngineRandomSequenceTests` pass for their seeds, and the invariants hold at every step.
-- [ ] `docs/spec/cli.md` gains `switch`, along with the shared contract it introduces: the workspace and display selectors (with the advice to quote keys), the reply keys (with `focusOnly` and why a focus-only switch is usually `changed: false`), the error codes, the exit-code table, `--dry-run`, `--if-rev`, busy states (a command does what its hotkey would), and a Raycast script command example that calls `~/.local/bin/koko` by its full path. `docs/spec/switching-and-show-all.md` ("Which display a switch acts on", `:30`) adds `koko switch` to the list of inputs and links to it. `GLOSSARY.md` has Dry run.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named in Test first fails before the change and passes after.
+- [x] Guard (passes before and must pass after): `SwitchTests`, `FocusedDisplaySwitchTests`, `StatusMenuModelTests`, `SwitchURLTests` and `EngineMenuTests` pass unchanged. The menu and `koko://switch` behave as before.
+- [x] `RandomEvents` passes a display or nil for `switchTo`, `RandomEngineRun` has the `perform` input, `RandomSequenceTests` and `EngineRandomSequenceTests` pass for their seeds, and the invariants hold at every step.
+- [x] `docs/spec/cli.md` gains `switch`, along with the shared contract it introduces: the workspace and display selectors (with the advice to quote keys), the reply keys (with `focusOnly` and why a focus-only switch is usually `changed: false`), the error codes, the exit-code table, `--dry-run`, `--if-rev`, busy states (a command does what its hotkey would), and a Raycast script command example that calls `~/.local/bin/koko` by its full path. `docs/spec/switching-and-show-all.md` ("Which display a switch acts on", `:30`) adds `koko switch` to the list of inputs and links to it. `GLOSSARY.md` has Dry run.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-23, branch `issue/04-koko-switch-switches-a-display-with-dry-run-and-if-rev`: `koko switch` switches a display, with `--dry-run` and `--if-rev`. Fix round after review 1: resolver test for no main display now expects the connected keys; new EngineRequestTests case for a no-op switch (`changed: false`); selectors accept only plain digits (no sign, no leading zero); cli.md documents command `--help` and unknown-error-code replies; `Workspace.number` encoding deferred to Issue 07. Tests: full suite (`swift test`) at 85c7d72, 977 tests in 79 suites passed, exit 0. Reviews: round 1 APPROVED, round 2 APPROVED.

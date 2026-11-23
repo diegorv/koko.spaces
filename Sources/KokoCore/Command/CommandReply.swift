@@ -2,8 +2,10 @@ import Foundation
 
 /// The running app's one-line answer to a request. The client decodes it
 /// and prints it again, so it is `Codable` both ways. A success and an
-/// error share only `app`, `ok` and `protocol`: neither writes the other's
-/// keys, and nothing is written as `null`.
+/// error share only `app`, `ok` and `protocol`, and `revision` when the
+/// Engine answered: neither writes the other's keys. Only a mutation's
+/// reply writes `null`, for `display` and `workspace`, so every mutation
+/// reply has the same keys.
 package struct CommandReply: Equatable, Sendable {
     /// The app's version and build, as `AppVersion.wireText` gives them.
     package let app: String
@@ -18,8 +20,11 @@ package struct CommandReply: Equatable, Sendable {
         /// the client prints as it is, so it is byte for byte what the file
         /// path prints.
         case state(String)
-        /// A refused or failed request: `ok` is false.
-        case failure(Failure)
+        /// What a command that may change the desk did, or would do for a dry run.
+        case mutation(Mutation)
+        /// A refused or failed request: `ok` is false. `revision` is the
+        /// Engine's when it refused the request, nil for a reply made without it.
+        case failure(Failure, revision: String? = nil)
     }
 
     package struct Ping: Equatable, Sendable {
@@ -39,8 +44,52 @@ package struct CommandReply: Equatable, Sendable {
         }
     }
 
+    /// The success reply of `switch` and every later command that may change the desk.
+    package struct Mutation: Equatable, Sendable {
+        /// Whether the revision moved; for a dry run, whether it would.
+        package let changed: Bool
+        /// The revision once the command was handled.
+        package let revision: String
+        package let isDryRun: Bool
+        /// True when the command only moved the focus to the display that
+        /// already shows the workspace, as the hotkey does.
+        package let isFocusOnly: Bool
+        /// The key of the display the command acted on; nil for a command with none.
+        package let display: String?
+        /// The command layer's lines, then the core's announce texts.
+        package let messages: [String]
+        /// The workspace a command created; nil for every other command.
+        package let workspace: Workspace?
+
+        package init(
+            changed: Bool, revision: String, isDryRun: Bool, isFocusOnly: Bool, display: String?, messages: [String],
+            workspace: Workspace?
+        ) {
+            self.changed = changed
+            self.revision = revision
+            self.isDryRun = isDryRun
+            self.isFocusOnly = isFocusOnly
+            self.display = display
+            self.messages = messages
+            self.workspace = workspace
+        }
+    }
+
+    /// The reply's `workspace` object: `{"id", "name", "number"}`.
+    package struct Workspace: Equatable, Sendable, Codable {
+        package let id: Int
+        package let number: Int?
+        package let name: String
+
+        package init(id: Int, number: Int?, name: String) {
+            self.id = id
+            self.number = number
+            self.name = name
+        }
+    }
+
     /// The `error` object: `{"choices":[…],"code":"…","message":"…"}`.
-    package struct Failure: Equatable, Sendable, Codable {
+    package struct Failure: Error, Equatable, Sendable, Codable {
         package let code: CommandErrorCode
         /// One line for a person; the client prints it as `koko: <message>`.
         package let message: String
@@ -90,7 +139,9 @@ package struct CommandReply: Equatable, Sendable {
 
 extension CommandReply: Codable {
     private enum CodingKeys: String, CodingKey {
-        case app, error, ok, pid, ready, revision, state, trust
+        case app, changed, display, error, messages, ok, pid, ready, revision, state, trust, workspace
+        case isDryRun = "dryRun"
+        case isFocusOnly = "focusOnly"
         case protocolVersion = "protocol"
     }
 
@@ -114,9 +165,18 @@ extension CommandReply: Codable {
         }
     }
 
+    /// The `error` object with its code as text, so a code this client
+    /// does not know still decodes.
+    private struct WireFailure: Decodable {
+        let code: String
+        let message: String
+        let choices: [String]
+    }
+
     /// Decodes `protocol` first: a reply in another protocol becomes a
     /// `protocol_mismatch` failure whatever else it holds, since its shape
-    /// may be one this client does not know.
+    /// may be one this client does not know. So does an error code this
+    /// client does not know: the app and the client ship in one bundle.
     package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let version = try container.decode(Int.self, forKey: .protocolVersion)
@@ -133,6 +193,15 @@ extension CommandReply: Codable {
         if try container.decode(Bool.self, forKey: .ok) {
             if let state = try container.decodeIfPresent(String.self, forKey: .state) {
                 outcome = .state(state)
+            } else if let changed = try container.decodeIfPresent(Bool.self, forKey: .changed) {
+                outcome = .mutation(
+                    Mutation(
+                        changed: changed, revision: try container.decode(String.self, forKey: .revision),
+                        isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                        isFocusOnly: try container.decode(Bool.self, forKey: .isFocusOnly),
+                        display: try container.decodeIfPresent(String.self, forKey: .display),
+                        messages: try container.decode([String].self, forKey: .messages),
+                        workspace: try container.decodeIfPresent(Workspace.self, forKey: .workspace)))
             } else {
                 outcome = .ping(
                     Ping(
@@ -142,7 +211,17 @@ extension CommandReply: Codable {
                         revision: try container.decode(String.self, forKey: .revision)))
             }
         } else {
-            outcome = .failure(try container.decode(Failure.self, forKey: .error))
+            let wire = try container.decode(WireFailure.self, forKey: .error)
+            let failure =
+                if let code = CommandErrorCode(rawValue: wire.code) {
+                    Failure(code: code, message: wire.message, choices: wire.choices)
+                } else {
+                    Failure(
+                        code: .protocolMismatch,
+                        message: "koko answered with the error code \(wire.code), which this client does not know",
+                        choices: [])
+                }
+            outcome = .failure(failure, revision: try container.decodeIfPresent(String.self, forKey: .revision))
         }
         self.init(app: app, protocolVersion: version, outcome: outcome)
     }
@@ -161,9 +240,19 @@ extension CommandReply: Codable {
         case .state(let state):
             try container.encode(true, forKey: .ok)
             try container.encode(state, forKey: .state)
-        case .failure(let failure):
+        case .mutation(let mutation):
+            try container.encode(true, forKey: .ok)
+            try container.encode(mutation.changed, forKey: .changed)
+            try container.encode(mutation.revision, forKey: .revision)
+            try container.encode(mutation.isDryRun, forKey: .isDryRun)
+            try container.encode(mutation.isFocusOnly, forKey: .isFocusOnly)
+            try container.encode(mutation.display, forKey: .display)
+            try container.encode(mutation.messages, forKey: .messages)
+            try container.encode(mutation.workspace, forKey: .workspace)
+        case .failure(let failure, let revision):
             try container.encode(false, forKey: .ok)
             try container.encode(failure, forKey: .error)
+            try container.encodeIfPresent(revision, forKey: .revision)
         }
     }
 }

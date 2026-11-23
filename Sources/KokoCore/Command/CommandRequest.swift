@@ -6,6 +6,10 @@ package enum CommandRequest: Equatable, Sendable {
     case ping
     /// The live read model; it needs no trust and no launch either.
     case state
+    /// `koko switch`: the selectors as typed, which only the app can
+    /// resolve, since only its loop knows the current desk. `display` nil
+    /// means the focused display.
+    case `switch`(workspace: String, display: String?, isDryRun: Bool, ifRevision: String?)
 
     /// What the server makes of one request line.
     package enum Decoded: Equatable, Sendable {
@@ -42,12 +46,13 @@ package enum CommandRequest: Equatable, Sendable {
 
 extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
-        case command
+        case command, display, ifRevision, workspace
+        case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
 
     private enum Command: String, Codable {
-        case ping, state
+        case ping, state, `switch`
     }
 
     package init(from decoder: any Decoder) throws {
@@ -55,6 +60,12 @@ extension CommandRequest: Codable {
         switch try container.decode(Command.self, forKey: .command) {
         case .ping: self = .ping
         case .state: self = .state
+        case .switch:
+            self = .switch(
+                workspace: try container.decode(String.self, forKey: .workspace),
+                display: try container.decodeIfPresent(String.self, forKey: .display),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         }
     }
 
@@ -63,6 +74,12 @@ extension CommandRequest: Codable {
         switch self {
         case .ping: try container.encode(Command.ping, forKey: .command)
         case .state: try container.encode(Command.state, forKey: .command)
+        case .switch(let workspace, let display, let isDryRun, let ifRevision):
+            try container.encode(Command.switch, forKey: .command)
+            try container.encode(workspace, forKey: .workspace)
+            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         }
         try container.encode(CommandProtocol.version, forKey: .protocolVersion)
     }

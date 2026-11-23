@@ -37,6 +37,54 @@ struct CommandReplyTests {
         #expect(code.exitStatus == 4)
     }
 
+    @Test func `a mutation reply encodes every key, null included, as one sorted line`() throws {
+        let reply = CommandReply(
+            app: "0.4.0 (57)",
+            outcome: .mutation(
+                .init(
+                    changed: true, revision: "68444:13", isDryRun: false, isFocusOnly: false,
+                    display: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0", messages: [], workspace: nil)))
+
+        let line = try reply.line()
+
+        #expect(
+            text(line)
+                == #"{"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":false,"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":null}"#
+        )
+        #expect(try CommandReply.decode(line: line) == reply)
+    }
+
+    @Test func `an Engine's error reply carries the revision`() throws {
+        let failure = CommandReply.Failure(
+            code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2", "3", "id:9"])
+        let reply = CommandReply(app: "0.4.0 (57)", outcome: .failure(failure, revision: "68444:12"))
+
+        let line = try reply.line()
+
+        #expect(
+            text(line)
+                == #"{"app":"0.4.0 (57)","error":{"choices":["1","2","3","id:9"],"code":"no_such_workspace","message":"No workspace 7"},"ok":false,"protocol":1,"revision":"68444:12"}"#
+        )
+        #expect(try CommandReply.decode(line: line) == reply)
+    }
+
+    /// The app and the client ship in one bundle, so a code this client
+    /// does not know means they do not speak the same protocol.
+    @Test func `an error code the client does not know decodes as a protocol mismatch`() throws {
+        let line = Data(
+            #"{"app":"0.5.0 (60)","error":{"choices":[],"code":"no_such_planet","message":"No planet"},"ok":false,"protocol":1}"#
+                .utf8)
+
+        let reply = try CommandReply.decode(line: line)
+
+        guard case .failure(let failure, _) = reply.outcome else {
+            Issue.record("not a failure: \(reply.outcome)")
+            return
+        }
+        #expect(failure.code == .protocolMismatch)
+        #expect(failure.message == "koko answered with the error code no_such_planet, which this client does not know")
+    }
+
     @Test(arguments: [
         (AccessibilityTrust.trusted, "trusted"), (.untrusted, "untrusted"), (.revoked, "revoked"),
     ])

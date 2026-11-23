@@ -19,6 +19,8 @@ final class RandomEngineRun {
         case appLaunched, appQuit, displaysChanged
         case appActivated, focusChanged
         case menuSwitch, menuNewWorkspace
+        /// A `koko` command sent through `perform`, as the command socket sends it.
+        case cliRequest
         case pointerDown, pointerDrag, pointerUp
         case callsHeld, callsReleased, nextCallFails, appStopsAnswering, appAnswersAgain
         case clockAdvanced(isPastTitleWriteDelay: Bool)
@@ -34,7 +36,7 @@ final class RandomEngineRun {
 
     private enum Kind: CaseIterable {
         case trust, openWindow, closeWindow, moveWindow, retitle, launchApp, quitApp, changeDisplays, activate
-        case menu, pointer, clock, holdCalls, releaseCalls, fail, holdScan, pair
+        case menu, pointer, clock, holdCalls, releaseCalls, fail, holdScan, pair, cli
     }
 
     /// The window-system reads and writes the checks count while koko is not trusted.
@@ -83,6 +85,8 @@ final class RandomEngineRun {
     /// the main one (`moveWindow` moves parked windows too) that kept their
     /// workspace.
     private(set) var parkedSeenOnAnotherDisplay = 0
+    /// The `koko` commands that changed the desk, dry runs aside.
+    private(set) var commandChanges = 0
 
     private var rng: SplitMix64
     /// Draws which display a new frame or the pointer lands on apart from
@@ -199,7 +203,7 @@ final class RandomEngineRun {
             .trust: isTrusted ? 2 : 12, .openWindow: 10, .closeWindow: 5, .moveWindow: 5, .retitle: 6,
             .launchApp: 3, .quitApp: 2, .changeDisplays: 2, .activate: 10, .menu: 6, .pointer: 15, .clock: 12,
             .holdCalls: 2, .releaseCalls: 3, .fail: 3, .holdScan: allowsCompound ? 5 : 0,
-            .pair: allowsCompound ? 5 : 0,
+            .pair: allowsCompound ? 5 : 0, .cli: 4,
         ]
         var roll = rng.next() % Kind.allCases.reduce(0) { $0 + weights[$1, default: 0] }
         var kind = Kind.trust
@@ -222,6 +226,7 @@ final class RandomEngineRun {
         case .changeDisplays: return changeDisplays()
         case .activate: return activate()
         case .menu: return chooseFromMenu()
+        case .cli: return await sendCommand()
         case .pointer: return usePointer()
         case .clock: return advanceClock()
         case .holdCalls:
@@ -414,6 +419,30 @@ final class RandomEngineRun {
         }
         engine.choose(.newWorkspace)
         return .menuNewWorkspace
+    }
+
+    /// `koko switch` with a random workspace and display selector, each
+    /// mostly one that exists, now and then a dry run, and an if-revision
+    /// that is missing, current or stale.
+    private func sendCommand() async -> Input {
+        let state = engine.state
+        let workspaces = state.workspaces.flatMap { workspace in
+            [workspace.number.map(String.init), "id:\(workspace.id.rawValue)", workspace.name].compactMap { $0 }
+        }
+        let workspace = chance(85) ? workspaces.randomElement(using: &rng) ?? "1" : "\(number(in: 1...9))"
+        let displays = ["focused", "main", "1", "2", "3", "GONE#0"] + state.displays.map(\.id.key)
+        let display = chance(40) ? nil : displays.randomElement(using: &rng)
+        let ifRevision: String? =
+            switch number(in: 0...3) {
+            case 0: engine.revision
+            case 1: "0:0"
+            default: nil
+            }
+        let request = CommandRequest.switch(
+            workspace: workspace, display: display, isDryRun: chance(25), ifRevision: ifRevision)
+        let reply = await engine.reply(to: request, app: "random")
+        if case .mutation(let mutation) = reply.outcome, mutation.changed, !mutation.isDryRun { commandChanges += 1 }
+        return .cliRequest
     }
 
     private func usePointer() -> Input {

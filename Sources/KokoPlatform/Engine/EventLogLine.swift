@@ -76,7 +76,12 @@ package enum EventLogLine {
         case .observed: "observed"
         case .parkLanded: "parkLanded"
         case .activated: "activated"
-        case .switchTo(let workspace): "switchTo \(workspace.rawValue)"
+        case .switchTo(let workspace, let display):
+            if let display {
+                "switchTo \(workspace.rawValue) display \(display.key)"
+            } else {
+                "switchTo \(workspace.rawValue)"
+            }
         case .switchToNumber(let number, let display):
             if let display { "switchToNumber \(number) display \(display.key)" } else { "switchToNumber \(number)" }
         case .switchToPrevious: "switchToPrevious"

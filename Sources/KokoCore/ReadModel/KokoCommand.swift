@@ -15,6 +15,7 @@ package enum KokoCommand {
     package static let help = """
         usage: koko state [--offline]
                koko ping
+               koko switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko --version
 
         Prints koko's desk as JSON for agents and scripts: the displays and the
@@ -38,9 +39,21 @@ package enum KokoCommand {
         running or not responding. koko --version prints this koko's version and
         build.
 
-        Exit status: 0 printed, 1 no state file or one that cannot be read, 2 usage,
-        4 koko is shutting down, 69 koko is not running (for a command that needs
-        it), not responding, or speaks another protocol.
+        koko switch shows a workspace on a display, as ⌃⌥⌘ and a digit does. The
+        workspace is a number 1-9, id:<n> as koko state prints it, or a name (any
+        case). The display is focused (the default: the display a hotkey acts on),
+        main, 1-n in reading order, or a key as koko state prints it; quote a key,
+        since # starts a comment in zsh. A workspace another display shows gets the
+        focus there and no window moves (focusOnly). --dry-run says whether the desk
+        would change and moves nothing. --if-rev refuses the switch when the desk's
+        revision is no longer the one given. Success prints nothing; --json prints
+        the reply, or the error, as one line of JSON.
+
+        Exit status: 0 done or printed, 1 no state file or one that cannot be read,
+        2 usage, 3 no such workspace or display, or an ambiguous name, 4 koko is not
+        trusted, not ready, refused or shutting down, 5 the revision changed, 69 koko
+        is not running (for a command that needs it), not responding, or speaks
+        another protocol.
 
         """
 
@@ -57,16 +70,18 @@ package enum KokoCommand {
         case .help:
             return Outcome(output: help, error: "", status: 0)
         case .usage(let problem):
-            return Outcome(output: "", error: (problem.map { "koko: \($0)\n\n" } ?? "") + help, status: 2)
+            let output = arguments.contains("--json") ? problem.map { clientError(code: "usage", message: $0) } : nil
+            return Outcome(
+                output: output ?? "", error: (problem.map { "koko: \($0)\n\n" } ?? "") + help, status: 2)
         case .offline(.state):
             return state(path: stateFilePath, readStateFile: readStateFile, appName: appName)
         case .offline(.version):
             return Outcome(output: "koko \(version.wireText ?? "unknown")\n", error: "", status: 0)
-        case .socket(.state):
+        case .socket(.state, _):
             return liveState(
                 ask(.state), path: stateFilePath, readStateFile: readStateFile, appName: appName, version: version)
-        case .socket(let request):
-            return answer(ask(request), version: version)
+        case .socket(let request, let json):
+            return answer(ask(request), version: version, json: json)
         }
     }
 
@@ -77,7 +92,7 @@ package enum KokoCommand {
         _ result: CommandTransportResult, path: String, readStateFile: () throws -> Data?,
         appName: (BundleID) -> String?, version: AppVersion
     ) -> Outcome {
-        guard result == .notRunning else { return answer(result, version: version) }
+        guard result == .notRunning else { return answer(result, version: version, json: false) }
         let file = state(path: path, readStateFile: readStateFile, appName: appName)
         guard file.status == 0 else { return file }
         return Outcome(
@@ -85,15 +100,23 @@ package enum KokoCommand {
             error: "koko: koko is not running, so this is the desk from \(path) as koko last saw it\n", status: 0)
     }
 
-    private static func answer(_ result: CommandTransportResult, version: AppVersion) -> Outcome {
+    /// What `result` prints. With `json`, standard output gets one JSON
+    /// object whatever happened: the reply, or for an error decided here
+    /// with no reply to print, `clientError(code:message:)`.
+    private static func answer(_ result: CommandTransportResult, version: AppVersion, json: Bool) -> Outcome {
         let status = result.exitStatus
+        func decidedHere(_ code: String, _ message: String, warning: String = "") -> Outcome {
+            Outcome(
+                output: json ? clientError(code: code, message: message) : "",
+                error: warning + "koko: \(message)\n", status: status)
+        }
         switch result {
         case .notRunning:
-            return Outcome(output: "", error: "koko: koko is not running\n", status: status)
+            return decidedHere("not_running", "koko is not running")
         case .notResponding:
-            return Outcome(output: "", error: "koko: koko is not responding\n", status: status)
+            return decidedHere("not_responding", "koko is not responding")
         case .pathTooLong(let path):
-            return Outcome(output: "", error: "koko: socket path too long: \(path)\n", status: status)
+            return decidedHere("path_too_long", "socket path too long: \(path)")
         case .reply(let reply):
             // The output and the status stay the same; a build with no
             // version of its own has nothing to compare.
@@ -101,20 +124,43 @@ package enum KokoCommand {
             if let own = version.wireText, reply.app != own {
                 warning = "koko: warning: koko \(reply.app) is running, and this is koko \(own)\n"
             }
+            let line: String
+            do {
+                line = String(decoding: try reply.line(), as: UTF8.self) + "\n"
+            } catch {
+                return Outcome(output: "", error: "koko: cannot encode the reply: \(error)\n", status: 69)
+            }
             switch reply.outcome {
             case .ping:
-                do {
-                    let line = try reply.line()
-                    return Outcome(output: String(decoding: line, as: UTF8.self) + "\n", error: warning, status: status)
-                } catch {
-                    return Outcome(output: "", error: "koko: cannot encode the reply: \(error)\n", status: 69)
-                }
+                return Outcome(output: line, error: warning, status: status)
             case .state(let model):
                 return Outcome(output: model + "\n", error: warning, status: status)
-            case .failure(let failure):
-                return Outcome(output: "", error: warning + "koko: \(failure.message)\n", status: status)
+            case .mutation:
+                return Outcome(output: json ? line : "", error: warning, status: status)
+            case .failure(let failure, _) where reply.protocolVersion != CommandProtocol.version:
+                // Its shape is not this client's, so it is not printed as a reply.
+                return decidedHere(failure.code.rawValue, failure.message, warning: warning)
+            case .failure(let failure, _):
+                return Outcome(output: json ? line : "", error: warning + "koko: \(failure.message)\n", status: status)
             }
         }
+    }
+
+    /// The error object printed for an error the client decides with no
+    /// reply from koko, as one line: no `app`, `protocol` or `revision`.
+    private static func clientError(code: String, message: String) -> String {
+        struct Printed: Encodable {
+            struct Body: Encodable {
+                let choices: [String]
+                let code: String
+                let message: String
+            }
+
+            let error: Body
+            let ok: Bool
+        }
+        let printed = Printed(error: Printed.Body(choices: [], code: code, message: message), ok: false)
+        return (try? CommandProtocol.encode(printed)).map { String(decoding: $0, as: UTF8.self) + "\n" } ?? ""
     }
 
     private static func state(

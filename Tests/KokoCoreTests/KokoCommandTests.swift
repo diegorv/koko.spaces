@@ -191,7 +191,9 @@ struct KokoCommandTests {
         #expect(KokoCommand.help.contains("When koko is not running, this is the desk as koko last saw it."))
     }
 
-    @Test(arguments: [[], ["status"], ["state", "extra"], ["state", "--offline", "extra"], ["state", "--json"]])
+    /// `state --json` is in `offlineCommands`: with `--json` among the
+    /// arguments, standard output gets the usage error's JSON.
+    @Test(arguments: [[], ["status"], ["state", "extra"], ["state", "--offline", "extra"]])
     func `a usage error exits 2 with the help on standard error`(arguments: [String]) {
         let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
 
@@ -260,9 +262,19 @@ struct KokoCommandTests {
         (["state", "--help"], KokoCommand.help, 0), (["state", "-h"], KokoCommand.help, 0),
         (["ping", "--help"], KokoCommand.help, 0), (["ping", "-h"], KokoCommand.help, 0),
         (["--version"], "koko 0.4.0 (57)\n", 0), ([], "", 2), (["status"], "", 2), (["state", "extra"], "", 2),
-        (["state", "--offline", "extra"], "", 2), (["state", "--json"], "", 2),
-        (["ping", "--json"], "", 2), (["ping", "extra"], "", 2), (["--version", "extra"], "", 2),
+        (["state", "--offline", "extra"], "", 2),
+        (["state", "--json"], usageJSON("unknown arguments: state --json"), 2),
+        (["ping", "--json"], usageJSON("unknown arguments: ping --json"), 2), (["ping", "extra"], "", 2),
+        (["--version", "extra"], "", 2), (["switch", "--help"], KokoCommand.help, 0),
+        (["switch", "-h"], KokoCommand.help, 0), (["switch"], "", 2),
+        (["switch", "--json"], usageJSON("switch needs a workspace"), 2),
+        (["switch", "2", "--if-rev"], "", 2),
     ]
+
+    /// What a usage error prints on standard output with `--json` among the arguments.
+    private static func usageJSON(_ message: String) -> String {
+        #"{"error":{"choices":[],"code":"usage","message":"\#(message)"},"ok":false}"# + "\n"
+    }
 
     @Test(arguments: offlineCommands)
     func `help, a command's help, --version and usage errors never ask koko`(
@@ -287,6 +299,103 @@ struct KokoCommandTests {
         #expect(status == 0 ? outcome.error == "" : outcome.error.hasSuffix(KokoCommand.help))
         #expect(!didRead)
         #expect(!didAsk)
+    }
+
+    /// The exit status of each code, from the spec's exit-code table.
+    private static let specExits: [String: Int32] = [
+        "no_such_workspace": 3, "no_such_display": 3, "no_such_zone": 3, "no_such_template": 3,
+        "no_such_variant": 3, "no_such_window": 3, "ambiguous": 3, "not_trusted": 4, "not_ready": 4, "refused": 4,
+        "shutting_down": 4, "revision_conflict": 5, "not_running": 69, "not_responding": 69,
+        "protocol_mismatch": 69,
+    ]
+
+    private static let errorResults: [(String, CommandTransportResult)] =
+        CommandErrorCode.allCases.map { code in
+            let failure = CommandReply.Failure(code: code, message: "Refused", choices: [])
+            return (code.rawValue, .reply(CommandReply(app: "0.4.0 (57)", outcome: .failure(failure))))
+        } + [("not_running", .notRunning), ("not_responding", .notResponding)]
+
+    @Test(arguments: errorResults)
+    func `each error code maps to its exit code`(code: String, result: CommandTransportResult) throws {
+        let expected = try #require(Self.specExits[code], "\(code) is not in the spec's table")
+
+        let (outcome, _) = run(["switch", "2"], answer: result)
+
+        #expect(result.exitStatus == expected)
+        #expect(outcome.status == expected)
+    }
+
+    private static let switched = CommandReply(
+        app: "0.4.0 (57)",
+        outcome: .mutation(
+            .init(
+                changed: true, revision: "68444:13", isDryRun: false, isFocusOnly: false,
+                display: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0", messages: [], workspace: nil)))
+    private static let noWorkspace = CommandReply(
+        app: "0.4.0 (57)",
+        outcome: .failure(
+            .init(code: .noSuchWorkspace, message: "No workspace 9", choices: ["1", "2"]), revision: "68444:13"))
+    private static let mismatched = CommandReply(
+        app: "0.4.0 (57)", protocolVersion: 2,
+        outcome: .failure(.init(code: .protocolMismatch, message: "koko answered in protocol 2", choices: [])))
+
+    private static func line(_ reply: CommandReply) -> String {
+        String(decoding: (try? reply.line()) ?? Data(), as: UTF8.self) + "\n"
+    }
+
+    private static func clientJSON(_ code: String, _ message: String) -> String {
+        #"{"error":{"choices":[],"code":"\#(code)","message":"\#(message)"},"ok":false}"# + "\n"
+    }
+
+    /// Arguments, koko's answer, then the expected standard output, standard error and status.
+    private static let outputs: [([String], CommandTransportResult, String, String, Int32)] = [
+        (["switch", "2"], .reply(switched), "", "", 0),
+        (["switch", "2", "--json"], .reply(switched), line(switched), "", 0),
+        (["switch", "9"], .reply(noWorkspace), "", "koko: No workspace 9\n", 3),
+        (["switch", "9", "--json"], .reply(noWorkspace), line(noWorkspace), "koko: No workspace 9\n", 3),
+        (["switch", "2"], .notRunning, "", "koko: koko is not running\n", 69),
+        (
+            ["switch", "2", "--json"], .notRunning, clientJSON("not_running", "koko is not running"),
+            "koko: koko is not running\n", 69
+        ),
+        (
+            ["switch", "2", "--json"], .notResponding, clientJSON("not_responding", "koko is not responding"),
+            "koko: koko is not responding\n", 69
+        ),
+        (
+            ["switch", "2", "--json"], .pathTooLong("/long/koko.sock"),
+            // JSONEncoder escapes a slash; any JSON reader reads it back.
+            clientJSON("path_too_long", #"socket path too long: \/long\/koko.sock"#),
+            "koko: socket path too long: /long/koko.sock\n", 69
+        ),
+        (
+            ["switch", "2", "--json"], .reply(mismatched),
+            clientJSON("protocol_mismatch", "koko answered in protocol 2"), "koko: koko answered in protocol 2\n", 69
+        ),
+        (["switch"], .notRunning, "", "koko: switch needs a workspace\n\n" + KokoCommand.help, 2),
+        (
+            ["switch", "--json"], .notRunning, clientJSON("usage", "switch needs a workspace"),
+            "koko: switch needs a workspace\n\n" + KokoCommand.help, 2
+        ),
+    ]
+
+    @Test(arguments: outputs)
+    func `success prints nothing, --json prints the reply, an error prints its message on stderr`(
+        arguments: [String], answer: CommandTransportResult, output: String, error: String, status: Int32
+    ) {
+        let (outcome, _) = run(arguments, answer: answer)
+
+        #expect(outcome.output == output)
+        #expect(outcome.error == error)
+        #expect(outcome.status == status)
+    }
+
+    @Test func `switch asks koko with its selectors and flags`() {
+        let (_, asked) = run(
+            ["switch", "Mail", "--display", "main", "--dry-run", "--if-rev", "68444:13", "--json"],
+            answer: .reply(Self.switched))
+
+        #expect(asked == [.switch(workspace: "Mail", display: "main", isDryRun: true, ifRevision: "68444:13")])
     }
 
     @Test func `help names ping, what 69 means and --version`() {

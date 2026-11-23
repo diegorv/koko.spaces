@@ -268,6 +268,10 @@ _Avoid_: state dump, snapshot (that is the bar's)
 An opaque token, `<pid>:<n>`, that counts changes of the read model the CLI sees, leaving out titles, app names, window ids and the live-only values (the focused display, trust, pid and display names). It is per app run and is never written to disk.
 _Avoid_: version, generation, rev number
 
+**Dry run**:
+A mutation checked as a real one is, and its events handled on a copy of the state. It replies whether the desk would change, and writes, moves and focuses nothing.
+_Avoid_: simulation, preview
+
 **Command socket**:
 The private channel through which the `koko` command asks the running app, open only to the user koko runs as: one request and one reply per connection. It answers whether or not koko is trusted; when nothing answers on it, koko is not running as far as the command is concerned.
 _Avoid_: IPC, server, port, API

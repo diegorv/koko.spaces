@@ -72,12 +72,10 @@ extension WorkspaceState {
             return []
         case .activated(let pid, let focusedWindow):
             return activate(pid: pid, focusedWindow: focusedWindow)
-        case .switchTo(let workspace):
-            return targetDisplay.map { switchTo(workspace, on: $0) } ?? []
+        case .switchTo(let workspace, let display):
+            return (connected(display) ?? targetDisplay).map { switchTo(workspace, on: $0) } ?? []
         case .switchToNumber(let number, let display):
-            // A display that is gone is no display to write `shown` for.
-            let connected = display.flatMap { id in displays.contains { $0.id == id } ? id : nil }
-            return switchTo(number: number, on: connected ?? targetDisplay)
+            return switchTo(number: number, on: connected(display) ?? targetDisplay)
         case .switchToPrevious:
             return targetDisplay.map { switchToPrevious(on: $0) } ?? []
         case .cycleZone:
@@ -128,6 +126,12 @@ extension WorkspaceState {
         case .quit:
             return quit()
         }
+    }
+
+    /// `display` when it is connected; nil for a display that is gone, which
+    /// is no display to write `shown` for.
+    private func connected(_ display: DisplayID?) -> DisplayID? {
+        display.flatMap { id in displays.contains { $0.id == id } ? id : nil }
     }
 
     /// Workspace 1, shown on the main display in the normal view, with a

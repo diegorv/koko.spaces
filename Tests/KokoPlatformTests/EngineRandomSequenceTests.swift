@@ -43,7 +43,8 @@ struct EngineRandomSequenceTests {
     }
 
     /// Guards the generator: a sequence without a grant, a revocation, an
-    /// observation trigger, an activation, a menu switch, a pointer drag, a
+    /// observation trigger, an activation, a menu switch, a CLI request (and
+    /// one that changed the desk), a pointer drag, a
     /// hung or failing call, a title-only change, a clock advance past the
     /// title-write debounce, a window joining on another display than the
     /// main one or a parked window seen there keeping its workspace would
@@ -81,6 +82,7 @@ struct EngineRandomSequenceTests {
             ),
             ("activation", { $0 == .appActivated || $0 == .focusChanged }),
             ("menu switch", { $0 == .menuSwitch }),
+            ("CLI request", { $0 == .cliRequest }),
             ("pointer drag", { $0 == .pointerDrag }),
             ("title-only change", { $0 == .titleChanged }),
             ("clock advance past the debounce", { $0 == .clockAdvanced(isPastTitleWriteDelay: true) }),
@@ -89,6 +91,7 @@ struct EngineRandomSequenceTests {
             #expect(inputs.contains(where: matches), "seed \(seed): no \(name)")
         }
         #expect(run.heldOrFailedCallCount > 0, "seed \(seed): no hung or failing call")
+        #expect(run.commandChanges > 0, "seed \(seed): no koko command changed the desk")
         #expect(run.joinsOnAnotherDisplay > 0, "seed \(seed): no window joined on another display")
         #expect(
             run.parkedSeenOnAnotherDisplay > 0,

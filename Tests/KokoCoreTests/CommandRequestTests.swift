@@ -18,6 +18,23 @@ struct CommandRequestTests {
     }
 
     @Test(arguments: [
+        (
+            CommandRequest.switch(workspace: "2", display: nil, isDryRun: false, ifRevision: nil),
+            #"{"command":"switch","dryRun":false,"protocol":1,"workspace":"2"}"#
+        ),
+        (
+            .switch(workspace: "Mail", display: "main", isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"switch","display":"main","dryRun":true,"ifRevision":"68444:13","protocol":1,"workspace":"Mail"}"#
+        ),
+    ])
+    func `switch encodes its selectors and flags as one sorted line`(request: CommandRequest, expected: String) throws {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
+    @Test(arguments: [
         (#"{"command":"ping","protocol":2}"#, 2),
         (#"{"command":"warp","protocol":7,"extra":[1]}"#, 7),
     ])
@@ -27,6 +44,7 @@ struct CommandRequestTests {
 
     @Test(arguments: [
         "not json", #"{"command":"ping"}"#, #"{"command":"warp","protocol":1}"#, #"{"protocol":"1"}"#, "",
+        #"{"command":"switch","dryRun":false,"protocol":1}"#,
     ])
     func `a line that is not request JSON is invalid`(line: String) {
         #expect(CommandRequest.decode(line: Data(line.utf8)) == .invalid)

@@ -61,7 +61,7 @@ package enum EngineRefusal: Error, Equatable, Sendable {
     case shuttingDown
     /// What a resolver returns for a request it cannot carry out, with the
     /// valid choices.
-    case refused(code: String, message: String, choices: [String])
+    case refused(code: CommandErrorCode, message: String, choices: [String])
 }
 
 /// What a mutation that was not refused did, or would do for a dry run.
