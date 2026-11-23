@@ -6,7 +6,10 @@ extension WorkspaceState {
     /// runtime state, and a digit must not announce a missing workspace that
     /// exists. After every event the accordion pass lays out each accordion
     /// stack the event changed (`relayoutAccordions`), wherever the change
-    /// came from.
+    /// came from. Any other restore koko sends for a window clears its
+    /// `TrackedWindow.barMovedFrom`, so that guard covers only the app's
+    /// answer to koko's own move below the bar: a window koko restored
+    /// since, seen over the bar again at that frame, is moved again.
     package mutating func handle(_ event: Event) -> [Effect] {
         if !isLaunched {
             switch event {
@@ -15,8 +18,13 @@ extension WorkspaceState {
             }
         }
         let before = accordionLayouts()
-        let effects = apply(event)
-        return relayoutAccordions(since: before, effects: effects)
+        let barMovedBefore = windows.mapValues(\.barMovedFrom)
+        let effects = relayoutAccordions(since: before, effects: apply(event))
+        // A move below the bar in this event changed the value; keep that one.
+        for case .restore(let key, _, _) in effects where windows[key]?.barMovedFrom == barMovedBefore[key] ?? nil {
+            windows[key]?.barMovedFrom = nil
+        }
+        return effects
     }
 
     private mutating func apply(_ event: Event) -> [Effect] {

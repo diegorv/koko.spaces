@@ -303,13 +303,18 @@ extension WorkspaceState {
     /// (`Display.keptBelowBar`); on a display with no inset nothing moves.
     /// Its shown frame and, when it is free, its placement take the new
     /// frame. Whatever put it there: it opened there, or another app or the
-    /// user moved it. Not a window koko is still moving (`beingMoved`), whose
-    /// recorded frame is koko's own, nor the window koko's drag holds, even
-    /// when the button is already up: its drop decides, as for crossings.
+    /// user moved it. A free placement not centred on this display stays:
+    /// it is the window's frame elsewhere, which a restore mapped onto this
+    /// display, and the platform may have answered with a frame over the
+    /// bar for a window this display cannot hold, so a move back puts the
+    /// window at its own frame (daily-workflow-gaps Issue 13). Not a window
+    /// koko is still moving (`beingMoved`), whose recorded frame is koko's
+    /// own, nor the window koko's drag holds, even when the button is
+    /// already up: its drop decides, as for crossings.
     /// Nor one seen again at the frame koko last moved it down from
-    /// (`TrackedWindow.barMovedFrom`): its app put it back, and moving it
-    /// again would fight the app. Returns one restore per moved window, in
-    /// window-key order.
+    /// (`TrackedWindow.barMovedFrom`, until koko restores it again): its app
+    /// put it back, and moving it again would fight the app. Returns one
+    /// restore per moved window, in window-key order.
     mutating func keepBelowBar(beingMoved: Set<WindowKey>) -> [Effect] {
         let configuration = currentConfiguration
         var restores: [Effect] = []
@@ -324,7 +329,8 @@ extension WorkspaceState {
             windows[key]?.barMovedFrom = frame
             if let owner = owner(of: key),
                 let member = workspaces[owner].members.values.first(where: { $0.window == key })?.id,
-                case .free(_, let placed)? = workspaces[owner].arrangements[configuration]?.placements[member]
+                case .free(let free, let placed)? = workspaces[owner].arrangements[configuration]?.placements[member],
+                display.frame.rect.contains(free.center)
             {
                 workspaces[owner].arrangements[configuration]?.placements[member] = .free(frame: moved, display: placed)
             }

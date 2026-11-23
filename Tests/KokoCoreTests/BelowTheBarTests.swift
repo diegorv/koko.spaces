@@ -87,6 +87,34 @@ struct BelowTheBarTests {
         expectInvariantsHold(state)
     }
 
+    @Test func `a window its app puts back over the bar after koko restores it is moved once more, then left there`()
+        throws
+    {
+        var state = Fixtures.launchedState(displays: Self.barred)
+        let opened = Frame(x: 100, y: 33, width: 800, height: 500)
+        let moved = Frame(x: 100, y: 87, width: 800, height: 500)
+        _ = state.handle(.observed(Fixtures.observation(displays: Self.barred, apps: [terminal(opened)])))
+        _ = state.handle(.observed(Fixtures.observation(displays: Self.barred, apps: [terminal(opened)])))
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.setBuildMode(false))
+        let back = state.handle(.switchToNumber(1, display: Self.macBook.id))
+        let restored = try #require(
+            back.lazy.compactMap { effect -> Frame? in
+                guard case .restore(key1, _, let frame) = effect else { return nil }
+                return frame
+            }.first)
+        expectInvariantsHold(state)
+
+        let putBack = state.handle(.observed(Fixtures.observation(displays: Self.barred, apps: [terminal(opened)])))
+        let again = state.handle(.observed(Fixtures.observation(displays: Self.barred, apps: [terminal(opened)])))
+
+        expectInvariantsHold(state)
+        #expect(restored == moved)
+        #expect(putBack == [.restore(window: key1, binding: terminal11, frame: moved)])
+        #expect(again == [])
+        #expect(state.windows[key1]?.visibility == .shown(frame: opened))
+    }
+
     @Test(arguments: onEachDisplay)
     func `a window taller than the space below the bar is moved down and shortened to the visible frame's bottom`(
         on: OnDisplay

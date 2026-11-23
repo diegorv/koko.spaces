@@ -184,6 +184,98 @@ struct MoveWorkspaceTests {
             ])
     }
 
+    /// Fixture B with `barTopInset` 54, the owner's setting, each display's
+    /// visible frame cut by the inset as `LiveDisplayProvider` cuts it.
+    private static let barredB = Fixtures.arrangementB.map { display in
+        var display = display
+        display.visibleFrame = display.visibleFrame.insetTop(by: 54)
+        display.barTopInset = 54
+        return display
+    }
+
+    /// `barredB` with one free window 1712 pt wide filling the height of the
+    /// AW's visible frame at its top-left, (0,84,1712,996) as the owner's T3
+    /// Code window was, focused. Its frame mapped onto the MacBook is about
+    /// 1311 pt wide.
+    private func wideWindowOnTheAW() -> (WorkspaceState, wide: Frame) {
+        let aw = Self.barredB[0].visibleFrame
+        let wide = Frame(x: aw.x, y: aw.y, width: 1712, height: aw.height)
+        var state = Fixtures.launchedState(
+            displays: Self.barredB, apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, wide)])])
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        expectInvariantsHold(state)
+        return (state, wide)
+    }
+
+    /// An observation of `barredB` with window 11 at `frame`.
+    private func observed(_ frame: Frame) -> Event {
+        .observed(
+            Fixtures.observation(
+                displays: Self.barredB, apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, frame)])]))
+    }
+
+    @Test
+    func
+        `in fixture B with the bar, a free window wider than the MacBook holds, reported clamped there, comes back at its frame after ⌃⌥⌘→ and ⌃⌥⌘←, three times`()
+    {
+        var (state, wide) = wideWindowOnTheAW()
+        let (aw, mb) = (Self.barredB[0], Self.barredB[1])
+        let onTheMacBook = mapped(wide, from: aw, to: mb)
+        // The platform answers each restore on the MacBook with the window
+        // as wide as the MacBook and its top in the bar band.
+        let macOSVisibleTop = mb.visibleFrame.y - 54
+        let clamped = Frame(x: mb.frame.x, y: macOSVisibleTop, width: mb.frame.width, height: 923)
+        let belowTheBar = Frame(x: mb.frame.x, y: mb.visibleFrame.y, width: mb.frame.width, height: 869)
+
+        for trip in 1...3 {
+            let there = state.handle(.moveShownWorkspace(.next))
+            #expect(
+                there == [
+                    .restore(window: key(1), binding: terminal11, frame: onTheMacBook),
+                    .focus(window: key(1), binding: terminal11),
+                ], "trip \(trip)")
+            #expect(
+                state.handle(observed(clamped)) == [.restore(window: key(1), binding: terminal11, frame: belowTheBar)],
+                "trip \(trip)")
+            _ = state.handle(observed(belowTheBar))
+            expectInvariantsHold(state)
+
+            let back = state.handle(.moveShownWorkspace(.previous))
+
+            expectInvariantsHold(state)
+            #expect(
+                back == [
+                    .restore(window: key(1), binding: terminal11, frame: wide),
+                    .focus(window: key(1), binding: terminal11),
+                ], "trip \(trip)")
+            _ = state.handle(observed(wide))
+        }
+    }
+
+    @Test func `a free window the user resizes on the MacBook after ⌃⌥⌘→ comes back at that size mapped onto the AW`() {
+        var (state, wide) = wideWindowOnTheAW()
+        let (aw, mb) = (Self.barredB[0], Self.barredB[1])
+        let onTheMacBook = mapped(wide, from: aw, to: mb)
+        _ = state.handle(.moveShownWorkspace(.next))
+        _ = state.handle(observed(onTheMacBook))
+        let corner = CGPoint(x: onTheMacBook.x + onTheMacBook.width, y: onTheMacBook.y + onTheMacBook.height)
+        let resized = Frame(x: onTheMacBook.x, y: onTheMacBook.y, width: 1000, height: 600)
+        _ = state.handle(
+            .pointer(.down(location: corner, window: Fixtures.listed(11, pid: 501, bounds: onTheMacBook))))
+        _ = state.handle(.pointer(.dragged(location: CGPoint(x: 1242, y: 1767), frame: resized)))
+        _ = state.handle(.pointer(.up(location: CGPoint(x: 1242, y: 1767), frame: resized)))
+        expectInvariantsHold(state)
+
+        let back = state.handle(.moveShownWorkspace(.previous))
+
+        expectInvariantsHold(state)
+        #expect(
+            back == [
+                .restore(window: key(1), binding: terminal11, frame: mapped(resized, from: mb, to: aw)),
+                .focus(window: key(1), binding: terminal11),
+            ])
+    }
+
     /// Fixture A with a third display to the MacBook's right: Terminal's
     /// window 11 on the MacBook (focused), Notes' window 21 on the AW and
     /// Mail's window 31 on the right display.

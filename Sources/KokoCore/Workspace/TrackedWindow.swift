@@ -25,7 +25,9 @@ package struct TrackedWindow: Codable, Equatable, Sendable {
     /// The frame koko last moved the window down from, off the bar's band
     /// (`WorkspaceState.keepBelowBar`). Seen at that frame again, its app
     /// put it back, and koko leaves it there so that the two do not fight.
-    /// Nil before any such move; a state saved without it loads as nil.
+    /// Nil before any such move and after any other restore koko sends for
+    /// the window (`WorkspaceState.handle`); a state saved without it loads
+    /// as nil.
     package var barMovedFrom: Frame?
 
     package init(
