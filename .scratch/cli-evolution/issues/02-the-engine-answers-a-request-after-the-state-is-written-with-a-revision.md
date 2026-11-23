@@ -36,7 +36,7 @@ The revision:
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -86,7 +86,7 @@ How to change it:
   - **Revision**: an opaque token, `<pid>:<n>`, that counts changes of the read model the CLI sees, leaving out titles, app names and the focused display. It is per app run and is never written to disk.
   - _Avoid_: version, generation, rev number.
 
-- [ ] Test first (SW-20), in `Tests/KokoPlatformTests/EngineRequestTests.swift` (one `@MainActor struct EngineRequestTests`, SW-42), each failing before the change:
+- [x] Test first (SW-20), in `Tests/KokoPlatformTests/EngineRequestTests.swift` (one `@MainActor struct EngineRequestTests`, SW-42), each failing before the change:
   - `EngineRequestTests."perform answers after state.json is written and does not wait for the effects"`: the `FakeRuntimeStateFile` write is held. No reply arrives until `release()`. `CallLog` shows `.stateWritten` before `.replied`. With the app in `hungPIDs`, the reply still arrives while its restore hangs.
   - `EngineRequestTests."a switch that changes the desk moves the revision by one and says changed"`: `"<pid>:<n>"` becomes `"<pid>:<n+1>"`, `changed` is true, and `engine.state` equals the pure reducer's result.
   - `EngineRequestTests."an event that changes nothing keeps the revision and says not changed"`: `switchToPrevious` with no previous.
@@ -103,8 +103,10 @@ How to change it:
   - `EngineRequestTests."the payload and messages set by resolve come back in the reply, for a real run and a dry run"`: a resolution with a payload and one message gives that payload, and that message ahead of the announce texts, in both replies.
   - `EngineRequestTests."refine sees the state before and after the events, for a real run and a dry run"`: with `[.newWorkspace]` as the events, a `refine` that returns the workspace count after minus before gives 1 for a dry run and 1 for the real run that follows it, and the dry run leaves `engine.state` unchanged.
   - `ReadModelTests."the revision key ignores titles and app names"`: two states that differ only in a title give equal keys, and keys built with different `appName` closures are equal. A changed workspace name gives a different key.
-- [ ] Guard (passes before and after): `EngineTests`, `EngineRuntimeStateTests`, `EngineEffectsTests`, `EngineBarSnapshotTests`, `EngineVariantsTests` and `EngineRandomSequenceTests` pass unchanged. The bar snapshot output is byte-identical, and the existing `ReadModelTests` exact-JSON cases are unchanged (schema 5).
-- [ ] `GLOSSARY.md` has the Revision entry.
-- [ ] The typecheck check and the full suite pass.
+- [x] Guard (passes before and after): `EngineTests`, `EngineRuntimeStateTests`, `EngineEffectsTests`, `EngineBarSnapshotTests`, `EngineVariantsTests` and `EngineRandomSequenceTests` pass unchanged. The bar snapshot output is byte-identical, and the existing `ReadModelTests` exact-JSON cases are unchanged (schema 5).
+- [x] `GLOSSARY.md` has the Revision entry.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-23, branch `issue/02-the-engine-answers-a-request-after-the-state-is-written-with-a-revision`: delivered. The Engine answers a request after the state is written, with a revision (`EngineRequestTests`); GLOSSARY has the Revision entry. Fix round: the doc comments of `queuedEventCount` and `finish()` now say "events and requests"; the landed-park note was left for Issue 04. Tests: `swift test` at 62ab756 ran 941 tests in 77 suites, 0 failed. Reviews: round 1 APPROVED (review.md), round 2 APPROVED (review-2.md).

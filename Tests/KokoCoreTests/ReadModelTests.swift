@@ -252,6 +252,23 @@ struct ReadModelTests {
                 """)
     }
 
+    /// The key never asks for app names, so no lookup runs on the Engine's loop.
+    @Test func `the revision key ignores titles and app names`() {
+        let state = state
+        var retitled = state
+        retitled.windows[WindowKey(rawValue: 1)]?.fingerprint.title = "Shopping"
+        retitled.windows[WindowKey(rawValue: 2)]?.fingerprint.title = "Untitled"
+        var renamed = state
+        renamed.workspaces[0].name = "Work"
+
+        let key = ReadModel.revisionKey(of: state)
+
+        #expect(key.workspaces.flatMap(\.windows).count == 3)
+        #expect(key.workspaces.flatMap(\.windows).allSatisfy { $0.app == nil && $0.title == nil })
+        #expect(ReadModel.revisionKey(of: retitled) == key)
+        #expect(ReadModel.revisionKey(of: renamed) != key)
+    }
+
     @Test func `the state before the first launched event has no displays, encoded as an empty array`() throws {
         // The invariants hold from the first `launched` event on; this state comes before it.
         let data = try ReadModel(state: WorkspaceState(), appName: appName).encoded()

@@ -10,6 +10,7 @@ import struct KokoCore.BootSessionID
 import struct KokoCore.BundleID
 import enum KokoCore.Effect
 import enum KokoCore.Event
+import struct KokoCore.ReadModel
 import struct KokoCore.UserSettings
 import struct KokoCore.WindowKey
 import struct KokoCore.WorkspaceID
@@ -126,9 +127,16 @@ package final class Engine {
     @ObservationIgnored var terminationReply: (@MainActor () -> Void)?
     /// The termination timeout; nil once it fired or was cancelled.
     @ObservationIgnored var terminationTimeout: (any ScheduledCall)?
-    /// Events sent and not yet handled by the loop. A test seam: the loop
-    /// and its stream are private, so this is how a test sees the loop idle.
+    /// Events and requests sent and not yet handled by the loop. A test seam:
+    /// the loop and its stream are private, so this is how a test sees the
+    /// loop idle.
     @ObservationIgnored package private(set) var queuedEventCount = 0
+    /// Moved by one at the end of each loop step whose revision key differs
+    /// from `lastRevisionKey`; `revision` is built from it.
+    @ObservationIgnored var revisionCounter = 0
+    /// The revision key when `revisionCounter` last moved; at first the key
+    /// of the empty state, so the first `launched` moves the counter to 1.
+    @ObservationIgnored var lastRevisionKey = ReadModel.revisionKey(of: WorkspaceState())
     /// Told of each event and the effects the core returned for it, before
     /// the runtime state is written; nil in the app. A test seam: it lets a
     /// test check that each event's write lands before its effects (ADR-0005).
@@ -142,16 +150,20 @@ package final class Engine {
     /// observation whose effects parked it; a window loses its entry once
     /// any event un-parks it.
     @ObservationIgnored private var parkedByEvent: [WindowKey: Int] = [:]
-    /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event is dropped or reordered.
+    /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event or request is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Queued>
     @ObservationIgnored private let continuation: AsyncStream<Queued>.Continuation
     @ObservationIgnored private var loop: Task<Void, Never>?
 
-    /// An event in the loop's stream. A scan's activation carries
-    /// `handledEventCount` from when the activation was asked for (`scanAskedAt`).
-    private struct Queued: Sendable {
-        let event: Event
-        let scanAskedAt: Int?
+    /// An element of the loop's stream: an event, or a request the loop
+    /// answers between events. A scan's activation carries
+    /// `handledEventCount` from when the activation was asked for
+    /// (`scanAskedAt`). A request is a closure that does its work on the
+    /// loop and resumes its caller's continuation, so its payload type
+    /// stays out of the stream.
+    private enum Queued: Sendable {
+        case event(Event, scanAskedAt: Int?)
+        case request(@MainActor @Sendable () async -> Void)
     }
 
     private static let observingLogger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "observing")
@@ -221,12 +233,50 @@ package final class Engine {
     /// `send(_:)` for a scan's `activated`, with `handledEventCount` from
     /// when that activation was asked for.
     func send(_ event: Event, scanAskedAt: Int?) {
-        if case .enqueued = continuation.yield(Queued(event: event, scanAskedAt: scanAskedAt)) {
-            queuedEventCount += 1
+        _ = enqueue(.event(event, scanAskedAt: scanAskedAt))
+    }
+
+    /// Queues a mutation behind every event and request sent before it and
+    /// returns its reply, given once the state write of its last event has
+    /// returned (ADR-0005). The effects are not waited for, so a hung app
+    /// holds up no reply. After `finish()` it answers `shuttingDown` at once.
+    ///
+    /// Give it user-intent events only, never `observed`, `parkLanded`,
+    /// `launched` or `quit`: a dry run's copy skips the landed-park fold and
+    /// the `windowsBeingMoved` stamp those need, and `quit` writes after its
+    /// effects, not before.
+    package func perform<Payload: Sendable>(_ mutation: EngineMutation<Payload>) async -> EngineReply<Payload> {
+        await withCheckedContinuation { reply in
+            let request = Queued.request { reply.resume(returning: await self.answer(mutation)) }
+            if !enqueue(request) {
+                reply.resume(returning: EngineReply(revision: revision, result: .failure(.shuttingDown)))
+            }
         }
     }
 
-    /// Ends the stream; the loop returns once the queued events are handled.
+    /// Queues a read behind every event and request sent before it: `body`
+    /// gets the state and its revision between two loop steps, so it never
+    /// pairs a new state with an old revision. Nil once the stream has
+    /// finished.
+    package func read<Value: Sendable>(
+        _ body: @escaping @MainActor @Sendable (WorkspaceState, String) -> Value
+    ) async -> Value? {
+        await withCheckedContinuation { reply in
+            let request = Queued.request { reply.resume(returning: body(self.state, self.revision)) }
+            if !enqueue(request) { reply.resume(returning: nil) }
+        }
+    }
+
+    /// Yields `queued` and counts it in `queuedEventCount`; false once the
+    /// stream has finished.
+    private func enqueue(_ queued: Queued) -> Bool {
+        guard case .enqueued = continuation.yield(queued) else { return false }
+        queuedEventCount += 1
+        return true
+    }
+
+    /// Ends the stream; the loop returns once the queued events and requests
+    /// are handled.
     package func finish() {
         continuation.finish()
     }
@@ -249,7 +299,10 @@ package final class Engine {
     /// every effect is carried out.
     package func run() async {
         for await queued in events {
-            await process(queued.event, scanAskedAt: queued.scanAskedAt)
+            switch queued {
+            case .event(let event, let scanAskedAt): await process(event, scanAskedAt: scanAskedAt)
+            case .request(let answer): await answer()
+            }
             queuedEventCount -= 1
         }
         await waitForEffects()
@@ -291,14 +344,18 @@ package final class Engine {
     /// desk back to the workspace just hidden (daily-workflow-gaps Issue 22).
     ///
     /// Each event writes one `events` log line (`EventLogLine.processed`)
-    /// once the core has handled it.
+    /// once the core has handled it. The step ends with the revision bump
+    /// (`bumpRevisionIfChanged()`), the landed parks included.
     package func process(_ event: Event) async {
         await process(event, scanAskedAt: nil)
     }
 
-    private func process(_ event: Event, scanAskedAt: Int?) async {
+    /// Returns the effects the core gave for the event.
+    @discardableResult
+    private func process(_ event: Event, scanAskedAt: Int?) async -> [Effect] {
         let index = handledEventCount
         defer { handledEventCount += 1 }
+        defer { bumpRevisionIfChanged() }
         let unwritten = state
         for landed in effectDispatcher.takeLandedParks() { _ = state.handle(landed) }
         var event = event
@@ -345,7 +402,7 @@ package final class Engine {
             effectDispatcher.dispatch(effects)
             await waitForEffects()
             await persist(after: event, from: unwritten)
-            return
+            return effects
         }
         await persist(after: event, from: unwritten)
         if case .observed(let observation) = event {
@@ -359,6 +416,50 @@ package final class Engine {
         } else {
             effectDispatcher.dispatch(effects)
         }
+        return effects
+    }
+
+    /// Answers a mutation between events, in this order: trust, then ready,
+    /// then the if-revision, then `resolve` against the current state. A dry
+    /// run handles the events on a copy (SW-13), so it writes nothing,
+    /// dispatches nothing and moves no revision. A real run sends each event
+    /// through the loop's own step, one after the other, so the reply comes
+    /// after the last one's write.
+    private func answer<Payload: Sendable>(_ mutation: EngineMutation<Payload>) async -> EngineReply<Payload> {
+        func refused(_ refusal: EngineRefusal) -> EngineReply<Payload> {
+            EngineReply(revision: revision, result: .failure(refusal))
+        }
+        guard trust == .trusted else { return refused(.notTrusted) }
+        guard state.isLaunched else { return refused(.notReady) }
+        if let ifRevision = mutation.ifRevision, ifRevision != revision {
+            return refused(.revisionConflict(current: revision))
+        }
+        let resolution: EngineResolution<Payload>
+        switch mutation.resolve(state) {
+        case .success(let resolved): resolution = resolved
+        case .failure(let refusal): return refused(refusal)
+        }
+        let before = state
+        var after = state
+        var effects: [Effect] = []
+        let changed: Bool
+        if mutation.isDryRun {
+            for event in resolution.events { effects += after.handle(event) }
+            changed = ReadModel.revisionKey(of: after) != lastRevisionKey
+        } else {
+            let counter = revisionCounter
+            for event in resolution.events { effects += await process(event, scanAskedAt: nil) }
+            after = state
+            changed = revisionCounter != counter
+        }
+        let announced = effects.compactMap { effect -> String? in
+            if case .announce(let text) = effect { text } else { nil }
+        }
+        let payload = resolution.refine?(resolution.payload, before, after) ?? resolution.payload
+        return EngineReply(
+            revision: revision,
+            result: .success(
+                EngineOutcome(changed: changed, messages: resolution.messages + announced, payload: payload)))
     }
 
     /// Whether `event` is a scan's activation, asked for when

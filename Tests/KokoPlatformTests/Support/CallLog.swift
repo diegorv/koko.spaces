@@ -7,6 +7,7 @@ final class CallLog {
         case snapshotWritten
         case deskChangePosted
         case quitReturned
+        case replied
     }
 
     private(set) var calls: [Call] = []

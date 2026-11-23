@@ -264,6 +264,10 @@ _Avoid_: view state, menu controller
 What `koko state` prints for agents and scripts: a pure projection of the runtime state with a `schemaVersion` of its own (the workspace each display shows and, per workspace, its windows with app and title, its zones and each window's placement), so the runtime state's shape can change without breaking readers. The `koko` tool reads `state.json` and never writes it; koko need not be running, and the data can lag the live desk by one delayed title write.
 _Avoid_: state dump, snapshot (that is the bar's)
 
+**Revision**:
+An opaque token, `<pid>:<n>`, that counts changes of the read model the CLI sees, leaving out titles, app names and the focused display. It is per app run and is never written to disk.
+_Avoid_: version, generation, rev number
+
 **Command socket**:
 The private channel through which the `koko` command asks the running app, open only to the user koko runs as: one request and one reply per connection. It answers whether or not koko is trusted; when nothing answers on it, koko is not running as far as the command is concerned.
 _Avoid_: IPC, server, port, API

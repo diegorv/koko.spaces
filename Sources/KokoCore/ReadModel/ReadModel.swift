@@ -193,6 +193,18 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
+    /// What the Engine's revision compares: the read model of `state` with
+    /// every title and app name nil, so a title change never moves the
+    /// revision. It never looks up an app name, so building it on the
+    /// Engine's loop stays cheap.
+    package static func revisionKey(of state: WorkspaceState) -> ReadModel {
+        var state = state
+        for key in state.windows.keys {
+            state.windows[key]?.fingerprint.title = nil
+        }
+        return ReadModel(state: state, appName: { _ in nil })
+    }
+
     package func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(schemaVersion, forKey: .schemaVersion)
