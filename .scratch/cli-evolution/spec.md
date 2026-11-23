@@ -32,6 +32,7 @@ An agent can read `state.json` through `koko state`. That output can lag the liv
 - `koko state` asks the running app for the live read model, which carries a revision. When koko is not running, it falls back to `state.json` as today and says so.
 - `--dry-run` and `--if-rev` work on every mutation, starting with the first one (`switch`).
 - The daily commands are `switch`, `send`, `zone`, `rename`, `delete`, `show-all`, `new`, `template` and `variant`. Windows can also be addressed by key, and a Claude Code skill teaches agents the loop.
+- After the skill, Issues 11-15 let an agent author what it applies: app rules and preferred displays, variants, seats, focus by key and `move-workspace`.
 - Help, usage errors and `--version` never connect, so they work with koko closed.
 
 ## What exists and what it becomes
@@ -40,7 +41,7 @@ An agent can read `state.json` through `koko state`. That output can lag the liv
 |---|---|---|
 | `Engine.send(_:)` | Fire-and-forget, the only way in | Unchanged, for hotkeys, the menu, the pointer and the URL. `perform` sits next to it on the same stream (Issue 02) |
 | `didHandle`, `queuedEventCount` | Test seams | Unchanged |
-| `ReadModel` (schema 5, already `Equatable`) | Built only from `state.json` by the offline `koko state` | Schema 6. The same type serves the socket and the file, and live-only fields are null from the file. It also gains `showingAll`, each workspace's `variants` and `windows[].leftAlone` (Issue 03). With titles, app names and live fields stripped, it is also what the revision compares (Issue 02) |
+| `ReadModel` (schema 5, already `Equatable`) | Built only from `state.json` by the offline `koko state` | Schema 6. The same type serves the socket and the file, and live-only fields are null from the file. It also gains `showingAll`, each workspace's `variants` with their zones and seated apps, `windows[].leftAlone` and `displays[].name` (Issue 03). With titles, app names and live fields stripped, it is also what the revision compares (Issue 02) |
 | `BarSnapshot`, compare-before-post, `snapshot.json`, `deskChanged` | Bar contract, protocol 1 | Unchanged. Not merged into the read model |
 | `KokoCommand.run` | Pure function with an injected file reader; `state` and help only | The same pure design, with a hand-written parser and an injected `ask` transport closure |
 | `KokoCLI.swift` | 30 lines of glue | Still glue: the socket client (KokoPlatform), the file reader, stdout, stderr and the exit code |
@@ -67,15 +68,28 @@ koko show-all
 koko new [--name <name>] [--display <display>]
 koko template <name> [--display <display>]
 koko variant <name|n> [--display <display>]
-koko save <name> [--display <display>]
+koko save <name> [--overwrite] [--display <display>]
+
+koko rules
+koko rule-set <bundle-id> <workspace>
+koko rule-remove <bundle-id>
+koko prefer <workspace> (<display> | --clear)
+koko variant-add <name> [--display <display>]
+koko variant-rename <name|n> <new-name> [--display <display>]
+koko variant-delete <name|n> --yes [--display <display>]
+koko seat <bundle-id> <zone> [--variant <name|n>] [--display <display>]
+koko unseat <bundle-id> [--variant <name|n>] [--display <display>]
+koko focus <window-key>
+koko move-workspace <workspace> --display <display>
 
 Every mutation also takes: --json, --dry-run, --if-rev <revision>
-ping, state and templates always print JSON and take no --json (a usage error).
+ping, state, templates and rules always print JSON and take no --json (a usage error).
 Every command takes: --help (works without koko running). koko --version prints the client build offline.
 ```
 
 - Without `--window`, `send` and `zone` act on the front window of the focused display, as ⌃⌥⌘⇧N and ⌃⌥⌘F-n do. "Front window" means the window koko's own focus tracking last saw focused. From Raycast, that is the window the owner was using. From a terminal, it is the terminal, if koko tracks it. These two commands take no `--display`.
-- `delete` without `--yes` is a usage error unless it is a `--dry-run`. No other command asks for confirmation (roadmap decision 11, which supersedes D4).
+- The commands from `rules` on are Issues 11-15 (see Tickets).
+- `delete` and `variant-delete` without `--yes` are a usage error unless it is a `--dry-run`. No other command asks for confirmation (roadmap decision 11, which supersedes D4; the owner added `variant-delete` on 2026-11-23).
 - To leave show all, use `koko switch`, because the core has no "show all off" event.
 
 **Workspace selector.**
@@ -110,9 +124,9 @@ Some errors are decided by the client, with no server reply: `usage`, `not_runni
 ```
 
 - `revision` is opaque, `"<pid>:<counter>"`, and agents pass it back exactly as they got it. It restarts on every launch, and the pid keeps an old value from ever matching.
-- `changed` is true when the revision moved, or, with `--dry-run`, when it would move. A no-op, such as switching to the workspace already shown, is `ok: true, changed: false`.
-- `display` is the display the command acted on, or null for a command with no display (`rename`, `show-all`). `send --window` also gives null when the window ends up parked (Issue 09).
-- `focusOnly` is true when `switch` named a workspace that another display shows. As with the hotkey, focus moves there and no window moves. `display` is then that other display.
+- `changed` is true when the revision moved or the command wrote settings (`save`, `rule-set`, `rule-remove`, `prefer`), or, with `--dry-run`, when it would. A settings write does not move the revision (see Revision). A no-op, such as switching to the workspace already shown, is `ok: true, changed: false`.
+- `display` is the display the command acted on, or null for a command with no display (`rename`, `show-all`, `rule-set`, `rule-remove`, `prefer`). `send --window` also gives null when the window ends up parked (Issue 09).
+- `focusOnly` is true when `switch` named a workspace that another display shows. As with the hotkey, focus moves there and no window moves. `display` is then that other display. `koko focus` also replies `focusOnly: true`, with the window's display (Issue 14).
 - `messages` holds lines from the command layer first, then the core's HUD texts for the command, for example "No zone 4". The HUD still shows the core's texts, as it does for the hotkey. The command-layer lines are informational and the HUD never shows them: `delete`'s destination line (Issue 06) and the "Zone ids changed" line of `template` and `variant` (Issue 08).
 - `workspace` is `{"id", "number", "name"}` for `new`, and null otherwise.
 - The client prints a warning on stderr when `app` differs from its own build.
@@ -123,7 +137,7 @@ Some errors are decided by the client, with no server reply: `usage`, `not_runni
 |---|---|
 | 0 | ok, no-op included |
 | 1 | `koko state` fell back to `state.json`, and the file is missing, unreadable or undecodable (unchanged) |
-| 2 | usage, decided by the client before any connection: unknown command or flag, missing argument, blank name, `delete` without `--yes` |
+| 2 | usage, decided by the client before any connection: unknown command or flag, missing argument, blank name, `delete` or `variant-delete` without `--yes` |
 | 3 | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | `not_trusted`, `not_ready`, `refused` (with a reason), `shutting_down` |
 | 5 | `revision_conflict` |
@@ -131,7 +145,7 @@ Some errors are decided by the client, with no server reply: `usage`, `not_runni
 
 **Busy states.** A command acts as the same hotkey does. The CLI adds no `busy` refusal for a drag in progress, an open prompt (the name prompt, or the Engine's rename, template, variant or hotkey-recording prompts) or a pending desk re-assert: its Events go through the reducer exactly as the hotkey's do. If the reducer closes the name prompt on a switch, a CLI `switch` closes it too. If it ignores the event during a drag, the reply is `ok: true, changed: false`. Nothing is queued (owner answer, 2026-11-23).
 
-**Revision.** An in-memory counter on the Engine. After each loop step, the Engine builds a revision key and bumps the counter by one when the key differs from the last one. A loop step is an event, the landed parks folded in before it, or a request. The key is the read model built with no titles, no app names and no live fields (no focused display, trust, revision or pid). So a title change or a click never invalidates `--if-rev`, and any change to membership, placement, zones, names, the shown workspaces, show all, the active variant or a window's left-alone mark does. Build mode is not in the read model, so ending it alone does not move the revision. `--if-rev R` is checked inside the loop, immediately before the request is resolved, so the check and the change are atomic.
+**Revision.** An in-memory counter on the Engine. After each loop step, the Engine builds a revision key and bumps the counter by one when the key differs from the last one. A loop step is an event, the landed parks folded in before it, or a request. The key is the read model built with no titles, no app names and no live fields (no focused display, trust, revision or pid). So a title change or a click never invalidates `--if-rev`, and any change to membership, placement, zones, names, the shown workspaces, show all, the active variant, any variant's zones or seats, or a window's left-alone mark does. Templates, app rules and preferred displays are settings and not in the read model, so writing them never moves the revision; on those commands `--if-rev` guards only what they resolved from the desk, and two writers of the same key are last-writer-wins, as in the Settings window. Build mode is not in the read model, so ending it alone does not move the revision. `--if-rev R` is checked inside the loop, immediately before the request is resolved, so the check and the change are atomic.
 
 **`koko ping`.** It needs no trust and no launch:
 
@@ -145,13 +159,16 @@ Some errors are decided by the client, with no server reply: `usage`, `not_runni
 - `showingAll` (`desk.view == .showingAll`), from both sources;
 - `windows[].key` and `windows[].leftAlone`;
 - `zones[].number`;
-- each workspace's `variants`: `[{"active", "name", "number"}]` in variant order, `number` 1-based.
+- `displays[].name`: the name macOS gives the display, or null. It is a live field, outside the revision key;
+- each workspace's `variants`: `[{"active", "name", "number", "zones"}]` in variant order, `number` 1-based. `zones` lists the variant's zones for the current display configuration in layout order, each `{"accordion", "apps", "height", "number", "width", "x", "y"}` with `apps` the seated bundle ids, and is `[]` for a variant with no layout there. A variant zone has no `id` and no `display`.
 
-From the file, `revision`, `pid`, `trust` and `focusedDisplay` are null. They exist only in the running app, and koko never saves the focused display.
+From the file, `revision`, `pid`, `trust`, `focusedDisplay` and `displays[].name` are null. They exist only in the running app, and koko never saves the focused display.
 
 The output stays pretty-printed JSON with sorted keys and a trailing newline, and stdout stays pure JSON (`scripts/smoke/kk.py` parses it). When the socket is absent or refuses the connection, `koko state` reads `state.json` as today and writes one line on stderr saying so. When koko accepts the connection but does not answer within 5 s, `koko state` exits 69 and does not fall back, so a hung app never looks like a stale desk.
 
-**`koko templates`.** It prints a JSON array of template names: the built-ins first (`BuiltInTemplates.all`), then the owner's.
+**`koko templates`.** It prints a JSON array of templates, each `{"builtIn", "name", "zones"}`, with `zones` in the variant zone shape without `apps`: the built-ins first (`BuiltInTemplates.all`), then the owner's. The `choices` of `no_such_template` stay names.
+
+**`koko rules`.** It prints `{"appRules": [{"app", "workspace"}], "preferredDisplays": [{"display", "workspace"}]}` from the running app's settings, app rules in rule order and preferred displays by workspace number (Issue 11).
 
 **Socket.** `~/Library/Application Support/dev.diegorv.koko-spaces/socket/koko.sock`.
 
@@ -196,6 +213,7 @@ Checked on 2026-11-23, on main at e4cd69e.
 9. As the owner, I want `koko --help` and `koko state` to work with koko closed, so that the tool never looks broken.
 10. As the owner, I want only my own user to reach the socket, so that the CLI does not widen what other processes on the Mac can do.
 11. As the owner, I want a Claude Code skill that teaches agents this loop, so that a session can arrange my desk without being taught each time.
+12. As an agent, I want to read every variant's and template's zones, and to set app rules, preferred displays, variants and seats, so that I can author a preset and not only apply one a person built.
 
 ## Implementation Decisions
 
@@ -231,12 +249,13 @@ Checked on 2026-11-23, on main at e4cd69e.
   - `Event.switchTo` gains `display: DisplayID?`. As for `switchToNumber`, nil means the target display.
   - New core events: `applyTemplate(Template, on:)`, `applyVariant(Int, on:)`, `createWorkspace(name:display:)`, `sendWindow(WindowKey, to: WorkspaceID)` and `putWindowInZone(WindowKey, zone: Int)`. They have no build-mode guard and no prompt, and they reuse the existing rule bodies (`chooseTemplate`'s remap, `activateVariant`, `mintWorkspace`, `moveMember`, `snap`).
   - The existing events keep their guards and call the same code.
+  - Issues 12-15 add unguarded twins of `addVariant`, `renameVariant` and `deleteVariant`, seat and unseat events that address a variant's arrangement, `focusWindow(WindowKey)` and `swapShownWorkspaces(DisplayID, DisplayID)`. Issue 11 adds no event: it returns the existing `appRulesChanged`.
   - Each new event gets a branch in `RandomEvents` and `RandomEngineRun`, and the twelve invariants (`Invariant.swift`) keep holding.
 - **Templates** come from `BuiltInTemplates.all` plus `settings.templates`. The Engine passes them to the resolver, and names are matched case-insensitively, as the build panel does.
 - **What `koko state` becomes:** live first, with the file as fallback. `source` says which it used, and `--offline` skips the socket.
 - **No launches** (D2, roadmap decision 2): no command produces an app launch, and today no effect can. This is a written rule for future `Effect` cases.
 - **No ask rule, no terminal protection** (roadmap decision 11, D5). `delete --yes` is the only confirmation, and a command may park the agent's own terminal.
-- **Focus.** `switch`, and `send` and `zone` without `--window`, focus as their hotkeys do. `send --window` and `zone --window` move no keyboard focus.
+- **Focus.** `switch`, and `send` and `zone` without `--window`, focus as their hotkeys do. `send --window` and `zone --window` move no keyboard focus. `koko focus` moves it on purpose (Issue 14). `rule-set`, `rule-remove`, `prefer`, `seat` and `unseat` move no window and no focus.
 - **Verify gap.** A reply comes after the state write, not after the windows land, because effects are not awaited. A window left at its park point is only logged, and the read model has no field for it. The skill and `docs/spec/cli.md` state this limit.
 - **Docs.**
   - Issue 01 creates `docs/spec/cli.md`, and each later Issue adds to it.
@@ -256,9 +275,10 @@ Checked on 2026-11-23, on main at e4cd69e.
 
 - An MCP server, a `watch` stream (`deskChanged` stays the only push), and moving the bar from `snapshot.json` to the socket.
 - Launching or reopening apps (D2).
-- Tiling-tree verbs, direction addressing, summon, focus-display and next-monitor commands (MVP 03 scope, ADR-0010 "not built"). A `move-workspace` verb (⌃⌥⌘→/← exist as `moveShownWorkspace`) is a candidate for a follow-up.
-- Settings from the CLI: hotkeys, app rules, preferred displays, border and inset. Also renaming, overwriting or deleting templates, and adding, renaming or deleting variants. Saving a new template is in (`koko save`, Issue 08).
-- `--wait`, an `affected` diff in replies, `apply plan.json` transactions, an exclusive-agent mode, focusing a window by key, swapping placements, free-frame placement, accordion marks, display names in the read model, and turning build mode on or off.
+- Tiling-tree verbs, direction addressing, summon, focus-display and next-monitor commands (MVP 03 scope, ADR-0010 "not built"). A `move-workspace` verb with a required `--display` is Issue 15; `--display focused` is accepted as an explicit summon, because the caller typed it.
+- Settings from the CLI: hotkeys, border, inset and accordion padding. Also renaming or deleting templates. In, by the owner's answers: saving and overwriting a template (`koko save`, `--overwrite`, Issue 08), app rules and preferred displays (Issue 11), and adding, renaming or deleting variants (Issue 12).
+- `--wait`, an `affected` diff in replies, `apply plan.json` transactions, an exclusive-agent mode, swapping placements, free-frame placement, accordion marks, and turning build mode on or off. Focusing a window by key (Issue 14) and display names in the read model (Issue 03) are in, by the owner's answers.
+- Zone geometry from the CLI (`zones set`, `template define`) waits for the zone-layout-editor feature. `explain --window`, template rename and delete, and a variant's remembered placements are deferred ([cli-additions-decision.md](work/cli-additions-decision.md)).
 - Zone layout editing. The zone layout editor (ADR-0012) is a separate feature.
 
 ## Owner answers
@@ -275,6 +295,14 @@ The owner answered on 2026-11-23 ([work/owner-answers-2026-11-23.md](work/owner-
 - **No `--display` means the focused display**, and a `switch` to a workspace another display shows moves focus only (ADR-0010; Contract, Display selector and Reply).
 - **Workspace selector**: number, `id:<n>` or name (Contract, Workspace selector).
 
+A second round on the same day ([work/owner-answers-2026-11-23-cli-additions.md](work/owner-answers-2026-11-23-cli-additions.md)) took every proposal in [work/cli-additions-decision.md](work/cli-additions-decision.md), which follows [work/aerospace-cli-comparison.md](work/aerospace-cli-comparison.md):
+
+- **Reads of what an agent applies:** every variant's zones and seats in `koko state`, and each template's zones in `koko templates` (Issues 03, 08).
+- **Display names** in `koko state` (Issue 03).
+- **`changed: true` for a settings write**, and **`koko save --overwrite`** (Issue 08).
+- **App rules and preferred displays**, read and written (Issue 11); **variant add, rename and delete**, with `--yes` on delete (Issue 12); **seats with no window** (Issue 13); **focus by key** (Issue 14); **`move-workspace` with a required `--display`** (Issue 15).
+- **Order:** Issues 11-15 run after Issue 10, and each adds its lines to the skill.
+
 Engineering choices that are not owner calls are fixed in the Contract and Implementation Decisions: the revision key, the exit-code map, the POSIX socket with `getpeereid` (ADR-0013, Issue 01), the hand-written parser (SW-8: no dependency), and the skill's location (Issue 10).
 
 ## Release gate
@@ -290,7 +318,7 @@ Before item 1: record the installed commit, `koko --version` and `koko ping`'s `
 5. **koko closed.** `koko --help` works, `koko ping` exits 69, `koko state` prints `"source": "file"`. With koko running, `koko state` shows `"source": "live"` and a revision that moves after ⌃⌥⌘2 and not after a click.
 6. **Trust.** Before the Accessibility grant, or with it revoked, `koko ping` shows `trust` untrusted (or revoked) and `koko switch 2` exits 4.
 7. **Busy states.** While a window is being dragged, `koko switch 3` from a second terminal does what ⌃⌥⌘3 does during a drag; with the new-workspace name prompt open, `koko switch 2` closes it as the hotkey does. Record both replies.
-8. **Commands.** `send`, `zone`, `rename`, `delete --yes`, `show-all`, `new`, `template`, `variant` and `save` each do what the matching hotkey or panel action does, and `--dry-run` moves nothing. `zone --window <key>` and `send --window <key>` move a window that is not in front without taking the keyboard.
+8. **Commands.** `send`, `zone`, `rename`, `delete --yes`, `show-all`, `new`, `template`, `variant` and `save` each do what the matching hotkey or panel action does, and `--dry-run` moves nothing. `zone --window <key>` and `send --window <key>` move a window that is not in front without taking the keyboard. Each of Issues 11-15 adds its commands to this item, checked on the commit that includes it.
 9. **Smoke and skill.** `scripts/smoke.sh setup`, `cli`, `desk_check`, `teardown` pass in that order. A fresh Claude Code session with the skill (confirm where `install.sh` linked it) arranges a workspace with `koko` only: reads the state, dry-runs, applies a variant, places a window by key, verifies. The transcript shows `--dry-run` and `--if-rev`, no synthesised hotkeys, no app launched.
 10. **Bar.** The bar still updates when the CLI switches a workspace (`deskChanged` unchanged).
 
@@ -310,6 +338,11 @@ In [`issues/`](issues/), numbered in the order they can run:
 | 08 | koko template, koko variant and koko save work without build mode | 04 | ready-for-agent |
 | 09 | koko send and koko zone move a window by its key | 05 | ready-for-agent |
 | 10 | A Claude Code skill teaches agents the koko loop | 05, 06, 07, 08, 09 | ready-for-agent |
+| 11 | koko rules, rule-set, rule-remove and prefer read and write app rules and preferred displays | 08, 10 | ready-for-agent |
+| 12 | koko variant-add, variant-rename and variant-delete work without build mode | 08, 10 | ready-for-agent |
+| 13 | koko seat and koko unseat seat an app in a zone without a window | 03, 08, 10 | ready-for-agent |
+| 14 | koko focus brings a window forward by its key | 09, 10 | ready-for-agent |
+| 15 | koko move-workspace puts a workspace on a display | 04, 10 | ready-for-agent |
 
 - 01 (the socket and `koko ping`) and 02 (the Engine request path) share no code and can run in parallel.
 - 03 needs both, and gives a live `koko state`.
@@ -318,7 +351,8 @@ In [`issues/`](issues/), numbered in the order they can run:
 - 09 needs 05, because it adds `--window` to the same `send` and `zone` commands.
 - 10 needs 05-09.
 - After 10, the owner runs the Release gate.
+- 11-15 come after 10 and are independent of each other. Suggested order: 11, 12, 13, 14, 15. Each adds its commands to `docs/spec/cli.md` and to the skill.
 
-Issues 04, 07, 08 and 09 change `Event` and edit `Tests/KokoCoreTests/Support/RandomEvents.swift` and `Tests/KokoCoreTests/RandomSequenceTests.swift`. They conflict with each other, and the relay runs them one at a time. Issue 04 adds the one `RandomEngineRun` input that drives CLI requests through `perform`; Issues 07, 08 and 09 add only `RandomEvents` branches for their new events and extend that input's command choice. Issue 03 moves the read model to schema 6 and changes `docs/spec/koko-state.md`; if MVP 03 Issue 17's spec pass runs later, it should list schema 6.
+Issues 04, 07, 08, 09, 12, 13, 14 and 15 change `Event` and edit `Tests/KokoCoreTests/Support/RandomEvents.swift` and `Tests/KokoCoreTests/RandomSequenceTests.swift`. They conflict with each other, and the relay runs them one at a time. Issue 04 adds the one `RandomEngineRun` input that drives CLI requests through `perform`; Issues 07, 08, 09 and 11-15 add only `RandomEvents` branches for their new events and extend that input's command choice. Issue 03 moves the read model to schema 6 and changes `docs/spec/koko-state.md`; if MVP 03 Issue 17's spec pass runs later, it should list schema 6.
 
 Create the ledger with `/relay-lite:ledger cli-evolution`, never by hand. Each Issue cites the spec sections it needs, because the relay agent reads only the docs listed in `.agent-relay-lite/config.json` and the Issue itself.
