@@ -20,12 +20,46 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.loginItemApprovalTitle == "Waiting for approval in System Settings…")
     }
 
-    @Test func `the border and inset rows have their titles and the inset says it waits for a relaunch`() {
+    @Test func `the border and inset rows have their titles`() {
         #expect(SettingsWindowModel.focusBorderTitle == "Focus border")
         #expect(SettingsWindowModel.focusBorderColorTitle == "Color")
         #expect(SettingsWindowModel.focusBorderWidthTitle == "Width (points)")
         #expect(SettingsWindowModel.barTopInsetTitle == "Bar top inset (points)")
-        #expect(SettingsWindowModel.barTopInsetNote == "Applies after koko relaunches.")
+    }
+
+    @Test func `the sidebar lists the pages in order, each with its title and symbol`() {
+        #expect(SettingsWindowModel.Page.allCases == [.general, .hotkeys, .apps, .displays, .appearance])
+        #expect(
+            SettingsWindowModel.Page.allCases.map(\.title) == ["General", "Hotkeys", "Apps", "Displays", "Appearance"])
+        #expect(
+            SettingsWindowModel.Page.allCases.map(\.symbol) == [
+                "gearshape", "keyboard", "square.grid.2x2", "display.2", "paintbrush",
+            ])
+    }
+
+    @Test func `a list page says how its rows work under its title, a page of settings leaves it to each row`() {
+        #expect(SettingsWindowModel.Page.hotkeys.note == SettingsWindowModel.hotkeysNote)
+        #expect(SettingsWindowModel.Page.apps.note == SettingsWindowModel.appsNote)
+        #expect(SettingsWindowModel.Page.displays.note == SettingsWindowModel.workspaceDisplaysNote)
+        #expect(SettingsWindowModel.Page.general.note == nil)
+        #expect(SettingsWindowModel.Page.appearance.note == nil)
+    }
+
+    @Test func `each setting row says what it does`() {
+        #expect(SettingsWindowModel.launchAtLoginDescription == "Opens koko when you log in.")
+        #expect(
+            SettingsWindowModel.restoreDefaultsDescription
+                == "Resets the hotkeys, the focus border width and the accordion padding.")
+        #expect(SettingsWindowModel.restoreDefaultsButtonTitle == "Restore…")
+        #expect(SettingsWindowModel.focusBorderDescription == "Draws a border around the focused window.")
+        #expect(SettingsWindowModel.focusBorderColorDescription == "The border's colour and opacity.")
+        #expect(SettingsWindowModel.focusBorderWidthDescription == "How thick the border is.")
+        #expect(
+            SettingsWindowModel.barTopInsetDescription
+                == "Space kept free at the top of each display, for a bar. Applies after koko relaunches.")
+        #expect(
+            SettingsWindowModel.accordionPaddingDescription
+                == "How far each window of an accordion zone sits from the next.")
     }
 
     @Test func `the accordion padding row has its title`() {
@@ -152,9 +186,11 @@ struct SettingsWindowModelTests {
         #expect(rows[2].selected == notConnected)
     }
 
-    @Test func `the apps and workspace displays texts`() {
-        #expect(SettingsWindowModel.appsTitle == "Apps")
+    @Test func `the apps and workspace displays notes`() {
         #expect(SettingsWindowModel.appsNote == "A new window of each app opens in its workspace.")
-        #expect(SettingsWindowModel.workspaceDisplaysTitle == "Workspace displays")
+        #expect(
+            SettingsWindowModel.workspaceDisplaysNote
+                == "When an app's rule opens its window in a hidden workspace, that workspace appears on the display picked here, if it is connected."
+        )
     }
 }

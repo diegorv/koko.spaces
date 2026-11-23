@@ -1,10 +1,11 @@
 /// What the Settings window shows: a pure projection of the login item
 /// status, koko's version, the hotkeys and those that failed to register,
-/// the app rules and the workspaces' preferred displays, with the titles of
-/// the border and inset rows, which the view draws from the Engine's
-/// settings; a sibling of the status menu model.
+/// the app rules and the workspaces' preferred displays, with the window's
+/// pages and the titles and descriptions of the border, inset and padding
+/// rows, which the view draws from the Engine's settings; a sibling of the
+/// status menu model.
 package struct SettingsWindowModel: Equatable, Sendable {
-    /// One row of the window, in the order it is drawn.
+    /// One row of the General page, in the order it is drawn.
     package enum Item: Hashable, Sendable {
         /// The "Launch at login" checkbox, ticked only while the login item is
         /// enabled (story 88).
@@ -12,6 +13,50 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// "Waiting for approval in System Settings…", which opens the Login
         /// Items pane; shown only while the login item requires approval.
         case loginItemApproval
+    }
+
+    /// A page of the window, listed in the sidebar in this order.
+    package enum Page: CaseIterable, Hashable, Sendable {
+        /// Launch at login and Restore defaults.
+        case general
+        case hotkeys
+        case apps
+        /// Each workspace's preferred display.
+        case displays
+        /// The focus border, the bar top inset and the accordion padding.
+        case appearance
+
+        package var title: String {
+            switch self {
+            case .general: "General"
+            case .hotkeys: "Hotkeys"
+            case .apps: "Apps"
+            case .displays: "Displays"
+            case .appearance: "Appearance"
+            }
+        }
+
+        /// The SF Symbol beside the title in the sidebar.
+        package var symbol: String {
+            switch self {
+            case .general: "gearshape"
+            case .hotkeys: "keyboard"
+            case .apps: "square.grid.2x2"
+            case .displays: "display.2"
+            case .appearance: "paintbrush"
+            }
+        }
+
+        /// Shown under the title of a page of list rows; nil on a page whose
+        /// rows each carry a description.
+        package var note: String? {
+            switch self {
+            case .hotkeys: SettingsWindowModel.hotkeysNote
+            case .apps: SettingsWindowModel.appsNote
+            case .displays: SettingsWindowModel.workspaceDisplaysNote
+            case .general, .appearance: nil
+            }
+        }
     }
 
     /// One hotkey row: its title is the row's, and a click records it.
@@ -30,7 +75,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
-    /// One row of the Apps section: an app rule, with the app's name.
+    /// One row of the Apps page: an app rule, with the app's name.
     package struct AppRuleItem: Hashable, Sendable {
         package let app: BundleID
         /// The name macOS shows for the app, else its bundle id.
@@ -56,10 +101,10 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
-    /// One row of the Workspace displays section, for a workspace number.
+    /// One row of the Displays page, for a workspace number.
     package struct WorkspaceDisplayItem: Hashable, Sendable {
         package let number: Int
-        /// As the Apps section's workspace picker shows the number.
+        /// As the Apps page's workspace picker shows the number.
         package let title: String
         /// "Any display", then each connected display, then "Not connected"
         /// when the saved display is not connected.
@@ -75,16 +120,22 @@ package struct SettingsWindowModel: Equatable, Sendable {
     }
 
     package static let launchAtLoginTitle = "Launch at login"
+    package static let launchAtLoginDescription = "Opens koko when you log in."
     package static let loginItemApprovalTitle = "Waiting for approval in System Settings…"
     /// The border's on/off toggle; off is no colour, so no border.
     package static let focusBorderTitle = "Focus border"
+    package static let focusBorderDescription = "Draws a border around the focused window."
     package static let focusBorderColorTitle = "Color"
+    package static let focusBorderColorDescription = "The border's colour and opacity."
     package static let focusBorderWidthTitle = "Width (points)"
+    package static let focusBorderWidthDescription = "How thick the border is."
     package static let barTopInsetTitle = "Bar top inset (points)"
+    /// Ends by saying the displays keep the inset koko launched with.
+    package static let barTopInsetDescription =
+        "Space kept free at the top of each display, for a bar. Applies after koko relaunches."
     /// The accordion padding field; a new value applies at once.
     package static let accordionPaddingTitle = "Accordion padding (points)"
-    /// Beside the inset field: the displays keep the inset koko launched with.
-    package static let barTopInsetNote = "Applies after koko relaunches."
+    package static let accordionPaddingDescription = "How far each window of an accordion zone sits from the next."
     /// The colour the toggle turns the border on with: the system blue, `#0A84FF`.
     package static let focusBorderOnColor = FocusBorderSettings.Color(
         red: 10 / 255, green: 132 / 255, blue: 1, alpha: 1)
@@ -94,13 +145,17 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let recordingPrompt = "Press keys…"
     package static let hotkeysNote =
         "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9, zones keep F1–F9, and each takes the modifiers you press."
-    package static let appsTitle = "Apps"
     package static let appsNote = "A new window of each app opens in its workspace."
-    package static let workspaceDisplaysTitle = "Workspace displays"
+    package static let workspaceDisplaysNote =
+        "When an app's rule opens its window in a hidden workspace, that workspace appears on the display picked here, if it is connected."
     package static let anyDisplayTitle = "Any display"
     /// A saved preferred display that is not connected.
     package static let notConnectedTitle = "Not connected"
     package static let restoreDefaultsTitle = "Restore defaults"
+    package static let restoreDefaultsDescription =
+        "Resets the hotkeys, the focus border width and the accordion padding."
+    /// The button beside the Restore defaults row, which asks to confirm.
+    package static let restoreDefaultsButtonTitle = "Restore…"
     package static let restoreDefaultsQuestion = "Restore the default settings?"
     package static let restoreDefaultsDetail =
         "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border colour stay."

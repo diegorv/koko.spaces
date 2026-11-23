@@ -45,7 +45,7 @@ extension Engine {
         writeSettings([.hotkeys])
     }
 
-    /// The Settings window's Apps section: a new window of `app` joins the
+    /// The Settings window's Apps page: a new window of `app` joins the
     /// workspace numbered `workspace`; nil removes the app's rule. A rule for
     /// a new app goes last, a ruled app's changes in place, and a number
     /// outside `AppRule.numbers` changes and writes nothing. The rules are
@@ -65,7 +65,7 @@ extension Engine {
         sendAppRules()
     }
 
-    /// The Settings window's Workspace displays section: the display the
+    /// The Settings window's Displays page: the display the
     /// workspace numbered `number` prefers; nil clears it. A number outside
     /// `AppRule.numbers` changes and writes nothing. The preferred displays
     /// are written, and the core uses them from the next observation on.

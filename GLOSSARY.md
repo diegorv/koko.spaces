@@ -289,7 +289,7 @@ The small window that explains the Accessibility permission and, when macOS's ow
 _Avoid_: onboarding wizard, settings window
 
 **Settings window**:
-The window with koko's settings, opened by "Settings…" (⌘,) in the menu. One window, brought to the front and reopened rather than duplicated. Its hotkey rows record a family's modifiers or a single binding's whole combination and apply at once; a combination another binding holds is refused with a message. The focus border's colour and width apply at once (no colour, no border); the bar top inset applies after a relaunch, as the window says. Restore defaults, behind a confirmation, resets the hotkeys, the border width and the accordion padding, and keeps the border colour and the inset.
+The window with koko's settings, opened by "Settings…" (⌘,) in the menu. One window, brought to the front and reopened rather than duplicated. A sidebar picks one page at a time: General, Hotkeys, Apps, Displays and Appearance. Its hotkey rows record a family's modifiers or a single binding's whole combination and apply at once; a combination another binding holds is refused with a message. The focus border's colour and width apply at once (no colour, no border); the bar top inset applies after a relaunch, as the window says. Restore defaults, behind a confirmation, resets the hotkeys, the border width and the accordion padding, and keeps the border colour and the inset.
 _Avoid_: preferences, setup window
 
 **Native tiling**:
