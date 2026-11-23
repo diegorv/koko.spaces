@@ -1,0 +1,24 @@
+# 08: A launch panel takes the seat meant for the document window
+
+**What to build:** Found in Issue 04's hand check and retest on the owner's Mac (2026-11-22, main at ea13107 installed, arrangement A; see Issue 04's Comments). TextEdit is seated in zone 2 of workspace 3, shown on the MacBook. When TextEdit is not running and opens from the Dock (`open -a TextEdit`), it first shows its Open panel. koko puts that panel in the seat's zone ((883,87,831,802)). The document window that ⌘N opens right after stays at the frame TextEdit gave it, (146,87,586,488), although `koko state` lists it in zone 6. It is never restored to the zone's frame. The same happens when an AppleScript `activate` + `make new document` launches TextEdit (the Open panel flashes, then the document window). Both failed 3 of 3. A file opened with TextEdit not running (`open -a TextEdit file.txt`, as from Finder) lands in the zone 2 of 2, and with TextEdit already running a new document lands in the zone every time. ⌃⌥⌘F1/F2 then puts the window in the zone. With this Issue, the window a person works in gets the seat's zone frame whichever way the app was opened.
+
+**Blocked by:** none
+
+**Status:** needs-triage
+
+**Notes:**
+
+- Reproduce first, in a core test: a seated app's newcomer that closes soon after (the launch panel) followed by a second newcomer of the same app (the document window) on the same display. Assert the second one ends in the zone with a restore to the zone's frame, and that the state's placement and the restore effects agree. The real Mac shows a zone placement with no restore for the second window, so the test should check both.
+- Where to look: `WorkspaceState+Observed.swift` (`apply`: `seatNewcomer`, the `belowBar` restores that run ahead of the seat's, and `seatsNewcomers`), `WorkspaceState+Seats.swift`, and `Eligibility.swift` (whether TextEdit's Open panel should count as a managed window at all; it was placed like one).
+- On the trace, the document window first shows at y 71 and is moved to y 87 by the keep-below-the-bar rule, keeping its 586x488 size. Check whether that restore replaces or overtakes the seat's.
+- Issue 03's AppleScript-launch failure (a rule's preferred display skipped when `activate` + `make new document` launches TextEdit) may share this cause. Check it once this one is fixed, and say in Comments whether it went too.
+- Only TextEdit was tried. Other apps that show a panel or a splash window at launch may do the same.
+- Multiple displays: the failure is on one display (the MacBook); not tried with the seat on the AW2724HF.
+
+- [ ] Test first: a core test with a seated app whose first newcomer goes away and whose second newcomer opens on the same display fails before the fix and passes after it. The second window ends with the zone placement and a restore to the zone's frame.
+- [ ] A launch panel that koko manages does not leave the next window of its app unrestored. Whether the panel itself is managed is decided in Eligibility and recorded in the spec.
+- [ ] `docs/spec/windows-come-and-go.md` (seats) says what happens to an app's launch panel and the window after it.
+- [ ] The typecheck check and the full suite pass.
+- [ ] Manual check after install (agent on the owner's Mac, arrangement A, recorded in Comments): with TextEdit seated in a zone of a workspace on the MacBook and not running, `open -a TextEdit` then ⌘N, an AppleScript `activate` + `make new document`, and `open -a TextEdit file.txt` each put the document window in the zone, 3 times each. TextEdit is quit afterwards and its seat is removed with ⇧-drag.
+
+## Comments
