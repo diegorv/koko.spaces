@@ -13,7 +13,7 @@ With this Issue, under the recommended defaults (Owner questions in Notes), a ne
 **Notes:**
 
 - Line numbers are from main at 52117b6.
-- Issue 16 landed at 52117b6 and changed `refresh` and `followMove` in `WorkspaceState+Observed.swift` (now `:427-505`). This Issue changes `apply` in the same file (`:272-281`, unchanged by Issue 16).
+- Issue 16 landed at 52117b6 and changed `refresh` and `followMove` in `WorkspaceState+Observed.swift` (now `:427-504`). This Issue changes `apply` in the same file (`:272-281`, unchanged by Issue 16).
 
 What the hand test does not say: whether workspace 1 was shown on the MacBook when the Terminal window opened, and whether workspace 1 already held a Terminal window (test 12 in the same run mentions a Terminal window). Under the recommended default of question 1, the hand-test case is fixed only when both hold: workspace 1 shown on the MacBook and no Terminal window in it. If workspace 1 was hidden, only an app rule (today) or question 2(b)/(c) brings the window there.
 
@@ -61,7 +61,7 @@ Owner questions (each with its options; the recommended default is the one "What
 2. Should a seat also bring a new window to a hidden workspace and switch a display (a seat implies an app rule)?
    - (a) No. A hidden workspace still needs an app rule. **Recommended.** aeroespace-space also needed `on-window-detected` for this (`gaps.json:379`). A seat-implied rule would rewrite ADR-0011's "read in one case only" (`docs/adr/0011-a-workspace-may-prefer-a-display.md:12`) and the App rule and Preferred display glossary entries (`GLOSSARY.md:71-73`, `:137-139`), and every new window of a seated app could switch a display.
    - (b) Yes, for every seated app. Needs a tie-break when several workspaces seat the app (the task names iTerm seated in workspaces 2 and 4 in the owner's settings.json, not confirmed here: the hand test names it in workspace 2 only, `hand-test.md:7`). Candidate tie-break: a workspace already shown first, then the lowest number.
-   - (c) Yes, only for an app seated in exactly one workspace's active variant, so no tie-break is needed and the owner keeps one list (the idea in `gaps.json:383`). An app seated in two workspaces needs an app rule.
+   - (c) Yes, only for an app seated in exactly one workspace's active variant, so no tie-break is needed and the owner keeps one list (the idea in `gaps.json:387`, which names the default variant). An app seated in two workspaces needs an app rule.
 3. A window moved onto another display by its app or by Accessibility: should it take the seat its app has in that display's workspace?
    - (a) No. It stays free, as Issue 04 owner answer 2.3 (consistency review) says (`04-a-preset-seats-each-app-in-its-zone.md:144`). **Recommended.** Issue 14 makes another app's move the window's frame (`14-a-free-window-keeps-the-frame-another-app-gives-it.md`). A late move by macOS when a display comes back (`docs/spec/displays.md:313`) would otherwise be snapped into a zone too.
    - (b) Yes. The change goes after `cross` in `apply` (`Observed.swift:253-256`), not in `cross`, since a free drop onto the other display also calls `cross` (`Pointer.swift:97-101`). It reverses that answer and the doc at `Membership.swift:64-65`.
