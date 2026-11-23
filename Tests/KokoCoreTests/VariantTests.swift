@@ -17,6 +17,13 @@ struct VariantTests {
     private func key(_ rawValue: Int) -> WindowKey { WindowKey(rawValue: rawValue) }
     private func member(_ rawValue: Int) -> MemberID { MemberID(rawValue: rawValue) }
 
+    private func names(_ effect: Effect, _ window: WindowKey) -> Bool {
+        switch effect {
+        case .restore(let key, _, _), .park(let key, _, _), .focus(let key, _): key == window
+        default: false
+        }
+    }
+
     private func template(_ name: String) throws -> Template {
         try #require(BuiltInTemplates.all.first { $0.name == name })
     }
@@ -210,23 +217,166 @@ struct VariantTests {
         #expect(state.windows[key(4)]?.visibility == .shown(frame: frame(0, 0.5, on: macBook)))
     }
 
-    @Test func `going into a Thirds variant with no placements puts each Full window in the first third`() throws {
-        var state = desk()
-        run(&state, [.setBuildMode(true), .chooseTemplate(try template("Full"), on: macBook.id)])
+    /// The frame of `zone`, with no accordion mark, in the MacBook's visible frame.
+    private func frame(of zone: Zone) -> Frame {
+        Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: macBook.visibleFrame.rect))
+    }
+
+    /// Appends a "thirds" variant (Thirds, no placements) seating `seats`
+    /// by zone index to the MacBook's workspace, and returns its zones.
+    @discardableResult
+    private func appendThirds(to state: inout WorkspaceState, seats: [Int: String] = [:]) throws -> [Zone] {
         let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[macBook.id] })
         let thirds = ZoneLayout(rects: try template("Thirds").zones, accordions: [], ids: &state.nextIDs)
+        var arrangement = Arrangement(zoneLayout: thirds, placements: [:])
+        for (zone, app) in seats { arrangement.seats[thirds.zones[zone].id] = [BundleID(rawValue: app)] }
+        state.workspaces[index].variants.append(
+            Variant(name: "thirds", arrangements: [state.currentConfiguration: arrangement]))
+        expectInvariantsHold(state)
+        return thirds.zones
+    }
+
+    @Test
+    func
+        `going into a Thirds variant with no placements spreads the Full windows over the thirds, the first in zone 1`()
+        throws
+    {
+        var state = desk()
+        run(&state, [.setBuildMode(true), .chooseTemplate(try template("Full"), on: macBook.id)])
+        let thirds = try appendThirds(to: &state)
+
+        let effects = run(&state, [.chooseVariant(1, on: macBook.id)])
+
+        #expect(try placement(state, 1) == .zone(id: thirds[0].id, display: macBook.id))
+        #expect(try placement(state, 2) == .zone(id: thirds[1].id, display: macBook.id))
+        let (first, second) = (frame(of: thirds[0]), frame(of: thirds[1]))
+        #expect(
+            effects == [
+                .restore(window: key(1), binding: kokoBrain, frame: first),
+                .restore(window: key(2), binding: claude, frame: second),
+            ])
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: first))
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: second))
+        #expect(try workspace(state).variants[1].arrangements[state.currentConfiguration]?.seats == [:])
+    }
+
+    @Test
+    func `from stacked to a thirds variant without seats and back to a 60 / 40 variant, no two windows share a zone`()
+        throws
+    {
+        var state = desk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[macBook.id] })
+        let configuration = state.currentConfiguration
+        let wide = ZoneLayout(
+            rects: [ZoneRect(0, 0, 0.6, 1), ZoneRect(0.6, 0, 0.4, 1)], accordions: [], ids: &state.nextIDs)
+        state.workspaces[index].variants[0].arrangements[configuration] = Arrangement(
+            zoneLayout: wide, placements: [member(1): .zone(id: wide.zones[0].id, display: macBook.id)],
+            seats: [wide.zones[0].id: [BundleID(rawValue: "dev.diegorv.KokoBrain")]])
+        var full = ZoneLayout(rects: [ZoneRect(0, 0, 1, 1)], accordions: [], ids: &state.nextIDs)
+        full.zones[0].accordion = .horizontal
+        let stacked = full.zones[0].id
         state.workspaces[index].variants.append(
             Variant(
-                name: "thirds",
-                arrangements: [state.currentConfiguration: Arrangement(zoneLayout: thirds, placements: [:])]))
-        expectInvariantsHold(state)
+                name: "stacked",
+                arrangements: [
+                    configuration: Arrangement(
+                        zoneLayout: full,
+                        placements: [
+                            member(1): .zone(id: stacked, display: macBook.id),
+                            member(2): .zone(id: stacked, display: macBook.id),
+                        ])
+                ]))
+        state.workspaces[index].activeVariant = 1
+        let thirds = try appendThirds(to: &state)
+
+        let intoThirds = run(&state, [.cycleVariant])
+
+        #expect(try placement(state, 1) == .zone(id: thirds[0].id, display: macBook.id))
+        #expect(try placement(state, 2) == .zone(id: thirds[1].id, display: macBook.id))
+        #expect(
+            intoThirds == [
+                .restore(window: key(1), binding: kokoBrain, frame: frame(of: thirds[0])),
+                .restore(window: key(2), binding: claude, frame: frame(of: thirds[1])),
+            ])
+
+        let intoWide = run(&state, [.cycleVariant])
+
+        #expect(try workspace(state).activeVariant == 0)
+        #expect(try placement(state, 1) == .zone(id: wide.zones[0].id, display: macBook.id))
+        #expect(try placement(state, 2) == .zone(id: wide.zones[1].id, display: macBook.id))
+        #expect(
+            intoWide == [
+                .restore(window: key(1), binding: kokoBrain, frame: frame(0, 0.6, on: macBook)),
+                .restore(window: key(2), binding: claude, frame: frame(0.6, 0.4, on: macBook)),
+            ])
+
+        run(&state, [.cycleVariant, .cycleVariant])
+
+        #expect(try workspace(state).activeVariant == 2)
+        #expect(try placement(state, 1) == .zone(id: thirds[0].id, display: macBook.id))
+        #expect(try placement(state, 2) == .zone(id: thirds[1].id, display: macBook.id))
+    }
+
+    @Test func `a zone the incoming variant seats an app in is not given to another window`() throws {
+        var state = desk()
+        run(&state, [.setBuildMode(true), .chooseTemplate(try template("Full"), on: macBook.id)])
+        let thirds = try appendThirds(to: &state, seats: [1: "com.apple.Notes"])
+
+        let effects = run(&state, [.chooseVariant(1, on: macBook.id)])
+
+        #expect(try placement(state, 1) == .zone(id: thirds[0].id, display: macBook.id))
+        #expect(try placement(state, 2) == .zone(id: thirds[2].id, display: macBook.id))
+        #expect(!effects.contains { names($0, key(3)) })
+    }
+
+    @Test func `a seated window takes its seat before a window mapped by overlap, which goes to the next empty zone`()
+        throws
+    {
+        var state = desk()
+        run(&state, [.setBuildMode(true), .chooseTemplate(try template("Full"), on: macBook.id)])
+        let thirds = try appendThirds(to: &state, seats: [0: "com.anthropic.claudefordesktop"])
 
         run(&state, [.chooseVariant(1, on: macBook.id)])
 
-        let first = thirds.zones[0].id
-        #expect(try placement(state, 1) == .zone(id: first, display: macBook.id))
-        #expect(try placement(state, 2) == .zone(id: first, display: macBook.id))
-        #expect(state.windows[key(1)]?.visibility == .shown(frame: frame(0, 1.0 / 3, on: macBook)))
+        #expect(try placement(state, 2) == .zone(id: thirds[0].id, display: macBook.id))
+        #expect(try placement(state, 1) == .zone(id: thirds[1].id, display: macBook.id))
+    }
+
+    @Test func `a window goes to an empty zone even when that zone does not overlap its old one`() throws {
+        var state = desk()
+        let thirds = try appendThirds(
+            to: &state, seats: [0: "com.apple.Notes", 1: "com.anthropic.claudefordesktop"])
+
+        let effects = run(&state, [.setBuildMode(true), .chooseVariant(1, on: macBook.id)])
+
+        #expect(try placement(state, 2) == .zone(id: thirds[1].id, display: macBook.id))
+        #expect(try placement(state, 1) == .zone(id: thirds[2].id, display: macBook.id))
+        #expect(!effects.contains { names($0, key(3)) })
+    }
+
+    @Test func `with every zone taken, a window goes to the zone that overlaps its old zone most`() throws {
+        var state = desk()
+        run(&state, [.setBuildMode(true), .addVariant(named: "copy", on: macBook.id), .setBuildMode(false)])
+        // Terminal's window 61 (key and member 4) opens on the MacBook and is put in the right half.
+        let terminal = [Fixtures.window(61, Frame(x: 200, y: 200, width: 400, height: 300))]
+        run(&state, [.observed(observation(state, terminal: terminal))])
+        run(&state, [.activated(pid: 501, focusedWindow: 61), .putFrontWindowInZone(2)])
+
+        run(&state, [.cycleVariant])
+
+        #expect(try workspace(state).activeVariant == 0)
+        let halves = try zones(state)
+        #expect(try placement(state, 4) == .zone(id: halves[1].id, display: macBook.id))
+    }
+
+    @Test func `a window with no place in the incoming variant keeps its side when that zone is empty`() throws {
+        var state = desk()
+        let thirds = try appendThirds(to: &state)
+
+        run(&state, [.setBuildMode(true), .chooseVariant(1, on: macBook.id)])
+
+        #expect(try placement(state, 1) == .zone(id: thirds[0].id, display: macBook.id))
+        #expect(try placement(state, 2) == .zone(id: thirds[2].id, display: macBook.id))
     }
 
     @Test func `going into a variant with no zones gives each member it does not place a free placement at its frame`()

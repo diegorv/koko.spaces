@@ -7,7 +7,8 @@ import KokoCore
 /// quit, hide and stop answering; displays are plugged, unplugged and made
 /// main; the session locks; koko quits, and relaunches from its runtime state
 /// in the same boot session or after a reboot, each launch followed by the
-/// settings' app rules; the user activates apps
+/// settings' app rules, a relaunch now and then with a variant added by hand
+/// to settings.json; the user activates apps
 /// (⌘Tab, the Dock), switches workspaces,
 /// creates new ones and confirms or cancels their name prompt, presses the
 /// switch, send and show-all hotkeys, enters and leaves build mode, picks
@@ -454,6 +455,8 @@ struct RandomEvents {
     /// A relaunch after koko stopped: mostly in the same boot session, often
     /// after a reboot, and now and then with no runtime state to read. The
     /// user who starts koko, or logs in after a reboot, is at an unlocked desk.
+    /// Now and then settings.json holds a variant added by hand
+    /// (`variantAddedByHand`).
     private mutating func relaunched(from state: WorkspaceState) throws -> Event {
         hasQuit = false
         isSessionLocked = false
@@ -463,7 +466,27 @@ struct RandomEvents {
         if roll < 0.15 { return launched() }
         if roll < 0.45 { bootSession = BootSessionID(rawValue: bootSession.rawValue + 1) }
         let persisted = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
-        return .launched(persisted: persisted, observation: observation(), bootSession: bootSession)
+        return .launched(
+            persisted: persisted, observation: observation(), bootSession: bootSession,
+            variants: variantAddedByHand(state))
+    }
+
+    /// Half the time, the variants copy of `state` with a Thirds variant
+    /// with no seats added by hand to one numbered workspace with room for
+    /// it, under one of three names (a name it already has keeps that
+    /// variant's memory); otherwise none, which changes no variant. A
+    /// variant with no placements is what a variant change spreads windows
+    /// over. Drawn from `escapes`, like
+    /// `templateWhileBuilding`.
+    private mutating func variantAddedByHand(_ state: WorkspaceState) -> [Int: [VariantDefinition]] {
+        var definitions = state.variantDefinitions
+        let numbers = definitions.filter { $0.value.count < Workspace.maximumVariants }.keys.sorted()
+        guard Bool.random(using: &escapes), let number = numbers.randomElement(using: &escapes) else { return [:] }
+        let name = "by hand \(Int.random(in: 1...3, using: &escapes))"
+        guard definitions[number]?.contains(where: { $0.name == name }) == false else { return definitions }
+        let thirds = [ZoneRect(0, 0, 1.0 / 3, 1), ZoneRect(1.0 / 3, 0, 1.0 / 3, 1), ZoneRect(2.0 / 3, 0, 1.0 / 3, 1)]
+        definitions[number]?.append(VariantDefinition(name: name, zones: thirds))
+        return definitions
     }
 
     /// An app activated with its focused window: often a window the core

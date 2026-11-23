@@ -277,7 +277,9 @@ struct VariantDefinitionsTests {
                 == .zone(id: zones[0].id, display: main))
     }
 
-    @Test func `a variant missing from the entry is removed, and the active one's placements map into the first`()
+    @Test
+    func
+        `a variant missing from the entry is removed, and the active one's placements map into the first, spread over its zones`()
         throws
     {
         let before = try desk()
@@ -288,17 +290,27 @@ struct VariantDefinitionsTests {
         let workspace = try #require(state.workspaces.first)
         #expect(workspace.variants.map(\.name) == ["wide"])
         let zones = try #require(workspace.arrangements[state.currentConfiguration]?.zoneLayout).zones
-        // Both were in the one Full zone of "stacked", which overlaps the wide zone most.
+        // Both were in the one Full zone of "stacked": member 1 takes the wide zone, which overlaps it most, and member 2 the next empty zone.
         #expect(
             workspace.arrangements[state.currentConfiguration]?.placements[member(1)]
                 == .zone(id: zones[0].id, display: main))
         #expect(
             workspace.arrangements[state.currentConfiguration]?.placements[member(2)]
-                == .zone(id: zones[0].id, display: main))
-        #expect(effects.contains { if case .restore(let window, _, _) = $0 { window == key(2) } else { false } })
+                == .zone(id: zones[1].id, display: main))
+        let visible = Fixtures.mainDisplay.visibleFrame.rect
+        #expect(
+            effects.contains(
+                .restore(
+                    window: key(2), binding: terminal12,
+                    frame: Frame(ZoneGeometry.frame(for: wide[1].fraction, in: visible))
+                )))
     }
 
-    @Test func `after a display change while quit, a removed active variant still maps into the first`() throws {
+    @Test
+    func
+        `after a display change while quit, a removed active variant still maps into the first, spread over its zones`()
+        throws
+    {
         let before = try desk()
 
         let (state, _) = relaunched(
@@ -312,7 +324,42 @@ struct VariantDefinitionsTests {
         let arrangement = try #require(workspace.arrangements[state.currentConfiguration])
         let zones = try #require(arrangement.zoneLayout).zones
         #expect(arrangement.placements[member(1)] == .zone(id: zones[0].id, display: main))
-        #expect(arrangement.placements[member(2)] == .zone(id: zones[0].id, display: main))
+        #expect(arrangement.placements[member(2)] == .zone(id: zones[1].id, display: main))
+    }
+
+    @Test func `a variant added by hand with no seats spreads the windows over its zones when it is activated`() throws
+    {
+        let before = try desk()
+        var (state, _) = relaunched(
+            before,
+            variants: [
+                1: [
+                    VariantDefinition(name: "side by side", zones: halves, seats: sideBySideSeats),
+                    VariantDefinition(name: "stacked", zones: full, seats: stackedSeats),
+                    VariantDefinition(name: "thirds", zones: thirds),
+                ]
+            ])
+
+        _ = state.handle(.cycleVariant)
+        let effects = state.handle(.cycleVariant)
+
+        expectInvariantsHold(state)
+        let workspace = try #require(state.workspaces.first)
+        #expect(workspace.variants[workspace.activeVariant].name == "thirds")
+        let arrangement = try #require(workspace.arrangements[state.currentConfiguration])
+        let zones = try #require(arrangement.zoneLayout).zones
+        #expect(arrangement.placements[member(1)] == .zone(id: zones[0].id, display: main))
+        #expect(arrangement.placements[member(2)] == .zone(id: zones[1].id, display: main))
+        let visible = Fixtures.mainDisplay.visibleFrame.rect
+        #expect(
+            effects == [
+                .restore(
+                    window: key(1), binding: terminal11,
+                    frame: Frame(ZoneGeometry.frame(for: zones[0].rect.fraction, in: visible))),
+                .restore(
+                    window: key(2), binding: terminal12,
+                    frame: Frame(ZoneGeometry.frame(for: zones[1].rect.fraction, in: visible))),
+            ])
     }
 
     @Test func `blank, repeated, tenth and out-of-square definitions are dropped`() throws {

@@ -9,14 +9,21 @@ extension WorkspaceState {
     ///    variant's memory.
     /// 2. A member it does not place whose app it seats takes that seat's
     ///    zone, on its window's display.
-    /// 3. Any other member it does not place (it joined while another variant was
-    ///    active) takes its placement in `outgoing` (by default the active
-    ///    variant's arrangement), mapped: a zone goes to the incoming zone
-    ///    that overlaps it most (the first of those equal within a tolerance,
-    ///    `ZoneLayout.zone(overlappingMost:)`), as a template choice maps it; a free placement stays as it is. With no zones in the
-    ///    incoming variant, or no placement to map, it gets a free placement
-    ///    at its window's current frame (shown, else last shown) on its
-    ///    window's display.
+    /// 3. Every other member it does not place (it joined while another
+    ///    variant was active, or the variant is new), oldest first (ascending
+    ///    member id, so the result does not depend on dictionary order),
+    ///    takes its placement in `outgoing` (by default the active variant's
+    ///    arrangement), mapped: a zone goes to the incoming zone not yet
+    ///    taken that overlaps it most, the first in layout order when
+    ///    overlaps are equal within a tolerance or none overlaps
+    ///    (`ZoneLayout.zone(overlappingMost:)`); with every zone taken, to the
+    ///    zone that overlaps it most. A zone is taken when a member is placed
+    ///    in it (by steps 1 and 2, or earlier in this step, on any display) or
+    ///    it seats an app: the gather in step 5 would fill it. A free
+    ///    placement stays as it is. With no zones in the incoming variant, or
+    ///    no placement to map, it gets a free placement at its window's
+    ///    current frame (shown, else last shown) on its window's display. No
+    ///    step records a seat.
     /// 4. The variant becomes the active one. When a display shows the
     ///    workspace, every shown member that is not left alone is restored,
     ///    in window-key order, to its placement in that display's visible
@@ -45,14 +52,21 @@ extension WorkspaceState {
                 let display = member.window.flatMap({ windows[$0]?.display })
             {
                 incoming.placements[id] = .zone(id: seat.id, display: display)
-                continue
             }
+        }
+        var taken = Set(incoming.seats.keys)
+        for case .zone(let zone, _) in incoming.placements.values { taken.insert(zone) }
+        let unplaced = workspaces[workspace].members.values.filter { incoming.placements[$0.id] == nil }
+        for member in unplaced.sorted(by: { $0.id.rawValue < $1.id.rawValue }) {
+            let id = member.id
             switch outgoing?.placements[id] {
             case .zone(let zone, let display)?:
                 if let from = outgoing?.zoneLayout?.zones.first(where: { $0.id == zone }),
-                    let to = incoming.zoneLayout?.zone(overlappingMost: from.rect)
+                    let layout = incoming.zoneLayout,
+                    let to = Self.zone(in: layout, overlappingMost: from.rect, notIn: taken)
                 {
                     incoming.placements[id] = .zone(id: to.id, display: display)
+                    taken.insert(to.id)
                 }
             case .free(let frame, let display)?:
                 incoming.placements[id] = .free(frame: frame, display: display)
@@ -87,6 +101,16 @@ extension WorkspaceState {
         }
         guard gathers else { return restores }
         return restores + gatherSeatedApps(intoWorkspaceAt: workspace, on: display)
+    }
+
+    /// The zone of `layout` not in `taken` that overlaps `rect` most, by
+    /// `ZoneLayout.zone(overlappingMost:)`; with every zone taken, the zone
+    /// of all that overlaps it most.
+    private static func zone(in layout: ZoneLayout, overlappingMost rect: ZoneRect, notIn taken: Set<ZoneID>)
+        -> Zone?
+    {
+        ZoneLayout(zones: layout.zones.filter { !taken.contains($0.id) }).zone(overlappingMost: rect)
+            ?? layout.zone(overlappingMost: rect)
     }
 
     /// The `cycleVariant` rule (⌃⌥⌘L): the workspace shown on the target

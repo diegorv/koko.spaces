@@ -49,7 +49,9 @@ struct RandomSequenceTests {
     /// display but the main one was ever given a workspace, or no switch
     /// with two displays or more left the other displays untouched, or no
     /// new window joined its app's rule's workspace and switched a display
-    /// to it, or no zoned window was reported for not fitting its zone,
+    /// to it, or no zoned window was reported for not fitting its zone, or
+    /// no variant change sent a window to an empty zone other than the one
+    /// that overlaps its old zone most,
     /// would keep the invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
@@ -95,6 +97,7 @@ struct RandomSequenceTests {
         var snaps = 0
         var zonePuts = 0
         var variantChanges = 0
+        var spreads = 0
         var accordionRelayouts = 0
         var seatedJoins = 0
         var gathers = 0
@@ -237,6 +240,7 @@ struct RandomSequenceTests {
             case .cycleVariant, .chooseVariant, .addVariant, .renameVariant, .deleteVariant:
                 let active = { (state: WorkspaceState) in state.workspaces.map { [$0.id.rawValue, $0.activeVariant] } }
                 if active(state) != active(before) { variantChanges += 1 }
+                if Self.spreadAWindow(before: before, after: state) { spreads += 1 }
                 if Self.windowsThatChangedWorkspace(before: before, after: state) > 0 { gathers += 1 }
             case .moveShownWorkspace:
                 if Self.twoDisplaysSwapped(before: before, after: state) { workspaceMoves += 1 }
@@ -295,6 +299,7 @@ struct RandomSequenceTests {
         #expect(snaps > 0, "seed \(seed)")
         #expect(zonePuts > 0, "seed \(seed)")
         #expect(variantChanges > 0, "seed \(seed)")
+        #expect(spreads > 0, "seed \(seed)")
         #expect(accordionRelayouts > 0, "seed \(seed)")
         #expect(seatedJoins > 0, "seed \(seed)")
         #expect(gathers > 0, "seed \(seed)")
@@ -593,6 +598,37 @@ struct RandomSequenceTests {
                 let display = before.displays.first(where: { $0.frame.rect.contains(candidate.frame.center) })
             else { return false }
             return before.desk.shown[display.id] != owner.id
+        }
+    }
+
+    /// True when a workspace changed variant and a member the incoming
+    /// variant neither placed nor seated in `before`, in a zone of the
+    /// outgoing one, ended in a zone other than the incoming zone that
+    /// overlaps its old zone most: that zone was taken. Variants are matched
+    /// by name, which a workspace's variants never share.
+    private static func spreadAWindow(before: WorkspaceState, after: WorkspaceState) -> Bool {
+        let configuration = after.currentConfiguration
+        return after.workspaces.contains { workspace in
+            let name = workspace.variants[workspace.activeVariant].name
+            guard let old = before.workspaces.first(where: { $0.id == workspace.id }),
+                old.variants[old.activeVariant].name != name,
+                let outgoing = old.arrangements[configuration],
+                let arrangement = workspace.arrangements[configuration],
+                let incoming = arrangement.zoneLayout
+            else { return false }
+            let previous =
+                old.variants.first(where: { $0.name == name })?.arrangements[configuration]
+                ?? Arrangement(zoneLayout: nil, placements: [:])
+            return workspace.members.values.contains { member in
+                guard previous.placements[member.id] == nil,
+                    !previous.seats.values.contains(where: { $0.contains(member.app) }),
+                    case .zone(let zone, _)? = outgoing.placements[member.id],
+                    let from = outgoing.zoneLayout?.zones.first(where: { $0.id == zone }),
+                    case .zone(let landed, _)? = arrangement.placements[member.id],
+                    let overlapping = incoming.zone(overlappingMost: from.rect)
+                else { return false }
+                return landed != overlapping.id
+            }
         }
     }
 
