@@ -39,7 +39,7 @@ final class SettingsWindowController {
                 rootView: SettingsWindowView(
                     engine: engine, hotkeys: hotkeys, launchAtLogin: launchAtLogin, version: version)))
         window.title = "koko.spaces Settings"
-        window.styleMask = [.titled, .closable]
+        window.styleMask = [.titled, .closable, .resizable]
         window.isReleasedWhenClosed = false
         return window
     }

@@ -94,8 +94,10 @@ struct SettingsWindowView: View {
                 .textSelection(.enabled)
                 .padding(.bottom, 12)
         }
+        // Shorter than the content on purpose: the grouped Form scrolls, and
+        // the window opens at a height that fits a small laptop screen.
         .frame(width: 420)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 300, idealHeight: 640)
     }
 
     /// A recorded press a row refused, shown under that row until the next recording.
