@@ -28,7 +28,7 @@ package struct UserSettings: Equatable, Sendable {
     /// workspace a ruled window opens for is shown there when it is connected.
     package var preferredDisplays: [Int: DisplayID]
 
-    /// The built-in settings by default: no border, a width of 4, no inset,
+    /// The built-in settings by default: no border, a width of 6, no inset,
     /// an accordion padding of 30, no templates of your own, today's
     /// hotkeys, no variants, no app rules, no preferred displays.
     package init(
@@ -66,10 +66,15 @@ package struct UserSettings: Equatable, Sendable {
 
     /// The first-launch copy of the `focusBorderColor`, `focusBorderWidth`
     /// and `barTopInset` defaults keys' raw values, each nil when its key is
-    /// absent. A value counts exactly as it did when koko read the keys.
+    /// absent. A value counts exactly as it did when koko read the keys,
+    /// except that an absent colour key gives `FocusBorderSettings.defaultColor`,
+    /// so a new install starts with the border on. Only this first launch
+    /// does: in `settings.json` a missing colour is how off is written.
     package init(defaultsFocusBorderColor: Any?, defaultsFocusBorderWidth: Any?, defaultsBarTopInset: Any?) {
         self.init(
-            focusBorderColor: FocusBorderSettings.color(fromDefaultsValue: defaultsFocusBorderColor),
+            focusBorderColor: defaultsFocusBorderColor == nil
+                ? FocusBorderSettings.defaultColor
+                : FocusBorderSettings.color(fromDefaultsValue: defaultsFocusBorderColor),
             focusBorderWidth: FocusBorderSettings.width(fromDefaultsValue: defaultsFocusBorderWidth),
             barTopInset: BarTopInset.points(fromDefaultsValue: defaultsBarTopInset))
     }

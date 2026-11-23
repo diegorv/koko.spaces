@@ -32,10 +32,15 @@ struct UserSettingsTests {
         #expect(UserSettings().focusBorder == nil)
     }
 
-    @Test func `no defaults values give the built-in settings`() {
+    @Test func `no defaults values give the built-in settings with the border on in the default colour`() {
+        let settings = UserSettings(
+            defaultsFocusBorderColor: nil, defaultsFocusBorderWidth: nil, defaultsBarTopInset: nil)
+
+        #expect(settings == UserSettings(focusBorderColor: FocusBorderSettings.defaultColor))
         #expect(
-            UserSettings(defaultsFocusBorderColor: nil, defaultsFocusBorderWidth: nil, defaultsBarTopInset: nil)
-                == UserSettings())
+            settings.focusBorder
+                == FocusBorderSettings.Style(
+                    color: FocusBorderSettings.color(fromDefaultsValue: "#C4A7E7")!, width: 6))
     }
 
     @Test func `the defaults values become the settings`() {

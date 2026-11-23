@@ -31,7 +31,12 @@ package enum FocusBorderSettings {
     }
 
     /// The width when the key is unset or not a positive number.
-    package static let defaultWidth = 4.0
+    package static let defaultWidth = 6.0
+
+    /// The colour of a first launch with no `focusBorderColor` defaults key,
+    /// and the one the Settings toggle turns the border on with: `#C4A7E7`,
+    /// the active colour of the owner's JankyBorders setup.
+    package static let defaultColor = Color(red: 196 / 255, green: 167 / 255, blue: 231 / 255, alpha: 1)
 
     /// True for a finite positive width: the one rule for the defaults key,
     /// `settings.json` and the Settings window's field. No upper bound.

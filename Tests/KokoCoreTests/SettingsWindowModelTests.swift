@@ -73,8 +73,8 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.accordionPaddingTitle == "Accordion padding (points)")
     }
 
-    @Test func `turning the border on starts from the system blue`() {
-        #expect(SettingsWindowModel.focusBorderOnColor == FocusBorderSettings.color(fromDefaultsValue: "#0A84FF"))
+    @Test func `turning the border on starts from the default colour`() {
+        #expect(SettingsWindowModel.focusBorderOnColor == FocusBorderSettings.color(fromDefaultsValue: "#C4A7E7"))
     }
 
     @Test func `the footer shows the version and the build`() {

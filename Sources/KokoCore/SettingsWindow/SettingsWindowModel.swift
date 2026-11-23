@@ -137,9 +137,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// The accordion padding field; a new value applies at once.
     package static let accordionPaddingTitle = "Accordion padding (points)"
     package static let accordionPaddingDescription = "How far each window of an accordion zone sits from the next."
-    /// The colour the toggle turns the border on with: the system blue, `#0A84FF`.
-    package static let focusBorderOnColor = FocusBorderSettings.Color(
-        red: 10 / 255, green: 132 / 255, blue: 1, alpha: 1)
+    /// The colour the toggle turns the border on with.
+    package static let focusBorderOnColor = FocusBorderSettings.defaultColor
     /// Shown on a hotkey row whose combination macOS or another app refused.
     package static let unavailableHotkeyNote = "Unavailable"
     /// Shown in place of the combination while a row records.

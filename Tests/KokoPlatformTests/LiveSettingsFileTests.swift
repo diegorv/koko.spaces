@@ -47,13 +47,14 @@ struct LiveSettingsFileTests {
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
     }
 
-    @Test func `with no file and no defaults keys the built-in settings are written`() throws {
+    @Test func `with no file and no defaults keys the built-in settings are written with the border on`() throws {
         defer { removeFolder() }
 
         let settings = LiveSettingsFile(folder: folder).load { _ in nil }
 
-        #expect(settings == UserSettings())
-        #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == UserSettings())
+        let expected = UserSettings(focusBorderColor: FocusBorderSettings.defaultColor)
+        #expect(settings == expected)
+        #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
     }
 
     @Test func `once the file exists the defaults keys are not read`() throws {
@@ -360,7 +361,7 @@ struct LiveSettingsFileTests {
 
         let settings = LiveSettingsFile(folder: folder).load { key in key == "barTopInset" ? NSNumber(value: 40) : nil }
 
-        #expect(settings == UserSettings(barTopInset: 40))
+        #expect(settings == UserSettings(focusBorderColor: FocusBorderSettings.defaultColor, barTopInset: 40))
         #expect(!FileManager.default.fileExists(atPath: settingsURL.path))
     }
 }
