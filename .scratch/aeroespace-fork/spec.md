@@ -1,6 +1,17 @@
 # A koko-only fork of aeroespace-space
 
-**Status:** needs-triage (the owner's answers to the questions at the end decide the architecture)
+**Status:** resolved: option C (owner, 2026-11-23). No fork. aeroespace-space is archived as a requirements record, and every use case is built in koko.
+
+## Decision, 2026-11-23
+
+The owner chose option C after a hand test of koko on their Mac (`hand-test.md`):
+
+- The owner's real `~/.config/aeroespace-spaces/presets.toml` holds one preset: workspace 2, `h_tiles`, GitHub Desktop 51.6% and Herdr 48.4%. It uses no modes, `title`/`which`, never-move, `pull`, `others`, nesting or gaps (answers question 13). koko's settings.json already holds that preset as workspace 2's Variant 1.
+- The owner already uses koko daily, and AeroSpace was not running (answers questions 1 and 4).
+- The hand test found three koko gaps and no reason for a fork. They are daily-workflow-gaps Issues 17 (an app that refuses its zone size), 18 (a seated app that opens elsewhere) and 19 (a variant without seats).
+- No visual editor is planned. If one is missed later, the path is the archived Swift zone editor (`.scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md`), not a fork.
+
+The questions at the end of this spec assumed the fork kept running. With option C they need no answer.
 
 The owner plans to fork aeroespace-space (github.com/diegorv/aeroespace-space) so that the fork works only with koko.spaces and drops AeroSpace support. This spec records what koko lacks to cover aeroespace-space's use cases, what happens to the app's UI (the Tauri + Svelte editor "AeroSpace Presets") and to its integration interface (how it talks to the window manager), and how koko and the fork could be shaped. It starts from `.scratch/daily-workflow-gaps/` and completes it.
 
