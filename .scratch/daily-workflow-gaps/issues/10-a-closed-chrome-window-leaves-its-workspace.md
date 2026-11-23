@@ -1,0 +1,22 @@
+# 10: A closed Chrome window leaves its workspace
+
+**What to build:** Found in the hand check on the owner's Mac (2026-11-22, main at ea13107 and 3ded00b, arrangement A). A Google Chrome window closed by its close button (through Accessibility, as the smoke's teardown does, or by the check) stays a member of its workspace: `koko state` keeps listing it ("about:blank - Google Chrome - …", placement zone or free, shown) while `tell application "Google Chrome" to count windows` says 0. Its CoreGraphics id stays in the window list, off screen, at the closed window's frame (for example 377983 at (-242,-996,1920,996), 379360 at (0,87,1920,803)), so the next scan never sees it go. It happened after every Chrome window the check closed. A workspace holding only such a window is not empty for koko. With this Issue, a closed window leaves its workspace on the next scan as `docs/spec/windows-come-and-go.md` ("When you close a window") says, Chrome included.
+
+**Blocked by:** none
+
+**Status:** needs-triage
+
+**Notes:**
+
+- Reproduce first on the real Mac: open a Chrome window (`open -na "Google Chrome" --args --new-window about:blank`), close it with its close button, wait two scans, and record `koko state`, the CG window list entry (on screen or not, its frame) and Chrome's AppleScript window count. Then the same with ⌘W and with Chrome's last window, to see which paths leave the CG id behind.
+- koko forgets a window when its id is gone from the CoreGraphics window list (`WorkspaceState+Observed.swift`, `WindowListReader.swift` reads `optionOnScreenOnly`), and `AccessibilityWatcher.swift` subscribes to `kAXUIElementDestroyedNotification`. Find which signal Chrome gives for a closed window that keeps its CG id (no AX element for it: `ax window <id> title` prints "not found"), and decide which one koko trusts.
+- A parked window is off screen too, so "off screen" alone cannot mean "gone": the fix must tell a parked window from a closed one.
+- Only Chrome showed it. Other Chromium and Electron apps (VS Code, Claude, KokoBrain) were not checked.
+
+- [ ] Test first: a core or Engine test with a window whose CG id stays listed but whose app no longer has it (the signal found above) fails before the fix and passes after it; the window leaves its workspace and its placements.
+- [ ] A parked window of the same app is not forgotten.
+- [ ] `docs/spec/windows-come-and-go.md` says how a closed window that keeps its CG id is noticed.
+- [ ] The typecheck check and the full suite pass.
+- [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): a Chrome window closed with its close button, with ⌘W, and Chrome's last window, each leave `koko state` within two scans; a parked Chrome window in a hidden workspace stays.
+
+## Comments
