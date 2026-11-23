@@ -41,17 +41,6 @@ struct SettingsWindowView: View {
             // grows the window past a small laptop screen.
             Form { pageContent(model) }
                 .formStyle(.grouped)
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    if let note = page.note {
-                        Text(note)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 20)
-                            .padding(.top, 12)
-                    }
-                }
                 .navigationTitle(page.title)
         }
         .alert(SettingsWindowModel.restoreDefaultsQuestion, isPresented: $isConfirmingRestore) {
@@ -105,6 +94,17 @@ struct SettingsWindowView: View {
         case .appearance:
             focusBorderSection
             layoutSection
+        }
+    }
+
+    /// The page's note on how its rows work, as the header of its one section.
+    @ViewBuilder private var note: some View {
+        if let note = page.note {
+            Text(note)
+                .font(.callout)
+                .fontWeight(.regular)
+                .foregroundStyle(.secondary)
+                .textCase(nil)
         }
     }
 
@@ -166,7 +166,7 @@ struct SettingsWindowView: View {
     /// the next press, a second click stops. A row macOS or another app
     /// refused says so beside its button.
     private func hotkeysSection(_ items: [SettingsWindowModel.HotkeyItem]) -> some View {
-        Section {
+        Section(header: note) {
             ForEach(items, id: \.self) { item in
                 LabeledContent(item.row.title) {
                     HStack {
@@ -235,6 +235,8 @@ struct SettingsWindowView: View {
                     }
                 }
             }
+        } header: {
+            note
         } footer: {
             HStack {
                 Spacer()
@@ -277,6 +279,8 @@ struct SettingsWindowView: View {
                     }
                 }
             }
+        } header: {
+            note
         } footer: {
             if let hint {
                 Text(hint)
