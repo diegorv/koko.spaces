@@ -30,7 +30,9 @@ The revision:
 
 `state.json`, `settings.json`, `snapshot.json` and the bar's notification do not change.
 
-**Files:** Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoPlatform/Engine/EngineRequest.swift (new: the envelope, the mutation, the refusal and the reply), Sources/KokoPlatform/Engine/Engine+Revision.swift (new), Sources/KokoCore/ReadModel/ReadModel.swift, Tests/KokoPlatformTests/EngineRequestTests.swift (new), Tests/KokoPlatformTests/Support/FakeRuntimeStateFile.swift, Tests/KokoPlatformTests/Support/CallLog.swift, Tests/KokoCoreTests/ReadModelTests.swift, GLOSSARY.md
+**Files:** Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoPlatform/Engine/EngineRequest.swift, Sources/KokoPlatform/Engine/Engine+Revision.swift, Sources/KokoCore/ReadModel/ReadModel.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, Tests/KokoPlatformTests/Support/FakeRuntimeStateFile.swift, Tests/KokoPlatformTests/Support/CallLog.swift, Tests/KokoCoreTests/ReadModelTests.swift, GLOSSARY.md
+
+**File notes:** New files: `EngineRequest.swift` (the envelope, the mutation, the refusal and the reply), `Engine+Revision.swift`, `EngineRequestTests.swift`.
 
 **Blocked by:** none
 

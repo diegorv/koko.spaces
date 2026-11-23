@@ -24,7 +24,9 @@
 - The first `show-all` replies `changed: true`, because Issue 03 puts `showingAll` in the read model and so in the revision key (spec, Revision). Running it while show all is on is `ok`, `changed: false`, because the second `showAll` changes nothing.
 - Leaving show all is `koko switch`, because the core has no "show all off" event. The help text and `docs/spec/cli.md` say so.
 
-**Files:** `CommandParser` and `CommandResolver`, in KokoCore where Issues 01 and 04 put them; `Sources/KokoCore/ReadModel/KokoCommand.swift` (help text); `Sources/KokoCore/DeleteConfirmation/DeleteConfirmationModel.swift`; `Tests/KokoCoreTests/CommandParserTests.swift`, `Tests/KokoCoreTests/CommandResolverTests.swift`, `Tests/KokoPlatformTests/EngineRequestTests.swift`; `docs/spec/cli.md`, `docs/spec/workspaces.md`.
+**Files:** Sources/KokoCore/Command/CommandParser.swift, Sources/KokoCore/Command/CommandResolver.swift, Sources/KokoCore/ReadModel/KokoCommand.swift, Sources/KokoCore/DeleteConfirmation/DeleteConfirmationModel.swift, Tests/KokoCoreTests/CommandParserTests.swift, Tests/KokoCoreTests/CommandResolverTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, docs/spec/cli.md, docs/spec/workspaces.md
+
+**File notes:** `CommandParser` and `CommandResolver` are in KokoCore where Issues 01 and 04 put them (find them by type name). `KokoCommand.swift`: the help text.
 
 **Blocked by:** 04
 

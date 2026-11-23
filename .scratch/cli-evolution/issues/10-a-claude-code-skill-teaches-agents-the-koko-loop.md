@@ -43,7 +43,9 @@ Install:
 
 `docs/spec/cli.md` gets its final pass, with a command index.
 
-**Files:** `skills/koko/SKILL.md` (new), `scripts/bundle.sh`, `scripts/install.sh`, `scripts/smoke.sh`, `scripts/smoke/cli.py` (new), `docs/spec/cli.md`, `docs/spec/README.md`.
+**Files:** skills/koko/SKILL.md, scripts/bundle.sh, scripts/install.sh, scripts/smoke.sh, scripts/smoke/cli.py, docs/spec/cli.md, docs/spec/README.md
+
+**File notes:** New files: `skills/koko/SKILL.md`, `scripts/smoke/cli.py`.
 
 **Blocked by:** 05, 06, 07, 08, 09
 
