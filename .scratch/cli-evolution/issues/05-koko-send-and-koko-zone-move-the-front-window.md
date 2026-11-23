@@ -17,7 +17,7 @@ During show all, `send` is allowed, as the hotkey allows it: the membership chan
 3. If there is no front window that is shown and not left alone, the command is `refused` with "no front window".
 4. Otherwise it returns `[.putFrontWindowInZone(n)]`.
 
-Both commands record a seat and move the focus exactly as their hotkeys do, because they send the hotkeys' Events. Issue 04's busy check (drag, open prompt, pending desk re-assert) and the Engine's trust and ready checks apply as for `switch`. Neither command takes `--display`. Passing one is a usage error (exit 2), decided before any connection: "koko: send acts on the focused display; it takes no --display" (or "zone ..."). For `zone`, an `<n>` that is not a whole number from 1 to 9 is also a usage error. The reply's `display` is the focused display's key (`state.targetDisplay`) for both commands, also when a send moves the window to another display.
+Both commands move the focus exactly as their hotkeys do, because they send the hotkeys' Events. `zone` records the app's seat, as ⌃⌥⌘F-n does (`snap` calls `seatApp`). `send` records none: `sendFrontWindow` moves the membership with `moveMember` and follows the target workspace's seat (`seatedZone`). During a drag, an open prompt or a pending desk re-assert they do what the hotkey does (spec, Busy states), and the Engine's trust and ready checks apply as for `switch`. Neither command takes `--display`. Passing one is a usage error (exit 2), decided before any connection: "koko: send acts on the focused display; it takes no --display" (or "zone ..."). For `zone`, an `<n>` that is not a whole number of 1 or more is also a usage error. There is no upper cap: `putFrontWindowInZone` checks only the layout's zone indices, so a number past the layout is `no_such_zone` from the resolver, with the zone numbers as choices. The reply's `display` is the focused display's key (`state.targetDisplay`) for both commands, also when a send moves the window to another display.
 
 **Files:** Sources/KokoCore/Command/CommandParser.swift, Sources/KokoCore/Command/CommandRequest.swift, Sources/KokoCore/Command/CommandResolver.swift (all from Issues 01 and 04; follow wherever those Issues put them), Sources/KokoCore/ReadModel/KokoCommand.swift (help text), Sources/KokoPlatform/CommandSocket/LiveCommandSocketServer.swift (or wherever Issue 04 routes requests: `send` and `zone` each need a routing branch that builds the mutation, as `switch` does), Sources/KokoCore/Workspace/WorkspaceState+Send.swift, Sources/KokoCore/Workspace/WorkspaceState+Zone.swift, Tests/KokoCoreTests/CommandParserTests.swift, Tests/KokoCoreTests/CommandResolverTests.swift, Tests/KokoCoreTests/KokoCommandTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, docs/spec/cli.md, docs/spec/send-and-hotkeys.md
 
@@ -27,9 +27,9 @@ Both commands record a seat and move the focus exactly as their hotkeys do, beca
 
 **Notes:**
 
-- Spec: `.scratch/cli-evolution/spec.md`. Read the Contract section (Commands and the front-window note under them, Workspace selector, Reply, Error codes and exit codes, Busy) and the Premises row "`sendFrontWindow` refuses during show all" (it does not).
+- Spec: `.scratch/cli-evolution/spec.md`. Read the Contract section (Commands and the front-window note under them, Workspace selector, Reply, Error codes and exit codes, Busy states) and the Premises row "`sendFrontWindow` refuses during show all" (it does not).
 - Line numbers are from main at e4cd69e. Issues 01-04 land before this one and add the command files, so find the code by the names given if it moved.
-- Issue 04 is the base for this Issue. Reuse its `CommandParser` flag handling, its `CommandResolver` context (Engine prompt flags) and busy check, its workspace selector and its reply. Do not add a second path. `--dry-run` and `--if-rev` need no work here: they come from `perform` (Issue 02).
+- Issue 04 is the base for this Issue. Reuse its `CommandParser` flag handling, its `CommandResolver`, its workspace selector and its reply. Do not add a second path. `--dry-run` and `--if-rev` need no work here: they come from `perform` (Issue 02).
 
 What the core does today:
 - `Event.putFrontWindowInZone(Int)` and `Event.sendFrontWindow(toNumber:)` are at `Sources/KokoCore/Events/Event.swift:34-37`. The reducer calls them at `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:85-88`.
@@ -60,11 +60,10 @@ Docs:
 - `KokoCommandTests."send --help and zone --help print the command's help and never ask koko"` (stdout names the arguments and the mutation flags, exit 0, `didAsk` false)
 - `EngineRequestTests."koko zone 1 snaps the front window and answers after the write"` (Engine from fakes as in `EngineHotkeyTests."⌃⌥⌘F2 restores the front window to zone 2's frame through the window system"`, `Tests/KokoPlatformTests/EngineHotkeyTests.swift:140-155`; the reply comes after the held `FakeRuntimeStateFile` write, has `changed: true` and the focused display, and `FakeWindowSystem.calls` ends with the restore at the zone's frame and then the focus)
 
-- [ ] Test first (SW-20): every case named in Notes fails before the change and passes after.
+- [ ] Test first: every case named in Notes fails before the change and passes after.
 - [ ] Guard (passes before and after): `SendTests`, `PutInZoneTests`, `ShowAllTests` and `EngineHotkeyTests` pass unchanged, including after the front-window guard is shared.
 - [ ] `koko send --help` and `koko zone --help` print their help from `KokoCommand.help` and never connect.
 - [ ] `docs/spec/cli.md` gains `send` and `zone`, as listed in Notes. `docs/spec/send-and-hotkeys.md` links to it from both sections.
 - [ ] The typecheck check and the full suite pass.
-- [ ] Manual check after install (arrangement A; back up `settings.json` first and restore it byte for byte, because `zone` records a seat). From a Raycast script command with Chrome in front: `~/.local/bin/koko zone 1` snaps Chrome into zone 1 and shows nothing; `~/.local/bin/koko send 3` moves Chrome to workspace 3; `~/.local/bin/koko zone 9` exits 3; during show all, `koko zone 1 --json` exits 4 with "show all is on". Never close or quit Herdr or T3 Code.
 
 ## Comments

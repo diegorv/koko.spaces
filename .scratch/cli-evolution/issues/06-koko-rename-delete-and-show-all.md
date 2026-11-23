@@ -1,6 +1,6 @@
 # 06: koko rename, koko delete and koko show-all
 
-**What to build:** Three commands on Issue 04's contract: the parser, the `CommandResolver`, the reply and the exit codes. Each resolves to an Event that exists today. No Event is added, and `state.json` and `settings.json` do not change. Each takes `--json`, `--dry-run` and `--if-rev <revision>` through Issue 04's path. Busy, trust and ready are checked as they are for `switch`.
+**What to build:** Three commands on Issue 04's contract: the parser, the `CommandResolver`, the reply and the exit codes. Each resolves to an Event that exists today. No Event is added, and `state.json` and `settings.json` do not change. Each takes `--json`, `--dry-run` and `--if-rev <revision>` through Issue 04's path. Trust and ready are checked as they are for `switch`, and busy states act as the hotkey or panel action does (spec, Busy states).
 
 `koko rename <workspace> <name>` resolves to `.rename(id, to: name)`:
 - It takes exactly two positionals. A name with spaces is quoted in the shell. A third positional, or a missing name, is a usage error (exit 2).
@@ -15,7 +15,7 @@
 - Without `--yes` and without `--dry-run`, it is a usage error (exit 2), `koko: delete needs --yes`, and it never connects. `--dry-run` with or without `--yes` is allowed. `--yes` is accepted by `delete` only. On any other command it is an unknown flag.
 - The display defaults to `focused`, as for `switch`. The resolver always sends a connected display, never nil.
 - The resolver calls `state.deleteDestination(of: id, on: display)`. When that is nil, the command is `refused` (exit 4) with the reason `koko keeps at least one workspace per display` (workspaces ≤ displays, OQ-5).
-- The other nil case of `deleteDestination` never reaches this check. That case is the workspace Cancel returns to while the name prompt is open. Issue 04's busy check already refuses every mutation while `state.namePrompt != nil`, so the CLI answers `busy` there. An unknown workspace is `no_such_workspace`, before this check.
+- The other nil case of `deleteDestination` is the workspace Cancel returns to while the name prompt is open. The CLI has no busy check, so it reaches this case and answers `refused` with that reason. An unknown workspace is `no_such_workspace`, before this check.
 - On success, and in a dry run, `messages` holds one line that names the workspace receiving the windows. It is worded exactly as the delete confirmation alert's second line, for example `Its windows stay on screen and move to “Code”.` or `Its windows come back on screen and move to “Code”.` It is a command-layer line: the HUD never shows it (spec, Reply, which lists it).
 - The app's alert is not shown, because `--yes` is the confirmation (roadmap decision 11). The reply's `display` is the delete's display.
 
@@ -32,12 +32,12 @@
 
 **Notes:**
 
-- Spec: `.scratch/cli-evolution/spec.md`, sections Contract (Commands, Workspace selector, Display selector, Reply, Error codes and exit codes, Busy) and Implementation Decisions (Pure parts in KokoCore, No ask rule). The relay agent reads only the docs in `.agent-relay-lite/config.json` and this Issue, so open the spec.
+- Spec: `.scratch/cli-evolution/spec.md`, sections Contract (Commands, Workspace selector, Display selector, Reply, Error codes and exit codes, Busy states) and Implementation Decisions (Pure parts in KokoCore, No ask rule). The relay agent reads only the docs in `.agent-relay-lite/config.json` and this Issue, so open the spec.
 - Line numbers are from main at e4cd69e. Issues 01-04 land before this one and may shift them. Find the code by the names given if it moved.
 
 What the core does today (KokoCore):
 - `Event.rename(WorkspaceID, to: String)` is at `Sources/KokoCore/Events/Event.swift:73-74`, `.showAll` at `:75-77`, and `.delete(WorkspaceID, display: DisplayID?)` at `:78-82`. They are handled at `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:119-125`. For `.delete`, a nil or disconnected display falls back to `targetDisplay` (`:125`). The resolver never relies on that fallback.
-- The `rename` rule is at `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:95-106`. It trims, ignores a blank name or an unknown id, and never changes the number. It also closes the name prompt when that prompt asks about the workspace (`:101`). The CLI never reaches that case, because busy refuses while the prompt is open.
+- The `rename` rule is at `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:95-106`. It trims, ignores a blank name or an unknown id, and never changes the number. It also closes the name prompt when that prompt asks about the workspace (`:101`). A CLI `rename` does the same, as the panel's rename does.
 - `deleteDestination(of:on:)` is at `Sources/KokoCore/Workspace/WorkspaceState+Delete.swift:12-22`. It returns nil:
   - while `workspaces.count <= displays.count` (`:13`);
   - for an unknown workspace (`:14`);
@@ -56,7 +56,6 @@ The destination wording:
 The app's alert:
 - When the app's own delete alert is open (`Sources/KokoSpaces/DeleteConfirmation.swift:10-22`) and a CLI delete lands, the alert's Delete re-checks with `isCurrent(in:)` (`DeleteConfirmationModel.swift:41-43`, called at `DeleteConfirmation.swift:20`).
 - If the CLI deleted the same workspace, `deleteDestination` is now nil, so the alert's Delete does nothing. If the CLI changed what any display shows, the alert's Delete also does nothing. No code is needed. `docs/spec/workspaces.md` "A switch during the delete alert cancels the delete" (`:146`) gains one sentence saying a CLI delete or switch has the same effect.
-- The delete alert is not one of Issue 04's busy prompts, and this Issue does not make it one.
 
 Reply `display`:
 - `rename` and `show-all` give null. Issue 04's resolution carries a nil display for them.
@@ -81,7 +80,7 @@ Test first, using `Fixtures.launchedState(displays: Fixtures.arrangementA, ...)`
   - `rename id:<n> Mail` gives the same for that id.
 - `CommandResolverTests."a delete koko refuses gives the reason"` (table):
   - On fixture A with two workspaces (as many as displays), `delete 2 --yes` is `refused` with the reason `koko keeps at least one workspace per display`, and no events are returned.
-  - With a third workspace and the name prompt open, deleting the build display's `previous` is `busy`, from Issue 04's check, and `deleteDestination` is never reached. This row pins the order, so the name-prompt case can never be answered with the wrong reason.
+  - With a third workspace and the name prompt open, deleting the build display's `previous` is `refused` with `deleteDestination`'s reason.
 - `CommandResolverTests."a delete names the workspace the windows move to"`. On fixture A, with three workspaces and the focus on the AW2724HF:
   - deleting the workspace the AW shows, with no `--display`, gives `[.delete(id, display: <AW id>)]`, the AW as display, and messages `["Its windows stay on screen and move to “<its previous's name>”."]`;
   - deleting the hidden workspace with `--display main` gives the MacBook as display and messages `["Its windows come back on screen and move to “<the MacBook's workspace's name>”."]`.
@@ -99,21 +98,14 @@ Test first, using `Fixtures.launchedState(displays: Fixtures.arrangementA, ...)`
   - `rename 1 <its current name>` gives `ok`, `changed: false`, the same revision and a null display;
   - a new name gives `changed: true`.
 
-- [ ] Test first (SW-20): every case named in Notes fails before the change and passes after.
+- [ ] Test first: every case named in Notes fails before the change and passes after.
 - [ ] Guard (passes before and after): `DeleteTests`, `DeleteConfirmationModelTests` and `ShowAllTests` pass unchanged. So do `StatusMenuModelTests` and the `KokoCommandTests` help cases. The menu's Delete and its alert behave as before.
 - [ ] `docs/spec/cli.md` gains:
   - `rename`, with the blank-name usage error, the null display, and the note that names may repeat so a later name selector can be `ambiguous`;
-  - `delete`, with the `--yes` rule, the refusal reason, the `busy` answer while the name prompt is open, the destination line in `messages`, and the note that the app's alert is not shown;
+  - `delete`, with the `--yes` rule, the refusal reasons (including the name-prompt case), the destination line in `messages`, and the note that the app's alert is not shown;
   - `show-all`, with leaving it through `koko switch`.
 
   Each gets its evidence (files and test names). `docs/spec/workspaces.md` "Delete ▸ deletes any workspace after a confirmation" (`:115`) links to it and says the CLI's `--yes` stands in for the alert. The sentence on the delete alert at `:146` is added as described in Notes.
 - [ ] The typecheck check and the full suite pass.
-- [ ] Manual check after install (owner, arrangement A, back up `settings.json` first and restore it byte for byte at the end; never close or quit Herdr or T3 Code):
-  - `koko rename 3 Mail` renames it in the menu and the bar;
-  - `koko delete Mail` exits 2 and changes nothing;
-  - `koko delete Mail --dry-run --json` names the destination in `messages` and moves nothing;
-  - `koko delete Mail --yes` deletes it, and its windows join the destination;
-  - with only as many workspaces as displays, `koko delete 2 --yes` exits 4 with the reason;
-  - `koko show-all --json` shows every parked window and says `changed: true`, `koko state` has `showingAll: true`, a second `koko show-all --json` says `changed: false`, and `koko switch 1` ends it.
 
 ## Comments

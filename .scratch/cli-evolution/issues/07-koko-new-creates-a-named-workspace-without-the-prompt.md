@@ -27,9 +27,9 @@ The reply's `workspace` is `{"id", "number", "name"}` of the new workspace. `num
 **Notes:**
 
 - Spec: `.scratch/cli-evolution/spec.md`, these sections:
-  - Contract: Commands, Reply (the `workspace` key), Display selector, Busy, Error codes and exit codes;
-  - Implementation Decisions: Displays (the new events reuse the existing rule bodies, keep the twelve invariants and get a branch in `RandomEvents` and `RandomEngineRun`);
-  - Open questions: "`koko new` creates the workspace directly…".
+  - Contract: Commands, Reply (the `workspace` key), Display selector, Busy states, Error codes and exit codes;
+  - Implementation Decisions: Displays (the new events reuse the existing rule bodies, keep the twelve invariants and get a branch in `RandomEvents` and reach `RandomEngineRun` through Issue 04's CLI input);
+  - Owner answers: CLI commands skip the name prompt and build mode, so `koko new` creates the workspace directly.
 - Owner question with a default: no prompt and no build mode. A different answer changes only this Issue.
 - Line numbers are from main at e4cd69e. Issues 01-04 add code that does not exist there yet (`CommandParser`, `CommandResolver`, `CommandReply`, `Engine.perform`). Find all of it by name.
 
@@ -48,13 +48,13 @@ What exists (KokoCore):
 The rule to add, next to `newWorkspace` in `WorkspaceState+Switch.swift`:
 - `createWorkspace(named:on:)` returns `[]` and mints nothing when the display shows no workspace (`desk.shown[display] == nil`). An orphan workspace must not be minted.
 - Otherwise it calls `mintWorkspace()`, then `rename(id, to: name)` when a name is given, then `switchTo(id, on: display)`, and returns that call's effects.
-- It does not check `namePrompt`: the switch closes the prompt and keeps the prompted workspace, as any switch does (`docs/spec/workspaces.md`, "Leaving the prompt another way keeps the new workspace"). The CLI never reaches that case, because Issue 04's busy check refuses a mutation while the name prompt is open.
-- Build mode on any display ends, as for a switch. That is not `busy` for `new`, just as it is not for `switch`.
+- It does not check `namePrompt`: the switch closes the prompt and keeps the prompted workspace, as any switch does (`docs/spec/workspaces.md`, "Leaving the prompt another way keeps the new workspace"). A CLI `new` with the name prompt open does the same (spec, Busy states).
+- Build mode on any display ends, as for a switch.
 - Invariant 10 (`Invariant.swift:28-29`, `buildDisplay` set exactly when building) holds, because build mode is never entered. Invariant 7 (`:22-23`) holds, because `mintWorkspace` picks a free number or none.
 
 CLI side:
 - Parser: `new` takes `--name <value>`, `--display <value>`, `--json`, `--dry-run` and `--if-rev <token>`. A positional argument, an unknown flag, or `--name` or `--display` without a value is a usage error (exit 2). So is a `--name` that is blank after trimming, as for `rename` (Issue 06, spec exit 2 "blank name"). The core still treats a nil or blank name as "Workspace n". The help text gains `new`.
-- Resolver: `new` resolves to `[.createWorkspace(name:display:)]`, with the display from Issue 04's display selector. The default is `focused` (`state.targetDisplay`), resolved in the loop. A display that is not connected gives `no_such_display`, and busy gives `busy`, through Issue 04's checks. The reply's `display` is the display used.
+- Resolver: `new` resolves to `[.createWorkspace(name:display:)]`, with the display from Issue 04's display selector. The default is `focused` (`state.targetDisplay`), resolved in the loop. A display that is not connected gives `no_such_display`, through Issue 04's display selector. The reply's `display` is the display used.
 - The core does not refuse duplicate names. A later name selector reports `ambiguous` (spec, Workspace selector).
 - Reply `workspace`:
   - It is the workspace in the state after the events whose id was not in the state before.
@@ -70,9 +70,9 @@ Random sequences:
   - count `createWorkspaces` when the step added a workspace and left the view not building and `namePrompt` nil;
   - expect it to be > 0 next to `newWorkspaces` (`:278`);
   - add `.createWorkspace` to `switchLeftTheOtherDisplaysAlone` (`:481-484`), so a create is also checked to leave the other displays' windows alone.
-- In `RandomEngineRun`, add an input (for example `cliNewWorkspace` in `Input`, `:15-32`) that sends `.createWorkspace(name:display:)` through an Engine entry point, as `chooseFromMenu` (`:406-417`) does for the menu. Add it to the expected list in `EngineRandomSequenceTests` (`:75-90`).
+- Extend Issue 04's `RandomEngineRun` CLI input (the one that sends requests through `engine.perform`) with a `new` request. Add no input of its own. Keep `EngineRandomSequenceTests`' expected list (`:75-90`) in step if the input's kinds are listed there.
 - Changing a roll threshold shifts every seed's sequence. Check that every existing counter stays > 0 for the three seeds, and move the slice rather than weaken a counter.
-- Conflicts: these edits touch `RandomEvents.swift` and `RandomSequenceTests.swift`, as daily-workflow-gaps Issues 18 and 19 and cli-evolution Issues 04, 08 and 09 do. Run this Issue after 18 and 19 merge, or rebase on them. The relay runs the cli-evolution event Issues one at a time.
+- Conflicts: these edits touch `RandomEvents.swift` and `RandomSequenceTests.swift`, as cli-evolution Issues 04, 08 and 09 do. The relay runs the cli-evolution event Issues one at a time.
 
 Fixtures:
 - `NewWorkspaceTests.launched(alsoNumbered:)` (`Tests/KokoCoreTests/NewWorkspaceTests.swift:13-25`) builds workspace 1 with Terminal's windows plus empty numbered workspaces.
@@ -117,14 +117,11 @@ Test first (each fails before the change):
   - The reply's `workspace` equals what a real run then returns. `changed` is true and the revision is kept.
   - `engine.state.workspaces` is unchanged, nothing is written, and `FakeWindowSystem.calls` is empty.
 
-- [ ] Test first (SW-20): every case named in Notes fails before the change and passes after.
+- [ ] Test first: every case named in Notes fails before the change and passes after.
 - [ ] Guard (passes before and after): the existing `NewWorkspaceTests`, `OtherDisplayWorkspaceTests`, `NamePromptModelTests` and `SwitchTests` cases pass unchanged. ⌃⌥⌘N and the menu's New workspace still open the prompt and enter build mode.
 - [ ] A `createWorkspaces` counter in `RandomSequenceTests` is > 0 for the three seeds. Every other guard counter stays > 0, and the invariants hold at every step. `EngineRandomSequenceTests` sees the new input for every seed.
 - [ ] `docs/spec/cli.md` gains `new`: its flags, the numbering and name rules, the reply's `workspace`, the dry run, and that it opens no prompt and enters no build mode.
 - [ ] `docs/spec/workspaces.md`: the intro (`:3`) and the numbering section (`:27`) say that `koko new` creates a workspace without the prompt, shown at once on the display it names. Add a link to `docs/spec/cli.md`, with the evidence (files and test names).
 - [ ] The typecheck check and the full suite pass.
-- [ ] Manual check after install (arrangement A):
-  - `koko new --name Mail --display main` shows an empty Mail workspace on the MacBook, with no build panel and no prompt, and the bar shows it;
-  - `koko new --dry-run --json` prints the id and number it would get, and the desk does not move.
 
 ## Comments

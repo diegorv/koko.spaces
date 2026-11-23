@@ -30,7 +30,7 @@ Output:
 
 **Notes:**
 
-- Spec: `.scratch/cli-evolution/spec.md`, sections Contract (`koko state`, Revision, exit codes), What exists and what it becomes (the `ReadModel` and `koko state` rows), and Open questions (the fallback, titles).
+- Spec: `.scratch/cli-evolution/spec.md`, sections Contract (`koko state`, Revision, exit codes), What exists and what it becomes (the `ReadModel` and `koko state` rows), and Owner answers (the file fallback).
 - Owner questions with defaults: `koko state` falls back to the file with `source: "file"`. Titles stay in the output and are not part of the revision key. A different answer changes only this Issue.
 - Line numbers are from main at e4cd69e, before Issues 01 and 02. Find the code by the names given if it moved. Issues 01 and 02 add the names this Issue builds on: `CommandRequest`, `CommandReply`, `CommandParser`, `CommandTransportResult` (`.reply`, `.notRunning`, `.notResponding`), the `ask` closure on `KokoCommand.run`, `LiveCommandSocketServer`, `LiveCommandSocketClient`, `Engine.perform(_:)`, the read request and the revision token. Read their merged code first, and use the names they shipped.
 
@@ -82,7 +82,7 @@ If the build gets too big: split the pure part (schema 6, `ReadModelLiveInputs`,
 
 Multiple displays: `displays`, `activeWorkspace` and each window's and zone's `display` already cover every display. `focusedDisplay` is new. It is the display a hotkey would act on, and `--display focused` in Issue 04 resolves to the same display. Status to record in the spec: core-tested on fixture A with focus on the AW2724HF, and Engine-tested on the fixtures the Engine tests use. Hand-checked on arrangement A in this Issue's manual check. Arrangement B, the lid closed and three displays are not tested.
 
-- [ ] Test first (SW-20): every case named in Notes under Test first fails before the change and passes after.
+- [ ] Test first: every case named in Notes under Test first fails before the change and passes after.
 - [ ] Guard: with koko not running (`ask` returns `.notRunning`), the existing `KokoCommandTests` cases for a missing, unreadable or undecodable file still exit 1 with exactly the same messages, and with no fallback line. Only the expected JSON gains the schema 6 keys.
 - [ ] Guard: `KokoCommandTests."help prints on standard output without reading the state file"` and the usage-error cases also assert that `ask` is never called. `"help says the data can lag the live desk"` and `"help says that without koko running the data is the desk as koko last saw it"` pass with the updated help.
 - [ ] Guard (passes before and after): `BarSnapshotTests`, `EngineBarSnapshotTests` and Issue 02's `ReadModelTests."the revision key ignores titles and app names"` pass unchanged. The bar snapshot output is byte-identical, and the revision key is still built with no live inputs.
@@ -92,6 +92,5 @@ Multiple displays: `displays`, `activeWorkspace` and each window's and zone's `d
 - [ ] `docs/spec/cli.md` (created by Issue 01) gains `state`: live first, the fallback, `--offline`, the 5 s timeout, `source`, and `revision` on `ping`.
 - [ ] `scripts/smoke/kk.py` was read, and `koko_state()` still parses `koko state` from both sources. It is changed only if a docstring names the read model's schema.
 - [ ] The typecheck check and the full suite pass.
-- [ ] Manual check after install (owner's Mac, arrangement A, recorded in Comments). With koko running, `koko state` shows `"source": "live"` and a `"revision"`. After ⌃⌥⌘2 the revision moves. After a click on a window or on the other display it stays the same, and `focusedDisplay` follows the click. With koko quit, `koko state` shows `"source": "file"` with the stderr line and exits 0, and `koko state --offline` does the same with no stderr line while koko runs. `scripts/smoke.sh desk_check` passes.
 
 ## Comments
