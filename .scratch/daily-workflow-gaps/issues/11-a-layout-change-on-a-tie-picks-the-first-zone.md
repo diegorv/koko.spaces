@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -19,3 +19,4 @@
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): on a workspace with two windows stacked in Full, choose Thirds in build mode; both land in the first third.
 
 ## Comments
+- 2026-11-22, owner: run it (triaged to ready-for-agent).
