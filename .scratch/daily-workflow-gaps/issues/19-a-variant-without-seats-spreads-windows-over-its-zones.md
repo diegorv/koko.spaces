@@ -66,21 +66,21 @@ Owner questions (each answer may change "What to build"; until then the recommen
    - Options: the rest go by today's overlap rule (they pile in that zone); or the rest become free at their frame. Order: member id (oldest first), or the outgoing zones' layout order then member id, or left to right by frame.
    - Recommended: the overlap rule, in member id order. Why: one rule, no wrap-around, the same input gives the same result, and `VariantTests:194` and `:486` already pin the overlap fallback. Member id order is the order windows joined, like aeroespace-space's "others appended oldest first".
 3. Which zones count as taken?
-   - Options: only a zone that holds a placed window; also a zone that seats an app, even when the app has no window there; and an accordion zone either counts as taken once it holds a window, or never counts as taken (it takes everything mapped to it).
-   - Recommended: a zone with a placed window or a seated app is taken; an accordion zone is like any zone. Why: a seated zone left free would be filled by the gather right after (`WorkspaceState+Variants.swift:88-89`), which piles again. The cost: a zone seated for an app that is not running stays empty. One rule for every zone is simpler.
+   - A. A zone that holds a placed window or seats an app, even an app with no window to bring; an accordion zone like any other.
+   - B. As A, but a seated zone counts only when the gather right after will bring a window into it (its app has a parked window in a hidden workspace, and never on a relaunch, which gathers nothing). Fewer zones left empty, but the mapping step repeats the gather's search.
+   - C. As A, but an accordion zone is never taken: every window mapped to it stacks there, as an accordion is meant to.
+   - D. A placed window only. The gather right after can snap a seated app into a zone the spread just filled, which piles again.
+   - Recommended: A. Why: a seated zone left free would be filled by the gather right after (`WorkspaceState+Variants.swift:88-89`), which piles again, and one rule for every zone is simplest. The cost: a zone seated for an app that is not running stays empty while another window may pile.
 4. Does a template choice in build mode spread too, or only a variant change?
    - Options: only a variant change (⌃⌥⌘L, the panel, deleting the active variant, the relaunch's return, a variant added by hand); or template choice too.
    - Recommended: only a variant change. Why: the owner accepted the template overlap rule (`docs/spec/build-mode-and-templates.md:89`, `:125`, `:209`, Issue 11's hand check), and `VariantTests."Halves, Full and Halves again inside one variant still go by the overlap rule, both left"` pins it. The cost: choosing Thirds over Full still piles windows in zone 1.
-5. Should a window placed by this rule also seat its app?
-   - Options: no; yes.
-   - Recommended: no. Why: seats come from the owner's own snaps (Issue 04). The new place is the variant's memory anyway, so the next round trip brings it back. A seat would also make every ⌃⌥⌘L write `settings.json`.
-
-Defaults taken (small points the questions leave open):
+Defaults taken (small points the questions leave open, or that the spec already settles):
+- Default taken: a spread place records no seat. The spec records a seat only from a snap, a drop or ⌃⌥⌘F1–F9 (`docs/spec/build-mode-and-templates.md:135`, "Recording", Issue 04), and neither today's mapping nor the gather records one (`recordsSeat: false`, `WorkspaceState+Seats.swift:106`). The new place is the variant's memory anyway, so the next visit brings it back, and `settings.json` is not written on a cycle.
 - Default taken: the relaunch's return to the first variant, deleting the active variant, and the first visit of a variant added by hand all take the new rule. `activateVariant` stays the one entry point.
 - Default taken: the spread place names the outgoing placement's display, as the mapping does today (`:55`).
 - Default taken: a left-alone window gets its spread place and is not moved, as today. A hidden workspace gets the places and no effect, as today.
 - Default taken: the pile already stored in the owner's "thirds by hand" is not cleared by koko.
-- Default taken: Issue 11's criterion "A variant with three equal zones and no remembered placement puts a full-size window in zone 1" still holds for the first window. The second now goes to zone 2. Issue 11's file is not edited; this Issue's Comments record it at build time.
+- Default taken: Issue 11's criterion "A variant with three equal zones and no remembered placement puts a full-size window in zone 1" still holds for the first window. The second now goes to zone 2. Issue 11's 2026-11-23 regression line ("thirds by hand from stacked: both windows in the first third") no longer describes a variant with no memory. Issue 11's file is not edited; this Issue's Comments record both at build time.
 
 Tests that change on purpose (the behaviour they pin changes; no other assertion changes):
 - `VariantTests."going into a Thirds variant with no placements puts each Full window in the first third"` (`Tests/KokoCoreTests/VariantTests.swift:213-230`): it expects both members in `thirds.zones[0]`. It becomes the first test-first criterion below.
