@@ -45,10 +45,12 @@ extension WorkspaceState {
     /// The `pointer` drop rule (the spec's "Core rules"). A move without ⇧
     /// onto a highlighted zone of the display under the cursor snaps: the
     /// window first crosses to the workspace shown there when that display
-    /// is not its own (`cross`), whatever display holds its dropped frame's
-    /// centre, then the placement becomes the zone in the workspace it is a
-    /// member of (the one shown on that display while invariant 4 holds) and
-    /// the window is restored to the zone's frame. A resize
+    /// is not its own or shows another workspace than its own (`cross`),
+    /// whatever display holds its dropped frame's centre, then the placement
+    /// becomes the zone in that workspace, whose layout the zone is from, and
+    /// the window is restored to the zone's frame. A display can show another
+    /// workspace than its own window's while invariant 4 waits for a desk
+    /// re-assert (a display change seen with the button down). A resize
     /// without ⇧ of a window placed in a zone by an edge inside the zone
     /// layout moves that edge's divider (`moveDividers`) on the window's own
     /// display, wherever the cursor ends. Any other move dropped
@@ -86,7 +88,9 @@ extension WorkspaceState {
         if !grab.isShiftDown, case .moving(_, let highlighted?) = drag, let target = underCursor,
             let zone = zones(on: target.id).first(where: { $0.id == highlighted })
         {
-            if target.id != own.id { cross(grab.window, to: target, at: zone.frame) }
+            if target.id != own.id || desk.shown[target.id] != workspaces[workspace].id {
+                cross(grab.window, to: target, at: zone.frame)
+            }
             guard let owner = owner(of: grab.window) else { return [] }
             return snap(grab.window, member: member, ofWorkspaceAt: owner, to: zone, on: target.id)
         }

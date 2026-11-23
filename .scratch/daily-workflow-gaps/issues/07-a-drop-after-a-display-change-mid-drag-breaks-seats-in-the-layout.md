@@ -8,15 +8,16 @@ The reviewer's trace of steps 4225–4285: the last workspace move is at step 42
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
 - Reproduce first: reduce the seed-1 run to a fixed event sequence (launch, the relaunches, the mid-drag display change at step 4282, the drop at 4285) in a core test that fails on `seatsInTheLayout`, independent of `RandomEvents` weights.
 - Multiple displays: the failure needs a display change during a drag; not hand-checked.
 
-- [ ] Test first: a fixed-sequence core test reproduces the `seatsInTheLayout` failure of a drop after a display change seen mid-drag, and passes after the fix.
-- [ ] With the fix, `RandomSequenceTests` passes for the three seeds at `workspaceMove` weight 0.005 as well as 0.012.
+- [x] Test first: a fixed-sequence core test reproduces the `seatsInTheLayout` failure of a drop after a display change seen mid-drag, and passes after the fix.
+- [x] With the fix, `RandomSequenceTests` passes for the three seeds at `workspaceMove` weight 0.005 as well as 0.012.
 
 ## Comments
 - 2026-11-22, owner: run it after Issue 08 (triaged to ready-for-agent).
+- 2026-11-22, issue/07-a-drop-after-a-display-change-mid-drag-breaks-seats-in-the-layout: a snap now joins the workspace whose zone the window is dropped on, so a drop after a replug seen mid-drag keeps seats in the layout; fixed-sequence core test added; spec states the free drop while a re-assert is pending and the seed's weight. Tests: `swift build --build-tests` 0, `scripts/lint.sh` 0, DisplayChangeKeepsWorkspacesTests 0; full suite at 8072e9d exit=0 (295 tests in 39 suites and 852 tests in 72 suites passed). Reviews: round 1 APPROVED, round 2 APPROVED (one optional nit on an untested spec sentence, left as is).

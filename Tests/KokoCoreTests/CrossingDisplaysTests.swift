@@ -476,9 +476,10 @@ struct CrossingDisplaysTests {
 
     /// While invariant 4 is suspended (a desk re-assert pending on the
     /// button), a window can be shown on a display that shows another
-    /// workspace than its own.
+    /// workspace than its own. The zone is from that workspace's layout, so
+    /// the window joins it, as on another display.
     @Test(arguments: arrangements)
-    func `a snap on the window's own display that shows another workspace writes the zone into its owner`(
+    func `a snap on the window's own display that shows another workspace moves it to that workspace, in that zone`(
         arrangement: OwnerDesk
     ) throws {
         var state = desk(arrangement)
@@ -486,9 +487,11 @@ struct CrossingDisplaysTests {
         let start = arrangement.movedToTheExternal
         state.windows[moving]?.display = external
         state.windows[moving]?.visibility = .shown(frame: start)
-        let source = owner(state, of: moving)
-        let shownThere = try index(state, of: state.desk.shown[external])
-        let before = state.workspaces[shownThere].arrangements
+        state.isDeskReassertPending = true
+        expectInvariantsHold(state)
+        let memberID = try #require(member(state, of: moving))
+        let source = try index(state, of: owner(state, of: moving))
+        let target = state.desk.shown[external]
         let titleBar = CGPoint(x: start.x + 100, y: start.y + 10)
         let cursor = CGPoint(x: titleBar.x + 20, y: titleBar.y + 20)
         let moved = Frame(x: start.x + 20, y: start.y + 20, width: start.width, height: start.height)
@@ -499,10 +502,12 @@ struct CrossingDisplaysTests {
         _ = state.handle(.pointer(.dragged(location: cursor, frame: moved)))
         let effects = state.handle(.pointer(.up(location: cursor, frame: moved)))
 
+        expectInvariantsHold(state)
         #expect(effects == [.restore(window: moving, binding: terminalBinding, frame: expected.frame)])
-        #expect(owner(state, of: moving) == source)
+        #expect(owner(state, of: moving) == target)
+        #expect(member(state, of: moving) == memberID)
         #expect(placement(state, of: moving) == .zone(id: expected.id, display: external))
-        #expect(state.workspaces[shownThere].arrangements == before)
+        #expect(state.workspaces[source].arrangements.values.allSatisfy { $0.placements[memberID] == nil })
     }
 
     @Test(arguments: arrangements)

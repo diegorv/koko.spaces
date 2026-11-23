@@ -220,6 +220,66 @@ struct DisplayChangeKeepsWorkspacesTests {
         #expect(memberships(state) == before)
     }
 
+    /// The replug gives the AW2724HF its returning workspace back while
+    /// Notes, a member of it, is held on the MacBook, which shows Workspace
+    /// 1 again: until the button is up Notes is on a display that shows
+    /// another workspace than its own. Seen in `RandomSequenceTests`, seed 1
+    /// with the `workspaceMove` weight at 0.005.
+    @Test
+    func
+        `a replug seen mid-drag takes the held window's workspace to the AW2724HF, and a drop on a MacBook zone moves it into Workspace 1's zone`()
+        throws
+    {
+        var world = world([21, 31])
+        var state = launch(Fixtures.arrangementA, world)
+        let notes = try key(state, 21)
+        let notesMember = try member(state, notes)
+        world.frames[21] = notesMovedOntoTheMacBook
+        world.frames[31] = mailMovedOntoTheMacBook
+        _ = observe(&state, macBookAlone, &world)
+        #expect(state.desk.shown == [macBook: workspace2])
+        let start = try #require(world.frames[21])
+        let titleBar = CGPoint(x: start.x + 100, y: start.y + 10)
+        func moved(to cursor: CGPoint) -> Frame {
+            Frame(
+                x: start.x + cursor.x - titleBar.x, y: start.y + cursor.y - titleBar.y, width: start.width,
+                height: start.height)
+        }
+        let first = CGPoint(x: titleBar.x + 40, y: titleBar.y + 40)
+        let cursor = CGPoint(x: 300, y: 400)
+        let leftHalf = Frame(x: 0, y: 33, width: 735, height: 857)
+        let own = try index(state, of: workspace1)
+        let left = try #require(state.workspaces[own].arrangements[arrangement]?.zoneLayout?.zones.first)
+
+        _ = state.handle(.pointer(.down(location: titleBar, window: Fixtures.listed(21, pid: 502, bounds: start))))
+        _ = state.handle(.pointer(.dragged(location: first, frame: moved(to: first))))
+        world.frames[21] = moved(to: first)
+        var replug = observation(Fixtures.arrangementA, world)
+        replug.isLeftMouseDown = true
+        #expect(state.handle(.observed(replug)) == [])
+        expectInvariantsHold(state)
+        #expect(state.isDeskReassertPending)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        #expect(state.windows[notes]?.display == macBook)
+        _ = state.handle(.pointer(.dragged(location: cursor, frame: moved(to: cursor))))
+        let effects = state.handle(.pointer(.up(location: cursor, frame: moved(to: cursor))))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.restore(window: notes, binding: binding(21), frame: leftHalf)])
+        world.apply(effects)
+        #expect(memberships(state)[notes] == workspace1)
+        #expect(
+            state.workspaces[own].arrangements[arrangement]?.placements[notesMember]
+                == .zone(id: left.id, display: macBook))
+
+        _ = observe(&state, Fixtures.arrangementA, &world)
+
+        #expect(!state.isDeskReassertPending)
+        #expect(memberships(state)[notes] == workspace1)
+        #expect(state.windows[notes]?.visibility == .shown(frame: leftHalf))
+        #expect(state.windows[notes]?.display == macBook)
+    }
+
     @Test
     func `the display just gone leaves its windows parked in their workspace at that scan and the next settled one`()
         throws
