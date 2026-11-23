@@ -18,11 +18,11 @@ Neither event emits `.focus` or `.activateKoko`, and neither changes `focusHisto
 `koko send <workspace> --window <key>` accepts every workspace selector from Issue 04, including `id:<n>` for an unnumbered workspace. Issue 05's "send needs a numbered workspace" refusal applies only without `--window`. `koko zone <n> --window <key>` acts on the window's own workspace, whichever display shows it.
 
 The resolver checks, in this order:
-1. Issue 04's busy check. The Engine's trust and ready checks run before the resolver (Issue 02).
+1. No busy check (spec, Busy states). The Engine's trust and ready checks run before the resolver (Issue 02).
 2. The key is a tracked window, else `no_such_window`, with every tracked window key as a choice (decimal strings, ascending).
 3. The window is not left alone, else `refused` with "window <key> is left alone".
 4. For `send`: the workspace selector (`no_such_workspace` with choices, or `ambiguous`). Then, if the window is already a member of that workspace, no events, so the reply is `ok: true, changed: false`. Otherwise `[.sendWindow(key, to: id)]`.
-5. For `zone`, in the core rule's order: show all on is `refused` with "show all is on". No display shows the window's workspace: `refused` with "workspace <selector> is not shown; switch to it first". The layout of that workspace on that display has fewer than n zones: `no_such_zone`, with choices `"1"`...`"k"` (empty with no layout). Otherwise `[.putWindowInZone(key, zone: n)]`.
+5. For `zone`, in the core rule's order: show all on is `refused` with "show all is on". No display shows the window's workspace: `refused` with "window <key> is not shown; switch to its workspace first". The layout of that workspace on that display has fewer than n zones: `no_such_zone`, with choices `"1"`...`"k"` (empty with no layout). Otherwise `[.putWindowInZone(key, zone: n)]`.
 
 A `zone` on a window already in zone n with its app seated there gives `changed: false`, because the revision key does not change. The event still goes through, so the window is restored to its zone frame if it had drifted.
 
@@ -38,7 +38,7 @@ Parser: `--window` takes a whole number of 1 or more. A missing value or a value
 
 **Notes:**
 
-- Spec: `.scratch/cli-evolution/spec.md`. Read the Contract section (Commands, Workspace selector, Window key, Zone number, Reply, Error codes and exit codes, Busy), Implementation Decisions (Displays, Focus, Verify gap) and Open questions (the OQ-12 and focus defaults).
+- Spec: `.scratch/cli-evolution/spec.md`. Read the Contract section (Commands, Workspace selector, Window key, Zone number, Reply, Error codes and exit codes, Busy states), Implementation Decisions (Displays, Focus, Verify gap) and Owner answers (`zone --window` records the seat; `--window` moves no focus).
 - Owner questions, answered with their recommended defaults: placing by key records a seat (OQ-12); a window whose workspace no display shows is refused rather than placed in a layout nobody sees, and the agent switches first; neither command focuses anything. A different answer changes only this Issue.
 - Line numbers are from main at e4cd69e. Issues 01-05 land before this one and add the command code (`CommandParser`, `CommandRequest`, `CommandResolver`, `CommandReply`, `Engine.perform`), so find it by name. Issue 05 may already have added a shared front-window guard (`frontWindow(on:)` or similar) to `WorkspaceState+Send.swift`; build on it.
 - Blocked by 05 because both Issues change the parsing and resolving of the same `send` and `zone` commands.
@@ -57,13 +57,12 @@ How to build it without drift:
 - With no focus step, a window snapped into a zone that is not an accordion can stay behind the windows already stacked there, because nothing raises it. This is the cost of keeping the keyboard. Say so in `docs/spec/cli.md`. Raising without focusing is out of scope.
 - If the sent window is the one with the keyboard (an agent sends its own terminal to a hidden workspace), it is parked and keeps the keyboard. That follows D5: no terminal protection.
 - Invariants that must hold after each new event (`Sources/KokoCore/Workspace/Invariant.swift`): 2, every window in exactly one workspace (`:8-9`); 3, every member placed (`:10`); 4, shown exactly when its workspace is shown, on that display (`:12-17`); 5, show all parks nothing (`:18-19`); 6, frames and free placements on a known display; 12, seats in the layout (`:34-37`).
-- If daily-workflow-gaps Issue 18 has merged (a seated app that opens elsewhere goes to its seat), add the test listed below. If not, leave it out and say so in Comments.
 
 Random coverage:
 - `Tests/KokoCoreTests/Support/RandomEvents.swift`: the header (`:1-21`) requires a branch for every new case. In `hotkeyPress` (`:175-209`), add a small chance of `.sendWindow(key, to:)` with a random tracked key, parked or shown, and a random workspace, and of `.putWindowInZone(key, zone:)` with a random key and a zone number that sometimes runs past the layout (`zoneNumber`, `:379`). Keep the draws on the `hotkeys` generator so the other branches' sequences change as little as possible.
 - `Tests/KokoCoreTests/RandomSequenceTests.swift`: its switch over the event is exhaustive (the hotkey cases are at `:197-200` and `:233-234`). Add `windowSends` (a `.sendWindow` that moved a window to another workspace) and `windowZonePuts` (a `.putWindowInZone` that changed the arrangements). Add `#expect(windowSends > 0)` and `#expect(windowZonePuts > 0)` next to `:276` and `:294`, and add them to the doc comment above the test (`:30-53`).
-- `Tests/KokoPlatformTests/Support/RandomEngineRun.swift`: the run feeds inputs through the Engine's entry points (`:5-11`). Add an input (for example `cliWindowCommand` in `Input`, `:15-32`, and a `Kind`, `:36-37`) that sends one of the two events through `engine.perform` with a `resolve` closure. That is Issue 02's entry point, the one Issue 07 uses for `createWorkspace`. If Issue 07 already added a CLI input, add these two events to it. Add it to the `expected` list in `EngineRandomSequenceTests` (around `:70-87`).
-- This Issue edits `RandomEvents.swift` and `RandomSequenceTests.swift`, as daily-workflow-gaps Issues 18 and 19 do. Run it after those merge, or rebase on them. Issues 04, 07 and 08 edit the same files, and the relay runs them one at a time.
+- `Tests/KokoPlatformTests/Support/RandomEngineRun.swift`: the run feeds inputs through the Engine's entry points (`:5-11`). Extend Issue 04's `RandomEngineRun` CLI input (the one that sends requests through `engine.perform`) with `send --window` and `zone --window` requests. Add no input of its own.
+- This Issue edits `RandomEvents.swift` and `RandomSequenceTests.swift`. Issues 04, 07 and 08 edit the same files, and the relay runs them one at a time.
 
 Docs:
 - `docs/spec/cli.md`: in the reply section, extend the `display` rule: null also for `send --window` when the window ends up parked. In the `send` and `zone` sections, document `--window`: where the key comes from, the selectors, the refusals with their codes and reasons, no focus, the seat, `display` after the command (null when parked), the not-raised note above, and that agents should prefer this form to the front-window form. Add evidence lines naming the tests below.
@@ -90,13 +89,12 @@ Docs:
 - `CommandResolverTests."send with a key to the window's own workspace answers changed false"`.
 - `EngineRequestTests."koko zone with a window key restores that window at the zone's frame"`. Build the Engine from fakes as in `EngineHotkeyTests."⌃⌥⌘F2 restores the front window to zone 2's frame through the window system"` (`Tests/KokoPlatformTests/EngineHotkeyTests.swift:140-155`), with another window focused. The reply comes after the held `FakeRuntimeStateFile` write, with `changed: true` and the display key. `FakeWindowSystem.calls` ends with the restore at the zone frame and holds no `.focus` or `.activateKoko` after the request.
 - `EngineRequestTests."koko send with a window key to a hidden workspace parks it and answers display null"`.
-- Only if daily-workflow-gaps Issue 18 has merged: `SeatsTests."an app seated by putWindowInZone opens its next window in that seat"`.
+- `SeatsTests."an app seated by putWindowInZone opens its next window in that seat"`.
 
-- [ ] Test first (SW-20): every case named in Notes fails before the change and passes after.
+- [ ] Test first: every case named in Notes fails before the change and passes after.
 - [ ] Guard (passes before and after): `SendTests`, `PutInZoneTests`, `SeatsTests`, `ShowAllTests` and `EngineHotkeyTests` pass unchanged. ⌃⌥⌘⇧N and ⌃⌥⌘F-n still move the focus as before, and `koko send`/`koko zone` without `--window` behave as Issue 05 left them.
 - [ ] `windowSends` and `windowZonePuts` in `RandomSequenceTests` are above 0 for the three seeds. Every other guard counter stays above 0. The invariants hold at every step. `EngineRandomSequenceTests` sees the new input for its seeds.
 - [ ] `docs/spec/cli.md` documents `--window` on `send` and `zone`. `docs/spec/send-and-hotkeys.md` and `docs/spec/zones-drag-and-snap.md` link to it. `docs/decisions/open-questions.md` OQ-12 records the answer for the CLI. All as listed in Notes.
 - [ ] The typecheck check and the full suite pass.
-- [ ] Manual check after install (arrangement A). Back up `settings.json` first and restore it byte for byte at the end, because `zone` records a seat. With Chrome open and not in front, take Chrome's key from `koko state`. `koko zone 2 --window <key>` snaps Chrome into zone 2 and the terminal keeps the keyboard. `koko send 4 --window <key> --json` moves it to workspace 4, with `display` null when workspace 4 is hidden. `koko zone 1 --window <key>` then exits 4 with "not shown". `koko zone 1 --window 999999` exits 3. Never close or quit Herdr or T3 Code.
 
 ## Comments
