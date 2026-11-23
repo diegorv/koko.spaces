@@ -6,7 +6,7 @@ What already passed is recorded in each Issue's Comments (hand checks of 2026-11
 
 **Files:** .scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md, .scratch/daily-workflow-gaps/issues/13-a-wide-free-window-keeps-its-width-through-a-round-trip.md, .scratch/daily-workflow-gaps/issues/14-a-free-window-keeps-the-frame-another-app-gives-it.md, .scratch/daily-workflow-gaps/issues/15-a-window-restored-onto-another-display-keeps-its-width.md, .scratch/daily-workflow-gaps/issues/16-koko-keeps-the-frame-an-app-settles-on-after-a-restore.md, .scratch/daily-workflow-gaps/issues/17-an-app-that-refuses-its-zone-size-is-reported.md, .scratch/daily-workflow-gaps/issues/18-a-seated-app-that-opens-elsewhere-goes-to-its-seat.md, .scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md
 
-**Blocked by:** 22
+**Blocked by:** 22, 23
 
 **Status:** ready-for-human
 
