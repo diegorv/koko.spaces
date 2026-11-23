@@ -15,7 +15,7 @@ With this Issue, step 3 picks among the zones that are still empty. A window the
 **Notes:**
 
 - Line numbers are from main at 3223f9c (Issue 16 done). Find the code by the names given if they moved.
-- Issue 16 changed `WorkspaceState+Observed.swift`, not the variant change. Issues 17 and 18 (needs-triage) also edit `RandomSequenceTests.swift`, `RandomEvents.swift` and `GLOSSARY.md`, and 18 edits `docs/spec/build-mode-and-templates.md`: not blocked by them, but do not run them in parallel with this one.
+- Issue 16 changed `WorkspaceState+Observed.swift`, not the variant change. Issues 17 and 18 also edit `RandomSequenceTests.swift`, `RandomEvents.swift` and `GLOSSARY.md`, and 18 edits `docs/spec/build-mode-and-templates.md`: not blocked by them, but do not run them in parallel with this one.
 
 What happens today (KokoCore):
 - Every variant change goes through `activateVariant(_:ofWorkspaceAt:outgoing:gathers:)` (`Sources/KokoCore/Workspace/WorkspaceState+Variants.swift:32-90`). Its callers are `cycleVariant` (⌃⌥⌘L, `:96-103`), `chooseVariant` (the panel, `:110-113`), `deleteVariant` of the active variant (`:153-165`, with the deleted arrangement as `outgoing` at `:164`) and the relaunch's return to the first variant (`WorkspaceState+Relaunch.swift:96`, with `gathers: false`). The event switch is `WorkspaceState+Handle.swift:107-118`.
@@ -75,7 +75,7 @@ Owner questions (each answer may change "What to build"; until then the recommen
    - Options: only a variant change (⌃⌥⌘L, the panel, deleting the active variant, the relaunch's return, a variant added by hand); or template choice too.
    - Recommended: only a variant change. Why: the owner accepted the template overlap rule (`docs/spec/build-mode-and-templates.md:89`, `:125`, `:209`, Issue 11's hand check), and `VariantTests."Halves, Full and Halves again inside one variant still go by the overlap rule, both left"` pins it. The cost: choosing Thirds over Full still piles windows in zone 1.
 Defaults taken (small points the questions leave open, or that the spec already settles):
-- Default taken: a spread place records no seat. The spec records a seat only from a snap, a drop or ⌃⌥⌘F1–F9 (`docs/spec/build-mode-and-templates.md:135`, "Recording", Issue 04), and neither today's mapping nor the gather records one (`recordsSeat: false`, `WorkspaceState+Seats.swift:106`). The new place is the variant's memory anyway, so the next visit brings it back, and `settings.json` is not written on a cycle.
+- Default taken (owner answer 5 in Comments): a spread place records no seat. The spec records a seat only from a snap, a drop or ⌃⌥⌘F1–F9 (`docs/spec/build-mode-and-templates.md:135`, "Recording", Issue 04), and neither today's mapping nor the gather records one (`recordsSeat: false`, `WorkspaceState+Seats.swift:106`). The new place is the variant's memory anyway, so the next visit brings it back, and `settings.json` is not written on a cycle.
 - Default taken: the relaunch's return to the first variant, deleting the active variant, and the first visit of a variant added by hand all take the new rule. `activateVariant` stays the one entry point.
 - Default taken: the spread place names the outgoing placement's display, as the mapping does today (`:55`).
 - Default taken: a left-alone window gets its spread place and is not moved, as today. A hidden workspace gets the places and no effect, as today.
@@ -128,7 +128,6 @@ Multiple displays: the rule works per arrangement and does not depend on the dis
 ## Comments
 
 - 2026-11-23: drafted from .scratch/aeroespace-fork/hand-test.md (finding 3); open questions in Notes.
-- 2026-11-23, review of the draft: citations checked at 3223f9c; the hand-test quote ("zone 5") corrected; the seat question became a default taken (the spec's "Recording" rule settles it); the "taken" question split into four options.
 - 2026-11-23, owner's answers: the recommended default for every owner question in Notes, so "What to build" stands as written:
   1. B (the recommended option in Notes).
   2. The overlap rule, in member id order.
@@ -136,3 +135,4 @@ Multiple displays: the rule works per arrangement and does not depend on the dis
   4. Only a variant change spreads; a template choice in build mode does not.
   5. No: a window placed by this rule does not seat its app.
   Status set to ready-for-agent.
+- 2026-11-23, review of the draft (written alongside the owner's answers, which it does not change): citations checked at 3223f9c; the hand-test quote ("zone 5") corrected; question 5 is now the first "Default taken" (the spec's "Recording" rule settles it, and answer 5 agrees); question 3 lists its options as A to D, and answer 3 is option A; test-first criterion 2 gives "stacked" the owner's accordion mark.
