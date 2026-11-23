@@ -49,11 +49,11 @@ All from 2026-11-23, in this session. They are binding.
 
 Decisions the implementer takes, stated so nobody re-asks:
 - Typed text goes to koko's prompts as pid-posted text or an AX value, and buttons are pressed through AX. Return and Esc are never posted through the HID tap.
-- A small suite-owned app, `KokoE2EWindow` (a 1×1-minimum AppKit window whose title the suite sets), is used only where a scenario checks a code path that must not depend on where macOS opens a real app's window. Story steps use real apps. TextEdit and Calculator are not used (owner request, 2026-11-22, research 09).
+- A small suite-owned app, `KokoE2EWindow` (a 1×1-minimum AppKit window whose title the suite sets), is used only where a scenario checks a code path that must not depend on where macOS opens a real app's window, and as the key sink of the hotkeys-armed canary (a Chrome sink would leave a Chrome process that can take a Chrome seat). Story steps use real apps. TextEdit and Calculator are not used (owner request, 2026-11-22, research 09).
 - Synthesized ⌘Tab does not reach the app switcher (cli-evolution spec, Problem Statement). The suite activates the app with `NSRunningApplication.activate` and the report says "activated Chrome (⌘Tab stand-in)". A real ⌘Tab is a manual check.
 - On owner input mid-run (HID idle time shorter than the suite's own last input), on SIGINT or on SIGTERM: stop all input, release modifiers and the mouse button, restore the files and the macOS settings, relaunch koko, re-home, and leave the apps the suite launched running.
 - Reports live in `~/Library/Application Support/koko-spaces-e2e/runs/<runId>/`, with `e2e/out/latest` as a symlink, so removing a worktree never loses one.
-- Run profiles: `quick` (about 10 min), `day` (about 32 min, the story), `full` (about 58 min, plus 3 with displays-02).
+- Run profiles, with 3 min of preflight and restore included: `quick` (about 10 min), `day` (about 32.5 min, the story), `full` (about 60.5 min, 63.5 with displays-02). Issue 18 re-times them.
 
 ## What exists and what it becomes
 
@@ -104,7 +104,7 @@ The CLI wrapper branches on the reply's error `code`, never on the exit code alo
 
 - **State:** live `koko state` (schema 6): displays and their shown workspace, `focusedDisplay`, windows with `key`, `windowID`, `pid`, placement and zone, zones with `number`, `accordion`, `apps` (seats), variants with `active`.
 - **Geometry, independent of koko:** a zone's expected rectangle is computed from macOS's visible frame of the display as `kh displays` reads it, minus the `barTopInset` the suite itself seeded, times the zone fractions of the template or the drag plan. It is never computed from koko's own `visibleFrame`, which would let koko's math check itself and miss the bar-inset class of bug (R3 §2.1). koko's `visibleFrame` already has the inset removed (`LiveDisplayProvider.swift:19-22`, live y = 87 on the MacBook = 33 + 54, R2), so a mismatch between the two is itself a failing checkpoint.
-- **Frames:** AX frames read by `kh` and joined to koko windows by `windowID`. Tolerance ±2 pt for native apps, ±4 pt for Electron apps after a stable-frame wait. A parked window is checked as "no part of it inside any display's visible frame", never by its exact y (macOS lifts parks 27–51 pt).
+- **Frames:** AX frames read by `kh` and joined to koko windows by `windowID`. Tolerance ±2 pt for native apps, ±4 pt for Electron apps after a stable-frame wait. A parked window is checked as "at most the one-point sliver inside any display's visible frame" (overlap ≤ 2 pt; `ParkingGeometry` keeps that sliver on purpose), never by its exact y (macOS lifts parks 27–51 pt).
 - **What koko did:** the events log (`log stream --level info`, subsystem `dev.diegorv.koko-spaces`, category `events`), captured for the whole run and sliced per step. Every "nothing changed" checkpoint names the log line that proves koko handled the input (a positive control), so a lost key never passes as "nothing moved" (R3 §2.2).
 - **HUD text:** read through AX from the KokoSpaces process (hand checks of daily-workflow-gaps 15–17 did this). The log line `announce on <screen>` says which screen. If Issue 07's probe shows AX cannot read it, the checkpoint becomes a screenshot plus the log line, and the report says so.
 - **Menu rows** read `"<name> · <n> windows"` (R2), not `"<number> · <name>"`.
