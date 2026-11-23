@@ -4,7 +4,7 @@
 
 **Blocked by:** 15
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -14,11 +14,12 @@
 - Specs: `docs/spec/zones-drag-and-snap.md` and `docs/spec/displays.md` (what updates a free placement).
 - Multiple displays: the answer can arrive on either display; both in the hand check.
 
-- [ ] Test first: a core test where a free window is restored by koko, the next observation shows the app put it at another size, and a later switch away and back restores it at the app's size. It fails before the change.
-- [ ] A core test: when the app answers with exactly koko's frame, nothing changes; a zoned window that answers with another size still goes back to its zone.
-- [ ] The specs say a free window keeps the frame its app settles on after a restore.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: a core test where a free window is restored by koko, the next observation shows the app put it at another size, and a later switch away and back restores it at the app's size. It fails before the change.
+- [x] A core test: when the app answers with exactly koko's frame, nothing changes; a zoned window that answers with another size still goes back to its zone.
+- [x] The specs say a free window keeps the frame its app settles on after a restore.
+- [x] The typecheck check and the full suite pass.
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): the owner's T3 Code window (moved, never closed) comes back from three ⌃⌥⌘→/← round trips at the width it ends at the first time, and `scripts/smoke.sh displays` passes 3 runs out of 3. Never close T3 Code or Herdr.
 
 ## Comments
 - 2026-11-23, owner: accept the app's size; open it and run it.
+- 2026-11-23, deliver (branch issue/16-koko-keeps-the-frame-an-app-settles-on-after-a-restore): a free window now keeps the frame its app answers koko's restore with on its own display (WorkspaceState+Observed.swift), with core tests in OtherAppMovesTests and specs in zones-drag-and-snap.md, displays.md and parking-and-rescue.md. Review round 1 APPROVED (fixes: parking-and-rescue.md clause limited to the mapped answer, park-point case listed as a known limitation, doc comment grammar); round 2 APPROVED with no findings. Tests: swift build --build-tests exit 0, scripts/lint.sh exit 0, OtherAppMovesTests exit 0, full suite at 652331e 882 tests in 73 suites passed. The manual check after install is still open.

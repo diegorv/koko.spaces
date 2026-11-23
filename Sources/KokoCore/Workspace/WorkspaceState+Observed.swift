@@ -410,12 +410,16 @@ extension WorkspaceState {
     /// and never while koko is still moving it (`Observation.windowsBeingMoved`),
     /// when it stays whatever its position. Once koko is not moving it, the
     /// first sighting after koko's restore landed is the answer to that
-    /// restore (`TrackedWindow.unansweredRestore`). Any later frame on its
-    /// own display other than the one seen last, and other than the one koko
-    /// moved it below the bar from (`TrackedWindow.barMovedFrom`), is a move
-    /// by another app: with the window not left alone, the left mouse button
-    /// up, the displays settled, crossings allowed (not a relaunch) and
-    /// koko's drag not holding it, its free placement follows (`followMove`).
+    /// restore (`TrackedWindow.unansweredRestore`): an answer at another
+    /// frame than the one koko asked for is the frame the app settled on,
+    /// and any later frame on its own display other than the one seen last
+    /// is a move by another app. Its free placement follows either
+    /// (`followMove`), unless the frame is the one koko moved it below the
+    /// bar from (`TrackedWindow.barMovedFrom`), with the window not left
+    /// alone, the left mouse button up, the displays settled, crossings
+    /// allowed (not a relaunch) and koko's drag not holding it. Nothing is
+    /// restored in reply, so an app that resizes the window after every
+    /// restore does not make koko loop.
     /// A shown window centred on another
     /// connected display crosses there, unless it is at its own park point or
     /// koko's drag holds it (`drag`), when the drop decides; its frame is
@@ -442,20 +446,21 @@ extension WorkspaceState {
         // The answer may predate koko's move of this window: its position
         // says nothing yet, so the recorded frame stands.
         if observation.windowsBeingMoved.contains(key) { return .stays }
-        let isAnswerToKoko = window.unansweredRestore != nil
+        let answered = window.unansweredRestore
         window.unansweredRestore = nil
-        if displays.first(where: { $0.id == window.display })?.frame.rect.contains(centre) == true {
+        if let display = displays.first(where: { $0.id == window.display }), display.frame.rect.contains(centre) {
             window.visibility = .shown(frame: candidate.frame)
             // Out of its park position for good: a stale one must not match a later frame.
             window.parkedTopLeft = nil
-            // Compared with the frame seen last, not with the placement: a
-            // free placement from another display is restored mapped, and
-            // that answer, seen again, is still koko's.
-            if !isAnswerToKoko, candidate.frame != previous, candidate.frame != window.barMovedFrom,
-                !window.isLeftAlone, isSettled, allowsCrossings, !observation.isLeftMouseDown,
-                drag.grab?.window != key
+            // The answer is compared with the frame koko asked for; a later
+            // frame with the frame seen last, not with the placement: a free
+            // placement from another display is restored mapped, and that
+            // answer, seen again, is still koko's.
+            let isChanged = answered.map { candidate.frame != $0 } ?? (candidate.frame != previous)
+            if isChanged, candidate.frame != window.barMovedFrom, !window.isLeftAlone, isSettled, allowsCrossings,
+                !observation.isLeftMouseDown, drag.grab?.window != key
             {
-                followMove(of: key, to: candidate.frame, on: window.display)
+                followMove(of: key, to: candidate.frame, on: display, isAnswer: answered != nil)
             }
             return .stays
         }
@@ -479,18 +484,24 @@ extension WorkspaceState {
 
     /// A free window's placement follows a move or resize koko did not make
     /// (daily-workflow-gaps Issue 14): Raycast, Rectangle, the app itself, a
-    /// script. The free placement of the member `key` is in the active
-    /// variant and current configuration, and takes `frame` on `display`,
-    /// the window's own. Not during show all, nor for a member of a hidden
+    /// script, and the frame its app answers koko's restore with when it
+    /// differs from the one koko asked for (`isAnswer`, Issue 16). The free
+    /// placement of the member `key` is in the active variant and current
+    /// configuration, and takes `frame` on `display`, the window's own. An
+    /// answer counts only for a placement centred on `display`: one centred
+    /// on another display was restored mapped, and macOS's answer here, clamped
+    /// on a smaller display, must not replace the window's frame there
+    /// (Issue 13). Not during show all, nor for a member of a hidden
     /// workspace, as for a drop; a zoned member keeps its zone and goes back
     /// to it on the next restore.
-    private mutating func followMove(of key: WindowKey, to frame: Frame, on display: DisplayID) {
+    private mutating func followMove(of key: WindowKey, to frame: Frame, on display: Display, isAnswer: Bool) {
         let configuration = currentConfiguration
         guard desk.view != .showingAll, let owner = owner(of: key), !isHidden(workspaces[owner].id),
             let member = workspaces[owner].members.values.first(where: { $0.window == key })?.id,
-            case .free? = workspaces[owner].arrangements[configuration]?.placements[member]
+            case .free(let placed, _)? = workspaces[owner].arrangements[configuration]?.placements[member],
+            !isAnswer || display.frame.rect.contains(placed.center)
         else { return }
-        workspaces[owner].arrangements[configuration]?.placements[member] = .free(frame: frame, display: display)
+        workspaces[owner].arrangements[configuration]?.placements[member] = .free(frame: frame, display: display.id)
     }
 
     /// How far, in points on each axis, an observed top-left may be from a

@@ -12,7 +12,8 @@ extension WorkspaceState {
     /// since, seen over the bar again at that frame, is moved again. Every
     /// restore koko sends for a window sets its
     /// `TrackedWindow.unansweredRestore`, so the frame macOS answers it with
-    /// is not taken for another app's move.
+    /// is compared with the frame koko asked for, not with the frame seen
+    /// before the restore.
     package mutating func handle(_ event: Event) -> [Effect] {
         if !isLaunched {
             switch event {

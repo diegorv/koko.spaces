@@ -4,7 +4,8 @@ import Testing
 
 /// A free window's placement follows a move or resize koko observes from
 /// any other app (Raycast, Rectangle, the app itself, a script), never
-/// koko's own (daily-workflow-gaps Issue 14). Zoned windows keep their zone.
+/// koko's own (daily-workflow-gaps Issue 14), and the frame its app settles
+/// on after koko restores it (Issue 16). Zoned windows keep their zone.
 struct OtherAppMovesTests {
     private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
     private let vimFrame = Frame(x: 600, y: 200, width: 800, height: 500)
@@ -120,21 +121,65 @@ struct OtherAppMovesTests {
                 == .free(frame: movedFrame, display: Fixtures.mainDisplay.id))
     }
 
-    @Test func `the first frame seen after koko's own restore is koko's, even when it differs, and stays koko's`()
-        throws
-    {
+    @Test func `a free window whose app answers koko's restore at another size comes back at that size`() throws {
         var state = try twoWorkspaces()
         _ = state.handle(.switchTo(workspace2))
-        _ = state.handle(.switchTo(workspace1))
-        // macOS answers the switch's restore a little off, and a later scan sees the same.
-        let answered = Frame(x: 40, y: 60, width: 790, height: 495)
+        #expect(restored(state.handle(.switchTo(workspace1)), key(1)) == terminalFrame)
+        // The app widens itself before koko first sees it, and a later scan sees the same.
+        let settled = Frame(x: 40, y: 60, width: 1000, height: 500)
 
-        _ = state.handle(workspace1Shown(terminal11At: answered))
-        _ = state.handle(workspace1Shown(terminal11At: answered))
+        _ = state.handle(workspace1Shown(terminal11At: settled))
+        _ = state.handle(workspace1Shown(terminal11At: settled))
         expectInvariantsHold(state)
         let back = switchAwayAndBack(&state)
 
-        #expect(restored(back, key(1)) == terminalFrame)
+        #expect(restored(back, key(1)) == settled)
+        #expect(
+            state.workspaces[0].arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: 1)]
+                == .free(frame: settled, display: Fixtures.mainDisplay.id))
+    }
+
+    @Test func `an app answering koko's restore with koko's own frame changes nothing`() throws {
+        var state = try twoWorkspaces()
+        _ = state.handle(.switchTo(workspace2))
+        _ = state.handle(.switchTo(workspace1))
+        let before = state.workspaces[0].arrangements[state.currentConfiguration]?.placements
+
+        _ = state.handle(workspace1Shown(terminal11At: terminalFrame))
+        expectInvariantsHold(state)
+
+        #expect(state.workspaces[0].arrangements[state.currentConfiguration]?.placements == before)
+        #expect(restored(switchAwayAndBack(&state), key(1)) == terminalFrame)
+    }
+
+    @Test func `an app that answers koko's restore partway and then resizes again keeps the last frame`() throws {
+        var state = try twoWorkspaces()
+        _ = state.handle(.switchTo(workspace2))
+        _ = state.handle(.switchTo(workspace1))
+        let partway = Frame(x: 40, y: 60, width: 900, height: 500)
+        let settled = Frame(x: 40, y: 60, width: 1000, height: 520)
+
+        _ = state.handle(workspace1Shown(terminal11At: partway))
+        _ = state.handle(workspace1Shown(terminal11At: settled))
+        expectInvariantsHold(state)
+
+        #expect(restored(switchAwayAndBack(&state), key(1)) == settled)
+    }
+
+    @Test func `a zoned window whose app answers koko's restore at another size goes back to its zone`() throws {
+        var state = try twoWorkspaces()
+        #expect(restored(state.handle(.switchTo(workspace2)), key(3)) == rightHalf)
+        let answered = Frame(x: 756, y: 33, width: 700, height: 949)
+
+        _ = state.handle(workspace2Shown(notes21At: answered))
+        _ = state.handle(workspace2Shown(notes21At: answered))
+        expectInvariantsHold(state)
+        _ = state.handle(.switchTo(workspace1))
+        expectInvariantsHold(state)
+        let back = state.handle(.switchTo(workspace2))
+
+        expectInvariantsHold(state)
+        #expect(restored(back, key(3)) == rightHalf)
     }
 
     @Test func `a frame seen while koko's restore of the window is pending does not become its placement`() throws {
@@ -280,5 +325,29 @@ struct OtherAppMovesTests {
 
         expectInvariantsHold(state)
         #expect(restored(back, key(1)) == moved)
+    }
+
+    @Test func `a window whose app widens it after ⌃⌥⌘← puts it back on the AW2724HF comes back at that width`() throws
+    {
+        var state = twoDisplays()
+        let there = state.handle(.moveShownWorkspace(.next))
+        _ = state.handle(
+            onTwoDisplays(terminal: try #require(restored(there, key(1))), notes: try #require(restored(there, key(2))))
+        )
+        #expect(restored(state.handle(.moveShownWorkspace(.previous)), key(2)) == TwoDisplayDesk.notesFrame)
+        let widened = Frame(x: -142, y: -950, width: 1200, height: 630)
+
+        _ = state.handle(onTwoDisplays(terminal: TwoDisplayDesk.terminalFrame, notes: widened))
+        _ = state.handle(onTwoDisplays(terminal: TwoDisplayDesk.terminalFrame, notes: widened))
+        expectInvariantsHold(state)
+        let thereAgain = state.handle(.moveShownWorkspace(.next))
+        _ = state.handle(
+            onTwoDisplays(
+                terminal: try #require(restored(thereAgain, key(1))), notes: try #require(restored(thereAgain, key(2))))
+        )
+        let back = state.handle(.moveShownWorkspace(.previous))
+
+        expectInvariantsHold(state)
+        #expect(restored(back, key(2)) == widened)
     }
 }
