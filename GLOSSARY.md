@@ -77,7 +77,7 @@ Where a member goes when its workspace is shown: either in a zone (snapped) or a
 _Avoid_: saved frame, position, home
 
 **Snap**:
-Dropping a dragged window on a zone, or ⌃⌥⌘ and F1–F9 for the front window. The window's frame becomes the zone's rectangle and its placement becomes that zone.
+Dropping a dragged window on a zone, or ⌃⌥⌘ and F1–F9 for the front window. koko asks for the zone's rectangle as the window's frame (an app with a larger minimum size keeps its own, and koko says so on the HUD), and its placement becomes that zone.
 _Avoid_: tile, dock, apply
 
 **Free placement**:
@@ -301,5 +301,5 @@ The early hand check, on the user's Mac, of the macOS facts later tickets rely o
 _Avoid_: smoke test, spike
 
 **HUD**:
-A small, transient on-screen message that fades by itself ("No workspace 4", "Chrome and Slack missing — Open").
+A small, transient on-screen message that fades by itself ("No workspace 4", "GitHub Desktop doesn't fit its zone: 960 × 803 pt in 735 × 803", "Chrome and Slack missing — Open").
 _Avoid_: toast, notification (that is macOS Notification Center), alert

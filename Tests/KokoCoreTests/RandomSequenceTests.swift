@@ -49,7 +49,8 @@ struct RandomSequenceTests {
     /// display but the main one was ever given a workspace, or no switch
     /// with two displays or more left the other displays untouched, or no
     /// new window joined its app's rule's workspace and switched a display
-    /// to it, would keep the invariants without testing them.
+    /// to it, or no zoned window was reported for not fitting its zone,
+    /// would keep the invariants without testing them.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
         `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot, drop where they are dragged and follow a new template`(
@@ -111,6 +112,7 @@ struct RandomSequenceTests {
         var ruledJoins = 0
         var ruledSwitches = 0
         var workspaceMoves = 0
+        var zoneSizeReports = 0
         // Six times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, and a template that
         // moves a window needs a member in a zone, which a thousand events
@@ -136,6 +138,7 @@ struct RandomSequenceTests {
             }
             switch event {
             case .observed(let observation):
+                if effects.contains(where: { if case .announce = $0 { true } else { false } }) { zoneSizeReports += 1 }
                 reparks += effects.count { if case .park = $0 { true } else { false } }
                 parkedSeenOnAnotherDisplay += Self.parkedWindowsKept(
                     onAnotherDisplayIn: observation, before: before, after: state)
@@ -307,6 +310,7 @@ struct RandomSequenceTests {
         #expect(ruledJoins > 0, "seed \(seed)")
         #expect(ruledSwitches > 0, "seed \(seed)")
         #expect(workspaceMoves > 0, "seed \(seed)")
+        #expect(zoneSizeReports > 0, "seed \(seed)")
     }
 
     /// True when `effects` restore a window that stayed shown in the same

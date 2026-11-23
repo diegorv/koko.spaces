@@ -95,7 +95,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:4-9`, `:79-81`, 
 
 `core` · `untested` · `hand-checked` · `multi-display`
 
-"No workspace n" is the only HUD message a switch or show all can show; a successful switch shows no message (the menu bar label changes, see [Menu bar and login](menu-bar-and-login.md)). The HUD is a small click-through panel in the top-right corner of the screen under the mouse pointer (AppKit's `NSScreen.main` if none matches). It stays 2.2 s, then fades over 0.35 s; a newer message replaces it at once.
+"No workspace n" is the only HUD message a switch or show all shows itself; a successful switch shows no message (the menu bar label changes, see [Menu bar and login](menu-bar-and-login.md)), though the next scan can report a zoned window that does not fit its zone (see [A window that does not fit its zone](zones-drag-and-snap.md#a-window-that-does-not-fit-its-zone)). The HUD is a small click-through panel in the top-right corner of the screen under the mouse pointer (AppKit's `NSScreen.main` if none matches). It stays 2.2 s, then fades over 0.35 s; a newer message replaces it at once.
 
 Evidence: `Sources/KokoPlatform/HUD/LiveHUD.swift:11-13`, `:27-51`, `:68-74`, `Sources/KokoPlatform/Engine/EffectDispatcher.swift:154-158` (the message text is tested through `EngineHotkeyTests` "a pressed hotkey becomes its event in the stream"; the panel itself has no test). Hand check (2026-11-21, the MacBook main with the AW2724HF above, Issue 23 Notes, `.scratch/mvp-02-daily-polish/issues/23-the-spec-records-the-multi-display-hand-checks.md`): "No workspace 9" appeared on the AW2724HF with the pointer there, and on the MacBook with the pointer there. With the AW2724HF main it was not checked.
 

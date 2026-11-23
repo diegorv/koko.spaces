@@ -6,8 +6,8 @@ import KokoPlatform
 /// gives when it answers. It records the observation time of each observation it
 /// is asked for, the last observation it returned, every window-id read, every
 /// position write and every restore, park, focus and activation of koko in order, moves its windows
-/// on restores and parks, and can hold observations and calls until a test
-/// releases them.
+/// on restores and parks (a restore no narrower than the window's minimum
+/// width), and can hold observations and calls until a test releases them.
 @MainActor
 final class FakeWindowSystem: WindowSystem {
     var apps: [ObservedApp]
@@ -55,6 +55,9 @@ final class FakeWindowSystem: WindowSystem {
     /// sat 27 to 51 points higher (Issue 05 of mvp-01-hardening), so by
     /// default the fake parks the way macOS does.
     var parkLandsAbove: Double = 40
+    /// Each window's minimum width, by CoreGraphics id: a restore narrower
+    /// than it lands at this width, as an app with a minimum size keeps it.
+    var minimumWidths: [UInt32: Double] = [:]
 
     init(apps: [ObservedApp] = []) {
         self.apps = apps
@@ -120,7 +123,10 @@ final class FakeWindowSystem: WindowSystem {
     }
 
     func restore(_ window: LiveBinding, to frame: Frame) async throws {
-        try await carryOut(.restore(window, frame), on: window) { $0 = frame }
+        let width = max(frame.width, minimumWidths[window.windowID] ?? 0)
+        try await carryOut(.restore(window, frame), on: window) {
+            $0 = Frame(x: frame.x, y: frame.y, width: width, height: frame.height)
+        }
     }
 
     func park(_ window: LiveBinding, at position: CGPoint) async throws -> CGPoint? {

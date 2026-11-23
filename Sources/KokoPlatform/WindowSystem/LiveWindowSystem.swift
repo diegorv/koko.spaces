@@ -53,7 +53,7 @@ package final class LiveWindowSystem: WindowSystem {
             ObservedApp(
                 bundleID: BundleID(rawValue: app.bundleIdentifier ?? ""), pid: app.processIdentifier,
                 processStart: Self.processStart(of: app.processIdentifier), activationPolicy: .regular, isKoko: false,
-                answer: answer)
+                answer: answer, name: app.localizedName)
         }
         let answersByPID = Dictionary(zip(apps.map(\.processIdentifier), answers)) { first, _ in first }
         // Read once, so the window is the focused window of the pid reported with it.

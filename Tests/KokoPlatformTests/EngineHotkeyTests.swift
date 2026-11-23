@@ -46,13 +46,13 @@ struct EngineHotkeyTests {
     private func makeEngine(
         settings: UserSettings = UserSettings(), windowSystem: FakeWindowSystem = FakeWindowSystem(),
         displays: [Display]? = nil, runtimeStateFile: FakeRuntimeStateFile = FakeRuntimeStateFile(),
-        barSnapshotFile: FakeBarSnapshotFile? = nil
+        barSnapshotFile: FakeBarSnapshotFile? = nil, scheduler: FakeScheduler = FakeScheduler()
     ) -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: windowSystem,
             runtimeStateFile: runtimeStateFile, bootSession: BootSessionID(rawValue: 1),
             trustSource: trustSource, nativeTilingDetector: FakeNativeTilingDetector(initial: false),
-            services: [hotkeys], hud: hud, scheduler: FakeScheduler(), barSnapshotFile: barSnapshotFile,
+            services: [hotkeys], hud: hud, scheduler: scheduler, barSnapshotFile: barSnapshotFile,
             settings: settings)
         hotkeys.engine = engine
         engine.watchTrustAndTiling()
@@ -152,6 +152,42 @@ struct EngineHotkeyTests {
 
         #expect(windowSystem.frame(of: 11) == rightHalf)
         #expect(windowSystem.calls.suffix(2) == [.restore(terminal11, rightHalf), .focus(terminal11)])
+    }
+
+    @Test
+    func `⌃⌥⌘F1 on a window whose app keeps a wider frame shows its name and size on the HUD after the next scan`()
+        async
+    {
+        let windowSystem = terminalDesk()
+        windowSystem.apps[0].name = "Terminal"
+        windowSystem.minimumWidths = [11: 960]
+        let scheduler = FakeScheduler()
+        let engine = makeEngine(windowSystem: windowSystem, scheduler: scheduler)
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        func settle() async {
+            await engine.scanning?.value
+            while engine.queuedEventCount > 0 { await Task.yield() }
+            await engine.waitForEffects()
+        }
+
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        registry.press(Hotkey(keyCode: functionKeyCodes[0], modifiers: hyper))
+        await settle()
+        #expect(windowSystem.frame(of: 11) == Frame(x: 0, y: 33, width: 960, height: 949))
+        // A scan taken when the restore landed counts as one taken while it moved.
+        scheduler.advance(by: .seconds(1))
+        engine.requestScan()
+        await settle()
+
+        #expect(hud.announcements == [Engine.grantTip, "Terminal doesn't fit its zone: 960 × 949 pt in 756 × 949"])
+
+        engine.requestScan()
+        await settle()
+        #expect(hud.announcements.count == 2)
+        engine.finish()
+        await loop.value
     }
 
     @Test func `on arrangement A with focus on the AW2724HF, ⌃⌥⌘F1 restores the AW's front window alone`() async {

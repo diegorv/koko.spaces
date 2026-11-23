@@ -3,7 +3,9 @@ import CoreGraphics
 /// An instruction the core returns for the Engine to carry out. Each window
 /// effect names the window key and the live binding to act on. In one batch
 /// every restore comes first, then every park, then the focus or koko's
-/// activation. An announcement stands alone.
+/// activation. An announcement stands alone, except that an observation's
+/// batch can end with the report of zoned windows that do not fit their
+/// zone; the Engine shows an announcement at once wherever it sits.
 package enum Effect: Equatable, Sendable {
     /// Bring the window back on screen at `frame`.
     case restore(window: WindowKey, binding: LiveBinding, frame: Frame)

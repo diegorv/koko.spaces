@@ -58,11 +58,11 @@ enum Fixtures {
     /// A running app with the given windows in its Accessibility answer.
     static func app(
         pid: Int32, bundleID: String = "com.apple.Terminal", activationPolicy: ActivationPolicy = .regular,
-        isKoko: Bool = false, windows: [WindowCandidate] = []
+        isKoko: Bool = false, windows: [WindowCandidate] = [], name: String? = nil
     ) -> ObservedApp {
         ObservedApp(
             bundleID: BundleID(rawValue: bundleID), pid: pid, processStart: Double(pid) * 10,
-            activationPolicy: activationPolicy, isKoko: isKoko, answer: .answered(windows))
+            activationPolicy: activationPolicy, isKoko: isKoko, answer: .answered(windows), name: name)
     }
 
     /// A standard, movable window at layer 0, the kind koko manages.

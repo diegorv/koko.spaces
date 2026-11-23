@@ -28,13 +28,22 @@ extension WorkspaceState {
     /// keeps its free placement instead of going to its app's seat.
     ///
     /// It first decides what each sighting means (`decide`), then applies
-    /// that decision (`apply`).
+    /// that decision (`apply`). The effects end with one announcement when
+    /// any zoned window answered koko's restore larger than the frame koko
+    /// asked for (`Refresh.doesNotFit`): one line per window, in window-key
+    /// order, identical lines once.
     mutating func observe(_ observation: Observation, allowsCrossings: Bool = true, seatsNewcomers: Bool = true)
         -> [Effect]
     {
         guard isLaunched, !observation.isSessionLocked, !observation.displays.isEmpty else { return [] }
         guard let decision = decide(observation, allowsCrossings: allowsCrossings) else { return [] }
-        return apply(decision, of: observation, seatsNewcomers: seatsNewcomers)
+        let effects = apply(decision, of: observation, seatsNewcomers: seatsNewcomers)
+        var lines: [String] = []
+        for key in decision.misfits.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let line = decision.misfits[key], !lines.contains(line) else { continue }
+            lines.append(line)
+        }
+        return lines.isEmpty ? effects : effects + [.announce(lines.joined(separator: "\n"))]
     }
 
     /// What an observation means for the tracked windows and for the new
@@ -66,6 +75,9 @@ extension WorkspaceState {
         /// point. A tab swap's escape is not here: `apply` finds it when it
         /// refreshes the swapped window.
         let escaped: Set<WindowKey>
+        /// Zoned windows that answered koko's restore larger than asked
+        /// (`Refresh.doesNotFit`), each with its line of the size report.
+        let misfits: [WindowKey: String]
     }
 
     /// A new managed window and the display that holds its centre.
@@ -127,11 +139,14 @@ extension WorkspaceState {
         var strays: [(app: ObservedApp, candidate: WindowCandidate)] = []
         var crossings: [WindowKey: (display: Display, frame: Frame)] = [:]
         var escaped: Set<WindowKey> = []
-        func record(_ outcome: Refresh, of key: WindowKey) {
+        var misfits: [WindowKey: String] = [:]
+        func record(_ outcome: Refresh, of key: WindowKey, app: ObservedApp, answer: Frame) {
             switch outcome {
             case .stays: break
             case .crosses(let display, let frame): crossings[key] = (display, frame)
             case .escaped: escaped.insert(key)
+            case .doesNotFit(let asked):
+                misfits[key] = Self.zoneSizeLine(app: app.name ?? app.bundleID.rawValue, answer: answer, asked: asked)
             }
         }
         for app in observation.apps {
@@ -143,7 +158,7 @@ extension WorkspaceState {
                         refresh(
                             key, from: candidate, main: main, observation: observation,
                             isSettled: isSettled, allowsCrossings: allowsCrossings),
-                        of: key)
+                        of: key, app: app, answer: candidate.frame)
                 } else if eligibility.isManaged(candidate, of: app, at: observation.time) {
                     if let display = displays.first(where: { $0.frame.rect.contains(candidate.frame.center) }) {
                         joining.append(Newcomer(app: app, candidate: candidate, display: display))
@@ -196,7 +211,7 @@ extension WorkspaceState {
             main: main, isSettled: isSettled, allowsCrossings: allowsCrossings, wasLeftAlone: wasLeftAlone,
             gone: gone, crossings: crossings, tabSwaps: tabSwaps,
             newcomers: joining.indices.filter { !swapped.contains($0) }.map { joining[$0] },
-            escaped: escaped)
+            escaped: escaped, misfits: misfits)
     }
 
     /// Whether `observation` shows the displays the state holds: the same
@@ -237,7 +252,7 @@ extension WorkspaceState {
                 swap.window, from: swap.candidate, main: main, observation: observation, isSettled: isSettled,
                 allowsCrossings: decision.allowsCrossings)
             {
-            case .stays: break
+            case .stays, .doesNotFit: break
             case .crosses(let display, let frame): crossings[swap.window] = (display, frame)
             case .escaped: escaped.insert(swap.window)
             }
@@ -384,6 +399,9 @@ extension WorkspaceState {
         case crosses(Display, frame: Frame)
         /// It is parked, yet centred on a display away from its park point.
         case escaped
+        /// It stays, and it is zoned and answered koko's restore to `asked`
+        /// wider or taller than that by more than `zoneFitTolerance`.
+        case doesNotFit(asked: Frame)
     }
 
     /// A window as macOS identifies it now: its app and its CoreGraphics id.
@@ -419,7 +437,14 @@ extension WorkspaceState {
     /// alone, the left mouse button up, the displays settled, crossings
     /// allowed (not a relaunch) and koko's drag not holding it. Nothing is
     /// restored in reply, so an app that resizes the window after every
-    /// restore does not make koko loop.
+    /// restore does not make koko loop. A zoned window's answer wider or
+    /// taller than the frame koko asked for by more than
+    /// `zoneFitTolerance`, outside show all, with the window not left alone,
+    /// the displays settled, the left mouse button up and koko's drag not
+    /// holding it (the user may be resizing it), `doesNotFit`: its app keeps a minimum size
+    /// larger than its zone, which koko reports and does not fight. The
+    /// asked frame, not the zone, is the measure: an accordion window is
+    /// asked for its offset frame.
     /// A shown window centred on another
     /// connected display crosses there, unless it is at its own park point or
     /// koko's drag holds it (`drag`), when the drop decides; its frame is
@@ -462,6 +487,13 @@ extension WorkspaceState {
             {
                 followMove(of: key, to: candidate.frame, on: display, isAnswer: answered != nil)
             }
+            if let asked = answered, !window.isLeftAlone, isSettled, desk.view != .showingAll, isZoned(key),
+                !observation.isLeftMouseDown, drag.grab?.window != key,
+                candidate.frame.width > asked.width + Self.zoneFitTolerance
+                    || candidate.frame.height > asked.height + Self.zoneFitTolerance
+            {
+                return .doesNotFit(asked: asked)
+            }
             return .stays
         }
         // A restore in flight, or one that failed, leaves the window at its
@@ -503,6 +535,28 @@ extension WorkspaceState {
         else { return }
         workspaces[owner].arrangements[configuration]?.placements[member] = .free(frame: frame, display: display.id)
     }
+
+    /// Whether the member `key` is placed in a zone in its workspace's
+    /// arrangement for the current configuration.
+    private func isZoned(_ key: WindowKey) -> Bool {
+        guard let owner = owner(of: key),
+            let member = workspaces[owner].members.values.first(where: { $0.window == key })?.id,
+            case .zone? = workspaces[owner].arrangements[currentConfiguration]?.placements[member]
+        else { return false }
+        return true
+    }
+
+    /// One line of the size report: the app's name, the size it answered
+    /// with and the size koko asked for, rounded to whole points.
+    private static func zoneSizeLine(app: String, answer: Frame, asked: Frame) -> String {
+        func size(_ frame: Frame) -> String { "\(Int(frame.width.rounded())) × \(Int(frame.height.rounded()))" }
+        return "\(app) doesn't fit its zone: \(size(answer)) pt in \(size(asked))"
+    }
+
+    /// How many points wider or taller than the frame koko asked for a
+    /// zoned window's answer may be and still count as fitting its zone
+    /// (aeroespace-space's tolerance).
+    private static let zoneFitTolerance: Double = 4
 
     /// How far, in points on each axis, an observed top-left may be from a
     /// window's park point and still count as at it.

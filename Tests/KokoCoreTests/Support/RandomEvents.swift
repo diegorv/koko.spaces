@@ -16,7 +16,8 @@ import KokoCore
 /// deletes workspaces, and drags windows
 /// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
-/// escapes back onto a display. A new event case gets a branch here,
+/// escapes back onto a display, and one app keeps a minimum width that a
+/// restore narrower than it does not go below. A new event case gets a branch here,
 /// so the random sequence covers it.
 struct RandomEvents {
     /// One running app of the simulated desk with every window it has.
@@ -81,6 +82,11 @@ struct RandomEvents {
     private let subroles: [String?] = [
         "AXStandardWindow", "AXStandardWindow", "AXStandardWindow", "AXDialog", "AXFloatingWindow", "AXUnknown", nil,
     ]
+
+    /// The app whose windows keep a minimum width, wider than half the
+    /// laptop's visible frame and narrower than half the external's.
+    private static let minimumWidthApp = BundleID(rawValue: "app.0")
+    private static let minimumWidth: Double = 900
 
     /// The display setups the desk moves between: the laptop alone, with an
     /// external display (to the right, or main with the laptop to its left),
@@ -391,7 +397,11 @@ struct RandomEvents {
             switch effect {
             case .restore(_, let binding, let frame):
                 parked.remove(binding.windowID)
-                moveWindow(binding) { $0 = frame }
+                let minimum =
+                    apps.first { $0.pid == binding.pid }?.bundleID == Self.minimumWidthApp ? Self.minimumWidth : 0
+                moveWindow(binding) {
+                    $0 = Frame(x: frame.x, y: frame.y, width: max(frame.width, minimum), height: frame.height)
+                }
             case .park(_, let binding, let position):
                 parked.insert(binding.windowID)
                 moveWindow(binding) {
