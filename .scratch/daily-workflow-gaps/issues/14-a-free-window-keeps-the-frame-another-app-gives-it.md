@@ -1,0 +1,27 @@
+# 14: A free window keeps the frame another app gives it
+
+**What to build:** Found in Issue 13's hand check on the owner's Mac (2026-11-23, see Issue 13's Comments). A free window's placement changes only with a mouse drop (`docs/spec/zones-drag-and-snap.md`, "A drop changes the placement"). koko sees a frame that another app gives the window, but does not keep it. That covers a move or resize through Accessibility or AppleScript: Raycast or Rectangle, the app resizing itself, a script. After a switch away and back, or a ⌃⌥⌘→/← round trip, the window returns to its last dropped frame. Seen on the owner's Mac: a Chrome window free in workspace 4 on the AW2724HF was set by AppleScript to (-100,-900,1400,800), and another time moved by Accessibility to (0,-850). Both times it came back at (-242,-996,960,996) after a switch away and back. `scripts/smoke.sh displays` fails in about half its runs for the same reason, on a window it moved by Accessibility. Owner decision (2026-11-23): a free window's placement follows every move or resize koko observes, whoever made it, except the moves koko makes itself.
+
+**Blocked by:** none
+
+**Status:** ready-for-agent
+
+**Notes:**
+
+- What counts: an observation of a shown, tracked, free window, not left alone, at a frame other than its placement, with the left mouse button up and the displays settled, and not the result of koko's own effect. The free placement for the window's display in the active variant and display configuration becomes that frame.
+- What does not count: koko's own restores (a switch, a re-assert, a variant change, a ⌃⌥⌘→/← move, a gather), parking at the corner, the move below the bar (`barMovedFrom`, Issue 13), and a frame seen while one of koko's restores of that window is still pending. Find how koko tells its own moves from others' today (the pointer path for drops, `barMovedFrom`, pending restores) and reuse it.
+- A window whose centre moves onto another display already changes workspace (`docs/spec/displays.md`, "Another display"); keep that as it is.
+- Zoned windows are out of scope: a zoned window moved by another app still goes back to its zone on the next restore, as today. Say so in the spec.
+- `docs/spec/zones-drag-and-snap.md` ("A drop changes the placement"), `docs/spec/switching-and-show-all.md` and `docs/spec/displays.md` (round trips) describe what updates a free placement.
+- `scripts/smoke.sh displays` moves windows by Accessibility before its round trip; it should pass in A and B every run once this is in.
+- Multiple displays: the rule is per display; both the MacBook and the AW2724HF in A and B in the hand check.
+
+- [ ] Test first: a core test where a free window is observed at a new frame after another app moved it, with no koko effect pending, then the workspace is switched away and back, restores the window at the new frame. It fails before the change.
+- [ ] A core test: the frames koko gives a window itself (a switch's restore, parking, the move below the bar, a ⌃⌥⌘→ move) never become its free placement, and a frame seen while koko's own restore of that window is pending does not either.
+- [ ] A core test: a zoned window moved by another app still comes back to its zone after a switch away and back.
+- [ ] The specs say a free window's placement follows a move or resize by any app, and zoned windows do not.
+- [ ] The typecheck check and the full suite pass.
+- [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): a free Chrome window moved by AppleScript bounds, and another moved by Accessibility, each stay at the new frame after a switch away and back and after a ⌃⌥⌘→/← round trip, on the MacBook and on the AW2724HF. A zoned window moved by AppleScript goes back to its zone after a switch. `scripts/smoke.sh displays` passes 3 runs out of 3 (it runs A and B). Never close T3 Code or Herdr.
+
+## Comments
+- 2026-11-23, owner: a free window's placement follows every move or resize koko observes (Raycast, Rectangle, the app, a script), except koko's own; run it.
