@@ -217,7 +217,7 @@ extension WorkspaceState {
     /// Whether `observation` shows the displays the state holds: the same
     /// configuration, main display and frames. Otherwise the observation is
     /// a display change.
-    func hasSameDisplays(as observation: Observation) -> Bool {
+    package func hasSameDisplays(as observation: Observation) -> Bool {
         DisplayConfigurationID(displays: observation.displays.map(\.id)) == currentConfiguration
             && observation.displays.first(where: \.isMain)?.id == mainDisplay?.id
             && observation.displays.allSatisfy { observed in

@@ -303,6 +303,41 @@ struct EngineDispatchTests {
         #expect(cappedReparks.windows.count == 1)
     }
 
+    @Test
+    func
+        `the re-assert parks of display changes in a row are never capped, and the next settled observations cap re-parks again`()
+        async
+    {
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        let scaled = Display(
+            id: laptop.id, frame: Frame(x: 0, y: 0, width: 1728, height: 1117),
+            visibleFrame: Frame(x: 0, y: 33, width: 1728, height: 1084), isMain: true)
+        func parks() -> Int {
+            windowSystem.calls.count { if case .park(terminal11, _) = $0 { true } else { false } }
+        }
+
+        for (second, displays) in zip(1..., [[scaled], [laptop], [scaled], [laptop]]) {
+            scheduler.advance(by: .seconds(second))
+            await engine.process(.observed(await windowSystem.observe(displays: displays, time: scheduler.now)))
+            await engine.waitForEffects()
+        }
+        #expect(parks() == 5)
+        #expect(cappedReparks.windows.isEmpty)
+
+        for _ in 1...4 {
+            scheduler.advance(by: .seconds(1))
+            windowSystem.move(terminal11) { $0 = terminalFrame }
+            await engine.process(.observed(await observation()))
+            await engine.waitForEffects()
+        }
+        #expect(parks() == 8)
+        #expect(windowSystem.frame(of: 11) == terminalFrame)
+        let terminal11Key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
+        #expect(cappedReparks.windows == [terminal11Key])
+    }
+
     @Test func `a re-park seen by an observation taken before the window's park landed is not dispatched`() async {
         let engine = await launchedEngine()
         let beforeTheParks = await observation()

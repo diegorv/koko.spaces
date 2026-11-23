@@ -21,9 +21,14 @@ extension Engine {
     /// activation (Finder does, with no window, on the real Mac), and its
     /// request replaces the activated app's. Pairing that pid with the new
     /// app's window would match no tracked window and lose the activation
-    /// (MVP 03 Issue 18).
+    /// (MVP 03 Issue 18). The activation carries when it was first asked
+    /// for, even when a newer request's scan sends it, so `process` drops
+    /// one that names a window koko parked since.
     package func requestScan(thenActivate pid: Int32? = nil) {
-        if let pid { activationAfterScan = pid }
+        if let pid {
+            if activationAfterScan == nil { activationAskedAt = handledEventCount }
+            activationAfterScan = pid
+        }
         scanning?.cancel()
         isScanInFlight = true
         scanning = Task {
@@ -37,7 +42,9 @@ extension Engine {
             send(.observed(observation))
             if let pid = activationAfterScan {
                 activationAfterScan = nil
-                send(.activated(pid: observation.frontmostPID ?? pid, focusedWindow: observation.frontmostWindow))
+                send(
+                    .activated(pid: observation.frontmostPID ?? pid, focusedWindow: observation.frontmostWindow),
+                    scanAskedAt: activationAskedAt)
             }
         }
     }

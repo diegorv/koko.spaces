@@ -93,6 +93,9 @@ package final class Engine {
     /// sent, which names the frontmost app instead when it has one
     /// (`requestScan(thenActivate:)`); nil when none is asked.
     @ObservationIgnored var activationAfterScan: Int32?
+    /// `handledEventCount` when the pending `activationAfterScan` was first
+    /// asked for; meaningful only while one is pending.
+    @ObservationIgnored var activationAskedAt = 0
     /// The next tick of the window-id check; nil while the check is stopped.
     @ObservationIgnored var windowListTimer: (any ScheduledCall)?
     /// The window-id check the last tick started.
@@ -133,10 +136,23 @@ package final class Engine {
     /// Told of each window an observation sees at its park point while the
     /// state holds it as shown (`WorkspaceState.windowsLeftAtParkPoint`).
     @ObservationIgnored let leftAtParkPoint: @MainActor (WindowKey) -> Void
+    /// How many events `process` has handled; the one it is handling has this index.
+    @ObservationIgnored private(set) var handledEventCount = 0
+    /// For each parked window, the index of the last event other than an
+    /// observation whose effects parked it; a window loses its entry once
+    /// any event un-parks it.
+    @ObservationIgnored private var parkedByEvent: [WindowKey: Int] = [:]
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event is dropped or reordered.
-    @ObservationIgnored private let events: AsyncStream<Event>
-    @ObservationIgnored private let continuation: AsyncStream<Event>.Continuation
+    @ObservationIgnored private let events: AsyncStream<Queued>
+    @ObservationIgnored private let continuation: AsyncStream<Queued>.Continuation
     @ObservationIgnored private var loop: Task<Void, Never>?
+
+    /// An event in the loop's stream. A scan's activation carries
+    /// `handledEventCount` from when the activation was asked for (`scanAskedAt`).
+    private struct Queued: Sendable {
+        let event: Event
+        let scanAskedAt: Int?
+    }
 
     private static let observingLogger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "observing")
 
@@ -176,7 +192,7 @@ package final class Engine {
         self.services = services + [effectDispatcher]
         self.hud = hud
         self.scheduler = scheduler
-        (events, continuation) = AsyncStream.makeStream(of: Event.self)
+        (events, continuation) = AsyncStream.makeStream(of: Queued.self)
     }
 
     /// Starts the event loop and starts reading trust and native tiling. The
@@ -199,7 +215,15 @@ package final class Engine {
 
     /// Queues an event behind every event sent before it.
     package func send(_ event: Event) {
-        if case .enqueued = continuation.yield(event) { queuedEventCount += 1 }
+        send(event, scanAskedAt: nil)
+    }
+
+    /// `send(_:)` for a scan's `activated`, with `handledEventCount` from
+    /// when that activation was asked for.
+    func send(_ event: Event, scanAskedAt: Int?) {
+        if case .enqueued = continuation.yield(Queued(event: event, scanAskedAt: scanAskedAt)) {
+            queuedEventCount += 1
+        }
     }
 
     /// Ends the stream; the loop returns once the queued events are handled.
@@ -224,8 +248,8 @@ package final class Engine {
     /// The serial event loop. It runs until `finish()`, then returns once
     /// every effect is carried out.
     package func run() async {
-        for await event in events {
-            await process(event)
+        for await queued in events {
+            await process(queued.event, scanAskedAt: queued.scanAskedAt)
             queuedEventCount -= 1
         }
         await waitForEffects()
@@ -244,8 +268,13 @@ package final class Engine {
     /// The parks of an `observed` event of windows already parked before it
     /// are re-parks of escaped windows, which the dispatcher caps; a window
     /// back from being left alone can add a switch, whose effects are not
-    /// capped. An `observed` event is told first which windows the dispatcher
-    /// is still moving, so their position read by the scan is not trusted.
+    /// capped. After a display change (an observation with other displays,
+    /// or a re-assert still pending) no park is a re-park: the re-assert
+    /// parks at the new displays' corners, so its park replaces a pending
+    /// one at an old corner, such as a switch's handled before the change's
+    /// observation (daily-workflow-gaps Issue 22). An `observed` event is
+    /// told first which windows the dispatcher is still moving, so their
+    /// position read by the scan is not trusted.
     /// After it, each window it saw left at its park point is reported; the
     /// state from before it is asked, so a window it restores is not one.
     ///
@@ -254,7 +283,19 @@ package final class Engine {
     /// where macOS put each parked window, and the event's write holds it.
     /// They are handled here rather than sent, so they never wait behind
     /// events queued before they landed.
+    ///
+    /// A scan's activation (`scanAskedAt`) that names a window koko parked
+    /// since that activation was asked for, by an event other than an observation
+    /// (a switch, a send), reaches no rule: the scan read the app in front
+    /// before koko's own focus landed, and handing it on would switch the
+    /// desk back to the workspace just hidden (daily-workflow-gaps Issue 22).
     package func process(_ event: Event) async {
+        await process(event, scanAskedAt: nil)
+    }
+
+    private func process(_ event: Event, scanAskedAt: Int?) async {
+        let index = handledEventCount
+        defer { handledEventCount += 1 }
         let unwritten = state
         for landed in effectDispatcher.takeLandedParks() { _ = state.handle(landed) }
         var event = event
@@ -263,7 +304,15 @@ package final class Engine {
             event = .observed(observation)
         }
         let before = state
-        let effects = state.handle(event)
+        let effects = isReadBeforeKokoParked(event, scanAskedAt: scanAskedAt) ? [] : state.handle(event)
+        parkedByEvent = parkedByEvent.filter {
+            if case .parked = state.windows[$0.key]?.visibility { true } else { false }
+        }
+        if case .observed = event {
+            // Its parks answer what its own scan read: a re-park, a re-assert.
+        } else {
+            for case .park(let window, _, _) in effects { parkedByEvent[window] = index }
+        }
         // The template and variant prompts belong to build mode: once it
         // ends (Done, Esc, a switch) the save has nothing left to save, and
         // a rename closes with the panel it was opened from.
@@ -291,8 +340,9 @@ package final class Engine {
         }
         await persist(after: event, from: unwritten)
         if case .observed(let observation) = event {
+            let isSettled = before.hasSameDisplays(as: observation) && !before.isDeskReassertPending
             let wereParked = before.windows.values.filter {
-                if case .parked = $0.visibility { true } else { false }
+                if case .parked = $0.visibility { isSettled } else { false }
             }
             effectDispatcher.dispatchReparks(
                 effects, observedAt: observation.time, wereParked: Set(wereParked.map(\.key)))
@@ -300,6 +350,20 @@ package final class Engine {
         } else {
             effectDispatcher.dispatch(effects)
         }
+    }
+
+    /// Whether `event` is a scan's activation, asked for when
+    /// `handledEventCount` was `scanAskedAt`, of a window the state holds as
+    /// parked and that an event handled since then parked, with no event
+    /// un-parking it after that park (`parkedByEvent`).
+    private func isReadBeforeKokoParked(_ event: Event, scanAskedAt: Int?) -> Bool {
+        guard let scanAskedAt, case .activated(let pid, let windowID?) = event,
+            let window = state.windows.values.first(where: {
+                $0.binding.pid == pid && $0.binding.windowID == windowID
+            }),
+            case .parked = window.visibility, let parkedAt = parkedByEvent[window.key]
+        else { return false }
+        return parkedAt >= scanAskedAt
     }
 
     /// Returns once every effect dispatched so far has been carried out.

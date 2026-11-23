@@ -771,4 +771,289 @@ struct EngineEveryDisplayTests {
         #expect(windowSystem.calls.contains(.focus(newcomer.binding)))
         #expect(windowSystem.frame(of: 21) == arrangement.onOther)
     }
+
+    // MARK: A switch right after a display change (daily-workflow-gaps Issue 22)
+
+    private static let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private static let gitHub31 = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
+    private static let chrome41 = LiveBinding(pid: 504, processStart: 5_040, windowID: 41)
+    private static let gitHubFrame = Frame(x: 600, y: -900, width: 900, height: 700)
+
+    /// The hand check's desk on arrangement A, with the loop running: the
+    /// MacBook shows Workspace 1 (Terminal's window 11), the AW2724HF shows
+    /// Workspace 2 (GitHub Desktop's window 31), which is focused and in
+    /// front, and Workspace 3 (Chrome's window 41) is hidden, parked at the
+    /// AW2724HF's corner. `displays` hands the Engine its displays.
+    private func deskBeforeTheChange(_ windowSystem: FakeWindowSystem, _ displays: FakeDisplayProvider) async
+        -> Engine
+    {
+        let engine = Engine(
+            displayProvider: displays, windowSystem: windowSystem, runtimeStateFile: file,
+            bootSession: BootSessionID(rawValue: 1), trustSource: FakeTrustSource(initial: true),
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: scheduler)
+        engine.start()
+        await engine.launching?.value
+        await settle(engine)
+        engine.send(.activated(pid: 503, focusedWindow: 31))
+        engine.send(.newWorkspace)
+        await settle(engine)
+        windowSystem.apps.append(
+            Self.app(
+                pid: 504, "com.google.Chrome", windowID: 41, frame: Frame(x: 0, y: -1000, width: 1000, height: 800)))
+        engine.requestScan()
+        await settle(engine)
+        engine.send(.setBuildMode(false))
+        engine.send(.switchToNumber(2, display: OwnerDisplays.externalID))
+        windowSystem.frontmostWindow = 31
+        engine.send(.activated(pid: 503, focusedWindow: 31))
+        await settle(engine)
+        return engine
+    }
+
+    /// Lets the queued events reach the core and their effects finish,
+    /// without waiting for a held scan.
+    private func drain(_ engine: Engine) async {
+        while engine.queuedEventCount > 0 { await Task.yield() }
+        await engine.waitForEffects()
+    }
+
+    /// The AW2724HF moves from above the MacBook to below it, as
+    /// `displayplacer` moves it: macOS moves the windows on it with it.
+    private func moveTheExternalBelow(_ windowSystem: FakeWindowSystem, _ displays: FakeDisplayProvider) {
+        let frames = framesOnTheExternal(windowSystem)
+        displays.displays = OwnerDisplays.below
+        macOSMovesTheExternalsWindows(from: frames, windowSystem)
+    }
+
+    /// Where GitHub Desktop's window 31 and Chrome's parked window 41 are,
+    /// the AW2724HF's windows.
+    private func framesOnTheExternal(_ windowSystem: FakeWindowSystem) -> [(LiveBinding, Frame)] {
+        [Self.gitHub31, Self.chrome41].compactMap { window in
+            windowSystem.frame(of: window.windowID).map { (window, $0) }
+        }
+    }
+
+    /// macOS moves each window that was at `frames` in arrangement A with
+    /// the AW2724HF when it moves below the MacBook, wherever koko put the
+    /// window since.
+    private func macOSMovesTheExternalsWindows(from frames: [(LiveBinding, Frame)], _ windowSystem: FakeWindowSystem) {
+        for (window, frame) in frames {
+            windowSystem.move(window) {
+                $0 = Frame(x: frame.x + 242, y: frame.y + 2036, width: frame.width, height: frame.height)
+            }
+        }
+    }
+
+    /// Where the change's own observation, the scan
+    /// `didChangeScreenParametersNotification` asks for, falls around the switch.
+    enum ChangeOrder: CaseIterable, Sendable, CustomTestStringConvertible {
+        /// The change's scan read the new displays and the moved windows
+        /// before the switch, and reaches the core after it.
+        case switchBeforeTheChangesObservation
+        /// A first observation read the new displays before macOS moved the
+        /// windows; a second one, after the switch, sees them moved.
+        case switchBetweenTwoObservations
+        /// The change is adopted and re-asserted before the switch.
+        case switchAfterTheObservation
+
+        var testDescription: String {
+            switch self {
+            case .switchBeforeTheChangesObservation: "the switch before the change's observation"
+            case .switchBetweenTwoObservations: "the switch between two observations"
+            case .switchAfterTheObservation: "the switch after the change's observation"
+            }
+        }
+    }
+
+    @Test(
+        .timeLimit(.minutes(1)),
+        arguments: ChangeOrder.allCases, [OwnerDisplays.externalID, OwnerDisplays.macBookID])
+    func
+        `a switch of either display around a display change to below shows workspace 3 there and parks its windows at its new corner for good`(
+            order: ChangeOrder, target: DisplayID
+        ) async throws
+    {
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: Frame(x: 40, y: 60, width: 600, height: 400)),
+            Self.app(pid: 503, "com.github.GitHubClient", windowID: 31, frame: Self.gitHubFrame),
+        ])
+        let displays = FakeDisplayProvider(displays: OwnerDisplays.arrangementA)
+        let engine = await deskBeforeTheChange(windowSystem, displays)
+        defer { engine.finish() }
+        #expect(
+            engine.state.desk.shown == [
+                OwnerDisplays.macBookID: WorkspaceID(rawValue: 1), OwnerDisplays.externalID: WorkspaceID(rawValue: 2),
+            ])
+        let switching = Event.switchToNumber(3, display: target)
+
+        switch order {
+        case .switchBeforeTheChangesObservation:
+            moveTheExternalBelow(windowSystem, displays)
+            windowSystem.holdsObservations = true
+            engine.requestScan()
+            for _ in 0..<10_000 where windowSystem.heldCount == 0 { await Task.yield() }
+            windowSystem.holdsObservations = false
+            scheduler.advance(by: .milliseconds(100))
+            engine.send(switching)
+            await drain(engine)
+            windowSystem.releaseObservation(0)
+            await settle(engine)
+        case .switchBetweenTwoObservations:
+            let frames = framesOnTheExternal(windowSystem)
+            displays.displays = OwnerDisplays.below
+            engine.requestScan()
+            await settle(engine)
+            scheduler.advance(by: .milliseconds(100))
+            engine.send(switching)
+            await settle(engine)
+            macOSMovesTheExternalsWindows(from: frames, windowSystem)
+            scheduler.advance(by: .milliseconds(100))
+            engine.requestScan()
+            await settle(engine)
+        case .switchAfterTheObservation:
+            moveTheExternalBelow(windowSystem, displays)
+            engine.requestScan()
+            await settle(engine)
+            scheduler.advance(by: .milliseconds(100))
+            engine.send(switching)
+            await settle(engine)
+        }
+        for _ in 0..<2 {
+            scheduler.advance(by: .seconds(2))
+            engine.requestScan()
+            await settle(engine)
+        }
+
+        #expect(engine.state.invariantViolations() == [])
+        #expect(engine.state.desk.shown[target] == WorkspaceID(rawValue: 3))
+        let display = try #require(OwnerDisplays.below.first { $0.id == target })
+        let (former, app, width) =
+            target == OwnerDisplays.externalID
+            ? (Self.gitHub31, "com.github.GitHubClient", Self.gitHubFrame.width)
+            : (Self.terminal11, "com.apple.Terminal", 600.0)
+        let point = ParkingGeometry.parkPoint(
+            in: display.visibleFrame, of: display.frame,
+            corner: ParkingGeometry.corner(for: display.frame, among: OwnerDisplays.below.map(\.frame)),
+            app: BundleID(rawValue: app), width: width)
+        let lastMove = windowSystem.calls.last { call in
+            switch call {
+            case .restore(let binding, _), .park(let binding, _): binding == former
+            case .focus, .activateKoko: false
+            }
+        }
+        #expect(lastMove == .park(former, point))
+        #expect(windowSystem.frame(of: former.windowID)?.x == Double(point.x))
+    }
+
+    /// Which scan sends the activation asked for before the switch.
+    enum ActivationScan: CaseIterable, Sendable, CustomTestStringConvertible {
+        /// The scan asked for with the activation.
+        case itsOwnScan
+        /// A plain scan asked for after the switch (koko's own park moving
+        /// window 31, the window-id check), which replaces the first one.
+        case aNewerPlainScan
+
+        var testDescription: String {
+            switch self {
+            case .itsOwnScan: "sent by its own scan"
+            case .aNewerPlainScan: "sent by a newer plain scan"
+            }
+        }
+    }
+
+    /// GitHub Desktop has the keyboard on the AW2724HF when the display
+    /// changes. A trigger asks for a scan with an activation (GitHub
+    /// Desktop's focus change as macOS moves its window), and the scan that
+    /// sends it reads GitHub Desktop in front with window 31 focused, then
+    /// sends its activation after the switch of the AW2724HF: koko's focus
+    /// on Chrome has not landed yet.
+    @Test(.timeLimit(.minutes(1)), arguments: ActivationScan.allCases)
+    func
+        `after a display change to below, the activation asked for before a switch of the AW2724HF does not take the switch back`(
+            scan: ActivationScan
+        ) async throws
+    {
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: Frame(x: 40, y: 60, width: 600, height: 400)),
+            Self.app(pid: 503, "com.github.GitHubClient", windowID: 31, frame: Self.gitHubFrame),
+        ])
+        let displays = FakeDisplayProvider(displays: OwnerDisplays.arrangementA)
+        let engine = await deskBeforeTheChange(windowSystem, displays)
+        defer { engine.finish() }
+        let external = OwnerDisplays.externalID
+        moveTheExternalBelow(windowSystem, displays)
+        engine.requestScan()
+        await settle(engine)
+        #expect(engine.state.desk.shown[external] == WorkspaceID(rawValue: 2))
+        #expect(engine.state.focusedDisplay == external)
+
+        windowSystem.holdsObservations = true
+        engine.requestScan(thenActivate: 503)
+        for _ in 0..<10_000 where windowSystem.heldCount == 0 { await Task.yield() }
+        windowSystem.holdsObservations = false
+        scheduler.advance(by: .milliseconds(100))
+        let callsBefore = windowSystem.calls.count
+        engine.send(.switchToNumber(3, display: external))
+        await drain(engine)
+        if scan == .aNewerPlainScan {
+            windowSystem.holdsObservations = true
+            engine.requestScan()
+            for _ in 0..<10_000 where windowSystem.heldCount < 2 { await Task.yield() }
+            windowSystem.holdsObservations = false
+        }
+        for index in (0..<windowSystem.heldCount).reversed() { windowSystem.releaseObservation(index) }
+        await settle(engine)
+
+        let calls = windowSystem.calls.dropFirst(callsBefore)
+        #expect(engine.state.invariantViolations() == [])
+        #expect(engine.state.desk.shown[external] == WorkspaceID(rawValue: 3))
+        #expect(calls.contains { if case .park(Self.gitHub31, _) = $0 { true } else { false } })
+        #expect(!calls.contains { if case .restore(Self.gitHub31, _) = $0 { true } else { false } })
+        let parked = try #require(windowSystem.frame(of: 31))
+        #expect(!OwnerDisplays.below.contains { $0.visibleFrame.rect.contains(parked.center) })
+    }
+
+    /// The scan asked for with GitHub Desktop's activation is the one that
+    /// sees the AW2724HF unplugged. Before it lands, a switch of the
+    /// AW2724HF parks window 31 and a switch back restores it, so koko's
+    /// own park is undone; the unplug then parks 31 again. The activation
+    /// is the user's ⌘Tab to a parked window, not one read before koko's
+    /// park landed.
+    @Test(.timeLimit(.minutes(1)))
+    func
+        `an activation of a window a switch parked and a switch back restored shows its workspace after the unplug parks it`()
+        async throws
+    {
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: Frame(x: 40, y: 60, width: 600, height: 400)),
+            Self.app(pid: 503, "com.github.GitHubClient", windowID: 31, frame: Self.gitHubFrame),
+        ])
+        let displays = FakeDisplayProvider(displays: OwnerDisplays.arrangementA)
+        let engine = await deskBeforeTheChange(windowSystem, displays)
+        defer { engine.finish() }
+        let external = OwnerDisplays.externalID
+        displays.displays = OwnerDisplays.arrangementA.filter { $0.id == OwnerDisplays.macBookID }
+
+        windowSystem.holdsObservations = true
+        engine.requestScan(thenActivate: 503)
+        for _ in 0..<10_000 where windowSystem.heldCount == 0 { await Task.yield() }
+        windowSystem.holdsObservations = false
+        engine.send(.switchToNumber(3, display: external))
+        engine.send(.switchToNumber(2, display: external))
+        await drain(engine)
+        let callsBefore = windowSystem.calls.count
+        windowSystem.releaseObservation(0)
+        await settle(engine)
+
+        #expect(engine.state.invariantViolations() == [])
+        #expect(engine.state.desk.shown[OwnerDisplays.macBookID] == WorkspaceID(rawValue: 2))
+        let lastMove = windowSystem.calls.dropFirst(callsBefore).last { call in
+            switch call {
+            case .restore(let binding, _), .park(let binding, _): binding == Self.gitHub31
+            case .focus, .activateKoko: false
+            }
+        }
+        #expect(lastMove.map { if case .restore = $0 { true } else { false } } == true)
+    }
 }

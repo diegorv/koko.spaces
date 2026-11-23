@@ -28,6 +28,20 @@ enum OwnerDisplays {
             visibleFrame: Frame(x: 242, y: 1113, width: 1470, height: 923), isMain: false),
     ]
 
+    /// Arrangement "below": the MacBook, main, with the AW2724HF below it,
+    /// left edges aligned, as `scripts/smoke.sh parking` places it. The Dock
+    /// moves to the AW2724HF; its visible frame was measured on the owner's
+    /// Mac (2026-11-23), the MacBook's there was not: it gets its Dock band
+    /// back.
+    static let below = [
+        Display(
+            id: macBookID, frame: Frame(x: 0, y: 0, width: 1470, height: 956),
+            visibleFrame: Frame(x: 0, y: 33, width: 1470, height: 923), isMain: true),
+        Display(
+            id: externalID, frame: Frame(x: 0, y: 956, width: 1920, height: 1080),
+            visibleFrame: Frame(x: 0, y: 1040, width: 1920, height: 930), isMain: false),
+    ]
+
     /// The lid closed: the AW2724HF alone, as main. Its visible frame there
     /// was never measured: the menu bar alone is taken off.
     static let lidClosed = [

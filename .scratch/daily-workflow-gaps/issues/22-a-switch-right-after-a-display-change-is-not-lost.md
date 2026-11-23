@@ -8,7 +8,7 @@ With this Issue, a switch sent at any time after a display change takes effect o
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -36,13 +36,14 @@ Build steps:
 2. Reproduce it in a test before any fix. A core test on fixture A (or an Engine test in `EngineEveryDisplayTests` with `FakeWindowSystem` and `FakeScheduler`) runs a display change to "below" (the AW2724HF at (0,956), its visible frame (0,1040,1920,930)) together with the observation that sees the AW2724HF's windows moved by macOS, in the orders that can happen: the switch before the change's observation, between two observations, and after. Then `.switchToNumber(3, display: AW2724HF)`. It asserts that the AW2724HF shows workspace 3 and that its former windows get parks that are not replaced.
 3. If no test reproduces it, do not ship a guess. Stop with `refused: true` and write in Comments what was tried, so the owner can bisect on the Mac: install `11c065d`, then the middle of the window, then the next middle, with the repro above five times at each.
 
-- [ ] Test first (SW-20): a core or Engine test reproduces a switch lost after a display change on fixture A ("below" or A), naming the order of events that loses it. It fails before the fix.
-- [ ] After the fix, a switch of either display sent after a display change, in each order the test covers, takes effect: `desk.shown` names the new workspace, and the display's former windows are parked at its corner and stay parked.
-- [ ] Guards pass unchanged: `DisplayChangeKeepsWorkspacesTests`, `DisplayChangeTests` (a configuration seen before uses its stored arrangement), `OwnerDisplayChangeTests`, and the `RandomSequenceTests` counters `unplugHides` and `replugRestores` > 0.
-- [ ] `docs/spec/displays.md` states that a switch right after a display change acts on the display it names, with its evidence (test names) and its multi-display status.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first (SW-20): a core or Engine test reproduces a switch lost after a display change on fixture A ("below" or A), naming the order of events that loses it. It fails before the fix.
+- [x] After the fix, a switch of either display sent after a display change, in each order the test covers, takes effect: `desk.shown` names the new workspace, and the display's former windows are parked at its corner and stay parked.
+- [x] Guards pass unchanged: `DisplayChangeKeepsWorkspacesTests`, `DisplayChangeTests` (a configuration seen before uses its stored arrangement), `OwnerDisplayChangeTests`, and the `RandomSequenceTests` counters `unplugHides` and `replugRestores` > 0.
+- [x] `docs/spec/displays.md` states that a switch right after a display change acts on the display it names, with its evidence (test names) and its multi-display status.
+- [x] The typecheck check and the full suite pass.
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): the repro above, 5 of 5 in "below" and 5 of 5 in A, and `scripts/smoke.sh parking` passes its six arrangements. This check can run as the first step of Issue 20's session.
 
 ## Comments
 
 - 2026-11-23: opened from the hand check of Issues 15–19 (see Issue 17's Comments and Issue 20's Notes).
+- 2026-11-23: delivered from branch `issue/22-a-switch-right-after-a-display-change-is-not-lost`. A display change's re-assert parks are no longer capped re-parks, and a scan's activation read before koko parked its window no longer switches the display back; a pending activation keeps when it was first asked for. Engine tests reproduce the lost switch in each order on fixture A to "below"; `docs/spec/displays.md` and `docs/spec/parking-and-rescue.md` updated. Tests: `swift build --build-tests` exit 0, `scripts/lint.sh` exit 0, full suite at e8bdd13 exit 0 (Swift Testing 309 tests in 40 suites, XCTest 921 tests in 74 suites, nothing failed). Reviews: round 1 CHANGES_REQUESTED (5 findings, all fixed), round 2 APPROVED, round 3 APPROVED. The manual check on the owner's Mac is still open (Issue 20's session).
