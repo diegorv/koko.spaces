@@ -17,8 +17,9 @@
 - [x] A parked window of the same app is not forgotten.
 - [x] `docs/spec/windows-come-and-go.md` says how a closed window that keeps its CG id is noticed.
 - [x] The typecheck check and the full suite pass.
-- [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): a Chrome window closed with its close button, with ⌘W, and Chrome's last window, each leave `koko state` within two scans; a parked Chrome window in a hidden workspace stays.
+- [x] Manual check after install (agent on the owner's Mac, recorded in Comments): a Chrome window closed with its close button, with ⌘W, and Chrome's last window, each leave `koko state` within two scans; a parked Chrome window in a hidden workspace stays.
 
 ## Comments
 - 2026-11-22, owner: run it (triaged to ready-for-agent).
 - 2026-11-22, agent (branch issue/10-a-closed-chrome-window-leaves-its-workspace): a window CoreGraphics still lists closes once its app sent the destroyed notification and no longer lists it; a parked window of the same app stays. Observations carry the destroyed window ids; `docs/spec/windows-come-and-go.md` explains it. Full suite: 856 tests in 72 suites passed. Reviews: round 1 CHANGES_REQUESTED, fixed; round 2 APPROVED. The manual Chrome check on the owner's Mac is still open.
+- 2026-11-22, hand check by the agent on the owner's Mac (main at c0e28dc installed, Issues 09 and 10 in): Chrome running with no window of the owner's. A window closed by its close button (another Chrome window still open): gone from state.json after 0.5 s. A window closed with ⌘W: gone after 0.5 s. A window sent to hidden workspace 4 (parked): still tracked in workspace 4 after 8 s; closed by its close button: gone after 0.5 s. Chrome's last window closed: gone after 0.5 s, and no Chrome window is left tracked (Chrome's own count 0). Pass.
