@@ -115,7 +115,7 @@ struct RandomSequenceTests {
         // second display and a drag that ends there, and a template that
         // moves a window needs a member in a zone, which a thousand events
         // do not reach for every seed.
-        for step in 1...6_000 {
+        for step in 1...8_000 {
             let event = try events.next(after: state)
             let before = state
             let effects = state.handle(event)

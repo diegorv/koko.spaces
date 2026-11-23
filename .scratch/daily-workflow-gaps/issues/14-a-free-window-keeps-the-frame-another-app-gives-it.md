@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -16,12 +16,13 @@
 - `scripts/smoke.sh displays` moves windows by Accessibility before its round trip; it should pass in A and B every run once this is in.
 - Multiple displays: the rule is per display; both the MacBook and the AW2724HF in A and B in the hand check.
 
-- [ ] Test first: a core test where a free window is observed at a new frame after another app moved it, with no koko effect pending, then the workspace is switched away and back, restores the window at the new frame. It fails before the change.
-- [ ] A core test: the frames koko gives a window itself (a switch's restore, parking, the move below the bar, a ⌃⌥⌘→ move) never become its free placement, and a frame seen while koko's own restore of that window is pending does not either.
-- [ ] A core test: a zoned window moved by another app still comes back to its zone after a switch away and back.
-- [ ] The specs say a free window's placement follows a move or resize by any app, and zoned windows do not.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: a core test where a free window is observed at a new frame after another app moved it, with no koko effect pending, then the workspace is switched away and back, restores the window at the new frame. It fails before the change.
+- [x] A core test: the frames koko gives a window itself (a switch's restore, parking, the move below the bar, a ⌃⌥⌘→ move) never become its free placement, and a frame seen while koko's own restore of that window is pending does not either.
+- [x] A core test: a zoned window moved by another app still comes back to its zone after a switch away and back.
+- [x] The specs say a free window's placement follows a move or resize by any app, and zoned windows do not.
+- [x] The typecheck check and the full suite pass.
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): a free Chrome window moved by AppleScript bounds, and another moved by Accessibility, each stay at the new frame after a switch away and back and after a ⌃⌥⌘→/← round trip, on the MacBook and on the AW2724HF. A zoned window moved by AppleScript goes back to its zone after a switch. `scripts/smoke.sh displays` passes 3 runs out of 3 (it runs A and B). Never close T3 Code or Herdr.
 
 ## Comments
 - 2026-11-23, owner: a free window's placement follows every move or resize koko observes (Raycast, Rectangle, the app, a script), except koko's own; run it.
+- 2026-11-23, issue/14-a-free-window-keeps-the-frame-another-app-gives-it: a free window's placement now follows a frame seen from another app's move or resize (not koko's own effects or a pending restore); zoned windows still return to their zone; specs updated, and the displays.md sentence reworded to match followMove/isAnswerToKoko after review 2. Tests: `swift test` 875 tests in 73 suites, 0 failures, exit=0 at 006348a; typecheck and lint exit 0. Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED, round 3 APPROVED. Manual check after install still to run.

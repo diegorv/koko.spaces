@@ -408,7 +408,15 @@ extension WorkspaceState {
     /// frame follows the answer only while its centre is on its own display
     /// (`TrackedWindow.display`), so a frame on no display is never kept,
     /// and never while koko is still moving it (`Observation.windowsBeingMoved`),
-    /// when it stays whatever its position. A shown window centred on another
+    /// when it stays whatever its position. Once koko is not moving it, the
+    /// first sighting after koko's restore landed is the answer to that
+    /// restore (`TrackedWindow.unansweredRestore`). Any later frame on its
+    /// own display other than the one seen last, and other than the one koko
+    /// moved it below the bar from (`TrackedWindow.barMovedFrom`), is a move
+    /// by another app: with the window not left alone, the left mouse button
+    /// up, the displays settled, crossings allowed (not a relaunch) and
+    /// koko's drag not holding it, its free placement follows (`followMove`).
+    /// A shown window centred on another
     /// connected display crosses there, unless it is at its own park point or
     /// koko's drag holds it (`drag`), when the drop decides; its frame is
     /// adopted by the crossing (`cross`), not here.
@@ -422,7 +430,7 @@ extension WorkspaceState {
         if let title = candidate.title, !title.isEmpty { window.fingerprint.title = title }
 
         let centre = candidate.frame.center
-        guard case .shown = window.visibility else {
+        guard case .shown(let previous) = window.visibility else {
             let isParkPoint = isParkPoint(of: window, at: candidate.frame, main: main)
             // Not one read before koko's park move landed, nor one seen with
             // the old displays' park points.
@@ -434,10 +442,21 @@ extension WorkspaceState {
         // The answer may predate koko's move of this window: its position
         // says nothing yet, so the recorded frame stands.
         if observation.windowsBeingMoved.contains(key) { return .stays }
+        let isAnswerToKoko = window.unansweredRestore != nil
+        window.unansweredRestore = nil
         if displays.first(where: { $0.id == window.display })?.frame.rect.contains(centre) == true {
             window.visibility = .shown(frame: candidate.frame)
             // Out of its park position for good: a stale one must not match a later frame.
             window.parkedTopLeft = nil
+            // Compared with the frame seen last, not with the placement: a
+            // free placement from another display is restored mapped, and
+            // that answer, seen again, is still koko's.
+            if !isAnswerToKoko, candidate.frame != previous, candidate.frame != window.barMovedFrom,
+                !window.isLeftAlone, isSettled, allowsCrossings, !observation.isLeftMouseDown,
+                drag.grab?.window != key
+            {
+                followMove(of: key, to: candidate.frame, on: window.display)
+            }
             return .stays
         }
         // A restore in flight, or one that failed, leaves the window at its
@@ -456,6 +475,22 @@ extension WorkspaceState {
             let destination = displays.first(where: { $0.id != window.display && $0.frame.rect.contains(centre) })
         else { return .stays }
         return .crosses(destination, frame: candidate.frame)
+    }
+
+    /// A free window's placement follows a move or resize koko did not make
+    /// (daily-workflow-gaps Issue 14): Raycast, Rectangle, the app itself, a
+    /// script. The free placement of the member `key` is in the active
+    /// variant and current configuration, and takes `frame` on `display`,
+    /// the window's own. Not during show all, nor for a member of a hidden
+    /// workspace, as for a drop; a zoned member keeps its zone and goes back
+    /// to it on the next restore.
+    private mutating func followMove(of key: WindowKey, to frame: Frame, on display: DisplayID) {
+        let configuration = currentConfiguration
+        guard desk.view != .showingAll, let owner = owner(of: key), !isHidden(workspaces[owner].id),
+            let member = workspaces[owner].members.values.first(where: { $0.window == key })?.id,
+            case .free? = workspaces[owner].arrangements[configuration]?.placements[member]
+        else { return }
+        workspaces[owner].arrangements[configuration]?.placements[member] = .free(frame: frame, display: display)
     }
 
     /// How far, in points on each axis, an observed top-left may be from a

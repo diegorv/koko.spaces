@@ -390,7 +390,9 @@ struct SendTests {
         var state = twoDisplays()
         let mapped = onTheExternal(terminalFrame)
         _ = state.handle(.sendFrontWindow(toNumber: 2))
-        let sent = state
+        var sent = state
+        // The observation answers the send's restores.
+        for key in sent.windows.keys { sent.windows[key]?.unansweredRestore = nil }
 
         let effects = state.handle(
             .observed(

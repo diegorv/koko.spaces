@@ -9,7 +9,10 @@ extension WorkspaceState {
     /// came from. Any other restore koko sends for a window clears its
     /// `TrackedWindow.barMovedFrom`, so that guard covers only the app's
     /// answer to koko's own move below the bar: a window koko restored
-    /// since, seen over the bar again at that frame, is moved again.
+    /// since, seen over the bar again at that frame, is moved again. Every
+    /// restore koko sends for a window sets its
+    /// `TrackedWindow.unansweredRestore`, so the frame macOS answers it with
+    /// is not taken for another app's move.
     package mutating func handle(_ event: Event) -> [Effect] {
         if !isLaunched {
             switch event {
@@ -23,6 +26,9 @@ extension WorkspaceState {
         // A move below the bar in this event changed the value; keep that one.
         for case .restore(let key, _, _) in effects where windows[key]?.barMovedFrom == barMovedBefore[key] ?? nil {
             windows[key]?.barMovedFrom = nil
+        }
+        for case .restore(let key, _, let frame) in effects {
+            windows[key]?.unansweredRestore = frame
         }
         return effects
     }

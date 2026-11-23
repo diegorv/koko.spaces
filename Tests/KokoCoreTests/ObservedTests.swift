@@ -437,6 +437,8 @@ struct ObservedTests {
         var before = state
         // Window 11, seen shown on the main display, is out of its park position for good.
         before.windows[WindowKey(rawValue: 1)]?.parkedTopLeft = nil
+        // Both are seen since the switch back's restores, which they answer.
+        for key in [WindowKey(rawValue: 1), WindowKey(rawValue: 2)] { before.windows[key]?.unansweredRestore = nil }
         let atPoint = Frame(x: row.x, y: row.y, width: 600, height: 400)
 
         let effects = state.handle(
@@ -773,7 +775,8 @@ struct ObservedTests {
     }
 
     @Test
-    func `a window moved on the main display stays a member, shown at its new frame, with its placement unchanged`() {
+    func `a free window moved on the main display stays a member, shown at its new frame, which its placement follows`()
+    {
         var state = twoTerminalWindows()
         let moved = Frame(x: 300, y: 200, width: 800, height: 500)
 
@@ -785,7 +788,7 @@ struct ObservedTests {
 
         expectInvariantsHold(state)
         #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: moved))
-        #expect(placements(state)?[MemberID(rawValue: 1)] == .free(frame: terminalFrame, display: main))
+        #expect(placements(state)?[MemberID(rawValue: 1)] == .free(frame: moved, display: main))
     }
 
     @Test

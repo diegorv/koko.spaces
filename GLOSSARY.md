@@ -81,7 +81,7 @@ Dropping a dragged window on a zone, or ⌃⌥⌘ and F1–F9 for the front wind
 _Avoid_: tile, dock, apply
 
 **Free placement**:
-A placement at an exact frame instead of a zone. It comes from dragging with ⇧ held, from resizing a free window, from resizing a zoned window by an outer edge or with ⇧ held, or from a window that joined the workspace where macOS opened it. The frame is remembered like a zone.
+A placement at an exact frame instead of a zone. It comes from dragging with ⇧ held, from resizing a free window, from resizing a zoned window by an outer edge or with ⇧ held, or from a window that joined the workspace where macOS opened it. The frame is remembered like a zone, and follows any move or resize of the window by another app (never one of koko's own).
 _Avoid_: floating, unsnapped, custom frame
 
 **Divider**:

@@ -29,6 +29,14 @@ package struct TrackedWindow: Codable, Equatable, Sendable {
     /// the window (`WorkspaceState.handle`); a state saved without it loads
     /// as nil.
     package var barMovedFrom: Frame?
+    /// The frame of koko's last restore of the window (`WorkspaceState.handle`)
+    /// while no observation has seen the window since that restore landed.
+    /// The first frame seen after it is macOS's answer to koko's own move,
+    /// which may differ from the frame asked for (clamped on a smaller
+    /// display, say), so it never becomes a free placement
+    /// (`WorkspaceState.refresh`). Nil once seen; a state saved without it
+    /// loads as nil.
+    package var unansweredRestore: Frame?
 
     package init(
         key: WindowKey, binding: LiveBinding, fingerprint: Fingerprint, display: DisplayID,
