@@ -73,7 +73,7 @@ struct SettingsWindowView: View {
         // A recording on a page no longer shown would take the next press unseen.
         .onChange(of: page) { stopRecording() }
         .frame(width: 680)
-        .frame(minHeight: 300, idealHeight: 560)
+        .frame(minHeight: 520, idealHeight: 560)
     }
 
     /// One row per page, with its symbol, and the version and build under them.
