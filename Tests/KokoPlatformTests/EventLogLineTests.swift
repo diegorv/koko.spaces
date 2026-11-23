@@ -1,0 +1,108 @@
+import KokoCore
+import KokoPlatform
+import Testing
+
+private let laptop = DisplayID(uuid: "37D8832A", index: 0)
+private let above = DisplayID(uuid: "9C1F04B2", index: 0)
+private let one = WorkspaceID(rawValue: 1)
+private let two = WorkspaceID(rawValue: 2)
+private let three = WorkspaceID(rawValue: 3)
+
+struct EventLogLineTests {
+    @Test func `a switch that changes shown gives shown before and after, sorted by display key`() {
+        let line = EventLogLine.processed(
+            .switchToNumber(3, display: nil), index: 12, queued: 1,
+            shownBefore: [laptop: one, above: two], shownAfter: [laptop: one, above: three],
+            displaysChanged: false, effects: 4)
+        #expect(
+            line
+                == "#12 switchToNumber 3 queued 1 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:1 9C1F04B2#0:3] effects 4"
+        )
+    }
+
+    @Test func `a switch that changes nothing still gives shown before and after`() {
+        let line = EventLogLine.processed(
+            .switchToNumber(9, display: above), index: 0, queued: 0,
+            shownBefore: [laptop: one, above: two], shownAfter: [laptop: one, above: two],
+            displaysChanged: false, effects: 1)
+        #expect(
+            line
+                == "#0 switchToNumber 9 display 9C1F04B2#0 queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:1 9C1F04B2#0:2] effects 1"
+        )
+    }
+
+    @Test func `the other switch events give shown before and after`() {
+        let shown = [laptop: one]
+        #expect(
+            EventLogLine.processed(
+                .switchTo(two), index: 3, queued: 0, shownBefore: shown, shownAfter: [laptop: two],
+                displaysChanged: false, effects: 2)
+                == "#3 switchTo 2 queued 0 shown [37D8832A#0:1] -> [37D8832A#0:2] effects 2")
+        #expect(
+            EventLogLine.processed(
+                .switchToPrevious, index: 4, queued: 0, shownBefore: shown, shownAfter: shown,
+                displaysChanged: false, effects: 0)
+                == "#4 switchToPrevious queued 0 shown [37D8832A#0:1] -> [37D8832A#0:1] effects 0")
+    }
+
+    @Test func `an observation with a display change says so, and gives no shown when shown stays`() {
+        let observation = Observation(displays: [])
+        let line = EventLogLine.processed(
+            .observed(observation), index: 7, queued: 2, shownBefore: [laptop: one], shownAfter: [laptop: one],
+            displaysChanged: true, effects: 6)
+        #expect(line == "#7 observed queued 2 displays changed effects 6")
+    }
+
+    @Test func `an observation with the same displays says so`() {
+        let observation = Observation(displays: [])
+        let line = EventLogLine.processed(
+            .observed(observation), index: 8, queued: 0, shownBefore: [laptop: one], shownAfter: [laptop: one],
+            displaysChanged: false, effects: 0)
+        #expect(line == "#8 observed queued 0 displays same effects 0")
+    }
+
+    @Test func `another event gives shown only when it changed`() {
+        #expect(
+            EventLogLine.processed(
+                .activated(pid: 412, focusedWindow: 31), index: 9, queued: 0, shownBefore: [above: three],
+                shownAfter: [above: two], displaysChanged: false, effects: 3)
+                == "#9 activated queued 0 shown [9C1F04B2#0:3] -> [9C1F04B2#0:2] effects 3")
+        #expect(
+            EventLogLine.processed(
+                .rename(one, to: "Mail"), index: 10, queued: 0, shownBefore: [above: three],
+                shownAfter: [above: three], displaysChanged: false, effects: 0) == "#10 rename queued 0 effects 0")
+    }
+
+    @Test func `a URL switch gives its number and the display it names`() {
+        #expect(EventLogLine.url(.switchToNumber(9, display: above)) == "url switchToNumber 9 display 9C1F04B2#0")
+        #expect(EventLogLine.url(.switchToNumber(2, display: nil)) == "url switchToNumber 2")
+    }
+
+    @Test func `a hotkey gives its event's kind`() {
+        #expect(EventLogLine.hotkey(.switchToNumber(3, display: nil)) == "hotkey switchToNumber 3")
+        #expect(EventLogLine.hotkey(.toggleBuildMode) == "hotkey toggleBuildMode")
+    }
+
+    @Test func `an announcement gives its text and the screen it is placed on`() {
+        #expect(EventLogLine.announced("No workspace 9", on: "AW2724HF") == "announce \"No workspace 9\" on AW2724HF")
+        #expect(EventLogLine.announced("No workspace 9", on: nil) == "announce \"No workspace 9\" on no screen")
+    }
+
+    @Test func `a multi-line announcement stays on one log line`() {
+        let text =
+            "Mail doesn't fit its zone: 812 × 640 pt in 800 × 600\nNotes doesn't fit its zone: 500 × 400 pt in 480 × 400"
+        #expect(
+            EventLogLine.announced(text, on: "AW2724HF")
+                == "announce \"Mail doesn't fit its zone: 812 × 640 pt in 800 × 600 / Notes doesn't fit its zone: 500 × 400 pt in 480 × 400\" on AW2724HF"
+        )
+    }
+
+    @Test func `a dropped park gives the window key and why`() {
+        #expect(
+            EventLogLine.droppedPark(WindowKey(rawValue: 7), reason: .movePending)
+                == "dropped park of window 7: move pending")
+        #expect(
+            EventLogLine.droppedPark(WindowKey(rawValue: 7), reason: .landedAfterObservation)
+                == "dropped park of window 7: landed after the observation")
+    }
+}

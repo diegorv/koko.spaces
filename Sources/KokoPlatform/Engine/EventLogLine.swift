@@ -1,0 +1,120 @@
+import KokoCore
+import os
+
+/// The text of the `events` log lines: the steps a switch passes through,
+/// from the URL or hotkey to the Engine, the HUD and the dispatcher. Written
+/// public (SW-28): a line holds only event kinds, numbers, display and window
+/// keys and koko's own HUD texts, never a title or a frame. One HUD text is
+/// the exception: the zone-size report names an app and gives its window's
+/// size, kept public so the other HUD texts stay readable in `log stream`.
+package enum EventLogLine {
+    /// Shared by every step, so one predicate on the category reads them all.
+    package static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "events")
+
+    /// Why the dispatcher dropped a re-park.
+    package enum DroppedParkReason: Sendable {
+        /// The window already has a move pending or under way.
+        case movePending
+        /// The window's last move landed after the observation was taken.
+        case landedAfterObservation
+    }
+
+    /// A switch URL's event, sent to the Engine.
+    package static func url(_ event: Event) -> String {
+        "url \(kind(event))"
+    }
+
+    /// A hotkey binding's event, sent to the Engine.
+    package static func hotkey(_ event: Event) -> String {
+        "hotkey \(kind(event))"
+    }
+
+    /// The Engine handled `event`, the `index`th one, with `queued` events
+    /// sent and not yet done, `event` included. A switch event always gives `shown` before
+    /// and after, another event only when `shown` changed, so the event that
+    /// puts a switch back can be named. `displaysChanged` is read only for an
+    /// `observed` event.
+    package static func processed(
+        _ event: Event, index: Int, queued: Int, shownBefore: [DisplayID: WorkspaceID],
+        shownAfter: [DisplayID: WorkspaceID], displaysChanged: Bool, effects: Int
+    ) -> String {
+        var line = "#\(index) \(kind(event)) queued \(queued)"
+        if case .observed = event { line += displaysChanged ? " displays changed" : " displays same" }
+        if isSwitch(event) || shownBefore != shownAfter {
+            line += " shown \(describe(shownBefore)) -> \(describe(shownAfter))"
+        }
+        return line + " effects \(effects)"
+    }
+
+    /// The HUD showed `text` on the screen named `screen`; nil when it found no screen.
+    /// A multi-line text is joined with " / " so it stays one log line.
+    package static func announced(_ text: String, on screen: String?) -> String {
+        let oneLine = text.split(separator: "\n", omittingEmptySubsequences: false).joined(separator: " / ")
+        return "announce \"\(oneLine)\" on \(screen ?? "no screen")"
+    }
+
+    /// The dispatcher dropped a re-park of `window`.
+    package static func droppedPark(_ window: WindowKey, reason: DroppedParkReason) -> String {
+        let why =
+            switch reason {
+            case .movePending: "move pending"
+            case .landedAfterObservation: "landed after the observation"
+            }
+        return "dropped park of window \(window.rawValue): \(why)"
+    }
+
+    /// The event's case name, with its workspace number and display key for
+    /// a switch or a send; nothing a user typed (names) or a scan read.
+    private static func kind(_ event: Event) -> String {
+        switch event {
+        case .launched: "launched"
+        case .observed: "observed"
+        case .parkLanded: "parkLanded"
+        case .activated: "activated"
+        case .switchTo(let workspace): "switchTo \(workspace.rawValue)"
+        case .switchToNumber(let number, let display):
+            if let display { "switchToNumber \(number) display \(display.key)" } else { "switchToNumber \(number)" }
+        case .switchToPrevious: "switchToPrevious"
+        case .cycleZone: "cycleZone"
+        case .putFrontWindowInZone(let zone): "putFrontWindowInZone \(zone)"
+        case .sendFrontWindow(let number): "sendFrontWindow \(number)"
+        case .newWorkspace: "newWorkspace"
+        case .cancelNewWorkspace: "cancelNewWorkspace"
+        case .setBuildMode(let isOn): "setBuildMode \(isOn)"
+        case .toggleBuildMode: "toggleBuildMode"
+        case .chooseTemplate: "chooseTemplate"
+        case .setAccordion: "setAccordion"
+        case .setAccordionPadding: "setAccordionPadding"
+        case .appRulesChanged: "appRulesChanged"
+        case .cycleVariant: "cycleVariant"
+        case .moveShownWorkspace: "moveShownWorkspace"
+        case .chooseVariant: "chooseVariant"
+        case .addVariant: "addVariant"
+        case .renameVariant: "renameVariant"
+        case .deleteVariant: "deleteVariant"
+        case .rename: "rename"
+        case .showAll: "showAll"
+        case .delete: "delete"
+        case .pointer: "pointer"
+        case .quit: "quit"
+        }
+    }
+
+    private static func isSwitch(_ event: Event) -> Bool {
+        switch event {
+        case .switchTo, .switchToNumber, .switchToPrevious: true
+        case .launched, .observed, .parkLanded, .activated, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
+            .newWorkspace, .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .setAccordion,
+            .setAccordionPadding, .appRulesChanged, .cycleVariant, .moveShownWorkspace, .chooseVariant, .addVariant,
+            .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit:
+            false
+        }
+    }
+
+    /// `[<display key>:<number> …]`, sorted by display key so the same desk
+    /// always reads the same.
+    private static func describe(_ shown: [DisplayID: WorkspaceID]) -> String {
+        let pairs = shown.sorted { $0.key.key < $1.key.key }.map { "\($0.key.key):\($0.value.rawValue)" }
+        return "[\(pairs.joined(separator: " "))]"
+    }
+}

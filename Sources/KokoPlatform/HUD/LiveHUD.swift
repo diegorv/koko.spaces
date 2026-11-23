@@ -2,6 +2,7 @@
 // trimmed to text only (no image, no compact readout, no shared instance), fading on the injected scheduler.
 import AppKit
 import SwiftUI
+import os
 
 /// A transient panel in the top-right corner of the screen under the cursor,
 /// where macOS puts its own notifications. It needs no permission and leaves
@@ -31,7 +32,9 @@ package final class LiveHUD: HUD {
         self.panel = panel
         panel.contentView = NSHostingView(rootView: HUDView(text: text))
         panel.setContentSize(panel.contentView?.fittingSize ?? NSSize(width: 240, height: 60))
-        Self.placeInCorner(panel)
+        let screen = Self.placeInCorner(panel)
+        let line = EventLogLine.announced(text, on: screen?.localizedName)
+        EventLogLine.logger.info("\(line, privacy: .public)")
         panel.alphaValue = 1
         panel.orderFrontRegardless()
 
@@ -64,13 +67,15 @@ package final class LiveHUD: HUD {
     }
 
     /// Top-right of whichever screen the cursor is on. `visibleFrame` already
-    /// excludes the menu bar, so the margin is only breathing room.
-    private static func placeInCorner(_ panel: NSPanel) {
+    /// excludes the menu bar, so the margin is only breathing room. Returns
+    /// that screen; nil when there is none and the panel stays where it was.
+    private static func placeInCorner(_ panel: NSPanel) -> NSScreen? {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
-        guard let frame = screen?.visibleFrame else { return }
+        guard let frame = screen?.visibleFrame else { return nil }
         let size = panel.frame.size
         panel.setFrameOrigin(NSPoint(x: frame.maxX - size.width - margin, y: frame.maxY - size.height - margin))
+        return screen
     }
 }
 

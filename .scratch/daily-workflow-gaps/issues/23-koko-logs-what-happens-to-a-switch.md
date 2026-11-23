@@ -8,7 +8,7 @@ With this Issue, koko writes one log line at each step a switch passes through: 
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -24,13 +24,14 @@ With this Issue, koko writes one log line at each step a switch passes through: 
 - The spec gains a short "Event log" passage in `docs/spec/persistence-and-recovery.md` (the `effects` log lines are named in `docs/spec/parking-and-rescue.md:93`; link to it). It says what is logged, at which level, how to read it (`log stream --level info --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`), and that it holds no titles or app names.
 - Do not change any behaviour, effect or state. Every existing test passes unchanged.
 
-- [ ] Test first: `EventLogLineTests` covers a `switchToNumber` that changes `shown`, one that changes nothing, an `observed` event with and without a display change, and a URL switch's line. Each expected string is written in the test. It fails before the change (the function does not exist).
-- [ ] The five log points above write their line, and `swift build --build-tests` shows no new warning. A review reads each call site.
-- [ ] `docs/spec/persistence-and-recovery.md` has the "Event log" passage.
-- [ ] No behaviour change: the full suite passes with no test edited.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: `EventLogLineTests` covers a `switchToNumber` that changes `shown`, one that changes nothing, an `observed` event with and without a display change, and a URL switch's line. Each expected string is written in the test. It fails before the change (the function does not exist).
+- [x] The five log points above write their line, and `swift build --build-tests` shows no new warning. A review reads each call site.
+- [x] `docs/spec/persistence-and-recovery.md` has the "Event log" passage.
+- [x] No behaviour change: the full suite passes with no test edited.
+- [x] The typecheck check and the full suite pass.
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments; it can open Issue 20's session): with `log stream --level info --predicate 'subsystem == "dev.diegorv.koko-spaces"'` running, the repro of Issue 22 five times with the AW2724HF below and five times in A, each preceded by a display change. For each try, record whether the switch was lost, and for a lost one where its lines stop: no URL line, a URL line with no `process` line, a `process` line with `shown` unchanged, or `shown` changed and then put back by a later event (name it). Also send `koko://switch?number=9` as the first event after a change and record the `announce` line and its screen. Paste the lines of one lost try into Comments. Then decide with the owner: a fix Issue for the cause found, or the bisect of `11c065d..c3f9757` (Issue 22, step 3).
 
 ## Comments
 
 - 2026-11-23: opened after the independent review of Issue 22's fix (see Issue 22's Comments).
+- 2026-11-23 (deliver, branch issue/23-koko-logs-what-happens-to-a-switch): added `EventLogLine` and the events-category log lines for each step of a switch, plus the "Event log" spec passage; the fix round kept multi-line HUD text on one line and listed every event case in `isSwitch`. Full suite: 921 tests in 74 suites passed. Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED. The manual check after install is still open.

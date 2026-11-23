@@ -116,8 +116,16 @@ final class EffectDispatcher: Service {
                 enqueue(effect)
                 continue
             }
-            if let pid = effect.lanePID, lanes[pid]?.hasMove(of: window) == true { continue }
-            if let landing = landings[window], landing >= observed { continue }
+            if let pid = effect.lanePID, lanes[pid]?.hasMove(of: window) == true {
+                let line = EventLogLine.droppedPark(window, reason: .movePending)
+                EventLogLine.logger.info("\(line, privacy: .public)")
+                continue
+            }
+            if let landing = landings[window], landing >= observed {
+                let line = EventLogLine.droppedPark(window, reason: .landedAfterObservation)
+                EventLogLine.logger.info("\(line, privacy: .public)")
+                continue
+            }
             let times = reparkTimes[window, default: []]
             guard times.count < Self.reparkLimit else {
                 reparkCapped(window)

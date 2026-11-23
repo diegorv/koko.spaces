@@ -1,4 +1,5 @@
 import Observation
+import os
 
 // Scoped imports: a plain `import KokoCore` brings in the core's `Observation`
 // type, which shadows the Observation module that `@Observable` expands into.
@@ -132,6 +133,8 @@ package final class HotkeyService: Service {
     private func register(_ binding: HotkeyBinding) -> (any HotkeyRegistration)? {
         guard let hotkey = Hotkey(binding.keys) else { return nil }
         return try? registry.register(hotkey) { [weak self] in
+            let line = EventLogLine.hotkey(binding.event)
+            EventLogLine.logger.info("\(line, privacy: .public)")
             self?.engine?.send(binding.event)
         }
     }

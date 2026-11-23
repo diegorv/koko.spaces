@@ -206,6 +206,22 @@ Evidence: `Sources/KokoPlatform/Scheduling/LiveScheduler.swift:17-33`, `Sources/
 
 The bar's `snapshot.json` is written right after each successful state write; see [Bar bridge](bar-bridge.md).
 
+### Event log
+
+`corner case` · `tested`
+
+koko writes one log line at each step a switch passes through, so a switch that is lost can be traced to where it stops. The lines are `.info` in subsystem `dev.diegorv.koko-spaces`, category `events`; `.info` is not kept by default, so they show only while streaming or with `log show --info`. Read them with `log stream --level info --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`. The lines:
+
+- A switch URL that is sent: `url switchToNumber 9 display <uuid>#0` (the number and the display key it names, not the URL). A dropped URL keeps its own private line in category `url`.
+- A hotkey press: `hotkey switchToNumber 3`, the binding's event.
+- Every event the Engine handles, numbered from 0 since launch, with the number of events sent and not yet done (this one included, so an event alone in the queue gives `queued 1`) and the number of effects: `#12 switchToNumber 3 queued 1 shown [<uuid>#0:1 <uuid>#0:2] -> [<uuid>#0:1 <uuid>#0:3] effects 4`. A switch (`switchToNumber`, `switchTo`, `switchToPrevious`) always gives `desk.shown` before and after, each display's key and the number of the workspace it shows; any other event gives them only when `shown` changed, so the event that puts a switch back is named. An observation says whether its displays differ from the state's: `#7 observed queued 2 displays changed effects 6`.
+- A HUD text and the screen it is placed on, the one under the pointer: `announce "No workspace 9" on AW2724HF`. A text of several lines is joined with ` / ` so it stays one log line.
+- A re-park the dispatcher drops because the window already has a move pending, or its last move landed after the observation was taken: `dropped park of window 7: move pending`.
+
+Every line is public and holds only event kinds, workspace numbers, display and window keys, and koko's own HUD texts: no window title or frame. One HUD text is the exception: the zone-size report names an app (its bundle id when the name is unknown) and gives its window's size, `announce "Mail doesn't fit its zone: 812 × 640 pt in 800 × 600" on AW2724HF`. It stays public so the other HUD texts, such as `No workspace 9`, stay readable in `log stream`. The failed-move lines are in category `effects`; see [A failed move is logged and not retried](parking-and-rescue.md#a-failed-move-is-logged-and-not-retried).
+
+Evidence: `Sources/KokoPlatform/Engine/EventLogLine.swift:10-120`, `Sources/KokoSpaces/AppDelegate.swift:37-39`, `Sources/KokoPlatform/Hotkeys/HotkeyService.swift:136-137`, `Sources/KokoPlatform/Engine/Engine.swift:311-316`, `Sources/KokoPlatform/HUD/LiveHUD.swift:35-37`, `Sources/KokoPlatform/Engine/EffectDispatcher.swift:119-128`, `EventLogLineTests` (every case; the text of each line, no test reads the log itself). The manual check after install (daily-workflow-gaps Issue 23) is still open.
+
 ## Not covered
 
 - Windows going back to their own workspaces after the Mac restarts, after logging out and in, or after one of their apps restarts while koko is stopped. Every such window joins the active workspace and the other workspaces come back empty. (Why: not built. koko re-matches by live binding only; re-match by fingerprint is left to a later MVP, GLOSSARY "Re-match", Issue 09. The bundle id and title saved in the file play no part in matching, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:37-42`.)

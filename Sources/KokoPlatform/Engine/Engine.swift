@@ -289,6 +289,9 @@ package final class Engine {
     /// (a switch, a send), reaches no rule: the scan read the app in front
     /// before koko's own focus landed, and handing it on would switch the
     /// desk back to the workspace just hidden (daily-workflow-gaps Issue 22).
+    ///
+    /// Each event writes one `events` log line (`EventLogLine.processed`)
+    /// once the core has handled it.
     package func process(_ event: Event) async {
         await process(event, scanAskedAt: nil)
     }
@@ -305,6 +308,12 @@ package final class Engine {
         }
         let before = state
         let effects = isReadBeforeKokoParked(event, scanAskedAt: scanAskedAt) ? [] : state.handle(event)
+        let displaysChanged =
+            if case .observed(let observation) = event { !before.hasSameDisplays(as: observation) } else { false }
+        let line = EventLogLine.processed(
+            event, index: index, queued: queuedEventCount, shownBefore: before.desk.shown,
+            shownAfter: state.desk.shown, displaysChanged: displaysChanged, effects: effects.count)
+        EventLogLine.logger.info("\(line, privacy: .public)")
         parkedByEvent = parkedByEvent.filter {
             if case .parked = state.windows[$0.key]?.visibility { true } else { false }
         }
