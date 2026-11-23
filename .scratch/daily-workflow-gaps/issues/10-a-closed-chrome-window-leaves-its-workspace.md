@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -13,11 +13,12 @@
 - A parked window is off screen too, so "off screen" alone cannot mean "gone": the fix must tell a parked window from a closed one.
 - Only Chrome showed it. Other Chromium and Electron apps (VS Code, Claude, KokoBrain) were not checked.
 
-- [ ] Test first: a core or Engine test with a window whose CG id stays listed but whose app no longer has it (the signal found above) fails before the fix and passes after it; the window leaves its workspace and its placements.
-- [ ] A parked window of the same app is not forgotten.
-- [ ] `docs/spec/windows-come-and-go.md` says how a closed window that keeps its CG id is noticed.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: a core or Engine test with a window whose CG id stays listed but whose app no longer has it (the signal found above) fails before the fix and passes after it; the window leaves its workspace and its placements.
+- [x] A parked window of the same app is not forgotten.
+- [x] `docs/spec/windows-come-and-go.md` says how a closed window that keeps its CG id is noticed.
+- [x] The typecheck check and the full suite pass.
 - [ ] Manual check after install (agent on the owner's Mac, recorded in Comments): a Chrome window closed with its close button, with ⌘W, and Chrome's last window, each leave `koko state` within two scans; a parked Chrome window in a hidden workspace stays.
 
 ## Comments
 - 2026-11-22, owner: run it (triaged to ready-for-agent).
+- 2026-11-22, agent (branch issue/10-a-closed-chrome-window-leaves-its-workspace): a window CoreGraphics still lists closes once its app sent the destroyed notification and no longer lists it; a parked window of the same app stays. Observations carry the destroyed window ids; `docs/spec/windows-come-and-go.md` explains it. Full suite: 856 tests in 72 suites passed. Reviews: round 1 CHANGES_REQUESTED, fixed; round 2 APPROVED. The manual Chrome check on the owner's Mac is still open.

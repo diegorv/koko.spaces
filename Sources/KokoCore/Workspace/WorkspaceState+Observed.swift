@@ -50,7 +50,8 @@ extension WorkspaceState {
         /// The windows left alone before the observation refreshed them.
         let wasLeftAlone: [WindowKey]
         /// Tracked windows CoreGraphics no longer lists, or whose app is no
-        /// longer running, that no tab swap explains.
+        /// longer running, or that their app said were destroyed and answers
+        /// without, that no tab swap explains.
         let gone: Set<WindowKey>
         /// Tracked windows now centred on a display other than their own
         /// (`Refresh.crosses`), with that display and their frame there.
@@ -102,10 +103,20 @@ extension WorkspaceState {
         let listed = Set(observation.windowList.map(\.windowID))
         eligibility.forgetWindows(notListedIn: listed, running: observation.runningPIDs)
 
-        // A tracked window is gone only on CoreGraphics' or the process's word,
-        // never because an app's Accessibility answer left it out.
+        // A tracked window is gone on CoreGraphics' or the process's word, or
+        // when its app said it was destroyed and answers without it: Chrome's
+        // last window, once closed, keeps its CoreGraphics id. An answer that
+        // only leaves a window out never counts, since apps leave out their
+        // windows on another macOS Space and their background native tabs.
+        let answered = Dictionary(
+            observation.apps.compactMap { app -> (Int32, Set<UInt32>)? in
+                guard case .answered(let candidates) = app.answer else { return nil }
+                return (app.pid, Set(candidates.map(\.windowID)))
+            }, uniquingKeysWith: { first, _ in first })
         let goneWindows = windows.values.filter {
             !listed.contains($0.binding.windowID) || !observation.runningPIDs.contains($0.binding.pid)
+                || (observation.destroyedWindows.contains($0.binding.windowID)
+                    && answered[$0.binding.pid]?.contains($0.binding.windowID) == false)
         }
         var gone = Set(goneWindows.map(\.key))
         let tracked = Dictionary(

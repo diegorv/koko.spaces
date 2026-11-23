@@ -15,6 +15,9 @@ package final class LiveWindowSystem: WindowSystem {
     /// Where each scanned app's window notifications go, with the app's pid;
     /// nil while nobody watches.
     private var notificationHandler: (@Sendable (Int32, AccessibilityNotification) -> Void)?
+    /// The windows an app posted the destroyed notification for, kept while
+    /// CoreGraphics still lists them.
+    private var destroyedWindowIDs: Set<UInt32> = []
 
     package init() {}
 
@@ -25,6 +28,7 @@ package final class LiveWindowSystem: WindowSystem {
         // Accessibility call into its own process can deadlock.
         let apps = running.filter { $0.activationPolicy == .regular && $0.processIdentifier != ownPID }
         let windowList = await WindowListReader.entries()
+        destroyedWindowIDs.formIntersection(windowList.map(\.windowID))
         var layers: [Int32: [UInt32: Int]] = [:]
         for entry in windowList {
             layers[entry.pid, default: [:]][entry.windowID] = entry.layer
@@ -59,7 +63,14 @@ package final class LiveWindowSystem: WindowSystem {
             displays: displays, windowList: windowList, apps: observedApps,
             runningPIDs: Set(running.map(\.processIdentifier)), frontmostWindow: frontmost,
             frontmostPID: frontmostPID,
-            isSessionLocked: Self.isSessionLocked, isLeftMouseDown: NSEvent.pressedMouseButtons & 1 != 0, time: time)
+            isSessionLocked: Self.isSessionLocked, isLeftMouseDown: NSEvent.pressedMouseButtons & 1 != 0, time: time,
+            destroyedWindows: destroyedWindowIDs)
+    }
+
+    /// Records that an app posted the destroyed notification for `windowID`,
+    /// for the observations to come.
+    package func noteDestroyed(_ windowID: UInt32) {
+        destroyedWindowIDs.insert(windowID)
     }
 
     package func windowIDs() async -> Set<UInt32> {

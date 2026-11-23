@@ -14,6 +14,7 @@ import AppKit
 package final class LiveObservationTriggers: Service {
     private enum Trigger: Sendable {
         case scan
+        case windowDestroyed(windowID: UInt32)
         case appActivated(pid: Int32)
         case focusChanged(pid: Int32, windowID: UInt32?)
     }
@@ -62,6 +63,7 @@ package final class LiveObservationTriggers: Service {
         windowSystem.startWatching { pid, notification in
             switch notification {
             case .windowsChanged: continuation.yield(.scan)
+            case .windowDestroyed(let windowID): continuation.yield(.windowDestroyed(windowID: windowID))
             case .focusChanged(let windowID): continuation.yield(.focusChanged(pid: pid, windowID: windowID))
             }
         }
@@ -93,6 +95,10 @@ package final class LiveObservationTriggers: Service {
     private func handle(_ trigger: Trigger) {
         switch trigger {
         case .scan:
+            engine?.requestScan()
+        case .windowDestroyed(let windowID):
+            // Noted before the scan it asks for, which then carries it.
+            windowSystem.noteDestroyed(windowID)
             engine?.requestScan()
         case .focusChanged(let pid, let windowID):
             // At once for a window already tracked, and again after the scan

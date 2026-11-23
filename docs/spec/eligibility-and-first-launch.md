@@ -18,7 +18,7 @@ Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:55-62`, `EligibilityTe
 
 koko scans only regular apps, and never its own process: menu-bar (accessory) apps and background apps are not asked for their windows at all, so their windows (a menu-bar app's settings window, for example) are never managed. A window that the CoreGraphics window list does not show, or whose position and size Accessibility cannot read, is dropped before the rule runs. If the app's window list cannot be read, or any window attribute cannot complete in time, the whole app counts as not answering for that scan and none of its windows is decided, rather than some being missed (only the last step, a failed read becoming "not answering", is tested: `AppAnswerReadingTests.a read that failed is not answering, never an app with no windows`). The rule's own checks on the app's policy and on koko repeat the app filter, and only those core checks have tests.
 
-Evidence: `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:24-26`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:49-52`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:18-35`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:127-132`, `Sources/KokoPlatform/WindowSystem/AppAnswer+Reading.swift:7-12`
+Evidence: `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:27-29`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:53-56`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:18-35`, `Sources/KokoPlatform/Accessibility/AccessibilityElement.swift:127-132`, `Sources/KokoPlatform/WindowSystem/AppAnswer+Reading.swift:7-12`
 
 ### A window gets 5 seconds to look like a standard window
 
@@ -28,7 +28,7 @@ Some apps (Electron, Chrome) open a window with a non-standard subrole or a tiny
 
 There is no timed re-check: the window is decided again only when some other trigger takes a scan within those 5 seconds (an Accessibility window notification such as moved or resized, an app launch, hide or activation, a mouse-up, or the 2-second check finding a changed set of window ids). An app that fixes its window's subrole without any of these happening misses the chance. This part has no test.
 
-Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:30-43`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:84-97`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:20-27`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:45-60`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:93-106`, `Sources/KokoPlatform/Pointer/PointerService.swift:89`, `EligibilityTests.a window first seen non-standard and standard 2 s later becomes managed`, `EligibilityTests.a window still non-standard 5 s after it was first seen stays unmanaged for good`, `EligibilityTests.a managed window stays managed when a later observation reports a non-standard subrole`, `EligibilityTests.the same window id in another app is decided on its own`
+Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:30-43`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:84-97`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:23-30`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:46-61`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:95-112`, `Sources/KokoPlatform/Pointer/PointerService.swift:89`, `EligibilityTests.a window first seen non-standard and standard 2 s later becomes managed`, `EligibilityTests.a window still non-standard 5 s after it was first seen stays unmanaged for good`, `EligibilityTests.a managed window stays managed when a later observation reports a non-standard subrole`, `EligibilityTests.the same window id in another app is decided on its own`
 
 ### A minimized window is decided once it is restored
 
@@ -44,7 +44,7 @@ Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:33`, `EligibilityTests
 
 koko drops what it decided about a window once the window leaves the CoreGraphics window list or its app quits. The decisions are not saved in the runtime state, and a relaunch from a saved state also starts with none, so every start of koko decides every window afresh. A window that stayed unmanaged for good in the last run (it opened tiny, then grew) is decided again at the next start, and is managed at once if it now passes. The app-quit case has no test of its own.
 
-Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:47-53`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:84`, `Sources/KokoCore/Workspace/WorkspaceState.swift:19-20`, `Sources/KokoCore/Workspace/WorkspaceState.swift:88-95`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:30`, `ObservedTests.a window gone from the window list stops being an eligibility sighting`, `RuntimeStateCodecTests.the drag state and the eligibility decisions are not in the JSON`
+Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:47-53`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:85`, `Sources/KokoCore/Workspace/WorkspaceState.swift:19-20`, `Sources/KokoCore/Workspace/WorkspaceState.swift:88-95`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:30`, `ObservedTests.a window gone from the window list stops being an eligibility sighting`, `RuntimeStateCodecTests.the drag state and the eligibility decisions are not in the JSON`
 
 ### Ignored windows stay visible in every workspace
 
@@ -124,7 +124,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `SendTe
 
 Unlike later scans, the first launch takes windows in even when the left mouse button is down or the screen is locked: neither is checked on that path. A launch scan with no display at all creates Workspace 1 with no zones and no members.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:85-109`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:95-103`, compare `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:26` and `:205`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:85-109`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:95-103`, compare `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:26` and `:216`
 
 ## Not covered
 
@@ -161,4 +161,4 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:85-109`, `Sour
 
 - Windows on other macOS Spaces (Mission Control desktops): whether Accessibility lists them during the scan cannot be settled from the code. If it does and their centre is on a display, they would join that display's workspace like any other window.
 - A first launch whose scan reports no display creates Workspace 1 with no zones. What the next scan with displays does to that workspace (seeding from an arrangement with no zones) was not traced here; see [Displays](displays.md).
-- The live filter that skips non-regular apps and koko's own process (`LiveWindowSystem.swift:26`) has no test; only the core rule's equivalent checks are tested.
+- The live filter that skips non-regular apps and koko's own process (`LiveWindowSystem.swift:29`) has no test; only the core rule's equivalent checks are tested.

@@ -6,8 +6,11 @@ import CKokoPrivate
 /// A window notification of one app, as a `Sendable` value that may leave
 /// the app's thread (SW-5).
 package enum AccessibilityNotification: Equatable, Sendable {
-    /// A window opened, closed, moved, was resized, minimized or restored.
+    /// A window opened, moved, was resized, minimized or restored, or closed
+    /// with no CoreGraphics id known for it.
     case windowsChanged
+    /// A watched window was destroyed: its CoreGraphics id.
+    case windowDestroyed(windowID: UInt32)
     /// The app's focused or main window changed: its CoreGraphics id, nil
     /// when it cannot be read.
     case focusChanged(windowID: UInt32?)
@@ -106,6 +109,15 @@ final class AccessibilityWatcher {
                 watch(element)
             }
             handler(.windowsChanged)
+        case kAXUIElementDestroyedNotification:
+            // A destroyed element no longer gives its id (measured with
+            // TextEdit: kAXErrorIllegalArgument), so it is looked up among
+            // the watched ones, which it still equals.
+            if let windowID = windows.first(where: { CFEqual($0.value, element) })?.key {
+                handler(.windowDestroyed(windowID: windowID))
+            } else {
+                handler(.windowsChanged)
+            }
         default:
             handler(.windowsChanged)
         }

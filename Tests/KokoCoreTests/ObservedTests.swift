@@ -182,6 +182,96 @@ struct ObservedTests {
         #expect(state.workspaces.first?.lastFocused == nil)
     }
 
+    private func chrome(_ windows: [WindowCandidate]) -> ObservedApp {
+        Fixtures.app(pid: 503, bundleID: "com.google.Chrome", windows: windows)
+    }
+
+    /// Chrome's window 31 parked in workspace 1 by a new workspace, and its
+    /// window 32 shown and focused in workspace 2 (keys 1 and 2).
+    private func parkedAndShownChromeWindows() throws -> WorkspaceState {
+        var state = Fixtures.launchedState(apps: [chrome([Fixtures.window(31, terminalFrame, title: "Docs")])])
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    chrome([parkedChromeWindow, Fixtures.window(32, notesFrame, title: "about:blank")])
+                ])))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 32))
+        try #require(state.workspaces[1].members.values.map(\.window) == [WindowKey(rawValue: 2)])
+        try #require(state.workspaces[1].lastFocused != nil)
+        return state
+    }
+
+    private var parkedChromeWindow: WindowCandidate {
+        Fixtures.window(
+            31, Frame(x: parkPoint.x, y: parkPoint.y, width: terminalFrame.width, height: terminalFrame.height),
+            title: "Docs")
+    }
+
+    // On the owner's Mac, Chrome's last window, once closed, stays in the
+    // CoreGraphics list at its frame while Chrome lists no window; Chrome
+    // posts the window's destroyed notification (daily-workflow-gaps Issue 10).
+    @Test
+    func
+        `a window its app said was destroyed and no longer lists leaves its workspace while CoreGraphics still lists it, and a parked one of the app stays`()
+        throws
+    {
+        var state = try parkedAndShownChromeWindows()
+        let kept = WindowKey(rawValue: 1)
+        let before = state
+        var closed = Fixtures.observation(
+            apps: [chrome([parkedChromeWindow])], alsoListed: [Fixtures.listed(32, pid: 503, bounds: notesFrame)])
+        closed.destroyedWindows = [32]
+
+        _ = state.handle(.observed(closed))
+
+        expectInvariantsHold(state)
+        #expect(Array(state.windows.keys) == [kept])
+        #expect(state.windows[kept] == before.windows[kept])
+        #expect(state.workspaces[0] == before.workspaces[0])
+        #expect(state.workspaces[1].members.isEmpty)
+        #expect(state.workspaces[1].arrangements[state.currentConfiguration]?.placements.isEmpty == true)
+        #expect(state.workspaces[1].lastFocused == nil)
+    }
+
+    // On the owner's Mac, a window on a macOS Space that is not the active
+    // one is off screen for CoreGraphics and missing from its app's answer,
+    // and no destroyed notification comes (daily-workflow-gaps Issue 10 review).
+    @Test
+    func
+        `a shown window and a parked one that CoreGraphics lists and their app leaves out, with no destroyed notification, as on an inactive Space, keep their membership and placement`()
+        throws
+    {
+        var state = try parkedAndShownChromeWindows()
+        let before = state
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    apps: [chrome([])],
+                    alsoListed: [
+                        Fixtures.listed(31, pid: 503, bounds: parkedChromeWindow.frame),
+                        Fixtures.listed(32, pid: 503, bounds: notesFrame),
+                    ])))
+
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
+    @Test func `a destroyed window its app still lists keeps its membership and placement`() throws {
+        var state = try parkedAndShownChromeWindows()
+        let before = state
+        var observation = Fixtures.observation(apps: [
+            chrome([parkedChromeWindow, Fixtures.window(32, notesFrame, title: "about:blank")])
+        ])
+        observation.destroyedWindows = [31, 32]
+
+        _ = state.handle(.observed(observation))
+
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
     // MARK: Displays
 
     /// Expects window 12 (key and member 2) to be a member of the workspace
@@ -888,6 +978,36 @@ struct ObservedTests {
         #expect(state.windows[key] == expected)
         #expect(state.windows.count == 2)
         #expect(state.workspaces == before.workspaces)
+    }
+
+    // A background native tab stays in the CoreGraphics list, off screen,
+    // and its app leaves it out (AeroSpace tombstones.swift: "Background tabs").
+    @Test
+    func
+        `a tab switch whose old tab id stays listed, with no destroyed notification, keeps the old window and the new tab joins as a new window`()
+    {
+        var state = twoTerminalWindows()
+        let before = state
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    apps: [
+                        terminal([
+                            Fixtures.window(11, terminalFrame, title: "~"),
+                            Fixtures.window(13, notesFrame, title: "vim"),
+                        ])
+                    ],
+                    alsoListed: [Fixtures.listed(12, pid: 501, bounds: notesFrame)])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows[WindowKey(rawValue: 2)] == before.windows[WindowKey(rawValue: 2)])
+        #expect(state.windows[WindowKey(rawValue: 3)]?.binding.windowID == 13)
+        #expect(
+            memberWindows(state) == [
+                MemberID(rawValue: 1): WindowKey(rawValue: 1), MemberID(rawValue: 2): WindowKey(rawValue: 2),
+                MemberID(rawValue: 3): WindowKey(rawValue: 3),
+            ])
     }
 
     @Test func `two window ids gone and two new for one pid count as two closes and two opens`() {

@@ -20,12 +20,16 @@ package struct Observation: Equatable, Sendable {
     /// or park is under way or waiting, or landed no earlier than `time`. The
     /// observation may have read them before that move put them in place.
     package var windowsBeingMoved: Set<WindowKey>
+    /// The CoreGraphics ids of windows whose app posted Accessibility's
+    /// destroyed notification for them, while CoreGraphics still lists them:
+    /// Chrome's last window, once closed, keeps its id.
+    package var destroyedWindows: Set<UInt32>
 
     package init(
         displays: [Display], windowList: [WindowListEntry] = [], apps: [ObservedApp] = [],
         runningPIDs: Set<Int32> = [], frontmostWindow: UInt32? = nil, frontmostPID: Int32? = nil,
         isSessionLocked: Bool = false, isLeftMouseDown: Bool = false, time: Duration = .zero,
-        windowsBeingMoved: Set<WindowKey> = []
+        windowsBeingMoved: Set<WindowKey> = [], destroyedWindows: Set<UInt32> = []
     ) {
         self.displays = displays
         self.windowList = windowList
@@ -37,5 +41,6 @@ package struct Observation: Equatable, Sendable {
         self.isLeftMouseDown = isLeftMouseDown
         self.time = time
         self.windowsBeingMoved = windowsBeingMoved
+        self.destroyedWindows = destroyedWindows
     }
 }
