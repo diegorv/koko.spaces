@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds koko.spaces in release mode and assembles an unsigned .app in .build/,
-# with the `koko` command-line tool next to the app's executable.
+# with the `koko` command-line tool next to the app's executable and the koko
+# Claude Code skill in Contents/Resources/skills/koko.
 # Prints the app's path on stdout.
 set -eu
 
@@ -17,6 +18,10 @@ mkdir -p "$app/Contents/MacOS"
 cp "Bundle/Info.plist" "$app/Contents/Info.plist"
 cp "$bin_dir/KokoSpaces" "$app/Contents/MacOS/KokoSpaces"
 cp "$bin_dir/koko" "$app/Contents/MacOS/koko"
+# The Claude Code skill ships in the bundle, so it always matches this koko.
+# Resources go in before install.sh signs the app: codesign seals them.
+mkdir -p "$app/Contents/Resources/skills"
+cp -R skills/koko "$app/Contents/Resources/skills/koko"
 # The arm64 linker signs every binary ad hoc; strip it so the app is truly unsigned.
 codesign --remove-signature "$app/Contents/MacOS/KokoSpaces"
 codesign --remove-signature "$app/Contents/MacOS/koko"

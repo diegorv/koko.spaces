@@ -14,6 +14,7 @@
 #   inset        on every display, a snapped window's top is at the visible frame top plus barTopInset (needs a two-zone layout on every display)
 #   unplug       you unplug and replug the second display (--lid: close and open the lid); the desk survives it
 #   displays     VS Code, iTerm and Chrome windows moved or dragged onto the other display join its workspace, and a click there then ⌃⌥⌘ and a digit switches only that display, ⌃⌥⌘→ and ⌃⌥⌘← swap the two displays' workspaces and back, in arrangements A and B (needs displayplacer and "Click wallpaper to reveal desktop: Only in Stage Manager")
+#   cli          the installed koko command on the main display: ping, state, switch, an unknown workspace, --dry-run, a stale --if-rev, new, rename, template, send --window, zone --window, delete --yes, with setup's windows and a workspace it creates (run setup first, with HOME shown on the main display; it moves real windows, so run it when the Mac is not in use; settings.json is restored and koko relaunched)
 #   teardown     close the windows the smoke opened and quit the apps it launched (owned.json); the owner's own windows and apps stay
 #
 # Needs: koko running and trusted, Terminal, Google Chrome, iTerm and Visual
@@ -27,7 +28,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -f "scripts/smoke/$1.py" ] || { [ "$#" -eq 2 ] && [ "$2" != --lid ] && [ "$2" != main ] && [ "$2" != other ]; }; then
-    sed -n '6,17p' "$0" >&2
+    sed -n '6,18p' "$0" >&2
     exit 64
 fi
 

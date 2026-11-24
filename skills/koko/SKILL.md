@@ -1,0 +1,142 @@
+---
+name: koko
+description: Drive koko spaces, the window manager on this Mac, with the `koko` command. Use when arranging windows, workspaces, zones or displays of koko spaces.
+---
+
+# koko
+
+`koko` asks the running koko spaces app over its command socket and prints the app's reply. Every desk change goes through `koko`; full usage is in `koko --help`, which works with koko closed.
+
+Words: a **workspace** is a numbered, named group of windows; each **display** shows one workspace. A workspace's **zones** are the rectangles of its layout; a **template** is a layout to copy in; a **variant** is one named arrangement of a workspace, with its own zones and **seats** (the apps each zone takes). `koko state` prints the **read model**, whose **revision** changes whenever the desk does. A **dry run** checks a command and changes nothing.
+
+## The loop
+
+1. `koko ping`. Stop and tell the owner when it exits 69 (`not_running`), when `trust` is not `"trusted"`, or when `ready` is `false`.
+2. `koko state`. Act only when `source` is `"live"`. With `"file"` the JSON is the desk as koko last saw it: tell the owner koko is not running and stop.
+3. Plan with stable selectors:
+   - window: `windows[].key`. Skip windows with `leftAlone: true`; `send` and `zone` refuse them.
+   - workspace: its number (`1`-`9`) or `id:<n>` from `workspaces[].id`. `id:<n>` is the only way to reach a workspace with no number or an all-digit name.
+   - zone: `zones[].number`, never the zone `id`.
+   - variant: `variants[].number`, chosen by its `zones` and their seated `apps`, not by name alone.
+   - template: chosen by its `zones` in `koko templates`, not by name alone.
+   - display: its key, `displays[].id`. Map the owner's name for a display ("the Dell") through `displays[].name`.
+   - `showingAll: true` means `zone` is refused until a `switch` ends show all.
+4. Check the plan: run each command with `--dry-run --json`. The reply's `changed` and `display` say what it would do.
+5. Act: run it with `--if-rev <revision> --json`, the revision just read. Each reply carries a new `revision`; pass that one to the next command.
+6. On `revision_conflict` (exit 5), go back to step 2: read `koko state` and plan again from the new state. Never resend the same command unchanged.
+7. Verify: read `koko state` again and check each window's workspace, `placement` and `zone`.
+
+## Commands
+
+Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>` and `--json`.
+
+- `koko switch <workspace> [--display <display>]`: show a workspace on a display.
+- `koko send <workspace> --window <key>`: move a window to a workspace.
+- `koko zone <n> --window <key>`: put a window in zone n of its workspace, which a display must show.
+- `koko template <name> [--display <display>]`, `koko variant <name|n> [--display <display>]`: apply a template, or make a variant active, on the workspace a display shows.
+- `koko new [--name <name>] [--display <display>]`: create a workspace and show it; the reply's `workspace` has its `id` and `number`.
+- `koko rename <workspace> <name>`; `koko delete <workspace> --yes [--display <display>]`.
+- `koko save <name> [--overwrite] [--display <display>]`: store the shown zones as a template.
+- `koko show-all`: bring every window on screen; a `switch` ends it.
+- `koko templates`: the templates and their zones.
+
+## Rules
+
+- After `template` or `variant`, read `koko state` again before the next `zone`: both mint new zone ids. Zone numbers stay the selector.
+- On two displays, pass `--display` to every command that takes it: `switch`, `delete`, `new`, `template`, `variant`, `save`. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
+- Name the window: `koko send <workspace> --window <key>` and `koko zone <n> --window <key>`. Without `--window` they act on the window koko last saw focused on the focused display, which can be your own terminal and is never "the window you mean". With `--window` the keyboard focus stays where it is.
+- A `switch` reply with `focusOnly: true` means another display already shows that workspace: the focus moved there, no window moved, and the reply's `display` is that display.
+- No command opens an app. Arrange only windows that are already open (`koko state` lists them), and tell the owner which app to open when one is missing.
+- `koko delete` needs `--yes`, which stands for the confirmation. No command needs the owner's go-ahead first.
+- Nothing keeps your own terminal on screen: a command may park it, for example a switch on its display or a `send` of its window. The owner gets it back with a koko hotkey.
+- A reply means koko wrote the new state, not that the windows have landed: koko does not wait for the moves. Nothing in `koko state` shows a window left at its park point. `koko state` verifies what koko recorded. When a window does not show, tell the owner which window did not land.
+- `koko ping`, `koko state` and `koko templates` always print JSON and take no `--json`. Commands that change the desk print nothing on success unless given `--json`, so always pass `--json` to read the reply.
+
+## Errors
+
+With `--json` every outcome is one JSON object on stdout. An error is `{"ok":false,"error":{"code","message","choices"}}`; `choices` lists the valid selectors (workspace selectors, display keys, zone numbers, template names, variant numbers then names, window keys, or the `id:<n>` of each workspace a shared name matches). Pick one of them; when none fits the owner's intent, ask the owner.
+
+| Exit | Meaning | Codes |
+| --- | --- | --- |
+| 0 | done, no-op included (`changed: false`) | |
+| 1 | `koko state` fell back to `state.json` and could not read it | |
+| 2 | usage: fix the command line | `usage` |
+| 3 | a selector matches nothing, or a name matches several | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
+| 4 | koko will not do it; `message` says why | `not_trusted`, `not_ready`, `refused`, `shutting_down` |
+| 5 | the desk changed since your revision: back to step 2 | `revision_conflict` |
+| 69 | koko is not running, not responding, or another build | `not_running`, `not_responding`, `protocol_mismatch`, `path_too_long` |
+
+## Settings
+
+The owner adds these; show them as an example and leave the settings files to the owner.
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(koko *)"]
+  },
+  "sandbox": {
+    "network": {
+      "allowUnixSockets": [
+        "/Users/<you>/Library/Application Support/dev.diegorv.koko-spaces/socket/koko.sock"
+      ]
+    }
+  }
+}
+```
+
+- `Bash(koko *)` lets `koko` run without a prompt; `Bash(koko:*)` is the same rule. See https://code.claude.com/docs/en/permissions.
+- `sandbox.network.allowUnixSockets` matters only when the session is sandboxed: it lets sandboxed commands reach koko's socket. Use the absolute path with the owner's home folder. See https://code.claude.com/docs/en/settings-reference#sandbox-network-allowunixsockets. A sandbox that blocks the socket can make `koko ping` look like koko is not running.
+
+## Worked example
+
+Two displays; the owner wants workspace 2 on the second display in Halves, Safari left and Terminal right.
+
+1. Read the desk.
+
+   ```sh
+   koko ping
+   koko state
+   ```
+
+   Note `revision` (say `"68444:13"`), the two keys in `displays[].id` (the second display's key is `'<second display key>'` below), workspace 2's `id`, and the `key` of the Safari window (`41`) and the Terminal window (`57`).
+
+2. Show workspace 2 on the second display.
+
+   ```sh
+   koko switch 2 --display '<second display key>' --dry-run --json
+   koko switch 2 --display '<second display key>' --if-rev 68444:13 --json
+   ```
+
+   A reply with `focusOnly: true` means the main display already showed workspace 2: only the focus moved, nothing changed, and `display` names the main display. Use that display's key for the rest, or switch the main display to another workspace first.
+
+3. Apply the template, then read the state again, because the zone ids changed.
+
+   ```sh
+   koko template Halves --display '<second display key>' --if-rev 68444:14 --json
+   koko state
+   ```
+
+4. Send the two windows that are not yet in workspace 2.
+
+   ```sh
+   koko send 2 --window 41 --if-rev 68444:15 --json
+   koko send 2 --window 57 --if-rev 68444:16 --json
+   ```
+
+5. Put them in zones 1 and 2.
+
+   ```sh
+   koko zone 1 --window 41 --if-rev 68444:17 --json
+   koko zone 2 --window 57 --if-rev 68444:18 --json
+   ```
+
+6. Verify.
+
+   ```sh
+   koko state
+   ```
+
+   Both windows are in workspace 2's `windows`, each with `placement` `"zone"`, Safari's `zone` the id of zone number 1 and Terminal's the id of zone number 2. The state says where koko put them; it cannot say they have finished moving. If one does not show, tell the owner.
+
+Each `--if-rev` above is the `revision` of the reply just before it; in a real run, copy it from that reply.

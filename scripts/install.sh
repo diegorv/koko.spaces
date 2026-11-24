@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds, signs and installs koko.spaces into ~/Applications, then relaunches it.
-# Links the bundled `koko` command-line tool as ~/.local/bin/koko.
+# Links the bundled `koko` command-line tool as ~/.local/bin/koko, and the
+# bundled koko skill as ${CLAUDE_CONFIG_DIR:-~/.claude}/skills/koko.
 # Run by a human only: it touches the keychain and the Applications folder.
 #
 # The signing identity is KOKO_SIGN_IDENTITY when set, otherwise the first valid
@@ -78,3 +79,17 @@ case ":$PATH:" in
     *":$link_dir:"*) ;;
     *) echo "warning: $link_dir is not on PATH; add it to run koko" >&2 ;;
 esac
+
+# The link follows CLAUDE_CONFIG_DIR as this shell sees it; the printed path
+# shows where the skill landed. -n replaces a link to a folder instead of
+# making a new link inside it (BSD ln).
+skills_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
+skill_link="$skills_dir/koko"
+skill_target="$installed/Contents/Resources/skills/koko"
+mkdir -p "$skills_dir"
+if [ -e "$skill_link" ] && [ ! -L "$skill_link" ]; then
+    echo "warning: $skill_link exists and is not a link; the koko skill is not linked" >&2
+else
+    ln -sfn "$skill_target" "$skill_link"
+    echo "linked $skill_link -> $skill_target"
+fi

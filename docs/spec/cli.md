@@ -1,6 +1,31 @@
 # koko CLI
 
-The `koko` command asks the running app over a per-user socket and prints its reply, for scripts, Raycast and agents. Today thirteen commands ask the app: `koko ping`; `koko state`, which falls back to the runtime state file when koko is not running and whose JSON is described in [koko state](koko-state.md); `koko switch`, the first command that changes the desk, which sets the contract every later one reuses (selectors, reply, error and exit codes, `--json`, `--dry-run`, `--if-rev`, busy states); `koko send` and `koko zone`, which move the front window, or with `--window` any window by its key; `koko rename`, `koko delete` and `koko show-all`; `koko new`, which creates a workspace without the name prompt; and `koko templates`, `koko template`, `koko variant` and `koko save`, which read, apply and save zone layouts without build mode. The decision behind the socket is [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md), and the plan for the rest of the commands is `.scratch/cli-evolution/spec.md`.
+The `koko` command asks the running app over a per-user socket and prints its reply, for scripts, Raycast and agents. It reads the desk (`koko ping`, `koko state`, which falls back to the runtime state file when koko is not running and whose JSON is described in [koko state](koko-state.md), and `koko templates`) and changes it (`switch`, `send`, `zone`, `rename`, `delete`, `show-all`, `new`, `template`, `variant` and `save`). `koko switch` set the contract every later command reuses: selectors, reply, error and exit codes, `--json`, `--dry-run`, `--if-rev` and busy states. A Claude Code skill, shipped in the bundle, teaches agents to drive it. The decision behind the socket is [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md), and the plan for the rest of the commands is `.scratch/cli-evolution/spec.md`.
+
+## Command index
+
+Every command that changes the desk takes `--dry-run`, `--if-rev <revision>` and `--json`, and can also answer `not_trusted`, `not_ready`, `revision_conflict` (with `--if-rev`) and `shutting_down`. Every command can end in `usage` (exit 2) and in the exit-69 cases. The table lists the other codes; the Issue is the `.scratch/cli-evolution/` Issue that built the command.
+
+| Command | What it does | Event | Other error codes | Issue |
+| --- | --- | --- | --- | --- |
+| [`koko ping`](#koko-ping) | The app's version, pid, readiness, trust and revision | none, a read | `shutting_down` | 01 |
+| [`koko state [--offline]`](#koko-state) | The read model, live, or from `state.json` when koko is not running | none, a read | `shutting_down`; exit 1 when the file fallback cannot read the file | 03 |
+| [`koko templates`](#koko-templates) | Every template with its zones | none, a read | `shutting_down` | 08 |
+| [`koko switch <workspace> [--display <display>]`](#koko-switch) | Shows a workspace on a display, or moves the focus to the display that shows it | `switchToNumber(n, display:)`, or `switchTo(id, display:)` for an unnumbered workspace | `no_such_display`, `no_such_workspace`, `ambiguous` | 04 |
+| [`koko send <workspace>`](#koko-send) | Sends the focused display's front window to a numbered workspace | `sendFrontWindow(toNumber:)` | `no_such_workspace`, `ambiguous`, `refused` | 05 |
+| [`koko send <workspace> --window <key>`](#send-and-zone-by-window-key) | Sends a window, by its key, to any workspace, with no focus change | `sendWindow(key, to:)` | `no_such_window`, `refused`, `no_such_workspace`, `ambiguous` | 09 |
+| [`koko zone <n>`](#koko-zone) | Puts the focused display's front window in zone n | `putFrontWindowInZone(n)` | `refused`, `no_such_zone` | 05 |
+| [`koko zone <n> --window <key>`](#send-and-zone-by-window-key) | Puts a window, by its key, in zone n of its shown workspace, with no focus change | `putWindowInZone(key, zone:)` | `no_such_window`, `refused`, `no_such_zone` | 09 |
+| [`koko rename <workspace> <name>`](#koko-rename) | Renames a workspace | `rename(id, to:)` | `no_such_workspace`, `ambiguous`, `refused` | 06 |
+| [`koko delete <workspace> --yes [--display <display>]`](#koko-delete) | Deletes a workspace; its windows move to the destination the reply names | `delete(id, display:)` | `no_such_display`, `no_such_workspace`, `ambiguous`, `refused` | 06 |
+| [`koko show-all`](#koko-show-all) | Brings every window on screen; `switch` ends it | `showAll` | none | 06 |
+| [`koko new [--name <name>] [--display <display>]`](#koko-new) | Creates a workspace and shows it, with no name prompt | `createWorkspace(name:display:)` | `no_such_display` | 07 |
+| [`koko template <name> [--display <display>]`](#koko-template-and-koko-variant) | Applies a template to the workspace a display shows | `applyTemplate(_:on:)` | `no_such_display`, `refused`, `no_such_template` | 08 |
+| [`koko variant <name\|n> [--display <display>]`](#koko-template-and-koko-variant) | Makes a variant of the workspace a display shows the active one | `applyVariant(_:on:)` | `no_such_display`, `refused`, `no_such_variant` | 08 |
+| [`koko save <name> [--overwrite] [--display <display>]`](#koko-save) | Saves the zones a display shows as a template of the owner's | none, a settings write (`UserSettings.saveTemplate`, `overwriteTemplate`) | `no_such_display`, `refused` | 08 |
+| [`koko --version`, `koko --help`](#help-and---version-never-connect) | The client's build, and the usage of every command, with koko closed | none | none | 01 |
+
+The commands of Issues 11-15 (`rules`, `rule-set`, `rule-remove`, `prefer`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`, `focus`, `move-workspace`) are not built yet; each adds its row here.
 
 ## Behaviors
 
@@ -399,13 +424,52 @@ Each case prints one line on standard error and exits 69:
 
 Evidence: `Sources/KokoPlatform/CommandSocket/LiveCommandSocketClient.swift`, `Sources/KokoCore/Command/CommandTransportResult.swift`, `Sources/KokoCore/Command/CommandErrorCode.swift`, `KokoCommandTests."ping with koko not running says so on stderr and exits 69"`, `KokoCommandTests."ping with koko not answering says so and exits 69"`, `KokoCommandTests."a protocol mismatch reply prints its message and exits 69"`, `KokoCommandTests."a socket path that is too long is named and exits 69"`, `LiveCommandSocketTests."no server gives not running"`, `LiveCommandSocketTests."a server that never replies gives not responding within the timeout"`, `LiveCommandSocketTests."a request with another protocol gets protocol_mismatch"`, `CommandRequestTests."another protocol is a mismatch even when the rest does not decode"`, `CommandReplyTests."a reply in another protocol decodes as a protocol mismatch, whatever its other keys"`
 
+### The verify gap
+
+`core` · `tested`
+
+A reply comes after the Engine has written the new state, not after the windows have landed: effects are not awaited (ADR-0005). So `ok: true` means koko recorded the change, and a `koko state` read right after it shows where koko put each window, not where the window is on screen. A window left at its park point, because macOS refused a move, is only logged; the read model has no field for it, so nothing in `koko state` shows it. There is no `--wait` (owner answer, spec Out of Scope). Agents verify by reading `koko state` again, and the skill tells them to tell the owner when a window does not show where it should.
+
+Evidence: `Sources/KokoPlatform/Engine/Engine.swift` (`answer`), `EngineRequestTests."a switch is answered after state.json is written, with the new revision and the display used"`, `EngineRequestTests."koko zone 1 snaps the front window and answers after the write"`. That no field marks a stuck window is read from `Sources/KokoCore/ReadModel/ReadModel.swift`.
+
+### The koko skill
+
+`core` · `untested`
+
+`skills/koko/SKILL.md` is a Claude Code skill (`name: koko`) that teaches an agent the loop: `koko ping`, `koko state` (act only on `source: "live"`), a plan with stable selectors (window key, `id:<n>` or number, zone number, variant number, display key), `--dry-run`, then the command with `--if-rev` and `--json`, a fresh read and a new plan on `revision_conflict`, and `koko state` again to verify. It states the rules an agent needs (read the state again after `template` or `variant`, `--display` with a quoted key on two displays, `--window` over the front-window forms, `focusOnly`, no app launches, `delete --yes` and no ask rule, the agent's own terminal may be parked, the verify gap, the exit and error codes and their `choices`), and ends with a worked example on two displays. Every command and flag in it is in the [command index](#command-index).
+
+- `scripts/bundle.sh` copies `skills/koko/` to `koko.spaces.app/Contents/Resources/skills/koko/`, before `scripts/install.sh` signs the app, because `codesign` seals `Contents/Resources` and a file added later fails `--verify --strict`.
+- `scripts/install.sh` links `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/koko` to the installed copy, `~/Applications/koko.spaces.app/Contents/Resources/skills/koko`, with `ln -sfn`, and prints `linked <link> -> <target>`. When the path exists and is not a link, it warns on standard error and leaves it alone. The link follows `CLAUDE_CONFIG_DIR` as the shell that runs `install.sh` sees it: when Claude Code uses a config folder that shell does not export, the link lands in `~/.claude/skills` and the skill does not load, so the printed path is what to check.
+- The link points at the bundle, not the repository, so the skill always matches the installed binary's commands. A folder at the repository root (`skills/`, not `.claude/skills/`) never loads as a project skill in sessions in this repository.
+- The skill shows the settings an agent needs and edits no settings file: the allow rule `Bash(koko *)` (the permission dialog's form; `Bash(koko:*)` matches the same commands), and, when the session is sandboxed, the socket's absolute path in `sandbox.network.allowUnixSockets`. The Claude Code docs, checked on 2026-11-23, say `~` expands in `sandbox.filesystem.*` paths but say nothing for `allowUnixSockets`, so the example spells the path out.
+
+Evidence: `skills/koko/SKILL.md`, `scripts/bundle.sh`, `scripts/install.sh`. The scripts have no test. A real `scripts/bundle.sh` run leaves `SKILL.md` in the bundle, and an ad hoc signed copy of that bundle passes `codesign --verify --strict` (Issue 10 Comments). `scripts/install.sh` was not run: only the owner runs it. A fresh Claude Code session using the skill is release gate item 9, not recorded yet.
+
+### Smoke check on the installed app
+
+`core` · `untested`
+
+`scripts/smoke.sh cli` (`scripts/smoke/cli.py`) drives the installed `koko` on the main display, after `scripts/smoke.sh setup` and with HOME shown there: `ping` answers and `state` is live; a switch to OTHER and back parks and restores setup's windows; an unknown workspace exits 3 with `no_such_workspace`; a `--dry-run` switch replies `changed: true` and leaves the shown workspace and the revision as they were; a stale `--if-rev` exits 5 with `revision_conflict`; `new --name 'smoke cli'` creates a workspace, which then takes `rename`, `template '60 / 40'` (its zone ids checked as new), `send --window` with setup's Terminal window and `zone 2 --window`, each checked against `koko state` and the window's frame; at the end the window goes back to HOME and `delete id:<n> --yes` shows HOME again. In a `finally` it restores `settings.json` byte for byte (or removes it when it did not exist) and relaunches koko to read the restored file.
+
+Evidence: `scripts/smoke/cli.py`, `scripts/smoke.sh`. Not yet run: the spec's release gate (item 9) records it.
+
 ## Not covered
 
-- Commands that change the desk other than `switch`, `send`, `zone`, `rename`, `delete`, `show-all`, `new`, `template`, `variant` and `save`, and `send` and `zone` by window key. (Why: later Issues of `.scratch/cli-evolution/`.)
+- App rules, preferred displays, adding, renaming and deleting variants, seats without a window, focusing a window by key and moving a workspace to a display (`rules`, `rule-set`, `rule-remove`, `prefer`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`, `focus`, `move-workspace`). (Why: Issues 11-15 of `.scratch/cli-evolution/`.)
+- `--wait`, an `affected` diff in replies, `apply plan.json` transactions, an exclusive-agent mode, swapping placements, free-frame placement, accordion marks, and turning build mode on or off. (Why: the spec's Out of Scope.)
+- Launching an app: no command does, and no effect can. An agent arranges only open windows. (Why: the spec's No launches decision.)
 - `koko template` and `koko variant` on arrangement B and with the lid closed. (Why: core-tested on fixture A only; the release gate hand-checks arrangement A.)
-- A reply comes after the state write, not after the windows land, because effects are not awaited; a window left at its park point is only logged. (Why: the verify gap the spec states.)
+- Waiting for the windows to land, and a field for a window left at its park point. (Why: [the verify gap](#the-verify-gap), a stated limit.)
 - A peer of another user being closed is tested only as the pure uid check; the live tests run as one user. (Why: a second user cannot be faked in a test.)
 - The app's own socket at launch and at quit is not tested end to end; the server is tested with a stub handler and with the Engine's `reply(to:app:)` on fakes. (Why: the composition root has no test seam; checked by reading `KokoSpacesApp.init` and `AppDelegate.applicationShouldTerminate`.)
+
+## Multiple displays
+
+- `switch`, `delete`, `new`, `template`, `variant` and `save` take `--display` (`focused` by default); `send`, `zone`, `rename` and `show-all` refuse it. `focused` is `focusedDisplay ?? main`, as for a hotkey, and `1`...`n` count in reading order, so they shift when the main display changes.
+- A switch to a workspace another display shows replies `focusOnly: true` with that display, and moves no window. Core- and Engine-tested on two displays (`CommandResolverTests`, `EngineRequestTests`).
+- `send --window` restores a window on whichever display shows the target workspace, and `zone --window` uses the layout of the display that shows the window's workspace; both are core-tested on fixture A (`SendTests`, `PutInZoneTests`). `template` and `variant` change only the named display (`BuildModeTests."applyTemplate on fixture A changes only the display named"`).
+- The random-sequence tests send commands on one to three displays (`RandomSequenceTests`, `EngineRandomSequenceTests`), checking invariants.
+- Hand checks: release gate items 3 (arrangement A) and 4 (arrangement B, then the lid closed) are not recorded yet. `scripts/smoke.sh cli` acts on the main display only. Three displays are not checked.
 
 ## Fixed values
 
@@ -422,3 +486,16 @@ Evidence: `Sources/KokoPlatform/CommandSocket/LiveCommandSocketClient.swift`, `S
 | 4 | Exit status: `not_trusted`, `not_ready`, `refused`, `shutting_down` | `Sources/KokoCore/Command/CommandErrorCode.swift` |
 | 5 | Exit status: `revision_conflict` | `Sources/KokoCore/Command/CommandErrorCode.swift` |
 | 69 | Exit status: not running, not responding, protocol mismatch, path too long | `Sources/KokoCore/Command/CommandTransportResult.swift`, `Sources/KokoCore/Command/CommandErrorCode.swift` |
+| `Contents/Resources/skills/koko` | Where the bundle holds the koko skill | `scripts/bundle.sh` |
+| `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/koko` | Where `scripts/install.sh` links the skill | `scripts/install.sh` |
+
+## Divergences
+
+- None found. The commands, flags, selectors, reply keys and exit codes of Issues 01-09 match `.scratch/cli-evolution/spec.md`'s Contract; the exit-2 row here lists more cases than the spec's, all of them usage errors the client decides.
+
+## Open points
+
+- `scripts/smoke.sh cli` and release gate items 1-10 have not run on the installed app.
+- Whether `sandbox.network.allowUnixSockets` expands `~` is not documented; the skill's example uses the absolute path.
+- What `koko ping` prints when a sandbox blocks the socket is not checked; the skill says it can look like koko is not running.
+- `scripts/install.sh` links the skill where `CLAUDE_CONFIG_DIR` points in its own shell; a Claude Code that uses another config folder does not see the skill. Release gate item 9 confirms where the link went.

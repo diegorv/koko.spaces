@@ -49,7 +49,7 @@ Install:
 
 **Blocked by:** 05, 06, 07, 08, 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 - Spec: `.scratch/cli-evolution/spec.md`, sections Solution, Contract (Commands, the selectors, Reply, exit codes, Busy states, `koko ping`, `koko state`, Socket) and Implementation Decisions (No launches, No ask rule, Focus, Verify gap). The archived plan's agent surface is at `.scratch/archive/cli-control/spec.md:36-37`. It is input only. Its wording of the allow rule is superseded by `Bash(koko *)`, which is what the permission dialog writes, and its "main display only" premise is out of date.
@@ -94,12 +94,24 @@ Install:
 - No Swift behaviour changes here, so no test comes first. The checks are `bash -n scripts/install.sh scripts/bundle.sh scripts/smoke.sh`, `python3 -I -m py_compile scripts/smoke/cli.py`, `scripts/bundle.sh` (a real run, then `ls .build/koko.spaces.app/Contents/Resources/skills/koko/SKILL.md`), and the full suite. Do not run `scripts/install.sh`: only the owner runs it (its header, `:4`).
 - `py_compile` writes `scripts/smoke/__pycache__/`, which already exists. Do not commit it.
 
-- [ ] Test first: does not apply. This Issue changes no Swift behaviour. In its place: `bash -n scripts/install.sh scripts/bundle.sh scripts/smoke.sh` and `python3 -I -m py_compile scripts/smoke/cli.py` pass, and the results are recorded in Comments.
-- [ ] `skills/koko/SKILL.md` exists with frontmatter (`name`, `description`), the seven steps of the loop, every rule listed in What to build, the settings example with both links, and the worked example. Every command and flag in it is in `docs/spec/cli.md`'s command index, checked one by one and recorded in Comments.
-- [ ] `scripts/bundle.sh` copies the skill to `Contents/Resources/skills/koko/`. A real `scripts/bundle.sh` run leaves `SKILL.md` there.
-- [ ] `scripts/install.sh` links `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/koko` to the installed copy with `ln -sfn`, prints the full link path, warns and skips when the path exists and is not a link, and its header names the link.
-- [ ] `scripts/smoke/cli.py` covers every case in What to build, checks that HOME is shown on the main display before any change, switches back to HOME after the stale-revision case, uses only setup's windows and the workspace it creates, and restores `settings.json` byte for byte in a `finally`. `scripts/smoke.sh` lists `cli` in its usage, and `scripts/smoke.sh nope` prints the usage through `teardown`.
-- [ ] `docs/spec/cli.md` has a command index and covers every command, the selectors, the reply, the exit codes, the socket, the fallback, the verify gap and the skill. Its row in `docs/spec/README.md` says the CLI changes the desk.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: does not apply. This Issue changes no Swift behaviour. In its place: `bash -n scripts/install.sh scripts/bundle.sh scripts/smoke.sh` and `python3 -I -m py_compile scripts/smoke/cli.py` pass, and the results are recorded in Comments.
+- [x] `skills/koko/SKILL.md` exists with frontmatter (`name`, `description`), the seven steps of the loop, every rule listed in What to build, the settings example with both links, and the worked example. Every command and flag in it is in `docs/spec/cli.md`'s command index, checked one by one and recorded in Comments.
+- [x] `scripts/bundle.sh` copies the skill to `Contents/Resources/skills/koko/`. A real `scripts/bundle.sh` run leaves `SKILL.md` there.
+- [x] `scripts/install.sh` links `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/koko` to the installed copy with `ln -sfn`, prints the full link path, warns and skips when the path exists and is not a link, and its header names the link.
+- [x] `scripts/smoke/cli.py` covers every case in What to build, checks that HOME is shown on the main display before any change, switches back to HOME after the stale-revision case, uses only setup's windows and the workspace it creates, and restores `settings.json` byte for byte in a `finally`. `scripts/smoke.sh` lists `cli` in its usage, and `scripts/smoke.sh nope` prints the usage through `teardown`.
+- [x] `docs/spec/cli.md` has a command index and covers every command, the selectors, the reply, the exit codes, the socket, the fallback, the verify gap and the skill. Its row in `docs/spec/README.md` says the CLI changes the desk.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-23, branch `issue/10-a-claude-code-skill-teaches-agents-the-koko-loop`, build step:
+  - Syntax checks: `bash -n scripts/install.sh scripts/bundle.sh scripts/smoke.sh` exit 0; `python3 -I -m py_compile scripts/smoke/cli.py` exit 0 (`__pycache__/` not committed). `scripts/smoke.sh nope` prints the usage from `# Usage:` through the `teardown` line and exits 64.
+  - `scripts/bundle.sh`, a real run: exit 0, and `.build/koko.spaces.app/Contents/Resources/skills/koko/SKILL.md` exists and matches `skills/koko/SKILL.md` (`cmp`). An ad hoc signed copy of that bundle (`codesign --force --sign -` on `koko`, then the app) passes `codesign --verify --strict`, so the resources are sealed before `install.sh` signs. `scripts/install.sh` was not run (owner only). `scripts/smoke.sh cli` was not run (Issue 11 item 8 / release gate item 9).
+  - Settings pages checked again on 2026-11-23: the permissions page says `Bash(ls:*)` matches the same commands as `Bash(ls *)` and the dialog writes the space form; the settings reference lists `sandbox.network.allowUnixSockets`; the sandboxing page states `~` expansion for `sandbox.filesystem.*` and credential paths only, so the skill's example uses the absolute socket path.
+  - Every command and flag in `skills/koko/SKILL.md` checked one by one against `docs/spec/cli.md`'s command index: `koko ping`, `koko state`, `koko templates`, `koko switch` (`--display`), `koko send` (`--window`), `koko zone` (`--window`), `koko template` (`--display`), `koko variant` (`--display`), `koko new` (`--name`, `--display`), `koko rename`, `koko delete` (`--yes`, `--display`), `koko save` (`--overwrite`, `--display`), `koko show-all`, `koko --help`, and the shared `--dry-run`, `--if-rev`, `--json`: each is in the index.
+  - Where the Issue's worked-example list and `docs/spec/cli.md` differ, `docs/spec/cli.md` wins: the example passes `--json` on every command that changes the desk, because without it a success prints nothing and the next `--if-rev` could not be read from the reply.
+- 2026-11-23, branch `issue/10-a-claude-code-skill-teaches-agents-the-koko-loop`, deliver step:
+  - Changed: `skills/koko/SKILL.md` (the koko loop skill), `scripts/bundle.sh` (copies the skill into the bundle), `scripts/install.sh` (links the skill into the Claude config dir), `scripts/smoke/cli.py` and `scripts/smoke.sh` (cli smoke check), `docs/spec/cli.md` and `docs/spec/README.md`.
+  - Fixes from round 1: removed the false re-switch remedy from SKILL.md; the template smoke check applies "60 / 40" and asserts the old zone ids are gone; the `finally` restores settings, relaunches koko and verifies byte for byte; a missing settings.json is removed again. koko-state.md follow-up left for the ledger.
+  - Tests: `swift test` exit 0 (378 tests in 44 suites, 1054 tests in 79 suites) at b0c2a59; `swift build --build-tests` and `scripts/lint.sh` exit 0.
+  - Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED, round 3 APPROVED.
