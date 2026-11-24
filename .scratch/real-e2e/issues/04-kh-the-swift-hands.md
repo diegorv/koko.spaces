@@ -20,7 +20,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -179,15 +179,16 @@ If the build gets too big, split it at this line:
 - (b) mouse and windows: `DragPlan.swift`, `Mouse.swift`, `Windows.swift`, `Grab.swift`, `Displays.swift`, their selftest tables, the rest of `kh.ts`, and the smoke marker lines.
 - (a) first. Try one Issue first.
 
-- [ ] Test first: every case named under Test first fails before the change and passes after.
-- [ ] `bun run e2e:build` builds `e2e/.build/kh` and writes `e2e/.build/kh.sha`. A second run with no source change runs no `swiftc`.
-- [ ] `e2e/.build/kh selftest` exits 0 and prints `"ok":true`. `e2e/.build/kh nosuch` exits 64 with a usage JSON.
-- [ ] Guard: no test in `bun test` runs a `kh` subcommand other than `selftest` (a static check in `kh.test.ts` over the argv every fake `Proc` received).
-- [ ] Guard: `--allow-protected` is accepted by `mouse drag` only; `keys post --allow-protected` is a usage error (a selftest case).
-- [ ] Each of the four `scripts/smoke/*.swift` starts with the marker line, and the rest of each file is unchanged (`git diff` shows one added line per file). `swiftc -typecheck scripts/smoke/<tool>.swift` still passes for each of the four.
-- [ ] Every capability in the port list above has its `kh` subcommand, and `kh` with no arguments prints a usage text (exit 64) that lists every subcommand.
-- [ ] `cd e2e && bun test && bun run typecheck` passes, and so do the typecheck check and the full suite of `.agent-relay-lite/config.json`.
+- [x] Test first: every case named under Test first fails before the change and passes after.
+- [x] `bun run e2e:build` builds `e2e/.build/kh` and writes `e2e/.build/kh.sha`. A second run with no source change runs no `swiftc`.
+- [x] `e2e/.build/kh selftest` exits 0 and prints `"ok":true`. `e2e/.build/kh nosuch` exits 64 with a usage JSON.
+- [x] Guard: no test in `bun test` runs a `kh` subcommand other than `selftest` (a static check in `kh.test.ts` over the argv every fake `Proc` received).
+- [x] Guard: `--allow-protected` is accepted by `mouse drag` only; `keys post --allow-protected` is a usage error (a selftest case).
+- [x] Each of the four `scripts/smoke/*.swift` starts with the marker line, and the rest of each file is unchanged (`git diff` shows one added line per file). `swiftc -typecheck scripts/smoke/<tool>.swift` still passes for each of the four.
+- [x] Every capability in the port list above has its `kh` subcommand, and `kh` with no arguments prints a usage text (exit 64) that lists every subcommand.
+- [x] `cd e2e && bun test && bun run typecheck` passes, and so do the typecheck check and the full suite of `.agent-relay-lite/config.json`.
 
 ## Comments
 
 - 2026-11-24, from Issue 02 review (finding 8, a nit): `e2e/src/safety/owner.ts:52` gives the owner-input reason as "you used the Mac at HH:MM:SS", without the spec's "during <scenario> step <n>", because the runner does not expose the running step. Add the scenario and step when this Issue wires the input driver.
+- 2026-11-24, branch `issue/04-kh-the-swift-hands`: delivered `kh`, the Swift hands (subcommands, build with sha cache, selftest, guards, smoke markers). Review round 1 CHANGES_REQUESTED, fixed; round 2 APPROVED with no findings. Full suite passed: swift test 1129 tests in 80 suites, bun test 211 pass 0 fail, typecheck clean.

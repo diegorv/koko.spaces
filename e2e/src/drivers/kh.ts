@@ -1,0 +1,324 @@
+// The harness's only way to call `kh`, the Swift hands (e2e/native/kh): it builds the argv, parses the one
+// JSON object kh prints, and turns kh's exit into a typed outcome. It also holds the "hotkeys armed" gate
+// (spec, Safety, third layer): no key is posted after a koko launch until a canary hotkey reached koko.
+import { join, resolve } from "node:path";
+import { realClock, type Clock } from "../core/clock";
+import type { Proc, RunResult } from "../core/proc";
+import type {
+  HotkeyArming,
+  KhControls,
+  KhDisplay,
+  KhDrag,
+  KhDragPlan,
+  KhFocused,
+  KhFrame,
+  KhGrab,
+  KhGrabKind,
+  KhPoint,
+  KhPost,
+  KhPressTarget,
+  KhPrompt,
+  KhRect,
+  KhSelftest,
+  KhSession,
+  KhSetValue,
+  KhTexts,
+  KhTyped,
+  KhWindow,
+} from "./kh-types";
+
+export const khBin = join(resolve(import.meta.dir, "../.."), ".build", "kh");
+
+/**
+ * How `keys post` sends a combo's modifiers: on the key events only, or as flagsChanged events around the
+ * key as well. R2 F1 expects flags-only to reach Carbon; Issue 07's probe records whether it does.
+ */
+export const KEY_MODIFIER_EVENTS: "flags" | "flags-changed" = "flags";
+
+/** A safety rule said no (kh exit 3), or the hotkeys are not armed. */
+export class KhRefused extends Error {
+  constructor(
+    readonly code: string,
+    readonly detail: unknown,
+  ) {
+    super(`kh refused (${code}): ${JSON.stringify(detail)}`);
+    this.name = "KhRefused";
+  }
+}
+/** kh tried and it did not work, or the window was not there (exit 1); `timedOut` when kh was killed. */
+export class KhFailed extends Error {
+  constructor(
+    message: string,
+    readonly detail: unknown,
+    readonly timedOut = false,
+  ) {
+    super(message);
+    this.name = "KhFailed";
+  }
+}
+/** The harness asked kh for something it does not take (exit 64), or could not read its answer. */
+export class KhHarnessBug extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "KhHarnessBug";
+  }
+}
+
+const keysMs = 2_000;
+const readMs = 3_000;
+const graceMs = 1_000;
+const dragSlackMs = 2_000;
+const lineCapMs = 2_000;
+const focusCapMs = 2_000;
+// koko's prompt check runs before each typed character.
+const perCharacterMs = 50;
+// kh's drag defaults (e2e/native/kh/DragPlan.swift), for the timeout.
+const dragDefaults = { downMs: 150, firstStep: 6, maxStep: 8, stepMs: 16, dwellMs: 250, shiftUpMs: 200 };
+
+const point = (p: KhPoint): string => `${p.x},${p.y}`;
+const isReturnOrEsc = (combo: string): boolean => /(^|\+)(return|esc)$/.test(combo);
+
+/** The display holding the centre of `frame`, or null. */
+function displayOf(frame: KhRect, displays: KhDisplay[]): KhDisplay | null {
+  const cx = frame.x + frame.w / 2;
+  const cy = frame.y + frame.h / 2;
+  return displays.find((d) => cx >= d.frame.x && cx < d.frame.x + d.frame.w && cy >= d.frame.y && cy < d.frame.y + d.frame.h) ?? null;
+}
+
+/** kh's dragged step count: one first step, then steps of at most `maxStep` (DragPlan.swift `dragSteps`). */
+function dragSteps(plan: KhDragPlan): number {
+  const first = plan.firstStep ?? dragDefaults.firstStep;
+  const distance = Math.hypot(plan.to.x - plan.from.x, plan.to.y - plan.from.y);
+  return distance <= first ? 1 : 1 + Math.ceil((distance - first) / (plan.maxStep ?? dragDefaults.maxStep));
+}
+
+function dragArgv(plan: KhDragPlan): string[] {
+  const argv = ["mouse", "drag", "--window", String(plan.window), "--from", point(plan.from), "--to", point(plan.to)];
+  if (plan.kind !== undefined) argv.push("--kind", plan.kind);
+  if (plan.shift !== undefined) argv.push("--shift", plan.shift);
+  if (plan.watchPid !== undefined) argv.push("--watch-pid", String(plan.watchPid));
+  if (plan.allowProtected === true) argv.push("--allow-protected");
+  const pacing: [keyof KhDragPlan, string][] = [
+    ["downMs", "--down-ms"],
+    ["firstStep", "--first-step"],
+    ["maxStep", "--max-step"],
+    ["stepMs", "--step-ms"],
+    ["dwellMs", "--dwell-ms"],
+    ["shiftUpMs", "--shift-up-ms"],
+    ["followAfter", "--follow-after"],
+  ];
+  for (const [field, flag] of pacing) if (plan[field] !== undefined) argv.push(flag, String(plan[field]));
+  return argv;
+}
+
+const promptArgv = (p: KhPrompt): string[] => ["--koko-pid", String(p.kokoPid), "--prompt-title", p.title];
+
+export type Kh = ReturnType<typeof createKh>;
+
+/** `arming` is null until Issue 05 wires the real one; every `press` then refuses with `hotkeys_not_armed`. */
+export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: HotkeyArming | null }) {
+  const clock = o.clock ?? realClock;
+  const bin = o.bin ?? khBin;
+  // The koko pid the canary last passed for; a koko relaunch gives a new pid, which disarms the hotkeys.
+  let armedFor: number | null = null;
+  // The owner watch's hooks (safety/owner.ts): input in flight, and when the suite's last input ended.
+  let inFlight = 0;
+  let lastOwnInputEnd: number | null = null;
+
+  function parsed(r: RunResult): Record<string, unknown> | null {
+    try {
+      const v: unknown = JSON.parse(r.stdout);
+      return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** kh's exit as a typed outcome: the JSON for 0, a throw for anything else. */
+  function outcome<T>(r: RunResult): T {
+    const what = `kh ${r.argv.slice(1).join(" ")}`;
+    // proc.ts sends SIGTERM at the timeout, and kh exits 143 (130 for SIGINT) after releasing.
+    if (r.timedOut || r.signal !== null || r.exit === 143 || r.exit === 130) {
+      throw new KhFailed(`${what} did not finish in time (exit ${r.exit}, signal ${r.signal})`, null, true);
+    }
+    const out = parsed(r);
+    if (out === null) throw new KhHarnessBug(`${what} exited ${r.exit} with no JSON object: ${r.stdout.slice(0, 200)}`);
+    switch (r.exit) {
+      case 0:
+        return out as T;
+      case 1:
+        throw new KhFailed(`${what} failed: ${String(out.error)}`, out.detail ?? null);
+      case 3:
+        if (typeof out.refused !== "string") throw new KhHarnessBug(`${what} exited 3 without a refusal code`);
+        throw new KhRefused(out.refused, out.detail ?? null);
+      case 64:
+        throw new KhHarnessBug(`${what} is a usage error: ${String(out.detail)}`);
+      default:
+        throw new KhHarnessBug(`${what} exited ${r.exit}, which kh never does`);
+    }
+  }
+
+  const read = async <T>(args: string[], timeoutMs = readMs): Promise<T> => outcome<T>(await o.proc.run([bin, ...args], { timeoutMs }));
+
+  /** A call that posts or writes: in flight while it runs, and followed by `release-all` unless it exited 0. */
+  async function input<T>(args: string[], timeoutMs: number): Promise<T> {
+    inFlight++;
+    try {
+      const r = await o.proc.run([bin, ...args], { timeoutMs });
+      if (r.exit !== 0 || r.timedOut) await releaseAll().catch(() => undefined);
+      return outcome<T>(r);
+    } finally {
+      inFlight--;
+      lastOwnInputEnd = clock.now();
+    }
+  }
+
+  async function releaseAll(): Promise<string[]> {
+    return (await read<{ released: string[] }>(["release-all"])).released;
+  }
+
+  async function displays(): Promise<KhDisplay[]> {
+    return (await read<{ displays: KhDisplay[] }>(["displays"])).displays;
+  }
+
+  async function frame(id: number): Promise<KhFrame> {
+    return read<KhFrame>(["windows", "frame", String(id)]);
+  }
+
+  async function focus(id: number, capMs = focusCapMs): Promise<KhFocused> {
+    return (await read<{ focused: KhFocused }>(["windows", "focus", String(id), "--cap-ms", String(capMs)], capMs + graceMs)).focused;
+  }
+
+  const post = (combo: string, target: string[]): Promise<KhPost> =>
+    input<KhPost>(["keys", "post", combo, ...target, "--mod-events", KEY_MODIFIER_EVENTS], keysMs);
+
+  const notArmed = (reason: string): KhRefused => new KhRefused("hotkeys_not_armed", { reason });
+
+  /**
+   * The canary: focus the suite's sink window, post the ⌃⌥⌘ digit of the workspace its display already
+   * shows (a re-assert that moves no window, R3 S1-1), and wait for koko's `hotkey switchToNumber` line.
+   */
+  async function arm(arming: HotkeyArming, pid: number): Promise<void> {
+    const sink = await arming.sink();
+    try {
+      await focus(sink.id);
+      const at = await frame(sink.id);
+      const display = displayOf(at.frame, await displays());
+      const reassert = display === null ? null : await arming.reassert(display);
+      if (reassert === null) throw notArmed("the sink's display shows no numbered workspace to re-assert");
+      const mark = clock.now();
+      await post(reassert.combo, ["--global"]);
+      if (!(await arming.waitLine(reassert.line, mark, lineCapMs))) {
+        throw notArmed(`koko logged no ${reassert.line.source} within ${lineCapMs} ms: its hotkeys may not be registered`);
+      }
+      armedFor = pid;
+    } finally {
+      await sink.close();
+    }
+  }
+
+  return {
+    get armedFor() {
+      return armedFor;
+    },
+    get inFlight() {
+      return inFlight;
+    },
+    get lastOwnInputEnd() {
+      return lastOwnInputEnd;
+    },
+
+    displays,
+    async windows(w: { pid?: number; titles?: boolean } = {}): Promise<KhWindow[]> {
+      const args = ["windows", "list"];
+      if (w.pid !== undefined) args.push("--pid", String(w.pid));
+      if (w.titles === true) args.push("--titles");
+      return (await read<{ windows: KhWindow[] }>(args)).windows;
+    },
+    frame,
+    async setFrame(id: number, rect: { x: number; y: number; w?: number; h?: number }): Promise<KhRect> {
+      const args = ["windows", "set-frame", String(id), String(rect.x), String(rect.y)];
+      if (rect.w !== undefined && rect.h !== undefined) args.push(String(rect.w), String(rect.h));
+      return (await read<{ frame: KhRect }>(args)).frame;
+    },
+    focus,
+    async close(id: number): Promise<void> {
+      await read(["windows", "close", String(id)]);
+    },
+    async minimize(id: number): Promise<void> {
+      await read(["windows", "minimize", String(id)]);
+    },
+    async unminimize(id: number): Promise<void> {
+      await read(["windows", "unminimize", String(id)]);
+    },
+    async title(id: number): Promise<string> {
+      return (await read<{ title: string }>(["windows", "title", String(id)])).title;
+    },
+    focused: () => read<KhFocused>(["windows", "focused"]),
+    async controls(pid: number): Promise<KhControls[]> {
+      return (await read<{ windows: KhControls[] }>(["windows", "controls", "--pid", String(pid)])).windows;
+    },
+    async pressButton(pid: number, windowTitle: string, button: string): Promise<void> {
+      await read(["windows", "press", "--pid", String(pid), "--window-title", windowTitle, "--button", button]);
+    },
+    texts(pid: number, watchMs?: number): Promise<KhTexts> {
+      const args = ["windows", "texts", "--pid", String(pid)];
+      if (watchMs === undefined) return read<KhTexts>(args);
+      return read<KhTexts>([...args, "--watch-ms", String(watchMs), "--every-ms", "50"], watchMs + graceMs);
+    },
+    grab(id: number, kind: KhGrabKind, electron = false): Promise<KhGrab> {
+      return read<KhGrab>(["windows", "grab", String(id), "--kind", kind, ...(electron ? ["--electron"] : [])]);
+    },
+
+    /** A hotkey or an app shortcut, after the canary passed for the koko that runs now. Never Return or Esc. */
+    async press(combo: string, target: KhPressTarget): Promise<KhPost> {
+      if (isReturnOrEsc(combo)) throw new KhRefused("hid_return_esc", { combo });
+      const arming = o.arming;
+      if (arming === null) throw notArmed("no hotkey arming is wired");
+      const pid = await arming.kokoPid();
+      if (armedFor !== pid) {
+        armedFor = null;
+        await arm(arming, pid);
+        // Arming focused the sink and closed it, so the focus is wherever macOS put it next.
+        if ("window" in target) await focus(target.window.id);
+      }
+      const args = "window" in target ? ["--expect-window", String(target.window.id)] : "pid" in target ? ["--pid", String(target.pid)] : ["--global"];
+      const mark = clock.now();
+      const r = await post(combo, args);
+      if ("global" in target && target.expectLine !== undefined && !(await arming.waitLine(target.expectLine, mark, lineCapMs))) {
+        // The key may have reached an app instead of koko (D1 §4), so the run stops.
+        armedFor = null;
+        throw notArmed(`koko logged no ${target.expectLine.source} within ${lineCapMs} ms after ${combo}`);
+      }
+      return r;
+    },
+    type(text: string, prompt: KhPrompt): Promise<KhTyped> {
+      return input<KhTyped>(["keys", "text", ...promptArgv(prompt), "--", text], keysMs + perCharacterMs * text.length);
+    },
+    setValue(text: string, prompt: KhPrompt): Promise<KhSetValue> {
+      return input<KhSetValue>(["keys", "set-value", ...promptArgv(prompt), "--", text], keysMs);
+    },
+    async promptKey(key: "return" | "esc", prompt: KhPrompt): Promise<void> {
+      await input(["keys", "prompt-key", key, ...promptArgv(prompt)], keysMs);
+    },
+    drag(plan: KhDragPlan): Promise<KhDrag> {
+      const holds = (plan.downMs ?? dragDefaults.downMs) + (plan.dwellMs ?? dragDefaults.dwellMs) + (plan.shiftUpMs ?? dragDefaults.shiftUpMs);
+      return input<KhDrag>(dragArgv(plan), dragSteps(plan) * (plan.stepMs ?? dragDefaults.stepMs) + holds + dragSlackMs);
+    },
+    async clickDesktop(p: KhPoint): Promise<void> {
+      await input(["mouse", "click", "--desktop", point(p)], keysMs);
+    },
+    async movePointer(p: KhPoint): Promise<void> {
+      await input(["mouse", "move", point(p)], keysMs);
+    },
+
+    session: () => read<KhSession>(["session"]),
+    releaseAll,
+    /** kh exits 1 when a table fails; the failures are in the reply either way. */
+    async selftest(): Promise<KhSelftest> {
+      const r = await o.proc.run([bin, "selftest"], { timeoutMs: readMs });
+      if (r.exit === 1 && parsed(r) !== null) return parsed(r) as KhSelftest;
+      return outcome<KhSelftest>(r);
+    },
+  };
+}

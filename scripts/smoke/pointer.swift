@@ -1,3 +1,4 @@
+// Ported to e2e/native/kh (real-e2e Issue 04); deleted with the smoke in real-e2e Issue 20.
 import CoreGraphics
 import Foundation
 // Usage: pointer x y | pointer check. Moves the pointer to (x, y), in CG

@@ -236,6 +236,55 @@ describe("guard", () => {
     expect(classify(["/bin/echo", "hi"], before)).toEqual({ allow: true });
   });
 
+  test("swiftc for e2e/native and every kh subcommand are classified, and an unknown kh subcommand is refused", () => {
+    const root = "/w/koko/e2e";
+    const build = (out: string, ...sources: string[]) => ["swiftc", "-O", "-o", out, ...sources];
+    expect(refusedBy(build(`${root}/.build/kh`, `${root}/native/kh/main.swift`, `${root}/native/kh/Keys.swift`), before)).toBeNull();
+    expect(refusedBy(build("e2e/.build/kh", "e2e/native/kh/main.swift"), before)).toBeNull();
+    expect(refusedBy(["/usr/bin/swiftc", "-O", "-o", `${root}/.build/KokoE2EWindow`, `${root}/native/KokoE2EWindow/main.swift`], before)).toBeNull();
+    for (const argv of [
+      build(`${root}/.build/kh`, `${root}/native/other/main.swift`),
+      build(`${root}/.build/kh`, `${root}/native/kh/../../../x.swift`),
+      build(`${root}/.build/kh`, `${root}/native/kh/main.c`),
+      build(`${root}/.build/kh`),
+      build("/tmp/.build/kh", "/tmp/native/kh/main.swift"),
+      build(`${root}/bin/kh`, `${root}/native/kh/main.swift`),
+      ["swiftc", "-o", `${root}/.build/kh`, `${root}/native/kh/main.swift`],
+      ["swiftc", "-O", "-o", `${root}/.build/kh`, `${root}/native/kh/main.swift`, "-Xlinker", "x"],
+      ["swiftc", "-typecheck", "scripts/smoke/ax.swift"],
+    ]) {
+      expect(refusedBy(argv, before)).toBe("swiftc-shape");
+    }
+
+    const kh = `${root}/.build/kh`;
+    for (const sub of [
+      ["keys", "post", "ctrl+alt+cmd+2", "--global"],
+      ["keys", "text", "--koko-pid", "9", "--prompt-title", "Name", "Mail"],
+      ["keys", "set-value", "--koko-pid", "9", "--prompt-title", "Name", "Mail"],
+      ["keys", "prompt-key", "return", "--koko-pid", "9", "--prompt-title", "Name"],
+      ["mouse", "drag", "--window", "42", "--from", "1,2", "--to", "3,4"],
+      ["mouse", "click", "--desktop", "1,2"],
+      ["mouse", "move", "1,2"],
+      ...["list", "frame", "set-frame", "focus", "close", "minimize", "unminimize", "title", "focused", "controls", "press", "texts", "grab"].map((s) => ["windows", s]),
+      ["displays"],
+      ["session"],
+      ["release-all"],
+      ["selftest"],
+    ]) {
+      expect(refusedBy([kh, ...sub], before)).toBeNull();
+    }
+    for (const sub of [[], ["nosuch"], ["keys"], ["keys", "type"], ["mouse", "scroll"], ["windows", "unsaved"], ["app", "unsaved"], ["--help"]]) {
+      expect(refusedBy([kh, ...sub], before)).toBe("kh-subcommand");
+    }
+  });
+
+  test("kh runs only from an e2e/.build directory", () => {
+    expect(refusedBy(["e2e/.build/kh", "selftest"], before)).toBeNull();
+    for (const program of ["kh", "/tmp/kh", "/tmp/.build/kh", "/w/koko/e2e/bin/kh", "/w/koko/e2e/.build/sub/kh"]) {
+      expect(refusedBy([program, "keys", "post", "ctrl+alt+cmd+2", "--global"], before)).toBe("kh-path");
+    }
+  });
+
   test("an empty argv is refused", () => {
     expect(refusedBy([])).toBe("empty-argv");
   });

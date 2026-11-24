@@ -1,6 +1,6 @@
 // Classifies every argv core/proc.ts is asked to spawn (spec §Safety, Herdr guard, second layer; D1 §4;
 // R3 S1-1 and S2-9). It has no state of its own and spawns nothing.
-import { basename, normalize, resolve, sep } from "node:path";
+import { basename, dirname, join, normalize, resolve, sep } from "node:path";
 
 export type GuardContext = {
   backupHeld: boolean;
@@ -38,6 +38,18 @@ const kokoDomain = "dev.diegorv.koko-spaces";
 const windowManager = "com.apple.WindowManager";
 // The settings the drags need off (owner decision 10; D1 §4 preflight list); nothing else of macOS is written.
 const windowManagerKeys = new Set(["EnableTilingByEdgeDrag", "EnableTopTilingByEdgeDrag", "EnableTilingOptionAccelerator", "EnableStandardClickToShowDesktop"]);
+
+// `kh`'s subcommands, as `e2e/native/kh/main.swift` lists them; null for a one-word subcommand. Any other
+// argv is refused, so a subcommand kh does not have never reaches it.
+const khSubcommands: Record<string, readonly string[] | null> = {
+  keys: ["post", "text", "set-value", "prompt-key"],
+  mouse: ["drag", "click", "move"],
+  windows: ["list", "frame", "set-frame", "focus", "close", "minimize", "unminimize", "title", "focused", "controls", "press", "texts", "grab"],
+  displays: null,
+  session: null,
+  "release-all": null,
+  selftest: null,
+};
 
 const refuse = (rule: string, reason: string): Classification => ({ allow: false, rule, reason });
 
@@ -107,6 +119,17 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
     return { allow: true };
   }
 
+  if (program === "swiftc") {
+    return swiftcBuild(args) ? { allow: true } : refuse("swiftc-shape", "swiftc only builds e2e/native/<name>/*.swift into e2e/.build/<name>");
+  }
+  if (program === "kh") {
+    if (!inE2eBuild(first)) return refuse("kh-path", "kh runs only as <e2e>/.build/kh, the binary build-native.ts builds");
+    const [group = "", sub] = args;
+    const subs = khSubcommands[group];
+    const known = subs !== undefined && (subs === null || (sub !== undefined && subs.includes(sub)));
+    return known ? { allow: true } : refuse("kh-subcommand", `kh has no subcommand ${[group, sub].filter(Boolean).join(" ") || "(none)"}`);
+  }
+
   if (deleters.has(program)) return refuse("delete-file", "files are deleted in-process only, never by a spawned program");
 
   if (program === "defaults") {
@@ -143,6 +166,23 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
   }
 
   return { allow: true };
+}
+
+/** A file directly in an `e2e/.build` directory. */
+function inE2eBuild(path: string): boolean {
+  const dir = dirname(normalize(path));
+  return basename(dir) === ".build" && basename(dirname(dir)) === "e2e";
+}
+
+/** `-O -o <e2e>/.build/<name> <e2e>/native/<name>/*.swift`, the one build `build-native.ts` runs. */
+function swiftcBuild(args: readonly string[]): boolean {
+  const [optimize, flag, output, ...sources] = args;
+  if (optimize !== "-O" || flag !== "-o" || output === undefined || sources.length === 0) return false;
+  const out = normalize(output);
+  const name = basename(out);
+  if (!inE2eBuild(out) || !/^[A-Za-z0-9-]+$/.test(name)) return false;
+  const native = join(dirname(dirname(out)), "native", name);
+  return sources.every((s) => s.endsWith(".swift") && dirname(normalize(s)) === native);
 }
 
 /** Inside `dir`, after resolving `..`. */

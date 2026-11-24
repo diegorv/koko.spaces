@@ -1,3 +1,4 @@
+// Ported to e2e/native/kh (real-e2e Issue 04); deleted with the smoke in real-e2e Issue 20.
 import AppKit
 import ApplicationServices
 // Usage: ax <bundle-id>. Prints each window's title, its frame (CG coordinates, top-left

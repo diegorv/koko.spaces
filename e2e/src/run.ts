@@ -28,6 +28,8 @@ export type MainDeps = {
   /** Issue 04's `kh session`; with none, preflight refuses every live run. */
   sessionProbe?: SessionProbe | null;
   installSignals?: (onAbort: (signal: SignalName) => Promise<void>) => void;
+  /** Builds the native helpers (build-native.ts); a self-test passes one that compiles nothing. */
+  ensureNative?: () => Promise<void>;
   out?: (line: string) => void;
   err?: (line: string) => void;
 };
@@ -101,6 +103,7 @@ export async function main(argv: string[], env: Record<string, string | undefine
     err(gateMessage);
     return 2;
   }
+  await (deps.ensureNative ?? (await import("./build-native")).ensureNative)();
 
   const { runScenarios } = await import("./dsl/runner");
   const { makeReport } = await import("./report/model");

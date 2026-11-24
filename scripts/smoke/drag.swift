@@ -1,3 +1,4 @@
+// Ported to e2e/native/kh (real-e2e Issue 04); deleted with the smoke in real-e2e Issue 20.
 import CoreGraphics
 import Foundation
 // Usage: drag x1 y1 x2 y2 [shift]. A left-button drag in CG coordinates, in small steps.

@@ -89,12 +89,12 @@ describe("proc", () => {
       return f.child;
     });
     clock = h.clock;
-    const r = await h.proc.run(["kh", "keys"], { timeoutMs: 5_000 });
+    const r = await h.proc.run(["/w/koko/e2e/.build/kh", "keys", "post"], { timeoutMs: 5_000 });
     // Bun's own timeout sends the SIGTERM (killSignal); proc follows with SIGKILL one second later.
     expect(h.requests[0]).toMatchObject({ timeout: 5_000, killSignal: "SIGTERM" });
     expect(kills).toEqual([{ signal: "SIGKILL", at: 16_000 }]);
     expect(r).toMatchObject({ exit: null, signal: "SIGKILL", timedOut: true, ms: 6_000 });
-    expect(h.records).toEqual([{ argv: ["kh", "keys"], exit: null, ms: 6_000, timedOut: true }]);
+    expect(h.records).toEqual([{ argv: ["/w/koko/e2e/.build/kh", "keys", "post"], exit: null, ms: 6_000, timedOut: true }]);
   });
 
   test("a run that exits on the timeout's SIGTERM reports timedOut and is not sent SIGKILL", async () => {
@@ -120,7 +120,7 @@ describe("proc", () => {
         return f.child;
       },
     });
-    const r = await proc.run(["kh", "keys"], { timeoutMs: 2_000 });
+    const r = await proc.run(["/w/koko/e2e/.build/kh", "keys", "post"], { timeoutMs: 2_000 });
     expect(f.kills.map((k) => k.signal)).toEqual(["SIGTERM"]);
     expect(r).toMatchObject({ signal: "SIGTERM", timedOut: true });
   });

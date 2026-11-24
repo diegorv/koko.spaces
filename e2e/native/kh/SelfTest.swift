@@ -1,0 +1,255 @@
+import CoreGraphics
+import Foundation
+
+// `kh selftest`: the pure tables, run in the binary the suite uses. It posts no event and reads no window,
+// which is why the relay build may run it.
+
+/// The rows run so far and the ones that failed.
+private struct Table {
+    var cases = 0
+    var failed: [[String: Any]] = []
+
+    mutating func expect<T: Equatable>(_ name: String, _ expected: T, _ actual: T) {
+        cases += 1
+        if expected != actual {
+            failed.append(["name": name, "expected": String(describing: expected), "actual": String(describing: actual)])
+        }
+    }
+
+    /// A row whose call must throw a usage error.
+    mutating func expectUsage(_ name: String, _ call: () throws -> Any) {
+        var actual = "no error"
+        do {
+            actual = "returned \(try call())"
+        } catch KhExit.usage {
+            actual = "usage"
+        } catch {
+            actual = "\(error)"
+        }
+        expect(name, "usage", actual)
+    }
+
+    /// The outcome of a call as `ok` or `usage`, for rows that compare either.
+    func outcome(_ call: () throws -> Any) -> String {
+        do {
+            _ = try call()
+            return "ok"
+        } catch KhExit.usage {
+            return "usage"
+        } catch {
+            return "\(error)"
+        }
+    }
+}
+
+private let combos = "combos parse to the ANSI key code and flags: digits by position, F1–F9 by key code, arrows and grave"
+private let badCombos = "a combo with an unknown key, a repeated modifier or no key is a usage error"
+private let globals = "--global accepts a combo only when it carries ctrl, alt and cmd"
+private let returnEsc = "keys post refuses return and esc, and prompt-key accepts only them"
+private let focusRule =
+    "a focused element of a protected bundle refuses a non-global key, an unreadable focused element refuses it too, and a global key passes either way"
+private let promptRule = "the prompt check passes only for an AXTextField of koko's pid in a window with the given title"
+private let pidRule = "a pid-posted combo is refused for a protected pid and for any combo with ctrl, alt and cmd"
+private let grabRule =
+    "grab candidates come in order, and a control, a tab, an element with AXPress or another window on top is refused; no safe candidate gives no point"
+private let dragRule = "a drag plan steps 6 pt first, then at most 8 pt, and ends exactly on the target"
+private let paceRule =
+    "drag step i ends at i+1 step-ms from the first step: its window reads start that read cost before its end, and an overrun step sleeps nothing"
+private let followRule =
+    "the window follows when its origin moved by the cursor's delta ±2 after 3 steps, and an edge drag needs a size change over 2 pt"
+private let ownerRule =
+    "owner input is seen when HID idle is shorter than the time since kh's own last post by more than 0.3 s, and never when it is longer"
+private let phaseRule = "a shift phase list parses, and a phase shorter than 150 ms is a usage error"
+private let allowProtectedRule = "--allow-protected is accepted by mouse drag only"
+private let usageRule = "the usage text lists every subcommand"
+private let displayRule = "an AppKit frame becomes a CG frame with the main display's height"
+
+extension HitInfo {
+    fileprivate func changed(_ change: (inout HitInfo) -> Void) -> HitInfo {
+        var copy = self
+        change(&copy)
+        return copy
+    }
+}
+
+private func combo(_ text: String) -> String {
+    guard let c = try? parseCombo(text) else { return "usage" }
+    return "\(c.keyCode) \(c.modifiers.map(\.rawValue).joined(separator: "+"))"
+}
+
+private func verdict(_ text: String, _ target: KeyTarget, focused: FocusedElement?, pidBundle: String? = nil) -> Verdict {
+    guard let c = try? parseCombo(text) else { return .usage("combo") }
+    return postVerdict(combo: c, target: target, focused: focused, pidBundle: pidBundle)
+}
+
+private func steps(_ from: CGPoint, _ to: CGPoint) -> (first: Double, maxRest: Double, endsOnTarget: Bool) {
+    let s = dragSteps(from: from, to: to, firstStep: 6, maxStep: 8)
+    let distance = { (a: CGPoint, b: CGPoint) in Double(hypot(b.x - a.x, b.y - a.y)) }
+    let first = s.first.map { distance(from, $0) } ?? 0
+    var maxRest = 0.0
+    for i in s.indices.dropFirst() { maxRest = max(maxRest, distance(s[i - 1], s[i])) }
+    return ((first * 1000).rounded() / 1000, maxRest, s.last == to)
+}
+
+func runSelfTest() -> [String: Any] {
+    var t = Table()
+
+    for (text, want) in [
+        ("ctrl+alt+cmd+2", "19 ctrl+alt+cmd"), ("ctrl+alt+cmd+shift+3", "20 ctrl+alt+cmd+shift"),
+        ("ctrl+alt+cmd+f2", "120 ctrl+alt+cmd"), ("ctrl+alt+cmd+right", "124 ctrl+alt+cmd"),
+        ("ctrl+alt+cmd+0", "29 ctrl+alt+cmd"), ("cmd+grave", "50 cmd"), ("shift+cmd+opt+ctrl+1", "18 ctrl+alt+cmd+shift"),
+        ("ctrl+alt+cmd+l", "37 ctrl+alt+cmd"), ("cmd+n", "45 cmd"), ("ctrl+alt+cmd+left", "123 ctrl+alt+cmd"),
+        ("esc", "53 "), ("return", "36 "), ("tab", "48 "), ("space", "49 "),
+    ] {
+        t.expect("\(combos): \(text)", want, combo(text))
+    }
+    for (digit, code) in [("1", 18), ("2", 19), ("3", 20), ("4", 21), ("5", 23), ("6", 22), ("7", 26), ("8", 28), ("9", 25), ("0", 29)] {
+        t.expect("\(combos): digit \(digit)", "\(code) ctrl+alt+cmd", combo("ctrl+alt+cmd+\(digit)"))
+    }
+    for (n, code) in [122, 120, 99, 118, 96, 97, 98, 100, 101].enumerated() {
+        t.expect("\(combos): f\(n + 1)", "\(code) ctrl+alt+cmd", combo("ctrl+alt+cmd+f\(n + 1)"))
+    }
+
+    for text in ["ctrl+alt+cmd+f10", "ctrl+ctrl+1", "cmd+", "hyper+1", "", "ctrl+alt+cmd", "Ctrl+1", "ctrl+alt+cmd+1+2"] {
+        t.expectUsage("\(badCombos): \(text)") { try parseCombo(text) }
+    }
+
+    t.expect("\(globals): ctrl+alt+cmd+shift+4", .allow, verdict("ctrl+alt+cmd+shift+4", .global, focused: nil))
+    t.expect("\(globals): alt+cmd+2", .refuse("not_global"), verdict("alt+cmd+2", .global, focused: nil))
+    t.expect("\(globals): cmd+n", .refuse("not_global"), verdict("cmd+n", .global, focused: nil))
+
+    let plain = FocusedElement(pid: 500, bundle: "com.google.Chrome", role: "AXWebArea", subrole: nil, window: 42, windowTitle: "x")
+    for text in ["return", "esc", "cmd+return", "ctrl+alt+cmd+esc"] {
+        t.expect("\(returnEsc): \(text) global", .refuse("hid_return_esc"), verdict(text, .global, focused: plain))
+        t.expect("\(returnEsc): \(text) window", .refuse("hid_return_esc"), verdict(text, .window(42), focused: plain))
+        t.expect("\(returnEsc): \(text) pid", .refuse("hid_return_esc"), verdict(text, .pid(500, window: nil), focused: plain))
+    }
+    t.expect("\(returnEsc): prompt-key return", "36", (try? promptKeyCode("return")).map { "\($0)" } ?? "usage")
+    t.expect("\(returnEsc): prompt-key esc", "53", (try? promptKeyCode("esc")).map { "\($0)" } ?? "usage")
+    for key in ["tab", "1", "cmd+return", ""] {
+        t.expectUsage("\(returnEsc): prompt-key \(key)") { try promptKeyCode(key) }
+    }
+
+    for bundle in ["dev.herdr.app", "dev.herdr.core", "com.t3tools.t3code"] {
+        let guarded = FocusedElement(pid: 77, bundle: bundle, role: "AXTextArea", subrole: nil, window: 42, windowTitle: "w")
+        t.expect("\(focusRule): \(bundle) window key", .refuse("protected_focus"), verdict("cmd+n", .window(42), focused: guarded))
+        t.expect("\(focusRule): \(bundle) pid key", .refuse("protected_focus"), verdict("cmd+n", .pid(500, window: nil), focused: guarded))
+        t.expect("\(focusRule): \(bundle) global key", .allow, verdict("ctrl+alt+cmd+2", .global, focused: guarded))
+    }
+    t.expect("\(focusRule): unreadable window key", .refuse("focus_unreadable"), verdict("cmd+n", .window(42), focused: nil))
+    t.expect("\(focusRule): unreadable pid key", .refuse("focus_unreadable"), verdict("cmd+n", .pid(500, window: nil), focused: nil))
+    t.expect("\(focusRule): unreadable global key", .allow, verdict("ctrl+alt+cmd+2", .global, focused: nil))
+    t.expect("\(focusRule): another window", .refuse("focus_mismatch"), verdict("cmd+n", .window(43), focused: plain))
+    t.expect("\(focusRule): the expected window", .allow, verdict("cmd+n", .window(42), focused: plain))
+
+    let field = FocusedElement(pid: 900, bundle: "dev.diegorv.koko-spaces", role: "AXTextField", subrole: nil, window: 7, windowTitle: "Name")
+    t.expect("\(promptRule): the prompt", true, isPrompt(field, kokoPid: 900, title: "Name"))
+    t.expect("\(promptRule): another pid", false, isPrompt(field, kokoPid: 901, title: "Name"))
+    t.expect("\(promptRule): another title", false, isPrompt(field, kokoPid: 900, title: "Name "))
+    t.expect("\(promptRule): a text area", false, isPrompt(FocusedElement(pid: 900, bundle: nil, role: "AXTextArea", subrole: nil, window: 7, windowTitle: "Name"), kokoPid: 900, title: "Name"))
+    t.expect("\(promptRule): no window title", false, isPrompt(FocusedElement(pid: 900, bundle: nil, role: "AXTextField", subrole: nil, window: nil, windowTitle: nil), kokoPid: 900, title: "Name"))
+    t.expect("\(promptRule): unreadable", false, isPrompt(nil, kokoPid: 900, title: "Name"))
+
+    t.expect("\(pidRule): protected pid", .refuse("protected_pid"), verdict("cmd+n", .pid(77, window: nil), focused: plain, pidBundle: "dev.herdr.app"))
+    t.expect("\(pidRule): T3 Code pid", .refuse("protected_pid"), verdict("cmd+h", .pid(77, window: nil), focused: plain, pidBundle: "com.t3tools.t3code"))
+    let hotkeyByPid = verdict("ctrl+alt+cmd+n", .pid(500, window: nil), focused: plain, pidBundle: "com.google.Chrome")
+    t.expect("\(pidRule): ctrl+alt+cmd", "usage", { if case .usage = hotkeyByPid { return "usage" } else { return "\(hotkeyByPid)" } }())
+    t.expect("\(pidRule): cmd+n to Chrome", .allow, verdict("cmd+n", .pid(500, window: nil), focused: plain, pidBundle: "com.google.Chrome"))
+    t.expect("\(pidRule): cmd+n to Chrome, expected window", .refuse("focus_mismatch"), verdict("cmd+n", .pid(500, window: 43), focused: plain, pidBundle: "com.google.Chrome"))
+
+    let frame = CGRect(x: 100, y: 200, width: 1000, height: 600)
+    let withClose = titlebarCandidates(frame: frame, closeMidY: 214)
+    t.expect("\(grabRule): count with a close button", 20, withClose.count)
+    t.expect("\(grabRule): first five on the close button's line", [600.0, 450, 750, 300, 900].map { CGPoint(x: $0, y: 214) }, Array(withClose.prefix(5)))
+    t.expect("\(grabRule): then +6", CGPoint(x: 600, y: 206), withClose[5])
+    let noClose = titlebarCandidates(frame: frame, closeMidY: nil)
+    t.expect("\(grabRule): count without a close button", 15, noClose.count)
+    t.expect("\(grabRule): last is 80 % at +20", CGPoint(x: 900, y: 220), noClose.last)
+    let display = CGRect(x: 0, y: 0, width: 1470, height: 956)
+    t.expect("\(grabRule): left edge, 2 pt inside", CGPoint(x: 102, y: 500), edgeCandidate(frame: frame, edge: .left, displays: [display]))
+    t.expect("\(grabRule): right edge clipped to the display", CGPoint(x: 1098, y: 578), edgeCandidate(frame: CGRect(x: 100, y: 200, width: 1000, height: 900), edge: .right, displays: [display]))
+    t.expect("\(grabRule): bottom edge", CGPoint(x: 600, y: 798), edgeCandidate(frame: frame, edge: .bottom, displays: [display]))
+    t.expect("\(grabRule): top edge off every display", nil, edgeCandidate(frame: CGRect(x: 3000, y: 0, width: 100, height: 100), edge: .top, displays: [display]))
+    let ok = HitInfo(role: "AXWindow", subrole: "AXStandardWindow", hasPress: false, ancestors: [], elementWindow: 42, topWindow: 42)
+    t.expect("\(grabRule): the window itself", nil, grabVerdict(target: 42, hit: ok))
+    for role in ["AXToolbar", "AXGroup", "AXStaticText"] {
+        t.expect("\(grabRule): \(role)", nil, grabVerdict(target: 42, hit: ok.changed { $0.role = role }))
+    }
+    for role in ["AXButton", "AXRadioButton", "AXTab", "AXTabGroup", "AXPopUpButton", "AXMenuButton", "AXTextField", "AXTextArea", "AXCheckBox", "AXLink", "AXComboBox", "AXSlider"] {
+        t.expect("\(grabRule): \(role)", "control \(role)", grabVerdict(target: 42, hit: ok.changed { $0.role = role }))
+    }
+    t.expect("\(grabRule): AXWebArea is not a title bar", "role AXWebArea", grabVerdict(target: 42, hit: ok.changed { $0.role = "AXWebArea" }))
+    t.expect("\(grabRule): offers AXPress", "offers AXPress", grabVerdict(target: 42, hit: ok.changed { $0.role = "AXGroup"; $0.hasPress = true }))
+    t.expect("\(grabRule): inside a tab", "inside AXTab", grabVerdict(target: 42, hit: ok.changed { $0.role = "AXGroup"; $0.ancestors = [Ancestor(role: "AXGroup", hasPress: false), Ancestor(role: "AXTab", hasPress: false)] }))
+    t.expect("\(grabRule): inside a pressable group", "inside an element with AXPress", grabVerdict(target: 42, hit: ok.changed { $0.role = "AXStaticText"; $0.ancestors = [Ancestor(role: "AXGroup", hasPress: true)] }))
+    t.expect("\(grabRule): another window on top", "window 9 on top", grabVerdict(target: 42, hit: ok.changed { $0.topWindow = 9 }))
+    t.expect("\(grabRule): no window at the point", "no window on top", grabVerdict(target: 42, hit: ok.changed { $0.topWindow = nil }))
+    t.expect("\(grabRule): another window's element", "element of window 9", grabVerdict(target: 42, hit: ok.changed { $0.elementWindow = 9 }))
+    t.expect("\(grabRule): the first safe one wins", 1, firstSafe(["control AXButton", nil, nil]))
+    t.expect("\(grabRule): no safe candidate gives no point", nil, firstSafe(["control AXButton", "inside AXTab", "window 9 on top"]))
+
+    let straight = steps(CGPoint(x: 0, y: 0), CGPoint(x: 50, y: 0))
+    t.expect("\(dragRule): first step", 6.0, straight.first)
+    t.expect("\(dragRule): later steps at most 8", true, straight.maxRest <= 8.000_001)
+    t.expect("\(dragRule): ends on the target", true, straight.endsOnTarget)
+    let diagonal = steps(CGPoint(x: 400, y: 300), CGPoint(x: 117.5, y: 911.25))
+    t.expect("\(dragRule): diagonal first step", 6.0, diagonal.first)
+    t.expect("\(dragRule): diagonal later steps at most 8", true, diagonal.maxRest <= 8.000_001)
+    t.expect("\(dragRule): diagonal ends on the target", true, diagonal.endsOnTarget)
+    t.expect("\(dragRule): a 50 pt drag is 7 steps", 7, dragSteps(from: .zero, to: CGPoint(x: 50, y: 0), firstStep: 6, maxStep: 8).count)
+    t.expect("\(dragRule): a drag shorter than the first step is one step", [CGPoint(x: 4, y: 0)], dragSteps(from: .zero, to: CGPoint(x: 4, y: 0), firstStep: 6, maxStep: 8))
+
+    t.expect("\(paceRule): step 0 ends one step-ms in", 1016.0, stepEndMs(pacedFromMs: 1000, step: 0, stepMs: 16))
+    t.expect("\(paceRule): step 125 ends 126 step-ms in", 3016.0, stepEndMs(pacedFromMs: 1000, step: 125, stepMs: 16))
+    t.expect("\(paceRule): reads start their cost early", 6.0, msUntil(1016 - 10, nowMs: 1000))
+    t.expect("\(paceRule): reads that cost more than a step start at once", 0.0, msUntil(1016 - 20, nowMs: 1000))
+    t.expect("\(paceRule): a step that overran sleeps nothing", 0.0, msUntil(1016, nowMs: 1030))
+
+    let origin = CGPoint(x: 100, y: 100)
+    let delta = CGVector(dx: 20, dy: -6)
+    t.expect("\(followRule): moved by the delta", true, windowFollows(startOrigin: origin, origin: CGPoint(x: 120, y: 94), cursorDelta: delta))
+    t.expect("\(followRule): within 2 pt", true, windowFollows(startOrigin: origin, origin: CGPoint(x: 122, y: 92), cursorDelta: delta))
+    t.expect("\(followRule): did not move", false, windowFollows(startOrigin: origin, origin: origin, cursorDelta: delta))
+    t.expect("\(followRule): 3 pt off", false, windowFollows(startOrigin: origin, origin: CGPoint(x: 123, y: 94), cursorDelta: delta))
+    t.expect("\(followRule): resized by 3", true, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 803, height: 600)))
+    t.expect("\(followRule): taller by 3", true, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 800, height: 597)))
+    t.expect("\(followRule): resized by 2", false, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 802, height: 598)))
+
+    t.expect("\(ownerRule): touched", true, ownerInputSeen(hidIdleS: 0.1, sinceOwnPostS: 1.0))
+    t.expect("\(ownerRule): only 0.2 s shorter", false, ownerInputSeen(hidIdleS: 0.8, sinceOwnPostS: 1.0))
+    t.expect("\(ownerRule): our own post reset it", false, ownerInputSeen(hidIdleS: 1.0, sinceOwnPostS: 1.0))
+    t.expect("\(ownerRule): longer idle", false, ownerInputSeen(hidIdleS: 30, sinceOwnPostS: 1.0))
+
+    t.expect("\(phaseRule): none", "ok", t.outcome { try parseShift("none") })
+    t.expect("\(phaseRule): hold", "ok", t.outcome { try parseShift("hold") })
+    let threePhases = "phases:down@0,up@0.4,down@0.75"
+    t.expect("\(phaseRule): parses", [ShiftPhase(down: true, at: 0), ShiftPhase(down: false, at: 0.4), ShiftPhase(down: true, at: 0.75)], (try? parseShift(threePhases))?.phases)
+    t.expect("\(phaseRule): long enough", "ok", t.outcome { try validatePhases([ShiftPhase(down: true, at: 0), ShiftPhase(down: false, at: 0.4), ShiftPhase(down: true, at: 0.75)], draggedMs: 1000, dwellMs: 250) })
+    t.expectUsage("\(phaseRule): 50 ms phase") { try validatePhases([ShiftPhase(down: true, at: 0), ShiftPhase(down: false, at: 0.05)], draggedMs: 1000, dwellMs: 250) }
+    t.expectUsage("\(phaseRule): 100 ms first gap") { try validatePhases([ShiftPhase(down: true, at: 0.1)], draggedMs: 1000, dwellMs: 250) }
+    t.expectUsage("\(phaseRule): 100 ms last phase") { try validatePhases([ShiftPhase(down: true, at: 0)], draggedMs: 100, dwellMs: 0) }
+    for bad in ["phases:up@0", "phases:down@0.5,up@0.4", "phases:down@0,down@0.5", "phases:down@1", "phases:", "phases:down", "sometimes"] {
+        t.expectUsage("\(phaseRule): \(bad)") { try parseShift(bad) }
+    }
+    let longDrag = ["--window", "42", "--from", "0,0", "--to", "400,0", "--shift", threePhases]
+    t.expect("\(phaseRule): a drag with phases", "ok", t.outcome { try parseDrag(longDrag) })
+    t.expectUsage("\(phaseRule): a drag too short for its phases") { try parseDrag(["--window", "42", "--from", "0,0", "--to", "40,0", "--shift", threePhases]) }
+
+    t.expect("\(allowProtectedRule): mouse drag", true, (try? parseDrag(["--window", "42", "--from", "0,0", "--to", "50,0", "--allow-protected"]))?.allowProtected)
+    t.expectUsage("\(allowProtectedRule): keys post") { try parseKeysPost(["ctrl+alt+cmd+1", "--global", "--allow-protected"]) }
+    t.expectUsage("\(allowProtectedRule): keys post with a window") { try parseKeysPost(["cmd+n", "--expect-window", "42", "--allow-protected"]) }
+    t.expectUsage("keys post needs a target") { try parseKeysPost(["cmd+n"]) }
+    t.expectUsage("keys post takes one target kind") { try parseKeysPost(["ctrl+alt+cmd+1", "--global", "--expect-window", "42"]) }
+    t.expectUsage("keys post takes no pid with --global") { try parseKeysPost(["ctrl+alt+cmd+1", "--global", "--pid", "500"]) }
+    t.expectUsage("keys post takes flags or flags-changed") { try parseKeysPost(["ctrl+alt+cmd+1", "--global", "--mod-events", "both"]) }
+    t.expect("keys post --pid with --expect-window", "ok", t.outcome { try parseKeysPost(["cmd+n", "--pid", "500", "--expect-window", "42"]) })
+
+    for (group, sub) in subcommands {
+        t.expect("\(usageRule): \(group) \(sub)", true, usageText.contains("kh \(group)\(sub.isEmpty ? "" : " \(sub)")"))
+    }
+
+    t.expect("\(displayRule): the main display", CGRect(x: 0, y: 0, width: 1470, height: 956), cgRect(fromAppKit: CGRect(x: 0, y: 0, width: 1470, height: 956), mainHeight: 956))
+    t.expect("\(displayRule): a display above", CGRect(x: -242, y: -1080, width: 1920, height: 1080), cgRect(fromAppKit: CGRect(x: -242, y: 956, width: 1920, height: 1080), mainHeight: 956))
+
+    return ["ok": t.failed.isEmpty, "cases": t.cases, "failed": t.failed]
+}

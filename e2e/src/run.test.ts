@@ -18,6 +18,7 @@ function setup() {
   const out: string[] = [];
   const err: string[] = [];
   let procs = 0;
+  let builds = 0;
   let spawned = () => 0;
   const deps: MainDeps = {
     clock: mac.clock,
@@ -42,10 +43,11 @@ function setup() {
     harnessPid,
     sessionProbe: calmProbe,
     installSignals: () => {},
+    ensureNative: async () => void builds++,
     out: (l) => void out.push(l),
     err: (l) => void err.push(l),
   };
-  return { mac, deps, requests, out, err, procs: () => procs, spawned: () => spawned() };
+  return { mac, deps, requests, out, err, procs: () => procs, builds: () => builds, spawned: () => spawned() };
 }
 
 const runDir = (mac: FakeMac) => join(mac.paths.runs, "20261124-101500-abc1234");
@@ -58,6 +60,7 @@ describe("run", () => {
       expect(h.err).toEqual([gate]);
       expect(h.out).toEqual([]);
       expect(h.procs()).toBe(0);
+      expect(h.builds()).toBe(0);
       expect(h.requests).toEqual([]);
       expect(existsSync(h.mac.paths.e2eRoot)).toBe(false);
     }
@@ -71,6 +74,7 @@ describe("run", () => {
       "harness-01\tThe owner's koko state is backed up, koko starts fresh, and the state comes back\ttags: harness\tstart: fresh",
     ]);
     expect(h.requests).toEqual([]);
+    expect(h.builds()).toBe(0);
     const filtered = setup();
     expect(await main(["--list", "--tag", "nope"], {}, filtered.deps)).toBe(0);
     expect(filtered.out).toEqual([]);
@@ -88,6 +92,8 @@ describe("run", () => {
   test("with E2E_LIVE=1 harness-00 passes and writes report.md and report.json, and the scenario spawns nothing", async () => {
     const h = setup();
     expect(await main(["--only", "harness-00"], { E2E_LIVE: "1" }, h.deps)).toBe(0);
+    // The native helpers are built once, after the gate.
+    expect(h.builds()).toBe(1);
     // The two git reads that name the run come first.
     expect(h.requests.slice(0, 2).map((r) => [r.cmd.join(" "), r.cwd])).toEqual([
       ["git rev-parse --short=7 HEAD", "/repo"],

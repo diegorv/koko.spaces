@@ -5,6 +5,7 @@
   "scripts": {
     "e2e": "bun src/run.ts",
     "e2e:restore": "bun src/restore-cli.ts",
+    "e2e:build": "bun src/build-native.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
