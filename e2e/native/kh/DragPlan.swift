@@ -99,9 +99,12 @@ func msUntil(_ deadlineMs: Double, nowMs: Double) -> Double {
     max(0, deadlineMs - nowMs)
 }
 
-/// A title-bar drag moved the window: its origin moved by the cursor's delta, ±2 pt on each axis.
-func windowFollows(startOrigin: CGPoint, origin: CGPoint, cursorDelta: CGVector) -> Bool {
-    abs(origin.x - startOrigin.x - cursorDelta.dx) <= 2 && abs(origin.y - startOrigin.y - cursorDelta.dy) <= 2
+/// A title-bar drag moved the window: its origin moved by the cursor's delta, give or take the last step's
+/// length and 2 pt on each axis. Windows on the owner's Mac read one step behind or ahead of the cursor
+/// (live run 1, Issue 22); a window that grabbed nothing stays more than a step behind by step 3.
+func windowFollows(startOrigin: CGPoint, origin: CGPoint, cursorDelta: CGVector, lastStep: CGVector) -> Bool {
+    abs(origin.x - startOrigin.x - cursorDelta.dx) <= abs(lastStep.dx) + 2
+        && abs(origin.y - startOrigin.y - cursorDelta.dy) <= abs(lastStep.dy) + 2
 }
 
 /// An edge drag resized the window: its width or height changed by more than 2 pt.

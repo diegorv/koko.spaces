@@ -56,7 +56,7 @@ private let dragRule = "a drag plan steps 6 pt first, then at most 8 pt, and end
 private let paceRule =
     "drag step i ends at i+1 step-ms from the first step: its window reads start that read cost before its end, and an overrun step sleeps nothing"
 private let followRule =
-    "the window follows when its origin moved by the cursor's delta ±2 after 3 steps, and an edge drag needs a size change over 2 pt"
+    "the window follows when its origin moved by the cursor's delta, give or take the last step and 2 pt, after 3 steps, and an edge drag needs a size change over 2 pt"
 private let ownerRule =
     "owner input is seen when HID idle is shorter than the time since kh's own last post by more than 0.3 s, and never when it is longer"
 private let phaseRule = "a shift phase list parses, and a phase shorter than 150 ms is a usage error"
@@ -208,10 +208,19 @@ func runSelfTest() -> [String: Any] {
 
     let origin = CGPoint(x: 100, y: 100)
     let delta = CGVector(dx: 20, dy: -6)
-    t.expect("\(followRule): moved by the delta", true, windowFollows(startOrigin: origin, origin: CGPoint(x: 120, y: 94), cursorDelta: delta))
-    t.expect("\(followRule): within 2 pt", true, windowFollows(startOrigin: origin, origin: CGPoint(x: 122, y: 92), cursorDelta: delta))
-    t.expect("\(followRule): did not move", false, windowFollows(startOrigin: origin, origin: origin, cursorDelta: delta))
-    t.expect("\(followRule): 3 pt off", false, windowFollows(startOrigin: origin, origin: CGPoint(x: 123, y: 94), cursorDelta: delta))
+    let noSlack = CGVector.zero
+    let step = CGVector(dx: 7, dy: -2)
+    t.expect("\(followRule): moved by the delta", true, windowFollows(startOrigin: origin, origin: CGPoint(x: 120, y: 94), cursorDelta: delta, lastStep: noSlack))
+    t.expect("\(followRule): within 2 pt", true, windowFollows(startOrigin: origin, origin: CGPoint(x: 122, y: 92), cursorDelta: delta, lastStep: noSlack))
+    t.expect("\(followRule): did not move", false, windowFollows(startOrigin: origin, origin: origin, cursorDelta: delta, lastStep: step))
+    t.expect("\(followRule): 3 pt off with a zero step", false, windowFollows(startOrigin: origin, origin: CGPoint(x: 123, y: 94), cursorDelta: delta, lastStep: noSlack))
+    t.expect("\(followRule): one step behind", true, windowFollows(startOrigin: origin, origin: CGPoint(x: 113, y: 96), cursorDelta: delta, lastStep: step))
+    t.expect("\(followRule): one step ahead", true, windowFollows(startOrigin: origin, origin: CGPoint(x: 127, y: 92), cursorDelta: delta, lastStep: step))
+    t.expect("\(followRule): two steps behind", false, windowFollows(startOrigin: origin, origin: CGPoint(x: 106, y: 98), cursorDelta: delta, lastStep: step))
+    // Live run 1 (2026-11-24): Chrome in P07, GitHub Desktop in the Release gate, KokoE2EWindow in X1, each at step 3.
+    t.expect("\(followRule): Chrome trailing on y", true, windowFollows(startOrigin: CGPoint(x: 22, y: 87), origin: CGPoint(x: 4, y: 95), cursorDelta: CGVector(dx: -17.2, dy: 11.5), lastStep: CGVector(dx: -6.1, dy: 4.1)))
+    t.expect("\(followRule): GitHub Desktop trailing", true, windowFollows(startOrigin: CGPoint(x: 786, y: -996), origin: CGPoint(x: 773, y: -988), cursorDelta: CGVector(dx: -18.8, dy: 11.3), lastStep: CGVector(dx: -6.8, dy: 4.1)))
+    t.expect("\(followRule): KokoE2EWindow leading", true, windowFollows(startOrigin: CGPoint(x: 718, y: -996), origin: CGPoint(x: 690, y: -995), cursorDelta: CGVector(dx: -21.9, dy: 0.1), lastStep: CGVector(dx: -8.0, dy: 0)))
     t.expect("\(followRule): resized by 3", true, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 803, height: 600)))
     t.expect("\(followRule): taller by 3", true, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 800, height: 597)))
     t.expect("\(followRule): resized by 2", false, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 802, height: 598)))

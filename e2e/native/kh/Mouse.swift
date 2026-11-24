@@ -124,8 +124,10 @@ private func mouseDrag(_ o: DragOptions) throws -> [String: Any] {
         if i == checkAt {
             let frame = now?.frame ?? .null
             let delta = CGVector(dx: p.x - o.from.x, dy: p.y - o.from.y)
+            let before = i == 0 ? o.from : o.steps[i - 1]
+            let lastStep = CGVector(dx: p.x - before.x, dy: p.y - before.y)
             switch o.kind {
-            case .move where frame.isNull || !windowFollows(startOrigin: target.frame.origin, origin: frame.origin, cursorDelta: delta):
+            case .move where frame.isNull || !windowFollows(startOrigin: target.frame.origin, origin: frame.origin, cursorDelta: delta, lastStep: lastStep):
                 try giveUp("window_not_following", ["start": rectJSON(target.frame), "cursorDelta": ["dx": Double(delta.dx), "dy": Double(delta.dy)]])
             case .edge where frame.isNull || !edgeResized(startSize: target.frame.size, size: frame.size):
                 try giveUp("no_resize", ["start": rectJSON(target.frame)])
