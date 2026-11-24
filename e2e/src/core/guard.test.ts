@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { classify } from "./guard";
+import { classify, type GuardContext } from "./guard";
 
 const before = { backupHeld: false };
 const after = { backupHeld: true };
 
-function refusedBy(argv: string[], ctx = after): string | null {
+function refusedBy(argv: string[], ctx: GuardContext = after): string | null {
   const r = classify(argv, ctx);
   return r.allow ? null : r.rule;
 }
@@ -156,6 +156,46 @@ describe("guard", () => {
     expect(refusedBy(["defaults", "-host", "mac2", "delete", "d"])).toBe("defaults-write");
     expect(refusedBy(["defaults", "read", "com.apple.WindowManager"])).toBeNull();
     expect(refusedBy(["defaults", "export", "dev.diegorv.koko-spaces", "-"])).toBeNull();
+  });
+
+  test("defaults import and delete pass only for koko's domain from pending, and defaults write and delete pass only for the four WindowManager keys", () => {
+    const pendingDir = "/Users/o/Library/Application Support/koko-spaces-e2e/pending";
+    const ctx = { backupHeld: true, pendingDir };
+    const koko = "dev.diegorv.koko-spaces";
+    expect(refusedBy(["defaults", "import", koko, `${pendingDir}/backup/defaults.plist`], ctx)).toBeNull();
+    expect(refusedBy(["defaults", "import", koko, "/tmp/defaults.plist"], ctx)).toBe("defaults-write");
+    expect(refusedBy(["defaults", "import", koko, `${pendingDir}/../x.plist`], ctx)).toBe("defaults-write");
+    expect(refusedBy(["defaults", "import", koko, `${pendingDir}/backup/defaults.plist`])).toBe("defaults-write");
+    expect(refusedBy(["defaults", "import", "com.apple.dock", `${pendingDir}/backup/defaults.plist`], ctx)).toBe("defaults-write");
+    expect(refusedBy(["defaults", "delete", koko], ctx)).toBeNull();
+    expect(refusedBy(["defaults", "delete", koko, "barTopInset"], ctx)).toBe("defaults-write");
+    expect(refusedBy(["defaults", "write", koko, "barTopInset", "-int", "0"], ctx)).toBe("defaults-write");
+    // Before the backup is held there is no copy of koko's domain, so neither write may run.
+    expect(refusedBy(["defaults", "delete", koko], { backupHeld: false, pendingDir })).toBe("defaults-write");
+    expect(refusedBy(["defaults", "import", koko, `${pendingDir}/backup/defaults.plist`], { backupHeld: false, pendingDir })).toBe("defaults-write");
+
+    const wm = "com.apple.WindowManager";
+    for (const key of ["EnableTilingByEdgeDrag", "EnableTopTilingByEdgeDrag", "EnableTilingOptionAccelerator", "EnableStandardClickToShowDesktop"]) {
+      expect(refusedBy(["defaults", "write", wm, key, "-bool", "false"], ctx)).toBeNull();
+      expect(refusedBy(["defaults", "write", wm, key, "-int", "0"], ctx)).toBeNull();
+      expect(refusedBy(["defaults", "delete", wm, key], ctx)).toBeNull();
+      expect(refusedBy(["defaults", "write", wm, key, "-string", "x"], ctx)).toBe("defaults-write");
+      expect(refusedBy(["defaults", "write", wm, key, "-bool"], ctx)).toBe("defaults-write");
+    }
+    expect(refusedBy(["defaults", "write", wm, "GloballyEnabled", "-bool", "false"], ctx)).toBe("defaults-write");
+    expect(refusedBy(["defaults", "delete", wm], ctx)).toBe("defaults-write");
+    expect(refusedBy(["defaults", "-currentHost", "write", wm, "EnableTilingByEdgeDrag", "-bool", "false"], ctx)).toBe("defaults-write");
+    expect(refusedBy(["defaults", "rename", wm, "EnableTilingByEdgeDrag", "x"], ctx)).toBe("defaults-write");
+  });
+
+  test("displayplacer passes for list and for the saved arrangement only", () => {
+    const saved = ['id:A res:1470x956 origin:(0,0) degree:0', 'id:B res:1920x1080 origin:(-242,-1080) degree:0'];
+    expect(refusedBy(["displayplacer", "list"])).toBeNull();
+    expect(refusedBy(["displayplacer", ...saved])).toBe("displayplacer-arrangement");
+    expect(refusedBy(["displayplacer", ...saved], { backupHeld: true, arrangementArgs: saved })).toBeNull();
+    expect(refusedBy(["/opt/homebrew/bin/displayplacer", ...saved], { backupHeld: true, arrangementArgs: saved })).toBeNull();
+    expect(refusedBy(["displayplacer", saved[0] as string], { backupHeld: true, arrangementArgs: saved })).toBe("displayplacer-arrangement");
+    expect(refusedBy(["displayplacer", "list", "x"], { backupHeld: true, arrangementArgs: saved })).toBe("displayplacer-arrangement");
   });
 
   test("agent-desktop --headed and its input verbs are refused", () => {

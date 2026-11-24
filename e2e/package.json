@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "e2e": "bun src/run.ts",
+    "e2e:restore": "bun src/restore-cli.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

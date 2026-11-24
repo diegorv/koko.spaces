@@ -18,7 +18,7 @@ Scenario `harness-01` proves the loop on the owner's Mac in live run 1 (Issue 07
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -139,12 +139,14 @@ Test first (each fails before the change):
 - `static/no-delete.test.ts`: "only safety/fs.ts deletes files".
 - `safety/harness-01.test.ts`: "harness-01's checks pass on a canned backup, ping, settings and fresh state, and fail on a changed copy, an old workspace or a missing template".
 
-- [ ] Test first: every case named under Test first fails before the change and passes after.
-- [ ] `cd e2e && bun test` passes, with Issue 01's static tests and `no-delete.test.ts`; `bun run typecheck` passes.
-- [ ] `cd e2e && bun run e2e --list` lists `harness-01` after `harness-00`, with `start: fresh`.
-- [ ] `e2e/package.json` has `"e2e:restore": "bun src/restore-cli.ts"`.
-- [ ] Every test writes only under a temp home folder; no test runs a real `osascript`, `open`, `defaults` or `displayplacer` (all through a fake `Proc`).
-- [ ] The restore file's entry kinds include `macos-setting` and `arrangement`, each with its replay and test, although no writer adds them yet.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named under Test first fails before the change and passes after.
+- [x] `cd e2e && bun test` passes, with Issue 01's static tests and `no-delete.test.ts`; `bun run typecheck` passes.
+- [x] `cd e2e && bun run e2e --list` lists `harness-01` after `harness-00`, with `start: fresh`.
+- [x] `e2e/package.json` has `"e2e:restore": "bun src/restore-cli.ts"`.
+- [x] Every test writes only under a temp home folder; no test runs a real `osascript`, `open`, `defaults` or `displayplacer` (all through a fake `Proc`).
+- [x] The restore file's entry kinds include `macos-setting` and `arrangement`, each with its replay and test, although no writer adds them yet.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-24, branch `issue/02-backup-restore-and-preflight-protect-the-owners-state`: backup, restore file and plan, `e2e:restore` CLI, preflight, owner-input guard, signal handling, session start/abort and `harness-01`. Fix round after review 1: deep-equal zone checks, relaunch of the owner's koko when no manifest exists, throwing preflight checks become refusals, koko-domain `defaults` gated on the backup, 0o600 on rewritten files, pinned spawn count. Tests: full suite at a08aa68 exit=0 (Swift Testing 395 + 1129 passed, bun test 143 pass, typecheck passed). Reviews: round 1 APPROVED, round 2 APPROVED.

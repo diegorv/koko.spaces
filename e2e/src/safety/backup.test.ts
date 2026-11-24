@@ -1,0 +1,89 @@
+import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { copyFile, moveAside } from "./fs";
+import { backup, type Manifest } from "./backup";
+import { FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
+
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+const git = { sha: "abc1234", dirty: true };
+
+async function backedUp(mac: FakeMac, o: Partial<Parameters<typeof backup>[0]> = {}): Promise<Manifest> {
+  mkdirSync(mac.paths.pending, { recursive: true });
+  return backup({ paths: mac.paths, proc: mac.proc(), runId: "run-1", git, kokoWasRunning: true, clock: mac.clock, ...o });
+}
+
+describe("backup", () => {
+  test("the backup copies every file of koko's folder except socket, with sizes and sha256s, and exports koko's defaults domain", async () => {
+    const mac = new FakeMac();
+    symlinkSync("/etc/hosts", join(mac.paths.kokoFolder, "link"));
+    const m = await backedUp(mac);
+    expect(m.files).toEqual([
+      { path: "old/state.json.bad", size: 4, sha256: sha("bad\n") },
+      { path: "settings.json", size: ownerSettings.length, sha256: sha(ownerSettings) },
+      { path: "snapshot.json", size: ownerSnapshot.length, sha256: sha(ownerSnapshot) },
+      { path: "state.json", size: ownerState.length, sha256: sha(ownerState) },
+    ]);
+    expect(m.skipped).toEqual(["link"]);
+    expect(m.absent).toEqual([]);
+    const files = join(mac.paths.backup, "files");
+    expect(readFileSync(join(files, "state.json"), "utf8")).toBe(ownerState);
+    expect(readFileSync(join(files, "old", "state.json.bad"), "utf8")).toBe("bad\n");
+    expect(existsSync(join(files, "socket"))).toBe(false);
+    expect(m.defaults).toEqual({ sha256: sha(ownerDefaults) });
+    expect(readFileSync(join(mac.paths.backup, "defaults.plist"), "utf8")).toBe(ownerDefaults);
+    expect(mac.calls).toContainEqual(["defaults", "export", "dev.diegorv.koko-spaces", join(mac.paths.backupTmp, "defaults.plist")]);
+  });
+
+  test("an absent state.json, settings.json or snapshot.json is recorded as absent, and so is a missing defaults domain", async () => {
+    const mac = new FakeMac();
+    const f = mac.paths.kokoFolder;
+    moveAside(join(f, "state.json"), join(mac.home, "aside"));
+    moveAside(join(f, "snapshot.json"), join(mac.home, "aside"));
+    mac.kokoDefaults = null;
+    const m = await backedUp(mac);
+    expect(m.absent).toEqual(["state.json", "snapshot.json"]);
+    expect(m.defaults).toEqual({ absent: true, stderr: "Domain dev.diegorv.koko-spaces does not exist" });
+  });
+
+  test("the backup is renamed from backup.tmp to backup only after the manifest is written and every copy reads back with its sha256", async () => {
+    const mac = new FakeMac();
+    const corrupt = (src: string, dst: string) => {
+      copyFile(src, dst);
+      if (src.endsWith("settings.json")) writeFileSync(dst, "torn");
+    };
+    const e = await backedUp(mac, { copy: corrupt }).catch((x: unknown) => String(x));
+    expect(e).toContain("settings.json");
+    expect(existsSync(mac.paths.backup)).toBe(false);
+    expect(existsSync(join(mac.paths.backupTmp, "manifest.json"))).toBe(true);
+    // The owner's files are untouched.
+    expect(mac.file("settings.json")).toBe(ownerSettings);
+    expect(mac.file("state.json")).toBe(ownerState);
+
+    const ok = new FakeMac();
+    await backedUp(ok);
+    expect(existsSync(ok.paths.backupTmp)).toBe(false);
+    expect(JSON.parse(readFileSync(ok.paths.manifest, "utf8")).runId).toBe("run-1");
+  });
+
+  test("the manifest records the run id, git sha, koko's version, build and binary sha256, and whether koko was running", async () => {
+    const mac = new FakeMac();
+    const m = await backedUp(mac, { kokoWasRunning: false, extra: [{ name: "rehome.json", data: '{"w":1}' }] });
+    const written = JSON.parse(readFileSync(mac.paths.manifest, "utf8")) as Manifest;
+    expect(written).toEqual(m);
+    expect(m).toMatchObject({
+      schema: 1,
+      runId: "run-1",
+      createdAt: new Date(mac.clock.now()).toISOString(),
+      git,
+      koko: { version: "0.4.0", build: "57", binarySha256: sha("binary 57"), appPath: mac.paths.kokoApp },
+      kokoWasRunning: false,
+      extra: [{ name: "rehome.json", sha256: sha('{"w":1}') }],
+    });
+    expect(readFileSync(join(mac.paths.backup, "rehome.json"), "utf8")).toBe('{"w":1}');
+    const plist = join(mac.paths.kokoApp, "Contents", "Info.plist");
+    expect(mac.calls).toContainEqual(["plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", plist]);
+    expect(mac.calls).toContainEqual(["plutil", "-extract", "CFBundleVersion", "raw", "-o", "-", plist]);
+  });
+});

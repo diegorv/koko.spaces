@@ -1,8 +1,14 @@
 // Classifies every argv core/proc.ts is asked to spawn (spec §Safety, Herdr guard, second layer; D1 §4;
 // R3 S1-1 and S2-9). It has no state of its own and spawns nothing.
-import { basename } from "node:path";
+import { basename, normalize, resolve, sep } from "node:path";
 
-export type GuardContext = { backupHeld: boolean };
+export type GuardContext = {
+  backupHeld: boolean;
+  /** `<e2eRoot>/pending`: the only folder `defaults import` of koko's domain may read from. */
+  pendingDir?: string;
+  /** The `displayplacer` arguments of the restore file's `arrangement` entry, or null before one is saved. */
+  arrangementArgs?: string[] | null;
+};
 export type Classification = { allow: true } | { allow: false; rule: string; reason: string };
 
 const protectedIds = ["dev.herdr.app", "dev.herdr.core", "com.t3tools.t3code"];
@@ -28,6 +34,10 @@ const defaultsWrites = new Set(["write", "delete", "import", "rename"]);
 const desktopInput = new Set(["press", "type", "drag", "set-value", "right-click"]);
 const launchctlStops = new Set(["kill", "stop", "bootout", "remove"]);
 const kokoReads = new Set(["ping", "state", "templates", "rules"]);
+const kokoDomain = "dev.diegorv.koko-spaces";
+const windowManager = "com.apple.WindowManager";
+// The settings the drags need off (owner decision 10; D1 §4 preflight list); nothing else of macOS is written.
+const windowManagerKeys = new Set(["EnableTilingByEdgeDrag", "EnableTopTilingByEdgeDrag", "EnableTilingOptionAccelerator", "EnableStandardClickToShowDesktop"]);
 
 const refuse = (rule: string, reason: string): Classification => ({ allow: false, rule, reason });
 
@@ -101,8 +111,17 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
 
   if (program === "defaults") {
     const verb = verbOf(args, ["-host"]);
-    if (verb !== undefined && defaultsWrites.has(verb)) return refuse("defaults-write", `defaults ${verb} changes a preference`);
+    if (verb !== undefined && defaultsWrites.has(verb)) {
+      return defaultsWriteAllowed(args, ctx) ? { allow: true } : refuse("defaults-write", `defaults ${verb} changes a preference`);
+    }
     return { allow: true };
+  }
+
+  if (program === "displayplacer") {
+    if (args.length === 1 && args[0] === "list") return { allow: true };
+    const saved = ctx.arrangementArgs ?? null;
+    const same = saved !== null && saved.length === args.length && saved.every((a, i) => a === args[i]);
+    return same ? { allow: true } : refuse("displayplacer-arrangement", "displayplacer may only list, or put back the arrangement saved in the restore file");
   }
 
   if (program === "agent-desktop") {
@@ -124,4 +143,24 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
   }
 
   return { allow: true };
+}
+
+/** Inside `dir`, after resolving `..`. */
+const isUnder = (path: string, dir: string): boolean => resolve(normalize(path)).startsWith(resolve(dir) + sep);
+
+/**
+ * The writes the restore needs, each in one exact shape with no options: koko's domain imported from
+ * `pending/` or deleted whole, only while the backup is held, and the four WindowManager keys written as a
+ * bool or an int, or deleted.
+ */
+function defaultsWriteAllowed(args: readonly string[], ctx: GuardContext): boolean {
+  const [verb, domain, key, type, value] = args;
+  if (domain === kokoDomain) {
+    if (!ctx.backupHeld) return false;
+    if (verb === "import") return args.length === 3 && ctx.pendingDir !== undefined && key !== undefined && isUnder(key, ctx.pendingDir);
+    return verb === "delete" && args.length === 2;
+  }
+  if (domain !== windowManager || key === undefined || !windowManagerKeys.has(key)) return false;
+  if (verb === "delete") return args.length === 3;
+  return verb === "write" && args.length === 5 && (type === "-bool" || type === "-int") && value !== undefined && value !== "";
 }

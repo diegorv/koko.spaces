@@ -3,20 +3,30 @@ import { appendFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { realClock, type Clock } from "./core/clock";
+import type { GuardContext } from "./core/guard";
 import { makeProc, type Proc, type ProcLogRecord } from "./core/proc";
 import type { Scenario } from "./dsl/scenario";
+import type { SessionProbe } from "./safety/preflight";
+import type { SignalName } from "./safety/signals";
 import { listLines, select, type Filters } from "./dsl/select";
 
 export type ScenarioEntry = { scenario: Scenario; file: string };
 
 export type MainDeps = {
   /** Makes the run's proc; every record it logs goes to the run's logs/harness.ndjson. */
-  proc?: (log: (r: ProcLogRecord) => void) => Proc;
+  proc?: (log: (r: ProcLogRecord) => void, guard: () => GuardContext) => Proc;
   clock?: Clock;
+  /** The owner watch's clock; a self-test passes one whose waits never end. */
+  watchClock?: Clock;
   loadScenarios?: () => Promise<ScenarioEntry[]>;
-  runsRoot?: string;
+  /** Every path of the safety layer and the reports folder comes from it (safety/paths.ts). */
+  home?: string;
   latestLink?: string;
   repoRoot?: string;
+  harnessPid?: number;
+  /** Issue 04's `kh session`; with none, preflight refuses every live run. */
+  sessionProbe?: SessionProbe | null;
+  installSignals?: (onAbort: (signal: SignalName) => Promise<void>) => void;
   out?: (line: string) => void;
   err?: (line: string) => void;
 };
@@ -91,32 +101,80 @@ export async function main(argv: string[], env: Record<string, string | undefine
     return 2;
   }
 
-  const { runScenarios, abortReasonOf } = await import("./dsl/runner");
+  const { runScenarios } = await import("./dsl/runner");
   const { makeReport } = await import("./report/model");
   const { makeRunDir, writeReport } = await import("./report/write");
+  const { pathsOf } = await import("./safety/paths");
+  const { makeKokoLife } = await import("./safety/koko-life");
+  const { createOwnerWatch } = await import("./safety/owner");
+  const { defaultChecks } = await import("./safety/preflight");
+  const { createSession } = await import("./safety/session");
+  const { installSignals, signalExitCodes } = await import("./safety/signals");
   const clock = deps.clock ?? realClock;
   const repoRoot = deps.repoRoot ?? resolve(e2eRoot, "..");
-  const runsRoot = deps.runsRoot ?? join(homedir(), "Library", "Application Support", "koko-spaces-e2e", "runs");
+  const paths = pathsOf(deps.home ?? homedir());
   const latestLink = deps.latestLink ?? join(e2eRoot, "out", "latest");
+  const probe = deps.sessionProbe ?? null;
 
-  // Records wait in memory until the run folder exists: the git reads that name the run come first.
+  // Records wait in memory until the run folder exists: the git reads and preflight come first.
   const pending: ProcLogRecord[] = [];
   let logFile: string | null = null;
   const log = (r: ProcLogRecord) => (logFile === null ? pending.push(r) : appendFileSync(logFile, JSON.stringify(r) + "\n"));
-  const proc = deps.proc?.(log) ?? makeProc({ guardContext: () => ({ backupHeld: false }), clock, log });
+  const guard = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null as string[] | null };
+  const proc = deps.proc?.(log, () => guard) ?? makeProc({ guardContext: () => guard, clock, log });
 
   const startedAt = clock.now();
   const git = await gitFacts(proc, repoRoot);
   const runId = runIdOf(startedAt, git.sha);
-  const runDir = makeRunDir(runsRoot, runId);
-  logFile = join(runDir, "logs", "harness.ndjson");
-  for (const r of pending.splice(0)) log(r);
-
   const selected = select((await load()).map((e) => e.scenario), args.filters);
-  const scenarios = await runScenarios(selected, { clock, ports: {}, spawns: () => proc.spawned, runDir });
-  const model = makeReport({ runId, startedAt, finishedAt: clock.now(), git, filters: args.shown, scenarios, abortReason: abortReasonOf(scenarios) });
-  const written = writeReport(model, { runsRoot, latestLink });
-  out(written.md);
+  const koko = makeKokoLife({ proc, paths, clock });
+  const owner = createOwnerWatch({ session: probe, clock: deps.watchClock ?? clock, startMs: startedAt });
+  let runDir = "";
+  const session = createSession({
+    paths,
+    proc,
+    guard,
+    clock,
+    runId,
+    git,
+    harnessPid: deps.harnessPid ?? process.pid,
+    selected,
+    checks: defaultChecks({ paths, proc, session: probe }),
+    koko,
+    owner,
+    onStarted() {
+      runDir = makeRunDir(paths.runs, runId);
+      logFile = join(runDir, "logs", "harness.ndjson");
+      for (const r of pending.splice(0)) log(r);
+    },
+    runScenarios: (h) =>
+      runScenarios(selected, { clock, ports: h.ports, spawns: () => proc.spawned, runDir, freshStart: h.freshStart, shouldStop: h.shouldStop, afterEachStep: h.afterEachStep }),
+  });
+
+  // A signal's exit waits until the replay has run and the report is written.
+  let reported!: () => void;
+  const written = new Promise<void>((r) => (reported = r));
+  (deps.installSignals ?? ((onAbort) => installSignals({ process, onAbort })))(async (signal) => {
+    session.abort(`received ${signal}`, signal);
+    await written;
+  });
+
+  const outcome = await session.run();
+  if (outcome.kind === "refused") {
+    err("koko e2e: preflight refused the run; nothing was changed.");
+    for (const r of outcome.refusals) err(`- ${r.name}: ${r.refusal}. Fix: ${r.fix}`);
+    reported();
+    return 2;
+  }
+  const model = makeReport({ runId, startedAt, finishedAt: clock.now(), git, filters: args.shown, scenarios: outcome.scenarios, abortReason: outcome.abortReason });
+  model.banners = outcome.banners;
+  model.header.facts = outcome.facts;
+  model.leftovers = outcome.leftovers;
+  model.teardown = outcome.teardown;
+  const report = writeReport(model, { runsRoot: paths.runs, latestLink });
+  out(report.md);
+  reported();
+  if (outcome.signal !== null) return signalExitCodes[outcome.signal];
   return model.verdict === "PASS" ? 0 : 1;
 }
 

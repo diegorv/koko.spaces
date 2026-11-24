@@ -1,0 +1,105 @@
+// `bun run e2e:restore [--dry-run] [--yes] [--accept-build]`: puts the owner's state back after a run that
+// crashed (owner decision 4). Input-free and not gated by E2E_LIVE: the owner runs it at the Mac.
+import { existsSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { realClock, type Clock } from "./core/clock";
+import type { GuardContext } from "./core/guard";
+import { makeProc, type Proc } from "./core/proc";
+import { installedBuild, type KokoBuild } from "./safety/backup";
+import { makeKokoLife } from "./safety/koko-life";
+import { inspectLock } from "./safety/lock";
+import { pathsOf } from "./safety/paths";
+import { arrangementOf, makeExecutor, readManifest, RestoreFile, restorePlan, runPlan, type RestoreDoc, type Sink } from "./safety/restore";
+import type { GuardState } from "./safety/session";
+
+export type RestoreCliDeps = {
+  home?: string;
+  proc?: (guard: () => GuardContext) => Proc;
+  clock?: Clock;
+  out?: (line: string) => void;
+  err?: (line: string) => void;
+};
+
+const usage = "usage: bun run e2e:restore [--dry-run] [--yes] [--accept-build]";
+// koko writes titles 3 s late and scans windows every 2 s (research 10 §6): a write within 10 s of the
+// run's last heartbeat is still the run's own.
+const ownWriteSlackMs = 10_000;
+
+function age(ms: number): string {
+  const min = Math.max(0, Math.floor(ms / 60_000));
+  return min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} h ${min % 60} min ago`;
+}
+
+const buildText = (b: KokoBuild): string => `${b.version} (${b.build}, binary ${b.binarySha256.slice(0, 12)})`;
+
+export async function main(argv: string[], deps: RestoreCliDeps = {}): Promise<number> {
+  const out = deps.out ?? ((l: string) => console.log(l));
+  const err = deps.err ?? ((l: string) => console.error(l));
+  const flags = new Set(argv);
+  if ([...flags].some((f) => !["--dry-run", "--yes", "--accept-build"].includes(f))) {
+    err(usage);
+    return 2;
+  }
+  const clock = deps.clock ?? realClock;
+  const paths = pathsOf(deps.home ?? homedir());
+  const guard: GuardState = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null };
+  const proc = deps.proc?.(() => guard) ?? makeProc({ guardContext: () => guard, clock });
+
+  if (!existsSync(paths.pending)) {
+    out("nothing to restore");
+    return 0;
+  }
+  const lock = await inspectLock(paths, proc);
+  if (lock.state === "alive") {
+    err(`koko e2e: run ${lock.info.runId} is still running, pid ${lock.info.pid}; nothing was restored`);
+    return 2;
+  }
+
+  const read = RestoreFile.read(paths);
+  const manifest = readManifest(paths);
+  const runId = read?.runId ?? manifest?.runId ?? (lock.state === "crashed" ? lock.info.runId : "unknown-run");
+  const doc: RestoreDoc = read ?? { schema: 1, runId, createdAt: "", entries: [] };
+  const plan = restorePlan(doc, { manifest }, "restore-cli");
+
+  out(`run ${runId}`);
+  const taken = manifest?.createdAt ?? (doc.createdAt || (lock.state === "crashed" ? lock.info.startedAt : ""));
+  if (manifest === null) out("no finished backup: koko's files were never touched");
+  else out(`backup taken ${age(clock.now() - Date.parse(taken))}`);
+  out("plan:");
+  plan.forEach((s, i) => out(`  ${i + 1}. ${s.text}`));
+  if (flags.has("--dry-run")) return 0;
+
+  if (manifest !== null) {
+    const now = await installedBuild(proc, paths);
+    const was = manifest.koko;
+    if (!flags.has("--accept-build") && (now.version !== was.version || now.build !== was.build || now.binarySha256 !== was.binarySha256)) {
+      err(`koko e2e: the installed koko is ${buildText(now)}, the backup was taken with ${buildText(was)}; a newer build can set the restored state aside. Reinstall the backed-up build, or pass --accept-build`);
+      return 2;
+    }
+    const stoppedAt = lock.state === "crashed" ? lock.info.heartbeat : Date.parse(manifest.createdAt);
+    const changed = ["state.json", "settings.json"].flatMap((name) => {
+      const p = join(paths.kokoFolder, name);
+      if (!existsSync(p)) return [];
+      const at = statSync(p).mtimeMs;
+      return at > stoppedAt + ownWriteSlackMs ? [`${name} changed at ${new Date(at).toLocaleString()}`] : [];
+    });
+    if (changed.length > 0 && !flags.has("--yes")) {
+      err(`koko e2e: koko's ${changed.join(" and ")}, after the run stopped at ${new Date(stoppedAt).toLocaleString()}; the restore moves them aside into ${paths.displaced}. Pass --yes to restore`);
+      return 2;
+    }
+  }
+
+  guard.backupHeld = manifest !== null;
+  guard.arrangementArgs = arrangementOf(doc);
+  const sink: Sink = { leftovers: { ownerWindowsNotRehomed: [], appsNotRelaunched: [], settingsNotRestored: [], restoreMismatch: [], other: [] }, banners: [] };
+  const koko = makeKokoLife({ proc, paths, clock });
+  const lines = await runPlan(plan, makeExecutor({ paths, proc, koko, guard, sink }));
+  guard.backupHeld = false;
+  for (const l of lines) out(`${l.ok ? "✔" : "✘"} ${l.line}`);
+  for (const b of sink.banners) out(`! ${b}`);
+  for (const [what, items] of Object.entries(sink.leftovers)) for (const item of items) out(`leftover (${what}): ${item}`);
+  return lines.every((l) => l.ok) ? 0 : 1;
+}
+
+if (import.meta.main) process.exit(await main(process.argv.slice(2)));

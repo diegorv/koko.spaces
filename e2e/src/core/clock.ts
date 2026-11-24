@@ -27,4 +27,9 @@ export class FakeClock implements Clock {
   async sleep(ms: number): Promise<void> {
     this.t += ms;
   }
+
+  /** Time passing outside any wait, as between a crash and the owner's restore. */
+  advance(ms: number): void {
+    this.t += ms;
+  }
 }
