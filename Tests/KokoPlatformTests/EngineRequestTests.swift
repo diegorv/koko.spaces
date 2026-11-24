@@ -1203,4 +1203,213 @@ struct EngineRequestTests {
             engine.settings.templates == [notes, replaced, Template(name: "Wide", zones: thirds, accordions: mark)])
         #expect(saved.fields == [[.templates], [.templates]])
     }
+
+    // MARK: koko rules, rule-set, rule-remove and prefer
+
+    private let chrome = BundleID(rawValue: "com.google.Chrome")
+
+    /// Arrangement A launched with `settings`, so Workspace 1 on the
+    /// MacBook and Workspace 2 on the AW2724HF, each save recorded in
+    /// `saved` from after the launch's own writes on.
+    private func rulingEngine(settings: UserSettings = UserSettings(), saved: SavedSettings) async -> Engine {
+        let engine = await launchedEngine(
+            displays: OwnerDisplays.arrangementA, settings: settings,
+            saveSettings: { settings, fields in
+                saved.all.append(settings)
+                saved.fields.append(fields)
+            })
+        await engine.settingsWriting?.value
+        saved.all = []
+        saved.fields = []
+        return engine
+    }
+
+    @Test func `rule-set writes the app rules once and the core has them when the reply returns`() async throws {
+        let saved = SavedSettings()
+        let engine = await rulingEngine(saved: saved)
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+        await engine.waitForEffects()
+        let calls = windowSystem.calls.count
+
+        let reply = await engine.reply(
+            to: .ruleSet(app: chrome.rawValue, workspace: "2", isDryRun: false, ifRevision: nil), app: app)
+
+        #expect(reply == mutated(changed: true, revision: revision, display: nil))
+        #expect(engine.state.appRules == [AppRule(app: chrome, workspace: 2)])
+        #expect(engine.settings.appRules == [AppRule(app: chrome, workspace: 2)])
+        await engine.settingsWriting?.value
+        await engine.waitForEffects()
+        #expect(saved.fields == [[.appRules]])
+        #expect(saved.all.map(\.appRules) == [[AppRule(app: chrome, workspace: 2)]])
+        #expect(windowSystem.calls.count == calls)
+        #expect(try #require(await engine.read { $1 }) == revision)
+    }
+
+    @Test(arguments: [
+        CommandRequest.ruleSet(app: "com.google.Chrome", workspace: "2", isDryRun: true, ifRevision: nil),
+        .ruleRemove(app: "com.google.Chrome", isDryRun: true, ifRevision: nil),
+        .prefer(workspace: "1", display: "2", isDryRun: true, ifRevision: nil),
+        .prefer(workspace: "2", display: nil, isDryRun: true, ifRevision: nil),
+    ])
+    func `a dry-run rule-set or prefer replies changed true and writes and changes nothing`(
+        request: CommandRequest
+    ) async throws {
+        let saved = SavedSettings()
+        let settings = UserSettings(
+            appRules: [AppRule(app: chrome, workspace: 1)], preferredDisplays: [2: OwnerDisplays.macBookID])
+        let engine = await rulingEngine(settings: settings, saved: saved)
+        defer { engine.finish() }
+        let (revision, state) = try #require(await engine.read { ($1, $0) })
+        let before = engine.settings
+        #expect(state.appRules == settings.appRules)
+
+        let reply = await engine.reply(to: request, app: app)
+        await engine.settingsWriting?.value
+
+        #expect(reply == mutated(changed: true, revision: revision, display: nil, isDryRun: true))
+        #expect(saved.fields == [])
+        #expect(engine.settings == before)
+        #expect(engine.state.appRules == state.appRules)
+        #expect(engine.state.preferredDisplays == state.preferredDisplays)
+        #expect(try #require(await engine.read { $1 }) == revision)
+    }
+
+    @Test func `prefer --clear and rule-remove write their own field once, and a no-op writes nothing`() async throws {
+        let saved = SavedSettings()
+        let engine = await rulingEngine(
+            settings: UserSettings(
+                appRules: [AppRule(app: chrome, workspace: 2)], preferredDisplays: [2: OwnerDisplays.externalID]),
+            saved: saved)
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+        let clear = CommandRequest.prefer(workspace: "2", display: nil, isDryRun: false, ifRevision: nil)
+        let remove = CommandRequest.ruleRemove(app: chrome.rawValue, isDryRun: false, ifRevision: nil)
+
+        let cleared = await engine.reply(to: clear, app: app)
+        await engine.settingsWriting?.value
+        #expect(cleared == mutated(changed: true, revision: revision, display: nil))
+        #expect(saved.fields == [[.preferredDisplays]])
+
+        let removed = await engine.reply(to: remove, app: app)
+        await engine.settingsWriting?.value
+        #expect(removed == mutated(changed: true, revision: revision, display: nil))
+        #expect(saved.fields == [[.preferredDisplays], [.appRules]])
+        #expect(engine.settings.appRules == [])
+        #expect(engine.settings.preferredDisplays == [:])
+        #expect(engine.state.appRules == [])
+        #expect(engine.state.preferredDisplays == [:])
+
+        let clearedAgain = await engine.reply(to: clear, app: app)
+        let removedAgain = await engine.reply(to: remove, app: app)
+        await engine.settingsWriting?.value
+        #expect(clearedAgain == mutated(changed: false, revision: revision, display: nil))
+        #expect(removedAgain == mutated(changed: false, revision: revision, display: nil))
+        #expect(saved.fields == [[.preferredDisplays], [.appRules]])
+    }
+
+    @Test func `prefer stores the key of the display it resolved`() async throws {
+        let saved = SavedSettings()
+        let engine = await rulingEngine(saved: saved)
+        defer { engine.finish() }
+        engine.send(.pointer(.down(location: CGPoint(x: 1500, y: -100), window: nil)))
+        let state = try #require(await engine.read { state, _ in state })
+        #expect(state.targetDisplay == OwnerDisplays.externalID)
+
+        let reply = await engine.reply(
+            to: .prefer(workspace: "1", display: "focused", isDryRun: false, ifRevision: nil), app: app)
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(mutation.display == nil)
+        #expect(engine.settings.preferredDisplays == [1: OwnerDisplays.externalID])
+        #expect(engine.state.preferredDisplays == [1: OwnerDisplays.externalID])
+        await engine.settingsWriting?.value
+        #expect(saved.fields == [[.preferredDisplays]])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a rule set from the CLI sends the app's next new window to its workspace`() async throws {
+        let engine = await launchedEngine(displays: OwnerDisplays.arrangementA)
+        defer { engine.finish() }
+
+        let reply = await engine.reply(
+            to: .ruleSet(app: chrome.rawValue, workspace: "2", isDryRun: false, ifRevision: nil), app: app)
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.changed)
+        windowSystem.apps.append(
+            ObservedApp(
+                bundleID: chrome, pid: 601, processStart: 6_010, activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 31,
+                        frame: Frame(x: 200, y: 100, width: 800, height: 500))
+                ])))
+        engine.requestScan()
+        await engine.scanning?.value
+        while engine.queuedEventCount > 0 { await Task.yield() }
+
+        let key = try #require(engine.state.windows.values.first { $0.binding.windowID == 31 }?.key)
+        let workspace = engine.state.workspaces.first { $0.members.values.contains { $0.window == key } }
+        #expect(workspace?.id == WorkspaceID(rawValue: 2))
+    }
+
+    @Test func `rule-set with a stale if-revision is refused and writes nothing`() async throws {
+        let saved = SavedSettings()
+        let engine = await rulingEngine(saved: saved)
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+        let before = engine.settings
+
+        let reply = await engine.reply(
+            to: .ruleSet(app: chrome.rawValue, workspace: "2", isDryRun: false, ifRevision: "0:0"), app: app)
+        await engine.settingsWriting?.value
+
+        #expect(
+            reply
+                == CommandReply(
+                    app: app,
+                    outcome: .failure(
+                        CommandReply.Failure(
+                            code: .revisionConflict, message: "the desk changed: its revision is now \(revision)",
+                            choices: []),
+                        revision: revision)))
+        #expect(saved.fields == [])
+        #expect(engine.settings == before)
+    }
+
+    @Test func `koko rules reads the live settings before launch and while untrusted, and after finish gives no value`()
+        async
+    {
+        let rules = [
+            AppRule(app: chrome, workspace: 2), AppRule(app: BundleID(rawValue: "com.spotify.client"), workspace: 5),
+        ]
+        let displays = [4: OwnerDisplays.externalID, 1: OwnerDisplays.macBookID]
+        let engine = makeEngine(
+            trustSource: FakeTrustSource(initial: false),
+            settings: UserSettings(appRules: rules, preferredDisplays: displays))
+        engine.start()
+
+        let listed = await engine.reply(to: .rules, app: app)
+
+        #expect(
+            listed
+                == CommandReply(
+                    app: app, outcome: .rules(CommandReply.RulesListing(appRules: rules, preferredDisplays: displays))))
+        if case .rules(let listing) = listed.outcome {
+            #expect(listing.preferredDisplays.map(\.workspace) == [1, 4])
+        }
+
+        engine.finish()
+        let finished = await engine.reply(to: .rules, app: app)
+
+        #expect(finished == .shuttingDown(app: app))
+        #expect(CommandTransportResult.reply(finished).exitStatus == 4)
+    }
 }

@@ -70,7 +70,7 @@ What does not happen:
 
 **Blocked by:** 08, 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -148,13 +148,13 @@ Multiple displays: only `prefer` depends on the displays, through Issue 04's dis
 
 If the build gets too big: split off `koko rules` (the read, the wire shape, the client output, the `CommandReplyTests` and `KokoCommandTests` cases and the read's `EngineRequestTests` case) as 11a, and leave the three mutations as 11b, blocked by 11a. Each half updates `docs/spec/cli.md` and the skill for its own commands.
 
-- [ ] Test first: every case named in Test first fails before the change and passes after.
-- [ ] Guard (passes before and after): `EngineSettingsTests` (including "a new app's rule goes last, a ruled app's changes in place, and nil removes it, each written", "a rule to a number outside 1 to 9 changes and writes nothing", "a preferred display is set and cleared, each written" and "the next observation uses the rules set, and a rule removed no longer applies"), `AppRulesTests`, `SettingsWindowModelTests`, `SettingsCodecTests` and `UserSettingsTests` pass unchanged. The Settings window still calls `setAppRule` and `setPreferredDisplay`.
-- [ ] `RandomEngineRun`'s CLI input sends `rule-set`, `rule-remove` and `prefer` requests, its check holds `state.appRules == settings.appRules` and the same for the preferred displays after each drain, and `EngineRandomSequenceTests` passes for its seeds. `RandomSequenceTests` passes unchanged.
-- [ ] `docs/spec/cli.md` gains the four commands, their refusals, the `koko rules` shape and the "a rule moves no open window" note, and its command index gains their rows. `docs/spec/windows-come-and-go.md`, `docs/spec/displays.md` and `docs/spec/menu-bar-and-login.md` each gain the sentence and link listed in Notes.
-- [ ] `skills/koko/SKILL.md` gains, in plain words: read `koko rules` before writing a rule, and again to verify; a rule and a preferred display are kept by workspace number, so an unnumbered workspace cannot have one; a rule affects only the app's new windows, so move its open windows with `send --window` (their keys are those of the windows whose `bundleId` matches in `koko state`); the bundle id of an open app is `windows[].bundleId` in `koko state`, and of a closed app the output of `osascript -e 'id of app "Name"'`, matched exactly, case included; pass `prefer` the display key, not an ordinal; a rule command answers `changed: true` without moving the revision. Add `rules` to the skill's list of commands that always print JSON and take no `--json`.
-- [ ] The spec's Release gate (`.scratch/cli-evolution/spec.md`, section Release gate) gains Issue 11's commands. Item 8 gains, before its sentence "Each of Issues 11-15 adds its commands to this item": "`rules`, `rule-set`, `rule-remove` and `prefer` (Issue 11): `koko rule-set <bundle id of an app the check launched> <n>` shows on the Settings window's Apps page at once, and that app's next new window opens in workspace n; `koko prefer <n> '<key>'` shows on the Displays page; `koko rules` prints both; a `--dry-run` of each leaves `settings.json` byte for byte as it was (`cmp`)." The paragraph before item 1 already names the commands of Issues 11-13 among those that write `settings.json`. Change nothing else in spec.md.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named in Test first fails before the change and passes after.
+- [x] Guard (passes before and after): `EngineSettingsTests` (including "a new app's rule goes last, a ruled app's changes in place, and nil removes it, each written", "a rule to a number outside 1 to 9 changes and writes nothing", "a preferred display is set and cleared, each written" and "the next observation uses the rules set, and a rule removed no longer applies"), `AppRulesTests`, `SettingsWindowModelTests`, `SettingsCodecTests` and `UserSettingsTests` pass unchanged. The Settings window still calls `setAppRule` and `setPreferredDisplay`.
+- [x] `RandomEngineRun`'s CLI input sends `rule-set`, `rule-remove` and `prefer` requests, its check holds `state.appRules == settings.appRules` and the same for the preferred displays after each drain, and `EngineRandomSequenceTests` passes for its seeds. `RandomSequenceTests` passes unchanged.
+- [x] `docs/spec/cli.md` gains the four commands, their refusals, the `koko rules` shape and the "a rule moves no open window" note, and its command index gains their rows. `docs/spec/windows-come-and-go.md`, `docs/spec/displays.md` and `docs/spec/menu-bar-and-login.md` each gain the sentence and link listed in Notes.
+- [x] `skills/koko/SKILL.md` gains, in plain words: read `koko rules` before writing a rule, and again to verify; a rule and a preferred display are kept by workspace number, so an unnumbered workspace cannot have one; a rule affects only the app's new windows, so move its open windows with `send --window` (their keys are those of the windows whose `bundleId` matches in `koko state`); the bundle id of an open app is `windows[].bundleId` in `koko state`, and of a closed app the output of `osascript -e 'id of app "Name"'`, matched exactly, case included; pass `prefer` the display key, not an ordinal; a rule command answers `changed: true` without moving the revision. Add `rules` to the skill's list of commands that always print JSON and take no `--json`.
+- [x] The spec's Release gate (`.scratch/cli-evolution/spec.md`, section Release gate) gains Issue 11's commands. Item 8 gains, before its sentence "Each of Issues 11-15 adds its commands to this item": "`rules`, `rule-set`, `rule-remove` and `prefer` (Issue 11): `koko rule-set <bundle id of an app the check launched> <n>` shows on the Settings window's Apps page at once, and that app's next new window opens in workspace n; `koko prefer <n> '<key>'` shows on the Displays page; `koko rules` prints both; a `--dry-run` of each leaves `settings.json` byte for byte as it was (`cmp`)." The paragraph before item 1 already names the commands of Issues 11-13 among those that write `settings.json`. Change nothing else in spec.md.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
@@ -173,3 +173,7 @@ For the spec's owner, not for the relay agent, which changes only the Release ga
 - Error codes and exit codes, exit 2 (`spec.md:140`): "blank name, " becomes "blank name or bundle id, ".
 
 - Applied: the spec.md edits proposed above are already in spec.md (2026-11-23). Do not apply them again.
+
+### Delivered (2026-11-23)
+
+Branch `issue/11-koko-rules-rule-set-rule-remove-and-prefer`. Added `koko rules`, `rule-set`, `rule-remove` and `prefer`, reading and writing app rules and preferred displays through the core, with docs, skill and release-gate updates. Fix round: the core now refuses a rule command with a blank bundle id (9c7d054). Tests: full suite (`swift test`) at 9c7d054 passed, exit=0, 385 tests in 44 suites and 1070 tests in 79 suites, 0 failures. Reviews: round 1 APPROVED, round 2 APPROVED (one non-blocking docs nit, left open).

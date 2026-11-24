@@ -13,10 +13,11 @@ extension Engine {
         }
     }
 
-    /// The command socket's answer to `request`. `ping`, `state` and
-    /// `templates` need no trust and no launch; they read through the loop,
-    /// so readiness and trust always match the revision, and `templates`
-    /// sees a template saved by a request before it. A command that may change the desk
+    /// The command socket's answer to `request`. `ping`, `state`,
+    /// `templates` and `rules` need no trust and no launch; they read
+    /// through the loop, so readiness and trust always match the revision,
+    /// and `templates` and `rules` see the settings a request before them
+    /// wrote. A command that may change the desk
     /// goes through `perform(_:)` (`commandReply`). Once the loop's stream
     /// has finished the answer is `shutting_down`.
     package func reply(to request: CommandRequest, app: String) async -> CommandReply {
@@ -74,6 +75,27 @@ extension Engine {
             return await saveTemplateReply(
                 app: app, name: name, overwrite: overwrite, display: display, isDryRun: isDryRun,
                 ifRevision: ifRevision)
+        case .ruleSet(let bundleID, let workspace, let isDryRun, let ifRevision):
+            return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { state, rules, displays in
+                CommandResolver.resolveRuleSet(
+                    app: bundleID, workspace: workspace, rules: rules, preferredDisplays: displays, in: state)
+            }
+        case .ruleRemove(let bundleID, let isDryRun, let ifRevision):
+            return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { _, rules, displays in
+                CommandResolver.resolveRuleRemove(app: bundleID, rules: rules, preferredDisplays: displays)
+            }
+        case .prefer(let workspace, let display, let isDryRun, let ifRevision):
+            return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { state, rules, displays in
+                CommandResolver.resolvePrefer(
+                    workspace: workspace, display: display, rules: rules, preferredDisplays: displays, in: state)
+            }
+        case .rules:
+            let rules = await read { _, _ in
+                CommandReply.RulesListing(
+                    appRules: self.settings.appRules, preferredDisplays: self.settings.preferredDisplays)
+            }
+            guard let rules else { return .shuttingDown(app: app) }
+            return CommandReply(app: app, outcome: .rules(rules))
         case .templates:
             let templates = await read { _, _ in
                 BuiltInTemplates.all.map { CommandReply.TemplateEntry($0, isBuiltIn: true) }

@@ -39,6 +39,9 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko save <name> [--overwrite] [--display <display>]`: store the shown zones as a template.
 - `koko show-all`: bring every window on screen; a `switch` ends it.
 - `koko templates`: the templates and their zones.
+- `koko rules`: the app rules (`appRules`, each an app's bundle id and a workspace number) and the preferred displays (`preferredDisplays`, each a workspace number and a display key).
+- `koko rule-set <bundle-id> <workspace>`, `koko rule-remove <bundle-id>`: make the app's new windows join a workspace, or stop.
+- `koko prefer <workspace> <display>`, `koko prefer <workspace> --clear`: set or clear the display a workspace opens on when a ruled app's new window needs it.
 
 ## Rules
 
@@ -50,7 +53,13 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko delete` needs `--yes`, which stands for the confirmation. No command needs the owner's go-ahead first.
 - Nothing keeps your own terminal on screen: a command may park it, for example a switch on its display or a `send` of its window. The owner gets it back with a koko hotkey.
 - A reply means koko wrote the new state, not that the windows have landed: koko does not wait for the moves. Nothing in `koko state` shows a window left at its park point. `koko state` verifies what koko recorded. When a window does not show, tell the owner which window did not land.
-- `koko ping`, `koko state` and `koko templates` always print JSON and take no `--json`. Commands that change the desk print nothing on success unless given `--json`, so always pass `--json` to read the reply.
+- Read `koko rules` before you write a rule, and again after, to verify it.
+- A rule and a preferred display are kept by workspace number, so a workspace with no number cannot have one (`refused`).
+- A rule affects only the app's new windows; it moves no open window. To move the open ones, run `koko send <workspace> --window <key>` for each window in `koko state` whose `bundleId` matches.
+- The bundle id of an open app is `windows[].bundleId` in `koko state`; of a closed app, the output of `osascript -e 'id of app "Name"'`. It is matched exactly, case included.
+- Pass `prefer` the display key, not an ordinal: `1` names another display once the main display changes.
+- A rule command answers `changed: true` without moving the revision: rules are not in `koko state`.
+- `koko ping`, `koko state`, `koko templates` and `koko rules` always print JSON and take no `--json`. Commands that change the desk print nothing on success unless given `--json`, so always pass `--json` to read the reply.
 
 ## Errors
 

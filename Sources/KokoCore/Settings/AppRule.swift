@@ -13,6 +13,23 @@ package struct AppRule: Codable, Equatable, Sendable {
     /// The workspace numbers a rule or a preferred display may name.
     package static let numbers = 1...9
 
+    /// `rules` with `app`'s rule set to `workspace`: a new app's rule goes
+    /// last, a ruled app's changes in place, and nil removes it. The number
+    /// is not checked.
+    package static func rules(_ rules: [AppRule], setting app: BundleID, to workspace: Int?) -> [AppRule] {
+        var rules = rules
+        if let workspace {
+            if let index = rules.firstIndex(where: { $0.app == app }) {
+                rules[index].workspace = workspace
+            } else {
+                rules.append(AppRule(app: app, workspace: workspace))
+            }
+        } else {
+            rules.removeAll { $0.app == app }
+        }
+        return rules
+    }
+
     /// Reads the `appRules` list: a missing key or one that is not a list
     /// gives none; an entry that does not decode, names a workspace outside
     /// `numbers` or no app is dropped, as is a second rule for an app already

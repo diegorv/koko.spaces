@@ -36,7 +36,7 @@ final class RandomEngineRun {
 
     /// The `koko` commands the CLI input sends.
     enum CLICommand: Hashable {
-        case `switch`, new, template, variant, save, sendWindow, zoneWindow
+        case `switch`, new, template, variant, save, sendWindow, zoneWindow, ruleSet, ruleRemove, prefer
     }
 
     private enum Kind: CaseIterable {
@@ -430,8 +430,9 @@ final class RandomEngineRun {
     /// each mostly one that exists, now and then `koko new` with a name or
     /// none on a random display selector, or `koko template`, `koko variant`
     /// or `koko save` (`applyOrSave`), or `koko send --window` or
-    /// `koko zone --window` (`byWindowKey`); each now and then a dry run,
-    /// with an if-revision that is missing, current or stale.
+    /// `koko zone --window` (`byWindowKey`), or `koko rule-set`,
+    /// `rule-remove` or `prefer` (`changeRules`); each now and then a dry
+    /// run, with an if-revision that is missing, current or stale.
     private func sendCommand() async -> Input {
         let state = engine.state
         if chance(30) { return await applyOrSave(state) }
@@ -444,6 +445,7 @@ final class RandomEngineRun {
             await send(request)
             return .cliRequest(.new)
         }
+        if chance(30) { return await changeRules(state) }
         let workspaces = state.workspaces.flatMap { workspace in
             [workspace.number.map(String.init), "id:\(workspace.id.rawValue)", workspace.name].compactMap { $0 }
         }
@@ -504,6 +506,36 @@ final class RandomEngineRun {
         let workspace = chance(85) ? workspaces.randomElement(using: &rng) ?? "1" : "Nope"
         await send(.send(workspace: workspace, window: key, isDryRun: isDryRun, ifRevision: ifRevision))
         return .cliRequest(.sendWindow)
+    }
+
+    /// `koko rule-set` for a bundle id one of the run's apps may have, or
+    /// none has, to a number a workspace has, one none has or an `id:`;
+    /// `koko rule-remove`; or `koko prefer` for a number with a random
+    /// display selector, nil being `--clear`. A rule command changes no
+    /// desk, so `commandChanges` does not count it.
+    private func changeRules(_ state: WorkspaceState) async -> Input {
+        let app = (Self.bundleIDs + ["com.example.None"]).randomElement(using: &rng) ?? "com.apple.Notes"
+        let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
+        let request: CommandRequest
+        let input: CLICommand
+        switch number(in: 0...3) {
+        case 0, 1:
+            let selectors = ["\(number(in: 1...9))"] + state.workspaces.map { "id:\($0.id.rawValue)" }
+            request = .ruleSet(
+                app: app, workspace: selectors.randomElement(using: &rng) ?? "1", isDryRun: isDryRun,
+                ifRevision: ifRevision)
+            input = .ruleSet
+        case 2:
+            request = .ruleRemove(app: app, isDryRun: isDryRun, ifRevision: ifRevision)
+            input = .ruleRemove
+        default:
+            request = .prefer(
+                workspace: "\(number(in: 1...9))", display: randomDisplaySelector(state), isDryRun: isDryRun,
+                ifRevision: ifRevision)
+            input = .prefer
+        }
+        _ = await engine.reply(to: request, app: "random")
+        return .cliRequest(input)
     }
 
     /// Nil (the focused display) now and then, else a selector that may
@@ -670,6 +702,8 @@ final class RandomEngineRun {
         state.focusHistory = []
         state.namePrompt = nil
         state.isDeskReassertPending = false
+        state.appRules = []
+        state.preferredDisplays = [:]
         return state
     }
 
@@ -773,6 +807,19 @@ final class RandomEngineRun {
     private func check(_ input: Input) {
         let violations = hasLaunched ? engine.state.invariantViolations() : []
         if !violations.isEmpty { fail(input, "invariants broken: \(violations)") }
+
+        // A rule request changes both copies in one loop turn, and a launch resends the settings' lists.
+        if engine.state.appRules != engine.settings.appRules {
+            fail(
+                input, "the core's app rules \(engine.state.appRules) are not the settings' \(engine.settings.appRules)"
+            )
+        }
+        if engine.state.preferredDisplays != engine.settings.preferredDisplays {
+            fail(
+                input,
+                "the core's preferred displays \(engine.state.preferredDisplays) are not the settings' \(engine.settings.preferredDisplays)"
+            )
+        }
 
         if let untrustedCounts, counts != untrustedCounts {
             fail(input, "the window system was used while not trusted: \(untrustedCounts) → \(counts)")

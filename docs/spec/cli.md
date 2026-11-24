@@ -1,6 +1,6 @@
 # koko CLI
 
-The `koko` command asks the running app over a per-user socket and prints its reply, for scripts, Raycast and agents. It reads the desk (`koko ping`, `koko state`, which falls back to the runtime state file when koko is not running and whose JSON is described in [koko state](koko-state.md), and `koko templates`) and changes it (`switch`, `send`, `zone`, `rename`, `delete`, `show-all`, `new`, `template`, `variant` and `save`). `koko switch` set the contract every later command reuses: selectors, reply, error and exit codes, `--json`, `--dry-run`, `--if-rev` and busy states. A Claude Code skill, shipped in the bundle, teaches agents to drive it. The decision behind the socket is [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md), and the plan for the rest of the commands is `.scratch/cli-evolution/spec.md`.
+The `koko` command asks the running app over a per-user socket and prints its reply, for scripts, Raycast and agents. It reads the desk (`koko ping`, `koko state`, which falls back to the runtime state file when koko is not running and whose JSON is described in [koko state](koko-state.md), `koko templates` and `koko rules`) and changes it (`switch`, `send`, `zone`, `rename`, `delete`, `show-all`, `new`, `template`, `variant` and `save`), and changes the app rules and preferred displays of the settings (`rule-set`, `rule-remove` and `prefer`). `koko switch` set the contract every later command reuses: selectors, reply, error and exit codes, `--json`, `--dry-run`, `--if-rev` and busy states. A Claude Code skill, shipped in the bundle, teaches agents to drive it. The decision behind the socket is [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md), and the plan for the rest of the commands is `.scratch/cli-evolution/spec.md`.
 
 ## Command index
 
@@ -23,9 +23,13 @@ Every command that changes the desk takes `--dry-run`, `--if-rev <revision>` and
 | [`koko template <name> [--display <display>]`](#koko-template-and-koko-variant) | Applies a template to the workspace a display shows | `applyTemplate(_:on:)` | `no_such_display`, `refused`, `no_such_template` | 08 |
 | [`koko variant <name\|n> [--display <display>]`](#koko-template-and-koko-variant) | Makes a variant of the workspace a display shows the active one | `applyVariant(_:on:)` | `no_such_display`, `refused`, `no_such_variant` | 08 |
 | [`koko save <name> [--overwrite] [--display <display>]`](#koko-save) | Saves the zones a display shows as a template of the owner's | none, a settings write (`UserSettings.saveTemplate`, `overwriteTemplate`) | `no_such_display`, `refused` | 08 |
+| [`koko rules`](#koko-rules) | The app rules and preferred displays of the settings | none, a read | `shutting_down` | 11 |
+| [`koko rule-set <bundle-id> <workspace>`](#koko-rule-set-koko-rule-remove-and-koko-prefer) | A new window of the app joins the numbered workspace | `appRulesChanged(rules:preferredDisplays:)`, and a settings write | `no_such_workspace`, `ambiguous`, `refused` | 11 |
+| [`koko rule-remove <bundle-id>`](#koko-rule-set-koko-rule-remove-and-koko-prefer) | Removes the app's rule | `appRulesChanged(rules:preferredDisplays:)`, and a settings write | none | 11 |
+| [`koko prefer <workspace> <display>\|--clear`](#koko-rule-set-koko-rule-remove-and-koko-prefer) | Sets or clears the display a numbered workspace prefers | `appRulesChanged(rules:preferredDisplays:)`, and a settings write | `no_such_workspace`, `ambiguous`, `refused`, `no_such_display` | 11 |
 | [`koko --version`, `koko --help`](#help-and---version-never-connect) | The client's build, and the usage of every command, with koko closed | none | none | 01 |
 
-The commands of Issues 11-15 (`rules`, `rule-set`, `rule-remove`, `prefer`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`, `focus`, `move-workspace`) are not built yet; each adds its row here.
+The commands of Issues 12-15 (`variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`, `focus`, `move-workspace`) are not built yet; each adds its row here.
 
 ## Behaviors
 
@@ -303,6 +307,72 @@ Show all does not refuse it: it moves nothing.
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift` (`activeZones(on:)`, `activeAccordions(on:)`), `Sources/KokoCore/Command/CommandParser.swift` (`parseSave`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveSave`), `Sources/KokoPlatform/Engine/Engine+Templates.swift` (`saveTemplateReply`), `Sources/KokoPlatform/Engine/Engine+Command.swift` (`wroteSettings`), `BuildModeTests."the active zones and marks of a display are those of its shown workspace"`, `CommandParserTests."save takes a name, --overwrite and the mutation flags"`, `EngineRequestTests."koko save adds the display's zones as a user template and writes the settings"`, `EngineRequestTests."koko save with a taken name or no zones is refused and writes nothing"`, `EngineRequestTests."koko save --overwrite replaces a user template in place and refuses a built-in"`, `EngineRandomSequenceTests` (`koko save`)
 
+### koko rules
+
+`core` · `tested`
+
+```
+koko rules
+```
+
+`koko rules` sends `{"command":"rules","protocol":1}` and prints the Engine's live app rules and preferred displays as one JSON object, pretty-printed with sorted keys and a trailing newline. For one rule and one preferred display it prints exactly:
+
+```json
+{
+  "appRules" : [
+    {
+      "app" : "com.tinyspeck.slackmacgap",
+      "workspace" : 3
+    }
+  ],
+  "preferredDisplays" : [
+    {
+      "display" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+      "workspace" : 4
+    }
+  ]
+}
+```
+
+`appRules` is in settings order (`UserSettings.appRules`, where a new rule goes last), each `{"app","workspace"}` with the app's bundle id. `preferredDisplays` is sorted by workspace number, each `{"display","workspace"}` with the display's key, listed whether or not that display is connected. `workspace` is a number, also when no workspace has that number today (the Settings window can name one). With no rule and no preferred display, each list prints as the encoder gives it: `[`, an empty line, then `]` indented.
+
+The app answers it as a read between two steps of its Engine's loop, from its settings in memory, so it lists a rule a request has just set; it never reads `settings.json`. It needs neither trust nor the first launch. The reply on the wire is `{"app":…,"ok":true,"protocol":1,"rules":{…}}`, and the client prints only the `rules` object; a success prints nothing on standard error. When koko is not running it exits 69, as `ping` does, and once koko is quitting the reply is `shutting_down` (exit 4). `rules` always prints JSON and takes no flag: `koko rules --json`, `--dry-run`, `--if-rev` or an operand is a usage error ("rules takes no arguments: …").
+
+Evidence: `Sources/KokoCore/Command/CommandReply.swift` (`RulesListing`, `PreferredDisplay`), `Sources/KokoCore/ReadModel/KokoCommand.swift` (`answer`, `pretty`), `Sources/KokoPlatform/Engine/Engine+ReadModel.swift` (the `rules` branch), `CommandReplyTests."a rules reply encodes as one sorted line"`, `CommandReplyTests."the rules listing keeps rule order and sorts preferred displays by number"`, `CommandRequestTests."rules, rule-set, rule-remove and prefer encode as one sorted line"`, `KokoCommandTests."rules prints the live app rules and preferred displays"`, `EngineRequestTests."koko rules reads the live settings before launch and while untrusted, and after finish gives no value"`
+
+### koko rule-set, koko rule-remove and koko prefer
+
+`core` · `tested` · `multi-display`
+
+```
+koko rule-set <bundle-id> <workspace> [--json] [--dry-run] [--if-rev <revision>]
+koko rule-remove <bundle-id> [--json] [--dry-run] [--if-rev <revision>]
+koko prefer <workspace> <display> [--json] [--dry-run] [--if-rev <revision>]
+koko prefer <workspace> --clear [--json] [--dry-run] [--if-rev <revision>]
+```
+
+They change what the Settings window's Apps and Displays pages change: an [app rule](windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace) ("a new window of Slack joins workspace 3") and a workspace's [preferred display](displays.md#a-hidden-workspace-may-prefer-a-display) ("workspace 4 prefers the AW2724HF").
+
+- `<bundle-id>` is taken as typed and matched exactly, case included, as koko compares bundle ids. An open app's id is `windows[].bundleId` in `koko state`. An empty id, or one with a whitespace character, is a usage error ("a bundle id cannot be empty or contain spaces"); nothing else is checked, since koko cannot tell whether an app with that id is installed.
+- `<workspace>` is a [workspace selector](#workspace-and-display-selectors) and must resolve to a numbered workspace, because rules and preferred displays are kept by number (ADR-0011). Unknown is `no_such_workspace`, a shared name `ambiguous`, and a workspace with no number `refused` with "workspace <name> has no number" and no choices.
+- `<display>` is a [display selector](#workspace-and-display-selectors), resolved on the loop when the request runs. The stored value is the display's key, never the selector, so `prefer 4 1` keeps naming the same display after the main display changes. A display that is not connected is `no_such_display`, with the connected keys in reading order. Agents should pass the key.
+
+What each does:
+
+- `rule-set` adds the rule last for an app with none, or changes the app's rule in place, keeping its position, as the Apps page's picker does (`AppRule.rules`, which `Engine.setAppRule` also calls). The rule the app already has replies `changed: false` and writes nothing.
+- `rule-remove` removes the app's rule. An app with no rule replies `changed: false` and writes nothing. It resolves nothing from the desk.
+- `prefer <workspace> <display>` sets that workspace number's preferred display; the same display again replies `changed: false`. `prefer <workspace> --clear` removes it; a number with none replies `changed: false`. `prefer` with neither a display nor `--clear`, or with both, is a usage error.
+
+The resolver checks, in this order: no busy state (show all, build mode, the name prompt and the Engine's prompts refuse none of them); for `rule-set` and `prefer` the workspace, then that it has a number; for `prefer` with a display, the display. It computes the new lists from the Engine's settings, not from the core's copy (`state.appRules`), and returns `appRulesChanged` with both lists, the one the command does not touch as it is, or no event when nothing changes. On a real run the Engine takes the new lists into its settings and writes the field that changed (`appRules` or `preferredDisplays`) in the same loop turn, before the event is handled, so the core holds the new lists when the reply returns; the reply does not wait for `settings.json` to land, and `quit()` waits for it. A Settings window that is open shows the change at once. A dry run writes nothing and changes neither the settings nor the state. `state.json` is written with the same bytes, as for a Settings window change.
+
+The reply is `changed: true` when the stored value changed, or with `--dry-run` when it would: a settings write counts as a change. The revision does not move, because the read model holds no rules, so the reply's `revision` is the one `--if-rev` was given unless something else changed the desk. `display` and `workspace` are null, `focusOnly` is false and `messages` is `[]`. A successful `koko rule-set com.tinyspeck.slackmacgap 3 --json` prints `{"app":"0.4.0 (57)","changed":true,"display":null,"dryRun":false,"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":null}`; a `rule-set` to an unnumbered workspace prints `{"app":"0.4.0 (57)","error":{"choices":[],"code":"refused","message":"workspace Scratch has no number"},"ok":false,"protocol":1,"revision":"68444:13"}` and exits 4.
+
+Trust, the first launch and `--if-rev` are checked as for every mutation. `--if-rev` guards only what the command resolved from the desk (that the workspace still has its number, that the display is still connected), not the settings: two writers of the same rule are last-writer-wins, as in the Settings window. `rule-remove` resolves nothing from the desk, and `--if-rev` is still checked.
+
+A rule moves no open window and focuses nothing: it applies only to the app's new windows (see [app rule](windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace)), and a preferred display is read only when a ruled app's new window opens for a hidden workspace. To move open windows, an agent reads `koko rules` and runs `koko send --window` for each window whose `bundleId` matches.
+
+Evidence: `Sources/KokoCore/Settings/AppRule.swift` (`rules`), `Sources/KokoCore/Command/CommandParser.swift` (`parseRuleSet`, `parseRuleRemove`, `parsePrefer`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveRuleSet`, `resolveRuleRemove`, `resolvePrefer`), `Sources/KokoPlatform/Engine/Engine+Settings.swift` (`ruleReply`, `takeRuleSettings`), `CommandParserTests."rule-set, rule-remove and prefer take their arguments and the mutation flags"`, `CommandParserTests."a missing or extra argument, a blank or spaced bundle id, prefer with both or neither of a display and --clear, --display, and any flag or argument on rules are usage errors"`, `CommandResolverTests."rule-set resolves a numbered workspace to the new rules and stores its number"`, `CommandResolverTests."rule-set with the rule it already has gives no events and wroteSettings false"`, `CommandResolverTests."rule-set and prefer refuse an unnumbered workspace, an unknown one and a shared name"`, `CommandResolverTests."rule-remove drops the app's rule, and an app with no rule gives no events"`, `CommandResolverTests."prefer stores the key of the display named and refuses one that is not connected"`, `CommandResolverTests."prefer --clear removes the preference, and a number with none or the same display again gives no events"`, `CommandResolverTests."the rule commands resolve during show all, in build mode and with the name prompt open"`, `CommandResolverTests."the rule commands compute from the settings in the context, not from the state's copy"`, `EngineRequestTests."rule-set writes the app rules once and the core has them when the reply returns"`, `EngineRequestTests."a dry-run rule-set or prefer replies changed true and writes and changes nothing"`, `EngineRequestTests."prefer --clear and rule-remove write their own field once, and a no-op writes nothing"`, `EngineRequestTests."prefer stores the key of the display it resolved"`, `EngineRequestTests."a rule set from the CLI sends the app's next new window to its workspace"`, `EngineRequestTests."rule-set with a stale if-revision is refused and writes nothing"`, `EngineSettingsTests` (the Settings window's setters, unchanged), `EngineRandomSequenceTests` (`koko rule-set`, `koko rule-remove`, `koko prefer`, and the core's lists equal to the settings' after each step)
+
 ### Workspace and display selectors
 
 `core` · `tested` · `multi-display`
@@ -342,9 +412,9 @@ Without `--json`, a success prints nothing and an error prints `koko: <message>`
 {"app":"0.4.0 (57)","error":{"choices":["1","2","3","id:9"],"code":"no_such_workspace","message":"No workspace 7"},"ok":false,"protocol":1,"revision":"68444:12"}
 ```
 
-- `changed` is whether the revision moved or the command wrote the settings (`save`), or with `--dry-run` whether it would. The focused display is not in the revision, so a focus-only switch is normally `changed: false, focusOnly: true`. When it ends show all it is `changed: true`, because show all is in the read model and so in the revision. Ending build mode alone keeps `changed: false`: build mode is not in the read model.
+- `changed` is whether the revision moved or the command wrote the settings (`save`, `rule-set`, `rule-remove`, `prefer`), or with `--dry-run` whether it would. The focused display is not in the revision, so a focus-only switch is normally `changed: false, focusOnly: true`. When it ends show all it is `changed: true`, because show all is in the read model and so in the revision. Ending build mode alone keeps `changed: false`: build mode is not in the read model.
 - `revision` is the revision once the command was handled; an error reply from the app carries it too.
-- `display` is the key of the display the command acted on, `focusOnly` is true when the switch only moved the focus, `messages` holds the command layer's lines first (which the HUD never shows: `delete`'s destination line, and the zone ids line of `template` and `variant`) and then the core's HUD texts, which the HUD still shows. `display` is null for `rename` and `show-all`, and for `send --window` when the window ends up parked (see [send and zone by window key](#send-and-zone-by-window-key)). `workspace` is `{"id","name","number"}` for `new` (see [koko new](#koko-new)) and null for every other command.
+- `display` is the key of the display the command acted on, `focusOnly` is true when the switch only moved the focus, `messages` holds the command layer's lines first (which the HUD never shows: `delete`'s destination line, and the zone ids line of `template` and `variant`) and then the core's HUD texts, which the HUD still shows. `display` is null for `rename`, `show-all`, `rule-set`, `rule-remove` and `prefer`, and for `send --window` when the window ends up parked (see [send and zone by window key](#send-and-zone-by-window-key)). `workspace` is `{"id","name","number"}` for `new` (see [koko new](#koko-new)) and null for every other command.
 
 An error the client decides with no reply from the app (`usage`, `not_running`, `not_responding`, `path_too_long`, and `protocol_mismatch` when the reply's own `protocol` is not 1) still prints `koko: <message>` on standard error, and with `--json` among the arguments it prints `{"error":{"choices":[],"code":…,"message":…},"ok":false}` on standard output, with no `app`, `protocol` or `revision`. So an agent that parses standard output always gets one JSON object; this holds for `ping --json` and `state --json` too, which are usage errors. A reply whose error code the client does not know is handled as `protocol_mismatch`, since the app and the client ship in one bundle; it keeps the reply's `app`, `protocol` and `revision`, so with `--json` it prints as a reply, not in the client-decided shape.
 
@@ -360,7 +430,7 @@ The JSON code is the contract; the exit code groups codes for shells.
 | --- | --- |
 | 0 | ok, no-op included |
 | 1 | `koko state` fell back to `state.json`, and the file is missing, unreadable or undecodable |
-| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or extra argument, `--name`, `--display` or `--if-rev` with no value, `--display` on `send`, `zone`, `rename` or `show-all`, `--yes` on any command but `delete`, `--overwrite` on any command but `save`, a zone number that is not 1 or more, a blank name for `rename`, `new` or `save`, a flag or operand on `templates`, `delete` without `--yes` (unless `--dry-run`) |
+| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or extra argument, `--name`, `--display` or `--if-rev` with no value, `--display` on `send`, `zone`, `rename` or `show-all`, `--yes` on any command but `delete`, `--overwrite` on any command but `save`, a zone number that is not 1 or more, a blank name for `rename`, `new` or `save`, a bundle id that is empty or holds a whitespace character, `prefer` with both or neither of a display and `--clear`, `--clear` on any command but `prefer`, a flag or operand on `templates` or `rules`, `delete` without `--yes` (unless `--dry-run`) |
 | 3 | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | `not_trusted`, `not_ready`, `refused`, `shutting_down` |
 | 5 | `revision_conflict` |
@@ -384,7 +454,7 @@ Evidence: `Sources/KokoPlatform/Engine/Engine.swift` (`answer`), `EngineRequestT
 
 The CLI adds no `busy` refusal for a drag in progress, an open prompt (the name prompt, or the Engine's rename, template, variant or hotkey-recording prompts) or a pending desk re-assert, and queues nothing. The switch's event goes to the reducer exactly as ⌃⌥⌘N's does: with the name prompt open, `koko switch` closes it, as the hotkey does, and so does `koko new`, which keeps the prompted workspace; whatever the reducer does with the hotkey's event during a drag, the CLI does, and `changed` says whether the desk moved.
 
-The template and variant prompts do not block `koko template`, `koko variant` or `koko save` either.
+The template and variant prompts do not block `koko template`, `koko variant` or `koko save` either. The rule commands (`rule-set`, `rule-remove`, `prefer`) check no busy state at all, and their `appRulesChanged` changes no busy state.
 
 Evidence: `EngineRequestTests."a switch while the name prompt is open closes it, as the hotkey does"`, `NewWorkspaceTests."createWorkspace ends show all and an open name prompt"`, `RandomEngineRun` (`sendCommand`, which sends `koko switch`, `koko new`, `koko template`, `koko variant` and `koko save` at any step)
 
@@ -392,9 +462,9 @@ Evidence: `EngineRequestTests."a switch while the name prompt is open closes it,
 
 `core` · `tested` · `hand-checked`
 
-`koko --help`, `-h`, `help`, a command's `--help` or `-h` (`koko switch --help`, `koko send --help`, `koko zone --help`, `koko rename --help`, `koko delete --help`, `koko show-all --help`, `koko new --help`, `koko templates --help`, `koko template --help`, `koko variant --help` and `koko save --help` among them), usage errors and `koko --version` never touch the socket or the state file, so they work with koko closed. A command's `--help` prints the general help, which holds every command's usage. `koko --version` prints `koko <version (build)>` and exits 0 (`koko unknown` for a build with neither value). Run through the `~/.local/bin/koko` link, the binary finds its app bundle from its executable's real path, because `Bundle.main` looks beside the link.
+`koko --help`, `-h`, `help`, a command's `--help` or `-h` (`koko switch --help`, `koko send --help`, `koko zone --help`, `koko rename --help`, `koko delete --help`, `koko show-all --help`, `koko new --help`, `koko templates --help`, `koko template --help`, `koko variant --help`, `koko save --help`, `koko rules --help`, `koko rule-set --help`, `koko rule-remove --help` and `koko prefer --help` among them), usage errors and `koko --version` never touch the socket or the state file, so they work with koko closed. A command's `--help` prints the general help, which holds every command's usage. `koko --version` prints `koko <version (build)>` and exits 0 (`koko unknown` for a build with neither value). Run through the `~/.local/bin/koko` link, the binary finds its app bundle from its executable's real path, because `Bundle.main` looks beside the link.
 
-Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parse`), `Sources/KokoCLI/KokoCLI.swift`, `KokoCommandTests."help, a command's help, --version and usage errors never ask koko"`, `KokoCommandTests."template, variant, save and templates --help print the help, which says no build mode"`, `AppVersionTests."the wire text is the short version and the build"`. The link was checked by hand on an ad hoc signed copy of the bundle (Issue 01 Comments).
+Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parse`), `Sources/KokoCLI/KokoCLI.swift`, `KokoCommandTests."help, a command's help, --version and usage errors never ask koko"`, `KokoCommandTests."template, variant, save and templates --help print the help, which says no build mode"`, `KokoCommandTests."rules, rule-set, rule-remove and prefer --help print the help, which says a rule moves no open window"`, `AppVersionTests."the wire text is the short version and the build"`. The link was checked by hand on an ad hoc signed copy of the bundle (Issue 01 Comments).
 
 ### The socket
 
@@ -455,17 +525,19 @@ Evidence: `scripts/smoke/cli.py`, `scripts/smoke.sh`. Not yet run: the spec's re
 
 ## Not covered
 
-- App rules, preferred displays, adding, renaming and deleting variants, seats without a window, focusing a window by key and moving a workspace to a display (`rules`, `rule-set`, `rule-remove`, `prefer`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`, `focus`, `move-workspace`). (Why: Issues 11-15 of `.scratch/cli-evolution/`.)
+- Adding, renaming and deleting variants, seats without a window, focusing a window by key and moving a workspace to a display (`variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`, `focus`, `move-workspace`). (Why: Issues 12-15 of `.scratch/cli-evolution/`.)
+- A `rules apply` command that moves the open windows of ruled apps. (Why: rejected in `.scratch/cli-evolution/work/cli-additions-decision.md`, R8; an agent uses `send --window`.)
+- When the Settings window changes a rule while a CLI rule request is already queued, the core's copy misses the CLI's change until the next rule change or launch; `settings` and `settings.json` hold both. (Why: it needs a click and a request in the same loop moment, moves no window, and the next change repairs it.)
 - `--wait`, an `affected` diff in replies, `apply plan.json` transactions, an exclusive-agent mode, swapping placements, free-frame placement, accordion marks, and turning build mode on or off. (Why: the spec's Out of Scope.)
 - Launching an app: no command does, and no effect can. An agent arranges only open windows. (Why: the spec's No launches decision.)
-- `koko template` and `koko variant` on arrangement B and with the lid closed. (Why: core-tested on fixture A only; the release gate hand-checks arrangement A.)
+- `koko template`, `koko variant` and `koko prefer` on arrangement B and with the lid closed. (Why: core-tested on fixture A only; the release gate hand-checks arrangement A.)
 - Waiting for the windows to land, and a field for a window left at its park point. (Why: [the verify gap](#the-verify-gap), a stated limit.)
 - A peer of another user being closed is tested only as the pure uid check; the live tests run as one user. (Why: a second user cannot be faked in a test.)
 - The app's own socket at launch and at quit is not tested end to end; the server is tested with a stub handler and with the Engine's `reply(to:app:)` on fakes. (Why: the composition root has no test seam; checked by reading `KokoSpacesApp.init` and `AppDelegate.applicationShouldTerminate`.)
 
 ## Multiple displays
 
-- `switch`, `delete`, `new`, `template`, `variant` and `save` take `--display` (`focused` by default); `send`, `zone`, `rename` and `show-all` refuse it. `focused` is `focusedDisplay ?? main`, as for a hotkey, and `1`...`n` count in reading order, so they shift when the main display changes.
+- `switch`, `delete`, `new`, `template`, `variant` and `save` take `--display` (`focused` by default); `send`, `zone`, `rename`, `show-all`, `rule-set`, `rule-remove` and `prefer` refuse it. `prefer` takes a display selector as its operand and stores the display's key, which does not change with the arrangement, while an ordinal does (`1` is the MacBook in arrangement A and the AW2724HF in B). Core-tested on fixture A and Engine-tested on arrangement A. `focused` is `focusedDisplay ?? main`, as for a hotkey, and `1`...`n` count in reading order, so they shift when the main display changes.
 - A switch to a workspace another display shows replies `focusOnly: true` with that display, and moves no window. Core- and Engine-tested on two displays (`CommandResolverTests`, `EngineRequestTests`).
 - `send --window` restores a window on whichever display shows the target workspace, and `zone --window` uses the layout of the display that shows the window's workspace; both are core-tested on fixture A (`SendTests`, `PutInZoneTests`). `template` and `variant` change only the named display (`BuildModeTests."applyTemplate on fixture A changes only the display named"`).
 - The random-sequence tests send commands on one to three displays (`RandomSequenceTests`, `EngineRandomSequenceTests`), checking invariants.
@@ -491,11 +563,12 @@ Evidence: `scripts/smoke/cli.py`, `scripts/smoke.sh`. Not yet run: the spec's re
 
 ## Divergences
 
-- None found. The commands, flags, selectors, reply keys and exit codes of Issues 01-09 match `.scratch/cli-evolution/spec.md`'s Contract; the exit-2 row here lists more cases than the spec's, all of them usage errors the client decides.
+- None found. The commands, flags, selectors, reply keys and exit codes of Issues 01-11 match `.scratch/cli-evolution/spec.md`'s Contract; the exit-2 row here lists more cases than the spec's, all of them usage errors the client decides.
 
 ## Open points
 
 - `scripts/smoke.sh cli` and release gate items 1-10 have not run on the installed app.
+- `rule-set` and `prefer` refuse a number no workspace has (`no_such_workspace`), while the Settings window offers every number from 1 to 9; and a `prefer` reply's `display` is null, so an agent learns the stored key from `koko rules`. Both are the approved contract's defaults (Issue 11 Comments, open points for the owner).
 - Whether `sandbox.network.allowUnixSockets` expands `~` is not documented; the skill's example uses the absolute path.
 - What `koko ping` prints when a sandbox blocks the socket is not checked; the skill says it can look like koko is not running.
 - `scripts/install.sh` links the skill where `CLAUDE_CONFIG_DIR` points in its own shell; a Claude Code that uses another config folder does not see the skill. Release gate item 9 confirms where the link went.

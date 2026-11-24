@@ -34,6 +34,10 @@ package enum CommandParser {
         case "template": return parseTemplate(Array(arguments.dropFirst()))
         case "variant": return parseVariant(Array(arguments.dropFirst()))
         case "save": return parseSave(Array(arguments.dropFirst()))
+        case "rules": return parseRules(Array(arguments.dropFirst()))
+        case "rule-set": return parseRuleSet(Array(arguments.dropFirst()))
+        case "rule-remove": return parseRuleRemove(Array(arguments.dropFirst()))
+        case "prefer": return parsePrefer(Array(arguments.dropFirst()))
         default: break
         }
         return switch arguments {
@@ -279,6 +283,86 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
+    /// `rules`, which takes nothing but `--help`.
+    private static func parseRules(_ arguments: [String]) -> Parsed {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        guard arguments.isEmpty else {
+            return .usage(problem: "rules takes no arguments: \(arguments.joined(separator: " "))")
+        }
+        return .socket(.rules, json: false)
+    }
+
+    /// `rule-set <bundle-id> <workspace> [--dry-run] [--if-rev <revision>] [--json]`.
+    private static func parseRuleSet(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "rule-set", valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0, 1: return .usage(problem: "rule-set needs a bundle id and a workspace")
+        case 2: break
+        default:
+            return .usage(
+                problem: "rule-set takes a bundle id and a workspace: \(flags.operands.joined(separator: " "))")
+        }
+        if let problem = bundleIDProblem(flags.operands[0]) { return .usage(problem: problem) }
+        let request = CommandRequest.ruleSet(
+            app: flags.operands[0], workspace: flags.operands[1], isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `rule-remove <bundle-id> [--dry-run] [--if-rev <revision>] [--json]`.
+    private static func parseRuleRemove(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "rule-remove", valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "rule-remove needs a bundle id")
+        case 1: break
+        default: return .usage(problem: "rule-remove takes one bundle id: \(flags.operands.joined(separator: " "))")
+        }
+        if let problem = bundleIDProblem(flags.operands[0]) { return .usage(problem: problem) }
+        let request = CommandRequest.ruleRemove(
+            app: flags.operands[0], isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `prefer <workspace> <display> | --clear [--dry-run] [--if-rev <revision>] [--json]`.
+    private static func parsePrefer(_ arguments: [String]) -> Parsed {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "prefer", valueFlags: ["--if-rev"], acceptsClear: true) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch (flags.operands.count, flags.isClearing) {
+        case (0, _): return .usage(problem: "prefer needs a workspace")
+        case (1, false): return .usage(problem: "prefer needs a display or --clear")
+        case (1, true), (2, false): break
+        case (2, true): return .usage(problem: "prefer takes a display or --clear, not both")
+        default:
+            return .usage(problem: "prefer takes a workspace and a display: \(flags.operands.joined(separator: " "))")
+        }
+        let request = CommandRequest.prefer(
+            workspace: flags.operands[0], display: flags.operands.count == 2 ? flags.operands[1] : nil,
+            isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// Why `bundleID` cannot be one, nil when it can: koko cannot tell
+    /// whether an app has it, so only an empty one or one with a
+    /// whitespace character is refused.
+    private static func bundleIDProblem(_ bundleID: String) -> String? {
+        bundleID.isEmpty || bundleID.contains(where: \.isWhitespace)
+            ? "a bundle id cannot be empty or contain spaces" : nil
+    }
+
     /// The `--window` value, a window key's raw value, or nil without the
     /// flag; anything but a whole number of 1 or more is a usage error.
     private static func windowKey(_ flags: MutationFlags, command: String) -> Result<Int?, MutationFlags.Problem> {
@@ -318,6 +402,8 @@ package enum CommandParser {
         var isConfirmed = false
         /// `--overwrite`, which only a command that `acceptsOverwrite` reads.
         var isOverwrite = false
+        /// `--clear`, which only a command that `acceptsClear` reads.
+        var isClearing = false
         /// The value given to each flag that takes one; the last wins.
         var values: [String: String] = [:]
         /// The arguments that are not flags, in order.
@@ -328,7 +414,7 @@ package enum CommandParser {
         /// `--` is an operand.
         static func read(
             _ arguments: [String], command: String, valueFlags: Set<String>, acceptsYes: Bool = false,
-            acceptsOverwrite: Bool = false
+            acceptsOverwrite: Bool = false, acceptsClear: Bool = false
         ) -> Result<Self, Problem> {
             var flags = MutationFlags()
             var remaining = arguments[...]
@@ -338,6 +424,7 @@ package enum CommandParser {
                 case "--dry-run": flags.isDryRun = true
                 case "--yes" where acceptsYes: flags.isConfirmed = true
                 case "--overwrite" where acceptsOverwrite: flags.isOverwrite = true
+                case "--clear" where acceptsClear: flags.isClearing = true
                 case "--":
                     flags.operands.append(contentsOf: remaining)
                     return .success(flags)

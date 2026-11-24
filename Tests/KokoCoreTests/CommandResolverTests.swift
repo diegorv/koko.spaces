@@ -643,4 +643,243 @@ struct CommandResolverTests {
                 == .failure(
                     CommandReply.Failure(code: .noSuchDisplay, message: "No display GONE#0", choices: connectedKeys)))
     }
+
+    // MARK: rule-set, rule-remove and prefer
+
+    private let slack = BundleID(rawValue: "com.tinyspeck.slackmacgap")
+    private let spotify = BundleID(rawValue: "com.spotify.client")
+    private let terminalApp = BundleID(rawValue: "com.apple.Terminal")
+    private let chrome = BundleID(rawValue: "com.google.Chrome")
+
+    private var contextRules: [AppRule] {
+        [AppRule(app: spotify, workspace: 5), AppRule(app: terminalApp, workspace: 1)]
+    }
+    private var contextDisplays: [Int: DisplayID] { [4: external] }
+
+    /// Fixture A launched, so Workspaces 1 and 2, plus Workspace 3 named
+    /// "Mail" added with `createWorkspace`.
+    private func mailDesk() throws -> (state: WorkspaceState, mail: Workspace) {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        _ = state.handle(.createWorkspace(name: "Mail", display: nil))
+        expectInvariantsHold(state)
+        let mail = try #require(state.workspaces.first { $0.name == "Mail" })
+        #expect(mail.number == 3)
+        return (state, mail)
+    }
+
+    /// A rule command's resolution: `appRulesChanged` with the lists, or
+    /// no event when `isChanged` is false.
+    private func ruled(
+        _ rules: [AppRule], _ displays: [Int: DisplayID], isChanged: Bool = true
+    ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+        .success(
+            CommandResolver.Resolved(
+                events: isChanged ? [.appRulesChanged(rules: rules, preferredDisplays: displays)] : [],
+                resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: isChanged)))
+    }
+
+    @Test func `rule-set resolves a numbered workspace to the new rules and stores its number`() throws {
+        let (state, mail) = try mailDesk()
+
+        for selector in ["3", "Mail", "id:\(mail.id.rawValue)"] {
+            #expect(
+                CommandResolver.resolveRuleSet(
+                    app: slack.rawValue, workspace: selector, rules: contextRules,
+                    preferredDisplays: contextDisplays, in: state)
+                    == ruled(contextRules + [AppRule(app: slack, workspace: 3)], contextDisplays), "\(selector)")
+        }
+        #expect(
+            CommandResolver.resolveRuleSet(
+                app: spotify.rawValue, workspace: "2", rules: contextRules, preferredDisplays: contextDisplays,
+                in: state)
+                == ruled(
+                    [AppRule(app: spotify, workspace: 2), AppRule(app: terminalApp, workspace: 1)], contextDisplays))
+    }
+
+    @Test func `rule-set with the rule it already has gives no events and wroteSettings false`() throws {
+        let (state, _) = try mailDesk()
+
+        #expect(
+            CommandResolver.resolveRuleSet(
+                app: terminalApp.rawValue, workspace: "1", rules: contextRules, preferredDisplays: contextDisplays,
+                in: state) == ruled(contextRules, contextDisplays, isChanged: false))
+    }
+
+    /// A workspace selector a rule command cannot store.
+    enum UnstorableWorkspace: CaseIterable, Sendable {
+        /// Numbers 1-9 taken and one more workspace, "Scratch", with none.
+        case unnumbered
+        /// Only 1, 2 and 3, and the selector `7`.
+        case unknown
+        /// Two workspaces named "Web".
+        case shared
+    }
+
+    @Test(arguments: UnstorableWorkspace.allCases)
+    func `rule-set and prefer refuse an unnumbered workspace, an unknown one and a shared name`(
+        _ situation: UnstorableWorkspace
+    ) throws {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        let selector: String
+        let failure: CommandReply.Failure
+        switch situation {
+        case .unnumbered:
+            for _ in 3...9 { _ = state.handle(.createWorkspace(name: nil, display: nil)) }
+            _ = state.handle(.createWorkspace(name: "Scratch", display: nil))
+            #expect(state.workspaces.first { $0.name == "Scratch" }?.number == nil)
+            selector = "Scratch"
+            failure = CommandReply.Failure(code: .refused, message: "workspace Scratch has no number", choices: [])
+        case .unknown:
+            _ = state.handle(.createWorkspace(name: nil, display: nil))
+            selector = "7"
+            failure = CommandReply.Failure(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2", "3"])
+        case .shared:
+            _ = state.handle(.createWorkspace(name: "Web", display: nil))
+            _ = state.handle(.createWorkspace(name: "Web", display: nil))
+            let ids = state.workspaces.filter { $0.name == "Web" }.map(\.id.rawValue).sorted()
+            #expect(ids.count == 2)
+            selector = "Web"
+            failure = CommandReply.Failure(
+                code: .ambiguous, message: "2 workspaces are named Web", choices: ids.map { "id:\($0)" })
+        }
+        expectInvariantsHold(state)
+
+        #expect(
+            CommandResolver.resolveRuleSet(
+                app: slack.rawValue, workspace: selector, rules: contextRules, preferredDisplays: contextDisplays,
+                in: state) == .failure(failure))
+        #expect(
+            CommandResolver.resolvePrefer(
+                workspace: selector, display: "main", rules: contextRules, preferredDisplays: contextDisplays,
+                in: state) == .failure(failure))
+        #expect(
+            CommandResolver.resolvePrefer(
+                workspace: selector, display: nil, rules: contextRules, preferredDisplays: contextDisplays,
+                in: state) == .failure(failure))
+    }
+
+    @Test func `rule-remove drops the app's rule, and an app with no rule gives no events`() {
+        #expect(
+            CommandResolver.resolveRuleRemove(
+                app: spotify.rawValue, rules: contextRules, preferredDisplays: contextDisplays)
+                == ruled([AppRule(app: terminalApp, workspace: 1)], contextDisplays))
+        #expect(
+            CommandResolver.resolveRuleRemove(
+                app: "COM.SPOTIFY.CLIENT", rules: contextRules, preferredDisplays: contextDisplays)
+                == ruled(contextRules, contextDisplays, isChanged: false))
+    }
+
+    @Test(arguments: ["", " \n"])
+    func `rule-set and rule-remove refuse a blank bundle id`(app: String) throws {
+        let (state, _) = try mailDesk()
+
+        #expect(
+            CommandResolver.resolveRuleSet(
+                app: app, workspace: "3", rules: contextRules, preferredDisplays: contextDisplays, in: state)
+                == refused("rule-set needs a bundle id"))
+        #expect(
+            CommandResolver.resolveRuleRemove(app: app, rules: contextRules, preferredDisplays: contextDisplays)
+                == refused("rule-remove needs a bundle id"))
+    }
+
+    @Test(
+        arguments: [
+            ("focused", Fixtures.externalID), ("2", Fixtures.externalID),
+            (Fixtures.externalID.key, Fixtures.externalID), ("main", Fixtures.macBookID), ("1", Fixtures.macBookID),
+            (Fixtures.mainDisplay.id.key, nil), ("3", nil), ("0", nil), ("not-a-key", nil),
+        ] as [(String, DisplayID?)])
+    func `prefer stores the key of the display named and refuses one that is not connected`(
+        selector: String, display: DisplayID?
+    ) {
+        let state = TwoDisplayDesk.focusedOnTheExternal()
+        #expect(state.targetDisplay == external)
+
+        let result = CommandResolver.resolvePrefer(
+            workspace: "2", display: selector, rules: contextRules, preferredDisplays: [:], in: state)
+
+        if let display {
+            #expect(result == ruled(contextRules, [2: display]))
+        } else {
+            #expect(
+                result
+                    == .failure(
+                        CommandReply.Failure(
+                            code: .noSuchDisplay, message: "No display \(selector)", choices: connectedKeys)))
+        }
+    }
+
+    @Test
+    func `prefer --clear removes the preference, and a number with none or the same display again gives no events`()
+        throws
+    {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        for _ in 3...4 { _ = state.handle(.createWorkspace(name: nil, display: nil)) }
+        expectInvariantsHold(state)
+
+        #expect(
+            CommandResolver.resolvePrefer(
+                workspace: "4", display: nil, rules: contextRules, preferredDisplays: contextDisplays, in: state)
+                == ruled(contextRules, [:]))
+        #expect(
+            CommandResolver.resolvePrefer(
+                workspace: "3", display: nil, rules: contextRules, preferredDisplays: contextDisplays, in: state)
+                == ruled(contextRules, contextDisplays, isChanged: false))
+        #expect(
+            CommandResolver.resolvePrefer(
+                workspace: "4", display: external.key, rules: contextRules, preferredDisplays: contextDisplays,
+                in: state) == ruled(contextRules, contextDisplays, isChanged: false))
+    }
+
+    /// A desk that is busy in a way that does not refuse a rule command.
+    enum Busy: CaseIterable, Sendable {
+        case showAll, buildMode, namePrompt
+    }
+
+    @Test(arguments: Busy.allCases)
+    func `the rule commands resolve during show all, in build mode and with the name prompt open`(_ busy: Busy) throws {
+        let (normal, _) = try mailDesk()
+        var state = normal
+        switch busy {
+        case .showAll:
+            _ = state.handle(.showAll)
+            #expect(state.desk.view == .showingAll)
+        case .buildMode:
+            _ = state.handle(.setBuildMode(true))
+            #expect(state.desk.view == .building)
+        case .namePrompt:
+            _ = state.handle(.newWorkspace)
+            #expect(state.namePrompt != nil)
+        }
+        expectInvariantsHold(state)
+
+        for desk in [normal, state] {
+            #expect(
+                CommandResolver.resolveRuleSet(
+                    app: slack.rawValue, workspace: "3", rules: contextRules, preferredDisplays: contextDisplays,
+                    in: desk) == ruled(contextRules + [AppRule(app: slack, workspace: 3)], contextDisplays))
+            #expect(
+                CommandResolver.resolvePrefer(
+                    workspace: "1", display: "main", rules: contextRules, preferredDisplays: contextDisplays, in: desk)
+                    == ruled(contextRules, [1: macBook, 4: external]))
+        }
+        #expect(
+            CommandResolver.resolveRuleRemove(
+                app: terminalApp.rawValue, rules: contextRules, preferredDisplays: contextDisplays)
+                == ruled([AppRule(app: spotify, workspace: 5)], contextDisplays))
+    }
+
+    @Test func `the rule commands compute from the settings in the context, not from the state's copy`() throws {
+        var (state, _) = try mailDesk()
+        _ = state.handle(
+            .appRulesChanged(rules: [AppRule(app: chrome, workspace: 1)], preferredDisplays: [2: external]))
+        #expect(state.appRules == [AppRule(app: chrome, workspace: 1)])
+
+        #expect(
+            CommandResolver.resolveRuleSet(
+                app: chrome.rawValue, workspace: "1", rules: [], preferredDisplays: [:], in: state)
+                == ruled([AppRule(app: chrome, workspace: 1)], [:]))
+        #expect(
+            CommandResolver.resolvePrefer(workspace: "2", display: nil, rules: [], preferredDisplays: [:], in: state)
+                == ruled([], [:], isChanged: false))
+    }
 }

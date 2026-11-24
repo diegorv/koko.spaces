@@ -26,6 +26,10 @@ package enum KokoCommand {
                koko template <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko variant <name|n> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko save <name> [--overwrite] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko rules
+               koko rule-set <bundle-id> <workspace> [--dry-run] [--if-rev <revision>] [--json]
+               koko rule-remove <bundle-id> [--dry-run] [--if-rev <revision>] [--json]
+               koko prefer <workspace> <display>|--clear [--dry-run] [--if-rev <revision>] [--json]
                koko --version
 
         Prints koko's desk as JSON for agents and scripts: the displays and the
@@ -102,6 +106,18 @@ package enum KokoCommand {
         refused, unless --overwrite names one of yours (a built-in one never is).
         It moves no window, and the reply says changed. All three take --dry-run,
         --if-rev and --json as koko switch does.
+
+        koko rules prints the app rules and the preferred displays as JSON: appRules
+        in the Settings window's order, each a bundle id and a workspace number, and
+        preferredDisplays by workspace number, each a display key. koko rule-set
+        makes the new windows of an app join a workspace; the bundle id is matched
+        exactly, case included, as koko state prints it (windows[].bundleId).
+        koko rule-remove drops the app's rule. koko prefer sets the display a
+        workspace prefers (pass its key: an ordinal changes with the arrangement),
+        and --clear removes it. The workspace must have a number. A rule moves no
+        window already open: move those with koko send --window. The reply says
+        changed, and the revision stays. All three take --dry-run, --if-rev and
+        --json as koko switch does.
 
         Exit status: 0 done or printed, 1 no state file or one that cannot be read,
         2 usage, 3 no such workspace, display, zone, template or variant, or an
@@ -190,14 +206,9 @@ package enum KokoCommand {
             case .state(let model):
                 return Outcome(output: model + "\n", error: warning, status: status)
             case .templates(let templates):
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-                do {
-                    let array = String(decoding: try encoder.encode(templates), as: UTF8.self)
-                    return Outcome(output: array + "\n", error: warning, status: status)
-                } catch {
-                    return Outcome(output: "", error: "koko: cannot encode the templates: \(error)\n", status: 69)
-                }
+                return pretty(templates, named: "templates", warning: warning, status: status)
+            case .rules(let rules):
+                return pretty(rules, named: "rules", warning: warning, status: status)
             case .mutation:
                 return Outcome(output: json ? line : "", error: warning, status: status)
             case .failure(let failure, _) where reply.protocolVersion != CommandProtocol.version:
@@ -206,6 +217,21 @@ package enum KokoCommand {
             case .failure(let failure, _):
                 return Outcome(output: json ? line : "", error: warning + "koko: \(failure.message)\n", status: status)
             }
+        }
+    }
+
+    /// What a read that prints JSON of its own prints: `value` pretty-printed
+    /// with sorted keys and a trailing newline, as the encoder gives it.
+    private static func pretty(
+        _ value: some Encodable, named name: String, warning: String, status: Int32
+    ) -> Outcome {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        do {
+            let text = String(decoding: try encoder.encode(value), as: UTF8.self)
+            return Outcome(output: text + "\n", error: warning, status: status)
+        } catch {
+            return Outcome(output: "", error: "koko: cannot encode the \(name): \(error)\n", status: 69)
         }
     }
 

@@ -415,4 +415,88 @@ struct CommandParserTests {
         }
         expectUsage(arguments, problem: problem)
     }
+
+    // MARK: rules, rule-set, rule-remove and prefer
+
+    private static let awKey = "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0"
+
+    @Test(arguments: [
+        (
+            ["rule-set", "com.tinyspeck.slackmacgap", "3"],
+            CommandParser.Parsed.socket(
+                .ruleSet(app: "com.tinyspeck.slackmacgap", workspace: "3", isDryRun: false, ifRevision: nil),
+                json: false)
+        ),
+        (
+            ["rule-set", "com.google.Chrome", "Mail", "--dry-run", "--json"],
+            .socket(.ruleSet(app: "com.google.Chrome", workspace: "Mail", isDryRun: true, ifRevision: nil), json: true)
+        ),
+        (
+            ["rule-set", "--json", "com.google.Chrome", "--if-rev", "1:2", "id:4"],
+            .socket(
+                .ruleSet(app: "com.google.Chrome", workspace: "id:4", isDryRun: false, ifRevision: "1:2"), json: true)
+        ),
+        (
+            ["rule-remove", "com.google.Chrome", "--if-rev", "68444:13"],
+            .socket(.ruleRemove(app: "com.google.Chrome", isDryRun: false, ifRevision: "68444:13"), json: false)
+        ),
+        (
+            ["prefer", "4", awKey],
+            .socket(.prefer(workspace: "4", display: awKey, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (
+            ["prefer", "4", "2", "--json"],
+            .socket(.prefer(workspace: "4", display: "2", isDryRun: false, ifRevision: nil), json: true)
+        ),
+        (
+            ["prefer", "id:9", "--clear", "--dry-run"],
+            .socket(.prefer(workspace: "id:9", display: nil, isDryRun: true, ifRevision: nil), json: false)
+        ),
+        (
+            ["prefer", "--dry-run", "--clear", "--if-rev", "1:2", "4"],
+            .socket(.prefer(workspace: "4", display: nil, isDryRun: true, ifRevision: "1:2"), json: false)
+        ),
+        (["rules"], .socket(.rules, json: false)),
+        (["rules", "--help"], .help),
+        (["rule-set", "--help"], .help),
+        (["rule-remove", "com.google.Chrome", "-h"], .help),
+        (["prefer", "4", "--help"], .help),
+    ])
+    func `rule-set, rule-remove and prefer take their arguments and the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["rule-set", "com.google.Chrome"], "rule-set needs a bundle id and a workspace"),
+        (["rule-set"], "rule-set needs a bundle id and a workspace"),
+        (["rule-set", "", "3"], "a bundle id cannot be empty or contain spaces"),
+        (["rule-set", "com.google Chrome", "3"], "a bundle id cannot be empty or contain spaces"),
+        (
+            ["rule-set", "com.google.Chrome", "3", "4"],
+            "rule-set takes a bundle id and a workspace: com.google.Chrome 3 4"
+        ),
+        (["rule-remove"], "rule-remove needs a bundle id"),
+        (["rule-remove", "com.google.Chrome", "3"], "rule-remove takes one bundle id: com.google.Chrome 3"),
+        (["rule-remove", "com.google\tChrome"], "a bundle id cannot be empty or contain spaces"),
+        (["prefer", "4"], "prefer needs a display or --clear"),
+        (["prefer"], "prefer needs a workspace"),
+        (["prefer", "4", "main", "--clear"], "prefer takes a display or --clear, not both"),
+        (["prefer", "4", "main", "2"], "prefer takes a workspace and a display: 4 main 2"),
+        (["rule-set", "com.google.Chrome", "3", "--display", "main"], "unknown option for rule-set: --display"),
+        (["prefer", "4", "main", "--display", "main"], "unknown option for prefer: --display"),
+        (["rule-remove", "com.google.Chrome", "--clear"], "unknown option for rule-remove: --clear"),
+        (["rules", "--json"], "rules takes no arguments: --json"),
+        (["rules", "--dry-run"], "rules takes no arguments: --dry-run"),
+        (["rules", "--if-rev", "1:2"], "rules takes no arguments: --if-rev 1:2"),
+        (["rules", "extra"], "rules takes no arguments: extra"),
+    ])
+    func
+        `a missing or extra argument, a blank or spaced bundle id, prefer with both or neither of a display and --clear, --display, and any flag or argument on rules are usage errors`(
+            arguments: [String], problem: String
+        )
+    {
+        expectUsage(arguments, problem: problem)
+    }
 }

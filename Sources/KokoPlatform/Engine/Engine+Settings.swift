@@ -51,16 +51,8 @@ extension Engine {
     /// outside `AppRule.numbers` changes and writes nothing. The rules are
     /// written, and the core uses them from the next observation on.
     package func setAppRule(for app: BundleID, workspace: Int?) {
-        if let workspace {
-            guard AppRule.numbers.contains(workspace) else { return }
-            if let index = settings.appRules.firstIndex(where: { $0.app == app }) {
-                settings.appRules[index].workspace = workspace
-            } else {
-                settings.appRules.append(AppRule(app: app, workspace: workspace))
-            }
-        } else {
-            settings.appRules.removeAll { $0.app == app }
-        }
+        if let workspace, !AppRule.numbers.contains(workspace) { return }
+        settings.appRules = AppRule.rules(settings.appRules, setting: app, to: workspace)
         writeSettings([.appRules])
         sendAppRules()
     }
@@ -74,6 +66,48 @@ extension Engine {
         settings.preferredDisplays[number] = display
         writeSettings([.preferredDisplays])
         sendAppRules()
+    }
+
+    /// `koko rule-set`, `rule-remove` and `prefer`: `resolver` runs on the
+    /// loop against the state and the settings' app rules and preferred
+    /// displays, after the trust, ready and if-revision checks. A real run
+    /// takes the lists its `appRulesChanged` carries into the settings and
+    /// writes them before the event is handled, so the core and the settings
+    /// agree when the reply returns; the reply does not wait for the file.
+    /// A dry run writes nothing.
+    func ruleReply(
+        app: String, isDryRun: Bool, ifRevision: String?,
+        resolver:
+            @escaping @MainActor @Sendable (WorkspaceState, [AppRule], [Int: DisplayID]) -> Result<
+                CommandResolver.Resolved, CommandReply.Failure
+            >
+    ) async -> CommandReply {
+        await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+            let result = resolver(state, self.settings.appRules, self.settings.preferredDisplays)
+            // Once `resolve` succeeds nothing refuses the request, so the write cannot outrun a refusal.
+            if !isDryRun, case .success(let resolved) = result,
+                case .appRulesChanged(let rules, let preferredDisplays)? = resolved.events.first
+            {
+                self.takeRuleSettings(rules: rules, preferredDisplays: preferredDisplays)
+            }
+            return result
+        }
+    }
+
+    /// Sets the settings' app rules and preferred displays and writes the
+    /// ones that differ; none differing writes nothing.
+    func takeRuleSettings(rules: [AppRule], preferredDisplays: [Int: DisplayID]) {
+        var fields: Set<SettingsField> = []
+        if rules != settings.appRules {
+            settings.appRules = rules
+            fields.insert(.appRules)
+        }
+        if preferredDisplays != settings.preferredDisplays {
+            settings.preferredDisplays = preferredDisplays
+            fields.insert(.preferredDisplays)
+        }
+        guard !fields.isEmpty else { return }
+        writeSettings(fields)
     }
 
     /// Hands the settings' app rules and preferred displays to the core.

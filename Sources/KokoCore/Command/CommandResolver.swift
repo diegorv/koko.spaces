@@ -371,6 +371,94 @@ package enum CommandResolver {
         return .success(Save(display: display, name: trimmed, zones: zones, accordions: accordions, overwrites: true))
     }
 
+    /// `koko rule-set`: the workspace, which must have a number, then `app`'s
+    /// rule set to it in `rules`, the settings' list (`AppRule.rules`). It
+    /// reads no busy state and moves no window. A blank bundle id the client
+    /// let through (only a raw socket request can carry one) is refused, since
+    /// the settings would drop its rule on the next launch.
+    package static func resolveRuleSet(
+        app: String, workspace workspaceSelector: String, rules: [AppRule], preferredDisplays: [Int: DisplayID],
+        in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let number: Int
+        switch self.number(of: workspaceSelector, in: state) {
+        case .success(let resolved): number = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard !isBlank(app) else { return .failure(refused("rule-set needs a bundle id")) }
+        return .success(
+            ruleChange(
+                rules: rules, preferredDisplays: preferredDisplays,
+                to: AppRule.rules(rules, setting: BundleID(rawValue: app), to: number), preferredDisplays))
+    }
+
+    /// `koko rule-remove`: `app`'s rule dropped from `rules`. It resolves
+    /// nothing from the desk. A blank bundle id is refused as `rule-set`
+    /// refuses it.
+    package static func resolveRuleRemove(
+        app: String, rules: [AppRule], preferredDisplays: [Int: DisplayID]
+    ) -> Result<Resolved, CommandReply.Failure> {
+        guard !isBlank(app) else { return .failure(refused("rule-remove needs a bundle id")) }
+        return .success(
+            ruleChange(
+                rules: rules, preferredDisplays: preferredDisplays,
+                to: AppRule.rules(rules, setting: BundleID(rawValue: app), to: nil), preferredDisplays))
+    }
+
+    /// `koko prefer`: the workspace, which must have a number, then the
+    /// display, whose key is stored, so the preference keeps naming that
+    /// display when ordinals or the main display change. A nil `display`
+    /// (`--clear`) removes the preference.
+    package static func resolvePrefer(
+        workspace workspaceSelector: String, display displaySelector: String?, rules: [AppRule],
+        preferredDisplays: [Int: DisplayID], in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let number: Int
+        switch self.number(of: workspaceSelector, in: state) {
+        case .success(let resolved): number = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        var preferred = preferredDisplays
+        if let displaySelector {
+            switch display(displaySelector, in: state) {
+            case .success(let display): preferred[number] = display
+            case .failure(let failure): return .failure(failure)
+            }
+        } else {
+            preferred[number] = nil
+        }
+        return .success(ruleChange(rules: rules, preferredDisplays: preferredDisplays, to: rules, preferred))
+    }
+
+    private static func isBlank(_ app: String) -> Bool {
+        app.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The number of the workspace `selector` names, which a rule and a
+    /// preferred display are kept by; a workspace with none is refused.
+    private static func number(of selector: String, in state: WorkspaceState) -> Result<Int, CommandReply.Failure> {
+        switch workspace(selector, in: state) {
+        case .success(let workspace):
+            guard let number = workspace.number else {
+                return .failure(refused("workspace \(workspace.name) has no number"))
+            }
+            return .success(number)
+        case .failure(let failure): return .failure(failure)
+        }
+    }
+
+    /// `appRulesChanged` with the new lists when either differs from the
+    /// settings' own, else no event; the settings are written exactly then.
+    private static func ruleChange(
+        rules: [AppRule], preferredDisplays: [Int: DisplayID], to newRules: [AppRule],
+        _ newPreferredDisplays: [Int: DisplayID]
+    ) -> Resolved {
+        let isChanged = newRules != rules || newPreferredDisplays != preferredDisplays
+        return Resolved(
+            events: isChanged ? [.appRulesChanged(rules: newRules, preferredDisplays: newPreferredDisplays)] : [],
+            resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: isChanged))
+    }
+
     /// The display a `template` or `variant` applies to and the workspace it
     /// shows: show all and a display that shows no workspace are refused.
     private static func applyTarget(

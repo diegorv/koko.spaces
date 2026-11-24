@@ -84,6 +84,38 @@ struct CommandReplyTests {
             ])
     }
 
+    @Test func `a rules reply encodes as one sorted line`() throws {
+        let listing = CommandReply.RulesListing(
+            appRules: [AppRule(app: BundleID(rawValue: "com.tinyspeck.slackmacgap"), workspace: 3)],
+            preferredDisplays: [4: Fixtures.externalID])
+        let reply = CommandReply(app: "0.4.0 (57)", outcome: .rules(listing))
+
+        let line = try reply.line()
+
+        #expect(
+            text(line)
+                == #"{"app":"0.4.0 (57)","ok":true,"protocol":1,"rules":{"appRules":[{"app":"com.tinyspeck.slackmacgap","workspace":3}],"preferredDisplays":[{"display":"D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0","workspace":4}]}}"#
+        )
+        #expect(try CommandReply.decode(line: line) == reply)
+    }
+
+    @Test func `the rules listing keeps rule order and sorts preferred displays by number`() {
+        let rules = [
+            AppRule(app: BundleID(rawValue: "com.spotify.client"), workspace: 5),
+            AppRule(app: BundleID(rawValue: "com.apple.Terminal"), workspace: 1),
+        ]
+
+        let listing = CommandReply.RulesListing(
+            appRules: rules, preferredDisplays: [4: Fixtures.externalID, 2: Fixtures.macBookID])
+
+        #expect(listing.appRules == rules)
+        #expect(
+            listing.preferredDisplays == [
+                CommandReply.PreferredDisplay(display: Fixtures.macBookID.key, workspace: 2),
+                CommandReply.PreferredDisplay(display: Fixtures.externalID.key, workspace: 4),
+            ])
+    }
+
     @Test func `an Engine's error reply carries the revision`() throws {
         let failure = CommandReply.Failure(
             code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2", "3", "id:9"])

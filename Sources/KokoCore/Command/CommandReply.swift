@@ -24,6 +24,9 @@ package struct CommandReply: Equatable, Sendable {
         /// `BuiltInTemplates.all` order, then the owner's in the order they
         /// were saved. The client prints only this array.
         case templates([TemplateEntry])
+        /// `koko rules`' answer: the app rules and preferred displays of the
+        /// settings. The client prints only this object.
+        case rules(RulesListing)
         /// What a command that may change the desk did, or would do for a dry run.
         case mutation(Mutation)
         /// A refused or failed request: `ok` is false. `revision` is the
@@ -150,6 +153,33 @@ package struct CommandReply: Equatable, Sendable {
         }
     }
 
+    /// The `rules` object of `koko rules`: `{"appRules", "preferredDisplays"}`.
+    package struct RulesListing: Equatable, Sendable, Codable {
+        /// In settings order, where a new rule goes last; each `{"app", "workspace"}`.
+        package let appRules: [AppRule]
+        /// By workspace number.
+        package let preferredDisplays: [PreferredDisplay]
+
+        package init(appRules: [AppRule], preferredDisplays: [Int: DisplayID]) {
+            self.appRules = appRules
+            self.preferredDisplays = preferredDisplays.sorted { $0.key < $1.key }.map {
+                PreferredDisplay(display: $0.value.key, workspace: $0.key)
+            }
+        }
+    }
+
+    /// A workspace number's preferred display, `{"display", "workspace"}`,
+    /// `display` its key, connected or not.
+    package struct PreferredDisplay: Equatable, Sendable, Codable {
+        package let display: String
+        package let workspace: Int
+
+        package init(display: String, workspace: Int) {
+            self.display = display
+            self.workspace = workspace
+        }
+    }
+
     /// The `error` object: `{"choices":[…],"code":"…","message":"…"}`.
     package struct Failure: Error, Equatable, Sendable, Codable {
         package let code: CommandErrorCode
@@ -201,7 +231,7 @@ package struct CommandReply: Equatable, Sendable {
 
 extension CommandReply: Codable {
     private enum CodingKeys: String, CodingKey {
-        case app, changed, display, error, messages, ok, pid, ready, revision, state, templates, trust, workspace
+        case app, changed, display, error, messages, ok, pid, ready, revision, rules, state, templates, trust, workspace
         case isDryRun = "dryRun"
         case isFocusOnly = "focusOnly"
         case protocolVersion = "protocol"
@@ -266,6 +296,8 @@ extension CommandReply: Codable {
                         workspace: try container.decodeIfPresent(Workspace.self, forKey: .workspace)))
             } else if let templates = try container.decodeIfPresent([TemplateEntry].self, forKey: .templates) {
                 outcome = .templates(templates)
+            } else if let rules = try container.decodeIfPresent(RulesListing.self, forKey: .rules) {
+                outcome = .rules(rules)
             } else {
                 outcome = .ping(
                     Ping(
@@ -307,6 +339,9 @@ extension CommandReply: Codable {
         case .templates(let templates):
             try container.encode(true, forKey: .ok)
             try container.encode(templates, forKey: .templates)
+        case .rules(let rules):
+            try container.encode(true, forKey: .ok)
+            try container.encode(rules, forKey: .rules)
         case .mutation(let mutation):
             try container.encode(true, forKey: .ok)
             try container.encode(mutation.changed, forKey: .changed)

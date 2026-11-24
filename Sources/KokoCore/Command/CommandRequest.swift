@@ -39,6 +39,17 @@ package enum CommandRequest: Equatable, Sendable {
     /// `koko save`: `name` as typed; the settings trim it. `overwrite`
     /// replaces the zones of the owner's template of that name.
     case save(name: String, overwrite: Bool, display: String?, isDryRun: Bool, ifRevision: String?)
+    /// `koko rules`: the app rules and preferred displays of the settings;
+    /// a read, like `state`.
+    case rules
+    /// `koko rule-set`: `app` a bundle id, matched exactly; `workspace` a
+    /// selector as typed.
+    case ruleSet(app: String, workspace: String, isDryRun: Bool, ifRevision: String?)
+    /// `koko rule-remove`: `app` a bundle id, matched exactly.
+    case ruleRemove(app: String, isDryRun: Bool, ifRevision: String?)
+    /// `koko prefer`: `workspace` and `display` selectors as typed;
+    /// `display` nil is `--clear`, never the focused display.
+    case prefer(workspace: String, display: String?, isDryRun: Bool, ifRevision: String?)
 
     /// What the server makes of one request line.
     package enum Decoded: Equatable, Sendable {
@@ -75,14 +86,16 @@ package enum CommandRequest: Equatable, Sendable {
 
 extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
-        case command, display, ifRevision, name, overwrite, variant, window, workspace, zone
+        case bundleId, command, display, ifRevision, name, overwrite, variant, window, workspace, zone
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
 
     private enum Command: String, Codable {
-        case ping, state, `switch`, send, zone, rename, delete, new, templates, template, variant, save
+        case ping, state, `switch`, send, zone, rename, delete, new, templates, template, variant, save, rules, prefer
         case showAll = "show-all"
+        case ruleSet = "rule-set"
+        case ruleRemove = "rule-remove"
     }
 
     package init(from decoder: any Decoder) throws {
@@ -147,6 +160,24 @@ extension CommandRequest: Codable {
             self = .save(
                 name: try container.decode(String.self, forKey: .name),
                 overwrite: try container.decode(Bool.self, forKey: .overwrite),
+                display: try container.decodeIfPresent(String.self, forKey: .display),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .rules: self = .rules
+        case .ruleSet:
+            self = .ruleSet(
+                app: try container.decode(String.self, forKey: .bundleId),
+                workspace: try container.decode(String.self, forKey: .workspace),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .ruleRemove:
+            self = .ruleRemove(
+                app: try container.decode(String.self, forKey: .bundleId),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .prefer:
+            self = .prefer(
+                workspace: try container.decode(String.self, forKey: .workspace),
                 display: try container.decodeIfPresent(String.self, forKey: .display),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
@@ -215,6 +246,24 @@ extension CommandRequest: Codable {
             try container.encode(Command.save, forKey: .command)
             try container.encode(name, forKey: .name)
             try container.encode(overwrite, forKey: .overwrite)
+            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .rules: try container.encode(Command.rules, forKey: .command)
+        case .ruleSet(let app, let workspace, let isDryRun, let ifRevision):
+            try container.encode(Command.ruleSet, forKey: .command)
+            try container.encode(app, forKey: .bundleId)
+            try container.encode(workspace, forKey: .workspace)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .ruleRemove(let app, let isDryRun, let ifRevision):
+            try container.encode(Command.ruleRemove, forKey: .command)
+            try container.encode(app, forKey: .bundleId)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .prefer(let workspace, let display, let isDryRun, let ifRevision):
+            try container.encode(Command.prefer, forKey: .command)
+            try container.encode(workspace, forKey: .workspace)
             try container.encodeIfPresent(display, forKey: .display)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)

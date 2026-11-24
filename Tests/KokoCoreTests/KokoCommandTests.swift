@@ -249,6 +249,25 @@ struct KokoCommandTests {
         #expect(!didRead)
     }
 
+    @Test(arguments: [
+        ["rules", "--help"], ["rule-set", "-h"], ["rule-remove", "--help"], ["prefer", "4", "--help"],
+    ])
+    func `rules, rule-set, rule-remove and prefer --help print the help, which says a rule moves no open window`(
+        arguments: [String]
+    ) {
+        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
+
+        #expect(outcome.status == 0)
+        #expect(outcome.output == KokoCommand.help)
+        #expect(outcome.output.contains("koko rules\n"))
+        #expect(
+            outcome.output.contains(
+                "koko prefer <workspace> <display>|--clear [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(outcome.output.contains("koko send --window"))
+        #expect(!didAsk)
+        #expect(!didRead)
+    }
+
     @Test func `templates prints each template with its zones`() {
         let full = Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])
         let stack = Template(
@@ -314,6 +333,62 @@ struct KokoCommandTests {
         #expect(outcome.status == 69)
         #expect(outcome.output == "")
         #expect(outcome.error == "koko: koko is not running\n")
+    }
+
+    private static let rulesOutputs: [(CommandTransportResult, String, String, Int32)] = [
+        (
+            .reply(
+                CommandReply(
+                    app: "0.4.0 (57)",
+                    outcome: .rules(
+                        .init(
+                            appRules: [AppRule(app: BundleID(rawValue: "com.tinyspeck.slackmacgap"), workspace: 3)],
+                            preferredDisplays: [4: Fixtures.externalID])))),
+            """
+            {
+              "appRules" : [
+                {
+                  "app" : "com.tinyspeck.slackmacgap",
+                  "workspace" : 3
+                }
+              ],
+              "preferredDisplays" : [
+                {
+                  "display" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+                  "workspace" : 4
+                }
+              ]
+            }
+
+            """, "", 0
+        ),
+        (
+            .reply(CommandReply(app: "0.4.0 (57)", outcome: .rules(.init(appRules: [], preferredDisplays: [:])))),
+            """
+            {
+              "appRules" : [
+
+              ],
+              "preferredDisplays" : [
+
+              ]
+            }
+
+            """, "", 0
+        ),
+        (.notRunning, "", "koko: koko is not running\n", 69),
+    ]
+
+    @Test(arguments: rulesOutputs)
+    func `rules prints the live app rules and preferred displays`(
+        answer: CommandTransportResult, output: String, error: String, status: Int32
+    ) {
+        let (outcome, asked) = run(["rules"], answer: answer)
+
+        #expect(asked == [.rules])
+        #expect(outcome.output == output)
+        #expect(outcome.error == error)
+        #expect(outcome.status == status)
     }
 
     @Test func `help says the data can lag the live desk`() {

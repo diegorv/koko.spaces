@@ -128,6 +128,34 @@ struct CommandRequestTests {
     }
 
     @Test(arguments: [
+        (CommandRequest.rules, #"{"command":"rules","protocol":1}"#),
+        (
+            .ruleSet(app: "com.tinyspeck.slackmacgap", workspace: "3", isDryRun: false, ifRevision: "68444:13"),
+            #"{"bundleId":"com.tinyspeck.slackmacgap","command":"rule-set","dryRun":false,"ifRevision":"68444:13","protocol":1,"workspace":"3"}"#
+        ),
+        (
+            .ruleRemove(app: "com.google.Chrome", isDryRun: true, ifRevision: nil),
+            #"{"bundleId":"com.google.Chrome","command":"rule-remove","dryRun":true,"protocol":1}"#
+        ),
+        (
+            .prefer(workspace: "4", display: "main", isDryRun: false, ifRevision: nil),
+            #"{"command":"prefer","display":"main","dryRun":false,"protocol":1,"workspace":"4"}"#
+        ),
+        (
+            .prefer(workspace: "4", display: nil, isDryRun: false, ifRevision: nil),
+            #"{"command":"prefer","dryRun":false,"protocol":1,"workspace":"4"}"#
+        ),
+    ])
+    func `rules, rule-set, rule-remove and prefer encode as one sorted line`(
+        request: CommandRequest, expected: String
+    ) throws {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
+    @Test(arguments: [
         (#"{"command":"ping","protocol":2}"#, 2),
         (#"{"command":"warp","protocol":7,"extra":[1]}"#, 7),
     ])
