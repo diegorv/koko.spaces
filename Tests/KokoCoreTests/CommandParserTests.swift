@@ -639,4 +639,62 @@ struct CommandParserTests {
     ) {
         expectUsage(arguments, problem: problem)
     }
+
+    private static func focusing(
+        _ key: Int, isDryRun: Bool = false, ifRevision: String? = nil, json: Bool = false
+    ) -> CommandParser.Parsed {
+        .socket(.focus(window: key, isDryRun: isDryRun, ifRevision: ifRevision), json: json)
+    }
+
+    @Test(arguments: [
+        (["focus", "12"], focusing(12)),
+        (["focus", "12", "--json"], focusing(12, json: true)),
+        (["focus", "12", "--dry-run", "--if-rev", "68444:13"], focusing(12, isDryRun: true, ifRevision: "68444:13")),
+        (["focus", "--json", "12"], focusing(12, json: true)),
+        (
+            ["focus", "12", "--if-rev", "68444:13", "--dry-run", "--json"],
+            focusing(12, isDryRun: true, ifRevision: "68444:13", json: true)
+        ),
+        (["focus", "--help"], .help),
+        (["focus", "12", "-h"], .help),
+    ])
+    func `focus takes one window key and the mutation flags`(arguments: [String], expected: CommandParser.Parsed) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test func `focus --help prints the help and never asks the app`() {
+        var didAsk = false
+
+        let outcome = KokoCommand.run(
+            arguments: ["focus", "--help"], stateFilePath: "/nowhere/state.json", readStateFile: { nil },
+            appName: { _ in nil }, version: AppVersion(shortVersion: "0.4.0", build: "57"),
+            ask: { _ in
+                didAsk = true
+                return .notRunning
+            })
+
+        #expect(outcome.status == 0)
+        #expect(outcome.output == KokoCommand.help)
+        #expect(outcome.output.contains("koko focus <window-key> [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(outcome.output.contains("koko focus raises"))
+        #expect(!didAsk)
+    }
+
+    @Test(arguments: [
+        (["focus"], "focus needs a window key"),
+        (["focus", "abc"], "focus needs a window key of 1 or more: abc"),
+        (["focus", "0"], "focus needs a window key of 1 or more: 0"),
+        (["focus", "-3"], "unknown option for focus: -3"),
+        (["focus", "1.5"], "focus needs a window key of 1 or more: 1.5"),
+        (["focus", "12", "13"], "focus takes one window key: 12 13"),
+        (["focus", "12", "--display", "main"], "unknown option for focus: --display"),
+        (["focus", "--window", "12"], "unknown option for focus: --window"),
+        (["focus", "12", "--yes"], "unknown option for focus: --yes"),
+        (["focus", "12", "--if-rev"], "--if-rev needs a value"),
+    ])
+    func `focus without a whole-number key, with a second key, --display or --window is a usage error`(
+        arguments: [String], problem: String
+    ) {
+        expectUsage(arguments, problem: problem)
+    }
 }

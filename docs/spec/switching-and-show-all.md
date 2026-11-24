@@ -162,7 +162,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:43-45`, `:8
 
 `safety` · `tested`
 
-The focus koko gives after a switch makes macOS report an activation. That window is shown, so the activation only records it as focused, and no switch loop can start.
+The focus koko gives after a switch makes macOS report an activation. That window is shown, so the activation only records it as focused, and no switch loop can start. [`koko focus`](cli.md#koko-focus) names only shown windows, so the activation it causes takes the same path.
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:30-34`, `EngineDispatchTests` "after a switch, the activation that koko's own focus causes starts no further switch"
 

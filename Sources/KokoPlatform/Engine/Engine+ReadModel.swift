@@ -42,6 +42,10 @@ extension Engine {
                     CommandResolver.resolveZone(number, in: state)
                 }
             }
+        case .focus(let window, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveFocus(window: window, in: state)
+            }
         case .rename(let workspace, let name, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveRename(workspace: workspace, name: name, in: state)

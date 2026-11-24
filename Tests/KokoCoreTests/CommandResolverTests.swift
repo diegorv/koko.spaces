@@ -392,6 +392,87 @@ struct CommandResolverTests {
         #expect(sent == state)
     }
 
+    // MARK: focus
+
+    private let notesKey = WindowKey(rawValue: 2)
+
+    /// `frontDesk()` with the focus moved to the MacBook by a click on its bare desktop.
+    private func focusDesk() -> WorkspaceState {
+        var state = frontDesk()
+        TwoDisplayDesk.focus(macBook, in: &state)
+        expectInvariantsHold(state)
+        #expect(state.focusedDisplay == macBook)
+        return state
+    }
+
+    private func focusResolved(_ key: WindowKey, on display: DisplayID) -> Result<
+        CommandResolver.Resolved, CommandReply.Failure
+    > {
+        .success(
+            CommandResolver.Resolved(
+                events: [.focusWindow(key)], resolution: CommandResolution(display: display, isFocusOnly: true)))
+    }
+
+    @Test func `focus resolves a shown window to focusWindow with its display and focusOnly`() throws {
+        let result = CommandResolver.resolveFocus(window: 2, in: focusDesk())
+
+        #expect(result == focusResolved(notesKey, on: external))
+        let resolved = try result.get()
+        #expect(resolved.messages == [])
+        #expect(resolved.resolution.workspace == nil)
+    }
+
+    enum Unfocusable: CaseIterable, Sendable {
+        case unknown, leftAlone, hidden
+    }
+
+    @Test(arguments: Unfocusable.allCases)
+    func `focus refuses an unknown, left-alone or hidden window as listed`(_ situation: Unfocusable) {
+        var state = focusDesk()
+        let key: Int
+        let expected: CommandReply.Failure
+        switch situation {
+        case .unknown:
+            key = 9
+            expected = CommandReply.Failure(code: .noSuchWindow, message: "No window 9", choices: ["1", "2"])
+        case .leftAlone:
+            _ = state.handle(
+                .observed(
+                    Fixtures.observation(
+                        displays: Fixtures.arrangementA,
+                        apps: [
+                            Fixtures.app(pid: 501, windows: [Fixtures.window(11, TwoDisplayDesk.terminalFrame)]),
+                            Fixtures.app(
+                                pid: 502, bundleID: "com.apple.Notes",
+                                windows: [Fixtures.window(21, TwoDisplayDesk.notesFrame, isMinimized: true)]),
+                        ])))
+            #expect(state.windows[notesKey]?.isLeftAlone == true)
+            key = 2
+            expected = CommandReply.Failure(code: .refused, message: "window 2 is left alone", choices: [])
+        case .hidden:
+            _ = state.handle(.sendWindow(notesKey, to: workspace3))
+            guard case .parked = state.windows[notesKey]?.visibility else {
+                Issue.record("window 2 is not parked")
+                return
+            }
+            key = 2
+            expected = CommandReply.Failure(
+                code: .refused, message: "window 2 is not shown; switch to its workspace first", choices: [])
+        }
+        expectInvariantsHold(state)
+
+        #expect(CommandResolver.resolveFocus(window: key, in: state) == .failure(expected))
+    }
+
+    @Test func `focus during show all resolves a window of a hidden workspace`() {
+        var state = focusDesk()
+        _ = state.handle(.sendWindow(notesKey, to: workspace3))
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+
+        #expect(CommandResolver.resolveFocus(window: 2, in: state) == focusResolved(notesKey, on: external))
+    }
+
     // MARK: rename, delete and show-all
 
     /// A resolution with no display, as `rename` and `show-all` give.

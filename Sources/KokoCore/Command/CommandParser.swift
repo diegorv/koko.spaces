@@ -27,6 +27,7 @@ package enum CommandParser {
         case "switch": return parseSwitch(Array(arguments.dropFirst()))
         case "send": return parseSend(Array(arguments.dropFirst()))
         case "zone": return parseZone(Array(arguments.dropFirst()))
+        case "focus": return parseFocus(Array(arguments.dropFirst()))
         case "rename": return parseRename(Array(arguments.dropFirst()))
         case "delete": return parseDelete(Array(arguments.dropFirst()))
         case "show-all": return parseShowAll(Array(arguments.dropFirst()))
@@ -129,6 +130,29 @@ package enum CommandParser {
         }
         let request = CommandRequest.zone(
             number: number, window: window, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `focus <window-key> [--dry-run] [--if-rev <revision>] [--json]`, the
+    /// key a whole number of 1 or more, as for `--window`. It takes no
+    /// `--display`: the window's own display is used.
+    private static func parseFocus(_ arguments: [String]) -> Parsed {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "focus", valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "focus needs a window key")
+        case 1: break
+        default: return .usage(problem: "focus takes one window key: \(flags.operands.joined(separator: " "))")
+        }
+        let operand = flags.operands[0]
+        guard let key = wholeNumber(operand) else {
+            return .usage(problem: "focus needs a window key of 1 or more: \(operand)")
+        }
+        let request = CommandRequest.focus(window: key, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 

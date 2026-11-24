@@ -4,8 +4,9 @@ import Foundation
 package struct CommandResolution: Equatable, Sendable {
     /// The display the command acted on; nil for a command with none.
     package var display: DisplayID?
-    /// True when the command only moves the focus to the display that
-    /// already shows the workspace; `display` is then that display.
+    /// True when the command only moves the focus: to the display that
+    /// already shows the workspace (`switch`), or to a window (`focus`);
+    /// `display` is then that display, or the window's.
     package var isFocusOnly: Bool
     /// The workspace a command created; nil for every other command.
     package var workspace: CommandReply.Workspace?
@@ -169,6 +170,26 @@ package enum CommandResolver {
             Resolved(
                 events: [.putWindowInZone(windowKey, zone: number)],
                 resolution: CommandResolution(display: target.display, isFocusOnly: false)))
+    }
+
+    /// `koko focus`: the window `key` as for `send --window`, then whether
+    /// it is shown (`isShown`, the `focusWindow` rule's own test), so a
+    /// request that passes never becomes a silent no-op. No busy check: a
+    /// focus goes to the reducer during a drag or a prompt, as ⌃⌥⌘C's does.
+    /// `display` is the window's own display.
+    package static func resolveFocus(window key: Int, in state: WorkspaceState) -> Result<
+        Resolved, CommandReply.Failure
+    > {
+        if case .failure(let failure) = window(key, in: state) { return .failure(failure) }
+        let windowKey = WindowKey(rawValue: key)
+        guard state.isShown(windowKey), let window = state.windows[windowKey] else {
+            return .failure(refused("window \(key) is not shown; switch to its workspace first"))
+        }
+        return .success(
+            Resolved(
+                events: [.focusWindow(windowKey)],
+                resolution: CommandResolution(display: window.display, isFocusOnly: true)
+            ))
     }
 
     /// The index of the workspace the window `key` belongs to, when it is

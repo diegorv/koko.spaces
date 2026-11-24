@@ -88,6 +88,8 @@ extension WorkspaceState {
             return sendWindow(key, to: workspace)
         case .putWindowInZone(let key, let number):
             return putWindowInZone(key, zone: number)
+        case .focusWindow(let key):
+            return focusWindow(key)
         case .newWorkspace:
             return newWorkspace()
         case .createWorkspace(let name, let display):

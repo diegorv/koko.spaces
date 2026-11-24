@@ -91,6 +91,7 @@ struct EngineRandomSequenceTests {
             ("koko save", { $0 == .cliRequest(.save) }),
             ("koko send --window", { $0 == .cliRequest(.sendWindow) }),
             ("koko zone --window", { $0 == .cliRequest(.zoneWindow) }),
+            ("koko focus", { $0 == .cliRequest(.focus) }),
             ("koko rule-set", { $0 == .cliRequest(.ruleSet) }),
             ("koko rule-remove", { $0 == .cliRequest(.ruleRemove) }),
             ("koko prefer", { $0 == .cliRequest(.prefer) }),

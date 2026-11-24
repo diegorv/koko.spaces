@@ -18,6 +18,7 @@ package enum KokoCommand {
                koko switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
                koko zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
+               koko focus <window-key> [--dry-run] [--if-rev <revision>] [--json]
                koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
                koko delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko show-all [--dry-run] [--if-rev <revision>] [--json]
@@ -79,6 +80,15 @@ package enum KokoCommand {
         instead, shown or parked, and move no keyboard focus: send then takes any
         workspace, id:<n> included, and zone uses the layout of the window's own
         workspace, which a display must show. Agents should prefer --window.
+
+        koko focus raises the window with that key (windows[].key in koko state)
+        and activates its app, on the window's own display; it takes no --display.
+        It moves the keyboard away from your terminal, so run it last. The window
+        must be shown: a window left alone, or one of a workspace no display shows,
+        is refused (during show all every window is shown). The reply says
+        changed false and focusOnly true: that is success. koko state cannot show
+        whether the window came forward. It takes --dry-run, --if-rev and --json
+        as koko switch does.
 
         koko rename gives a workspace a new name; quote a name with spaces, and put
         -- before a name that starts with -. A blank name is a usage error. Two

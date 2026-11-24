@@ -36,7 +36,7 @@ final class RandomEngineRun {
 
     /// The `koko` commands the CLI input sends.
     enum CLICommand: Hashable {
-        case `switch`, new, template, variant, save, sendWindow, zoneWindow, ruleSet, ruleRemove, prefer
+        case `switch`, new, template, variant, save, sendWindow, zoneWindow, focus, ruleSet, ruleRemove, prefer
         case variantAdd, variantRename, variantDelete, seat, unseat
     }
 
@@ -432,8 +432,8 @@ final class RandomEngineRun {
     /// none on a random display selector, or `koko template`, `koko variant`
     /// or `koko save` (`applyOrSave`), or `koko variant-add`,
     /// `variant-rename` or `variant-delete` (`editVariant`), or `koko seat`
-    /// or `koko unseat` (`seatOrUnseat`), or `koko send --window` or
-    /// `koko zone --window` (`byWindowKey`), or `koko rule-set`,
+    /// or `koko unseat` (`seatOrUnseat`), or `koko send --window`,
+    /// `koko zone --window` or `koko focus` (`byWindowKey`), or `koko rule-set`,
     /// `rule-remove` or `prefer` (`changeRules`); each now and then a dry
     /// run, with an if-revision that is missing, current or stale.
     private func sendCommand() async -> Input {
@@ -541,13 +541,18 @@ final class RandomEngineRun {
         return .cliRequest(.unseat)
     }
 
-    /// `koko send --window` to a workspace selector that mostly exists, or
+    /// `koko send --window` to a workspace selector that mostly exists,
     /// `koko zone --window` with a zone number that may run past the
-    /// layout, each with a key that is mostly a tracked window's.
+    /// layout, or `koko focus`, each with a key that is mostly a tracked
+    /// window's.
     private func byWindowKey(_ state: WorkspaceState) async -> Input {
         let keys = state.windows.keys.map(\.rawValue).sorted()
         let key = chance(90) ? keys.randomElement(using: &rng) ?? 1 : 9_999
         let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
+        if chance(30) {
+            await send(.focus(window: key, isDryRun: isDryRun, ifRevision: ifRevision))
+            return .cliRequest(.focus)
+        }
         if chance(50) {
             await send(.zone(number: number(in: 1...4), window: key, isDryRun: isDryRun, ifRevision: ifRevision))
             return .cliRequest(.zoneWindow)

@@ -51,8 +51,12 @@ struct CommandRequestTests {
             .zone(number: 1, window: 12, isDryRun: false, ifRevision: nil),
             #"{"command":"zone","dryRun":false,"protocol":1,"window":12,"zone":1}"#
         ),
+        (
+            .focus(window: 12, isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"focus","dryRun":true,"ifRevision":"68444:13","protocol":1,"window":12}"#
+        ),
     ])
-    func `send and zone encode their argument and flags as one sorted line`(
+    func `send, zone and focus encode their argument and flags as one sorted line`(
         request: CommandRequest, expected: String
     ) throws {
         let line = try request.line()

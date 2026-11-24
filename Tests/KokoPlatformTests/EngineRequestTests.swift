@@ -837,6 +837,88 @@ struct EngineRequestTests {
             engine.state.workspaces.first { $0.id == WorkspaceID(rawValue: 2) }?.members.values.map(\.window) == [key])
     }
 
+    // MARK: koko focus
+
+    /// The reply `koko focus` gives for a window on the laptop.
+    private func focused(revision: String, isDryRun: Bool = false) -> CommandReply {
+        CommandReply(
+            app: app,
+            outcome: .mutation(
+                .init(
+                    changed: false, revision: revision, isDryRun: isDryRun, isFocusOnly: true,
+                    display: laptop.id.key, messages: [], workspace: nil)))
+    }
+
+    /// A launched Engine with window 12 focused, and window 11's key.
+    private func focusingEngine() async throws -> (Engine, WindowKey) {
+        let engine = await launchedEngine()
+        engine.send(.activated(pid: 501, focusedWindow: 12))
+        let found = await engine.read { state, _ in state.windows.values.first { $0.binding == terminal11 }?.key }
+        let key = try #require(found ?? nil)
+        await engine.waitForEffects()
+        return (engine, key)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko focus calls the window system's focus and replies focusOnly with the window's display`() async throws {
+        let (engine, key) = try await focusingEngine()
+        defer { engine.finish() }
+        let before = try #require(await engine.read { _, revision in revision })
+        let (writes, effects) = (file.writeCount, windowSystem.calls.count)
+
+        let reply = await engine.reply(to: .focus(window: key.rawValue, isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(reply == focused(revision: before))
+        #expect(Array(windowSystem.calls[effects...]) == [.focus(terminal11)])
+        #expect(file.writeCount == writes)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a dry-run koko focus calls nothing and replies as the real run would`() async throws {
+        let (engine, key) = try await focusingEngine()
+        defer { engine.finish() }
+        let before = try #require(await engine.read { _, revision in revision })
+        let effects = windowSystem.calls.count
+
+        let reply = await engine.reply(to: .focus(window: key.rawValue, isDryRun: true, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(reply == focused(revision: before, isDryRun: true))
+        #expect(windowSystem.calls.count == effects)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko focus on a window of a hidden workspace is refused and calls nothing`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        let found = await engine.read { state, _ in state.windows.values.first { $0.binding == terminal12 }?.key }
+        let key = try #require(found ?? nil)
+        engine.send(.sendWindow(key, to: WorkspaceID(rawValue: 2)))
+        let before = try #require(await engine.read { _, revision in revision })
+        await engine.waitForEffects()
+        let effects = windowSystem.calls.count
+
+        let reply = await engine.reply(to: .focus(window: key.rawValue, isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(
+            reply
+                == CommandReply(
+                    app: app,
+                    outcome: .failure(
+                        .init(
+                            code: .refused,
+                            message: "window \(key.rawValue) is not shown; switch to its workspace first",
+                            choices: []),
+                        revision: before)))
+        #expect(windowSystem.calls.count == effects)
+        #expect(CommandTransportResult.reply(reply).exitStatus == 4)
+    }
+
     // MARK: koko rename, delete and show-all
 
     /// The reply of a command that changed the desk, or would have.

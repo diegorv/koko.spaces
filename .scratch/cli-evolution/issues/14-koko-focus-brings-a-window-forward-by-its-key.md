@@ -49,7 +49,7 @@ Parser: `focus` takes exactly one positional window key, a whole number of 1 or 
 
 **Blocked by:** 09, 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -144,16 +144,20 @@ If the build gets too big: it should not. This is one event, one resolver case a
 - `EngineRequestTests."a dry-run koko focus calls nothing and replies as the real run would"`: `changed: false`, `focusOnly: true`, the same `display`, and no new entry in `FakeWindowSystem.calls`.
 - `EngineRequestTests."koko focus on a window of a hidden workspace is refused and calls nothing"`: `refused` with the exact text, the revision unchanged, and no new entry in `FakeWindowSystem.calls`.
 
-- [ ] Test first: every case named in Test first fails before the change and passes after.
-- [ ] Guard (passes before and after): `ActivatedTests`, `FocusedDisplayTests`, `FocusedDisplaySwitchTests`, `CycleZoneTests`, `SendTests`, `PutInZoneTests`, `FocusBorderModelTests` and `EngineDispatchTests` pass unchanged. `send --window` and `zone --window` still move no focus (Issue 09's tests pass unchanged).
-- [ ] `focusWindow` has a `RandomEvents` branch and reaches `RandomEngineRun` as a CLI request. `windowFocuses` in `RandomSequenceTests` is above 0 for the three seeds, no `.focusWindow` changes the state, every other guard counter stays above 0, and the invariants hold at every step. `EngineRandomSequenceTests` passes for its seeds.
-- [ ] `docs/spec/cli.md` gains the `focus` section, its index row and the "moves the keyboard on purpose" behaviour, as listed in Notes. `docs/spec/switching-and-show-all.md` links to it, and `docs/spec/README.md`'s counts follow.
-- [ ] `skills/koko/SKILL.md` gains the command and the rule to use it last, with the note that `koko state` cannot confirm the focus, as listed in Notes.
-- [ ] The spec's Release gate item 8 gains the sentence given in Notes, and nothing else in spec.md changes.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named in Test first fails before the change and passes after.
+- [x] Guard (passes before and after): `ActivatedTests`, `FocusedDisplayTests`, `FocusedDisplaySwitchTests`, `CycleZoneTests`, `SendTests`, `PutInZoneTests`, `FocusBorderModelTests` and `EngineDispatchTests` pass unchanged. `send --window` and `zone --window` still move no focus (Issue 09's tests pass unchanged).
+- [x] `focusWindow` has a `RandomEvents` branch and reaches `RandomEngineRun` as a CLI request. `windowFocuses` in `RandomSequenceTests` is above 0 for the three seeds, no `.focusWindow` changes the state, every other guard counter stays above 0, and the invariants hold at every step. `EngineRandomSequenceTests` passes for its seeds.
+- [x] `docs/spec/cli.md` gains the `focus` section, its index row and the "moves the keyboard on purpose" behaviour, as listed in Notes. `docs/spec/switching-and-show-all.md` links to it, and `docs/spec/README.md`'s counts follow.
+- [x] `skills/koko/SKILL.md` gains the command and the rule to use it last, with the note that `koko state` cannot confirm the focus, as listed in Notes.
+- [x] The spec's Release gate item 8 gains the sentence given in Notes, and nothing else in spec.md changes.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 ### Open points for the owner
 
 1. **The CLI cannot confirm that a window came forward.** The core records a focus only when macOS reports it (the decision's choice, kept here), and the read model has `focusedDisplay` but no focused window (Issue 03). So after `koko focus` an agent can see the result in `koko state` only when the window is on another display than the one that had focus. A refused activation or a failed raise is only logged. Default taken: accept this as part of the verify gap and say so in `docs/spec/cli.md` and the skill. No field is added. A `focusedWindow` key (a live field, outside the revision key) in `koko state` would close the gap. It would change Issue 03's read model and spec.md's `koko state` list, so it is not done here.
+
+### Delivered 2026-11-24 (branch issue/14-koko-focus-brings-a-window-forward-by-its-key)
+
+`koko focus <key>` raises a shown window by its key: `focusWindow` core event, request, parser, resolver, Engine reply (`focusOnly`, focus call), help, random-sequence coverage, CLI spec, skill and release gate item 8. Fix round after review 1: resolver left-alone case uses a minimized window, show-all case expects the external display, doc-comment and cli.md wording fixes. Tests: typecheck passed; full suite at 48a2df5 passed, 1119 tests in 80 suites, exit=0. Reviews: round 1 APPROVED, round 2 APPROVED.

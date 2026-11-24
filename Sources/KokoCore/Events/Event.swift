@@ -45,6 +45,11 @@ package enum Event: Equatable, Sendable {
     /// own workspace, on the display that shows it. It comes from the CLI
     /// and focuses nothing.
     case putWindowInZone(WindowKey, zone: Int)
+    /// `koko focus`: raise the window with that key and activate its app,
+    /// when it is tracked, not left alone and shown; otherwise nothing. It
+    /// changes no state: the `activated` event that macOS's report of the
+    /// focus causes does the focus bookkeeping, as after a click.
+    case focusWindow(WindowKey)
     /// Create the next numbered, empty workspace and start building it.
     case newWorkspace
     /// `koko new`: create a workspace as `newWorkspace` mints one, named

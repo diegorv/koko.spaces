@@ -14,7 +14,7 @@ Words: a **workspace** is a numbered, named group of windows; each **display** s
 1. `koko ping`. Stop and tell the owner when it exits 69 (`not_running`), when `trust` is not `"trusted"`, or when `ready` is `false`.
 2. `koko state`. Act only when `source` is `"live"`. With `"file"` the JSON is the desk as koko last saw it: tell the owner koko is not running and stop.
 3. Plan with stable selectors:
-   - window: `windows[].key`. Skip windows with `leftAlone: true`; `send` and `zone` refuse them.
+   - window: `windows[].key`. Skip windows with `leftAlone: true`; `send`, `zone` and `focus` refuse them.
    - workspace: its number (`1`-`9`) or `id:<n>` from `workspaces[].id`. `id:<n>` is the only way to reach a workspace with no number or an all-digit name.
    - zone: `zones[].number`, never the zone `id`.
    - variant: `variants[].number`, chosen by its `zones` and their seated `apps`, not by name alone.
@@ -33,6 +33,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko switch <workspace> [--display <display>]`: show a workspace on a display.
 - `koko send <workspace> --window <key>`: move a window to a workspace.
 - `koko zone <n> --window <key>`: put a window in zone n of its workspace, which a display must show.
+- `koko focus <key>`: raise a shown window and give it the keyboard, on its own display.
 - `koko template <name> [--display <display>]`, `koko variant <name|n> [--display <display>]`: apply a template, or make a variant active, on the workspace a display shows.
 - `koko variant-add <name> [--display <display>]`, `koko variant-rename <name|n> <new-name> [--display <display>]`, `koko variant-delete <name|n> --yes [--display <display>]`: add, rename or delete a variant of the workspace a display shows.
 - `koko seat <bundle-id> <n> [--variant <name|n>] [--display <display>]`, `koko unseat <bundle-id> [--variant <name|n>] [--display <display>]`: seat an app in zone n of a variant (the active one by default) of the workspace a display shows, or remove its seat there. No window moves.
@@ -52,6 +53,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - After deleting a variant, read `koko state` again: the numbers of the variants after it shift down by one, and deleting the active variant changes the zone ids.
 - On two displays, pass `--display` to every command that takes it: `switch`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
 - Name the window: `koko send <workspace> --window <key>` and `koko zone <n> --window <key>`. Without `--window` they act on the window koko last saw focused on the focused display, which can be your own terminal and is never "the window you mean". With `--window` the keyboard focus stays where it is.
+- Run `koko focus <key>` last, once `koko state` shows the arrangement you meant, because it takes the keyboard from your terminal. Its reply is `changed: false` and `focusOnly: true`; that is success. `koko state` cannot show whether the window came forward (verify gap).
 - A `switch` reply with `focusOnly: true` means another display already shows that workspace: the focus moved there, no window moved, and the reply's `display` is that display.
 - No command opens an app. Arrange only windows that are already open (`koko state` lists them), and tell the owner which app to open when one is missing.
 - `koko delete` and `koko variant-delete` need `--yes`, which stands for the confirmation. No command needs the owner's go-ahead first.
@@ -156,5 +158,13 @@ Two displays; the owner wants workspace 2 on the second display in Halves, Safar
    ```
 
    Both windows are in workspace 2's `windows`, each with `placement` `"zone"`, Safari's `zone` the id of zone number 1 and Terminal's the id of zone number 2. The state says where koko put them; it cannot say they have finished moving. If one does not show, tell the owner.
+
+7. Last, bring Safari forward. It takes the keyboard from your terminal, so nothing comes after it.
+
+   ```sh
+   koko focus 41 --if-rev 68444:19 --json
+   ```
+
+   The reply says `changed: false` and `focusOnly: true`, with the same revision: that is success.
 
 Each `--if-rev` above is the `revision` of the reply just before it; in a real run, copy it from that reply.

@@ -23,7 +23,8 @@ extension WorkspaceState {
     /// display changes nothing:
     /// it is parked only while left alone, and the `observed` rule restores
     /// it once that ends. koko's own focus effects name shown windows, so they take branch
-    /// 1 and start no switch. koko's own activation (`activateKoko`) is that
+    /// 1 and start no switch; `koko focus` (`focusWindow`) names only shown
+    /// windows too. koko's own activation (`activateKoko`) is that
     /// of an app with no tracked window: it starts no switch either.
     mutating func activate(pid: Int32, focusedWindow: UInt32?) -> [Effect] {
         guard let focusedWindow,
@@ -54,6 +55,26 @@ extension WorkspaceState {
         markFocused(window.key)
         self.focusedWindow = window.key
         return targetDisplay.map { switchTo(workspaces[owner].id, on: $0) } ?? []
+    }
+
+    /// The `focusWindow` rule (`koko focus`): raise the window `key` and
+    /// activate its app when it is tracked, not left alone and shown, else
+    /// nothing. It changes no state, which `func` (not `mutating`) keeps
+    /// true: macOS can refuse the activation or the raise can fail, so the
+    /// focus bookkeeping waits for the `activated` its report causes, which
+    /// takes branch 1 as after a click.
+    func focusWindow(_ key: WindowKey) -> [Effect] {
+        guard let window = windows[key], !window.isLeftAlone, isShown(key) else { return [] }
+        return [.focus(window: key, binding: window.binding)]
+    }
+
+    /// Whether the window `key` is tracked and shown (`.shown` visibility):
+    /// the test `focusWindow` and the CLI's refusal share. During show all a
+    /// window of a hidden workspace is shown; while a desk re-assert is
+    /// pending, one of a workspace just hidden can still be.
+    func isShown(_ key: WindowKey) -> Bool {
+        guard case .shown = windows[key]?.visibility else { return false }
+        return true
     }
 
     /// Makes the window's member its workspace's most recently focused one

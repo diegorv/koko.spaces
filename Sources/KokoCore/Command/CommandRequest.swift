@@ -17,6 +17,9 @@ package enum CommandRequest: Equatable, Sendable {
     /// `koko zone`: the front window of the focused display to zone
     /// `number`; with `window`, that window, in its own workspace's layout.
     case zone(number: Int, window: Int? = nil, isDryRun: Bool, ifRevision: String?)
+    /// `koko focus`: raise the window with that key's raw value and give
+    /// it the keyboard.
+    case focus(window: Int, isDryRun: Bool, ifRevision: String?)
     /// `koko rename`: `workspace` a selector, `name` as typed; the core trims it.
     case rename(workspace: String, name: String, isDryRun: Bool, ifRevision: String?)
     /// `koko delete`: `display` nil means the focused display. `--yes` does
@@ -108,7 +111,8 @@ extension CommandRequest: Codable {
     }
 
     private enum Command: String, Codable {
-        case ping, state, `switch`, send, zone, rename, delete, new, templates, template, variant, save, rules, prefer
+        case ping, state, `switch`, send, zone, focus, rename, delete, new, templates, template, variant, save, rules,
+            prefer
         case seat, unseat
         case showAll = "show-all"
         case ruleSet = "rule-set"
@@ -139,6 +143,11 @@ extension CommandRequest: Codable {
             self = .zone(
                 number: try container.decode(Int.self, forKey: .zone),
                 window: try container.decodeIfPresent(Int.self, forKey: .window),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .focus:
+            self = .focus(
+                window: try container.decode(Int.self, forKey: .window),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .rename:
@@ -259,6 +268,11 @@ extension CommandRequest: Codable {
             try container.encode(Command.zone, forKey: .command)
             try container.encode(number, forKey: .zone)
             try container.encodeIfPresent(window, forKey: .window)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .focus(let window, let isDryRun, let ifRevision):
+            try container.encode(Command.focus, forKey: .command)
+            try container.encode(window, forKey: .window)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .rename(let workspace, let name, let isDryRun, let ifRevision):

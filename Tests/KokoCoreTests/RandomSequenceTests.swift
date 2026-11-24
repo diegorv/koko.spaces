@@ -42,7 +42,8 @@ struct RandomSequenceTests {
     /// variant, none gained, renamed or lost a variant by the CLI's twins
     /// (`koko variant-add`, `variant-rename`, `variant-delete`), no app was
     /// seated or unseated by `seatApp` or `unseatApp` (`koko seat`,
-    /// `koko unseat`), no accordion stack was laid out, in which no digit switched or found no
+    /// `koko unseat`), no window was focused by key (`koko focus`), no
+    /// accordion stack was laid out, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, never
     /// entered on a display other than the main one, no
     /// workspace renamed, no new workspace cancelled or none created without
@@ -112,6 +113,7 @@ struct RandomSequenceTests {
         var cliVariantDeletes = 0
         var seatChanges = 0
         var unseatChanges = 0
+        var windowFocuses = 0
         var variantApplies = 0
         var spreads = 0
         var accordionRelayouts = 0
@@ -296,6 +298,11 @@ struct RandomSequenceTests {
                 if state.workspaces != before.workspaces {
                     if case .seatApp = event { seatChanges += 1 } else { unseatChanges += 1 }
                 }
+            case .focusWindow:
+                if state != before {
+                    Issue.record("seed \(seed), step \(step), \(event): focusWindow changed the state")
+                }
+                if effects.count == 1, case .focus = effects[0] { windowFocuses += 1 }
             case .moveShownWorkspace:
                 if Self.twoDisplaysSwapped(before: before, after: state) { workspaceMoves += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
@@ -363,6 +370,7 @@ struct RandomSequenceTests {
         #expect(cliVariantDeletes > 0, "seed \(seed)")
         #expect(seatChanges > 0, "seed \(seed)")
         #expect(unseatChanges > 0, "seed \(seed)")
+        #expect(windowFocuses > 0, "seed \(seed)")
         #expect(spreads > 0, "seed \(seed)")
         #expect(accordionRelayouts > 0, "seed \(seed)")
         #expect(seatedJoins > 0, "seed \(seed)")
@@ -517,8 +525,9 @@ struct RandomSequenceTests {
                     outcomes[.comebackRestore, default: 0] += 1
                 }
             case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
-                .sendFrontWindow, .sendWindow, .putWindowInZone, .newWorkspace, .createWorkspace, .cancelNewWorkspace,
-                .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .cycleVariant, .chooseVariant,
+                .sendFrontWindow, .sendWindow, .putWindowInZone, .focusWindow, .newWorkspace, .createWorkspace,
+                .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .cycleVariant,
+                .chooseVariant,
                 .applyVariant, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant,
                 .removeVariant, .seatApp, .unseatApp,
                 .rename, .showAll, .delete, .pointer, .quit,

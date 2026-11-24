@@ -13,7 +13,8 @@ import KokoCore
 /// creates new ones and confirms or cancels their name prompt, or creates
 /// them without it (`koko new`), presses the
 /// switch, send and show-all hotkeys, sends a window or puts it in a zone
-/// by its key (`koko send --window`, `koko zone --window`), enters and leaves build mode, picks
+/// by its key (`koko send --window`, `koko zone --window`), focuses a window
+/// by its key (`koko focus`), enters and leaves build mode, picks
 /// templates, marks zones accordion, adds, chooses, deletes and cycles
 /// variants, applies a template or a variant from any view (`koko template`,
 /// `koko variant`), adds, renames and deletes variants from any view
@@ -182,8 +183,9 @@ struct RandomEvents {
     /// connected or gone (`switchDisplay`), ⌃⌥⌘⇧ and a digit, mostly another workspace's,
     /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘ and an F-key (`zoneNumber`), ⌃⌥⌘→ or ⌃⌥⌘←
     /// (`workspaceMove`), a workspace deleted from the menu or the
-    /// build-mode panel, `koko new` (`createdWorkspace`), or a window sent or
-    /// put in a zone by its key (`windowSend`, `windowZonePut`).
+    /// build-mode panel, `koko new` (`createdWorkspace`), or a window sent,
+    /// put in a zone or focused by its key (`windowSend`, `windowZonePut`,
+    /// `windowFocus`).
     /// A send mostly comes right after the user focuses a shown member of the
     /// target display's workspace, so that there is a front window to send,
     /// and now and then goes to a workspace another display shows.
@@ -210,7 +212,8 @@ struct RandomEvents {
             if roll < 0.1 { return .putFrontWindowInZone(zoneNumber(state)) }
             if roll < 0.105 { return createdWorkspace(state) }
             if roll < 0.109 { return windowSend(state) }
-            return roll < 0.113 ? windowZonePut(state) : nil
+            if roll < 0.113 { return windowZonePut(state) }
+            return roll < 0.117 ? windowFocus(state) : nil
         }
         let source = state.targetWorkspace
         var number = digit(mostlyOneOf: state.workspaces.filter { $0.id != source?.id })
@@ -247,6 +250,16 @@ struct RandomEvents {
         let count = owner?.arrangements[state.currentConfiguration]?.zoneLayout?.zones.count ?? 0
         guard count > 0, Double.random(in: 0..<1, using: &hotkeys) < 0.8 else { return .putWindowInZone(key, zone: 9) }
         return .putWindowInZone(key, zone: Int.random(in: 1...count, using: &hotkeys))
+    }
+
+    /// `koko focus`: a random tracked window, shown, parked or left alone,
+    /// and now and then a key no window has.
+    private mutating func windowFocus(_ state: WorkspaceState) -> Event {
+        let keys = state.windows.keys.sorted(by: { $0.rawValue < $1.rawValue })
+        guard Double.random(in: 0..<1, using: &hotkeys) < 0.9, let key = keys.randomElement(using: &hotkeys) else {
+            return .focusWindow(WindowKey(rawValue: 9_999))
+        }
+        return .focusWindow(key)
     }
 
     /// `koko new`, named, unnamed or with a blank name, on a display that
