@@ -1,11 +1,15 @@
 // Test-only: a Mac the safety self-tests drive through the real proc and guard. It plays koko, `defaults`,
-// `plutil`, `ps`, `pgrep`, `displayplacer`, `caffeinate` and `git` on a temp home, so no test touches the real desk.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+// `plutil`, `ps`, `pgrep`, `displayplacer`, `caffeinate`, `log stream` and `git` on a temp home, so no test
+// touches the real desk.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { FakeClock } from "../core/clock";
 import type { GuardContext } from "../core/guard";
 import { makeProc, type Proc, type SpawnRequest, type Spawned, type Spawner } from "../core/proc";
+import { envelope } from "../fixtures/events";
+import { mutationLine } from "../fixtures/koko-replies";
+import { showAll } from "../fixtures/koko-state";
 import { moveAside } from "./fs";
 import { pathsOf, type Paths } from "./paths";
 
@@ -15,8 +19,8 @@ function answered(stdout: string, exit = 0, stderr = ""): Spawned {
   return { pid: 9000, stdout: body(stdout), stderr: body(stderr), exited: Promise.resolve(exit), exitCode: exit, signalCode: null, kill: () => {} };
 }
 
-/** A child that runs until it is signalled. */
-function lingering(pid: number, onStop: () => void): Spawned {
+/** A child that runs until it is signalled; `out` writes to its stdout. */
+function lingering(pid: number, onStop: () => void, onOut?: (write: (line: string) => void) => void): Spawned {
   let resolveExit!: (code: number) => void;
   let out!: ReadableStreamDefaultController<Uint8Array>;
   const child = {
@@ -34,8 +38,24 @@ function lingering(pid: number, onStop: () => void): Spawned {
       resolveExit(143);
     },
   };
+  onOut?.((line) => {
+    if (child.signalCode === null) out.enqueue(new TextEncoder().encode(`${line}\n`));
+  });
   return child;
 }
+
+/** A live schema-6 read model, on one line: the show-all fixture of ReadModelTests, as a running app gives it. */
+const liveState = JSON.stringify({
+  ...(JSON.parse(showAll.text) as object),
+  focusedDisplay: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
+  pid: 68444,
+  revision: "68444:13",
+  source: "live",
+  trust: "trusted",
+});
+
+/** The lines of `koko --help` the capability probe reads. */
+const kokoHelp = ["koko send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]", "koko zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]", ""].join("\n");
 
 export const ownerState = '{"schemaVersion":6,"workspaces":["Ai","Code","Dev"]}\n';
 export const ownerSettings = '{"schemaVersion":1,"barTopInset":54,"focusBorderColor":"#FF8800","templates":[{"name":"Mine","zones":[]}]}\n';
@@ -61,8 +81,14 @@ export class FakeMac {
     writesOnQuit: false,
     launches: 0,
     quits: 0,
-    state: () => '{"source":"live","displays":[{"id":"d1","activeWorkspace":"w1"}],"workspaces":[{"id":"w1","windows":[]}]}',
+    state: () => liveState,
+    /** Commands this koko lacks: their `--help` is a usage error. */
+    missing: [] as string[],
+    /** The reply (stdout and exit) to a `koko <args>` call the fake does not answer otherwise. */
+    reply: null as ((args: string[]) => { stdout: string; exit: number } | null) | null,
   };
+  /** Every `log stream` started, and whether it was stopped. */
+  readonly logStreams: { pid: number; stopped: boolean; write: (line: string) => void }[] = [];
   chromeRunning = false;
   /** `git rev-parse --short=7 HEAD`, or null for a failing git. */
   git = { head: "abc1234" as string | null, status: "" };
@@ -137,6 +163,27 @@ export class FakeMac {
     if (existsSync(this.paths.kokoSocket)) moveAside(this.paths.kokoSocket, join(this.home, ".gone"));
   }
 
+  /** `log stream`'s timestamp for `ms`, in local time with its offset. */
+  logTimestamp(ms: number): string {
+    const d = new Date(ms);
+    const p = (n: number, w = 2) => String(n).padStart(w, "0");
+    const off = -d.getTimezoneOffset();
+    const sign = off < 0 ? "-" : "+";
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}000${sign}${p(Math.floor(Math.abs(off) / 60))}${p(Math.abs(off) % 60)}`;
+  }
+
+  /** koko writes `message` to its events log now. */
+  logLine(message: string): void {
+    for (const s of this.logStreams) s.write(envelope(message, this.logTimestamp(this.clock.now())));
+  }
+
+  /** The CLI symlink or the app binary it resolves to. */
+  private isKokoCli(program: string | undefined): boolean {
+    if (program === undefined) return false;
+    if (program === this.paths.kokoCli) return true;
+    return existsSync(program) && existsSync(this.paths.kokoCli) && realpathSync(program) === realpathSync(this.paths.kokoCli);
+  }
+
   readonly spawner: Spawner = (req: SpawnRequest) => {
     const argv = req.cmd;
     this.calls.push(argv);
@@ -169,11 +216,31 @@ export class FakeMac {
       this.startKoko();
       return answered("");
     }
-    if (program === this.paths.kokoCli && a === "ping") {
+    if (this.isKokoCli(program) && a === "ping") {
       if (!this.koko.running) return answered("", 69, "koko: koko is not running\n");
-      return answered(`${JSON.stringify({ ok: true, pid: this.koko.pid, ready: this.koko.ready, trust: this.koko.trust, app: `${this.koko.version} (${this.koko.build})` })}\n`);
+      const app = `${this.koko.version} (${this.koko.build})`;
+      return answered(`${JSON.stringify({ app, ok: true, pid: this.koko.pid, protocol: 1, ready: this.koko.ready, revision: `${this.koko.pid}:1`, trust: this.koko.trust })}\n`);
     }
-    if (program === this.paths.kokoCli && a === "state") return this.koko.running ? answered(this.koko.state()) : answered('{"source":"file"}', 0);
+    if (this.isKokoCli(program) && a === "state") return this.koko.running ? answered(this.koko.state()) : answered('{"source":"file"}', 0);
+    if (this.isKokoCli(program) && args.length === 2 && args[1] === "--help") return this.koko.missing.includes(args[0] ?? "") ? answered("", 2, "koko: unknown arguments\n") : answered(kokoHelp);
+    if (this.isKokoCli(program) && a === "switch --json --dry-run 1 --display main") {
+      if (!this.koko.running) return answered('{"error":{"choices":[],"code":"not_running","message":"koko is not running"},"ok":false}\n', 69);
+      return answered(`${mutationLine.text.replace('"dryRun":false', '"dryRun":true').replace('"changed":true', '"changed":false')}\n`);
+    }
+    const replied = this.isKokoCli(program) ? this.koko.reply?.(args) : null;
+    if (replied) return answered(replied.stdout, replied.exit);
+    if (program === "log" && args[0] === "stream") {
+      const entry = { pid: this.nextPid++, stopped: false, write: (_line: string) => {} };
+      this.logStreams.push(entry);
+      return lingering(
+        entry.pid,
+        () => void (entry.stopped = true),
+        (write) => {
+          entry.write = write;
+          write("Filtering the log data using \"subsystem == \\\"dev.diegorv.koko-spaces\\\"\"");
+        },
+      );
+    }
     if (program === "plutil" && args[0] === "-extract") {
       const key = args[1];
       return answered(`${key === "CFBundleShortVersionString" ? this.koko.version : this.koko.build}\n`);

@@ -17,7 +17,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -120,12 +120,21 @@ Test first (each fails before the change):
 - `oracles/desk.test.ts`: "a visible window of a hidden workspace breaks parked-not-visible, while minimized and left-alone windows and show all are exempt"; "a window off every display breaks on-some-display"; "Herdr or T3 Code gone, or a pid whose start time changed, breaks protected-apps-running"; "an owner window of a shown workspace that moved more than 2 pt breaks owner-windows-still, unless its app is in mayMove or the window is the suite's"; "failures name windows by app, bundle id and window id, never by title".
 - `fixtures/fixtures.test.ts`: "every fixture names a Swift test that still exists and, where the Swift test writes it literally, still contains it".
 
-- [ ] Test first: every case named under Test first fails before the change and passes after.
-- [ ] `cd e2e && bun test` passes, with Issue 01's static tests (`drivers/` and `oracles/` spawn only through `proc`, and wait only through `poll`); `bun run typecheck` passes.
-- [ ] Every fixture under `e2e/src/fixtures/` names the Swift test it was copied from, and `fixtures.test.ts` passes against the merged Swift tests.
-- [ ] `frames.ts` never reads `displays[].visibleFrame` or zone fractions from `koko state` to build an expected rect; it reads them only in `displayGeometry` and in belief checks (a test feeds a wrong `visibleFrame` and the expected rect does not change).
-- [ ] No verdict text built in `oracles/` contains a window title (a test feeds titled windows and searches the verdicts).
-- [ ] `cd e2e && bun run e2e --list` still lists `harness-00` (and `harness-01` when Issue 02 is merged).
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named under Test first fails before the change and passes after.
+- [x] `cd e2e && bun test` passes, with Issue 01's static tests (`drivers/` and `oracles/` spawn only through `proc`, and wait only through `poll`); `bun run typecheck` passes.
+- [x] Every fixture under `e2e/src/fixtures/` names the Swift test it was copied from, and `fixtures.test.ts` passes against the merged Swift tests.
+- [x] `frames.ts` never reads `displays[].visibleFrame` or zone fractions from `koko state` to build an expected rect; it reads them only in `displayGeometry` and in belief checks (a test feeds a wrong `visibleFrame` and the expected rect does not change).
+- [x] No verdict text built in `oracles/` contains a window title (a test feeds titled windows and searches the verdicts).
+- [x] `cd e2e && bun run e2e --list` still lists `harness-00` (and `harness-01` when Issue 02 is merged).
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+Build, 2026-11-24 — where the merged cli-evolution code differs from this Issue, the merged code wins:
+- `ping`, `state`, `templates` and `rules` take no `--json` (a usage error); the driver runs them bare and judges them by exit: 0 parses, 1 and 69 throw `KokoDown` with a null code (no JSON on stdout), anything else is a `HarnessBug`.
+- Every command's `--help` prints the whole `koko` help, so `send` and `zone` count as present when their own `koko send ` / `koko zone ` usage line has `--window`.
+- `KokoCommandTests.specExits` has no `usage` or `path_too_long`; `EXIT_OF` is checked against it plus the exits of those rows in that file's `outputs` table (2 and 69).
+- `CommandErrorCode` carries `protocol_mismatch` as a server code too; `EXIT_OF` lists it once.
+- The desk invariants are not wired as `afterEachStep` yet: no `Frames` port exists until Issue 05, which wires `createDesk().check` with `owned` and `protectedApps`.
+
+Deliver, 2026-11-24 — branch `issue/03-the-koko-driver-and-the-independent-oracles`: koko driver and independent oracles in `e2e/`. Review round 1: CHANGES_REQUESTED; a fix round ran; round 2: APPROVED with no findings. Full suite passed: swift test 1129 tests in 80 suites, bun test 193 pass / 0 fail, typecheck clean.

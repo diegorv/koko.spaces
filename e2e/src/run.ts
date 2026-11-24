@@ -1,11 +1,12 @@
 // `bun run e2e`: the live suite. It is a plain script, never `bun test`, so the self-tests can never drive the desk.
-import { appendFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { realClock, type Clock } from "./core/clock";
 import type { GuardContext } from "./core/guard";
 import { makeProc, type Proc, type ProcLogRecord } from "./core/proc";
 import type { Scenario } from "./dsl/scenario";
+import type { ScenarioResult } from "./report/model";
 import type { SessionProbe } from "./safety/preflight";
 import type { SignalName } from "./safety/signals";
 import { listLines, select, type Filters } from "./dsl/select";
@@ -110,6 +111,8 @@ export async function main(argv: string[], env: Record<string, string | undefine
   const { defaultChecks } = await import("./safety/preflight");
   const { createSession } = await import("./safety/session");
   const { installSignals, signalExitCodes } = await import("./safety/signals");
+  const { createKoko, kokoPreflight } = await import("./drivers/koko");
+  const { createEvents } = await import("./oracles/events");
   const clock = deps.clock ?? realClock;
   const repoRoot = deps.repoRoot ?? resolve(e2eRoot, "..");
   const paths = pathsOf(deps.home ?? homedir());
@@ -129,6 +132,13 @@ export async function main(argv: string[], env: Record<string, string | undefine
   const selected = select((await load()).map((e) => e.scenario), args.filters);
   const koko = makeKokoLife({ proc, paths, clock });
   const owner = createOwnerWatch({ session: probe, clock: deps.watchClock ?? clock, startMs: startedAt });
+  const kokoCli = createKoko({ proc, clock, paths });
+  const events = createEvents({ proc, clock });
+  // Started once preflight passed, before any input, and awaited before the first scenario.
+  let eventsUp: Promise<void> | null = null;
+  // Each scenario the runner starts, with the events-log mark it started at. The runner asks `unmet` once for
+  // each scenario in `selected` order until the run stops, so the nth call is the nth scenario.
+  const begun: { id: string; from: number }[] = [];
   let runDir = "";
   const session = createSession({
     paths,
@@ -139,17 +149,50 @@ export async function main(argv: string[], env: Record<string, string | undefine
     git,
     harnessPid: deps.harnessPid ?? process.pid,
     selected,
-    checks: defaultChecks({ paths, proc, session: probe }),
+    checks: [...defaultChecks({ paths, proc, session: probe }), ...kokoPreflight(kokoCli)],
     koko,
     owner,
     onStarted() {
       runDir = makeRunDir(paths.runs, runId);
       logFile = join(runDir, "logs", "harness.ndjson");
       for (const r of pending.splice(0)) log(r);
+      eventsUp = events.start();
+      eventsUp.catch(() => undefined);
     },
-    runScenarios: (h) =>
-      runScenarios(selected, { clock, ports: h.ports, spawns: () => proc.spawned, runDir, freshStart: h.freshStart, shouldStop: h.shouldStop, afterEachStep: h.afterEachStep }),
+    async runScenarios(h) {
+      await eventsUp;
+      const results = await runScenarios(selected, {
+        clock,
+        ports: { ...h.ports, koko: kokoCli },
+        spawns: () => proc.spawned,
+        runDir,
+        events,
+        freshStart: h.freshStart,
+        // Trust lost or koko quitting ends the run rather than failing every later scenario (D1 §2a).
+        shouldStop: () => h.shouldStop() ?? kokoCli.aborted(),
+        afterEachStep: h.afterEachStep,
+        unmet(needs) {
+          begun.push({ id: selected[begun.length]?.id ?? "", from: events.mark() });
+          return kokoCli.unmet(needs?.cli);
+        },
+      });
+      writeSlices(results);
+      return results;
+    },
   });
+
+  /** Each scenario that ran gets its slice of the events log in `logs/<id>.events.ndjson`. */
+  function writeSlices(results: ScenarioResult[]): void {
+    const end = events.mark();
+    for (const [i, b] of begun.entries()) {
+      const r = results.find((x) => x.id === b.id);
+      if (r === undefined || r.status === "SKIP") continue;
+      const file = join("logs", `${b.id}.events.ndjson`);
+      const lines = events.slice(b.from, begun[i + 1]?.from ?? end + 1);
+      writeFileSync(join(runDir, file), lines.map((l) => `${l.raw}\n`).join(""));
+      r.events = file;
+    }
+  }
 
   // A signal's exit waits until the replay has run and the report is written.
   let reported!: () => void;
@@ -159,7 +202,13 @@ export async function main(argv: string[], env: Record<string, string | undefine
     await written;
   });
 
-  const outcome = await session.run();
+  let outcome: Awaited<ReturnType<typeof session.run>>;
+  try {
+    outcome = await session.run();
+  } finally {
+    // `log stream` has no `-w <pid>`: a session that throws after onStarted would leave it running.
+    await events.stop();
+  }
   if (outcome.kind === "refused") {
     err("koko e2e: preflight refused the run; nothing was changed.");
     for (const r of outcome.refusals) err(`- ${r.name}: ${r.refusal}. Fix: ${r.fix}`);

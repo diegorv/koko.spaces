@@ -1,0 +1,90 @@
+// koko's events-log lines, copied from the merged Swift tests (copy, never invent), and one line for each
+// event kind cli-evolution added to `EventLogLine.kind`. For a fixture built from a source file (under
+// `Sources/`), `test` holds the source text it was built from; fixtures.test.ts checks that text is still there.
+import type { SwiftFixture } from "./koko-state";
+
+const tests = "Tests/KokoPlatformTests/EventLogLineTests.swift";
+const source = "Sources/KokoPlatform/Engine/EventLogLine.swift";
+
+const literal = (test: string, text: string): SwiftFixture => ({ file: tests, test, literal: true, text });
+/** Built: the `#n <kind> queued … effects …` shape of `EventLogLine.processed`, with the kind `kind` writes. */
+const kind = (from: string, text: string): SwiftFixture => ({ file: source, test: from, literal: false, text });
+
+/** Tests/KokoPlatformTests/EventLogLineTests.swift, every expected string, test by test. */
+export const tested = {
+  // `a switch that changes shown gives shown before and after, sorted by display key`
+  switchShown: literal(
+    "a switch that changes shown gives shown before and after, sorted by display key",
+    "#12 switchToNumber 3 queued 1 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:1 9C1F04B2#0:3] effects 4",
+  ),
+  // `a switch that changes nothing still gives shown before and after`
+  switchSame: literal(
+    "a switch that changes nothing still gives shown before and after",
+    "#0 switchToNumber 9 display 9C1F04B2#0 queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:1 9C1F04B2#0:2] effects 1",
+  ),
+  // `the other switch events give shown before and after`
+  switchTo: literal("the other switch events give shown before and after", "#3 switchTo 2 queued 0 shown [37D8832A#0:1] -> [37D8832A#0:2] effects 2"),
+  switchToPrevious: literal("the other switch events give shown before and after", "#4 switchToPrevious queued 0 shown [37D8832A#0:1] -> [37D8832A#0:1] effects 0"),
+  // `a swap gives the display it moves from and the one it moves to`
+  swap: literal(
+    "a swap gives the display it moves from and the one it moves to",
+    "#5 swapShownWorkspaces from 9C1F04B2#0 to 37D8832A#0 queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:2 9C1F04B2#0:1] effects 3",
+  ),
+  // `an observation with a display change says so, and gives no shown when shown stays`
+  observedChanged: literal("an observation with a display change says so, and gives no shown when shown stays", "#7 observed queued 2 displays changed effects 6"),
+  // `an observation with the same displays says so`
+  observedSame: literal("an observation with the same displays says so", "#8 observed queued 0 displays same effects 0"),
+  // `another event gives shown only when it changed`
+  activated: literal("another event gives shown only when it changed", "#9 activated queued 0 shown [9C1F04B2#0:3] -> [9C1F04B2#0:2] effects 3"),
+  rename: literal("another event gives shown only when it changed", "#10 rename queued 0 effects 0"),
+  // `a URL switch gives its number and the display it names`
+  urlDisplay: literal("a URL switch gives its number and the display it names", "url switchToNumber 9 display 9C1F04B2#0"),
+  url: literal("a URL switch gives its number and the display it names", "url switchToNumber 2"),
+  // `a hotkey gives its event's kind`
+  hotkey: literal("a hotkey gives its event's kind", "hotkey switchToNumber 3"),
+  hotkeyBuild: literal("a hotkey gives its event's kind", "hotkey toggleBuildMode"),
+  // `an announcement gives the screen it is placed on, not its text`
+  announce: literal("an announcement gives the screen it is placed on, not its text", "announce on AW2724HF"),
+  announceNowhere: literal("an announcement gives the screen it is placed on, not its text", "announce on no screen"),
+  // `a multi-line HUD text becomes one line for its private part`: a HUD text, logged only privately.
+  hudText: literal(
+    "a multi-line HUD text becomes one line for its private part",
+    "Mail doesn't fit its zone: 812 × 640 pt in 800 × 600 / Notes doesn't fit its zone: 500 × 400 pt in 480 × 400",
+  ),
+  // `a dropped park gives the window key and why`
+  droppedPending: literal("a dropped park gives the window key and why", "dropped park of window 7: move pending"),
+  droppedLanded: literal("a dropped park gives the window key and why", "dropped park of window 7: landed after the observation"),
+};
+
+/** Sources/KokoPlatform/HUD/LiveHUD.swift, built: the announce line as logged, its text private. */
+export const announceLogged: SwiftFixture = {
+  file: "Sources/KokoPlatform/HUD/LiveHUD.swift",
+  test: 'EventLogLine.logger.info("\\(line, privacy: .public): \\(EventLogLine.oneLine(text), privacy: .private)")',
+  literal: false,
+  text: "announce on AW2724HF: <private>",
+};
+
+/** Sources/KokoPlatform/Engine/EventLogLine.swift, `kind(_:)`, built: one line per kind cli-evolution added. */
+export const added = {
+  switchToDisplay: kind('"switchTo \\(workspace.rawValue) display \\(display.key)"', "#21 switchTo 2 display 37D8832A#0 queued 0 shown [37D8832A#0:1] -> [37D8832A#0:2] effects 2"),
+  createWorkspace: kind('case .createWorkspace: "createWorkspace"', "#22 createWorkspace queued 0 shown [37D8832A#0:1] -> [37D8832A#0:4] effects 3"),
+  applyTemplate: kind('case .applyTemplate: "applyTemplate"', "#23 applyTemplate queued 0 effects 2"),
+  applyVariant: kind('case .applyVariant: "applyVariant"', "#24 applyVariant queued 0 effects 2"),
+  sendWindow: kind('"sendWindow \\(key.rawValue) to \\(workspace.rawValue)"', "#25 sendWindow 3 to 2 queued 0 effects 1"),
+  putWindowInZone: kind('"putWindowInZone \\(key.rawValue) zone \\(zone)"', "#26 putWindowInZone 3 zone 2 queued 0 effects 1"),
+  createVariant: kind('case .createVariant: "createVariant"', "#27 createVariant queued 0 effects 0"),
+  nameVariant: kind('case .nameVariant: "nameVariant"', "#28 nameVariant queued 0 effects 0"),
+  removeVariant: kind('case .removeVariant: "removeVariant"', "#29 removeVariant queued 0 effects 0"),
+  seatApp: kind('case .seatApp: "seatApp"', "#30 seatApp queued 0 effects 0"),
+  unseatApp: kind('case .unseatApp: "unseatApp"', "#31 unseatApp queued 0 effects 0"),
+  focusWindow: kind('"focusWindow \\(key.rawValue)"', "#32 focusWindow 3 queued 0 effects 1"),
+};
+
+export const eventFixtures = [...Object.values(tested), announceLogged, ...Object.values(added)];
+
+export const defaultTimestamp = "2026-11-23 14:25:01.123456+0100";
+
+/** One `log stream --style ndjson` line carrying `line` (the keys are unverified until live run 1, Issue 07). */
+export function envelope(line: string, timestamp = defaultTimestamp): string {
+  return JSON.stringify({ timestamp, eventMessage: line, subsystem: "dev.diegorv.koko-spaces", category: "events", messageType: "Info" });
+}

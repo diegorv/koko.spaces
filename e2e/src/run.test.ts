@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { envelope } from "./fixtures/events";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeProc, type ProcLogRecord, type SpawnRequest } from "./core/proc";
 import type { RunReport } from "./report/model";
+import { fresh, nothing, pass, scenario } from "./dsl/scenario";
 import { main, type MainDeps } from "./run";
 import { FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
 import { calmProbe, stillClock } from "./safety/session-harness";
@@ -91,8 +93,9 @@ describe("run", () => {
       ["git rev-parse --short=7 HEAD", "/repo"],
       ["git status --porcelain --untracked-files=no", "/repo"],
     ]);
-    // Every spawn is the session's own (git, preflight, the lock, caffeinate); the scenario adds none.
-    expect(h.spawned()).toBe(8);
+    // Every spawn is the session's own (git, preflight with koko's ping, state, 24 help probes and dry run,
+    // the lock, caffeinate, the events log); the scenario adds none.
+    expect(h.spawned()).toBe(36);
 
     const dir = runDir(h.mac);
     expect(h.out).toEqual([join(dir, "report.md")]);
@@ -105,9 +108,9 @@ describe("run", () => {
     expect(md).toContain("| harness-00 | The harness writes its report and touches nothing | PASS | 3/0/0 |");
     expect(md).toContain("1. Read the harness clock twice (none: the owner wants each step's reason in the report before trusting any scenario), PASS");
     expect(md).toContain("✔ harness00.c1 clock-moves-forward: the second reading is not earlier than the first");
-    expect(md).toMatch(/✔ harness00\.c2 nothing-spawned: the step spawned no process: 8 spawned/);
+    expect(md).toMatch(/✔ harness00\.c2 nothing-spawned: the step spawned no process: 36 spawned/);
     expect(md).toContain(`ℹ harness00.c3 run-folder: ${dir}`);
-    expect(md).toMatch(/✔ never\.no-process: no process is spawned and no key, click or drag is posted: 8 spawned/);
+    expect(md).toMatch(/✔ never\.no-process: no process is spawned and no key, click or drag is posted: 36 spawned/);
     expect(md).toContain("## Works as built, maybe not as you expect\n\nNone in this run.");
     expect(md).toContain("- Owner windows not re-homed: none");
     expect(md).toContain("## Probe facts\n\nNone in this run.");
@@ -150,6 +153,125 @@ describe("run", () => {
     expect(h.mac.file("state.json")).toBe(ownerState);
     expect(h.mac.file("settings.json")).toBe(ownerSettings);
     expect(h.mac.koko.running).toBe(true);
+  });
+
+  test("with E2E_LIVE=1 koko's events log runs from after preflight to the end, and each scenario's slice is written beside the report", async () => {
+    const h = setup();
+    let loggedAt = 0;
+    const logged = scenario({
+      id: "x-01",
+      title: "A step koko logs",
+      story: "s",
+      catches: "c",
+      tags: ["harness"],
+      start: nothing(),
+      mayMove: [],
+      context: () => ({}),
+      steps: [
+        {
+          text: "press a hotkey",
+          driver: "none",
+          why: "w",
+          async run() {
+            h.mac.clock.advance(1_000);
+            loggedAt = h.mac.clock.now();
+            h.mac.logLine("hotkey switchToNumber 3");
+          },
+          checks: [{ name: "x01.c1 logged", expect: "koko logs the hotkey", kind: "unchanged", handledBy: /^hotkey switchToNumber 3$/, judge: async () => pass({ expected: "", actual: "", seenBy: "" }) }],
+        },
+      ],
+      never: [],
+      leaves: "l",
+    });
+    h.deps.loadScenarios = async () => [{ scenario: logged, file: "x.scenario.ts" }];
+    expect(await main([], { E2E_LIVE: "1" }, h.deps)).toBe(0);
+    const argv = h.requests.map((r) => r.cmd.slice(r.cmd[0] === "log" ? 0 : 1, 3).join(" "));
+    const stream = argv.indexOf("log stream --level");
+    expect(stream).toBeGreaterThan(argv.indexOf("switch --json"));
+    expect(stream).toBeLessThan(h.requests.findIndex((r) => r.cmd[0] === "caffeinate"));
+    expect(h.mac.logStreams.map((s) => s.stopped)).toEqual([true]);
+
+    const dir = runDir(h.mac);
+    const json = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as RunReport;
+    expect(json.scenarios[0]?.events).toBe("logs/x-01.events.ndjson");
+    expect(json.scenarios[0]?.steps[0]?.checks.map((c) => [c.name, c.status])).toEqual([["x01.c1 logged", "PASS"]]);
+    const slice = readFileSync(join(dir, "logs", "x-01.events.ndjson"), "utf8");
+    expect(slice).toBe(`${envelope("hotkey switchToNumber 3", h.mac.logTimestamp(loggedAt))}\n`);
+    expect(readFileSync(join(dir, "report.md"), "utf8")).toContain("Events: [logs/x-01.events.ndjson](logs/x-01.events.ndjson)");
+  });
+
+  test("the events log stops even when the session throws after it started", async () => {
+    const h = setup();
+    // Another run takes the lock between preflight and takeLock.
+    h.mac.onArgv = (argv) => {
+      if (argv[0] === "log") mkdirSync(h.mac.paths.pending, { recursive: true });
+    };
+    await expect(main(["--only", "harness-00"], { E2E_LIVE: "1" }, h.deps)).rejects.toThrow("exists without a lock");
+    expect(h.mac.logStreams.map((s) => s.stopped)).toEqual([true]);
+  });
+
+  test("a koko that lacks a hard requirement refuses the run with the cli-evolution Issue that adds it", async () => {
+    const h = setup();
+    h.mac.koko.missing = ["zone"];
+    expect(await main([], { E2E_LIVE: "1" }, h.deps)).toBe(2);
+    expect(h.err).toEqual([
+      "koko e2e: preflight refused the run; nothing was changed.",
+      "- koko-capabilities: the installed koko lacks `koko zone` (cli-evolution Issue 05 with 09). Fix: install a build that has it",
+    ]);
+  });
+
+  test("a scenario whose needs.cli names a command the installed koko lacks is SKIP with the sentence that says so", async () => {
+    const h = setup();
+    h.mac.koko.missing = ["seat"];
+    const seats = scenario({
+      id: "presets-02",
+      title: "Seats",
+      story: "s",
+      catches: "c",
+      tags: [],
+      needs: { cli: ["seat"] },
+      start: nothing(),
+      mayMove: [],
+      context: () => ({}),
+      steps: [{ text: "seat", driver: "cli", why: "w", run: async () => {}, checks: [] }],
+      never: [],
+      leaves: "l",
+    });
+    h.deps.loadScenarios = async () => [{ scenario: seats, file: "p.scenario.ts" }];
+    await main([], { E2E_LIVE: "1" }, h.deps);
+    const json = JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8")) as RunReport;
+    expect(json.header.facts).toContain("koko lacks `koko seat` (cli-evolution Issue 13); the scenarios that need it SKIP");
+    expect([json.scenarios[0]?.status, json.scenarios[0]?.reason]).toEqual(["SKIP", "the installed koko lacks `koko seat` (cli-evolution Issue 13); install a build that has it"]);
+  });
+
+  test("koko answering not_trusted mid-run stops the run: the next scenario is SKIP with the reason", async () => {
+    const h = setup();
+    h.mac.koko.reply = (args) => (args.join(" ") === "show-all --json" ? { exit: 4, stdout: '{"error":{"choices":[],"code":"not_trusted","message":"koko lost Accessibility"},"ok":false}\n' } : null);
+    const showsAll = (id: string) =>
+      scenario({
+        id,
+        title: "Show all",
+        story: "s",
+        catches: "c",
+        tags: [],
+        start: fresh(),
+        mayMove: [],
+        context: () => ({}),
+        steps: [{ text: "show all", driver: "cli", why: "w", run: async (t) => void (await t.ports.koko?.showAll()), checks: [] }],
+        never: [],
+        leaves: "l",
+      });
+    h.deps.loadScenarios = async () => [
+      { scenario: showsAll("x-01"), file: "x.scenario.ts" },
+      { scenario: showsAll("x-02"), file: "x.scenario.ts" },
+    ];
+    expect(await main([], { E2E_LIVE: "1" }, h.deps)).toBe(1);
+    const json = JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8")) as RunReport;
+    const why = "koko cannot go on (not_trusted): koko lost Accessibility";
+    expect(json.scenarios.map((s) => s.status)).toEqual(["FAIL", "SKIP"]);
+    expect(json.scenarios[0]?.steps[0]?.reason).toBe(why);
+    expect(json.scenarios[1]?.reason).toBe(`run stopped: ${why}`);
+    expect(h.mac.calls.filter((c) => c.slice(1).join(" ") === "show-all --json")).toHaveLength(1);
   });
 
   test("a refused preflight prints every refusal with its fix, exits 2 and writes no report", async () => {
