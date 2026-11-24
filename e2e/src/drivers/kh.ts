@@ -6,6 +6,8 @@ import { realClock, type Clock } from "../core/clock";
 import type { Proc, RunResult } from "../core/proc";
 import type {
   HotkeyArming,
+  KhActivated,
+  KhApp,
   KhControls,
   KhDisplay,
   KhDrag,
@@ -24,6 +26,7 @@ import type {
   KhSetValue,
   KhTexts,
   KhTyped,
+  KhUnsaved,
   KhWindow,
 } from "./kh-types";
 
@@ -311,6 +314,15 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
     async movePointer(p: KhPoint): Promise<void> {
       await input(["mouse", "move", point(p)], keysMs);
     },
+
+    async appList(): Promise<KhApp[]> {
+      return (await read<{ apps: KhApp[] }>(["app", "list"])).apps;
+    },
+    /** `NSRunningApplication.activate`, the suite's ⌘Tab stand-in; kh waits until the app is in front. */
+    appActivate(pid: number, capMs = focusCapMs): Promise<KhActivated> {
+      return read<KhActivated>(["app", "activate", "--pid", String(pid), "--cap-ms", String(capMs)], capMs + graceMs);
+    },
+    appUnsaved: (pid: number) => read<KhUnsaved>(["app", "unsaved", "--pid", String(pid)]),
 
     session: () => read<KhSession>(["session"]),
     releaseAll,

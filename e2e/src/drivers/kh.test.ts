@@ -118,6 +118,9 @@ describe("drivers/kh", () => {
       session: { locked: false, onConsole: true, displayAsleep: { "1": false }, hidIdleS: 90, tcc: { accessibility: true, postEvent: true, screenCapture: true }, wm: { GloballyEnabled: null } },
       "release-all": { ok: true, released: ["ctrl", "alt", "cmd", "shift", "mouse"] },
       selftest: { ok: true, cases: 190, failed: [] },
+      "app list": { apps: [{ pid: 9, bundle: "com.google.Chrome", name: "Google Chrome", activationPolicy: "regular" }] },
+      "app activate": { ok: true, frontmost: { pid: 9, bundle: "com.google.Chrome" } },
+      "app unsaved": { pid: 9, windows: [{ id: 5, subrole: "AXStandardWindow", sheet: false, dialog: false, edited: null, editedAttr: null }] },
     };
     const h = setup({
       answer: (args) => {
@@ -161,6 +164,9 @@ describe("drivers/kh", () => {
       [() => k.session(), ["session"], replies.session],
       [() => k.releaseAll(), ["release-all"], ["ctrl", "alt", "cmd", "shift", "mouse"]],
       [() => k.selftest(), ["selftest"], replies.selftest],
+      [() => k.appList(), ["app", "list"], (replies["app list"] as { apps: unknown }).apps],
+      [() => k.appActivate(9), ["app", "activate", "--pid", "9", "--cap-ms", "2000"], replies["app activate"]],
+      [() => k.appUnsaved(9), ["app", "unsaved", "--pid", "9"], replies["app unsaved"]],
     ];
     for (const [call, argv, want] of runs) {
       const before = h.calls.length;
@@ -396,8 +402,9 @@ describe("drivers/kh", () => {
     expect(self.match(/\bmakeProc\(/g)?.length).toBe(1);
     // And no other test file can reach kh: only this one makes a kh driver or names its binary. These name a
     // kh path but never spawn it: guard.test.ts only classifies argvs, proc.test.ts runs kh argvs through a
-    // fake spawner under a made-up root, and build-native.test.ts gives swiftc's -o to a fake Proc.
-    const namePathOnly = ["src/core/guard.test.ts", "src/core/proc.test.ts", "src/build-native.test.ts"];
+    // fake spawner under a made-up root, build-native.test.ts gives swiftc's -o to a fake Proc, and
+    // wire.test.ts drives the wired kh through a fake Proc (apps.test.ts checks no driver test but this one makes a real Proc).
+    const namePathOnly = ["src/core/guard.test.ts", "src/core/proc.test.ts", "src/build-native.test.ts", "src/drivers/wire.test.ts"];
     const reaches = /\bcreateKh\(|\bkhBin\b|\.build\/kh\b|"\.build",\s*"kh"/;
     const others = sources().filter((f) => f.path.endsWith(".test.ts") && f.path !== "src/drivers/kh.test.ts" && !namePathOnly.includes(f.path) && reaches.test(f.text));
     expect(others.map((f) => f.path)).toEqual([]);

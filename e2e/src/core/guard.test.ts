@@ -79,7 +79,7 @@ describe("guard", () => {
     ]) {
       expect(refusedBy(argv)).toBe("open-protected-app");
     }
-    expect(refusedBy(["open", "-b", "com.google.Chrome", "--args", "--user-data-dir=/tmp/x"])).toBeNull();
+    expect(refusedBy(["open", "-b", "com.google.Chrome", "--args", "--user-data-dir=/tmp/x/chrome-profile"], { backupHeld: true, runTmp: "/tmp/x/" })).toBeNull();
   });
 
   test("a shell -c string, env, xargs, nohup and sudo are refused because their argv cannot be classified", () => {
@@ -265,7 +265,10 @@ describe("guard", () => {
       ["mouse", "drag", "--window", "42", "--from", "1,2", "--to", "3,4"],
       ["mouse", "click", "--desktop", "1,2"],
       ["mouse", "move", "1,2"],
-      ...["list", "frame", "set-frame", "focus", "close", "minimize", "unminimize", "title", "focused", "controls", "press", "texts", "grab"].map((s) => ["windows", s]),
+      ...["list", "frame", "set-frame", "focus", "minimize", "unminimize", "title", "focused", "controls", "press", "texts", "grab"].map((s) => ["windows", s]),
+      ["app", "list"],
+      ["app", "activate", "--pid", "9"],
+      ["app", "unsaved", "--pid", "9"],
       ["displays"],
       ["session"],
       ["release-all"],
@@ -273,9 +276,119 @@ describe("guard", () => {
     ]) {
       expect(refusedBy([kh, ...sub], before)).toBeNull();
     }
-    for (const sub of [[], ["nosuch"], ["keys"], ["keys", "type"], ["mouse", "scroll"], ["windows", "unsaved"], ["app", "unsaved"], ["--help"]]) {
+    for (const sub of [[], ["nosuch"], ["keys"], ["keys", "type"], ["mouse", "scroll"], ["windows", "unsaved"], ["app"], ["app", "quit"], ["--help"]]) {
       expect(refusedBy([kh, ...sub], before)).toBe("kh-subcommand");
     }
+    // windows close is known too, and closes only a window of the suite's (below).
+    expect(refusedBy([kh, "windows", "close", "42"], { backupHeld: false, ownedWindows: [42] })).toBeNull();
+  });
+
+  test("the app driver's open, osascript, code, codesign and agent-desktop argv are classified, while open -a and a quit of a never app stay refused", () => {
+    const root = "/w/koko/e2e";
+    const runTmp = "/var/folders/x/T/koko-e2e-r1/";
+    const ctx: GuardContext = { backupHeld: true, runTmp, ownedPids: [{ pid: 123, lstart: "x", lastRead: "x" }] };
+    for (const argv of [
+      ["open", "-b", "com.google.Chrome"],
+      ["open", "-g", "-b", "net.whatsapp.WhatsApp"],
+      ["open", "-n", "-g", "-b", "com.google.Chrome", "--args", `--user-data-dir=${runTmp}chrome-profile`, "--no-first-run", "--new-window", "data:text/html,<title>koko-e2e-c1</title>"],
+      ["open", "-n", "-g", "-b", "net.kovidgoyal.kitty", "--args", "--title", "koko-e2e-k1"],
+      ["open", "-n", "-g", `${root}/.build/KokoE2EWindow.app`, "--args", "--title", "koko-e2e-sink", "--frame", "0,33,400,300"],
+      ["open", "/Users/o/Applications/koko.spaces.app"],
+      ["osascript", "-e", 'tell application id "net.whatsapp.WhatsApp" to quit'],
+      ["osascript", "-e", 'tell application id "com.google.Chrome" to quit'],
+      ["osascript", "-e", 'tell application id "dev.diegorv.koko-spaces" to quit'],
+      ["osascript", "-e", 'tell application id "com.google.Chrome" to set titles to title of every window', "-e", "set text item delimiters to linefeed", "-e", "titles as text"],
+      ["osascript", "-e", `tell application id "com.apple.finder" to make new Finder window to POSIX file "${runTmp}finder-f1"`],
+      ["code", "-n", `${runTmp}vscode-c1`],
+      ["codesign", "--force", "--sign", "-", `${root}/.build/KokoE2EWindow.app`],
+      ["plutil", "-extract", "CFBundleIdentifier", "raw", `${root}/.build/KokoE2EWindow.app/Contents/Info.plist`],
+      ["plutil", "-extract", "CFBundleVersion", "raw", "-o", "-", "/Users/o/Applications/koko.spaces.app/Contents/Info.plist"],
+      ["ps", "-A", "-o", "pid=,ppid=,comm="],
+      ["ps", "-o", "args=", "-p", "123"],
+      ...["snapshot", "find", "click", "screenshot", "status", "list-displays"].map((v) => ["agent-desktop", v]),
+      ["swiftc", "-O", "-o", `${root}/.build/KokoE2EWindow.app/Contents/MacOS/KokoE2EWindow`, `${root}/native/KokoE2EWindow/main.swift`],
+    ]) {
+      expect(`${argv.join(" ")} -> ${refusedBy(argv, ctx)}`).toBe(`${argv.join(" ")} -> null`);
+    }
+    for (const [argv, rule] of [
+      [["open", "-a", "Google Chrome"], "open-by-name"],
+      [["open", "-na", "Google Chrome", "--args", "--new-window"], "open-by-name"],
+      [["open", "-b", "com.example.unknown"], "open-shape"],
+      [["open", "-b", "com.google.Chrome", "-F"], "open-shape"],
+      [["open", "/Applications/Google Chrome.app"], "open-shape"],
+      [["open", "-n", "/tmp/.build/KokoE2EWindow.app"], "open-shape"],
+      [["open", "https://example.com"], "open-shape"],
+      [["osascript", "-e", 'tell application id "com.apple.finder" to quit'], "osascript-never-quit"],
+      [["osascript", "-e", 'tell application id "com.googlecode.iterm2" to quit'], "osascript-never-quit"],
+      [["osascript", "-e", 'tell application id "dev.herdr.app" to quit'], "osascript-protected-app"],
+      [["osascript", "-e", 'tell application id "com.apple.Safari" to quit'], "osascript-quit-unknown"],
+      [["osascript", "-e", 'tell application id "com.apple.mail" to quit'], "osascript-quit-unknown"],
+      [["osascript", "-e", 'tell application id "net.whatsapp.WhatsApp" to quit', "-e", 'tell application id "com.apple.mail" to quit'], "osascript-quit-unknown"],
+      [["open", "-g", "-b", "com.google.Chrome"], "open-shape"],
+      [["open", "-n", "-g", "-b", "com.google.Chrome", "--args", "--new-window"], "open-shape"],
+      [["open", "-n", "-g", "-b", "com.google.Chrome", "--args", "--user-data-dir=/Users/o/Library/Application Support/Google/Chrome"], "open-shape"],
+      [["open", "-n", "-g", "-b", "com.google.Chrome", "--args", `--user-data-dir=${runTmp}chrome-profile`, "--user-data-dir=/Users/o/chrome"], "open-shape"],
+      [["code", "-n", "/Users/o/Dev/project"], "code-shape"],
+      [["code", "-n", `${runTmp}../../escape`], "code-shape"],
+      [["code", `${runTmp}vscode-c1`], "code-shape"],
+      [["codesign", "--force", "--sign", "-", "/Applications/Google Chrome.app"], "codesign-shape"],
+      [["codesign", "--remove-signature", `${root}/.build/KokoE2EWindow.app`], "codesign-shape"],
+      [["plutil", "-replace", "CFBundleIdentifier", "-string", "x", `${root}/.build/KokoE2EWindow.app/Contents/Info.plist`], "plutil-write"],
+      [["agent-desktop", "launch", "Google Chrome"], "agent-desktop-verb"],
+      [["agent-desktop", "close-app", "Herdr"], "agent-desktop-verb"],
+      [["agent-desktop", "list-windows"], "agent-desktop-verb"],
+      [["agent-desktop", "click", "@e1", "--headed"], "agent-desktop-headed"],
+      [["swiftc", "-O", "-o", `${root}/.build/KokoE2EWindow.app/Contents/MacOS/kh`, `${root}/native/KokoE2EWindow/main.swift`], "swiftc-shape"],
+    ] as const) {
+      expect(`${argv.join(" ")} -> ${refusedBy([...argv], ctx)}`).toBe(`${argv.join(" ")} -> ${rule}`);
+    }
+    // Without the run's temp folder no code -n passes.
+    expect(refusedBy(["code", "-n", `${runTmp}vscode-c1`], after)).toBe("code-shape");
+    // Without a pid of the suite's, a bare reopen of Chrome would start the owner's profile; without the run's
+    // temp folder no Chrome profile is the throwaway one.
+    expect(refusedBy(["open", "-b", "com.google.Chrome"], { backupHeld: true, runTmp })).toBe("open-shape");
+    expect(refusedBy(["open", "-n", "-g", "-b", "com.google.Chrome", "--args", `--user-data-dir=${runTmp}chrome-profile`], after)).toBe("open-shape");
+  });
+
+  test("kh app activate, windows focus and windows close are refused for a protected app, and close for a window the registry does not hold", () => {
+    const kh = "/w/koko/e2e/.build/kh";
+    const ctx: GuardContext = { backupHeld: true, protectedPids: [300], protectedWindows: [408394], ownedWindows: [5001] };
+    expect(refusedBy([kh, "app", "activate", "--pid", "300"], ctx)).toBe("kh-protected");
+    expect(refusedBy([kh, "app", "activate", "--pid", "301", "--cap-ms", "2000"], ctx)).toBeNull();
+    expect(refusedBy([kh, "windows", "focus", "408394", "--cap-ms", "2000"], ctx)).toBe("kh-protected");
+    expect(refusedBy([kh, "windows", "close", "408394"], ctx)).toBe("kh-protected");
+    expect(refusedBy([kh, "windows", "close", "5002"], ctx)).toBe("kh-close-unowned");
+    expect(refusedBy([kh, "windows", "close", "5002"], after)).toBe("kh-close-unowned");
+    expect(refusedBy([kh, "windows", "close", "5001"], ctx)).toBeNull();
+    expect(refusedBy([kh, "windows", "focus", "5001"], ctx)).toBeNull();
+  });
+
+  test("kill -TERM is allowed only for a registered pid whose lstart matches, and every other kill stays refused", () => {
+    const l = "Tue Nov 24 14:00:05 2026";
+    const ctx: GuardContext = {
+      backupHeld: true,
+      ownedPids: [
+        { pid: 700, lstart: l, lastRead: l },
+        { pid: 701, lstart: l, lastRead: "Tue Nov 24 15:12:00 2026" },
+        { pid: 702, lstart: l, lastRead: null },
+      ],
+    };
+    expect(refusedBy(["kill", "-TERM", "700"], ctx)).toBeNull();
+    expect(refusedBy(["/bin/kill", "-TERM", "700"], ctx)).toBeNull();
+    for (const argv of [
+      ["kill", "-TERM", "701"],
+      ["kill", "-TERM", "702"],
+      ["kill", "-TERM", "703"],
+      ["kill", "-KILL", "700"],
+      ["kill", "-9", "700"],
+      ["kill", "700"],
+      ["kill", "-TERM", "700", "701"],
+      ["kill", "-TERM", "-700"],
+      ["kill", "-TERM", "0"],
+    ]) {
+      expect(`${argv.join(" ")} -> ${refusedBy(argv, ctx)}`).toBe(`${argv.join(" ")} -> kill`);
+    }
+    expect(refusedBy(["kill", "-TERM", "700"], after)).toBe("kill");
   });
 
   test("kh runs only from an e2e/.build directory", () => {

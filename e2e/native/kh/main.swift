@@ -12,6 +12,7 @@ let subcommands: [(String, String)] = [
     ("windows", "list"), ("windows", "frame"), ("windows", "set-frame"), ("windows", "focus"), ("windows", "close"),
     ("windows", "minimize"), ("windows", "unminimize"), ("windows", "title"), ("windows", "focused"),
     ("windows", "controls"), ("windows", "press"), ("windows", "texts"), ("windows", "grab"),
+    ("app", "list"), ("app", "activate"), ("app", "unsaved"),
     ("displays", ""), ("session", ""), ("release-all", ""), ("selftest", ""),
 ]
 
@@ -40,6 +41,9 @@ let usageText = """
       kh windows press --pid <pid> --window-title <title> --button <title>
       kh windows texts --pid <pid> [--watch-ms <ms>] [--every-ms 50]
       kh windows grab <cg> --kind titlebar|edge:left|edge:right|edge:top|edge:bottom [--electron]
+      kh app list
+      kh app activate --pid <pid> [--cap-ms 2000]
+      kh app unsaved --pid <pid>
       kh displays
       kh session
       kh release-all
@@ -54,6 +58,7 @@ func dispatch(_ argv: [String]) throws -> [String: Any] {
     case "keys": return try keysCommand(rest)
     case "mouse": return try mouseCommand(rest)
     case "windows": return try windowsCommand(rest)
+    case "app": return try appCommand(rest)
     case "displays":
         _ = try Args(rest).exactly(0, "no arguments")
         return displaysCommand()

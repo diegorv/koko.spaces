@@ -88,6 +88,17 @@ export type KhTyped = { ok: true; typed: number; focused: KhElement | null };
 export type KhSetValue = { ok: true; value: string; selected: { location: number; length: number } };
 export type KhSelftest = { ok: boolean; cases: number; failed: { name: string; expected: string; actual: string }[] };
 
+/** `kh app list`: `NSWorkspace.shared.runningApplications`. */
+export type KhApp = { pid: number; bundle: string | null; name: string | null; activationPolicy: "regular" | "accessory" | "prohibited" };
+/** `kh app activate`: the app in front once `activate()` took. */
+export type KhActivated = { ok: true; frontmost: { pid: number; bundle: string | null } };
+/**
+ * One window of `kh app unsaved`. `sheet` is an `AXSheet` child, `dialog` a subrole of `AXDialog` or
+ * `AXSystemDialog`; `edited` is null when no AX attribute kh tries answers, and `editedAttr` names the one that did.
+ */
+export type KhUnsavedWindow = { id: number | null; subrole: string | null; sheet: boolean; dialog: boolean; edited: boolean | null; editedAttr: string | null };
+export type KhUnsaved = { pid: number; windows: KhUnsavedWindow[] };
+
 /** One of koko's prompts: text and keys go to this pid only, after kh confirms the prompt holds the focus. */
 export type KhPrompt = { kokoPid: number; title: string };
 

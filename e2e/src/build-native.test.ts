@@ -75,3 +75,46 @@ describe("build-native", () => {
     expect(existsSync(join(failing.root, ".build", "kh.sha"))).toBe(false);
   });
 });
+
+describe("build-native, the KokoE2EWindow app", () => {
+  test("the KokoE2EWindow build writes an app bundle with its plist and a stamp, and an unchanged source skips swiftc", async () => {
+    const root = mkdtempSync(join(tmpdir(), "window-build-"));
+    const native = join(root, "native", "KokoE2EWindow");
+    mkdirSync(native, { recursive: true });
+    writeFileSync(join(native, "main.swift"), "print(1)\n");
+    writeFileSync(join(native, "Info.plist"), "<plist>window</plist>\n");
+    const calls: string[][] = [];
+    const proc: Proc = {
+      spawned: 0,
+      async run(argv) {
+        calls.push(argv);
+        if (argv[0] === "swiftc") writeFileSync(argv[argv.indexOf("-o") + 1] as string, "binary");
+        const r: RunResult = { argv, exit: 0, signal: null, stdout: "", stderr: "", ms: 1, timedOut: false };
+        return r;
+      },
+      start() {
+        throw new Error("the build starts no long-lived child");
+      },
+    };
+    const app = join(root, ".build", "KokoE2EWindow.app");
+    const bin = join(app, "Contents", "MacOS", "KokoE2EWindow");
+    const build = () => buildNative("KokoE2EWindow", { proc, root });
+
+    expect(await build()).toBe("built");
+    expect(calls).toEqual([
+      ["swiftc", "-O", "-o", bin, join(native, "main.swift")],
+      ["codesign", "--force", "--sign", "-", app],
+    ]);
+    expect(readFileSync(join(app, "Contents", "Info.plist"), "utf8")).toBe("<plist>window</plist>\n");
+    // The plist is part of the stamp: an app bundle is its sources and its plist.
+    const want = createHash("sha256").update("Info.plist").update("<plist>window</plist>\n").update("main.swift").update("print(1)\n").digest("hex");
+    expect(nativeStamp("KokoE2EWindow", root)).toBe(want);
+    expect(readFileSync(join(root, ".build", "KokoE2EWindow.sha"), "utf8").trim()).toBe(want);
+
+    expect(await build()).toBe("up to date");
+    expect(calls).toHaveLength(2);
+    writeFileSync(join(native, "Info.plist"), "<plist>changed</plist>\n");
+    expect(await build()).toBe("built");
+    expect(calls).toHaveLength(4);
+  });
+});

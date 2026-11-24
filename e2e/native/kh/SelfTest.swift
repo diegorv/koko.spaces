@@ -63,6 +63,7 @@ private let phaseRule = "a shift phase list parses, and a phase shorter than 150
 private let allowProtectedRule = "--allow-protected is accepted by mouse drag only"
 private let usageRule = "the usage text lists every subcommand"
 private let displayRule = "an AppKit frame becomes a CG frame with the main display's height"
+private let activateRule = "kh app refuses to activate a protected bundle"
 
 extension HitInfo {
     fileprivate func changed(_ change: (inout HitInfo) -> Void) -> HitInfo {
@@ -250,6 +251,13 @@ func runSelfTest() -> [String: Any] {
 
     t.expect("\(displayRule): the main display", CGRect(x: 0, y: 0, width: 1470, height: 956), cgRect(fromAppKit: CGRect(x: 0, y: 0, width: 1470, height: 956), mainHeight: 956))
     t.expect("\(displayRule): a display above", CGRect(x: -242, y: -1080, width: 1920, height: 1080), cgRect(fromAppKit: CGRect(x: -242, y: 956, width: 1920, height: 1080), mainHeight: 956))
+
+    for bundle in ["dev.herdr.app", "dev.herdr.core", "com.t3tools.t3code"] {
+        t.expect("\(activateRule): \(bundle)", Verdict.refuse("protected_app"), activateVerdict(bundle: bundle))
+    }
+    for bundle in ["com.google.Chrome", "dev.diegorv.koko-e2e.window", nil] {
+        t.expect("\(activateRule): \(bundle ?? "no bundle") is allowed", Verdict.allow, activateVerdict(bundle: bundle))
+    }
 
     return ["ok": t.failed.isEmpty, "cases": t.cases, "failed": t.failed]
 }

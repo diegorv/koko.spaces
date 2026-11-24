@@ -1,6 +1,7 @@
 // Classifies every argv core/proc.ts is asked to spawn (spec §Safety, Herdr guard, second layer; D1 §4;
 // R3 S1-1 and S2-9). It has no state of its own and spawns nothing.
 import { basename, dirname, join, normalize, resolve, sep } from "node:path";
+import { catalog } from "../drivers/app-catalog";
 
 export type GuardContext = {
   backupHeld: boolean;
@@ -8,6 +9,15 @@ export type GuardContext = {
   pendingDir?: string;
   /** The `displayplacer` arguments of the restore file's `arrangement` entry, or null before one is saved. */
   arrangementArgs?: string[] | null;
+  /** The suite's pids (drivers/registry.ts): the registered lstart and the one read right before its use. */
+  ownedPids?: { pid: number; lstart: string; lastRead: string | null }[];
+  /** The CG ids of the suite's own windows: the only ones `kh windows close` may close. */
+  ownedWindows?: number[];
+  /** Herdr's and T3 Code's pids and CG ids, as preflight found them. */
+  protectedPids?: number[];
+  protectedWindows?: number[];
+  /** `<tmpdir>/koko-e2e-<runId>/`: the only folder `code -n` may open. */
+  runTmp?: string;
 };
 export type Classification = { allow: true } | { allow: false; rule: string; reason: string };
 
@@ -32,9 +42,20 @@ const findRuns = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
 const shells = new Set(["sh", "bash", "zsh"]);
 const defaultsWrites = new Set(["write", "delete", "import", "rename"]);
 const desktopInput = new Set(["press", "type", "drag", "set-value", "right-click"]);
+// The verbs drivers/desktop.ts builds; every other verb is refused.
+const desktopVerbs = new Set(["snapshot", "find", "click", "screenshot", "status", "list-displays"]);
+const catalogRows = Object.values(catalog);
+// The catalog apps `open -b` may name: every one but Herdr and T3 Code.
+const openableIds = new Set(catalogRows.filter((r) => r.protected !== true).map((r) => r.bundleId));
+// No scenario quits these (Finder relaunches itself; iTerm2 restores the owner's windows).
+const neverQuitIds = catalogRows.filter((r) => r.quit === "never").map((r) => r.bundleId);
+const chromeId = "com.google.Chrome";
+const plutilWrites = new Set(["-replace", "-insert", "-remove", "-convert", "-create"]);
 const launchctlStops = new Set(["kill", "stop", "bootout", "remove"]);
 const kokoReads = new Set(["ping", "state", "templates", "rules"]);
 const kokoDomain = "dev.diegorv.koko-spaces";
+// The only apps a script may quit: the catalog's quittable ones and koko itself (safety/koko-life.ts).
+const quittableIds = new Set([...catalogRows.filter((r) => r.quit !== "never" && r.protected !== true).map((r) => r.bundleId), kokoDomain]);
 const windowManager = "com.apple.WindowManager";
 // The settings the drags need off (owner decision 10; D1 §4 preflight list); nothing else of macOS is written.
 const windowManagerKeys = new Set(["EnableTilingByEdgeDrag", "EnableTopTilingByEdgeDrag", "EnableTilingOptionAccelerator", "EnableStandardClickToShowDesktop"]);
@@ -45,6 +66,7 @@ const khSubcommands: Record<string, readonly string[] | null> = {
   keys: ["post", "text", "set-value", "prompt-key"],
   mouse: ["drag", "click", "move"],
   windows: ["list", "frame", "set-frame", "focus", "close", "minimize", "unminimize", "title", "focused", "controls", "press", "texts", "grab"],
+  app: ["list", "activate", "unsaved"],
   displays: null,
   session: null,
   "release-all": null,
@@ -72,7 +94,9 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
   if (program === "pkill" || program === "killall") {
     return refuse("kill-by-name", `${program} matches processes by name, and the harness never kills by name`);
   }
-  if (program === "kill") return refuse("kill", "kill is refused: the guard cannot yet check a pid against one the harness started");
+  if (program === "kill") {
+    return killAllowed(args, ctx) ? { allow: true } : refuse("kill", "kill is refused but kill -TERM of a pid the registry holds whose lstart still matches");
+  }
 
   if (program === "osascript") {
     const script: string[] = [];
@@ -86,12 +110,34 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
       return refuse("osascript-protected-app", "the script could quit, close, kill, activate or type into Herdr or T3 Code");
     }
     if (appByName.test(text)) return refuse("osascript-app-by-name", 'the script addresses an app by name; use application id "…"');
+    if (/\bquit\b/i.test(text)) {
+      if (neverQuitIds.some((id) => text.includes(`application id "${id}"`))) {
+        return refuse("osascript-never-quit", "the script quits an app whose catalog policy is never");
+      }
+      const ids = [...text.matchAll(/application\s+id\s+"([^"]*)"/gi)].map((m) => m[1] as string);
+      if (ids.length === 0 || ids.some((id) => !quittableIds.has(id))) {
+        return refuse("osascript-quit-unknown", "a script may quit only a catalog app whose policy is not never, or koko");
+      }
+    }
     return { allow: true };
   }
 
-  if (program === "open" && args.some(namesProtected)) {
-    return refuse("open-protected-app", "opening Herdr or T3 Code would activate it and hand it the keyboard");
+  if (program === "open") {
+    if (args.some(namesProtected)) return refuse("open-protected-app", "opening Herdr or T3 Code would activate it and hand it the keyboard");
+    if (args.some((a) => /^-[a-zA-Z]*a[a-zA-Z]*$/.test(a))) return refuse("open-by-name", "open -a picks an app by name; the suite opens by bundle id");
+    return openAllowed(args, ctx) ? { allow: true } : refuse("open-shape", "open runs only -b <catalog bundle>, the suite's KokoE2EWindow.app or koko");
   }
+  if (program === "code") {
+    const [flag, path, ...rest] = args;
+    const ok = flag === "-n" && path !== undefined && rest.length === 0 && ctx.runTmp !== undefined && isUnder(path, ctx.runTmp);
+    return ok ? { allow: true } : refuse("code-shape", "code runs only as code -n <a folder in the run's temp folder>");
+  }
+  if (program === "codesign") {
+    const [force, sign, identity, target, ...rest] = args;
+    const ok = force === "--force" && sign === "--sign" && identity === "-" && target !== undefined && rest.length === 0 && target.endsWith(".app") && inE2eBuild(target);
+    return ok ? { allow: true } : refuse("codesign-shape", "codesign only ad-hoc signs an app bundle in e2e/.build");
+  }
+  if (program === "plutil" && args.some((a) => plutilWrites.has(a))) return refuse("plutil-write", "plutil may only read a plist");
 
   if (shells.has(program) && args.some((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a))) {
     return refuse("shell-string", `${program} -c runs a command string whose argv cannot be classified`);
@@ -127,7 +173,8 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
     const [group = "", sub] = args;
     const subs = khSubcommands[group];
     const known = subs !== undefined && (subs === null || (sub !== undefined && subs.includes(sub)));
-    return known ? { allow: true } : refuse("kh-subcommand", `kh has no subcommand ${[group, sub].filter(Boolean).join(" ") || "(none)"}`);
+    if (!known) return refuse("kh-subcommand", `kh has no subcommand ${[group, sub].filter(Boolean).join(" ") || "(none)"}`);
+    return khTargetAllowed(group, sub, args.slice(2), ctx);
   }
 
   if (deleters.has(program)) return refuse("delete-file", "files are deleted in-process only, never by a spawned program");
@@ -153,6 +200,7 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
     if (verb !== undefined && (desktopInput.has(verb) || verb.startsWith("key") || verb.startsWith("mouse"))) {
       return refuse("agent-desktop-input", `agent-desktop ${verb} posts input; the harness's input goes through kh`);
     }
+    if (verb === undefined || !desktopVerbs.has(verb)) return refuse("agent-desktop-verb", `agent-desktop ${verb ?? "(no verb)"} is not one drivers/desktop.ts uses`);
     return { allow: true };
   }
 
@@ -168,6 +216,52 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
   return { allow: true };
 }
 
+/** `app activate`, `windows focus` and `windows close` never reach Herdr or T3 Code, and `close` only the suite's windows. */
+function khTargetAllowed(group: string, sub: string | undefined, rest: readonly string[], ctx: GuardContext): Classification {
+  if (group === "app" && sub === "activate") {
+    const at = rest.indexOf("--pid");
+    const pid = at === -1 ? Number.NaN : Number(rest[at + 1]);
+    if (ctx.protectedPids?.includes(pid)) return refuse("kh-protected", "kh app activate would bring Herdr or T3 Code forward");
+  }
+  if (group === "windows" && (sub === "focus" || sub === "close")) {
+    const id = Number(rest[0]);
+    if (ctx.protectedWindows?.includes(id)) return refuse("kh-protected", `kh windows ${sub} of a Herdr or T3 Code window`);
+    if (sub === "close" && !(ctx.ownedWindows ?? []).includes(id)) return refuse("kh-close-unowned", "kh windows close of a window the registry does not hold");
+  }
+  return { allow: true };
+}
+
+/** `kill -TERM <pid>`, the pid registered and its lstart read right before matching the registered one. */
+function killAllowed(args: readonly string[], ctx: GuardContext): boolean {
+  const [signal, pid, ...rest] = args;
+  if (signal !== "-TERM" || pid === undefined || rest.length > 0 || !/^[1-9]\d*$/.test(pid)) return false;
+  const owned = ctx.ownedPids?.find((p) => p.pid === Number(pid));
+  return owned !== undefined && owned.lastRead === owned.lstart;
+}
+
+/**
+ * `open [-n] [-g] -b <bundle> [--args …]` for a catalog bundle, or `open [-n] [-g] <app> [--args …]` for the
+ * suite's KokoE2EWindow.app or koko's own app. Chrome only ever starts with the run's throwaway profile, and
+ * a bare `open -b` reopen of it passes only while the suite holds a pid (owner decision 12).
+ */
+function openAllowed(args: readonly string[], ctx: GuardContext): boolean {
+  const end = args.indexOf("--args");
+  const head = end === -1 ? args : args.slice(0, end);
+  const flags = head.filter((a) => a === "-n" || a === "-g");
+  const rest = head.filter((a) => a !== "-n" && a !== "-g");
+  if (flags.length !== new Set(flags).size) return false;
+  if (rest[0] === "-b" && rest[1] === chromeId && rest.length === 2) {
+    if (end === -1) return flags.length === 0 && (ctx.ownedPids ?? []).length > 0;
+    const dirs = args.slice(end + 1).filter((a) => a.startsWith("--user-data-dir"));
+    return ctx.runTmp !== undefined && dirs.length === 1 && dirs[0] === `--user-data-dir=${join(ctx.runTmp, "chrome-profile")}`;
+  }
+  if (rest[0] === "-b") return rest.length === 2 && openableIds.has(rest[1] as string);
+  if (rest.length !== 1) return false;
+  const target = normalize(rest[0] as string);
+  if (basename(target) === "koko.spaces.app") return true;
+  return basename(target) === "KokoE2EWindow.app" && inE2eBuild(target);
+}
+
 /** A file directly in an `e2e/.build` directory. */
 function inE2eBuild(path: string): boolean {
   const dir = dirname(normalize(path));
@@ -180,8 +274,13 @@ function swiftcBuild(args: readonly string[]): boolean {
   if (optimize !== "-O" || flag !== "-o" || output === undefined || sources.length === 0) return false;
   const out = normalize(output);
   const name = basename(out);
-  if (!inE2eBuild(out) || !/^[A-Za-z0-9-]+$/.test(name)) return false;
-  const native = join(dirname(dirname(out)), "native", name);
+  if (!/^[A-Za-z0-9-]+$/.test(name)) return false;
+  // `<e2e>/.build/<name>`, or the executable of `<e2e>/.build/<name>.app`.
+  const bundle = dirname(dirname(dirname(out)));
+  const inApp = out.endsWith(join(`${name}.app`, "Contents", "MacOS", name)) && inE2eBuild(bundle);
+  if (!inE2eBuild(out) && !inApp) return false;
+  const build = inApp ? dirname(bundle) : dirname(out);
+  const native = join(dirname(build), "native", name);
   return sources.every((s) => s.endsWith(".swift") && dirname(normalize(s)) === native);
 }
 

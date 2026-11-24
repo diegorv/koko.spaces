@@ -20,7 +20,7 @@
 
 **Blocked by:** 03, 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -212,16 +212,18 @@ Test first (each fails before the change):
 - `build-native.test.ts`:
   - `"the KokoE2EWindow build writes an app bundle with its plist and a stamp, and an unchanged source skips swiftc"`.
 
-- [ ] Test first: every case named under Test first fails before the change and passes after.
-- [ ] `bun run e2e:build` builds `kh` and `e2e/.build/KokoE2EWindow.app`. `plutil -extract CFBundleIdentifier raw e2e/.build/KokoE2EWindow.app/Contents/Info.plist` prints `dev.diegorv.koko-e2e.window`.
-- [ ] `e2e/.build/kh selftest` and `e2e/.build/KokoE2EWindow.app/Contents/MacOS/KokoE2EWindow --selftest` both exit 0.
-- [ ] Guard: a static test asserts that no non-test source under `e2e/src/drivers/` (`*.test.ts` excluded) contains `open -a`, `pkill`, `killall`, `--headed` or `tell application "` (an app by name).
-- [ ] Guard: `bun test` never spawns `open`, `osascript`, `agent-desktop` or `kill` for real (every driver test uses a fake `Proc`; a check over the argv the fakes received).
-- [ ] `app-catalog.probed.ts` exists with every value `null` and a header naming `bun run e2e:probe` (Issue 07) as its generator.
-- [ ] `cd e2e && bun test && bun run typecheck` passes, and so do the typecheck check and the full suite of `.agent-relay-lite/config.json`.
+- [x] Test first: every case named under Test first fails before the change and passes after.
+- [x] `bun run e2e:build` builds `kh` and `e2e/.build/KokoE2EWindow.app`. `plutil -extract CFBundleIdentifier raw e2e/.build/KokoE2EWindow.app/Contents/Info.plist` prints `dev.diegorv.koko-e2e.window`.
+- [x] `e2e/.build/kh selftest` and `e2e/.build/KokoE2EWindow.app/Contents/MacOS/KokoE2EWindow --selftest` both exit 0.
+- [x] Guard: a static test asserts that no non-test source under `e2e/src/drivers/` (`*.test.ts` excluded) contains `open -a`, `pkill`, `killall`, `--headed` or `tell application "` (an app by name).
+- [x] Guard: `bun test` never spawns `open`, `osascript`, `agent-desktop` or `kill` for real (every driver test uses a fake `Proc`; a check over the argv the fakes received).
+- [x] `app-catalog.probed.ts` exists with every value `null` and a header naming `bun run e2e:probe` (Issue 07) as its generator.
+- [x] `cd e2e && bun test && bun run typecheck` passes, and so do the typecheck check and the full suite of `.agent-relay-lite/config.json`.
 
 ## Comments
 
 - 2026-11-24, from Issue 03 review (finding 4, a nit): `e2e/src/run.ts` finds each scenario's events-log slice by counting `unmet` calls, which depends on the runner calling `unmet` exactly once per scenario, in `selected` order. A runner change would put lines in the wrong slice without any test failing. If this Issue touches `dsl/runner.ts`, give it an `onScenarioStart(id)` hook (or put `events` marks into `ScenarioResult`) instead.
 
 - 2026-11-24, from Issue 02 review (finding 8, a nit), passed on by Issue 04's review because this Issue wires kh into the runner: `e2e/src/safety/owner.ts` gives the owner-input reason as "you used the Mac at HH:MM:SS", without the spec's "during <scenario> step <n>", because the runner does not expose the running step. Add the scenario and step here.
+
+- 2026-11-24, branch `issue/05-apps-the-throwaway-window-the-throwaway-chrome-profile-and-agent-desktop`: added `kh`-backed app drivers, the throwaway `KokoE2EWindow.app`, the throwaway Chrome profile, the agent-desktop driver, the guard rules and the null `app-catalog.probed.ts`. A fix round after review 1 tightened the guard's quit and Chrome rules and the app driver's window checks. Tests: full suite at ed32688 exit 0 (swift test 1129 tests in 80 suites; bun test 250 pass, 0 fail; typecheck pass). Reviews: round 1 APPROVED, round 2 APPROVED. Carried to Issue 06: the bare `open -b com.google.Chrome` reopen in `e2e/src/core/guard.ts` passes with any owned suite pid, not only a Chrome pid; needs the app in `guardFacts().ownedPids` and a refused row.
