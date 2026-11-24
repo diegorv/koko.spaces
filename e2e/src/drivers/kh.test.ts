@@ -144,6 +144,7 @@ describe("drivers/kh", () => {
       [() => k.unminimize(5), ["windows", "unminimize", "5"], undefined],
       [() => k.title(5), ["windows", "title", "5"], "Inbox"],
       [() => k.focused(), ["windows", "focused"], replies["windows focused"]],
+      [() => k.focused(900), ["windows", "focused", "--pid", "900"], replies["windows focused"]],
       [() => k.controls(900), ["windows", "controls", "--pid", "900"], (replies["windows controls"] as { windows: unknown }).windows],
       [() => k.pressButton(900, "Name this workspace", "OK"), ["windows", "press", "--pid", "900", "--window-title", "Name this workspace", "--button", "OK"], undefined],
       [() => k.texts(900), ["windows", "texts", "--pid", "900"], replies["windows texts"]],

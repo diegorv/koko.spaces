@@ -150,6 +150,19 @@ func runSelfTest() -> [String: Any] {
     t.expect("\(promptRule): a text area", false, isPrompt(FocusedElement(pid: 900, bundle: nil, role: "AXTextArea", subrole: nil, window: 7, windowTitle: "Name"), kokoPid: 900, title: "Name"))
     t.expect("\(promptRule): no window title", false, isPrompt(FocusedElement(pid: 900, bundle: nil, role: "AXTextField", subrole: nil, window: nil, windowTitle: nil), kokoPid: 900, title: "Name"))
     t.expect("\(promptRule): unreadable", false, isPrompt(nil, kokoPid: 900, title: "Name"))
+    // koko's prompt is a non-activating panel: the system-wide read names the front app (live run 1, Issue 23).
+    let front = FocusedElement(pid: 500, bundle: "dev.diegorv.koko-e2e.window", role: "AXWindow", subrole: "AXStandardWindow", window: 42, windowTitle: "sink")
+    t.expect("\(promptRule): koko's own focus first", field, promptFocus([field, front], kokoPid: 900, title: "Name"))
+    t.expect("\(promptRule): the system-wide read when koko's is not the prompt", field, promptFocus([nil, field], kokoPid: 900, title: "Name"))
+    t.expect("\(promptRule): neither is the prompt", nil, promptFocus([nil, front], kokoPid: 900, title: "Name"))
+
+    // A window with no focusable view (KokoE2EWindow) has no focused element: its window stands in.
+    t.expect("\(focusRule): an element wins over its window", plain, effectiveFocus(element: plain, frontWindow: front))
+    t.expect("\(focusRule): no element, the front window", front, effectiveFocus(element: nil, frontWindow: front))
+    t.expect("\(focusRule): the sink's window takes a window key", .allow, verdict("a", .window(42), focused: effectiveFocus(element: nil, frontWindow: front)))
+    let herdrWindow = FocusedElement(pid: 77, bundle: "dev.herdr.app", role: "AXWindow", subrole: "AXStandardWindow", window: 42, windowTitle: "Herdr")
+    t.expect("\(focusRule): Herdr's window with no element still refuses", .refuse("protected_focus"), verdict("a", .window(42), focused: effectiveFocus(element: nil, frontWindow: herdrWindow)))
+    t.expect("\(focusRule): nothing at all stays unreadable", .refuse("focus_unreadable"), verdict("a", .window(42), focused: effectiveFocus(element: nil, frontWindow: nil)))
 
     t.expect("\(pidRule): protected pid", .refuse("protected_pid"), verdict("cmd+n", .pid(77, window: nil), focused: plain, pidBundle: "dev.herdr.app"))
     t.expect("\(pidRule): T3 Code pid", .refuse("protected_pid"), verdict("cmd+h", .pid(77, window: nil), focused: plain, pidBundle: "com.t3tools.t3code"))

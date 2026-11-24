@@ -6,13 +6,17 @@ import { desk, errorText, noAnswer, sinkOn, type Probe, type ProbeContext } from
 
 const title = "New workspace";
 
-/** ⌃⌥⌘N, then the focused element once koko's text field holds the focus (3 s). */
+/**
+ * ⌃⌥⌘N, then the focus once koko's own read (`appElement`) shows its text field in the prompt (3 s). The
+ * system-wide `element` is recorded beside it: R2 F5 asks whether it names the field too.
+ */
 async function openPrompt(ctx: ProbeContext, kokoPid: number) {
   await ctx.kh.press("ctrl+alt+cmd+n", { global: true });
   const r = await until(
     async () => {
-      const f = await ctx.kh.focused();
-      return f.element?.pid === kokoPid && f.element.role === "AXTextField" ? f : undefined;
+      const f = await ctx.kh.focused(kokoPid);
+      const field = f.appElement ?? null;
+      return field?.pid === kokoPid && field.role === "AXTextField" && field.windowTitle === title ? f : undefined;
     },
     { everyMs: 100, capMs: 3_000, what: "koko's New workspace field to hold the focus", clock: ctx.clock },
   );
@@ -37,7 +41,8 @@ export const p13: Probe = {
       await ctx.kh.focus(sink.cg);
       const focused = await openPrompt(ctx, kokoPid);
       if (focused === null) return noAnswer(`no answer: ⌃⌥⌘N gave koko's ${title} field no focus within 3 s`, facts);
-      facts.focused = { frontApp: focused.app, frontBundle: focused.bundle, element: focused.element };
+      facts.focused = { frontApp: focused.app, frontBundle: focused.bundle, element: focused.element, kokoElement: focused.appElement ?? null };
+      facts.systemWideShowsField = focused.element?.pid === kokoPid && focused.element.role === "AXTextField";
       facts.frontIsNotKoko = focused.pid !== kokoPid;
       const tree = (await ctx.kh.controls(kokoPid)).find((w) => w.title === title);
       facts.promptTree = tree ?? null;

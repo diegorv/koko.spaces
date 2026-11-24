@@ -26,7 +26,7 @@ export type KhFrame = { id: number; frame: KhRect; minimized: boolean | null; ax
 export type KhElement = { pid: number; bundle: string | null; role: string | null; subrole: string | null; window: number | null; windowTitle: string | null };
 
 /** `kh windows focused`: the front app, its focused window, and the focused element, which a koko prompt holds while another app stays in front. */
-export type KhFocused = { app: string | null; bundle: string | null; pid: number | null; window: number | null; element: KhElement | null };
+export type KhFocused = { app: string | null; bundle: string | null; pid: number | null; window: number | null; element: KhElement | null; appElement?: KhElement | null };
 
 export type KhGrabKind = "titlebar" | "edge:left" | "edge:right" | "edge:top" | "edge:bottom";
 /** `point: null` means no safe point: the scenario takes the hotkey or CLI path and records CHECK. */

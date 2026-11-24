@@ -261,7 +261,8 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
     async title(id: number): Promise<string> {
       return (await read<{ title: string }>(["windows", "title", String(id)])).title;
     },
-    focused: () => read<KhFocused>(["windows", "focused"]),
+    /** With `pid`, `appElement` is that app's own focused element: koko's non-activating prompt shows there only. */
+    focused: (pid?: number) => read<KhFocused>(["windows", "focused", ...(pid === undefined ? [] : ["--pid", String(pid)])]),
     async controls(pid: number): Promise<KhControls[]> {
       return (await read<{ windows: KhControls[] }>(["windows", "controls", "--pid", String(pid)])).windows;
     },

@@ -100,9 +100,9 @@ private func parsePrompt(_ a: Args) throws -> Prompt {
 
 /// The focused element when it is koko's prompt; otherwise a `not_prompt` refusal, and nothing is posted.
 private func checkPrompt(_ p: Prompt, typed: Int? = nil) throws -> (FocusedElement, AXUIElement) {
-    let focused = readFocused()
-    guard let focused, isPrompt(focused.0, kokoPid: p.kokoPid, title: p.title) else {
-        var detail: [String: Any] = ["focused": orNull(focused?.0.json), "promptTitle": p.title]
+    let reads = [readFocused(inApp: p.kokoPid), readFocused()]
+    guard let hit = promptFocus(reads.map { $0?.0 }, kokoPid: p.kokoPid, title: p.title), let focused = reads.first(where: { $0?.0 == hit }) ?? nil else {
+        var detail: [String: Any] = ["focused": orNull(reads[1]?.0.json), "kokoFocused": orNull(reads[0]?.0.json), "promptTitle": p.title]
         if let typed { detail["typed"] = typed }
         throw KhExit.refused("not_prompt", detail: detail)
     }

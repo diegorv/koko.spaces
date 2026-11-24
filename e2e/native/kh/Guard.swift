@@ -69,6 +69,20 @@ func postVerdict(combo: Combo, target: KeyTarget, focused: FocusedElement?, pidB
     return .allow
 }
 
+/// The focus `keys post` checks: the focused element, or, when no element holds it (a window with no
+/// focusable view, such as KokoE2EWindow), the front app's focused window. The front app's bundle is what
+/// the protected-app check reads either way.
+func effectiveFocus<T>(element: T?, frontWindow: @autoclosure () -> T?) -> T? {
+    element ?? frontWindow()
+}
+
+/// The first read that is koko's prompt. koko's prompt is a non-activating panel, so the system-wide read
+/// names the front app (live run 1, Issue 23); koko's own app read comes first. Prompt keys are pid-posted to
+/// koko, so trusting koko's own read cannot send them to another app.
+func promptFocus(_ reads: [FocusedElement?], kokoPid: pid_t, title: String) -> FocusedElement? {
+    reads.compactMap { $0 }.first { isPrompt($0, kokoPid: kokoPid, title: title) }
+}
+
 /// koko's prompt holds the keys: an AXTextField of koko's pid in the window titled `title`. The prompt is a
 /// non-activating panel, so the front app stays whatever it was (R2 F5); only the focused element tells.
 func isPrompt(_ focused: FocusedElement?, kokoPid: pid_t, title: String) -> Bool {

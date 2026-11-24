@@ -122,11 +122,25 @@ func axWindow(for id: CGWindowID) -> (AXUIElement, CGWin)? {
     return w.map { ($0, info) }
 }
 
-/// The system-wide focused element and its window, or nil when AX cannot say.
+/// The system-wide focused element and its window, or the front app's focused window when no element holds
+/// the focus (`effectiveFocus`); nil when AX cannot say.
 func readFocused() -> (FocusedElement, AXUIElement)? {
     let system = AXUIElementCreateSystemWide()
     AXUIElementSetMessagingTimeout(system, 1.0)
-    guard let focused = element(attr(system, kAXFocusedUIElementAttribute)) else { return nil }
+    return effectiveFocus(
+        element: element(attr(system, kAXFocusedUIElementAttribute)).flatMap(focusRead),
+        frontWindow: element(attr(system, kAXFocusedApplicationAttribute)).flatMap { element(attr($0, kAXFocusedWindowAttribute)) }.flatMap(focusRead))
+}
+
+/// The focused element of one app, as that app keeps it; a non-activating panel's field shows here.
+func readFocused(inApp pid: pid_t) -> (FocusedElement, AXUIElement)? {
+    let app = appElement(pid)
+    AXUIElementSetMessagingTimeout(app, 1.0)
+    return element(attr(app, kAXFocusedUIElementAttribute)).flatMap(focusRead)
+}
+
+/// What one focused AX element tells: its pid, bundle, role and window.
+private func focusRead(_ focused: AXUIElement) -> (FocusedElement, AXUIElement)? {
     var pid: pid_t = 0
     guard AXUIElementGetPid(focused, &pid) == .success else { return nil }
     let role = attr(focused, kAXRoleAttribute) as? String
@@ -144,12 +158,15 @@ private func frontApp() -> (app: NSRunningApplication?, window: CGWindowID?) {
     return (front, window)
 }
 
-private func focusedJSON() -> [String: Any] {
+/// With `pid`, `appElement` is that app's own focused element (`readFocused(inApp:)`).
+private func focusedJSON(pid: pid_t? = nil) -> [String: Any] {
     let (app, window) = frontApp()
-    return [
+    var out: [String: Any] = [
         "app": orNull(app?.localizedName), "bundle": orNull(app?.bundleIdentifier), "pid": orNull(app.map { Int($0.processIdentifier) }),
         "window": orNull(window.map { Int($0) }), "element": orNull(readFocused()?.0.json),
     ]
+    if let pid { out["appElement"] = orNull(readFocused(inApp: pid)?.0.json) }
+    return out
 }
 
 private func notFound(_ id: CGWindowID) -> KhExit {
@@ -198,8 +215,9 @@ func windowsCommand(_ argv: [String]) throws -> [String: Any] {
         let (w, _, _) = try oneWindow(rest)
         return ["title": attr(w, kAXTitleAttribute) as? String ?? ""]
     case "focused":
-        _ = try Args(rest).exactly(0, "no arguments")
-        return focusedJSON()
+        let a = try Args(rest, valued: ["pid"])
+        _ = try a.exactly(0, "no arguments")
+        return focusedJSON(pid: try a.int("pid").map { pid_t($0) })
     case "controls": return try windowsControls(rest)
     case "press": return try windowsPress(rest)
     case "texts": return try windowsTexts(rest)
