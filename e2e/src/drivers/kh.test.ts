@@ -188,7 +188,7 @@ describe("drivers/kh", () => {
       postArgv("cmd+h", "--pid", "9"),
       postArgv("cmd+w", "--expect-window", "5"),
     ]);
-    expect(KEY_MODIFIER_EVENTS).toBe("flags");
+    expect(KEY_MODIFIER_EVENTS).toBe("flags-changed");
   });
 
   test("arming took the focus to the sink, so a press to a window right after it focuses that window again", async () => {

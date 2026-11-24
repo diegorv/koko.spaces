@@ -133,7 +133,7 @@ describe("drivers/wire", () => {
 
     const posts = h.order.filter((l) => l.startsWith("kh keys post"));
     // The AW shows workspace 2: the canary re-asserts it, then the press itself goes out.
-    expect(posts).toEqual(["kh keys post ctrl+alt+cmd+2 --global --mod-events flags", "kh keys post ctrl+alt+cmd+1 --global --mod-events flags"]);
+    expect(posts).toEqual(["kh keys post ctrl+alt+cmd+2 --global --mod-events flags-changed", "kh keys post ctrl+alt+cmd+1 --global --mod-events flags-changed"]);
     expect(h.waits).toEqual(["^hotkey switchToNumber 2\\b", "^hotkey switchToNumber 1\\b"]);
     const canary = h.order.indexOf("wait ^hotkey switchToNumber 2\\b");
     const close = h.order.findIndex((l) => l.startsWith("kh windows close"));

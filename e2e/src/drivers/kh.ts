@@ -34,10 +34,11 @@ export const khBin = join(resolve(import.meta.dir, "../.."), ".build", "kh");
 
 /**
  * How `keys post` sends a combo's modifiers: on the key events only, or as flagsChanged events around the
- * key as well. R2 F1 expects flags-only to reach Carbon; Issue 07's probe records whether it does.
+ * key as well. R2 F1 expected flags-only to reach Carbon; on the owner's Mac it missed hotkeys, and probe
+ * P01 picked flags-changed (`e2e/probed.md`, P01).
  */
 export type ModifierEvents = "flags" | "flags-changed";
-export const KEY_MODIFIER_EVENTS: ModifierEvents = "flags";
+export const KEY_MODIFIER_EVENTS: ModifierEvents = "flags-changed";
 
 /** A safety rule said no (kh exit 3), or the hotkeys are not armed. */
 export class KhRefused extends Error {
