@@ -18,7 +18,7 @@ The harness's own tests join every Issue's checks (owner decision 18): `.agent-r
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -144,14 +144,16 @@ Test first (each fails before the change):
 - `static/no-spawn.test.ts`: "only core/proc.ts spawns a process". `static/no-sleep.test.ts`: "only core/clock.ts uses a timer and only core/poll.ts sleeps". `static/scenario-lint.test.ts`: "every scenario passes the lint"; "the lint rejects a missing story, catches or leaves, an empty never, a step without a why, a last step without a check, a bad or repeated checkpoint name, an as-built reference to a missing file or heading, an unchanged check whose handledBy matches the empty line, and an after that names no scenario or makes a cycle"; "no file under scenarios has a name bun collects as a test".
 - `run.test.ts`: "without E2E_LIVE=1 the run refuses with exit 2 and spawns nothing"; "--list works without E2E_LIVE and prints harness-00"; "with E2E_LIVE=1 harness-00 passes and writes report.md and report.json, and the scenario spawns nothing" (fake proc for git, temp `runsRoot` and `latestLink`).
 
-- [ ] Test first: every case named under Test first fails before the change and passes after.
-- [ ] `cd e2e && bun test` passes, including the three static self-tests, and `bun run typecheck` passes with `strict` and `noUncheckedIndexedAccess`.
-- [ ] `cd e2e && bun run e2e --list` prints exactly `harness-00\tThe harness writes its report and touches nothing\ttags: harness\tstart: nothing` and exits 0.
-- [ ] `.agent-relay-lite/config.json` has `"suite": "swift test && cd e2e && bun test && bun run typecheck"` and `"setup": "swift package resolve && cd e2e && bun install --frozen-lockfile"`; every other key is unchanged.
-- [ ] `.gitignore` has `e2e/node_modules/` and `e2e/out/`; `e2e/bun.lock` is committed.
-- [ ] `e2e/bunfig.toml` sets `[test] root = "src"`; `e2e/tsconfig.json` includes `src` and `scenarios`.
-- [ ] No file under `e2e/` spawns a process outside `src/core/proc.ts` or sleeps outside `src/core/poll.ts` (the static tests prove it).
-- [ ] `run.test.ts`'s report for `harness-00` holds the step's `why`, the three checkpoints with their statuses, the summary row and the empty sections.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named under Test first fails before the change and passes after.
+- [x] `cd e2e && bun test` passes, including the three static self-tests, and `bun run typecheck` passes with `strict` and `noUncheckedIndexedAccess`.
+- [x] `cd e2e && bun run e2e --list` prints exactly `harness-00\tThe harness writes its report and touches nothing\ttags: harness\tstart: nothing` and exits 0.
+- [x] `.agent-relay-lite/config.json` has `"suite": "swift test && cd e2e && bun test && bun run typecheck"` and `"setup": "swift package resolve && cd e2e && bun install --frozen-lockfile"`; every other key is unchanged.
+- [x] `.gitignore` has `e2e/node_modules/` and `e2e/out/`; `e2e/bun.lock` is committed.
+- [x] `e2e/bunfig.toml` sets `[test] root = "src"`; `e2e/tsconfig.json` includes `src` and `scenarios`.
+- [x] No file under `e2e/` spawns a process outside `src/core/proc.ts` or sleeps outside `src/core/poll.ts` (the static tests prove it).
+- [x] `run.test.ts`'s report for `harness-00` holds the step's `why`, the three checkpoints with their statuses, the summary row and the empty sections.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-24, branch `issue/01-the-e2e-harness-runs-an-empty-scenario-and-writes-its-report`: the Bun/TypeScript e2e harness (clock, poll, guard, proc, scenario runner, Markdown and JSON report, static self-tests, scenario lint) runs `harness-00` behind `E2E_LIVE=1`; the relay suite and setup include the harness. Review fixes: guard refuses osascript shell strings (also JXA `doShellScript`), wrapper programs (`nice`, `time`, `timeout`, `exec`, `arch`, `command`, `caffeinate` with an operand, `find -exec`), launchctl stops of Herdr or T3 Code and domain-wide bootout/reboot; `start` drains stderr; a skipped scenario names what it comes after; `|` escaped in the summary table. Tests: full `swift test` at 97636cc exit 0 (1129 tests in 80 suites and 395 in 44 suites passed); `cd e2e && bun test` 74 pass, 0 fail; `bun run typecheck` exit 0. Reviews: round 1 CHANGES_REQUESTED, round 2 APPROVED, round 3 APPROVED (one minor and one nit left open: `find -delete` and the `login/` and trailing-slash launchctl domains).

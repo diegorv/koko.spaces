@@ -1,0 +1,219 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, readlinkSync, statSync, symlinkSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { renderJson } from "./json";
+import { renderMarkdown } from "./markdown";
+import { makeReport, runVerdict, type CheckResult, type ScenarioResult, type StepResult } from "./model";
+import { writeReport } from "./write";
+
+const check = (o: Partial<CheckResult> & Pick<CheckResult, "name" | "status">): CheckResult => ({
+  expect: "it holds",
+  expected: "e",
+  actual: "a",
+  seenBy: "s",
+  facts: [],
+  ...o,
+});
+
+const step = (o: Partial<StepResult> & Pick<StepResult, "n" | "status">): StepResult => ({
+  text: `step ${o.n}`,
+  driver: "cli",
+  why: `reason ${o.n}`,
+  ms: 100,
+  checks: [],
+  notes: [],
+  ...o,
+});
+
+const scenarioResult = (o: Partial<ScenarioResult> & Pick<ScenarioResult, "id" | "status">): ScenarioResult => ({
+  title: `title of ${o.id}`,
+  story: "a story",
+  catches: "a bug",
+  tags: ["t"],
+  ms: 1_500,
+  start: { kind: "nothing", why: "nothing to build" },
+  reason: null,
+  never: ["no Herdr key", "no T3 quit"],
+  steps: [],
+  leaves: "the desk",
+  events: null,
+  ...o,
+});
+
+const failing = scenarioResult({
+  id: "day-01",
+  status: "FAIL",
+  start: { kind: "rebuilt", why: "rebuilt, because build-01 failed" },
+  steps: [
+    step({
+      n: 1,
+      status: "FAIL",
+      text: "Snap GitHub Desktop into zone 2 with ⌃⌥⌘F2",
+      driver: "hotkey",
+      why: "the owner's own move",
+      settle: { kind: "frames", ms: 410, capped: false },
+      checks: [
+        check({ name: "day01.c1 gh-in-zone-2", status: "PASS", expect: "GitHub Desktop fills zone 2", actual: "x 718, w 942", tolerance: "±2 pt" }),
+        check({
+          name: "day01.c2 stack-of-two",
+          status: "FAIL",
+          expect: "zone 2 holds GitHub Desktop and VS Code",
+          expected: "VS Code at y 84",
+          actual: "VS Code at y 54",
+          seenBy: "AX frame of window 41234",
+          shot: "shots/day-01-c2.png",
+        }),
+        check({
+          name: "day01.c3 dock-click",
+          status: "CHECK",
+          expect: "a Dock click switches the MacBook",
+          expected: "MacBook switched",
+          actual: "not seen",
+          seenBy: "events log",
+          asBuilt: "docs/spec/displays.md#Dock clicks",
+        }),
+        check({ name: "day01.c4 note", status: "INFO", actual: "rev 31" }),
+      ],
+      notes: ["koko logged: switch 2 on AW"],
+    }),
+    step({ n: 2, status: "SKIP", reason: "because step 1 failed", checks: [check({ name: "day01.c5 x", status: "SKIP", reason: "because step 1 failed" })] }),
+  ],
+});
+const passing = scenarioResult({
+  id: "build-01",
+  status: "PASS",
+  steps: [step({ n: 1, status: "PASS", checks: [check({ name: "build01.c1 ok", status: "PASS", asBuilt: "docs/spec/x.md" })] })],
+});
+
+const model = (scenarios: ScenarioResult[], abortReason: string | null = null) =>
+  makeReport({
+    runId: "20261124-101500-abc1234",
+    startedAt: Date.UTC(2026, 10, 24, 10, 15, 0),
+    finishedAt: Date.UTC(2026, 10, 24, 10, 16, 3),
+    git: { sha: "abc1234", dirty: true },
+    filters: ["--only day-*"],
+    scenarios,
+    abortReason,
+  });
+
+describe("report", () => {
+  test("the JSON report parses back to the same model", () => {
+    const m = model([passing, failing]);
+    expect(JSON.parse(renderJson(m))).toEqual(m);
+    expect(renderJson(m).endsWith("}\n")).toBe(true);
+    expect(m.schema).toBe(1);
+    expect(m.counts).toEqual({ PASS: 1, FAIL: 1, CHECK: 0, SKIP: 0, INFO: 0 });
+  });
+
+  test("the Markdown report opens with the verdict and the summary table, then one section per scenario", () => {
+    const md = renderMarkdown(model([passing, failing]));
+    const lines = md.split("\n");
+    expect(lines[0]).toBe("# koko e2e run 20261124-101500-abc1234");
+    expect(md).toContain("Verdict: **FAIL**, 2 scenarios: 1 PASS, 1 FAIL, 0 CHECK, 0 SKIP, in 63.0 s");
+    expect(md).toContain("- Git: abc1234 (dirty)");
+    expect(md).toContain("- Filters: --only day-*");
+    expect(md).toContain("| Scenario | Title | Result | Checks ✔/✘/? | Time |");
+    expect(md).toContain("| build-01 | title of build-01 | PASS | 1/0/0 | 1.5 s |");
+    expect(md).toContain("| day-01 | title of day-01 | FAIL | 1/1/1 | 1.5 s |");
+    const order = ["## Summary", "## build-01: title of build-01", "## day-01: title of day-01", "## Works as built, maybe not as you expect", "## Leftovers", "## Probe facts", "## Teardown"];
+    const at = order.map((h) => lines.indexOf(h));
+    expect(at.every((i) => i > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(md).toContain("Story: a story");
+    expect(md).toContain("Catches: a bug");
+    expect(md).toContain("Start: rebuilt, because build-01 failed");
+    expect(md).toContain("Never: no Herdr key; no T3 quit");
+    expect(md).toContain("1. Snap GitHub Desktop into zone 2 with ⌃⌥⌘F2 (hotkey: the owner's own move), FAIL, settled in 410 ms");
+    expect(md).toContain("2. step 2 (cli: reason 2), SKIP, because step 1 failed");
+    expect(md).toContain("✔ day01.c1 gh-in-zone-2: GitHub Desktop fills zone 2: x 718, w 942 (±2 pt)");
+    expect(md).toContain("ℹ day01.c4 note: rev 31");
+    expect(md).toContain("– day01.c5 x: skipped, because step 1 failed");
+    expect(md).toContain("[screenshot](shots/day-01-c2.png)");
+    expect(md).toContain("koko logged: switch 2 on AW");
+    expect(md).toContain("Leaves: the desk");
+  });
+
+  test("a | in a summary-table cell is escaped so the table keeps its columns", () => {
+    const md = renderMarkdown(model([scenarioResult({ id: "x-01", status: "PASS", title: "zone 1 | zone 2" })]));
+    expect(md).toContain("| x-01 | zone 1 \\| zone 2 | PASS | 0/0/0 | 1.5 s |");
+  });
+
+  test("a failed or unsure check prints expected, actual and seen by on three lines", () => {
+    const lines = renderMarkdown(model([failing])).split("\n");
+    for (const [head, expected, actual, seenBy] of [
+      ["✘ day01.c2 stack-of-two: zone 2 holds GitHub Desktop and VS Code", "VS Code at y 84", "VS Code at y 54", "AX frame of window 41234"],
+      ["? day01.c3 dock-click: a Dock click switches the MacBook", "MacBook switched", "not seen", "events log"],
+    ] as const) {
+      const i = lines.findIndex((l) => l.includes(head));
+      expect(i).toBeGreaterThan(0);
+      const detail = lines.slice(i + 1, i + 6).map((l) => l.trim());
+      expect(detail).toContain(`expected  ${expected}`);
+      expect(detail).toContain(`actual    ${actual}`);
+      expect(detail).toContain(`seen by   ${seenBy}`);
+      expect(detail.indexOf(`expected  ${expected}`) + 1).toBe(detail.indexOf(`actual    ${actual}`));
+      expect(detail.indexOf(`actual    ${actual}`) + 1).toBe(detail.indexOf(`seen by   ${seenBy}`));
+    }
+  });
+
+  test("as-built checks are listed again under Works as built, maybe not as you expect, each with its spec reference", () => {
+    const m = model([passing, failing]);
+    expect(m.asBuilt).toEqual([
+      { scenario: "build-01", check: "build01.c1 ok", expect: "it holds", actual: "a", ref: "docs/spec/x.md", status: "PASS" },
+      {
+        scenario: "day-01",
+        check: "day01.c3 dock-click",
+        expect: "a Dock click switches the MacBook",
+        actual: "not seen",
+        ref: "docs/spec/displays.md#Dock clicks",
+        status: "CHECK",
+      },
+    ]);
+    const md = renderMarkdown(m);
+    const section = md.slice(md.indexOf("## Works as built, maybe not as you expect"), md.indexOf("## Leftovers"));
+    expect(section).toContain("- build-01 build01.c1 ok: it holds: a. As built: docs/spec/x.md (PASS)");
+    expect(section).toContain("- day-01 day01.c3 dock-click: a Dock click switches the MacBook: not seen. As built: docs/spec/displays.md#Dock clicks (CHECK)");
+    const none = renderMarkdown(model([scenarioResult({ id: "harness-00", status: "PASS" })]));
+    expect(none).toContain("## Works as built, maybe not as you expect\n\nNone in this run.");
+  });
+
+  test("the leftovers, probe facts and teardown sections say none when empty", () => {
+    const md = renderMarkdown(model([passing]));
+    const tail = md.slice(md.indexOf("## Leftovers"));
+    for (const label of ["Owner windows not re-homed", "Apps not relaunched", "Settings not restored", "Restore mismatch", "Other"]) {
+      expect(tail).toContain(`- ${label}: none`);
+    }
+    expect(tail).toContain("## Probe facts\n\nNone in this run.");
+    expect(tail).toContain("## Teardown\n\nNone in this run.");
+  });
+
+  test("the run verdict is FAIL with any FAIL, CHECK with any CHECK and no FAIL, ABORTED when stopped, else PASS", () => {
+    const s = (status: ScenarioResult["status"]) => scenarioResult({ id: "x-01", status });
+    expect(runVerdict([s("PASS"), s("CHECK"), s("FAIL")], false)).toBe("FAIL");
+    expect(runVerdict([s("PASS"), s("CHECK"), s("SKIP")], false)).toBe("CHECK");
+    expect(runVerdict([s("PASS"), s("SKIP"), s("INFO")], false)).toBe("PASS");
+    expect(runVerdict([s("PASS")], true)).toBe("ABORTED");
+    expect(runVerdict([], false)).toBe("PASS");
+    const aborted = model([s("PASS")], "owner input");
+    expect([aborted.verdict, aborted.abortReason]).toEqual(["ABORTED", "owner input"]);
+  });
+
+  test("writing a report creates report.md, report.json, logs and shots in the run folder and points the latest link at it", () => {
+    const root = mkdtempSync(join(tmpdir(), "koko-e2e-report-"));
+    const runsRoot = join(root, "runs");
+    const latestLink = join(root, "out", "latest");
+    mkdirSync(join(root, "out"));
+    symlinkSync(join(root, "old-run"), latestLink);
+    const m = model([passing]);
+    const written = writeReport(m, { runsRoot, latestLink });
+    const dir = join(runsRoot, m.runId);
+    expect(written).toEqual({ dir, md: join(dir, "report.md"), json: join(dir, "report.json") });
+    expect(readFileSync(join(dir, "report.md"), "utf8")).toBe(renderMarkdown(m));
+    expect(JSON.parse(readFileSync(join(dir, "report.json"), "utf8"))).toEqual(m);
+    expect(statSync(join(dir, "logs")).isDirectory()).toBe(true);
+    expect(statSync(join(dir, "shots")).isDirectory()).toBe(true);
+    expect(lstatSync(latestLink).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(latestLink)).toBe(dir);
+    expect(existsSync(join(latestLink, "report.md"))).toBe(true);
+  });
+});

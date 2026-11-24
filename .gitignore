@@ -22,3 +22,6 @@ tmp
 
 # Python bytecode caches (the smoke scripts)
 __pycache__/
+
+e2e/node_modules/
+e2e/out/

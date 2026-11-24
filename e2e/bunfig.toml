@@ -1,0 +1,3 @@
+# Scenarios drive the desk and run only through `bun run e2e`, so `bun test` collects src/ alone.
+[test]
+root = "src"

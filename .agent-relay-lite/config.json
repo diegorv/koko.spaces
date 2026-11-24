@@ -3,10 +3,10 @@
   "remote": "origin",
   "delivery": "merge",
   "checks": {
-    "setup": "swift package resolve",
+    "setup": "swift package resolve && cd e2e && bun install --frozen-lockfile",
     "typecheck": "swift build --build-tests && scripts/lint.sh",
     "testFile": "scripts/test-file.sh <file>",
-    "suite": "swift test"
+    "suite": "swift test && cd e2e && bun test && bun run typecheck"
   },
   "reReviews": 1,
   "codex": null,
