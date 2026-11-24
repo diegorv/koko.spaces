@@ -270,7 +270,7 @@ Checked on 2026-11-23, on main at e4cd69e.
 - `KokoCommand.run` is tested with fake `ask` and `readStateFile` closures. Help and usage cases assert that neither closure is called.
 - KokoPlatformTests cover the Engine request path on the main actor with the existing fakes (`FakeWindowSystem`, `FakeRuntimeStateFile` with a held write, `FakeTrustSource`, `FakeScheduler`, `CallLog`) (SW-22). They cover: the reply ordered after the write, the revision, a dry run that touches nothing, if-rev checked at handling time, `shutting_down`, untrusted and not ready.
 - The real socket gets a few Live tests on a short temp path, `<temporaryDirectory>/k-<8 hex>/s.sock`, kept short for the 104-byte limit and removed with `defer`. They wait with a deadline, never a fixed sleep. One end-to-end test wires a real client and a real server to an Engine built from fakes, and asserts the reply and `FakeWindowSystem.calls`. It needs no display and no Accessibility.
-- The owner checks the installed app, Raycast, the two displays and the skill by hand (SW-24): see Release gate. Issues carry no manual-check boxes, because the relay agent cannot tick them. `scripts/smoke.sh cli` drives the installed app.
+- The owner checks the installed app, the two displays and the skill by hand (SW-24): see Release gate. Issues carry no manual-check boxes, because the relay agent cannot tick them. `scripts/smoke.sh cli` drives the installed app.
 
 ## Out of Scope
 
@@ -308,12 +308,12 @@ Engineering choices that are not owner calls are fixed in the Contract and Imple
 
 ## Release gate
 
-Before the feature is called done, the owner checks the installed CLI by hand (SW-24), with every item on the same installed commit, recorded with the date in [work/release-gate.md](work/release-gate.md). A failure becomes a follow-up Issue. Items 1-5 can run once Issue 04 is installed; item 2's `zone` needs Issue 05; items 8-9 need Issue 10.
+Before the feature is called done, the owner checks the installed CLI by hand (SW-24), with every item on the same installed commit, recorded with the date in [work/release-gate.md](work/release-gate.md). A failure becomes a follow-up Issue. Items 1 and 3-5 can run once Issue 04 is installed; items 8-9 need Issue 10.
 
 Before item 1: record the installed commit, `koko --version` and `koko ping`'s `app`. Back up `settings.json` (`cp -p` to `$TMPDIR`), because several commands write it (`zone`, `save`, `template`, `variant`, and the commands of Issues 11-13); at the end quit koko from its menu, copy it back, check `cmp` prints nothing and relaunch. Never close or quit Herdr or T3 Code; quit only apps the check launched. The displays are in `docs/decisions/mvp-03-scope.md` (arrangement A: MacBook main, AW2724HF above; arrangement B: AW main; lid closed: AW alone). MVP 03 Issue 17's hand check uses the same arrangements and can run alongside.
 
 1. **Socket and ping.** `ls -ld` on `socket/` shows `drwx------`; `ls -l` on `koko.sock` shows `srw-------`; `koko ping` answers with exit 0. After quitting from the menu the socket file is gone; after `kill -9` and a relaunch, `koko ping` answers again (stale file replaced).
-2. **Raycast.** Two script commands, `~/.local/bin/koko switch 2 --display main` and `koko zone 1` (no path, to see whether Raycast's PATH finds `koko`). Each acts within a second and shows nothing on success. Record what Raycast shows for `koko switch 9 --display main` (exit 3).
+2. **Removed** (owner, 2026-11-24): Raycast asks for an account before it lets you add a script command, so it is no longer checked. The number stays so the other items keep theirs.
 3. **Arrangement A.** `koko switch <n> --display '<key>'` on each display (quote the key: `#` starts a zsh comment). With no `--display`, the command follows the focused display (`sleep 3; koko switch 2 --json`, click a window on the AW meanwhile). A switch to the workspace the other display shows replies `focusOnly: true`.
 4. **Arrangement B, then lid closed.** `koko state` lists the displays, and `--display 1` follows the main display.
 5. **koko closed.** `koko --help` works, `koko ping` exits 69, `koko state` prints `"source": "file"`. With koko running, `koko state` shows `"source": "live"` and a revision that moves after ⌃⌥⌘2 and not after a click.
