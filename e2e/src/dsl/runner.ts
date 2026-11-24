@@ -22,6 +22,10 @@ export type RunnerDeps = {
   unmet?(needs: ScenarioDef<object>["needs"]): string | null;
   /** A reason to stop the whole run (owner input, a signal), or null. */
   shouldStop?(): string | null;
+  /** Each scenario the runner reaches, before its needs are read; one the stopped run skips is not reached. */
+  onScenarioStart?(id: string): void;
+  /** Before each step runs. */
+  onStepStart?(id: string, n: number): void;
 };
 
 const handledCapMs = 3_000;
@@ -99,6 +103,7 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
       results.push(skipAll(stopped, notStarted));
       continue;
     }
+    deps.onScenarioStart?.(s.id);
     const unmet = deps.unmet?.(s.needs) ?? null;
     if (unmet !== null) {
       results.push(skipAll(unmet, notStarted));
@@ -183,6 +188,7 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
     }
 
     async function runStep(st: Step<object>, n: number): Promise<StepResult> {
+      deps.onStepStart?.(s.id, n);
       settle = undefined;
       const stepNotes = notes;
       const begun = deps.clock.now();

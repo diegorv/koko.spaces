@@ -208,6 +208,22 @@ describe("guard", () => {
     expect(refusedBy(["agent-desktop", "screenshot", "/tmp/x.png"])).toBeNull();
   });
 
+  test("right-click on a Build mode ref and a Dock item click are allowed in probe mode only, and refused in a scenario run", () => {
+    const probe: GuardContext = { backupHeld: true, probeMode: true };
+    // The Dock item's ref comes only from a snapshot of the Dock surface, so refusing that snapshot refuses the click.
+    const dock = ["agent-desktop", "snapshot", "--app", "Dock", "--surface", "dock", "-i"];
+    expect(refusedBy(["agent-desktop", "right-click", "@s1:e4"], after)).toBe("agent-desktop-input");
+    expect(refusedBy(dock, after)).toBe("agent-desktop-dock");
+    expect(refusedBy(["agent-desktop", "snapshot", "--surface=dock"], after)).toBe("agent-desktop-dock");
+    expect(refusedBy(["agent-desktop", "right-click", "@s1:e4"], probe)).toBeNull();
+    expect(refusedBy(dock, probe)).toBeNull();
+    expect(refusedBy(["agent-desktop", "click", "@s2:e9"], probe)).toBeNull();
+    // Probe mode allows nothing else: no --headed right-click, no other input verb.
+    expect(refusedBy(["agent-desktop", "right-click", "@s1:e4", "--headed"], probe)).toBe("agent-desktop-headed");
+    expect(refusedBy(["agent-desktop", "right-click", "@s1:e4", "@s1:e5"], probe)).toBe("agent-desktop-input");
+    expect(refusedBy(["agent-desktop", "type", "@s1:e4", "x"], probe)).toBe("agent-desktop-input");
+  });
+
   test("a koko mutation is refused until the backup is held, and ping, state, templates, rules, --help, --version and --dry-run pass", () => {
     expect(refusedBy(["koko", "switch", "2"], before)).toBe("koko-before-backup");
     expect(refusedBy(["/usr/local/bin/koko", "zone", "1", "--window", "w1"], before)).toBe("koko-before-backup");
@@ -319,7 +335,7 @@ describe("guard", () => {
   test("the app driver's open, osascript, code, codesign and agent-desktop argv are classified, while open -a and a quit of a never app stay refused", () => {
     const root = "/w/koko/e2e";
     const runTmp = "/var/folders/x/T/koko-e2e-r1/";
-    const ctx: GuardContext = { backupHeld: true, runTmp, ownedPids: [{ pid: 123, lstart: "x", lastRead: "x" }] };
+    const ctx: GuardContext = { backupHeld: true, runTmp, ownedPids: [{ pid: 123, lstart: "x", lastRead: "x", bundleId: "com.google.Chrome" }] };
     for (const argv of [
       ["open", "-b", "com.google.Chrome"],
       ["open", "-g", "-b", "net.whatsapp.WhatsApp"],
@@ -380,6 +396,9 @@ describe("guard", () => {
     // Without a pid of the suite's, a bare reopen of Chrome would start the owner's profile; without the run's
     // temp folder no Chrome profile is the throwaway one.
     expect(refusedBy(["open", "-b", "com.google.Chrome"], { backupHeld: true, runTmp })).toBe("open-shape");
+    // A pid of another suite app does not make a bare reopen of Chrome the suite's own Chrome.
+    const kittyOnly: GuardContext = { backupHeld: true, runTmp, ownedPids: [{ pid: 124, lstart: "x", lastRead: "x", bundleId: "net.kovidgoyal.kitty" }] };
+    expect(refusedBy(["open", "-b", "com.google.Chrome"], kittyOnly)).toBe("open-shape");
     expect(refusedBy(["open", "-n", "-g", "-b", "com.google.Chrome", "--args", `--user-data-dir=${runTmp}chrome-profile`], after)).toBe("open-shape");
   });
 

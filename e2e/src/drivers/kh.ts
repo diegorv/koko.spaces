@@ -36,7 +36,8 @@ export const khBin = join(resolve(import.meta.dir, "../.."), ".build", "kh");
  * How `keys post` sends a combo's modifiers: on the key events only, or as flagsChanged events around the
  * key as well. R2 F1 expects flags-only to reach Carbon; Issue 07's probe records whether it does.
  */
-export const KEY_MODIFIER_EVENTS: "flags" | "flags-changed" = "flags";
+export type ModifierEvents = "flags" | "flags-changed";
+export const KEY_MODIFIER_EVENTS: ModifierEvents = "flags";
 
 /** A safety rule said no (kh exit 3), or the hotkeys are not armed. */
 export class KhRefused extends Error {
@@ -127,6 +128,8 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
   // The owner watch's hooks (safety/owner.ts): input in flight, and when the suite's last input ended.
   let inFlight = 0;
   let lastOwnInputEnd: number | null = null;
+  // The probe run sets P01's answer here for the rest of its run; every other run keeps the constant.
+  let modEvents: ModifierEvents = KEY_MODIFIER_EVENTS;
 
   function parsed(r: RunResult): Record<string, unknown> | null {
     try {
@@ -192,8 +195,8 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
     return (await read<{ focused: KhFocused }>(["windows", "focus", String(id), "--cap-ms", String(capMs)], capMs + graceMs)).focused;
   }
 
-  const post = (combo: string, target: string[]): Promise<KhPost> =>
-    input<KhPost>(["keys", "post", combo, ...target, "--mod-events", KEY_MODIFIER_EVENTS], keysMs);
+  const post = (combo: string, target: string[], mode: ModifierEvents = modEvents): Promise<KhPost> =>
+    input<KhPost>(["keys", "post", combo, ...target, "--mod-events", mode], keysMs);
 
   const notArmed = (reason: string): KhRefused => new KhRefused("hotkeys_not_armed", { reason });
 
@@ -294,6 +297,18 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
         throw notArmed(`koko logged no ${target.expectLine.source} within ${lineCapMs} ms after ${combo}`);
       }
       return r;
+    },
+    /**
+     * The probe run's P01 only: a global post with the mode it names, without the canary, because the canary
+     * itself posts with the mode P01 is checking.
+     */
+    postGlobalWith(combo: string, mode: ModifierEvents): Promise<KhPost> {
+      return post(combo, ["--global"], mode);
+    },
+    /** The mode every later post and canary use; the hotkeys are armed again with it. */
+    useModifierEvents(mode: ModifierEvents): void {
+      modEvents = mode;
+      armedFor = null;
     },
     type(text: string, prompt: KhPrompt): Promise<KhTyped> {
       return input<KhTyped>(["keys", "text", ...promptArgv(prompt), "--", text], keysMs + perCharacterMs * text.length);

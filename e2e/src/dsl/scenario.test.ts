@@ -265,6 +265,20 @@ describe("runner", () => {
     expect(r2?.steps[0]?.status).toBe("SKIP");
   });
 
+  test("onScenarioStart is called once for each scenario the runner reaches, in order, and onStepStart before each step that runs", async () => {
+    const seen: string[] = [];
+    const two = def({ id: "x-02", steps: [step("a"), step("b", [check("x.c2 b", () => ok())])] });
+    const unmet = def({ id: "x-03", needs: { cli: ["seat"] } });
+    const results = await run([def({ id: "x-01" }), two, unmet], {
+      unmet: (needs) => (needs?.cli === undefined ? null : "no seat"),
+      onScenarioStart: (id) => void seen.push(`start ${id}`),
+      onStepStart: (id, n) => void seen.push(`step ${id} ${n}`),
+    });
+    expect(results.map((r) => r.status)).toEqual(["PASS", "PASS", "SKIP"]);
+    // The unmet scenario is reached, so its events slice starts there, but it runs no step.
+    expect(seen).toEqual(["start x-01", "step x-01 1", "start x-02", "step x-02 1", "step x-02 2", "start x-03"]);
+  });
+
   test("a scenario whose needs are unmet is SKIP with the reason", async () => {
     const asked: unknown[] = [];
     const [r, other] = await run([def({ id: "x-01", needs: { apps: ["whatsapp"] } }), def({ id: "x-02" })], {

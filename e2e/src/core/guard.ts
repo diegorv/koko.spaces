@@ -9,8 +9,8 @@ export type GuardContext = {
   pendingDir?: string;
   /** The `displayplacer` arguments of the restore file's `arrangement` entry, or null before one is saved. */
   arrangementArgs?: string[] | null;
-  /** The suite's pids (drivers/registry.ts): the registered lstart and the one read right before its use. */
-  ownedPids?: { pid: number; lstart: string; lastRead: string | null }[];
+  /** The suite's pids (drivers/registry.ts): the registered lstart, the one read right before its use, and the app's bundle id. */
+  ownedPids?: { pid: number; lstart: string; lastRead: string | null; bundleId?: string }[];
   /** The CG ids of the suite's own windows: the only ones `kh windows close` may close. */
   ownedWindows?: number[];
   /** Herdr's and T3 Code's pids and CG ids, as preflight found them. */
@@ -23,6 +23,11 @@ export type GuardContext = {
    * file says (safety/restore.ts `ownerStateLive`): only re-homing's own koko mutations may run.
    */
   ownerStateLive?: boolean;
+  /**
+   * `bun run e2e:probe` (Issue 07) built this guard: agent-desktop may right-click a Build mode ref and read
+   * the Dock, which no scenario run may do.
+   */
+  probeMode?: boolean;
 };
 export type Classification = { allow: true } | { allow: false; rule: string; reason: string };
 
@@ -202,6 +207,12 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
   if (program === "agent-desktop") {
     if (args.includes("--headed")) return refuse("agent-desktop-headed", "agent-desktop --headed moves the real cursor and takes focus");
     const verb = verbOf(args);
+    // AXShowMenu on one ref, headless: the probe of the build panel's tile menus (P04).
+    if (verb === "right-click" && ctx.probeMode === true && args.length === 2) return { allow: true };
+    // A Dock item's ref comes only from a snapshot of the Dock; the probe of open -b against a Dock press (P08).
+    if (verb === "snapshot" && args.some((a, i) => a === "--surface=dock" || (a === "--surface" && args[i + 1] === "dock")) && ctx.probeMode !== true) {
+      return refuse("agent-desktop-dock", "agent-desktop reads the Dock only in the probe run");
+    }
     if (verb !== undefined && (desktopInput.has(verb) || verb.startsWith("key") || verb.startsWith("mouse"))) {
       return refuse("agent-desktop-input", `agent-desktop ${verb} posts input; the harness's input goes through kh`);
     }
@@ -264,7 +275,7 @@ function killAllowed(args: readonly string[], ctx: GuardContext): boolean {
 /**
  * `open [-n] [-g] -b <bundle> [--args …]` for a catalog bundle, or `open [-n] [-g] <app> [--args …]` for the
  * suite's KokoE2EWindow.app or koko's own app. Chrome only ever starts with the run's throwaway profile, and
- * a bare `open -b` reopen of it passes only while the suite holds a pid (owner decision 12).
+ * a bare `open -b` reopen of it passes only while the suite holds a Chrome pid (owner decision 12).
  */
 function openAllowed(args: readonly string[], ctx: GuardContext): boolean {
   const end = args.indexOf("--args");
@@ -273,7 +284,7 @@ function openAllowed(args: readonly string[], ctx: GuardContext): boolean {
   const rest = head.filter((a) => a !== "-n" && a !== "-g");
   if (flags.length !== new Set(flags).size) return false;
   if (rest[0] === "-b" && rest[1] === chromeId && rest.length === 2) {
-    if (end === -1) return flags.length === 0 && (ctx.ownedPids ?? []).length > 0;
+    if (end === -1) return flags.length === 0 && (ctx.ownedPids ?? []).some((p) => p.bundleId === chromeId);
     const dirs = args.slice(end + 1).filter((a) => a.startsWith("--user-data-dir"));
     return ctx.runTmp !== undefined && dirs.length === 1 && dirs[0] === `--user-data-dir=${join(ctx.runTmp, "chrome-profile")}`;
   }

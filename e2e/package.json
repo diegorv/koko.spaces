@@ -6,6 +6,7 @@
     "e2e": "bun src/run.ts",
     "e2e:restore": "bun src/restore-cli.ts",
     "e2e:build": "bun src/build-native.ts",
+    "e2e:probe": "bun src/probe/run-probe.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

@@ -6,7 +6,7 @@ import type { SessionReading } from "./preflight";
 const start = new Date(2026, 10, 24, 14, 30, 0).getTime();
 
 /** A watch whose probe answers `idle(readCount)` as the HID idle time. */
-function setup(o: { locked?: boolean; idle?: (reads: number) => number } = {}) {
+function setup(o: { locked?: boolean; idle?: (reads: number) => number; input?: () => { inFlight: number; lastEnd: number | null } } = {}) {
   const clock = new FakeClock(start);
   let reads = 0;
   const h: { clock: FakeClock; idle: (reads: number) => number; reads: () => number; watch: OwnerWatch } = {
@@ -17,6 +17,7 @@ function setup(o: { locked?: boolean; idle?: (reads: number) => number } = {}) {
       session: { read: async (): Promise<SessionReading> => ({ locked: o.locked ?? false, displayAsleep: false, hidIdleS: h.idle(++reads), wm: {} }) },
       clock,
       startMs: start,
+      input: o.input,
     }),
   };
   return h;
@@ -68,6 +69,38 @@ describe("owner input", () => {
     expect(aborting.watch.aborting).toBe("received SIGINT");
     expect(String(await aborting.watch.assertMayPost().catch((e: unknown) => e))).toContain("received SIGINT");
     expect(aborting.reads()).toBe(0);
+  });
+
+  test("the owner-input reason names the scenario and step that was running, once the run says which", async () => {
+    const used = setup({ idle: () => 4 });
+    used.clock.advance(30_000);
+    used.watch.setPlace("day-01 step 3");
+    expect(await used.watch.assertMayPost().catch((e: unknown) => e)).toBeInstanceOf(Aborted);
+    expect(used.watch.aborting).toBe("you used the Mac at 14:30:26 during day-01 step 3");
+
+    const between = setup({ idle: () => 4 });
+    between.clock.advance(30_000);
+    between.watch.setPlace("day-01 step 3");
+    between.watch.setPlace(null);
+    await between.watch.assertMayPost().catch(() => undefined);
+    expect(between.watch.aborting).toBe("you used the Mac at 14:30:26");
+  });
+
+  test("kh's own input counts as the suite's: a kh call in flight, and the end of kh's last input, are not the owner", async () => {
+    const kh = { inFlight: 0, lastEnd: null as number | null };
+    const h = setup({ idle: () => 0.3, input: () => kh });
+    h.clock.advance(20_000);
+    // kh posted a key that is still in flight: the reset HID idle is the suite's.
+    kh.inFlight = 1;
+    await h.watch.assertMayPost();
+    // kh's key ended 0.4 s ago; HID idle 0.3 s is that key, not the owner.
+    kh.inFlight = 0;
+    kh.lastEnd = h.clock.now() - 400;
+    await h.watch.assertMayPost();
+    expect(h.watch.aborting).toBeNull();
+    // Five seconds after kh's last input, HID idle 0.3 s is someone else.
+    h.clock.advance(5_000);
+    expect(await h.watch.assertMayPost().catch((e: unknown) => e)).toBeInstanceOf(Aborted);
   });
 
   test("with no session probe nothing may be posted", async () => {

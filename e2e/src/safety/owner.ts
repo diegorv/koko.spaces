@@ -28,18 +28,30 @@ export type OwnerWatch = {
   assertMayPost(): Promise<void>;
   /** The first reason wins; from then on nothing is posted. */
   abort(reason: string): void;
+  /** What is running, as "<scenario> step <n>", for the owner-input reason; null between steps. */
+  setPlace(place: string | null): void;
   readonly aborting: string | null;
   readonly inFlight: number;
   /** Polls the probe every 500 ms until owner input is seen, the run aborts, or `signal` aborts. */
   watch(onOwnerInput: (reason: string) => void, signal: AbortSignal): Promise<void>;
 };
 
-export function createOwnerWatch(o: { session: SessionProbe | null; clock: Clock; startMs: number }): OwnerWatch {
+/**
+ * `input` is kh's own count of calls in flight and the end of its last input (drivers/kh.ts), so the suite's
+ * synthetic keys and drags, which reset the HID idle time too, are never read as the owner's.
+ */
+export function createOwnerWatch(o: {
+  session: SessionProbe | null;
+  clock: Clock;
+  startMs: number;
+  input?: () => { inFlight: number; lastEnd: number | null };
+}): OwnerWatch {
   const { session, clock } = o;
   // Preflight saw at least 60 s of idle at the start, so the run's start counts as the suite's last input.
   let lastEnd = o.startMs;
   let inFlight = 0;
   let aborting: string | null = null;
+  let place: string | null = null;
 
   const abort = (reason: string): void => void (aborting ??= reason);
 
@@ -49,7 +61,10 @@ export function createOwnerWatch(o: { session: SessionProbe | null; clock: Clock
     const s = await session.read();
     if (s.locked) return "the screen locked";
     const now = clock.now();
-    return isOwnerInput(s.hidIdleS, now, lastEnd, inFlight) ? `you used the Mac at ${clockTime(now - s.hidIdleS * 1000)}` : null;
+    const kh = o.input?.();
+    const suiteEnd = Math.max(lastEnd, kh?.lastEnd ?? lastEnd);
+    if (!isOwnerInput(s.hidIdleS, now, suiteEnd, inFlight + (kh?.inFlight ?? 0))) return null;
+    return `you used the Mac at ${clockTime(now - s.hidIdleS * 1000)}${place === null ? "" : ` during ${place}`}`;
   }
 
   return {
@@ -60,6 +75,9 @@ export function createOwnerWatch(o: { session: SessionProbe | null; clock: Clock
       return inFlight;
     },
     abort,
+    setPlace(p) {
+      place = p;
+    },
 
     beginInput() {
       inFlight++;

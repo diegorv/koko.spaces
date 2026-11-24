@@ -62,7 +62,7 @@ export type AppRow = {
 /** What `app-catalog.probed.ts` holds for every app, and what the probe adds for Chrome. */
 export const PROBED_APP_FIELDS = ["minWidth", "reopensAt", "launchToStateMs", "editedAttr"] as const;
 export const PROBED_CHROME_FIELDS = ["firstRunSheets", "handOff"] as const;
-type ProbedApp = { minWidth: number | null; reopensAt: string | null; launchToStateMs: number | null; editedAttr: string | null };
+export type ProbedApp = { minWidth: number | null; reopensAt: string | null; launchToStateMs: number | null; editedAttr: string | null };
 const probed: Record<AppKey, ProbedApp> = probedApps;
 /** Chrome's first-run sheets, and whether a second `open` with the same profile hands the window to the running instance. */
 export const chromeProbed: { firstRunSheets: string[] | null; handOff: boolean | null } = probedChrome;

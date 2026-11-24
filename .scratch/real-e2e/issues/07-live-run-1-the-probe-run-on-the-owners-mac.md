@@ -17,7 +17,7 @@ It has two parts:
 
 The Issue is resolved when every probe below has an answer recorded in `e2e/probed.md`, or the owner closes one on purpose in Comments.
 
-**Files:** e2e/src/probe/run-probe.ts, e2e/src/probe/probes.ts, e2e/src/probe/probes/, e2e/src/probe/render.ts, e2e/src/probe/probe.test.ts, e2e/package.json, e2e/src/run.ts, e2e/src/run.test.ts, e2e/src/core/guard.ts, e2e/src/core/guard.test.ts, e2e/src/drivers/app-catalog.probed.ts, e2e/src/drivers/kh.ts, e2e/probed.md, e2e/src/safety/owner.ts, e2e/src/safety/owner.test.ts, e2e/src/dsl/runner.ts, e2e/src/dsl/runner.test.ts, .scratch/real-e2e/issues/07-live-run-1-the-probe-run-on-the-owners-mac.md
+**Files:** e2e/src/probe/run-probe.ts, e2e/src/probe/probes.ts, e2e/src/probe/probes/, e2e/src/probe/render.ts, e2e/src/probe/probe.test.ts, e2e/package.json, e2e/src/run.ts, e2e/src/run.test.ts, e2e/src/core/guard.ts, e2e/src/core/guard.test.ts, e2e/src/drivers/app-catalog.probed.ts, e2e/src/drivers/kh.ts, e2e/probed.md, e2e/src/safety/owner.ts, e2e/src/safety/owner.test.ts, e2e/src/dsl/runner.ts, e2e/src/dsl/scenario.test.ts, e2e/src/probe/kit.ts, e2e/src/drivers/kh.test.ts, e2e/src/drivers/registry.ts, e2e/src/drivers/registry.test.ts, e2e/src/drivers/app-catalog.ts, e2e/src/safety/fake-mac.ts, .scratch/real-e2e/issues/07-live-run-1-the-probe-run-on-the-owners-mac.md
 
 **File notes:**
 - New, Part A: `src/probe/*`.
@@ -143,10 +143,10 @@ Part A, test first (each fails before the change):
   - `"E2E_PAUSE_AFTER=backup pauses after the backup is in pending and before the fresh start, and any other value refuses"`.
 
 Part A, done when:
-- [ ] Test first: every case named under Part A, test first fails before the change and passes after.
-- [ ] `cd e2e && bun test && bun run typecheck` passes, and so do the typecheck check and the full suite of `.agent-relay-lite/config.json`.
-- [ ] `bun run e2e:probe` without `E2E_LIVE` exits non-zero with the refusal and touches nothing (the fake-`Proc` test above). It is never run live in a build.
-- [ ] Part A is merged to `main` before Part B starts.
+- [x] Test first: every case named under Part A, test first fails before the change and passes after.
+- [x] `cd e2e && bun test && bun run typecheck` passes, and so do the typecheck check and the full suite of `.agent-relay-lite/config.json`.
+- [x] `bun run e2e:probe` without `E2E_LIVE` exits non-zero with the refusal and touches nothing (the fake-`Proc` test above). It is never run live in a build.
+- [x] Part A is merged to `main` before Part B starts.
 
 Part B, the run (ticked by the session, with evidence in Comments):
 - [ ] cli-evolution 01–15 merged, installed and past its Release gate; real-e2e 01–06 and Part A merged; `main` installed with `scripts/install.sh`; Chrome quit; the Mac left in arrangement A.
@@ -164,3 +164,9 @@ Part B, the run (ticked by the session, with evidence in Comments):
   1. From Issue 02 review (finding 8): `e2e/src/safety/owner.ts` gives the owner-input reason as "you used the Mac at HH:MM:SS", without the spec's "during <scenario> step <n>", because the runner does not expose the running step. Expose the running scenario and step to the owner watch and put them in the reason.
   2. From Issue 05 review round 2: `e2e/src/core/guard.ts` (`openAllowed`) allows the bare `open -b com.google.Chrome` reopen when any owned suite pid exists, not only a Chrome pid. Allow it only while the suite owns a Chrome pid, with a refused row in `guard.test.ts` for a reopen with only non-Chrome pids owned.
   3. From Issue 03 review (finding 4): `e2e/src/run.ts` finds each scenario's events-log slice by counting `unmet` calls, which depends on the runner calling `unmet` exactly once per scenario, in `selected` order. Give the runner an `onScenarioStart(id)` hook (or put `events` marks into `ScenarioResult`) and slice by it. The hook can also carry item 1's scenario and step.
+
+- 2026-11-24, Part A, branch `issue/07-part-a-probe-run` (built in a Claude Code session on the owner's Mac, not a relay build): `bun run e2e:probe` with the probe table P01–P15 and X1–X6 in `e2e/src/probe/`, rendering `e2e/probed.md` and `app-catalog.probed.ts`; the `E2E_PAUSE_AFTER=backup` hook; the probe-mode guard allowances; and the three carried findings above (owner-input reason names "<scenario> step <n>" or "probe <id>", the bare Chrome reopen needs a Chrome pid, events slices come from the runner's `onScenarioStart`). Each new test failed first.
+  - Found and fixed on the way, without which Part B could not start: `bun run e2e` wired no session probe outside its self-tests, so preflight refused every live run ("no session probe"); the owner watch never counted kh's own input, so the suite's keys would read as the owner's; and the teardown never ran `kh release-all`. `run.ts` now has `liveRun`, shared by `bun run e2e` and the probe run.
+  - Beyond the File notes: `kh.ts` gains `postGlobalWith` and `useModifierEvents`, because the hotkey canary itself posts with `KEY_MODIFIER_EVENTS`, so P01 must post without it, and the rest of the probe run uses the mode P01 found. `registry.ts` adds the bundle id to `guardFacts().ownedPids` for the Chrome rule.
+  - Not verified: every probe body runs only live; the self-tests cover the table, the gate, the order and abort rules, rendering, the owner-frame put-back (P09) and the suite-only quits (P10, P08). A probe that misreads the desk records "no answer: <reason>" and Part B fixes it.
+  - Tests: full suite exit 0 (swift test 1129 tests in 80 suites; bun test 298 pass, 1 skip, 0 fail; typecheck); `scripts/lint.sh` exit 0. Log: `koko-spaces-github.worktrees/test-logs/real-e2e/07-part-a.log`. Review: self-review only, no independent reviewer.

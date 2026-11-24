@@ -101,6 +101,15 @@ export class FakeMac {
   readonly caffeinates: { pid: number; stopped: boolean }[] = [];
   /** Called before each argv is answered, so a test can change the Mac mid-sequence. */
   onArgv?: (argv: string[]) => void;
+  /** What `kh session` answers: an idle, unlocked Mac with the drag settings off. */
+  khSession = {
+    locked: false,
+    onConsole: true,
+    displayAsleep: { "1": false } as Record<string, boolean>,
+    hidIdleS: 600,
+    tcc: { accessibility: true, postEvent: true, screenCapture: true },
+    wm: { EnableTilingByEdgeDrag: 0, EnableTopTilingByEdgeDrag: 0, EnableTilingOptionAccelerator: 0, EnableStandardClickToShowDesktop: 0 } as Record<string, number | null>,
+  };
   private nextPid = 600;
 
   constructor() {
@@ -202,6 +211,8 @@ export class FakeMac {
     if (program?.endsWith("/kh") === true && args[0] === "windows" && args[1] === "frame") {
       return answered(`${JSON.stringify({ id: Number(args[2]), frame: { x: 40, y: 80, w: 800, h: 600 }, minimized: false, axFound: true })}\n`);
     }
+    if (program?.endsWith("/kh") === true && a === "session") return answered(`${JSON.stringify(this.khSession)}\n`);
+    if (program?.endsWith("/kh") === true && a === "release-all") return answered(`${JSON.stringify({ released: [] })}\n`);
     if (program === "ps" && args[0] === "-A") return answered("");
     if (program === "osascript") {
       const script = args[1] ?? "";

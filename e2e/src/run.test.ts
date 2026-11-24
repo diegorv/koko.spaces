@@ -100,9 +100,9 @@ describe("run", () => {
       ["git status --porcelain --untracked-files=no", "/repo"],
     ]);
     // Every spawn is the session's own (git, preflight with koko's ping, state, 24 help probes and dry run,
-    // the app list and ps reads of the Chrome and skipped-quit checks, the lock, caffeinate, the events log);
-    // the scenario adds none.
-    expect(h.spawned()).toBe(40);
+    // the app list and ps reads of the Chrome and skipped-quit checks, the lock, caffeinate, the events log,
+    // kh's release-all in the teardown); the scenario adds none.
+    expect(h.spawned()).toBe(41);
 
     const dir = runDir(h.mac);
     expect(h.out).toEqual([join(dir, "report.md")]);
@@ -121,7 +121,7 @@ describe("run", () => {
     expect(md).toContain("## Works as built, maybe not as you expect\n\nNone in this run.");
     expect(md).toContain("- Owner windows not re-homed: none");
     expect(md).toContain("## Probe facts\n\nNone in this run.");
-    expect(md).toContain(`## Teardown\n\n- ✔ no input driver wired\n- ✔ caffeinate stopped\n- ✔ pending/ retired to ${join(h.mac.paths.done, "20261124-101500-abc1234")}`);
+    expect(md).toContain(`## Teardown\n\n- ✔ modifiers and the mouse button released\n- ✔ caffeinate stopped\n- ✔ pending/ retired to ${join(h.mac.paths.done, "20261124-101500-abc1234")}`);
 
     expect(json.verdict).toBe("PASS");
     expect(json.header.git).toEqual({ sha: "abc1234", dirty: false });
@@ -228,6 +228,44 @@ describe("run", () => {
     const slice = readFileSync(join(dir, "logs", "x-01.events.ndjson"), "utf8");
     expect(slice).toBe(`${envelope("hotkey switchToNumber 3", h.mac.logTimestamp(loggedAt))}\n`);
     expect(readFileSync(join(dir, "report.md"), "utf8")).toContain("Events: [logs/x-01.events.ndjson](logs/x-01.events.ndjson)");
+  });
+
+  test("with no session probe given, the live run reads kh session for preflight and the owner watch, and its teardown releases kh's input", async () => {
+    const h = setup();
+    delete h.deps.sessionProbe;
+    expect(await main(["--only", "harness-00"], { E2E_LIVE: "1" }, h.deps)).toBe(0);
+    const kh = h.requests.filter((r) => r.cmd[0]?.endsWith("/kh") === true).map((r) => r.cmd.slice(1).join(" "));
+    expect(kh.filter((c) => c === "session").length).toBeGreaterThan(0);
+    expect(kh.at(-1)).toBe("release-all");
+    const json = JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8")) as RunReport;
+    expect(json.teardown[0]).toBe("✔ modifiers and the mouse button released");
+
+    // kh session's facts are what preflight judges: a sleeping display refuses the run.
+    const asleep = setup();
+    delete asleep.deps.sessionProbe;
+    asleep.mac.khSession.displayAsleep = { "1": false, "2": true };
+    expect(await main(["--only", "harness-00"], { E2E_LIVE: "1" }, asleep.deps)).toBe(2);
+    expect(asleep.err.join("\n")).toContain("- session:");
+  });
+
+  test("E2E_PAUSE_AFTER=backup pauses after the backup is in pending and before the fresh start, and any other value refuses", async () => {
+    const h = setup();
+    const seen: { line: string; backup: boolean; launches: number }[] = [];
+    h.deps.out = (line) => void seen.push({ line, backup: existsSync(join(h.mac.paths.backup, "manifest.json")), launches: h.mac.koko.launches });
+    const started = h.mac.clock.now();
+    expect(await main(["--only", "harness-01"], { E2E_LIVE: "1", E2E_PAUSE_AFTER: "backup" }, h.deps)).toBe(0);
+    expect(seen[0]).toEqual({ line: `paused after backup: pid ${harnessPid}`, backup: true, launches: 0 });
+    // Nobody killed it: after the 120 s cap the run went on, started koko fresh and passed.
+    expect(h.mac.clock.now() - started).toBeGreaterThanOrEqual(120_000);
+    expect(h.mac.koko.launches).toBeGreaterThan(0);
+    expect(JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8")).verdict).toBe("PASS");
+
+    for (const value of ["fresh-start", "Backup", ""]) {
+      const typo = setup();
+      expect(await main(["--only", "harness-01"], { E2E_LIVE: "1", E2E_PAUSE_AFTER: value }, typo.deps)).toBe(2);
+      expect(typo.err).toEqual([`koko e2e: E2E_PAUSE_AFTER takes only "backup", not ${JSON.stringify(value)}; nothing was changed.`]);
+      expect(typo.requests).toEqual([]);
+    }
   });
 
   test("the events log stops even when the session throws after it started", async () => {

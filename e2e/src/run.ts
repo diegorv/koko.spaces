@@ -5,9 +5,16 @@ import { join, relative, resolve } from "node:path";
 import { realClock, type Clock } from "./core/clock";
 import type { GuardContext } from "./core/guard";
 import { makeProc, type Proc, type ProcLogRecord } from "./core/proc";
+import { until } from "./core/poll";
 import type { Scenario } from "./dsl/scenario";
-import type { ScenarioResult } from "./report/model";
+import type { Drivers } from "./drivers/wire";
+import type { Koko } from "./drivers/koko";
+import type { Events } from "./oracles/events";
+import type { RunReport, ScenarioResult } from "./report/model";
+import type { OwnerWatch } from "./safety/owner";
+import type { Paths } from "./safety/paths";
 import type { SessionProbe } from "./safety/preflight";
+import type { RunnerHooks } from "./safety/session";
 import type { SignalName } from "./safety/signals";
 import { listLines, select, type Filters } from "./dsl/select";
 
@@ -25,7 +32,7 @@ export type MainDeps = {
   latestLink?: string;
   repoRoot?: string;
   harnessPid?: number;
-  /** Issue 04's `kh session`; with none, preflight refuses every live run. */
+  /** Issue 04's `kh session` by default; null refuses every live run at preflight. */
   sessionProbe?: SessionProbe | null;
   installSignals?: (onAbort: (signal: SignalName) => Promise<void>) => void;
   /** Builds the native helpers (build-native.ts); a self-test passes one that compiles nothing. */
@@ -39,6 +46,8 @@ const e2eRoot = resolve(import.meta.dir, "..");
 const gateMessage =
   "koko e2e: the live suite drives this Mac's desk. Set E2E_LIVE=1 to run it; a relay build never does. --list works without it.";
 const usage = "usage: bun run e2e [--only <glob>]... [--tag <tag>]... [--list]";
+/** How long the crash drill's pause waits for its `kill -9` before the run goes on. */
+const pauseCapMs = 120_000;
 
 /** Every `scenarios/**\/*.scenario.ts` under `root`, by its default export, with its path relative to `root`. */
 export async function loadScenarios(root: string): Promise<ScenarioEntry[]> {
@@ -84,28 +93,42 @@ async function gitFacts(proc: Proc, repoRoot: string): Promise<{ sha: string; di
   return { sha, dirty: status?.exit === 0 && status.stdout.trim() !== "" };
 }
 
-export async function main(argv: string[], env: Record<string, string | undefined>, deps: MainDeps = {}): Promise<number> {
+/** What a live run's body gets: the runner hooks of the session, and the run's drivers and oracles. */
+export type LiveContext = {
+  hooks: RunnerHooks;
+  drivers: Drivers;
+  koko: Koko;
+  events: Events;
+  owner: OwnerWatch;
+  clock: Clock;
+  proc: Proc;
+  paths: Paths;
+  runDir: string;
+  runId: string;
+};
+
+/**
+ * Everything a live run shares, `bun run e2e` and `bun run e2e:probe` alike: the native build, preflight, the
+ * lock, the backup, a fresh koko, `body`, the replay and the report. `selected` decides whether the session
+ * backs up and starts koko fresh; `body` runs once the fresh start is done.
+ */
+export async function liveRun(o: {
+  deps: MainDeps;
+  selected: Scenario[];
+  filters: string[];
+  /** The crash drill's `E2E_PAUSE_AFTER=backup` (Issue 07). */
+  pauseAfterBackup?: boolean;
+  /** The probe run's guard allowances (core/guard.ts `probeMode`). */
+  probeMode?: boolean;
+  body: (c: LiveContext) => Promise<ScenarioResult[]>;
+  /** Fills the report model before it is written. */
+  finish?: (model: RunReport) => void;
+}): Promise<number> {
+  const { deps } = o;
   const out = deps.out ?? ((l: string) => console.log(l));
   const err = deps.err ?? ((l: string) => console.error(l));
-  const args = parseArgs(argv);
-  if (args === null) {
-    err(usage);
-    return 2;
-  }
-  const load = deps.loadScenarios ?? (() => loadScenarios(e2eRoot));
-
-  if (args.list) {
-    for (const line of listLines(select((await load()).map((e) => e.scenario), args.filters))) out(line);
-    return 0;
-  }
-  // The gate comes before the runner is loaded or anything is spawned (spec §Safety, Run lock; R3 S1-2).
-  if (env.E2E_LIVE !== "1") {
-    err(gateMessage);
-    return 2;
-  }
   await (deps.ensureNative ?? (await import("./build-native")).ensureNative)();
 
-  const { runScenarios } = await import("./dsl/runner");
   const { makeReport } = await import("./report/model");
   const { makeRunDir, writeReport } = await import("./report/write");
   const { pathsOf } = await import("./safety/paths");
@@ -123,7 +146,7 @@ export async function main(argv: string[], env: Record<string, string | undefine
   const repoRoot = deps.repoRoot ?? resolve(e2eRoot, "..");
   const paths = pathsOf(deps.home ?? homedir());
   const latestLink = deps.latestLink ?? join(e2eRoot, "out", "latest");
-  const probe = deps.sessionProbe ?? null;
+  const harnessPid = deps.harnessPid ?? process.pid;
 
   // Records wait in memory until the run folder exists: the git reads and preflight come first.
   const pending: ProcLogRecord[] = [];
@@ -131,23 +154,39 @@ export async function main(argv: string[], env: Record<string, string | undefine
   const log = (r: ProcLogRecord) => (logFile === null ? pending.push(r) : appendFileSync(logFile, JSON.stringify(r) + "\n"));
   const guard = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null as string[] | null };
   // Built after the session, which owns the restore file the registry writes to; read lazily per spawn.
-  let drivers!: ReturnType<typeof makeDrivers>;
-  const guardContext = (): GuardContext => ({ ...guard, ...drivers?.registry.guardFacts(), ownerStateLive: ownerStateLive(paths) });
+  let drivers!: Drivers;
+  const guardContext = (): GuardContext => ({
+    ...guard,
+    ...drivers?.registry.guardFacts(),
+    ownerStateLive: ownerStateLive(paths),
+    ...(o.probeMode === true ? { probeMode: true } : {}),
+  });
   const proc = deps.proc?.(log, guardContext) ?? makeProc({ guardContext, clock, log });
+  // Issue 04's `kh session`, unless a self-test gives its own; a display asleep anywhere counts.
+  const probe: SessionProbe | null =
+    deps.sessionProbe !== undefined
+      ? deps.sessionProbe
+      : {
+          async read() {
+            const s = await drivers.kh.session();
+            return { locked: s.locked, displayAsleep: Object.values(s.displayAsleep).some(Boolean), hidIdleS: s.hidIdleS, wm: s.wm };
+          },
+        };
 
   const startedAt = clock.now();
   const git = await gitFacts(proc, repoRoot);
   const runId = runIdOf(startedAt, git.sha);
-  const selected = select((await load()).map((e) => e.scenario), args.filters);
   const koko = makeKokoLife({ proc, paths, clock });
-  const owner = createOwnerWatch({ session: probe, clock: deps.watchClock ?? clock, startMs: startedAt });
+  const owner = createOwnerWatch({
+    session: probe,
+    clock: deps.watchClock ?? clock,
+    startMs: startedAt,
+    input: () => ({ inFlight: drivers?.kh.inFlight ?? 0, lastEnd: drivers?.kh.lastOwnInputEnd ?? null }),
+  });
   const kokoCli = createKoko({ proc, clock, paths });
   const events = createEvents({ proc, clock });
-  // Started once preflight passed, before any input, and awaited before the first scenario.
+  // Started once preflight passed, before any input, and awaited before the body.
   let eventsUp: Promise<void> | null = null;
-  // Each scenario the runner starts, with the events-log mark it started at. The runner asks `unmet` once for
-  // each scenario in `selected` order until the run stops, so the nth call is the nth scenario.
-  const begun: { id: string; from: number }[] = [];
   let runDir = "";
   const session = createSession({
     paths,
@@ -156,8 +195,8 @@ export async function main(argv: string[], env: Record<string, string | undefine
     clock,
     runId,
     git,
-    harnessPid: deps.harnessPid ?? process.pid,
-    selected,
+    harnessPid,
+    selected: o.selected,
     checks: [
       ...defaultChecks({
         paths,
@@ -179,6 +218,7 @@ export async function main(argv: string[], env: Record<string, string | undefine
     ],
     koko,
     owner,
+    releaseInput: async () => void (await drivers.kh.releaseAll()),
     recordDesk: () => recordOwnerDesk(kokoCli, drivers.kh, clock),
     relaunchApp: (e) => drivers.apps.relaunch(e),
     rehome: (record, relaunch) => runRehome({ koko: kokoCli, kh: drivers.kh, clock }, record, relaunch),
@@ -189,42 +229,19 @@ export async function main(argv: string[], env: Record<string, string | undefine
       eventsUp = events.start();
       eventsUp.catch(() => undefined);
     },
-    async runScenarios(h) {
+    async boundary(b) {
+      if (b !== "backup" || o.pauseAfterBackup !== true) return;
+      // The crash drill kills the harness here, with the backup in pending/ and koko not started fresh yet.
+      out(`paused after backup: pid ${harnessPid}`);
+      await until(async () => undefined, { everyMs: 1_000, capMs: pauseCapMs, what: "a kill during the pause", clock });
+    },
+    async runScenarios(hooks) {
       await eventsUp;
-      const results = await runScenarios(selected, {
-        clock,
-        ports: { ...h.ports, koko: kokoCli },
-        spawns: () => proc.spawned,
-        runDir,
-        events,
-        freshStart: h.freshStart,
-        // Trust lost or koko quitting ends the run rather than failing every later scenario (D1 §2a).
-        shouldStop: () => h.shouldStop() ?? kokoCli.aborted(),
-        afterEachStep: h.afterEachStep,
-        unmet(needs) {
-          begun.push({ id: selected[begun.length]?.id ?? "", from: events.mark() });
-          return kokoCli.unmet(needs?.cli);
-        },
-      });
-      writeSlices(results);
-      return results;
+      return o.body({ hooks, drivers, koko: kokoCli, events, owner, clock, proc, paths, runDir, runId });
     },
   });
 
   drivers = makeDrivers({ run: { proc, clock, runsDir: paths.runs }, runId, restore: session, koko: kokoCli, events });
-
-  /** Each scenario that ran gets its slice of the events log in `logs/<id>.events.ndjson`. */
-  function writeSlices(results: ScenarioResult[]): void {
-    const end = events.mark();
-    for (const [i, b] of begun.entries()) {
-      const r = results.find((x) => x.id === b.id);
-      if (r === undefined || r.status === "SKIP") continue;
-      const file = join("logs", `${b.id}.events.ndjson`);
-      const lines = events.slice(b.from, begun[i + 1]?.from ?? end + 1);
-      writeFileSync(join(runDir, file), lines.map((l) => `${l.raw}\n`).join(""));
-      r.events = file;
-    }
-  }
 
   // A signal's exit waits until the replay has run and the report is written.
   let reported!: () => void;
@@ -247,16 +264,86 @@ export async function main(argv: string[], env: Record<string, string | undefine
     reported();
     return 2;
   }
-  const model = makeReport({ runId, startedAt, finishedAt: clock.now(), git, filters: args.shown, scenarios: outcome.scenarios, abortReason: outcome.abortReason });
+  const model = makeReport({ runId, startedAt, finishedAt: clock.now(), git, filters: o.filters, scenarios: outcome.scenarios, abortReason: outcome.abortReason });
   model.banners = outcome.banners;
   model.header.facts = outcome.facts;
   model.leftovers = outcome.leftovers;
   model.teardown = outcome.teardown;
+  o.finish?.(model);
   const report = writeReport(model, { runsRoot: paths.runs, latestLink });
   out(report.md);
   reported();
   if (outcome.signal !== null) return signalExitCodes[outcome.signal];
   return model.verdict === "PASS" ? 0 : 1;
+}
+
+export async function main(argv: string[], env: Record<string, string | undefined>, deps: MainDeps = {}): Promise<number> {
+  const out = deps.out ?? ((l: string) => console.log(l));
+  const err = deps.err ?? ((l: string) => console.error(l));
+  const args = parseArgs(argv);
+  if (args === null) {
+    err(usage);
+    return 2;
+  }
+  const load = deps.loadScenarios ?? (() => loadScenarios(e2eRoot));
+
+  if (args.list) {
+    for (const line of listLines(select((await load()).map((e) => e.scenario), args.filters))) out(line);
+    return 0;
+  }
+  // The gate comes before the runner is loaded or anything is spawned (spec §Safety, Run lock; R3 S1-2).
+  if (env.E2E_LIVE !== "1") {
+    err(gateMessage);
+    return 2;
+  }
+  const pause = env.E2E_PAUSE_AFTER;
+  if (pause !== undefined && pause !== "backup") {
+    err(`koko e2e: E2E_PAUSE_AFTER takes only "backup", not ${JSON.stringify(pause)}; nothing was changed.`);
+    return 2;
+  }
+
+  const { runScenarios } = await import("./dsl/runner");
+  const selected = select((await load()).map((e) => e.scenario), args.filters);
+  return liveRun({
+    deps,
+    selected,
+    filters: args.shown,
+    pauseAfterBackup: pause === "backup",
+    async body(c) {
+      // Each scenario the runner reached, with the events-log mark it started at.
+      const begun: { id: string; from: number }[] = [];
+      const results = await runScenarios(selected, {
+        clock: c.clock,
+        ports: { ...c.hooks.ports, koko: c.koko },
+        spawns: () => c.proc.spawned,
+        runDir: c.runDir,
+        events: c.events,
+        freshStart: c.hooks.freshStart,
+        // Trust lost or koko quitting ends the run rather than failing every later scenario (D1 §2a).
+        shouldStop: () => c.hooks.shouldStop() ?? c.koko.aborted(),
+        afterEachStep: c.hooks.afterEachStep,
+        unmet: (needs) => c.koko.unmet(needs?.cli),
+        onScenarioStart: (id) => void begun.push({ id, from: c.events.mark() }),
+        onStepStart: (id, n) => c.owner.setPlace(`${id} step ${n}`),
+      });
+      c.owner.setPlace(null);
+      writeSlices(c, begun, results);
+      return results;
+    },
+  });
+}
+
+/** Each scenario that ran gets its slice of the events log in `logs/<id>.events.ndjson`. */
+function writeSlices(c: LiveContext, begun: { id: string; from: number }[], results: ScenarioResult[]): void {
+  const end = c.events.mark();
+  for (const [i, b] of begun.entries()) {
+    const r = results.find((x) => x.id === b.id);
+    if (r === undefined || r.status === "SKIP") continue;
+    const file = join("logs", `${b.id}.events.ndjson`);
+    const lines = c.events.slice(b.from, begun[i + 1]?.from ?? end + 1);
+    writeFileSync(join(c.runDir, file), lines.map((l) => `${l.raw}\n`).join(""));
+    r.events = file;
+  }
 }
 
 if (import.meta.main) process.exit(await main(process.argv.slice(2), process.env));

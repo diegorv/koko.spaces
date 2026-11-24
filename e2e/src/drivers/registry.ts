@@ -150,7 +150,7 @@ export function createRegistry(o: {
     guardFacts(): Required<Pick<GuardContext, "ownedPids" | "ownedWindows">> & Pick<GuardContext, "runTmp"> {
       const pids = entries.filter((e) => e.kind === "pid");
       return {
-        ownedPids: pids.map((e) => ({ pid: e.pid, lstart: e.lstart, lastRead: lastRead.get(e.pid) ?? null })),
+        ownedPids: pids.map((e) => ({ pid: e.pid, lstart: e.lstart, lastRead: lastRead.get(e.pid) ?? null, bundleId: catalog[e.app].bundleId })),
         ownedWindows: entries.flatMap((e) => (e.kind === "window" ? [e.cg] : [])),
         ...(tmp === null ? {} : { runTmp: tmp }),
       };

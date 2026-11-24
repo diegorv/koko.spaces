@@ -293,6 +293,25 @@ describe("drivers/kh", () => {
     expect(h.kh.armedFor).toBe(5151);
   });
 
+  test("the probe run posts a global key with the modifier-event mode it names, as suite input and without the canary, and useModifierEvents sets the mode of every later post and disarms", async () => {
+    const h = setup({ answer: armingAnswers });
+    await h.kh.postGlobalWith("ctrl+alt+cmd+2", "flags-changed");
+    expect(h.args()).toEqual([["keys", "post", "ctrl+alt+cmd+2", "--global", "--mod-events", "flags-changed"]]);
+    expect(h.during[0]?.inFlight).toBe(1);
+    expect(h.kh.lastOwnInputEnd).toBe(h.clock.now());
+
+    const a = fakeArming({ pids: [4242, 4242] });
+    const armed = setup({ arming: a.arming, answer: armingAnswers });
+    await armed.kh.press("ctrl+alt+cmd+3", { global: true });
+    armed.kh.useModifierEvents("flags-changed");
+    expect(armed.kh.armedFor).toBeNull();
+    armed.calls.length = 0;
+    await armed.kh.press("ctrl+alt+cmd+4", { global: true });
+    // The canary runs again, and it and the key post with the new mode.
+    const posts = armed.args().filter((x) => x[0] === "keys");
+    expect(posts.map((x) => x.at(-1))).toEqual(["flags-changed", "flags-changed"]);
+  });
+
   test("arming focuses the sink, posts the re-assert digit of the workspace the sink's display shows, waits for its hotkey line and closes the sink; no line throws hotkeys_not_armed", async () => {
     const a = fakeArming();
     const h = setup({ arming: a.arming, answer: armingAnswers });
