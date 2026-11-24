@@ -105,7 +105,7 @@ In `docs/spec/README.md`:
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -136,12 +136,22 @@ No code; no test. Checks in place of tests (results pasted in Comments):
 - `rg -n -i 'smoke' docs/manual-checks.md` prints nothing.
 - `rg -n 'manual-checks.md' docs/spec/README.md` prints two lines, at the `hand-checked` bullet and in "Multiple displays at a glance".
 
-- [ ] `docs/manual-checks.md` opens with "Rules for every check" holding the eight rules above. Never close Herdr or T3 Code, the pending-e2e-backup check, the backup and the restore come first.
-- [ ] Checks 1–11 each have Why by hand, Points here, Setup, Steps, Expected, Record and Last done. Each **Expected** is the as-built behaviour, linked to the spec section it comes from.
-- [ ] Each check's **Points here** names the release gate items, Issues and spec sections listed in Notes, as links that resolve.
-- [ ] **Last done** is filled from the records named above, checked against each Issue's Comments.
-- [ ] `docs/spec/README.md` links to the page in the two places above, and nothing else in it changes.
-- [ ] The checks above pass, and their output is pasted in Comments.
-- [ ] The typecheck check and the full suite pass.
+- [x] `docs/manual-checks.md` opens with "Rules for every check" holding the eight rules above. Never close Herdr or T3 Code, the pending-e2e-backup check, the backup and the restore come first.
+- [x] Checks 1–11 each have Why by hand, Points here, Setup, Steps, Expected, Record and Last done. Each **Expected** is the as-built behaviour, linked to the spec section it comes from.
+- [x] Each check's **Points here** names the release gate items, Issues and spec sections listed in Notes, as links that resolve.
+- [x] **Last done** is filled from the records named above, checked against each Issue's Comments.
+- [x] `docs/spec/README.md` links to the page in the two places above, and nothing else in it changes.
+- [x] The checks above pass, and their output is pasted in Comments.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-24, build (branch issue/19-docs-manual-checks-md-holds-the-checks-that-need-hands): `docs/manual-checks.md` written; `docs/spec/README.md` links to it in the two places. Defaults and the records behind each **Last done** are in `.scratch/real-e2e/work/19/discovery.md`. Check output at f3f8788:
+  - `test -f docs/manual-checks.md`: exit 0. `rg -n '^## ' docs/manual-checks.md`: `7:## Rules for every check`, `40:## 1. Unplug and replug the AW2724HF`, `79:## 2. Close the lid while docked, then open it`, `113:## 3. Unplug during show all, and during a drag`, `156:## 4. fn+⌃⌥⌘F1 on the MacBook's own keyboard`, `180:## 5. The Settings colour well`, `218:## 6. The Accessibility grant, revocation and re-grant`, `258:## 7. macOS window tiling toggled by a person`, `292:## 8. A reboot, and a logout`, `326:## 9. A real ⌘Tab`, `359:## 10. An app that resizes itself after a restore`, `383:## 11. \`koko focus\` from a terminal that has the keyboard`.
+  - `rg -c '^\*\*(Why by hand|Points here|Setup|Steps|Expected|Record|Last done):\*\*' docs/manual-checks.md`: `77`.
+  - Every target from `rg -o '\]\(([^)#]+)' -r '$1' docs/manual-checks.md` passes `test -e "docs/<target>"`: 0 missing. Every `#anchor` matches a heading of its target file: 0 failures.
+  - Each spec heading quoted in an **Expected** (29 distinct) gives one line with `rg -n -x -F '### <heading>' docs/spec/<file>`: 0 failures.
+  - `rg -n -i 'smoke' docs/manual-checks.md`: no output (exit 1).
+  - `rg -n 'manual-checks.md' docs/spec/README.md`: line 27 (after the `hand-checked` bullet) and line 72 ("Multiple displays at a glance").
+  - `swift build --build-tests`: exit 0. `scripts/lint.sh`: exit 0. The full suite runs in deliver.
+- 2026-11-24, deliver (branch issue/19-docs-manual-checks-md-holds-the-checks-that-need-hands): review round 1 CHANGES_REQUESTED, fixed (checks 7, 8, 9 and the cp/first-run rules); round 2 APPROVED with no findings, so this step changed no source. Full suite at d97527f: `swift test` 1129 tests in 80 suites passed; `bun test` 283 pass, 1 skip, 0 fail; `bun run typecheck` exit 0 (log `test-logs/real-e2e/19-deliver.log`).

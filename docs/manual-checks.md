@@ -1,0 +1,410 @@
+# Manual checks
+
+The checks the AFK e2e suite cannot run, because each needs a person's hands, a cable, the lid, a reboot or a macOS dialog. Each check stands alone: read the rules below, then run any one check from its Setup to its Record.
+
+Every check has the same parts. **Why by hand** says what the suite cannot do. **Points here** lists the release gate items, Issues and spec sections that send a person to the check. **Expected** is what koko does as built, in the spec's words, with a link to the spec section that says so. The page keeps only a **Last done** line per check; the results themselves go where **Record** says.
+
+## Rules for every check
+
+1. **Never close or quit Herdr or T3 Code.** Herdr holds the live Claude session. Either may be moved. Quit only apps the check launched, and close only windows the check opened. Check 8's logout and restart are the one exception, the owner's alone.
+2. **No e2e run in progress and no pending e2e backup.** `~/Library/Application Support/koko-spaces-e2e/pending/` must not exist. If it does, run `cd e2e && bun run e2e:restore --dry-run`, read the plan, then `bun run e2e:restore`, before anything else.
+3. **Back up first.** Copy the three files, not the folder: the folder holds koko's socket. Several checks write `settings.json` (a colour, a seat recorded by a drop or ⌃⌥⌘F-n).
+
+   ```sh
+   B="$TMPDIR/koko-manual-$(date +%Y%m%d-%H%M)"
+   mkdir -p "$B"
+   D="$HOME/Library/Application Support/dev.diegorv.koko-spaces"
+   for f in state.json settings.json snapshot.json; do command cp -p "$D/$f" "$B/"; done
+   defaults export dev.diegorv.koko-spaces "$B/defaults.plist"
+   ```
+
+4. **Restore at the end.** Quit koko from its menu (Quit puts every window back on screen, see [Quitting koko brings every window back](spec/persistence-and-recovery.md#quitting-koko-brings-every-window-back)), copy the three files back, check that `cmp` prints nothing for each, import the defaults and start koko. Then switch each display away and back, so the shown windows go back to their placements ([daily-workflow-gaps Issue 20](../.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md) Notes).
+
+   ```sh
+   for f in state.json settings.json snapshot.json; do command cp -p "$B/$f" "$D/$f"; cmp "$B/$f" "$D/$f"; done
+   defaults import dev.diegorv.koko-spaces "$B/defaults.plist"
+   open "$HOME/Applications/koko.spaces.app"
+   ```
+
+5. **Keys go only where you mean them.** Before pressing any key, click the window it is for and see that it has the keyboard. On 2026-11-23 a stray ⌃⌥⌘F2 snapped the owner's Chrome.
+6. **Arrangement A** unless a check says otherwise: the MacBook Air main, the AW2724HF above at (-242,-1080) ([MVP 03 scope](decisions/mvp-03-scope.md)). Arrangement B is the AW2724HF main at (0,0) with the MacBook below at (242,1080). Put the displays back in A at the end.
+7. **Reading the desk.** `koko state` (schema 6) prints the displays with `frame` and `visibleFrame`, and every window's `key`, workspace and placement ([koko state](spec/koko-state.md)). A membership snapshot:
+
+   ```sh
+   koko state | jq -S '[.workspaces[] | {number, name, windows: [.windows[].key]}]' > "$B/<name>.json"
+   ```
+
+   Two snapshots are compared with `diff`. koko's log: `log show --last 10m --predicate 'subsystem == "dev.diegorv.koko-spaces"'`; its events alone add `AND category == "events"` to the predicate.
+8. **Results** go into the Comments of the Issue that points at the check, or into the release-gate record that does, with the date, the installed commit (`koko --version`), the arrangement and what was seen. Then update the check's **Last done** line here.
+
+## 1. Unplug and replug the AW2724HF
+
+**Why by hand:** the cable has to come out of the Mac; no script can unplug a display.
+
+**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 14; [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criteria 3 and 4, for [MVP 03 Issue 03](../.scratch/mvp-03-multi-display/issues/03-every-display-shows-a-workspace.md) and [MVP 03 Issue 07](../.scratch/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md); [MVP 03 Issue 17](../.scratch/mvp-03-multi-display/issues/17-two-display-hand-check-and-spec.md) "Checks to run"; [Displays › Multiple displays](spec/displays.md#multiple-displays) and [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance).
+
+**Setup:** arrangement A. The AW2724HF shows a workspace with at least two zoned windows, and the MacBook shows a workspace with members.
+
+**Steps:**
+
+1. Take a membership snapshot `before`.
+2. Run `koko state | jq '.displays' > "$B/displays-a.json"`.
+3. Unplug the AW2724HF's cable.
+4. Wait about 10 s.
+5. Take a snapshot `unplugged`.
+6. Run `koko state | jq '.displays' > "$B/displays-mb-alone.json"`.
+7. Replug the cable.
+8. Wait about 10 s.
+9. Take a snapshot `replugged`.
+10. Run `koko state | jq '.displays' > "$B/displays-replugged.json"` and note from it whether macOS came back in arrangement A or B.
+11. If it came back in B, put the displays back in A.
+12. Run `diff "$B/before.json" "$B/unplugged.json"`.
+13. Run `diff "$B/before.json" "$B/replugged.json"`.
+14. Count the `effect not carried out` lines in `log show --last 10m --predicate 'subsystem == "dev.diegorv.koko-spaces"'`.
+15. Switch the MacBook to an empty workspace.
+16. Repeat steps 1 to 14, adding `-empty` to every file name (`before-empty.json`, `displays-a-empty.json` and so on), so the first run's files stay.
+
+**Expected:** as built, from [Plugging in, unplugging, closing and opening the lid](spec/displays.md#plugging-in-unplugging-closing-and-opening-the-lid):
+
+- On the unplug, the AW2724HF's workspace becomes its returning workspace and hides: its windows, which macOS has moved onto the MacBook, are parked at the MacBook's corner and keep their workspace. The MacBook keeps its own workspace while that one has members.
+- On the replug, the AW2724HF gets its returning workspace back, with its windows restored on it at their zone frames, and the MacBook keeps its own.
+- With the MacBook on an empty workspace, the MacBook takes the AW2724HF's workspace, as a switch would, until the replug gives it back.
+- No membership changes across it: the three snapshots list the same window keys per workspace.
+- At most one `effect not carried out` line per display change.
+
+**Record:** whether macOS came back in arrangement A or B; the `displays` files (A, the AW2724HF gone, after the replug, which is B if macOS came back in B), with the lid-closed one from check 2; both `diff` outputs and the count of `effect not carried out` lines. These replace the visible frames the old `probe` gave. Write them into the Comments of MVP 03 Issues 03 and 07, so Issue 17's Results can cite them.
+
+**Last done:** 2026-11-20, an unplug and replug with a window parked, on code before MVP 02 and MVP 03: no parked window showed, workspaces kept their windows, one `effect not carried out: AccessibilityError 0` per change ([MVP 02 scope, Checks on the real Mac](decisions/mvp-02-scope.md#checks-on-the-real-mac-2026-11-20)). With MVP 03's workspace per display: not recorded (MVP 03 Issue 07's Comments, 2026-11-22: "need the owner at the Mac").
+
+## 2. Close the lid while docked, then open it
+
+**Why by hand:** someone has to close and open the MacBook's lid.
+
+**Points here:** the same as check 1: [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 14; [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criteria 3 and 4, for [MVP 03 Issue 03](../.scratch/mvp-03-multi-display/issues/03-every-display-shows-a-workspace.md) and [MVP 03 Issue 07](../.scratch/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md); [MVP 03 Issue 17](../.scratch/mvp-03-multi-display/issues/17-two-display-hand-check-and-spec.md) "Checks to run"; [Displays › Multiple displays](spec/displays.md#multiple-displays).
+
+**Setup:** arrangement A, the MacBook on power. For the first run, the AW2724HF's workspace holds members; for the second, the AW2724HF shows an empty workspace and the MacBook's workspace holds members.
+
+**Steps:**
+
+1. Take a membership snapshot `before`.
+2. Close the lid.
+3. Wait about 10 s.
+4. Take a snapshot `closed`.
+5. Run `koko state | jq '.displays' > "$B/displays-lid-closed.json"`.
+6. Open the lid.
+7. Wait about 10 s.
+8. Take a snapshot `open`.
+9. Run `koko state | jq '.displays'` and note from it whether macOS came back in arrangement A or B.
+10. Run `diff "$B/before.json" "$B/closed.json"`.
+11. Run `diff "$B/before.json" "$B/open.json"`.
+12. Set up the second run, then repeat steps 1 to 11, adding `-empty` to every file name, so the first run's files stay.
+
+**Expected:** as built, from [Plugging in, unplugging, closing and opening the lid](spec/displays.md#plugging-in-unplugging-closing-and-opening-the-lid):
+
+- With the AW2724HF's workspace holding members, the AW2724HF keeps it and the MacBook's workspace hides.
+- With it empty, the MacBook's work shows on the AW2724HF.
+- Opening the lid gives each display its own workspace back, with its windows restored on it.
+- No membership changes: the snapshots list the same window keys per workspace.
+
+**Record:** the lid-closed `displays` file and whether macOS reopened in A or B, in the Comments of MVP 03 Issues 03 and 07. If the Mac sleeps instead of staying on the AW2724HF, write that down and stop.
+
+**Last done:** 2026-11-20, a lid close and open on code before MVP 02 and MVP 03: every workspace kept its windows, and zones snapped on the external display alone and on the built-in one ([MVP 02 scope, Checks on the real Mac](decisions/mvp-02-scope.md#checks-on-the-real-mac-2026-11-20)). With MVP 03's workspace per display: not recorded (MVP 03 Issue 07's Comments).
+
+## 3. Unplug during show all, and during a drag
+
+**Why by hand:** it needs the cable out while the mouse button is held, or while show all lasts; neither the suite nor a script can pull the cable.
+
+**Points here:** [D4 Manual checks](../.scratch/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 5; [A display change while you drag](spec/displays.md#a-display-change-while-you-drag) ("not hand-checked").
+
+**Setup:** arrangement A. Each display shows a workspace with members, and at least one other workspace holds windows (so something is parked). For (b), the MacBook shows a workspace with at least one zone, and a second person is at the cable (or use the other hand).
+
+**Steps:**
+
+(a) During show all:
+
+1. Take a membership snapshot `before`.
+2. Press ⌃⌥⌘0.
+3. Unplug the AW2724HF.
+4. Wait about 10 s.
+5. Read koko's menu bar label.
+6. Replug the AW2724HF.
+7. Wait about 10 s.
+8. If the label still reads "All windows", press ⌃⌥⌘ and the number of the workspace the MacBook shows.
+9. Take a snapshot `after`.
+10. Run `diff "$B/before.json" "$B/after.json"`.
+
+(b) During a drag:
+
+1. Take a membership snapshot `before`.
+2. Press the mouse button on a MacBook window's title bar and keep it down.
+3. Have the AW2724HF unplugged (or replugged).
+4. Keep holding about 3 s.
+5. Drop the window on a MacBook zone.
+6. Take a snapshot `after`.
+7. Run `diff "$B/before.json" "$B/after.json"`.
+8. Note the dropped window's workspace and zone in `koko state`.
+
+**Expected:**
+
+- (a) The display change ends show all, and windows are parked again on every display according to the workspace each display shows ([How show all ends](spec/switching-and-show-all.md#how-show-all-ends)). Show all changes no membership ([Show all](spec/switching-and-show-all.md#show-all)), and a display change keeps every window's workspace ([Plugging in, unplugging, closing and opening the lid](spec/displays.md#plugging-in-unplugging-closing-and-opening-the-lid)). ⌃⌥⌘0 is not a toggle: pressing show all again changes nothing, so a switch ends it ([What works differently during show all](spec/switching-and-show-all.md#what-works-differently-during-show-all) lists what else differs while it lasts).
+- (b) koko takes the new displays at once, but the desk re-assert waits for the first observation with the button up: until then no window moves to another display's workspace, is re-parked or joins. The drop still follows the drop rule: a drop without ⇧ on a zone of the MacBook moves the window into the workspace shown there, in that zone ([A display change while you drag](spec/displays.md#a-display-change-while-you-drag)).
+
+**Record:** the menu bar label after the unplug in (a), both `diff` outputs, and where the dropped window ended in (b), in the Comments of [MVP 03 Issue 07](../.scratch/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md).
+
+**Last done:** not recorded.
+
+## 4. fn+⌃⌥⌘F1 on the MacBook's own keyboard
+
+**Why by hand:** F1–F9 are media keys on this Mac (`com.apple.keyboard.fnState` unset), and a synthesized key skips the fn layer, so only a finger on the physical keyboard shows what macOS does.
+
+**Points here:** [daily-workflow-gaps Issue 06](../.scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md); [daily-workflow-gaps Issue 20](../.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md) criterion 5; [D4 Manual checks](../.scratch/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 6; [Putting the front window in a zone](spec/send-and-hotkeys.md#putting-the-front-window-in-a-zone) ("Not yet pressed on the real Mac").
+
+**Setup:** arrangement A. A Halves workspace shown on the MacBook with a window of an app the check launched focused (click it first), and a Halves workspace shown on the AW2724HF with another such window.
+
+**Steps:**
+
+1. Click the MacBook window.
+2. Press fn+⌃⌥⌘F1 on the MacBook's keyboard.
+3. Note where the window went, and what else happened on screen.
+4. Press ⌃⌥⌘F1 without fn.
+5. Note what happened.
+6. Click the AW2724HF window.
+7. Repeat steps 2 to 5.
+
+**Expected:** as built, from [Putting the front window in a zone](spec/send-and-hotkeys.md#putting-the-front-window-in-a-zone): ⌃⌥⌘F1, as koko receives it, puts the front window in zone 1 of the workspace shown on the focused display, restored to the zone's frame in that display's visible frame, and the focus border then outlines it.
+
+**Record:** which of the two presses koko gets, and what macOS does with the other (brightness, a media key), in the Comments of daily-workflow-gaps Issue 06.
+
+**Last done:** not recorded. On 2026-11-22 a synthesized key code 122 (what fn+F1 sends) reached koko; the physical press is still open (daily-workflow-gaps Issue 06's Comments).
+
+## 5. The Settings colour well
+
+**Why by hand:** the SwiftUI colour picker cannot be reached by Accessibility, so no script can pick a colour in it.
+
+**Points here:** [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criterion 1, for [MVP 02 Issue 13](../.scratch/mvp-02-daily-polish/issues/13-focus-border-and-bar-inset-in-settings.md); [Changing the border in the Settings window](spec/focus-border.md#changing-the-border-in-the-settings-window) ("Issue 13's hand checks … are still open").
+
+**Setup:** the focus border on (the owner's colour is #00AE75), and a zoned window focused, so the border shows.
+
+**Steps:**
+
+1. Open koko's menu › Settings… › Appearance.
+2. In "Focus border", pick another colour with the "Color" well.
+3. Look at the border.
+4. Run `jq .focusBorderColor "$D/settings.json"`.
+5. Quit koko from its menu.
+6. Start koko.
+7. Click the zoned window, and look at the border.
+8. Open Settings… › Appearance, and read the colour in the well.
+9. Type `0` in "Width (points)" and press Return.
+10. Type `abc` in "Width (points)" and press Return.
+11. Turn "Show focus border" off.
+12. Turn "Show focus border" on.
+13. On the General page, click "Restore…".
+14. Click Restore defaults in the alert.
+15. Run `jq '{focusBorderColor, focusBorderWidth}' "$D/settings.json"`.
+
+**Expected:** as built, from [Changing the border in the Settings window](spec/focus-border.md#changing-the-border-in-the-settings-window), [Restore defaults](spec/menu-bar-and-login.md#restore-defaults):
+
+- The border is restyled at once, with no relaunch, and `settings.json` holds the new colour.
+- After the relaunch the border has the same colour.
+- A width that is not finite and positive is refused and changes nothing.
+- Turning the toggle off clears the colour, so no border; turning it on again gives back the colour it had when it was turned off.
+- Restore defaults keeps the colour (on stays on) and sets the width to 3.
+
+**Record:** each step's result and the values read in steps 4 and 15, in the Comments of MVP 02 Issue 13. The restore at the end puts the owner's #00AE75 back.
+
+**Last done:** not recorded. The width, the toggle and the inset were checked on 2026-11-21; the colour well was never driven (MVP 02 Issue 13's Comments).
+
+## 6. The Accessibility grant, revocation and re-grant
+
+**Why by hand:** the Accessibility list in System Settings is a macOS dialog no script may change.
+
+**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) items 1 and 17; [cli-evolution Release gate](../.scratch/cli-evolution/spec.md#release-gate) item 6; [Launching without the permission](spec/permissions-and-setup.md#launching-without-the-permission) ("No hand check records a launch without the permission"); [The setup window opens at launch while untrusted](spec/permissions-and-setup.md#the-setup-window-opens-at-launch-while-untrusted) ("no hand check record names the window opening at launch").
+
+**Setup:** koko running and trusted, with windows parked (at least one workspace hidden with members). Note which windows are parked.
+
+**Steps:**
+
+1. Quit koko from its menu.
+2. In System Settings › Privacy & Security › Accessibility, turn koko.spaces off.
+3. Start koko.
+4. Run `koko ping`.
+5. Open koko's menu.
+6. Turn koko.spaces on.
+7. Run `koko ping`.
+8. Press ⌃⌥⌘ and the number of a hidden workspace that holds windows.
+9. Turn koko.spaces off while koko runs.
+10. Run `koko ping`.
+11. Open koko's menu.
+12. Turn koko.spaces on.
+13. Run `koko ping`.
+14. Press ⌃⌥⌘ and the number of another workspace.
+
+End with the permission granted: quitting while it is revoked leaves the parked windows parked ([Quitting while the permission is revoked](spec/persistence-and-recovery.md#quitting-while-the-permission-is-revoked)).
+
+**Expected:**
+
+- Untrusted (steps 3–5): the setup window "koko.spaces setup" opens, the glyph is a warning, the menu's first row is "Accessibility Permission Needed", the workspace rows, New Workspace, Arrange This Workspace, Show All Windows and the Delete Workspace submenu are disabled, and `koko ping` shows `"trust":"untrusted"` ([Launching without the permission](spec/permissions-and-setup.md#launching-without-the-permission), [The setup window opens at launch while untrusted](spec/permissions-and-setup.md#the-setup-window-opens-at-launch-while-untrusted), [Without the Accessibility permission the glyph turns into a warning](spec/menu-bar-and-login.md#without-the-accessibility-permission-the-glyph-turns-into-a-warning), [Which items are enabled while not trusted](spec/menu-bar-and-login.md#which-items-are-enabled-while-not-trusted), [koko ping](spec/cli.md#koko-ping)).
+- The grant (steps 6–8): with no restart, the setup window closes, the HUD tip "Drag a window to see zones. Hold ⇧ to place it freely." shows for about 2 s, the hotkeys work, and `koko ping` shows `"trust":"trusted"` ([Granting the permission while koko runs](spec/permissions-and-setup.md#granting-the-permission-while-koko-runs)).
+- The revocation (steps 9–11): every window stays where it is and parked windows stay parked; the glyph is a warning again and the Accessibility row gets a second line, "Windows stay parked until the permission is granted again."; the setup window does not reopen by itself; `koko ping` shows `"trust":"revoked"` ([Revoking the permission while koko runs](spec/permissions-and-setup.md#revoking-the-permission-while-koko-runs)).
+- The re-grant (steps 12–14): koko restarts every service and shows the HUD tip again, and the hotkeys work ([Granting the permission again after a revocation](spec/permissions-and-setup.md#granting-the-permission-again-after-a-revocation)).
+
+Revoking parks nothing new, but parked windows stay out of sight until the re-grant.
+
+**Record:** each step's result and the four `koko ping` lines, in the cli-evolution release-gate record (item 6) or the MVP release gate that runs it.
+
+**Last done:** the MVP 01 release gate passed on 2026-11-19, items 1 and 17 included, with no notes per item ([MVP 01 ledger](../.scratch/mvp-01-one-display/ledger.md), the "release gate passed" line). cli-evolution Release gate item 6: not recorded.
+
+## 7. macOS window tiling toggled by a person
+
+**Why by hand:** the e2e harness turns tiling off by script (real-e2e spec, decision 10); this check is the person's own toggle in System Settings, which the suite leaves out ([real-e2e spec, Out of Scope](../.scratch/real-e2e/spec.md#out-of-scope)).
+
+**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 19; [Detecting macOS's own window tiling](spec/permissions-and-setup.md#detecting-macoss-own-window-tiling).
+
+**Setup:** koko running and trusted, a workspace with zones shown on the MacBook. Record the three keys first (a missing key counts as on):
+
+```sh
+for k in EnableTilingByEdgeDrag EnableTopTilingByEdgeDrag EnableTilingOptionAccelerator; do echo "$k: $(defaults read com.apple.WindowManager "$k" 2>&1)"; done > "$B/tiling-before.txt"
+```
+
+**Steps:**
+
+1. Turn tiling on in System Settings › Desktop & Dock.
+2. Open koko's menu.
+3. Choose the row "macOS Window Tiling Is On…".
+4. Close the setup window.
+5. Drag a window and drop it on a koko zone near a screen edge.
+6. Turn tiling off in System Settings › Desktop & Dock.
+7. Open koko's menu.
+8. Drag a window and drop it on a koko zone near a screen edge.
+9. Put each key back as `tiling-before.txt` recorded it (`defaults write com.apple.WindowManager <key> -bool <value>`, or `defaults delete com.apple.WindowManager <key>` for one that was missing).
+
+**Expected:** as built, from [Detecting macOS's own window tiling](spec/permissions-and-setup.md#detecting-macoss-own-window-tiling), [What you are told when tiling is on](spec/permissions-and-setup.md#what-you-are-told-when-tiling-is-on), [The macOS tiling row](spec/menu-bar-and-login.md#the-macos-tiling-row):
+
+- The row "macOS Window Tiling Is On…" appears the next time the menu opens, and opens the setup window, which shows the tiling section.
+- Because step 1 turns tiling on while the menu is closed, the row may show cut short, as "macOS wind…tiling is on…": that is as built, not a new bug ([Permissions and setup, Not covered](spec/permissions-and-setup.md#not-covered); [MVP 01 Issue 29](../.scratch/mvp-01-one-display/issues/29-menu-rows-added-on-open-are-not-cut-off.md), wontfix).
+- While tiling is on, koko's zones and drags work as usual, and macOS's tiling may still grab the window.
+- With tiling off, the row is gone the next time the menu opens, and the drop snaps into koko's zone ([Dropping on a zone snaps the window](spec/zones-drag-and-snap.md#dropping-on-a-zone-snaps-the-window)).
+
+**Record:** whether the row appeared and went, what the setup window showed, and whether macOS grabbed the window in step 5, in the release-gate record of the release that runs it.
+
+**Last done:** the MVP 01 release gate passed on 2026-11-19, item 19 included ([MVP 01 ledger](../.scratch/mvp-01-one-display/ledger.md)); the row was then seen cut off ([MVP 01 Issue 29](../.scratch/mvp-01-one-display/issues/29-menu-rows-added-on-open-are-not-cut-off.md), wontfix).
+
+## 8. A reboot, and a logout
+
+**Why by hand:** a restart ends the session that runs any script, and only the owner chooses when the Mac restarts.
+
+**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 12; [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts); [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership) ("no test or hand check names the logout-and-login case").
+
+**Setup:** the owner alone, at a time the owner chooses. The logout and the restart quit every app, Herdr and T3 Code included, so this check is the one exception to rule 1, and no agent runs it from a live session. Several workspaces hold windows, some of them parked. Write down the folder `$B` names after rule 3's backup: `B` and `D` are shell variables and are gone after a logout, so after each login set `B` to that same folder and `D` as rule 3 does, before the next step.
+
+**Steps:**
+
+1. Take a membership snapshot `before-logout`.
+2. Run `koko state | jq '[.workspaces[] | {number, name, zones: [.zones[].number]}]' > "$B/workspaces-before.json"`.
+3. Log out.
+4. Log back in, and set `B` and `D` again.
+5. Take a snapshot `after-logout`.
+6. Look at each display's bottom corners for a window sitting at a park point.
+7. Run `diff "$B/before-logout.json" "$B/after-logout.json"`.
+8. Set the desk up again: open windows of apps you launch into several workspaces, then switch so some of those workspaces are hidden with their windows parked.
+9. Take a snapshot `before-reboot`.
+10. Restart the Mac.
+11. Log in, and set `B` and `D` again.
+12. Take a snapshot `after-reboot`.
+13. Look at each display's bottom corners for a window sitting at a park point.
+14. Run `diff "$B/before-reboot.json" "$B/after-reboot.json"`.
+15. Run `koko state | jq '[.workspaces[] | {number, name, zones: [.zones[].number]}]' | diff "$B/workspaces-before.json" -`.
+
+**Expected:** as built, from [Logging out, restarting or shutting down](spec/persistence-and-recovery.md#logging-out-restarting-or-shutting-down), [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts), [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership):
+
+- koko holds the logout back until every parked window is restored, so no window sits at a park point after login.
+- Workspaces, their numbers, names and zone layouts, and the active workspace are kept.
+- Every managed window open on the main display joins the active workspace with a free placement where it is, and nothing is parked or moved. The other workspaces come back empty.
+
+Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Out of Scope](../.scratch/real-e2e/spec.md#out-of-scope)), so the empty workspaces are the as-built result, not a bug.
+
+**Record:** the four snapshots, both `diff` outputs and whether any window sat at a park point after each login, in the release-gate record of the release that runs it. Restoring `state.json` after a reboot gives the same result, because the file is from the earlier boot: restore only what the check changed.
+
+**Last done:** the MVP 01 release gate passed on 2026-11-19, item 12 included (the logout and the reboot), with no notes per item ([MVP 01 ledger](../.scratch/mvp-01-one-display/ledger.md)).
+
+## 9. A real ⌘Tab
+
+**Why by hand:** a synthesized ⌘Tab does not reach the app switcher, and the e2e suite uses `NSRunningApplication.activate` as its stand-in ([real-e2e spec](../.scratch/real-e2e/spec.md), implementer decisions).
+
+**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 6; [MVP 03 Issue 18](../.scratch/mvp-03-multi-display/issues/18-cmd-tab-to-a-parked-window-with-the-other-display-focused.md); [D4 Manual checks](../.scratch/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 7; [⌘-Tab to an app whose windows are all elsewhere: the desk follows](spec/switching-and-show-all.md#-tab-to-an-app-whose-windows-are-all-elsewhere-the-desk-follows) ("the hand check after install (arrangement A) is still open"); [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance) ("⌘Tab to a window on the other display").
+
+**Setup:** arrangement A, with apps the check launched: one with all its windows parked in a hidden workspace; one with its focused window shown on the MacBook; one with its focused window shown on the AW2724HF; one with its focused window parked while another of its windows is shown. Note the number of the workspace the AW2724HF shows. In a terminal that is not the Herdr session, run `log stream --level info --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`.
+
+**Steps:**
+
+1. Click a window on the AW2724HF.
+2. (a) ⌘Tab by hand to the app whose windows are all parked.
+3. Note which display switched, to which workspace, and which window has focus.
+4. Click a window on the AW2724HF, and press ⌃⌥⌘ and the number noted in Setup, so the AW2724HF shows its setup workspace again (step 9 needs that workspace's windows shown, not parked).
+5. Click a window on the AW2724HF.
+6. (b) ⌘Tab to the app whose focused window is shown on the MacBook.
+7. Note whether anything moved.
+8. Click a window on the AW2724HF that is not that app's.
+9. (b) ⌘Tab to the app whose focused window is shown on the AW2724HF.
+10. Note whether anything moved.
+11. Click a window on the AW2724HF.
+12. (c) ⌘Tab to the app whose focused window is parked while another of its windows is shown.
+13. Note which window has focus and whether anything switched.
+
+**Expected:**
+
+- (a) The focused display switches to the workspace that owns the window, with every effect of a normal switch, and that window is focused ([⌘-Tab to an app whose windows are all elsewhere: the desk follows](spec/switching-and-show-all.md#-tab-to-an-app-whose-windows-are-all-elsewhere-the-desk-follows)).
+- (b) Nothing moves; the window becomes its workspace's most recently focused member ([⌘-Tab, the Dock or a click on a window that is shown](spec/switching-and-show-all.md#-tab-the-dock-or-a-click-on-a-window-that-is-shown)).
+- (c) koko focuses the shown window and switches nothing ([⌘-Tab to an app that also has a window here](spec/switching-and-show-all.md#-tab-to-an-app-that-also-has-a-window-here)).
+
+**Record:** the events lines of each, in the Comments of MVP 03 Issue 18.
+
+**Last done:** the MVP 01 release gate passed on 2026-11-19, item 6 included, on one display ([MVP 01 ledger](../.scratch/mvp-01-one-display/ledger.md)). With two displays, not recorded: MVP 03 Issue 18's checks of 2026-11-22 activated the app by script, not with a real ⌘Tab.
+
+## 10. An app that resizes itself after a restore
+
+**Why by hand:** the e2e suite has no self-resizing test app ([real-e2e spec, Out of Scope](../.scratch/real-e2e/spec.md#out-of-scope)), and the case comes from the owner's T3 Code alone. Optional.
+
+**Points here:** [daily-workflow-gaps Issue 16](../.scratch/daily-workflow-gaps/issues/16-koko-keeps-the-frame-an-app-settles-on-after-a-restore.md); [daily-workflow-gaps Issue 20](../.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md) criterion 6; [A free window keeps the frame another app gives it](spec/zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it) ("nor is Issue 16's").
+
+**Setup:** arrangement A. The owner's T3 Code free on the AW2724HF, about 1712 pt wide. Never close it. Find its process name, read-only, with `osascript -e 'tell application "System Events" to get name of every process whose background only is false'`.
+
+**Steps:**
+
+1. Read its frame: `osascript -e 'tell application "System Events" to get {position, size} of window 1 of process "<T3 Code's process name>"'`.
+2. Click T3 Code's window, so the AW2724HF is the focused display.
+3. Press ⌃⌥⌘→.
+4. Read the frame.
+5. Press ⌃⌥⌘←.
+6. Read the frame.
+7. Repeat steps 3 to 6 twice more.
+
+**Expected:** as built, from [A free window keeps the frame another app gives it](spec/zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it): when the first frame seen after a restore differs from the frame koko asked for (T3 Code, restored 1712 pt wide on the AW2724HF, widens itself to 1920 pt), its free placement takes that frame. So if T3 Code widens itself to 1920 after a restore, koko keeps 1920 through the round trips. The answer stays koko's own when the restore was mapped onto another display, so the leg on the MacBook, after ⌃⌥⌘→, does not count.
+
+**Record:** each frame read, and whether T3 Code widened itself at all, in the Comments of daily-workflow-gaps Issue 16.
+
+**Last done:** 2026-11-23, not reproduced: T3 Code did not widen itself to 1920 (daily-workflow-gaps Issue 16's Comments).
+
+## 11. `koko focus` from a terminal that has the keyboard
+
+**Why by hand:** whether macOS lets a terminal that has the keyboard give it to another app's window cannot be faked by a script, which is not a terminal a person types in.
+
+**Points here:** [cli-evolution Release gate](../.scratch/cli-evolution/spec.md#release-gate) item 8, for [cli-evolution Issue 14](../.scratch/cli-evolution/issues/14-koko-focus-brings-a-window-forward-by-its-key.md); [koko focus](spec/cli.md#koko-focus) ("Not yet run: the hand check from a terminal on arrangement A, release gate item 8").
+
+**Setup:** arrangement A. A Terminal or iTerm2 window the check opened on the MacBook, never the Herdr session. A window shown on the AW2724HF that does not have the keyboard.
+
+**Steps:**
+
+1. Click the terminal window on the MacBook.
+2. Run `koko state | jq '.workspaces[].windows[] | {key, app, title, display}'`, and find the key of the AW2724HF window.
+3. Run `koko focus '<key>'`.
+4. Note whether the window came forward and whether any workspace switched.
+5. Type a few characters, and note which window gets them.
+6. Check the log for a refused activation or a failed raise: `log show --last 2m --predicate 'subsystem == "dev.diegorv.koko-spaces"'`.
+
+**Expected:** as built, from [koko focus](spec/cli.md#koko-focus), [koko focus moves the keyboard on purpose](spec/cli.md#koko-focus-moves-the-keyboard-on-purpose): koko raises the window with that key and activates its app; the reply has `"focusOnly":true` and `"changed":false`. The keyboard leaves the terminal and goes to the window, and no switch, restore or park follows. macOS can refuse the activation, which is only logged.
+
+**Record:** the reply, whether macOS refused the activation, and where the keyboard went, in the cli-evolution release-gate record (`.scratch/cli-evolution/work/release-gate.md`, which the gate names; it does not exist until the gate runs).
+
+**Last done:** not recorded (cli-evolution ledger, 2026-11-24: "release gate 8 hand check pending (owner)").
