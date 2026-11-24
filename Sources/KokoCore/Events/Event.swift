@@ -94,6 +94,15 @@ package enum Event: Equatable, Sendable {
     case renameVariant(Int, to: String, on: DisplayID)
     /// A variant's Delete…, for the workspace on the build display.
     case deleteVariant(Int, on: DisplayID)
+    /// `koko variant-add`: `addVariant`'s unguarded twin, for the workspace
+    /// shown on `display`, with no build mode needed and none entered.
+    case createVariant(named: String, on: DisplayID)
+    /// `koko variant-rename`: `renameVariant`'s unguarded twin, for the
+    /// workspace shown on `display`; the index is from 0.
+    case nameVariant(Int, to: String, on: DisplayID)
+    /// `koko variant-delete`: `deleteVariant`'s unguarded twin, for the
+    /// workspace shown on `display`; the index is from 0.
+    case removeVariant(Int, on: DisplayID)
     /// Give a workspace a new name; its number never changes.
     case rename(WorkspaceID, to: String)
     /// ⌃⌥⌘0: show every window, parked ones back at their last shown frame,

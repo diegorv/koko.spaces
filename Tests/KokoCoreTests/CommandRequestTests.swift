@@ -156,6 +156,29 @@ struct CommandRequestTests {
     }
 
     @Test(arguments: [
+        (
+            CommandRequest.variantAdd(name: " wide ", display: "main", isDryRun: false, ifRevision: nil),
+            #"{"command":"variant-add","display":"main","dryRun":false,"name":" wide ","protocol":1}"#
+        ),
+        (
+            .variantRename(variant: "2", name: "tall", display: nil, isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"variant-rename","dryRun":true,"ifRevision":"68444:13","name":"tall","protocol":1,"variant":"2"}"#
+        ),
+        (
+            .variantDelete(variant: "stacked", display: "2", isDryRun: false, ifRevision: nil),
+            #"{"command":"variant-delete","display":"2","dryRun":false,"protocol":1,"variant":"stacked"}"#
+        ),
+    ])
+    func `variant-add, variant-rename and variant-delete encode as one sorted line`(
+        request: CommandRequest, expected: String
+    ) throws {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
+    @Test(arguments: [
         (#"{"command":"ping","protocol":2}"#, 2),
         (#"{"command":"warp","protocol":7,"extra":[1]}"#, 7),
     ])

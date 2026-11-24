@@ -26,6 +26,9 @@ package enum KokoCommand {
                koko template <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko variant <name|n> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko save <name> [--overwrite] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko variant-add <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko variant-rename <name|n> <new-name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko variant-delete <name|n> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko rules
                koko rule-set <bundle-id> <workspace> [--dry-run] [--if-rev <revision>] [--json]
                koko rule-remove <bundle-id> [--dry-run] [--if-rev <revision>] [--json]
@@ -106,6 +109,19 @@ package enum KokoCommand {
         refused, unless --overwrite names one of yours (a built-in one never is).
         It moves no window, and the reply says changed. All three take --dry-run,
         --if-rev and --json as koko switch does.
+
+        koko variant-add adds a copy of the active variant of the workspace a
+        display shows (focused by default), with its zones and seats, last under
+        the name given; it becomes the active one and no window moves. koko
+        variant-rename gives a variant, by its number from 1 or its name, a new
+        name; it keeps its place. A blank name, or one another variant of the
+        workspace has (any case), is refused. koko variant-delete deletes a
+        variant; without --yes it is a usage error unless it is a --dry-run.
+        Deleting the active variant arranges the windows by the first one left
+        (zone ids change: read koko state again), and the numbers after a deleted
+        variant go down by one. A variant named with digits only is reached by its
+        number. None needs build mode. All three take --display, --dry-run,
+        --if-rev and --json as koko template does.
 
         koko rules prints the app rules and the preferred displays as JSON: appRules
         in the Settings window's order, each a bundle id and a workspace number, and

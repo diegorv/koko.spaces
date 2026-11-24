@@ -38,6 +38,9 @@ package enum CommandParser {
         case "rule-set": return parseRuleSet(Array(arguments.dropFirst()))
         case "rule-remove": return parseRuleRemove(Array(arguments.dropFirst()))
         case "prefer": return parsePrefer(Array(arguments.dropFirst()))
+        case "variant-add": return parseVariantAdd(Array(arguments.dropFirst()))
+        case "variant-rename": return parseVariantRename(Array(arguments.dropFirst()))
+        case "variant-delete": return parseVariantDelete(Array(arguments.dropFirst()))
         default: break
         }
         return switch arguments {
@@ -353,6 +356,86 @@ package enum CommandParser {
             workspace: flags.operands[0], display: flags.operands.count == 2 ? flags.operands[1] : nil,
             isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
+    }
+
+    /// `variant-add <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// A name that is blank once trimmed is refused here, as for `rename`;
+    /// any other name is sent as typed, and the core trims it. After `--`,
+    /// a name that starts with `-` is a name.
+    private static func parseVariantAdd(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "variant-add", valueFlags: ["--display", "--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "variant-add needs a name")
+        case 1: break
+        default: return .usage(problem: "variant-add takes one name: \(flags.operands.joined(separator: " "))")
+        }
+        let name = flags.operands[0]
+        guard !isBlank(name) else { return .usage(problem: "variant-add needs a name") }
+        let request = CommandRequest.variantAdd(
+            name: name, display: flags.values["--display"], isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `variant-rename <name|n> <new-name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// A new name that is blank once trimmed is refused here; any other is
+    /// sent as typed. After `--`, a name that starts with `-` is a name.
+    private static func parseVariantRename(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "variant-rename", valueFlags: ["--display", "--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "variant-rename needs a name or a number")
+        case 1: return .usage(problem: "variant-rename needs a name")
+        case 2: break
+        default:
+            return .usage(
+                problem: "variant-rename takes a variant and a name: \(flags.operands.joined(separator: " "))")
+        }
+        let name = flags.operands[1]
+        guard !isBlank(name) else { return .usage(problem: "variant-rename needs a name") }
+        let request = CommandRequest.variantRename(
+            variant: flags.operands[0], name: name, display: flags.values["--display"], isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `variant-delete <name|n> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `--yes` is the confirmation, as for `delete`, so without it only a
+    /// dry run goes through. After `--`, a name that starts with `-` is a
+    /// name.
+    private static func parseVariantDelete(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(
+            arguments, command: "variant-delete", valueFlags: ["--display", "--if-rev"], acceptsYes: true)
+        {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "variant-delete needs a name or a number")
+        case 1: break
+        default:
+            return .usage(problem: "variant-delete takes one name or number: \(flags.operands.joined(separator: " "))")
+        }
+        guard flags.isConfirmed || flags.isDryRun else { return .usage(problem: "variant-delete needs --yes") }
+        let request = CommandRequest.variantDelete(
+            variant: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    private static func isBlank(_ name: String) -> Bool {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// Why `bundleID` cannot be one, nil when it can: koko cannot tell

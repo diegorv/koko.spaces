@@ -51,7 +51,7 @@ Focus: none. No command emits `.focus` or `.activateKoko`. `activateVariant` kee
 
 **Blocked by:** 08, 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -160,14 +160,14 @@ Engine (`Tests/KokoPlatformTests/EngineRequestTests.swift`; copy the settings-re
 - `EngineRequestTests."variant-delete of the active variant restores the windows to the first and says zone ids changed"` (`FakeWindowSystem.calls` gains the restores at the first variant's zone frames, `messages == ["Zone ids changed; read koko state again."]`, and `FakeHUD` shows no such text)
 - `EngineRequestTests."variant-rename to the name it has answers changed false"` (a new name gives `changed: true`)
 
-- [ ] Test first: every case above fails before the change and passes after, except the parser and `KokoCommandTests` rows marked there as passing before too.
-- [ ] Guard (passes before and after): the existing `VariantTests`, `BuildModeTests`, `BuildModePanelModelTests`, `EngineVariantsTests` and `DisplayChangeTests` cases pass unchanged, including `VariantTests."the panel's events act only on the build display, and outside build mode change nothing"` (`:523-544`). The panel still needs build mode.
-- [ ] The twins have `RandomEvents` branches and reach `RandomEngineRun` as CLI requests. `cliVariantAdds`, `cliVariantRenames` and `cliVariantDeletes` are above 0 for the three seeds, every other guard counter stays above 0, the invariants hold at every step, and `EngineRandomSequenceTests` passes for its seeds.
-- [ ] The panel's delete alert sends its delete only while the variant it named is still at that place with that name.
-- [ ] `docs/spec/cli.md` gains the three commands and their index rows, and `docs/spec/build-mode-and-templates.md` links to them, as listed in Notes.
-- [ ] `skills/koko/SKILL.md` gains these lines: to make a new arrangement, run `koko variant-add <name>` (a copy of the active variant becomes active and nothing moves), then shape it with `koko template` or `koko zone --window`; `variant-delete` needs `--yes`; after deleting a variant, read `koko state` again, because the numbers after it shift and deleting the active variant changes the zone ids. Also extend the skill's `--yes` rule and its list of commands that take `--display`.
-- [ ] `.scratch/cli-evolution/spec.md`, Release gate item 8 (`:321`), gains, before its sentence "Each of Issues 11-15 adds its commands to this item", the sentence: "Issue 12: `variant-add`, `variant-rename` and `variant-delete --yes` do what the panel's New variant…, Rename… and Delete… do, outside build mode and on the display named, and `variant-delete` without `--yes` exits 2." Change nothing else in the spec.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case above fails before the change and passes after, except the parser and `KokoCommandTests` rows marked there as passing before too.
+- [x] Guard (passes before and after): the existing `VariantTests`, `BuildModeTests`, `BuildModePanelModelTests`, `EngineVariantsTests` and `DisplayChangeTests` cases pass unchanged, including `VariantTests."the panel's events act only on the build display, and outside build mode change nothing"` (`:523-544`). The panel still needs build mode.
+- [x] The twins have `RandomEvents` branches and reach `RandomEngineRun` as CLI requests. `cliVariantAdds`, `cliVariantRenames` and `cliVariantDeletes` are above 0 for the three seeds, every other guard counter stays above 0, the invariants hold at every step, and `EngineRandomSequenceTests` passes for its seeds.
+- [x] The panel's delete alert sends its delete only while the variant it named is still at that place with that name.
+- [x] `docs/spec/cli.md` gains the three commands and their index rows, and `docs/spec/build-mode-and-templates.md` links to them, as listed in Notes.
+- [x] `skills/koko/SKILL.md` gains these lines: to make a new arrangement, run `koko variant-add <name>` (a copy of the active variant becomes active and nothing moves), then shape it with `koko template` or `koko zone --window`; `variant-delete` needs `--yes`; after deleting a variant, read `koko state` again, because the numbers after it shift and deleting the active variant changes the zone ids. Also extend the skill's `--yes` rule and its list of commands that take `--display`.
+- [x] `.scratch/cli-evolution/spec.md`, Release gate item 8 (`:321`), gains, before its sentence "Each of Issues 11-15 adds its commands to this item", the sentence: "Issue 12: `variant-add`, `variant-rename` and `variant-delete --yes` do what the panel's New variant…, Rename… and Delete… do, outside build mode and on the display named, and `variant-delete` without `--yes` exits 2." Change nothing else in the spec.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
@@ -183,3 +183,9 @@ Engine (`Tests/KokoPlatformTests/EngineRequestTests.swift`; copy the settings-re
 4. **For information, not changed here:** the panel's `renameVariant` has no draw in `RandomEvents` today (`variantEvent`, `Tests/KokoCoreTests/Support/RandomEvents.swift:248-262`, draws add, choose and delete only), although its header asks for a branch for every case. This Issue's `nameVariant` draw covers the shared body, and the twin-equivalence test covers the guard. Issue 06's text says `--yes` is accepted by `delete` only. This Issue extends that to `variant-delete`, as spec.md:92 already says.
 
 - Applied: the spec.md edits proposed above are already in spec.md (2026-11-23). Do not apply them again.
+
+### Delivery (2026-11-23, branch issue/12-koko-variant-add-rename-and-delete-without-build-mode)
+
+- Changed: core twins of the panel's variant add, rename and delete; `koko variant-add`, `variant-rename` and `variant-delete --yes` parsed, resolved and routed outside build mode; the panel's delete alert re-checks its variant; random sequences and Engine runs draw the twins; help, cli.md, build-mode doc and SKILL.md updated. Review-round-1 fixes: blank-name refusal rows in the resolver tests, shared `RandomEvents.variantNames`.
+- Tests: full suite (`swift test`) at 1587c3e exit 0: KokoCoreTests 388 tests, KokoPlatformTests 1089 tests, 0 failures.
+- Reviews: round 1 APPROVED, round 2 APPROVED (after the fix round).

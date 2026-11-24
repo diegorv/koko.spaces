@@ -37,6 +37,7 @@ final class RandomEngineRun {
     /// The `koko` commands the CLI input sends.
     enum CLICommand: Hashable {
         case `switch`, new, template, variant, save, sendWindow, zoneWindow, ruleSet, ruleRemove, prefer
+        case variantAdd, variantRename, variantDelete
     }
 
     private enum Kind: CaseIterable {
@@ -208,7 +209,7 @@ final class RandomEngineRun {
             .trust: isTrusted ? 2 : 12, .openWindow: 10, .closeWindow: 5, .moveWindow: 5, .retitle: 6,
             .launchApp: 3, .quitApp: 2, .changeDisplays: 2, .activate: 10, .menu: 6, .pointer: 15, .clock: 12,
             .holdCalls: 2, .releaseCalls: 3, .fail: 3, .holdScan: allowsCompound ? 5 : 0,
-            .pair: allowsCompound ? 5 : 0, .cli: 4,
+            .pair: allowsCompound ? 5 : 0, .cli: 5,
         ]
         var roll = rng.next() % Kind.allCases.reduce(0) { $0 + weights[$1, default: 0] }
         var kind = Kind.trust
@@ -429,13 +430,15 @@ final class RandomEngineRun {
     /// Mostly `koko switch` with a random workspace and display selector,
     /// each mostly one that exists, now and then `koko new` with a name or
     /// none on a random display selector, or `koko template`, `koko variant`
-    /// or `koko save` (`applyOrSave`), or `koko send --window` or
+    /// or `koko save` (`applyOrSave`), or `koko variant-add`,
+    /// `variant-rename` or `variant-delete` (`editVariant`), or `koko send --window` or
     /// `koko zone --window` (`byWindowKey`), or `koko rule-set`,
     /// `rule-remove` or `prefer` (`changeRules`); each now and then a dry
     /// run, with an if-revision that is missing, current or stale.
     private func sendCommand() async -> Input {
         let state = engine.state
         if chance(30) { return await applyOrSave(state) }
+        if chance(15) { return await editVariant(state) }
         if chance(25) { return await byWindowKey(state) }
         if chance(20) {
             let names: [String?] = ["Mail", nil, " Code "]
@@ -486,6 +489,31 @@ final class RandomEngineRun {
                     name: names.randomElement(using: &rng) ?? "Wide", overwrite: chance(50), display: display,
                     isDryRun: isDryRun, ifRevision: ifRevision))
             return .cliRequest(.save)
+        }
+    }
+
+    /// `koko variant-add` with a new, taken or blank name, or
+    /// `koko variant-rename` or `variant-delete` with a number or a name
+    /// that may name no variant, each on a random display selector.
+    private func editVariant(_ state: WorkspaceState) async -> Input {
+        let display = randomDisplaySelector(state)
+        let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
+        let selectors = ["1", "2", "3", "Variant 1", "stacked"]
+        let selector = selectors.randomElement(using: &rng) ?? "1"
+        let names = ["stacked", "Stacked", "wide", " Variant 1 ", " "]
+        let name = names.randomElement(using: &rng) ?? "wide"
+        switch number(in: 0...2) {
+        case 0:
+            await send(.variantAdd(name: name, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
+            return .cliRequest(.variantAdd)
+        case 1:
+            await send(
+                .variantRename(
+                    variant: selector, name: name, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
+            return .cliRequest(.variantRename)
+        default:
+            await send(.variantDelete(variant: selector, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
+            return .cliRequest(.variantDelete)
         }
     }
 

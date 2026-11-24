@@ -499,4 +499,65 @@ struct CommandParserTests {
     {
         expectUsage(arguments, problem: problem)
     }
+
+    // MARK: variant-add, variant-rename and variant-delete
+
+    @Test(arguments: [
+        (
+            ["variant-add", "wide"],
+            CommandParser.Parsed.socket(
+                .variantAdd(name: "wide", display: nil, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (
+            ["variant-rename", "2", "tall", "--display", "main", "--json"],
+            .socket(
+                .variantRename(variant: "2", name: "tall", display: "main", isDryRun: false, ifRevision: nil),
+                json: true)
+        ),
+        (
+            ["variant-delete", "stacked", "--yes", "--if-rev", "68444:13"],
+            .socket(
+                .variantDelete(variant: "stacked", display: nil, isDryRun: false, ifRevision: "68444:13"), json: false)
+        ),
+        (
+            ["variant-delete", "2", "--dry-run"],
+            .socket(.variantDelete(variant: "2", display: nil, isDryRun: true, ifRevision: nil), json: false)
+        ),
+        (
+            ["variant-add", "--", "-wide-"],
+            .socket(.variantAdd(name: "-wide-", display: nil, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (["variant-add", "--help"], .help),
+        (["variant-rename", "2", "-h"], .help),
+        (["variant-delete", "--help"], .help),
+    ])
+    func `variant-add, variant-rename and variant-delete take their names and the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["variant-delete", "2"], "variant-delete needs --yes"),
+        (["variant-add", " \n"], "variant-add needs a name"),
+        (["variant-rename", "2", "  "], "variant-rename needs a name"),
+        (["variant-add"], "variant-add needs a name"),
+        (["variant-add", "a", "b"], "variant-add takes one name: a b"),
+        (["variant-rename", "2"], "variant-rename needs a name"),
+        (["variant-rename"], "variant-rename needs a name or a number"),
+        (["variant-rename", "2", "tall", "wide"], "variant-rename takes a variant and a name: 2 tall wide"),
+        (["variant-delete"], "variant-delete needs a name or a number"),
+        (["variant-delete", "1", "2", "--yes"], "variant-delete takes one name or number: 1 2"),
+        (["variant-add", "wide", "--yes"], "unknown option for variant-add: --yes"),
+        (["variant-rename", "2", "tall", "--yes"], "unknown option for variant-rename: --yes"),
+        (["variant-delete", "2", "--yes", "--window", "7"], "unknown option for variant-delete: --window"),
+        (["variant-add", "wide", "--window", "7"], "unknown option for variant-add: --window"),
+        (["variant-add", "wide", "--display"], "--display needs a value"),
+        (["variant", "2", "--yes"], "unknown option for variant: --yes"),
+    ])
+    func `variant-delete needs --yes unless it is a dry run, and a blank or missing name is a usage error`(
+        arguments: [String], problem: String
+    ) {
+        expectUsage(arguments, problem: problem)
+    }
 }

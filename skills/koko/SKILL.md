@@ -34,6 +34,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko send <workspace> --window <key>`: move a window to a workspace.
 - `koko zone <n> --window <key>`: put a window in zone n of its workspace, which a display must show.
 - `koko template <name> [--display <display>]`, `koko variant <name|n> [--display <display>]`: apply a template, or make a variant active, on the workspace a display shows.
+- `koko variant-add <name> [--display <display>]`, `koko variant-rename <name|n> <new-name> [--display <display>]`, `koko variant-delete <name|n> --yes [--display <display>]`: add, rename or delete a variant of the workspace a display shows.
 - `koko new [--name <name>] [--display <display>]`: create a workspace and show it; the reply's `workspace` has its `id` and `number`.
 - `koko rename <workspace> <name>`; `koko delete <workspace> --yes [--display <display>]`.
 - `koko save <name> [--overwrite] [--display <display>]`: store the shown zones as a template.
@@ -46,11 +47,13 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 ## Rules
 
 - After `template` or `variant`, read `koko state` again before the next `zone`: both mint new zone ids. Zone numbers stay the selector.
-- On two displays, pass `--display` to every command that takes it: `switch`, `delete`, `new`, `template`, `variant`, `save`. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
+- To make a new arrangement, run `koko variant-add <name>`: a copy of the active variant becomes the active one and nothing moves. Then shape it with `koko template` or `koko zone --window`.
+- After deleting a variant, read `koko state` again: the numbers of the variants after it shift down by one, and deleting the active variant changes the zone ids.
+- On two displays, pass `--display` to every command that takes it: `switch`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
 - Name the window: `koko send <workspace> --window <key>` and `koko zone <n> --window <key>`. Without `--window` they act on the window koko last saw focused on the focused display, which can be your own terminal and is never "the window you mean". With `--window` the keyboard focus stays where it is.
 - A `switch` reply with `focusOnly: true` means another display already shows that workspace: the focus moved there, no window moved, and the reply's `display` is that display.
 - No command opens an app. Arrange only windows that are already open (`koko state` lists them), and tell the owner which app to open when one is missing.
-- `koko delete` needs `--yes`, which stands for the confirmation. No command needs the owner's go-ahead first.
+- `koko delete` and `koko variant-delete` need `--yes`, which stands for the confirmation. No command needs the owner's go-ahead first.
 - Nothing keeps your own terminal on screen: a command may park it, for example a switch on its display or a `send` of its window. The owner gets it back with a koko hotkey.
 - A reply means koko wrote the new state, not that the windows have landed: koko does not wait for the moves. Nothing in `koko state` shows a window left at its park point. `koko state` verifies what koko recorded. When a window does not show, tell the owner which window did not land.
 - Read `koko rules` before you write a rule, and again after, to verify it.

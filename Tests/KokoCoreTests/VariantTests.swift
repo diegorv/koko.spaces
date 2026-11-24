@@ -717,4 +717,193 @@ struct VariantTests {
         #expect(run(&state, [.applyVariant(-1, on: macBook.id)]) == [])
         #expect(state == before)
     }
+
+    // MARK: The CLI's twins of the panel's events
+
+    @Test(arguments: [
+        (
+            Event.addVariant(named: "wide", on: TwoDisplayDesk.macBook.id),
+            Event.createVariant(named: "wide", on: TwoDisplayDesk.macBook.id)
+        ),
+        (
+            Event.renameVariant(0, to: "side by side", on: TwoDisplayDesk.macBook.id),
+            Event.nameVariant(0, to: "side by side", on: TwoDisplayDesk.macBook.id)
+        ),
+        (Event.deleteVariant(1, on: TwoDisplayDesk.macBook.id), Event.removeVariant(1, on: TwoDisplayDesk.macBook.id)),
+    ])
+    func `each variant twin in build mode on that display gives the same state and effects as the panel's event`(
+        panel: Event, twin: Event
+    ) throws {
+        var byPanel = try deskWithStacked()
+        run(&byPanel, [.setBuildMode(true)])
+        var byTwin = byPanel
+        let before = byPanel
+
+        let panelEffects = run(&byPanel, [panel])
+        let twinEffects = run(&byTwin, [twin])
+
+        #expect(byPanel != before)
+        #expect(byTwin == byPanel)
+        #expect(twinEffects == panelEffects)
+    }
+
+    @Test func `variant add outside build mode copies the active variant with its seats and makes it active`() throws {
+        var state = desk()
+        let before = state
+        #expect(try workspace(state).arrangements[state.currentConfiguration]?.seats.isEmpty == false)
+
+        let effects = run(&state, [.createVariant(named: " wide ", on: macBook.id)])
+
+        #expect(effects == [])
+        let workspace = try workspace(state)
+        #expect(workspace.variants.map(\.name) == ["Variant 1", "wide"])
+        #expect(workspace.activeVariant == 1)
+        #expect(workspace.variants[1].arrangements == workspace.variants[0].arrangements)
+        #expect(workspace.variants[0].arrangements == (try self.workspace(before)).variants[0].arrangements)
+        #expect(state.windows == before.windows)
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+    }
+
+    @Test func `variant rename outside build mode keeps its place and the active variant`() throws {
+        var state = try deskWithStacked()
+        let before = state
+
+        #expect(run(&state, [.nameVariant(0, to: " side by side ", on: macBook.id)]) == [])
+        #expect(try workspace(state).variants.map(\.name) == ["side by side", "stacked"])
+        #expect(run(&state, [.nameVariant(1, to: "STACKED", on: macBook.id)]) == [])
+
+        #expect(try workspace(state).variants.map(\.name) == ["side by side", "STACKED"])
+        #expect(try workspace(state).activeVariant == 1)
+        #expect(try workspace(state).arrangements == (try workspace(before)).arrangements)
+        #expect(state.windows == before.windows)
+        #expect(state.desk.view == .normal)
+    }
+
+    @Test func `variant delete outside build mode of the active variant arranges the windows to the first one`() throws
+    {
+        var state = try deskWithStacked()
+        #expect(state.desk.view == .normal)
+
+        let effects = run(&state, [.removeVariant(1, on: macBook.id)])
+
+        #expect(try workspace(state).variants.map(\.name) == ["Variant 1"])
+        #expect(try workspace(state).activeVariant == 0)
+        #expect(
+            effects == [
+                .restore(window: key(1), binding: kokoBrain, frame: frame(0, 0.5, on: macBook)),
+                .restore(window: key(2), binding: claude, frame: frame(0.5, 0.5, on: macBook)),
+            ])
+        #expect(state.desk.view == .normal)
+    }
+
+    @Test
+    func `variant delete outside build mode of a variant before the active one keeps the active one and moves nothing`()
+        throws
+    {
+        var state = try deskWithStacked()
+        run(&state, [.createVariant(named: "third", on: macBook.id)])
+        let before = state
+
+        let effects = run(&state, [.removeVariant(0, on: macBook.id)])
+
+        #expect(effects == [])
+        #expect(try workspace(state).variants.map(\.name) == ["stacked", "third"])
+        #expect(try workspace(state).activeVariant == 1)
+        #expect(try workspace(state).arrangements == (try workspace(before)).arrangements)
+        #expect(state.windows == before.windows)
+    }
+
+    /// A twin event the core refuses, on the desk it is sent to.
+    enum TwinRefusal: CaseIterable {
+        case tenthVariant, blankName, takenName, renameToAnothersName, blankRename, lastVariant, renameWithNoVariant
+        case deleteWithNoVariant
+    }
+
+    @Test(arguments: TwinRefusal.allCases)
+    func `the twins refuse a tenth variant, a blank or taken name, the last variant and an index with no variant`(
+        refusal: TwinRefusal
+    ) throws {
+        var state = try deskWithStacked()
+        let event: Event
+        switch refusal {
+        case .tenthVariant:
+            for number in 3...9 { run(&state, [.createVariant(named: "Variant \(number)", on: macBook.id)]) }
+            #expect(try workspace(state).variants.count == Workspace.maximumVariants)
+            event = .createVariant(named: "ten", on: macBook.id)
+        case .blankName: event = .createVariant(named: " \n", on: macBook.id)
+        case .takenName: event = .createVariant(named: " STACKED ", on: macBook.id)
+        case .renameToAnothersName: event = .nameVariant(0, to: "Stacked", on: macBook.id)
+        case .blankRename: event = .nameVariant(0, to: "  ", on: macBook.id)
+        case .lastVariant:
+            state = desk()
+            event = .removeVariant(0, on: macBook.id)
+        case .renameWithNoVariant: event = .nameVariant(2, to: "two", on: macBook.id)
+        case .deleteWithNoVariant: event = .removeVariant(2, on: macBook.id)
+        }
+        let before = state
+
+        #expect(run(&state, [event]) == [])
+        #expect(state == before)
+    }
+
+    @Test func `variant delete of the active variant during show all changes nothing, and of another one deletes it`()
+        throws
+    {
+        var state = try deskWithStacked()
+        run(&state, [.showAll])
+        let shown = state
+
+        #expect(run(&state, [.removeVariant(1, on: macBook.id)]) == [])
+        #expect(state == shown)
+
+        #expect(run(&state, [.removeVariant(0, on: macBook.id)]) == [])
+        #expect(try workspace(state).variants.map(\.name) == ["stacked"])
+        #expect(try workspace(state).activeVariant == 0)
+        #expect(state.windows == shown.windows)
+        #expect(state.desk.view == .showingAll)
+    }
+
+    @Test func `the twins on fixture A change only the workspace the display named shows`() throws {
+        var state = desk()
+        #expect(state.targetDisplay == macBook.id)
+        let macBookWorkspace = try workspace(state)
+        var effects: [Effect] = []
+
+        for event: Event in [
+            .createVariant(named: "second", on: external.id), .nameVariant(0, to: "first", on: external.id),
+            .removeVariant(1, on: external.id),
+        ] {
+            effects += run(&state, [event])
+        }
+
+        #expect(try workspace(state) == macBookWorkspace)
+        #expect(try workspace(state, on: external).variants.map(\.name) == ["first"])
+        #expect(!effects.contains { names($0, key(1)) || names($0, key(2)) })
+        #expect(effects == [.restore(window: key(3), binding: notes, frame: TwoDisplayDesk.notesFrame)])
+    }
+
+    @Test func `the panel's delete alert stays current only while its variant keeps its place and name`() throws {
+        let state = try deskWithStacked()
+        let id = try workspace(state).id
+        func isCurrent(_ state: WorkspaceState) -> Bool {
+            state.isVariant(1, named: "stacked", ofWorkspace: id, shownOn: macBook.id)
+        }
+        #expect(isCurrent(state))
+
+        var deleted = state
+        run(&deleted, [.removeVariant(0, on: macBook.id)])
+        var renamed = state
+        run(&renamed, [.nameVariant(1, to: "Stacked", on: macBook.id)])
+        var elsewhere = state
+        run(&elsewhere, [.createWorkspace(name: "Mail", display: macBook.id)])
+        var added = state
+        run(&added, [.createVariant(named: "third", on: macBook.id)])
+
+        #expect(!isCurrent(deleted))
+        #expect(!isCurrent(renamed))
+        #expect(try workspace(elsewhere).id != id)
+        #expect(!isCurrent(elsewhere))
+        #expect(isCurrent(added))
+    }
 }

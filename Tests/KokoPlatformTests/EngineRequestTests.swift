@@ -1412,4 +1412,116 @@ struct EngineRequestTests {
         #expect(finished == .shuttingDown(app: app))
         #expect(CommandTransportResult.reply(finished).exitStatus == 4)
     }
+
+    // MARK: koko variant-add, variant-rename and variant-delete
+
+    /// The laptop alone, launched outside build mode, each save recorded
+    /// in `saved` from after the launch's own writes on.
+    private func variantEngine(saved: SavedSettings) async -> Engine {
+        let engine = await launchedEngine(saveSettings: { settings, fields in
+            saved.all.append(settings)
+            saved.fields.append(fields)
+        })
+        await engine.settingsWriting?.value
+        saved.all = []
+        saved.fields = []
+        return engine
+    }
+
+    private func adding(_ name: String, isDryRun: Bool = false) -> CommandRequest {
+        .variantAdd(name: name, display: nil, isDryRun: isDryRun, ifRevision: nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `variant-add writes the variants copy once and moves the revision`() async throws {
+        let saved = SavedSettings()
+        let dryEngine = await variantEngine(saved: saved)
+        let (dryState, dryWrites, dryCalls) = (dryEngine.state, file.writeCount, windowSystem.calls)
+        #expect(dryState.desk.view == .normal)
+
+        let dryRun = await dryEngine.reply(to: adding("wide", isDryRun: true), app: app)
+        await dryEngine.settingsWriting?.value
+        await dryEngine.waitForEffects()
+
+        #expect(dryRun == mutated(changed: true, revision: "68444:1", display: laptop.id, isDryRun: true))
+        #expect(dryEngine.state == dryState)
+        #expect(file.writeCount == dryWrites)
+        #expect(saved.fields == [])
+        #expect(windowSystem.calls == dryCalls)
+        dryEngine.finish()
+
+        let engine = await variantEngine(saved: saved)
+        defer { engine.finish() }
+        await engine.waitForEffects()
+        file.holdsWrites = true
+        let (writes, start, calls) = (file.writeCount, log.calls.count, windowSystem.calls.count)
+
+        let replying = Task {
+            let reply = await engine.reply(to: adding(" wide "), app: app)
+            log.record(.replied)
+            return reply
+        }
+        await yield { file.writeCount > writes }
+        await yield { log.calls.contains(.replied) }
+        #expect(!log.calls.contains(.replied))
+        file.release()
+        let reply = await replying.value
+        await engine.settingsWriting?.value
+        await engine.waitForEffects()
+
+        #expect(reply == mutated(changed: true, revision: "68444:2", display: laptop.id))
+        #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
+        #expect(engine.state.workspaces.first?.variants.map(\.name) == ["Variant 1", "wide"])
+        #expect(saved.fields == [[.variants]])
+        #expect(saved.all.map { $0.variants[1]?.map(\.name) } == [["Variant 1", "wide"]])
+        #expect(windowSystem.calls.count == calls)
+    }
+
+    @Test func `variant-delete of the active variant restores the windows to the first and says zone ids changed`()
+        async throws
+    {
+        let saved = SavedSettings()
+        let engine = await variantEngine(saved: saved)
+        defer { engine.finish() }
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        engine.send(.putFrontWindowInZone(2))
+        _ = await engine.reply(to: adding("stacked"), app: app)
+        _ = await engine.reply(
+            to: .template(name: "Full", display: nil, isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+        #expect(engine.state.workspaces.first?.activeVariant == 1)
+        #expect(engine.state.activeZones(on: laptop.id) == [ZoneRect(0, 0, 1, 1)])
+        let (revision, calls) = (try #require(await engine.read { $1 }), windowSystem.calls.count)
+
+        let reply = await engine.reply(
+            to: .variantDelete(variant: "stacked", display: nil, isDryRun: false, ifRevision: revision), app: app)
+        await engine.waitForEffects()
+
+        #expect(revision == "68444:4")
+        #expect(reply == mutated(changed: true, revision: "68444:5", display: laptop.id, messages: [zoneIDsChanged]))
+        #expect(engine.state.workspaces.first?.variants.map(\.name) == ["Variant 1"])
+        #expect(engine.state.activeZones(on: laptop.id) == [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)])
+        #expect(
+            moves(windowSystem.calls[calls...]) == [
+                .restore(terminal11, Frame(x: 756, y: 33, width: 756, height: 949)),
+                .restore(terminal12, Frame(x: 600, y: 200, width: 800, height: 500)),
+            ])
+        #expect(!hud.announcements.contains(zoneIDsChanged))
+    }
+
+    @Test func `variant-rename to the name it has answers changed false`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+
+        let same = await engine.reply(
+            to: .variantRename(variant: "1", name: "Variant 1", display: nil, isDryRun: false, ifRevision: nil),
+            app: app)
+        let renamed = await engine.reply(
+            to: .variantRename(variant: "1", name: " side by side ", display: nil, isDryRun: false, ifRevision: nil),
+            app: app)
+
+        #expect(same == mutated(changed: false, revision: "68444:1", display: laptop.id))
+        #expect(renamed == mutated(changed: true, revision: "68444:2", display: laptop.id))
+        #expect(engine.state.workspaces.first?.variants.map(\.name) == ["side by side"])
+    }
 }

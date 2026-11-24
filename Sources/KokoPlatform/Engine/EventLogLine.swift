@@ -107,6 +107,9 @@ package enum EventLogLine {
         case .addVariant: "addVariant"
         case .renameVariant: "renameVariant"
         case .deleteVariant: "deleteVariant"
+        case .createVariant: "createVariant"
+        case .nameVariant: "nameVariant"
+        case .removeVariant: "removeVariant"
         case .rename: "rename"
         case .showAll: "showAll"
         case .delete: "delete"
@@ -122,7 +125,8 @@ package enum EventLogLine {
             .sendWindow, .putWindowInZone, .newWorkspace, .createWorkspace, .cancelNewWorkspace, .setBuildMode,
             .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion, .setAccordionPadding, .appRulesChanged,
             .cycleVariant, .moveShownWorkspace, .chooseVariant, .applyVariant, .addVariant, .renameVariant,
-            .deleteVariant, .rename, .showAll, .delete, .pointer, .quit:
+            .deleteVariant, .createVariant, .nameVariant, .removeVariant, .rename, .showAll, .delete, .pointer,
+            .quit:
             false
         }
     }

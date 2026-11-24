@@ -124,6 +124,12 @@ extension WorkspaceState {
             return renameVariant(index, to: name, on: display)
         case .deleteVariant(let index, let display):
             return deleteVariant(index, on: display)
+        case .createVariant(let name, let display):
+            return createVariant(named: name, on: display)
+        case .nameVariant(let index, let name, let display):
+            return nameVariant(index, to: name, on: display)
+        case .removeVariant(let index, let display):
+            return removeVariant(index, on: display)
         case .rename(let workspace, let name):
             return rename(workspace, to: name)
         case .showAll:

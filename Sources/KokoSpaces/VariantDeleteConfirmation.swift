@@ -14,10 +14,16 @@ enum VariantDeleteConfirmation {
         alert.addButton(withTitle: "Cancel")
         // Above the zone overlay and the build-mode panel, so it is not hidden in build mode.
         alert.window.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 2)
+        let workspace = engine.state.shownWorkspace(on: display)?.id
         NSApp.activate()
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        // The core refuses it if build mode ended while the alert was up:
-        // the display is then no build display.
+        guard alert.runModal() == .alertFirstButtonReturn, let workspace,
+            engine.state.isVariant(index, named: name, ofWorkspace: workspace, shownOn: display)
+        else { return }
+        // Events still land while the alert is modal: a `koko` command can
+        // move or rename the variant, so the check above keeps the index
+        // naming the variant the owner was asked about. The core refuses
+        // the delete if build mode ended meanwhile: the display is then no
+        // build display.
         engine.send(.deleteVariant(index, on: display))
     }
 }

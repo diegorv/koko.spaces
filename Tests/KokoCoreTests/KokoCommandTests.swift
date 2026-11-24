@@ -478,6 +478,7 @@ struct KokoCommandTests {
         (["switch", "--json"], usageJSON("switch needs a workspace"), 2),
         (["switch", "2", "--if-rev"], "", 2),
         (["delete", "3"], "", 2), (["rename", "2", " "], "", 2), (["new", "--name", " "], "", 2),
+        (["variant-delete", "2"], "", 2), (["variant-add", " "], "", 2),
     ]
 
     /// What a usage error prints on standard output with `--json` among the arguments.

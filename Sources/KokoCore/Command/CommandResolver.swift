@@ -269,8 +269,8 @@ package enum CommandResolver {
                 resolution: CommandResolution(display: display, isFocusOnly: false)))
     }
 
-    /// The command-layer line of `template` and `variant`: every apply
-    /// mints new zone ids.
+    /// The command-layer line of `template`, `variant` and a
+    /// `variant-delete` of the active variant: each mints new zone ids.
     package static let zoneIDsChanged = "Zone ids changed; read koko state again."
 
     /// `koko template`: the display, then show all, then the workspace it
@@ -309,6 +309,101 @@ package enum CommandResolver {
         case .success(let resolved): (display, workspace) = resolved
         case .failure(let failure): return .failure(failure)
         }
+        let index: Int
+        switch variantIndex(selector, in: workspace) {
+        case .success(let resolved): index = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        return .success(
+            Resolved(
+                events: [.applyVariant(index, on: display)], messages: [zoneIDsChanged],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// `koko variant-add`: the display and the workspace it shows, as
+    /// `variant` checks them but with show all allowed, then the variant
+    /// limit, then `name` by the workspace's name rule. Build mode on any
+    /// display does not refuse it.
+    package static func resolveVariantAdd(
+        name: String, display displaySelector: String?, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        let workspace: Workspace
+        switch applyTarget(displaySelector, in: state, refusesShowAll: false) {
+        case .success(let resolved): (display, workspace) = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard workspace.variants.count < Workspace.maximumVariants else {
+            return .failure(refused("a workspace has at most \(Workspace.maximumVariants) variants"))
+        }
+        if let problem = variantNameProblem(workspace.refusal(forVariantName: name), name: name) {
+            return .failure(problem)
+        }
+        return .success(
+            Resolved(
+                events: [.createVariant(named: name, on: display)],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// `koko variant-rename`: checked as `variant-add`, then the variant
+    /// by `variant`'s selector, then `name`; the variant may keep its own
+    /// name in another case.
+    package static func resolveVariantRename(
+        _ selector: String, to name: String, display displaySelector: String?, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        let workspace: Workspace
+        switch applyTarget(displaySelector, in: state, refusesShowAll: false) {
+        case .success(let resolved): (display, workspace) = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        let index: Int
+        switch variantIndex(selector, in: workspace) {
+        case .success(let resolved): index = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        if let problem = variantNameProblem(workspace.refusal(forVariantName: name, renaming: index), name: name) {
+            return .failure(problem)
+        }
+        return .success(
+            Resolved(
+                events: [.nameVariant(index, to: name, on: display)],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// `koko variant-delete`: checked as `variant-rename`, then the last
+    /// variant, then show all, which refuses only a delete of the active
+    /// variant, since only that arranges the windows. Deleting the active
+    /// variant says the zone ids changed.
+    package static func resolveVariantDelete(
+        _ selector: String, display displaySelector: String?, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        let workspace: Workspace
+        switch applyTarget(displaySelector, in: state, refusesShowAll: false) {
+        case .success(let resolved): (display, workspace) = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        let index: Int
+        switch variantIndex(selector, in: workspace) {
+        case .success(let resolved): index = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard workspace.variants.count > 1 else { return .failure(refused("a workspace keeps one variant")) }
+        let isActive = index == workspace.activeVariant
+        guard !isActive || state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
+        return .success(
+            Resolved(
+                events: [.removeVariant(index, on: display)], messages: isActive ? [zoneIDsChanged] : [],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// The index of the variant `selector` names in `workspace`: digits
+    /// only is a 1-based number, anything else a name without case.
+    /// `no_such_variant` lists the numbers, then the names.
+    private static func variantIndex(
+        _ selector: String, in workspace: Workspace
+    ) -> Result<Int, CommandReply.Failure> {
         let variants = workspace.variants
         let index: Int? =
             if !selector.isEmpty, selector.allSatisfy({ $0.isASCII && $0.isNumber }) {
@@ -321,10 +416,18 @@ package enum CommandResolver {
             return .failure(
                 CommandReply.Failure(code: .noSuchVariant, message: "No variant \(selector)", choices: choices))
         }
-        return .success(
-            Resolved(
-                events: [.applyVariant(index, on: display)], messages: [zoneIDsChanged],
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+        return .success(index)
+    }
+
+    /// The refusal for a variant name the workspace's name rule refused,
+    /// nil when it did not. The client rejects a blank name, so only a raw
+    /// socket request can carry one.
+    private static func variantNameProblem(_ refusal: TemplateNameRefusal?, name: String) -> CommandReply.Failure? {
+        switch refusal {
+        case nil: nil
+        case .blank?: refused("a variant needs a name")
+        case .taken?: refused("variant \(name.trimmingCharacters(in: .whitespacesAndNewlines)) exists")
+        }
     }
 
     /// What `koko save` writes, once `resolveSave` let it through.
@@ -459,17 +562,18 @@ package enum CommandResolver {
             resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: isChanged))
     }
 
-    /// The display a `template` or `variant` applies to and the workspace it
-    /// shows: show all and a display that shows no workspace are refused.
+    /// The display a `template`, a `variant` or a variant edit acts on and
+    /// the workspace it shows: a display that shows no workspace is
+    /// refused, and so is show all when `refusesShowAll`.
     private static func applyTarget(
-        _ displaySelector: String?, in state: WorkspaceState
+        _ displaySelector: String?, in state: WorkspaceState, refusesShowAll: Bool = true
     ) -> Result<(display: DisplayID, workspace: Workspace), CommandReply.Failure> {
         let display: DisplayID
         switch self.display(displaySelector, in: state) {
         case .success(let resolved): display = resolved
         case .failure(let failure): return .failure(failure)
         }
-        guard state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
+        guard !refusesShowAll || state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
         guard let workspace = state.shownWorkspace(on: display) else {
             return .failure(refused("that display shows no workspace"))
         }

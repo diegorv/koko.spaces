@@ -39,7 +39,8 @@ struct RandomSequenceTests {
     /// (`koko zone --window`) or placed freely, changed workspace by
     /// crossing to another display, seen there or dropped there,
     /// or moved by a new template, in which no workspace changed its active
-    /// variant, no accordion stack was laid out, in which no digit switched or found no
+    /// variant, none gained, renamed or lost a variant by the CLI's twins
+    /// (`koko variant-add`, `variant-rename`, `variant-delete`), no accordion stack was laid out, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, never
     /// entered on a display other than the main one, no
     /// workspace renamed, no new workspace cancelled or none created without
@@ -104,6 +105,9 @@ struct RandomSequenceTests {
         var zonePuts = 0
         var windowZonePuts = 0
         var variantChanges = 0
+        var cliVariantAdds = 0
+        var cliVariantRenames = 0
+        var cliVariantDeletes = 0
         var variantApplies = 0
         var spreads = 0
         var accordionRelayouts = 0
@@ -271,6 +275,14 @@ struct RandomSequenceTests {
             case .applyVariant:
                 let active = { (state: WorkspaceState) in state.workspaces.map { [$0.id.rawValue, $0.activeVariant] } }
                 if active(state) != active(before) { variantApplies += 1 }
+            case .createVariant, .nameVariant, .removeVariant:
+                let total = { (state: WorkspaceState) in state.workspaces.reduce(0) { $0 + $1.variants.count } }
+                let names = { (state: WorkspaceState) in state.workspaces.map { $0.variants.map(\.name) } }
+                if case .createVariant = event, total(state) > total(before) { cliVariantAdds += 1 }
+                if case .nameVariant = event, total(state) == total(before), names(state) != names(before) {
+                    cliVariantRenames += 1
+                }
+                if case .removeVariant = event, total(state) < total(before) { cliVariantDeletes += 1 }
             case .moveShownWorkspace:
                 if Self.twoDisplaysSwapped(before: before, after: state) { workspaceMoves += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
@@ -333,6 +345,9 @@ struct RandomSequenceTests {
         #expect(windowZonePuts > 0, "seed \(seed)")
         #expect(variantChanges > 0, "seed \(seed)")
         #expect(variantApplies > 0, "seed \(seed)")
+        #expect(cliVariantAdds > 0, "seed \(seed)")
+        #expect(cliVariantRenames > 0, "seed \(seed)")
+        #expect(cliVariantDeletes > 0, "seed \(seed)")
         #expect(spreads > 0, "seed \(seed)")
         #expect(accordionRelayouts > 0, "seed \(seed)")
         #expect(seatedJoins > 0, "seed \(seed)")
@@ -489,7 +504,9 @@ struct RandomSequenceTests {
             case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
                 .sendFrontWindow, .sendWindow, .putWindowInZone, .newWorkspace, .createWorkspace, .cancelNewWorkspace,
                 .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .cycleVariant, .chooseVariant,
-                .applyVariant, .addVariant, .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit,
+                .applyVariant, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant,
+                .removeVariant,
+                .rename, .showAll, .delete, .pointer, .quit,
                 .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace:
                 break
             }

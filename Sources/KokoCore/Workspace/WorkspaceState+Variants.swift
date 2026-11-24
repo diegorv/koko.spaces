@@ -152,10 +152,81 @@ extension WorkspaceState {
     /// its placements, named `name` without its surrounding whitespace, is
     /// added last and becomes the active one. No window moves. A refused
     /// name (`Workspace.refusal(forVariantName:renaming:)`), a tenth variant
-    /// or any other display changes nothing.
+    /// or any other display changes nothing. `createVariant`, the CLI's
+    /// twin, shares the body.
     mutating func addVariant(named name: String, on display: DisplayID) -> [Effect] {
-        guard let workspace = workspaceOnBuildDisplay(display),
-            workspaces[workspace].variants.count < Workspace.maximumVariants,
+        guard let workspace = workspaceOnBuildDisplay(display) else { return [] }
+        return addVariant(named: name, toWorkspaceAt: workspace)
+    }
+
+    /// The `createVariant` rule (`koko variant-add`): the CLI's unguarded
+    /// twin of `addVariant`, for the workspace shown on `display`, with no
+    /// build display needed and build mode not entered. A display that
+    /// shows no workspace changes nothing.
+    mutating func createVariant(named name: String, on display: DisplayID) -> [Effect] {
+        guard let workspace = workspaceIndex(shownOn: display) else { return [] }
+        return addVariant(named: name, toWorkspaceAt: workspace)
+    }
+
+    /// The `renameVariant` rule: the variant at `index` of the workspace on
+    /// the build display `display` takes `name` without its surrounding
+    /// whitespace and keeps its place. The name rules of `addVariant` apply,
+    /// but the variant may keep its own name in another case. Nothing moves.
+    /// `nameVariant`, the CLI's twin, shares the body.
+    mutating func renameVariant(_ index: Int, to name: String, on display: DisplayID) -> [Effect] {
+        guard let workspace = workspaceOnBuildDisplay(display) else { return [] }
+        return renameVariant(index, to: name, ofWorkspaceAt: workspace)
+    }
+
+    /// The `nameVariant` rule (`koko variant-rename`): the CLI's unguarded
+    /// twin of `renameVariant`, for the workspace shown on `display`, with
+    /// no build display needed.
+    mutating func nameVariant(_ index: Int, to name: String, on display: DisplayID) -> [Effect] {
+        guard let workspace = workspaceIndex(shownOn: display) else { return [] }
+        return renameVariant(index, to: name, ofWorkspaceAt: workspace)
+    }
+
+    /// The `deleteVariant` rule: the variant at `index` of the workspace on
+    /// the build display `display` is removed, with its zones and
+    /// placements. Deleting the active variant activates the first one
+    /// after the removal (`activateVariant`), with the deleted variant's
+    /// arrangement as the outgoing one, so a member only it placed is mapped
+    /// from there. Deleting another keeps the active one. The last variant,
+    /// an index with no variant or any other display changes nothing.
+    /// `removeVariant`, the CLI's twin, shares the body.
+    mutating func deleteVariant(_ index: Int, on display: DisplayID) -> [Effect] {
+        guard let workspace = workspaceOnBuildDisplay(display) else { return [] }
+        return deleteVariant(index, ofWorkspaceAt: workspace)
+    }
+
+    /// The `removeVariant` rule (`koko variant-delete`): the CLI's unguarded
+    /// twin of `deleteVariant`, for the workspace shown on `display`, with
+    /// no build display needed. During show all, deleting the active
+    /// variant changes nothing, as `applyVariant` does, since it would
+    /// arrange the windows; deleting another one moves no window and goes
+    /// ahead.
+    mutating func removeVariant(_ index: Int, on display: DisplayID) -> [Effect] {
+        guard let workspace = workspaceIndex(shownOn: display),
+            desk.view != .showingAll || index != workspaces[workspace].activeVariant
+        else { return [] }
+        return deleteVariant(index, ofWorkspaceAt: workspace)
+    }
+
+    /// True while `display` shows the workspace `id` and its variant at
+    /// `index` is still named exactly `name`: the panel's delete alert
+    /// sends its delete only then, since a command can move or rename the
+    /// variant while the alert is open.
+    package func isVariant(
+        _ index: Int, named name: String, ofWorkspace id: WorkspaceID, shownOn display: DisplayID
+    ) -> Bool {
+        guard desk.shown[display] == id, let workspace = shownWorkspace(on: display),
+            workspace.variants.indices.contains(index)
+        else { return false }
+        return workspace.variants[index].name == name
+    }
+
+    private mutating func addVariant(named name: String, toWorkspaceAt workspace: Int) -> [Effect] {
+        guard workspaces[workspace].variants.count < Workspace.maximumVariants,
             workspaces[workspace].refusal(forVariantName: name) == nil
         else { return [] }
         let copy = Variant(
@@ -166,29 +237,18 @@ extension WorkspaceState {
         return []
     }
 
-    /// The `renameVariant` rule: the variant at `index` of the workspace on
-    /// the build display `display` takes `name` without its surrounding
-    /// whitespace and keeps its place. The name rules of `addVariant` apply,
-    /// but the variant may keep its own name in another case. Nothing moves.
-    mutating func renameVariant(_ index: Int, to name: String, on display: DisplayID) -> [Effect] {
-        guard let workspace = workspaceOnBuildDisplay(display), workspaces[workspace].variants.indices.contains(index),
+    private mutating func renameVariant(_ index: Int, to name: String, ofWorkspaceAt workspace: Int) -> [Effect] {
+        guard workspaces[workspace].variants.indices.contains(index),
             workspaces[workspace].refusal(forVariantName: name, renaming: index) == nil
         else { return [] }
         workspaces[workspace].variants[index].name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return []
     }
 
-    /// The `deleteVariant` rule: the variant at `index` of the workspace on
-    /// the build display `display` is removed, with its zones and
-    /// placements. Deleting the active variant activates the first one
-    /// after the removal (`activateVariant`), with the deleted variant's
-    /// arrangement as the outgoing one, so a member only it placed is mapped
-    /// from there. Deleting another keeps the active one. The last variant,
-    /// an index with no variant or any other display changes nothing.
-    mutating func deleteVariant(_ index: Int, on display: DisplayID) -> [Effect] {
-        guard let workspace = workspaceOnBuildDisplay(display), workspaces[workspace].variants.count > 1,
-            workspaces[workspace].variants.indices.contains(index)
-        else { return [] }
+    private mutating func deleteVariant(_ index: Int, ofWorkspaceAt workspace: Int) -> [Effect] {
+        guard workspaces[workspace].variants.count > 1, workspaces[workspace].variants.indices.contains(index) else {
+            return []
+        }
         let active = workspaces[workspace].activeVariant
         let deleted = workspaces[workspace].variants.remove(at: index)
         guard index == active else {
@@ -203,6 +263,11 @@ extension WorkspaceState {
     /// display; nil outside build mode or for any other display.
     private func workspaceOnBuildDisplay(_ display: DisplayID) -> Int? {
         guard display == desk.buildDisplay else { return nil }
-        return workspaces.firstIndex { $0.id == desk.shown[display] }
+        return workspaceIndex(shownOn: display)
+    }
+
+    /// The index of the workspace shown on `display`; nil when it shows none.
+    private func workspaceIndex(shownOn display: DisplayID) -> Int? {
+        workspaces.firstIndex { $0.id == desk.shown[display] }
     }
 }

@@ -16,7 +16,8 @@ import KokoCore
 /// by its key (`koko send --window`, `koko zone --window`), enters and leaves build mode, picks
 /// templates, marks zones accordion, adds, chooses, deletes and cycles
 /// variants, applies a template or a variant from any view (`koko template`,
-/// `koko variant`), renames and
+/// `koko variant`), adds, renames and deletes variants from any view
+/// (`koko variant-add`, `variant-rename`, `variant-delete`), renames and
 /// deletes workspaces, and drags windows
 /// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
@@ -91,6 +92,10 @@ struct RandomEvents {
     /// laptop's visible frame and narrower than half the external's.
     private static let minimumWidthApp = BundleID(rawValue: "app.0")
     private static let minimumWidth: Double = 900
+
+    /// The names the variant draws pick from: taken (in another case too),
+    /// blank and new.
+    private static let variantNames = ["stacked", "side by side", "Stacked", " ", "Variant 1"]
 
     /// The display setups the desk moves between: the laptop alone, with an
     /// external display (to the right, or main with the laptop to its left),
@@ -185,6 +190,7 @@ struct RandomEvents {
         if let template = templateWhileBuilding(state) { return template }
         if let variant = variantEvent(state) { return variant }
         if let apply = cliApply(state) { return apply }
+        if let edit = cliVariantEdit(state) { return edit }
         if let move = workspaceMove() { return move }
         if let gather = gatherWhileBuilding(state) { return gather }
         if let accordion = accordionWhileBuilding(state) { return accordion }
@@ -290,7 +296,7 @@ struct RandomEvents {
         let count = state.shownWorkspace(on: build)?.variants.count ?? 1
         switch Int.random(in: 0..<3, using: &escapes) {
         case 0:
-            let names = ["stacked", "side by side", "Stacked", " ", "Variant 1"]
+            let names = Self.variantNames
             return .addVariant(named: names[Int.random(in: names.indices, using: &escapes)], on: build)
         case 1:
             return .chooseVariant(Int.random(in: 0...count, using: &escapes), on: build)
@@ -312,6 +318,26 @@ struct RandomEvents {
         }
         return .applyTemplate(
             BuiltInTemplates.all[Int.random(in: BuiltInTemplates.all.indices, using: &escapes)], on: display)
+    }
+
+    /// Now and then `koko variant-add`, `variant-rename` or `variant-delete`
+    /// on a random connected display, sometimes the build display, from any
+    /// view, so most draws come outside build mode: an add with a name from
+    /// `variantNames` (taken, blank or new), or a rename or a delete
+    /// at an index in `0...count`, so one index has no variant. Drawn from
+    /// `escapes`, like `templateWhileBuilding`.
+    private mutating func cliVariantEdit(_ state: WorkspaceState) -> Event? {
+        guard Double.random(in: 0..<1, using: &escapes) < 0.025,
+            let display = state.displays.randomElement(using: &escapes)?.id
+        else { return nil }
+        let count = state.shownWorkspace(on: display)?.variants.count ?? 1
+        let names = Self.variantNames
+        let name = names[Int.random(in: names.indices, using: &escapes)]
+        switch Int.random(in: 0..<3, using: &escapes) {
+        case 0: return .createVariant(named: name, on: display)
+        case 1: return .nameVariant(Int.random(in: 0...count, using: &escapes), to: name, on: display)
+        default: return .removeVariant(Int.random(in: 0...count, using: &escapes), on: display)
+        }
     }
 
     /// When the workspace on the build display (else the target display)

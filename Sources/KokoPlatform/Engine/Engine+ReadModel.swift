@@ -71,6 +71,18 @@ extension Engine {
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveVariant(variant, display: display, in: state)
             }
+        case .variantAdd(let name, let display, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveVariantAdd(name: name, display: display, in: state)
+            }
+        case .variantRename(let variant, let name, let display, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveVariantRename(variant, to: name, display: display, in: state)
+            }
+        case .variantDelete(let variant, let display, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveVariantDelete(variant, display: display, in: state)
+            }
         case .save(let name, let overwrite, let display, let isDryRun, let ifRevision):
             return await saveTemplateReply(
                 app: app, name: name, overwrite: overwrite, display: display, isDryRun: isDryRun,

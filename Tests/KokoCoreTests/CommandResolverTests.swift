@@ -882,4 +882,191 @@ struct CommandResolverTests {
             CommandResolver.resolvePrefer(workspace: "2", display: nil, rules: [], preferredDisplays: [:], in: state)
                 == ruled([], [:], isChanged: false))
     }
+
+    // MARK: variant-add, variant-rename and variant-delete
+
+    /// `twoVariants()` with "stacked" (2) active, and the AW2724HF's
+    /// workspace in two variants as well, "Variant 1" and "wide" (active).
+    private func stackedActive() throws -> WorkspaceState {
+        var state = try twoVariants()
+        let macBookIndex = try #require(state.workspaces.firstIndex { $0.id == workspace1 })
+        state.workspaces[macBookIndex].activeVariant = 1
+        let externalIndex = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        state.workspaces[externalIndex].variants.append(
+            Variant(name: "wide", arrangements: state.workspaces[externalIndex].variants[0].arrangements))
+        state.workspaces[externalIndex].activeVariant = 1
+        expectInvariantsHold(state)
+        return state
+    }
+
+    private func edited(
+        _ event: Event, display: DisplayID, messages: [String] = []
+    ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+        .success(
+            CommandResolver.Resolved(
+                events: [event], messages: messages, resolution: CommandResolution(display: display, isFocusOnly: false)
+            ))
+    }
+
+    private func refusal(_ message: String) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+        .failure(CommandReply.Failure(code: .refused, message: message, choices: []))
+    }
+
+    /// Where a variant command is sent: the desk, the `--display` selector,
+    /// and the display it must resolve to.
+    enum VariantTarget: CaseIterable {
+        case mainNotBuilding, focusedExternal, mainWhileBuildingOnTheExternal, mainWhileBuildingOnTheMacBook
+    }
+
+    @Test(arguments: VariantTarget.allCases)
+    func
+        `variant-add, variant-rename and variant-delete resolve on the display named, with build mode on either display or off`(
+            target: VariantTarget
+        ) throws
+    {
+        var state = try stackedActive()
+        let selector: String?
+        let display: DisplayID
+        switch target {
+        case .mainNotBuilding:
+            (selector, display) = ("main", macBook)
+        case .focusedExternal:
+            TwoDisplayDesk.focus(external, in: &state)
+            (selector, display) = (nil, external)
+        case .mainWhileBuildingOnTheExternal:
+            TwoDisplayDesk.focus(external, in: &state)
+            _ = state.handle(.setBuildMode(true))
+            #expect(state.desk.buildDisplay == external)
+            (selector, display) = ("main", macBook)
+        case .mainWhileBuildingOnTheMacBook:
+            _ = state.handle(.setBuildMode(true))
+            #expect(state.desk.buildDisplay == macBook)
+            (selector, display) = ("main", macBook)
+        }
+
+        #expect(
+            CommandResolver.resolveVariantAdd(name: "tall", display: selector, in: state)
+                == edited(.createVariant(named: "tall", on: display), display: display))
+        #expect(
+            CommandResolver.resolveVariantRename("1", to: "first", display: selector, in: state)
+                == edited(.nameVariant(0, to: "first", on: display), display: display))
+        #expect(
+            CommandResolver.resolveVariantDelete("1", display: selector, in: state)
+                == edited(.removeVariant(0, on: display), display: display))
+    }
+
+    @Test func `variant-add, variant-rename and variant-delete name a display that is not connected or shows nothing`()
+        throws
+    {
+        var state = try stackedActive()
+        let missing = Fixtures.sideDisplay.id.key
+        let noSuchDisplay: Result<CommandResolver.Resolved, CommandReply.Failure> = .failure(
+            CommandReply.Failure(code: .noSuchDisplay, message: "No display \(missing)", choices: connectedKeys))
+
+        #expect(CommandResolver.resolveVariantAdd(name: "wide", display: missing, in: state) == noSuchDisplay)
+        #expect(CommandResolver.resolveVariantRename("1", to: "a", display: missing, in: state) == noSuchDisplay)
+        #expect(CommandResolver.resolveVariantDelete("1", display: missing, in: state) == noSuchDisplay)
+
+        state.desk.shown[external] = nil
+        let nothingShown = refusal("that display shows no workspace")
+        #expect(CommandResolver.resolveVariantAdd(name: "wide", display: "2", in: state) == nothingShown)
+        #expect(CommandResolver.resolveVariantRename("1", to: "a", display: "2", in: state) == nothingShown)
+        #expect(CommandResolver.resolveVariantDelete("1", display: "2", in: state) == nothingShown)
+    }
+
+    @Test func `variant-rename and variant-delete take a number or a name, and an unknown one lists the variants`()
+        throws
+    {
+        let state = try stackedActive()
+
+        for selector in ["2", "STACKED"] {
+            #expect(
+                CommandResolver.resolveVariantRename(selector, to: "tall", display: nil, in: state)
+                    == edited(.nameVariant(1, to: "tall", on: macBook), display: macBook))
+            #expect(
+                CommandResolver.resolveVariantDelete(selector, display: nil, in: state)
+                    == edited(.removeVariant(1, on: macBook), display: macBook, messages: zoneIDsChanged))
+        }
+        for selector in ["5", "0", "wide"] {
+            let noSuchVariant: Result<CommandResolver.Resolved, CommandReply.Failure> = .failure(
+                CommandReply.Failure(
+                    code: .noSuchVariant, message: "No variant \(selector)",
+                    choices: ["1", "2", "side by side", "stacked"]))
+            #expect(
+                CommandResolver.resolveVariantRename(selector, to: "tall", display: nil, in: state) == noSuchVariant)
+            #expect(CommandResolver.resolveVariantDelete(selector, display: nil, in: state) == noSuchVariant)
+        }
+    }
+
+    @Test func `variant-add refuses a taken name and a tenth variant`() throws {
+        var state = try stackedActive()
+
+        #expect(
+            CommandResolver.resolveVariantAdd(name: " ", display: nil, in: state)
+                == refusal("a variant needs a name"))
+        #expect(
+            CommandResolver.resolveVariantAdd(name: " STACKED ", display: nil, in: state)
+                == refusal("variant STACKED exists"))
+
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace1 })
+        for number in 3...Workspace.maximumVariants {
+            state.workspaces[index].variants.append(
+                Variant(name: "v\(number)", arrangements: state.workspaces[index].variants[0].arrangements))
+        }
+        expectInvariantsHold(state)
+        #expect(
+            CommandResolver.resolveVariantAdd(name: "ten", display: nil, in: state)
+                == refusal("a workspace has at most 9 variants"))
+    }
+
+    @Test func `variant-rename refuses another variant's name and allows its own in another case`() throws {
+        let state = try stackedActive()
+
+        #expect(
+            CommandResolver.resolveVariantRename("1", to: " ", display: nil, in: state)
+                == refusal("a variant needs a name"))
+        #expect(
+            CommandResolver.resolveVariantRename("1", to: " Stacked ", display: nil, in: state)
+                == refusal("variant Stacked exists"))
+        #expect(
+            CommandResolver.resolveVariantRename("stacked", to: " STACKED ", display: nil, in: state)
+                == edited(.nameVariant(1, to: " STACKED ", on: macBook), display: macBook))
+        #expect(
+            CommandResolver.resolveVariantRename("2", to: "stacked", display: nil, in: state)
+                == edited(.nameVariant(1, to: "stacked", on: macBook), display: macBook))
+    }
+
+    @Test func `variant-delete refuses the last variant, and the active one during show all`() throws {
+        #expect(
+            CommandResolver.resolveVariantDelete("1", display: nil, in: desk())
+                == refusal("a workspace keeps one variant"))
+
+        var showingAll = try stackedActive()
+        _ = showingAll.handle(.showAll)
+        #expect(showingAll.desk.view == .showingAll)
+
+        #expect(CommandResolver.resolveVariantDelete("2", display: nil, in: showingAll) == refusal("show all is on"))
+        #expect(
+            CommandResolver.resolveVariantDelete("1", display: nil, in: showingAll)
+                == edited(.removeVariant(0, on: macBook), display: macBook))
+        #expect(
+            CommandResolver.resolveVariantAdd(name: "wide", display: nil, in: showingAll)
+                == edited(.createVariant(named: "wide", on: macBook), display: macBook))
+        #expect(
+            CommandResolver.resolveVariantRename("2", to: "tall", display: nil, in: showingAll)
+                == edited(.nameVariant(1, to: "tall", on: macBook), display: macBook))
+    }
+
+    @Test func `variant-delete of the active variant says zone ids changed, and every other success says nothing`()
+        throws
+    {
+        let state = try stackedActive()
+
+        #expect(
+            try CommandResolver.resolveVariantDelete("stacked", display: nil, in: state).get().messages
+                == zoneIDsChanged)
+        #expect(try CommandResolver.resolveVariantDelete("1", display: nil, in: state).get().messages == [])
+        #expect(try CommandResolver.resolveVariantAdd(name: "wide", display: nil, in: state).get().messages == [])
+        #expect(try CommandResolver.resolveVariantRename("2", to: "tall", display: nil, in: state).get().messages == [])
+    }
 }
