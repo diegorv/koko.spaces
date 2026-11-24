@@ -10,6 +10,8 @@ Evidence, live run 1 (2026-11-24, report `~/Library/Application Support/koko-spa
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-human
 
 ## Comments
+
+- 2026-11-24, P06 and P05 fixed in 73c0294 (on main; asked by the owner in the live-run session): `statusItems` takes the root's own items with a size on screen (test with the snapshot shape from the owner's Mac). Read on the Mac afterwards: the snapshot lists one item, on the menu bar of the display in use (MacBook at (477,4.5) right after the run, the AW at (683,-1077) later). P05's Doesn't fit now runs on the owner's GitHub Desktop by key (`doesNotFitOnOwnerWindow`: send to the MacBook's workspace, watch `zone 2`, send back to its workspace and zone, listed in owner moves), tested with a fake koko. Still open: X3 (needs the desk), and why "No zone 5" left `announced: []`. Not verified live.

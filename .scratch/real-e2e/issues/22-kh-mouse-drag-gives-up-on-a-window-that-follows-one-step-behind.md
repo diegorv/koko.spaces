@@ -14,6 +14,8 @@ What to decide and change (test first, in `kh`'s own selftest and `kh.test.ts`):
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-human
 
 ## Comments
+
+- 2026-11-24, fixed in 6277a4f (on main; asked by the owner in the live-run session): `windowFollows` takes the last step's length plus 2 pt per axis as slack, with `kh selftest` cases built from live run 1's timelines (Chrome P07 trailing on y, GitHub Desktop in the gate, `KokoE2EWindow` in X1 one step ahead) and a two-steps-behind case that still refuses. The edge check (`edgeResized`, P14's `no_resize`) is unchanged: in P14 window 1's frame did not move at all over three steps, and window 2 sits flush at x 718, so its own left edge may own the hit area at 716. That needs a look on the desk. Not verified live: P07, X1, P14 and X5 need the next probe run. Tests: swift test 1129 pass; bun test 304 pass; typecheck; lint; `kh selftest` 218 cases.

@@ -16,6 +16,8 @@ Until this changes, no scenario can type into a koko prompt (Issues 08, 10, 13 r
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-human
 
 ## Comments
+
+- 2026-11-24, fixed in 1dd96bb (on main; asked by the owner in the live-run session): `keys text`, `set-value` and `prompt-key` check koko's own app focus (`readFocused(inApp:)`) before the system-wide one (`promptFocus`); with no focused element the front app's focused window stands in (`effectiveFocus`), and Herdr's window still refuses; `kh windows focused --pid <pid>` adds `appElement`; P13 waits on it and records `systemWideShowsField` for R2 F5. `kh selftest` covers the choice of read; the AX reads themselves are not verified: whether koko's app read names the prompt's field is the first thing the next probe run (P13) shows, and P02 should then post to the sink. Tests: as in Issue 22's comment.
