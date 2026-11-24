@@ -96,6 +96,8 @@ extension WorkspaceState {
             return setBuildMode(desk.view != .building)
         case .chooseTemplate(let template, let display):
             return chooseTemplate(template, on: display)
+        case .applyTemplate(let template, let display):
+            return applyTemplate(template, on: display)
         case .setAccordion(let direction, let zone, let display):
             return setAccordion(direction, zone: zone, on: display)
         case .setAccordionPadding(let points):
@@ -110,6 +112,8 @@ extension WorkspaceState {
             return moveShownWorkspace(direction)
         case .chooseVariant(let index, let display):
             return chooseVariant(index, on: display)
+        case .applyVariant(let index, let display):
+            return applyVariant(index, on: display)
         case .addVariant(let name, let display):
             return addVariant(named: name, on: display)
         case .renameVariant(let index, let name, let display):

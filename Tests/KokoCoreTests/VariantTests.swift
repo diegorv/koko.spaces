@@ -671,4 +671,50 @@ struct VariantTests {
                 .restore(window: key(2), binding: claude, frame: frame(0.5, 0.5, on: macBook)),
             ])
     }
+
+    // MARK: applyVariant, the CLI's variant outside build mode
+
+    @Test func `applyVariant outside build mode arranges each window to its seat`() throws {
+        var state = desk()
+        let thirds = try appendThirds(to: &state, seats: [0: "com.anthropic.claudefordesktop"])
+        #expect(state.desk.view == .normal)
+
+        let effects = run(&state, [.applyVariant(1, on: macBook.id)])
+
+        #expect(try workspace(state).activeVariant == 1)
+        #expect(try placement(state, 2) == .zone(id: thirds[0].id, display: macBook.id))
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: frame(of: thirds[0])))
+        #expect(effects.contains(.restore(window: key(2), binding: claude, frame: frame(of: thirds[0]))))
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+    }
+
+    @Test func `applyVariant in build mode on that display gives the same state as chooseVariant`() throws {
+        var applied = desk()
+        try appendThirds(to: &applied, seats: [0: "com.anthropic.claudefordesktop"])
+        run(&applied, [.setBuildMode(true)])
+        #expect(applied.desk.buildDisplay == macBook.id)
+        var chosen = applied
+
+        let appliedEffects = run(&applied, [.applyVariant(1, on: macBook.id)])
+        let chosenEffects = run(&chosen, [.chooseVariant(1, on: macBook.id)])
+
+        #expect(applied == chosen)
+        #expect(appliedEffects == chosenEffects)
+        #expect(!appliedEffects.isEmpty)
+    }
+
+    @Test func `applyVariant during show all or with no variant at that index changes nothing`() throws {
+        var showingAll = try deskWithStacked()
+        run(&showingAll, [.showAll])
+        let shown = showingAll
+        #expect(run(&showingAll, [.applyVariant(0, on: macBook.id)]) == [])
+        #expect(showingAll == shown)
+
+        var state = try deskWithStacked()
+        let before = state
+        #expect(run(&state, [.applyVariant(2, on: macBook.id)]) == [])
+        #expect(run(&state, [.applyVariant(-1, on: macBook.id)]) == [])
+        #expect(state == before)
+    }
 }

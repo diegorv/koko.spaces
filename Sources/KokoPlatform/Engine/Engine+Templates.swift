@@ -1,6 +1,44 @@
 import KokoCore
 
 extension Engine {
+    /// The templates the build panel lists and `koko template` picks from:
+    /// the built-ins, then yours in the order you saved them.
+    var templates: [Template] { BuiltInTemplates.all + settings.templates }
+
+    /// `koko save`: after the trust, ready and if-revision checks, on the
+    /// loop, saves the zones and accordion marks of the workspace shown on
+    /// the display as a template, or with `overwrite` replaces those of
+    /// your template of that name, through the save path of Save as
+    /// template… and Overwrite, with no prompt and no build mode. A dry run
+    /// checks and saves nothing. No window moves and the revision stays, but
+    /// the reply says changed, since the settings were (or would be) written.
+    func saveTemplateReply(
+        app: String, name: String, overwrite: Bool, display: String?, isDryRun: Bool, ifRevision: String?
+    ) async -> CommandReply {
+        await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+            let save: CommandResolver.Save
+            switch CommandResolver.resolveSave(
+                name: name, overwrite: overwrite, display: display, settings: self.settings, in: state)
+            {
+            case .success(let resolved): save = resolved
+            case .failure(let failure): return .failure(failure)
+            }
+            if !isDryRun {
+                // `resolveSave` checked what these check, so each succeeds.
+                if save.overwrites {
+                    _ = self.settings.overwriteTemplate(named: save.name, with: save.zones, accordions: save.accordions)
+                } else {
+                    _ = self.settings.saveTemplate(named: save.name, zones: save.zones, accordions: save.accordions)
+                }
+                self.writeSettings([.templates])
+            }
+            return .success(
+                CommandResolver.Resolved(
+                    events: [],
+                    resolution: CommandResolution(display: save.display, isFocusOnly: false, wroteSettings: true)))
+        }
+    }
+
     /// Save as template…: opens the name prompt for a template of the zones
     /// of the workspace on the build display, in place of an open rename
     /// prompt; does nothing outside build mode or without zones there.

@@ -96,6 +96,30 @@ struct CommandRequestTests {
     }
 
     @Test(arguments: [
+        (CommandRequest.templates, #"{"command":"templates","protocol":1}"#),
+        (
+            .template(name: "Thirds", display: "main", isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"template","display":"main","dryRun":true,"ifRevision":"68444:13","name":"Thirds","protocol":1}"#
+        ),
+        (
+            .variant(variant: "2", display: nil, isDryRun: false, ifRevision: nil),
+            #"{"command":"variant","dryRun":false,"protocol":1,"variant":"2"}"#
+        ),
+        (
+            .save(name: "Reading", overwrite: true, display: "2", isDryRun: false, ifRevision: nil),
+            #"{"command":"save","display":"2","dryRun":false,"name":"Reading","overwrite":true,"protocol":1}"#
+        ),
+    ])
+    func `templates, template, variant and save encode as one sorted line`(
+        request: CommandRequest, expected: String
+    ) throws {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
+    @Test(arguments: [
         (#"{"command":"ping","protocol":2}"#, 2),
         (#"{"command":"warp","protocol":7,"extra":[1]}"#, 7),
     ])

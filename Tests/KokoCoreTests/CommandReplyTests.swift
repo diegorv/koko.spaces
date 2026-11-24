@@ -54,6 +54,36 @@ struct CommandReplyTests {
         #expect(try CommandReply.decode(line: line) == reply)
     }
 
+    @Test func `a templates reply encodes as one sorted line`() throws {
+        let halves = try #require(BuiltInTemplates.all.first { $0.name == "Halves" })
+        let reply = CommandReply(
+            app: "0.4.0 (57)", outcome: .templates([CommandReply.TemplateEntry(halves, isBuiltIn: true)]))
+
+        let line = try reply.line()
+
+        #expect(
+            text(line)
+                == #"{"app":"0.4.0 (57)","ok":true,"protocol":1,"templates":[{"builtIn":true,"name":"Halves","zones":[{"accordion":null,"height":1,"number":1,"width":0.5,"x":0,"y":0},{"accordion":null,"height":1,"number":2,"width":0.5,"x":0.5,"y":0}]}]}"#
+        )
+        #expect(try CommandReply.decode(line: line) == reply)
+    }
+
+    @Test func `a template entry numbers its zones and carries its accordion marks`() throws {
+        let template = Template(
+            name: "Code stack", zones: [ZoneRect(0, 0, 0.6, 1), ZoneRect(0.6, 0, 0.4, 1)],
+            accordions: [TemplateAccordion(zone: 2, direction: .vertical)])
+
+        let entry = CommandReply.TemplateEntry(template, isBuiltIn: false)
+
+        #expect(entry.name == "Code stack")
+        #expect(!entry.isBuiltIn)
+        #expect(
+            entry.zones == [
+                CommandReply.TemplateZone(number: 1, x: 0, y: 0, width: 0.6, height: 1, accordion: nil),
+                CommandReply.TemplateZone(number: 2, x: 0.6, y: 0, width: 0.4, height: 1, accordion: .vertical),
+            ])
+    }
+
     @Test func `an Engine's error reply carries the revision`() throws {
         let failure = CommandReply.Failure(
             code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2", "3", "id:9"])

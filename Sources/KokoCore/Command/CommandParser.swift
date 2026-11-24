@@ -31,12 +31,17 @@ package enum CommandParser {
         case "delete": return parseDelete(Array(arguments.dropFirst()))
         case "show-all": return parseShowAll(Array(arguments.dropFirst()))
         case "new": return parseNew(Array(arguments.dropFirst()))
+        case "template": return parseTemplate(Array(arguments.dropFirst()))
+        case "variant": return parseVariant(Array(arguments.dropFirst()))
+        case "save": return parseSave(Array(arguments.dropFirst()))
         default: break
         }
         return switch arguments {
-        case ["--help"], ["-h"], ["help"], ["state", "--help"], ["state", "-h"], ["ping", "--help"], ["ping", "-h"]:
+        case ["--help"], ["-h"], ["help"], ["state", "--help"], ["state", "-h"], ["ping", "--help"], ["ping", "-h"],
+            ["templates", "--help"], ["templates", "-h"]:
             .help
         case ["state"]: .socket(.state, json: false)
+        case ["templates"]: .socket(.templates, json: false)
         case ["state", "--offline"]: .offline(.state)
         case ["--version"]: .offline(.version)
         case ["ping"]: .socket(.ping, json: false)
@@ -195,6 +200,74 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
+    /// `template <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// After `--`, a name that starts with `-` is a name.
+    private static func parseTemplate(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "template", valueFlags: ["--display", "--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "template needs a name")
+        case 1: break
+        default: return .usage(problem: "template takes one name: \(flags.operands.joined(separator: " "))")
+        }
+        let request = CommandRequest.template(
+            name: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `variant <name|n> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// After `--`, a name that starts with `-` is a name.
+    private static func parseVariant(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "variant", valueFlags: ["--display", "--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "variant needs a name or a number")
+        case 1: break
+        default: return .usage(problem: "variant takes one name or number: \(flags.operands.joined(separator: " "))")
+        }
+        let request = CommandRequest.variant(
+            variant: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `save <name> [--overwrite] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// A name that is blank once trimmed is refused here, as for `rename`;
+    /// any other name is sent as typed, and the settings trim it. After
+    /// `--`, a name that starts with `-` is a name.
+    private static func parseSave(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(
+            arguments, command: "save", valueFlags: ["--display", "--if-rev"], acceptsOverwrite: true)
+        {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "save needs a name")
+        case 1: break
+        default: return .usage(problem: "save takes one name: \(flags.operands.joined(separator: " "))")
+        }
+        let name = flags.operands[0]
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .usage(problem: "save needs a name that is not blank")
+        }
+        let request = CommandRequest.save(
+            name: name, overwrite: flags.isOverwrite, display: flags.values["--display"], isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
     /// Help, or the usage error for a `--display` anywhere, for a command
     /// on the front window of the focused display, which never takes one;
     /// nil when neither applies.
@@ -215,6 +288,8 @@ package enum CommandParser {
         var isDryRun = false
         /// `--yes`, which only a command that `acceptsYes` reads.
         var isConfirmed = false
+        /// `--overwrite`, which only a command that `acceptsOverwrite` reads.
+        var isOverwrite = false
         /// The value given to each flag that takes one; the last wins.
         var values: [String: String] = [:]
         /// The arguments that are not flags, in order.
@@ -224,7 +299,8 @@ package enum CommandParser {
         /// is the next flag, so the value is missing. Every argument after
         /// `--` is an operand.
         static func read(
-            _ arguments: [String], command: String, valueFlags: Set<String>, acceptsYes: Bool = false
+            _ arguments: [String], command: String, valueFlags: Set<String>, acceptsYes: Bool = false,
+            acceptsOverwrite: Bool = false
         ) -> Result<Self, Problem> {
             var flags = MutationFlags()
             var remaining = arguments[...]
@@ -233,6 +309,7 @@ package enum CommandParser {
                 case "--json": flags.json = true
                 case "--dry-run": flags.isDryRun = true
                 case "--yes" where acceptsYes: flags.isConfirmed = true
+                case "--overwrite" where acceptsOverwrite: flags.isOverwrite = true
                 case "--":
                     flags.operands.append(contentsOf: remaining)
                     return .success(flags)

@@ -136,6 +136,17 @@ extension WorkspaceState {
         return activateVariant(index, ofWorkspaceAt: workspace)
     }
 
+    /// The `applyVariant` rule (`koko variant`): the workspace shown on
+    /// `display` is arranged by its variant at `index` (`activateVariant`),
+    /// as `chooseVariant` does, with no build display needed and build mode
+    /// not entered. Show all, a display that shows no workspace, or an index
+    /// with no variant, changes nothing.
+    mutating func applyVariant(_ index: Int, on display: DisplayID) -> [Effect] {
+        guard desk.view != .showingAll, let workspace = workspaces.firstIndex(where: { $0.id == desk.shown[display] })
+        else { return [] }
+        return activateVariant(index, ofWorkspaceAt: workspace)
+    }
+
     /// The `addVariant` rule: a copy of the active variant of the workspace
     /// on the build display `display`, in every display configuration with
     /// its placements, named `name` without its surrounding whitespace, is

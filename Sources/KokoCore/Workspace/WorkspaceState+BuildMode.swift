@@ -7,16 +7,28 @@ extension WorkspaceState {
     /// and what Save as template keeps. Nil outside build mode or while that
     /// workspace has no layout.
     package var activeZonesOnBuildDisplay: [ZoneRect]? {
-        guard let build = desk.buildDisplay else { return nil }
-        return shownWorkspace(on: build)?.arrangements[currentConfiguration]?.zoneLayout?.zones.map(\.rect)
+        desk.buildDisplay.flatMap(activeZones(on:))
     }
 
     /// The accordion marks of that same layout, by zone number: what the
     /// panel compares with the templates' and Save as template keeps. Empty
     /// outside build mode or without marks.
     package var activeAccordionsOnBuildDisplay: [TemplateAccordion] {
-        guard let build = desk.buildDisplay,
-            let zones = shownWorkspace(on: build)?.arrangements[currentConfiguration]?.zoneLayout?.zones
+        desk.buildDisplay.map(activeAccordions(on:)) ?? []
+    }
+
+    /// The zone rects of the active variant's layout of the workspace shown
+    /// on `display`, for the current display configuration, in layout
+    /// order: what `koko save` keeps. Nil when the display shows no
+    /// workspace or that workspace has no layout.
+    package func activeZones(on display: DisplayID) -> [ZoneRect]? {
+        shownWorkspace(on: display)?.arrangements[currentConfiguration]?.zoneLayout?.zones.map(\.rect)
+    }
+
+    /// The accordion marks of that same layout, by zone number. Empty when
+    /// there is no layout or no mark.
+    package func activeAccordions(on display: DisplayID) -> [TemplateAccordion] {
+        guard let zones = shownWorkspace(on: display)?.arrangements[currentConfiguration]?.zoneLayout?.zones
         else { return [] }
         return TemplateAccordion.marks(of: zones)
     }
@@ -53,19 +65,29 @@ extension WorkspaceState {
         namePrompt = nil
     }
 
-    /// The `chooseTemplate` rule: a copy of `template` with new zone ids and
-    /// the template's accordion marks replaces the zone layout, and its
-    /// marks, of the active variant of the workspace shown on `display`, the
-    /// build display, for the current display configuration only (UX-8).
-    /// Each member in a zone, whatever display its placement names, moves to
-    /// the new zone that overlaps its old one most (the first of those equal
-    /// within a tolerance, `ZoneLayout.zone(overlappingMost:)`), and a shown window that is not left
-    /// alone is restored to its `zoneFrame` there in `display`'s visible
-    /// frame, in window-key order. Free placements stay. A template with no
-    /// zones, or any display but the build display (outside build mode there
-    /// is none), changes nothing.
+    /// The `chooseTemplate` rule, the build-mode panel's picker:
+    /// `applyTemplate` on `display` when it is the build display. Any other
+    /// display (outside build mode there is none) changes nothing.
     mutating func chooseTemplate(_ template: Template, on display: DisplayID) -> [Effect] {
-        guard !template.zones.isEmpty, display == desk.buildDisplay,
+        guard display == desk.buildDisplay else { return [] }
+        return applyTemplate(template, on: display)
+    }
+
+    /// The `applyTemplate` rule (`koko template`, and the body of
+    /// `chooseTemplate`): a copy of `template` with new zone ids and the
+    /// template's accordion marks replaces the zone layout, and its marks,
+    /// of the active variant of the workspace shown on `display`, for the
+    /// current display configuration only (UX-8). Each member in a zone,
+    /// whatever display its placement names, moves to the new zone that
+    /// overlaps its old one most (the first of those equal within a
+    /// tolerance, `ZoneLayout.zone(overlappingMost:)`), and a shown window
+    /// that is not left alone is restored to its `zoneFrame` there in
+    /// `display`'s visible frame, in window-key order. Free placements stay.
+    /// Build mode is neither needed nor entered. A template with no zones,
+    /// show all, a display that is not connected or shows no workspace
+    /// changes nothing.
+    mutating func applyTemplate(_ template: Template, on display: DisplayID) -> [Effect] {
+        guard !template.zones.isEmpty, desk.view != .showingAll,
             let shown = displays.first(where: { $0.id == display }),
             let workspace = workspaces.firstIndex(where: { $0.id == desk.shown[display] })
         else { return [] }

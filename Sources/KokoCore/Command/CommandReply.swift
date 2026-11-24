@@ -20,6 +20,10 @@ package struct CommandReply: Equatable, Sendable {
         /// the client prints as it is, so it is byte for byte what the file
         /// path prints.
         case state(String)
+        /// `koko templates`' answer: the built-in templates in
+        /// `BuiltInTemplates.all` order, then the owner's in the order they
+        /// were saved. The client prints only this array.
+        case templates([TemplateEntry])
         /// What a command that may change the desk did, or would do for a dry run.
         case mutation(Mutation)
         /// A refused or failed request: `ok` is false. `revision` is the
@@ -88,6 +92,64 @@ package struct CommandReply: Equatable, Sendable {
         }
     }
 
+    /// One template of `koko templates`: `{"builtIn", "name", "zones"}`.
+    package struct TemplateEntry: Equatable, Sendable, Codable {
+        package let isBuiltIn: Bool
+        package let name: String
+        /// In layout order, numbered from 1.
+        package let zones: [TemplateZone]
+
+        private enum CodingKeys: String, CodingKey {
+            case name, zones
+            case isBuiltIn = "builtIn"
+        }
+
+        package init(_ template: Template, isBuiltIn: Bool) {
+            self.isBuiltIn = isBuiltIn
+            name = template.name
+            zones = template.zones.enumerated().map { index, rect in
+                TemplateZone(
+                    number: index + 1, x: rect.x, y: rect.y, width: rect.w, height: rect.h,
+                    accordion: template.accordions.first { $0.zone == index + 1 }?.direction)
+            }
+        }
+    }
+
+    /// A template's zone: the shape of a variant zone in `koko state`
+    /// without `apps`, `{"accordion", "height", "number", "width", "x", "y"}`,
+    /// `accordion` written as `null` for an ordinary zone.
+    package struct TemplateZone: Equatable, Sendable, Codable {
+        package let number: Int
+        package let x: Double
+        package let y: Double
+        package let width: Double
+        package let height: Double
+        package let accordion: AccordionDirection?
+
+        private enum CodingKeys: String, CodingKey {
+            case number, x, y, width, height, accordion
+        }
+
+        package init(number: Int, x: Double, y: Double, width: Double, height: Double, accordion: AccordionDirection?) {
+            self.number = number
+            self.x = x
+            self.y = y
+            self.width = width
+            self.height = height
+            self.accordion = accordion
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(number, forKey: .number)
+            try container.encode(x, forKey: .x)
+            try container.encode(y, forKey: .y)
+            try container.encode(width, forKey: .width)
+            try container.encode(height, forKey: .height)
+            try container.encode(accordion, forKey: .accordion)
+        }
+    }
+
     /// The `error` object: `{"choices":[…],"code":"…","message":"…"}`.
     package struct Failure: Error, Equatable, Sendable, Codable {
         package let code: CommandErrorCode
@@ -139,7 +201,7 @@ package struct CommandReply: Equatable, Sendable {
 
 extension CommandReply: Codable {
     private enum CodingKeys: String, CodingKey {
-        case app, changed, display, error, messages, ok, pid, ready, revision, state, trust, workspace
+        case app, changed, display, error, messages, ok, pid, ready, revision, state, templates, trust, workspace
         case isDryRun = "dryRun"
         case isFocusOnly = "focusOnly"
         case protocolVersion = "protocol"
@@ -202,6 +264,8 @@ extension CommandReply: Codable {
                         display: try container.decodeIfPresent(String.self, forKey: .display),
                         messages: try container.decode([String].self, forKey: .messages),
                         workspace: try container.decodeIfPresent(Workspace.self, forKey: .workspace)))
+            } else if let templates = try container.decodeIfPresent([TemplateEntry].self, forKey: .templates) {
+                outcome = .templates(templates)
             } else {
                 outcome = .ping(
                     Ping(
@@ -240,6 +304,9 @@ extension CommandReply: Codable {
         case .state(let state):
             try container.encode(true, forKey: .ok)
             try container.encode(state, forKey: .state)
+        case .templates(let templates):
+            try container.encode(true, forKey: .ok)
+            try container.encode(templates, forKey: .templates)
         case .mutation(let mutation):
             try container.encode(true, forKey: .ok)
             try container.encode(mutation.changed, forKey: .changed)

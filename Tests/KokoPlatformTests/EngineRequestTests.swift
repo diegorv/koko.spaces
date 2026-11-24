@@ -19,6 +19,7 @@ struct EngineRequestTests {
     private let log = CallLog()
     private let file: FakeRuntimeStateFile
     private let windowSystem: FakeWindowSystem
+    private let hud = FakeHUD()
 
     init() {
         file = FakeRuntimeStateFile(log: log)
@@ -41,22 +42,27 @@ struct EngineRequestTests {
     }
 
     private func makeEngine(
-        displays: [Display]? = nil, trustSource: FakeTrustSource = FakeTrustSource(initial: true)
+        displays: [Display]? = nil, trustSource: FakeTrustSource = FakeTrustSource(initial: true),
+        settings: UserSettings = UserSettings(),
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async -> Void = { _, _ in }
     ) -> Engine {
         Engine(
             displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: windowSystem,
             runtimeStateFile: file, bootSession: bootSession, trustSource: trustSource,
-            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
-            scheduler: scheduler, pid: 68_444)
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: hud,
+            scheduler: scheduler, pid: 68_444, settings: settings, saveSettings: saveSettings)
     }
 
     /// A trusted Engine whose loop runs and has handled its launch:
     /// Terminal's windows 11 and 12 are workspace 1, and the revision is
     /// `68444:1`. The caller ends the loop with `finish()`.
     private func launchedEngine(
-        displays: [Display]? = nil, trustSource: FakeTrustSource = FakeTrustSource(initial: true)
+        displays: [Display]? = nil, trustSource: FakeTrustSource = FakeTrustSource(initial: true),
+        settings: UserSettings = UserSettings(),
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async -> Void = { _, _ in }
     ) async -> Engine {
-        let engine = makeEngine(displays: displays, trustSource: trustSource)
+        let engine = makeEngine(
+            displays: displays, trustSource: trustSource, settings: settings, saveSettings: saveSettings)
         engine.start()
         await engine.launching?.value
         // Queued behind the launch, so it returns once the launch is handled.
@@ -445,6 +451,24 @@ struct EngineRequestTests {
         #expect(state == .shuttingDown(app: "0.4.0 (57)"))
         #expect(ping == .shuttingDown(app: "0.4.0 (57)"))
         #expect(CommandTransportResult.reply(state).exitStatus == 4)
+    }
+
+    @Test func `templates answers untrusted and before launch, and shutting_down after finish`() async {
+        let engine = makeEngine(trustSource: FakeTrustSource(initial: false))
+        engine.start()
+
+        let listed = await engine.reply(to: .templates, app: "0.4.0 (57)")
+
+        #expect(
+            listed
+                == CommandReply(
+                    app: "0.4.0 (57)",
+                    outcome: .templates(BuiltInTemplates.all.map { .init($0, isBuiltIn: true) })))
+
+        engine.finish()
+        let finished = await engine.reply(to: .templates, app: "0.4.0 (57)")
+
+        #expect(finished == .shuttingDown(app: "0.4.0 (57)"))
     }
 
     /// The two ways koko can be untrusted when an agent asks for the state.
@@ -931,5 +955,184 @@ struct EngineRequestTests {
         let real = await engine.reply(to: creating(), app: app)
 
         #expect(real == created(revision: "68444:2", workspace: workspace))
+    }
+
+    // MARK: koko template, variant, save and templates
+
+    private let zoneIDsChanged = "Zone ids changed; read koko state again."
+    private let thirds = [
+        ZoneRect(0, 0, 1.0 / 3, 1), ZoneRect(1.0 / 3, 0, 1.0 / 3, 1), ZoneRect(2.0 / 3, 0, 1.0 / 3, 1),
+    ]
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko template answers with the zone ids changed message`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        engine.send(.putFrontWindowInZone(2))
+        let revision = try #require(await engine.read { $1 })
+        await engine.waitForEffects()
+        #expect(revision == "68444:2")
+        file.holdsWrites = true
+        let (writes, start, calls) = (file.writeCount, log.calls.count, windowSystem.calls.count)
+
+        let replying = Task {
+            let reply = await engine.reply(
+                to: .template(name: "thirds", display: nil, isDryRun: false, ifRevision: nil), app: app)
+            log.record(.replied)
+            return reply
+        }
+        await yield { file.writeCount > writes }
+        await yield { log.calls.contains(.replied) }
+        #expect(!log.calls.contains(.replied))
+        file.release()
+        let reply = await replying.value
+        await engine.waitForEffects()
+
+        #expect(reply == mutated(changed: true, revision: "68444:3", display: laptop.id, messages: [zoneIDsChanged]))
+        #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
+        #expect(
+            moves(windowSystem.calls[calls...]) == [
+                .restore(terminal11, Frame(x: 1_008, y: 33, width: 504, height: 949))
+            ])
+        #expect(engine.state.activeZones(on: laptop.id) == thirds)
+        #expect(engine.state.desk.view == .normal)
+        #expect(!hud.announcements.contains(zoneIDsChanged))
+    }
+
+    /// The settings each save was handed, and the fields it was to write, in order.
+    @MainActor
+    private final class SavedSettings {
+        var all: [UserSettings] = []
+        var fields: [Set<SettingsField>] = []
+    }
+
+    /// Arrangement A launched with `settings`, whose variants give the
+    /// AW2724HF's Workspace 2 `externalVariant`, each save recorded in
+    /// `saved` from after the launch's own writes on.
+    private func savingEngine(
+        settings: UserSettings, externalVariant: VariantDefinition, saved: SavedSettings
+    ) async -> Engine {
+        var settings = settings
+        settings.variants = [2: [externalVariant]]
+        let engine = await launchedEngine(
+            displays: OwnerDisplays.arrangementA, settings: settings,
+            saveSettings: { settings, fields in
+                saved.all.append(settings)
+                saved.fields.append(fields)
+            })
+        await engine.settingsWriting?.value
+        saved.all = []
+        saved.fields = []
+        return engine
+    }
+
+    private func saving(
+        _ name: String, overwrite: Bool = false, isDryRun: Bool = false, display: DisplayID = OwnerDisplays.externalID
+    ) -> CommandRequest {
+        .save(name: name, overwrite: overwrite, display: display.key, isDryRun: isDryRun, ifRevision: nil)
+    }
+
+    private func refusedReply(_ message: String, revision: String) -> CommandReply {
+        CommandReply(
+            app: app,
+            outcome: .failure(CommandReply.Failure(code: .refused, message: message, choices: []), revision: revision))
+    }
+
+    @Test func `koko save adds the display's zones as a user template and writes the settings`() async throws {
+        let saved = SavedSettings()
+        let engine = await savingEngine(
+            settings: UserSettings(), externalVariant: VariantDefinition(name: "Variant 1", zones: thirds),
+            saved: saved)
+        defer { engine.finish() }
+        let (revision, state) = try #require(await engine.read { ($1, $0) })
+        #expect(state.desk.view == .normal)
+        #expect(state.activeZones(on: OwnerDisplays.externalID) == thirds)
+
+        let dryRun = await engine.reply(to: saving("Wide", isDryRun: true), app: app)
+        await engine.settingsWriting?.value
+
+        #expect(
+            dryRun == mutated(changed: true, revision: revision, display: OwnerDisplays.externalID, isDryRun: true))
+        #expect(engine.settings.templates == [])
+        #expect(saved.fields == [])
+
+        let reply = await engine.reply(to: saving(" Wide "), app: app)
+        await engine.settingsWriting?.value
+
+        let wide = Template(name: "Wide", zones: thirds)
+        #expect(reply == mutated(changed: true, revision: revision, display: OwnerDisplays.externalID))
+        #expect(engine.settings.templates == [wide])
+        #expect(saved.fields == [[.templates]])
+        #expect(saved.all.map(\.templates) == [[wide]])
+        #expect(engine.state == state)
+
+        let listed = await engine.reply(to: .templates, app: app)
+        #expect(
+            listed
+                == CommandReply(
+                    app: app,
+                    outcome: .templates(
+                        BuiltInTemplates.all.map { .init($0, isBuiltIn: true) } + [.init(wide, isBuiltIn: false)])))
+    }
+
+    @Test func `koko save with a taken name or no zones is refused and writes nothing`() async throws {
+        let saved = SavedSettings()
+        let reading = Template(name: "Reading", zones: [ZoneRect(0.2, 0, 0.6, 1)])
+        let engine = await savingEngine(
+            settings: UserSettings(templates: [reading]),
+            externalVariant: VariantDefinition(name: "Variant 1", zones: []), saved: saved)
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+        #expect(engine.state.activeZones(on: OwnerDisplays.externalID) == nil)
+
+        let halves = await engine.reply(to: saving("Halves", display: OwnerDisplays.macBookID), app: app)
+        let other = await engine.reply(to: saving("READING", display: OwnerDisplays.macBookID), app: app)
+        let bare = await engine.reply(to: saving("Wide"), app: app)
+        await engine.settingsWriting?.value
+
+        #expect(halves == refusedReply("template Halves exists", revision: revision))
+        #expect(other == refusedReply("template READING exists", revision: revision))
+        #expect(bare == refusedReply("no zones to save", revision: revision))
+        #expect(CommandTransportResult.reply(halves).exitStatus == 4)
+        #expect(engine.settings.templates == [reading])
+        #expect(saved.fields == [])
+    }
+
+    @Test func `koko save --overwrite replaces a user template in place and refuses a built-in`() async throws {
+        let saved = SavedSettings()
+        let notes = Template(name: "Notes", zones: [ZoneRect(0, 0, 1, 1)])
+        let reading = Template(name: "Reading", zones: [ZoneRect(0.2, 0, 0.6, 1)])
+        let mark = [TemplateAccordion(zone: 3, direction: .vertical)]
+        let engine = await savingEngine(
+            settings: UserSettings(templates: [notes, reading]),
+            externalVariant: VariantDefinition(name: "Variant 1", zones: thirds, accordions: mark), saved: saved)
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+        #expect(engine.state.activeAccordions(on: OwnerDisplays.externalID) == mark)
+
+        let overwritten = await engine.reply(to: saving("reading", overwrite: true), app: app)
+        await engine.settingsWriting?.value
+
+        let replaced = Template(name: "Reading", zones: thirds, accordions: mark)
+        #expect(overwritten == mutated(changed: true, revision: revision, display: OwnerDisplays.externalID))
+        #expect(engine.settings.templates == [notes, replaced])
+        #expect(saved.fields == [[.templates]])
+
+        let builtIn = await engine.reply(to: saving("Halves", overwrite: true), app: app)
+        await engine.settingsWriting?.value
+
+        #expect(builtIn == refusedReply("a built-in template cannot be overwritten", revision: revision))
+        #expect(CommandTransportResult.reply(builtIn).exitStatus == 4)
+        #expect(engine.settings.templates == [notes, replaced])
+        #expect(saved.fields == [[.templates]])
+
+        let new = await engine.reply(to: saving("Wide", overwrite: true), app: app)
+        await engine.settingsWriting?.value
+
+        #expect(new == mutated(changed: true, revision: revision, display: OwnerDisplays.externalID))
+        #expect(
+            engine.settings.templates == [notes, replaced, Template(name: "Wide", zones: thirds, accordions: mark)])
+        #expect(saved.fields == [[.templates], [.templates]])
     }
 }

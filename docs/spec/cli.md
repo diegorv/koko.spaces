@@ -1,6 +1,6 @@
 # koko CLI
 
-The `koko` command asks the running app over a per-user socket and prints its reply, for scripts, Raycast and agents. Today nine commands ask the app: `koko ping`; `koko state`, which falls back to the runtime state file when koko is not running and whose JSON is described in [koko state](koko-state.md); `koko switch`, the first command that changes the desk, which sets the contract every later one reuses (selectors, reply, error and exit codes, `--json`, `--dry-run`, `--if-rev`, busy states); `koko send` and `koko zone`, which move the front window; `koko rename`, `koko delete` and `koko show-all`; and `koko new`, which creates a workspace without the name prompt. The decision behind the socket is [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md), and the plan for the rest of the commands is `.scratch/cli-evolution/spec.md`.
+The `koko` command asks the running app over a per-user socket and prints its reply, for scripts, Raycast and agents. Today thirteen commands ask the app: `koko ping`; `koko state`, which falls back to the runtime state file when koko is not running and whose JSON is described in [koko state](koko-state.md); `koko switch`, the first command that changes the desk, which sets the contract every later one reuses (selectors, reply, error and exit codes, `--json`, `--dry-run`, `--if-rev`, busy states); `koko send` and `koko zone`, which move the front window; `koko rename`, `koko delete` and `koko show-all`; `koko new`, which creates a workspace without the name prompt; and `koko templates`, `koko template`, `koko variant` and `koko save`, which read, apply and save zone layouts without build mode. The decision behind the socket is [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md), and the plan for the rest of the commands is `.scratch/cli-evolution/spec.md`.
 
 ## Behaviors
 
@@ -169,6 +169,89 @@ The reply's `display` is the display used, and its `workspace` is `{"id","name",
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift` (`createWorkspace(named:on:)`), `Sources/KokoCore/Command/CommandParser.swift` (`parseNew`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveNew`, `CommandReply.Workspace.added(before:after:)`), `Sources/KokoPlatform/Engine/Engine+ReadModel.swift` (the `new` branch), `NewWorkspaceTests."createWorkspace shows a named workspace on the display with no prompt and no build mode"`, `NewWorkspaceTests."createWorkspace with no name is called Workspace n with the lowest free number"`, `NewWorkspaceTests."createWorkspace past nine gives an unnumbered workspace"`, `NewWorkspaceTests."createWorkspace on fixture A shows it on the display named and the other display keeps its workspace"`, `NewWorkspaceTests."createWorkspace with no display, or one that is not connected, uses the target display"`, `NewWorkspaceTests."createWorkspace ends show all and an open name prompt"`, `CommandParserTests."new takes a name, a display and the mutation flags, and a blank name is a usage error"`, `CommandRequestTests."new encodes its name, display and flags as one sorted line"`, `CommandResolverTests."the workspace added since a state is found by id, and none gives nil"`, `CommandResolverTests."new resolves to createWorkspace on the chosen display"`, `EngineRequestTests."koko new answers with the new workspace's id, number and name"`, `EngineRequestTests."a dry-run koko new answers with the id and number it would get and creates nothing"`, `KokoCommandTests."new --help prints the help, which says new opens no prompt"`, `RandomSequenceTests` (`createWorkspaces`), `EngineRandomSequenceTests` (`koko new`)
 
+### koko templates
+
+`core` · `tested`
+
+```
+koko templates
+```
+
+`koko templates` sends `{"command":"templates","protocol":1}` and prints the templates the build-mode panel lists as a JSON array, pretty-printed with sorted keys and a trailing newline: the built-ins in `BuiltInTemplates.all` order, then the owner's in the order they were saved. Each is `{"builtIn","name","zones"}`, and `zones` uses the shape of a variant zone in `koko state` without `apps`, `{"accordion","height","number","width","x","y"}`, in layout order, `number` from 1 and `accordion` the template's mark on that zone (`"horizontal"` or `"vertical"`) or null. An agent can pick a template by its shape, or compare it with a workspace's `zones`.
+
+```json
+[
+  {
+    "builtIn" : true,
+    "name" : "Full",
+    "zones" : [
+      {
+        "accordion" : null,
+        "height" : 1,
+        "number" : 1,
+        "width" : 1,
+        "x" : 0,
+        "y" : 0
+      }
+    ]
+  }
+]
+```
+
+The app answers it as a read between two steps of its Engine's loop, from its settings in memory, so it lists a template `koko save` has just saved; it does not read `settings.json`. It needs neither trust nor the first launch. The reply on the wire is `{"app":…,"ok":true,"protocol":1,"templates":[…]}`, and the client prints only the array; a success prints nothing on standard error. When koko is not running it exits 69, as `ping` does, and once koko is quitting the reply is `shutting_down`. `templates` always prints JSON and takes no flag: `koko templates --json` and `koko templates Halves` are usage errors.
+
+Evidence: `Sources/KokoCore/Command/CommandReply.swift` (`TemplateEntry`, `TemplateZone`), `Sources/KokoCore/ReadModel/KokoCommand.swift` (`answer`), `Sources/KokoPlatform/Engine/Engine+ReadModel.swift` (the `templates` branch), `CommandReplyTests."a templates reply encodes as one sorted line"`, `CommandReplyTests."a template entry numbers its zones and carries its accordion marks"`, `CommandRequestTests."templates, template, variant and save encode as one sorted line"`, `KokoCommandTests."templates prints each template with its zones"`, `KokoCommandTests."templates with koko not running exits 69"`, `EngineRequestTests."koko save adds the display's zones as a user template and writes the settings"` (the listing after the save)
+
+### koko template and koko variant
+
+`core` · `tested` · `multi-display`
+
+```
+koko template <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+koko variant <name|n> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+```
+
+`koko template` applies a template's zones to the workspace shown on the display (`focused` by default, any [display selector](#workspace-and-display-selectors)), as choosing it in the build-mode panel does (see [Choosing a template](build-mode-and-templates.md#choosing-a-template)), through the core's `applyTemplate(_:on:)`. It changes the active variant's layout for the current display configuration only, mints new zone ids, moves each zoned window to the new zone that overlaps its old one most (restoring the shown ones there) and leaves free windows where they are. `koko variant` makes a variant of that workspace the active one and arranges every window to its placement or seat, as choosing it in the panel and ⌃⌥⌘L do (see [Variants](build-mode-and-templates.md#variants)), through the core's `applyVariant(_:on:)`. Neither enters build mode, and neither asks for `--yes`.
+
+The app checks, in this order:
+
+1. The display: one that is not connected is `no_such_display`.
+2. No busy check: build mode on that display or on another one does not refuse the command. In build mode on the named display, the event gives exactly the state and effects of the panel's.
+3. Show all on is `refused` with "show all is on": the core's events change nothing then, as ⌃⌥⌘L does.
+4. A display that shows no workspace is `refused` with "that display shows no workspace".
+5. `template`: the name, trimmed, is matched exactly but without case against the templates `koko templates` lists, in that order. An unknown name is `no_such_template` ("No template <name>"), with every template name as a choice, in `koko templates` order.
+6. `variant`: a selector of ASCII digits only is a variant number from 1, anything else a variant name matched exactly but without case (variant names are unique in a workspace ignoring case, so a variant named "2" is reached only by its number). An unknown one is `no_such_variant` ("No variant <selector>"), with the choices `"1"`...`"k"` followed by the variant names, in variant order: the `number` and `name` of the workspace's `variants` in `koko state`.
+
+On success the reply's `display` is the display used, and `messages` holds "Zone ids changed; read koko state again.", also for a dry run. That line is the command layer's: the HUD does not show it. `changed` follows the revision: the layout, the active variant and the windows' placements are in it. The settings' copy of the variants follows the change, as after a panel choice.
+
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift` (`applyTemplate`, `chooseTemplate`), `Sources/KokoCore/Workspace/WorkspaceState+Variants.swift` (`applyVariant`), `Sources/KokoCore/Command/CommandParser.swift` (`parseTemplate`, `parseVariant`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveTemplate`, `resolveVariant`), `Sources/KokoPlatform/Engine/Engine+ReadModel.swift`, `BuildModeTests."applyTemplate outside build mode changes the display's zones and moves zoned windows to the overlapping zone"`, `BuildModeTests."applyTemplate in build mode on that display gives the same state as chooseTemplate"`, `BuildModeTests."applyTemplate on fixture A changes only the display named"`, `BuildModeTests."applyTemplate during show all changes nothing"`, `VariantTests."applyVariant outside build mode arranges each window to its seat"`, `VariantTests."applyVariant in build mode on that display gives the same state as chooseVariant"`, `VariantTests."applyVariant during show all or with no variant at that index changes nothing"`, `CommandParserTests."template and variant take a name and the mutation flags, and templates takes none"`, `CommandResolverTests."a template name is matched without case and an unknown one lists the names"`, `CommandResolverTests."a variant is matched by number or name and an unknown one lists them"`, `CommandResolverTests."template or variant resolves with build mode on either display"`, `CommandResolverTests."template or variant during show all or on a display that shows nothing is refused"`, `EngineRequestTests."koko template answers with the zone ids changed message"`, `RandomSequenceTests` (`templateApplies`, `variantApplies`), `EngineRandomSequenceTests` (`koko template`, `koko variant`)
+
+### koko save
+
+`core` · `tested` · `multi-display`
+
+```
+koko save <name> [--overwrite] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+```
+
+`koko save` saves the zones of the workspace shown on the display (`focused` by default), with their accordion marks, as a template of the owner's named `name`, as Save as template does in the build-mode panel, with no name prompt and no build mode. The app runs it on its loop like any request: after the trust, ready and `--if-rev` checks, it calls the same save path (`UserSettings.saveTemplate`, then the write of the templates to `settings.json`). The new template appears last in `koko templates` and in the panel's picker.
+
+With `--overwrite`, a template of the owner's with that name, ignoring case, takes the display's zones and marks and keeps its name and its place (`UserSettings.overwriteTemplate`), as the panel's Overwrite does without its build-mode guard. A name no template has is saved as a new template.
+
+It moves no window and changes nothing in the read model, so the revision does not move. The reply is still `changed: true`, because a settings write counts as a change, and with `--overwrite` also when the zones were already equal, because the write happened. A `--dry-run` checks everything and saves nothing, and replies `changed: true` when the save would happen. The reply's `display` is the display used, and `messages` is empty.
+
+A missing name, an extra operand, an unknown flag or a name that is blank once trimmed is a usage error (exit 2) decided before any connection, "koko: save needs a name that is not blank" for the blank name. After `--`, a name that starts with `-` is a name. The app then refuses, checked in this order:
+
+- A display that is not connected is `no_such_display`.
+- A blank name, which only a raw socket request can carry, is `refused` with "save needs a name".
+- A display that shows no workspace, or a workspace with no zone layout there, is `refused` with "no zones to save".
+- A name a template has, ignoring case, is `refused` with "template <name> exists", with no choices.
+- With `--overwrite`, a built-in template's name is `refused` with "a built-in template cannot be overwritten" (exit 4).
+
+Show all does not refuse it: it moves nothing.
+
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift` (`activeZones(on:)`, `activeAccordions(on:)`), `Sources/KokoCore/Command/CommandParser.swift` (`parseSave`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveSave`), `Sources/KokoPlatform/Engine/Engine+Templates.swift` (`saveTemplateReply`), `Sources/KokoPlatform/Engine/Engine+Command.swift` (`wroteSettings`), `BuildModeTests."the active zones and marks of a display are those of its shown workspace"`, `CommandParserTests."save takes a name, --overwrite and the mutation flags"`, `EngineRequestTests."koko save adds the display's zones as a user template and writes the settings"`, `EngineRequestTests."koko save with a taken name or no zones is refused and writes nothing"`, `EngineRequestTests."koko save --overwrite replaces a user template in place and refuses a built-in"`, `EngineRandomSequenceTests` (`koko save`)
+
 ### Workspace and display selectors
 
 `core` · `tested` · `multi-display`
@@ -208,9 +291,9 @@ Without `--json`, a success prints nothing and an error prints `koko: <message>`
 {"app":"0.4.0 (57)","error":{"choices":["1","2","3","id:9"],"code":"no_such_workspace","message":"No workspace 7"},"ok":false,"protocol":1,"revision":"68444:12"}
 ```
 
-- `changed` is whether the revision moved, or with `--dry-run` whether it would. The focused display is not in the revision, so a focus-only switch is normally `changed: false, focusOnly: true`. When it ends show all it is `changed: true`, because show all is in the read model and so in the revision. Ending build mode alone keeps `changed: false`: build mode is not in the read model.
+- `changed` is whether the revision moved or the command wrote the settings (`save`), or with `--dry-run` whether it would. The focused display is not in the revision, so a focus-only switch is normally `changed: false, focusOnly: true`. When it ends show all it is `changed: true`, because show all is in the read model and so in the revision. Ending build mode alone keeps `changed: false`: build mode is not in the read model.
 - `revision` is the revision once the command was handled; an error reply from the app carries it too.
-- `display` is the key of the display the command acted on, `focusOnly` is true when the switch only moved the focus, `messages` holds the command layer's lines first (which the HUD never shows; only `delete` adds one, its destination line) and then the core's HUD texts, which the HUD still shows. `display` is null for `rename` and `show-all`. `workspace` is `{"id","name","number"}` for `new` (see [koko new](#koko-new)) and null for every other command.
+- `display` is the key of the display the command acted on, `focusOnly` is true when the switch only moved the focus, `messages` holds the command layer's lines first (which the HUD never shows: `delete`'s destination line, and the zone ids line of `template` and `variant`) and then the core's HUD texts, which the HUD still shows. `display` is null for `rename` and `show-all`. `workspace` is `{"id","name","number"}` for `new` (see [koko new](#koko-new)) and null for every other command.
 
 An error the client decides with no reply from the app (`usage`, `not_running`, `not_responding`, `path_too_long`, and `protocol_mismatch` when the reply's own `protocol` is not 1) still prints `koko: <message>` on standard error, and with `--json` among the arguments it prints `{"error":{"choices":[],"code":…,"message":…},"ok":false}` on standard output, with no `app`, `protocol` or `revision`. So an agent that parses standard output always gets one JSON object; this holds for `ping --json` and `state --json` too, which are usage errors. A reply whose error code the client does not know is handled as `protocol_mismatch`, since the app and the client ship in one bundle; it keeps the reply's `app`, `protocol` and `revision`, so with `--json` it prints as a reply, not in the client-decided shape.
 
@@ -226,7 +309,7 @@ The JSON code is the contract; the exit code groups codes for shells.
 | --- | --- |
 | 0 | ok, no-op included |
 | 1 | `koko state` fell back to `state.json`, and the file is missing, unreadable or undecodable |
-| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or extra argument, `--name`, `--display` or `--if-rev` with no value, `--display` on `send`, `zone`, `rename` or `show-all`, `--yes` on any command but `delete`, a zone number that is not 1 or more, a blank name for `rename` or `new`, `delete` without `--yes` (unless `--dry-run`) |
+| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or extra argument, `--name`, `--display` or `--if-rev` with no value, `--display` on `send`, `zone`, `rename` or `show-all`, `--yes` on any command but `delete`, `--overwrite` on any command but `save`, a zone number that is not 1 or more, a blank name for `rename`, `new` or `save`, a flag or operand on `templates`, `delete` without `--yes` (unless `--dry-run`) |
 | 3 | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | `not_trusted`, `not_ready`, `refused`, `shutting_down` |
 | 5 | `revision_conflict` |
@@ -250,15 +333,17 @@ Evidence: `Sources/KokoPlatform/Engine/Engine.swift` (`answer`), `EngineRequestT
 
 The CLI adds no `busy` refusal for a drag in progress, an open prompt (the name prompt, or the Engine's rename, template, variant or hotkey-recording prompts) or a pending desk re-assert, and queues nothing. The switch's event goes to the reducer exactly as ⌃⌥⌘N's does: with the name prompt open, `koko switch` closes it, as the hotkey does, and so does `koko new`, which keeps the prompted workspace; whatever the reducer does with the hotkey's event during a drag, the CLI does, and `changed` says whether the desk moved.
 
-Evidence: `EngineRequestTests."a switch while the name prompt is open closes it, as the hotkey does"`, `NewWorkspaceTests."createWorkspace ends show all and an open name prompt"`, `RandomEngineRun` (`sendCommand`, which sends `koko switch` and `koko new` at any step)
+The template and variant prompts do not block `koko template`, `koko variant` or `koko save` either.
+
+Evidence: `EngineRequestTests."a switch while the name prompt is open closes it, as the hotkey does"`, `NewWorkspaceTests."createWorkspace ends show all and an open name prompt"`, `RandomEngineRun` (`sendCommand`, which sends `koko switch`, `koko new`, `koko template`, `koko variant` and `koko save` at any step)
 
 ### Help and --version never connect
 
 `core` · `tested` · `hand-checked`
 
-`koko --help`, `-h`, `help`, a command's `--help` or `-h` (`koko switch --help`, `koko send --help`, `koko zone --help`, `koko rename --help`, `koko delete --help`, `koko show-all --help` and `koko new --help` among them), usage errors and `koko --version` never touch the socket or the state file, so they work with koko closed. A command's `--help` prints the general help, which holds every command's usage. `koko --version` prints `koko <version (build)>` and exits 0 (`koko unknown` for a build with neither value). Run through the `~/.local/bin/koko` link, the binary finds its app bundle from its executable's real path, because `Bundle.main` looks beside the link.
+`koko --help`, `-h`, `help`, a command's `--help` or `-h` (`koko switch --help`, `koko send --help`, `koko zone --help`, `koko rename --help`, `koko delete --help`, `koko show-all --help`, `koko new --help`, `koko templates --help`, `koko template --help`, `koko variant --help` and `koko save --help` among them), usage errors and `koko --version` never touch the socket or the state file, so they work with koko closed. A command's `--help` prints the general help, which holds every command's usage. `koko --version` prints `koko <version (build)>` and exits 0 (`koko unknown` for a build with neither value). Run through the `~/.local/bin/koko` link, the binary finds its app bundle from its executable's real path, because `Bundle.main` looks beside the link.
 
-Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parse`), `Sources/KokoCLI/KokoCLI.swift`, `KokoCommandTests."help, a command's help, --version and usage errors never ask koko"`, `AppVersionTests."the wire text is the short version and the build"`. The link was checked by hand on an ad hoc signed copy of the bundle (Issue 01 Comments).
+Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parse`), `Sources/KokoCLI/KokoCLI.swift`, `KokoCommandTests."help, a command's help, --version and usage errors never ask koko"`, `KokoCommandTests."template, variant, save and templates --help print the help, which says no build mode"`, `AppVersionTests."the wire text is the short version and the build"`. The link was checked by hand on an ad hoc signed copy of the bundle (Issue 01 Comments).
 
 ### The socket
 
@@ -290,7 +375,8 @@ Evidence: `Sources/KokoPlatform/CommandSocket/LiveCommandSocketClient.swift`, `S
 
 ## Not covered
 
-- Commands that change the desk other than `switch`, `send`, `zone`, `rename`, `delete`, `show-all` and `new`, and `send` and `zone` by window key. (Why: later Issues of `.scratch/cli-evolution/`.)
+- Commands that change the desk other than `switch`, `send`, `zone`, `rename`, `delete`, `show-all`, `new`, `template`, `variant` and `save`, and `send` and `zone` by window key. (Why: later Issues of `.scratch/cli-evolution/`.)
+- `koko template` and `koko variant` on arrangement B and with the lid closed. (Why: core-tested on fixture A only; the release gate hand-checks arrangement A.)
 - A reply comes after the state write, not after the windows land, because effects are not awaited; a window left at its park point is only logged. (Why: the verify gap the spec states.)
 - A peer of another user being closed is tested only as the pure uid check; the live tests run as one user. (Why: a second user cannot be faked in a test.)
 - The app's own socket at launch and at quit is not tested end to end; the server is tested with a stub handler and with the Engine's `reply(to:app:)` on fakes. (Why: the composition root has no test seam; checked by reading `KokoSpacesApp.init` and `AppDelegate.applicationShouldTerminate`.)

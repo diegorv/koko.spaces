@@ -22,6 +22,10 @@ package enum KokoCommand {
                koko delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko show-all [--dry-run] [--if-rev <revision>] [--json]
                koko new [--name <name>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko templates
+               koko template <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko variant <name|n> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko save <name> [--overwrite] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko --version
 
         Prints koko's desk as JSON for agents and scripts: the displays and the
@@ -83,11 +87,23 @@ package enum KokoCommand {
         the ones it would get. It takes --dry-run, --if-rev and --json as koko
         switch does.
 
+        koko templates prints the templates as a JSON array, the built-in ones
+        first, then yours, each with its name and zones. koko template applies a
+        template (its name in any case) to the workspace a display shows (focused
+        by default), and koko variant makes a variant of that workspace, by its
+        number from 1 or its name, the active one; both arrange the windows as the
+        build-mode panel does, with no build mode, and are refused during show all.
+        Zone ids change: read koko state again. koko save saves the zones of the
+        workspace a display shows as a template of yours; a name a template has is
+        refused, unless --overwrite names one of yours (a built-in one never is).
+        It moves no window, and the reply says changed. All three take --dry-run,
+        --if-rev and --json as koko switch does.
+
         Exit status: 0 done or printed, 1 no state file or one that cannot be read,
-        2 usage, 3 no such workspace, display or zone, or an ambiguous name, 4 koko is
-        not trusted, not ready, refused or shutting down, 5 the revision changed,
-        69 koko is not running (for a command that needs it), not responding, or
-        speaks another protocol.
+        2 usage, 3 no such workspace, display, zone, template or variant, or an
+        ambiguous name, 4 koko is not trusted, not ready, refused or shutting down,
+        5 the revision changed, 69 koko is not running (for a command that needs
+        it), not responding, or speaks another protocol.
 
         """
 
@@ -169,6 +185,15 @@ package enum KokoCommand {
                 return Outcome(output: line, error: warning, status: status)
             case .state(let model):
                 return Outcome(output: model + "\n", error: warning, status: status)
+            case .templates(let templates):
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                do {
+                    let array = String(decoding: try encoder.encode(templates), as: UTF8.self)
+                    return Outcome(output: array + "\n", error: warning, status: status)
+                } catch {
+                    return Outcome(output: "", error: "koko: cannot encode the templates: \(error)\n", status: 69)
+                }
             case .mutation:
                 return Outcome(output: json ? line : "", error: warning, status: status)
             case .failure(let failure, _) where reply.protocolVersion != CommandProtocol.version:

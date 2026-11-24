@@ -229,6 +229,91 @@ struct KokoCommandTests {
         #expect(!didRead)
     }
 
+    @Test(arguments: [["template", "--help"], ["variant", "2", "-h"], ["save", "--help"], ["templates", "--help"]])
+    func `template, variant, save and templates --help print the help, which says no build mode`(
+        arguments: [String]
+    ) {
+        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
+
+        #expect(outcome.status == 0)
+        #expect(outcome.output == KokoCommand.help)
+        #expect(outcome.output.contains("koko templates\n"))
+        #expect(
+            outcome.output.contains(
+                "koko save <name> [--overwrite] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(outcome.output.contains("with no build mode"))
+        #expect(outcome.output.contains("Zone ids change: read koko state again."))
+        #expect(!didAsk)
+        #expect(!didRead)
+    }
+
+    @Test func `templates prints each template with its zones`() {
+        let full = Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])
+        let stack = Template(
+            name: "Code stack", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)],
+            accordions: [TemplateAccordion(zone: 2, direction: .vertical)])
+        let reply = CommandReply(
+            app: "0.4.0 (57)",
+            outcome: .templates([.init(full, isBuiltIn: true), .init(stack, isBuiltIn: false)]))
+
+        let (outcome, asked) = run(["templates"], answer: .reply(reply))
+
+        #expect(asked == [.templates])
+        #expect(outcome.status == 0)
+        #expect(outcome.error == "")
+        #expect(
+            outcome.output == """
+                [
+                  {
+                    "builtIn" : true,
+                    "name" : "Full",
+                    "zones" : [
+                      {
+                        "accordion" : null,
+                        "height" : 1,
+                        "number" : 1,
+                        "width" : 1,
+                        "x" : 0,
+                        "y" : 0
+                      }
+                    ]
+                  },
+                  {
+                    "builtIn" : false,
+                    "name" : "Code stack",
+                    "zones" : [
+                      {
+                        "accordion" : null,
+                        "height" : 1,
+                        "number" : 1,
+                        "width" : 0.5,
+                        "x" : 0,
+                        "y" : 0
+                      },
+                      {
+                        "accordion" : "vertical",
+                        "height" : 1,
+                        "number" : 2,
+                        "width" : 0.5,
+                        "x" : 0.5,
+                        "y" : 0
+                      }
+                    ]
+                  }
+                ]
+
+                """)
+    }
+
+    @Test func `templates with koko not running exits 69`() {
+        let (outcome, asked) = run(["templates"], answer: .notRunning)
+
+        #expect(asked == [.templates])
+        #expect(outcome.status == 69)
+        #expect(outcome.output == "")
+        #expect(outcome.error == "koko: koko is not running\n")
+    }
+
     @Test func `help says the data can lag the live desk`() {
         #expect(KokoCommand.help.contains("lag"))
     }

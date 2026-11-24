@@ -14,7 +14,8 @@ import KokoCore
 /// them without it (`koko new`), presses the
 /// switch, send and show-all hotkeys, enters and leaves build mode, picks
 /// templates, marks zones accordion, adds, chooses, deletes and cycles
-/// variants, renames and
+/// variants, applies a template or a variant from any view (`koko template`,
+/// `koko variant`), renames and
 /// deletes workspaces, and drags windows
 /// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
@@ -181,6 +182,7 @@ struct RandomEvents {
         if let prompt = promptAnswer(state) { return prompt }
         if let template = templateWhileBuilding(state) { return template }
         if let variant = variantEvent(state) { return variant }
+        if let apply = cliApply(state) { return apply }
         if let move = workspaceMove() { return move }
         if let gather = gatherWhileBuilding(state) { return gather }
         if let accordion = accordionWhileBuilding(state) { return accordion }
@@ -271,6 +273,21 @@ struct RandomEvents {
         default:
             return .deleteVariant(Int.random(in: 0..<count, using: &escapes), on: build)
         }
+    }
+
+    /// Now and then `koko template` with a built-in on a connected display,
+    /// or `koko variant` with an index in `0...count`, so one index has no
+    /// variant, from any view, so most draws come outside build mode. Drawn
+    /// from `escapes`, like `templateWhileBuilding`.
+    private mutating func cliApply(_ state: WorkspaceState) -> Event? {
+        let roll = Double.random(in: 0..<1, using: &escapes)
+        guard roll < 0.02, let display = state.displays.randomElement(using: &escapes)?.id else { return nil }
+        guard roll < 0.01 else {
+            let count = state.shownWorkspace(on: display)?.variants.count ?? 1
+            return .applyVariant(Int.random(in: 0...count, using: &escapes), on: display)
+        }
+        return .applyTemplate(
+            BuiltInTemplates.all[Int.random(in: BuiltInTemplates.all.indices, using: &escapes)], on: display)
     }
 
     /// When the workspace on the build display (else the target display)

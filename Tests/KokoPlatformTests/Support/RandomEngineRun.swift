@@ -36,7 +36,7 @@ final class RandomEngineRun {
 
     /// The `koko` commands the CLI input sends.
     enum CLICommand: Hashable {
-        case `switch`, new
+        case `switch`, new, template, variant, save
     }
 
     private enum Kind: CaseIterable {
@@ -428,10 +428,12 @@ final class RandomEngineRun {
 
     /// Mostly `koko switch` with a random workspace and display selector,
     /// each mostly one that exists, now and then `koko new` with a name or
-    /// none on a random display selector; either now and then a dry run,
-    /// with an if-revision that is missing, current or stale.
+    /// none on a random display selector, or `koko template`, `koko variant`
+    /// or `koko save` (`applyOrSave`); each now and then a dry run, with an
+    /// if-revision that is missing, current or stale.
     private func sendCommand() async -> Input {
         let state = engine.state
+        if chance(30) { return await applyOrSave(state) }
         if chance(20) {
             let names: [String?] = ["Mail", nil, " Code "]
             let request = CommandRequest.new(
@@ -449,6 +451,38 @@ final class RandomEngineRun {
             ifRevision: randomIfRevision())
         await send(request)
         return .cliRequest(.switch)
+    }
+
+    /// `koko template` with a built-in name in any case or one that does
+    /// not exist, `koko variant` with a number or a name that may name no
+    /// variant, or `koko save` with a new, taken or built-in name, with or
+    /// without `--overwrite`, each on a random display selector.
+    private func applyOrSave(_ state: WorkspaceState) async -> Input {
+        let display = randomDisplaySelector(state)
+        let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
+        switch number(in: 0...2) {
+        case 0:
+            let names = BuiltInTemplates.all.map(\.name) + ["thirds", "Nope"]
+            await send(
+                .template(
+                    name: names.randomElement(using: &rng) ?? "Halves", display: display, isDryRun: isDryRun,
+                    ifRevision: ifRevision))
+            return .cliRequest(.template)
+        case 1:
+            let selectors = ["1", "2", "3", "Variant 1", "stacked"]
+            await send(
+                .variant(
+                    variant: selectors.randomElement(using: &rng) ?? "1", display: display, isDryRun: isDryRun,
+                    ifRevision: ifRevision))
+            return .cliRequest(.variant)
+        default:
+            let names = ["Wide", "wide", "Halves", "Code"]
+            await send(
+                .save(
+                    name: names.randomElement(using: &rng) ?? "Wide", overwrite: chance(50), display: display,
+                    isDryRun: isDryRun, ifRevision: ifRevision))
+            return .cliRequest(.save)
+        }
     }
 
     /// Nil (the focused display) now and then, else a selector that may

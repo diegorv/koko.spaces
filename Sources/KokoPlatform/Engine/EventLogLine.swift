@@ -94,12 +94,14 @@ package enum EventLogLine {
         case .setBuildMode(let isOn): "setBuildMode \(isOn)"
         case .toggleBuildMode: "toggleBuildMode"
         case .chooseTemplate: "chooseTemplate"
+        case .applyTemplate: "applyTemplate"
         case .setAccordion: "setAccordion"
         case .setAccordionPadding: "setAccordionPadding"
         case .appRulesChanged: "appRulesChanged"
         case .cycleVariant: "cycleVariant"
         case .moveShownWorkspace: "moveShownWorkspace"
         case .chooseVariant: "chooseVariant"
+        case .applyVariant: "applyVariant"
         case .addVariant: "addVariant"
         case .renameVariant: "renameVariant"
         case .deleteVariant: "deleteVariant"
@@ -116,8 +118,9 @@ package enum EventLogLine {
         case .switchTo, .switchToNumber, .switchToPrevious: true
         case .launched, .observed, .parkLanded, .activated, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
             .newWorkspace, .createWorkspace, .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate,
-            .setAccordion, .setAccordionPadding, .appRulesChanged, .cycleVariant, .moveShownWorkspace, .chooseVariant,
-            .addVariant, .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit:
+            .applyTemplate, .setAccordion, .setAccordionPadding, .appRulesChanged, .cycleVariant, .moveShownWorkspace,
+            .chooseVariant, .applyVariant, .addVariant, .renameVariant, .deleteVariant, .rename, .showAll, .delete,
+            .pointer, .quit:
             false
         }
     }

@@ -407,4 +407,127 @@ struct CommandResolverTests {
                 == .failure(
                     CommandReply.Failure(code: .noSuchDisplay, message: "No display GONE#0", choices: connectedKeys)))
     }
+
+    // MARK: template and variant
+
+    private let zoneIDsChanged = ["Zone ids changed; read koko state again."]
+    private let reading = Template(name: "Reading", zones: [ZoneRect(0.2, 0, 0.6, 1)])
+    private var templates: [Template] { BuiltInTemplates.all + [reading] }
+
+    private func applied(_ event: Event, display: DisplayID) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+        .success(
+            CommandResolver.Resolved(
+                events: [event], messages: zoneIDsChanged,
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    private func template(_ name: String) throws -> Template {
+        try #require(BuiltInTemplates.all.first { $0.name == name })
+    }
+
+    /// `desk()` with the MacBook's workspace in two variants, "side by
+    /// side" (active) and "stacked".
+    private func twoVariants() throws -> WorkspaceState {
+        var state = desk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace1 })
+        state.workspaces[index].variants[0].name = "side by side"
+        state.workspaces[index].variants.append(
+            Variant(name: "stacked", arrangements: state.workspaces[index].variants[0].arrangements))
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test func `a template name is matched without case and an unknown one lists the names`() throws {
+        let state = desk()
+        let thirds = try template("Thirds")
+
+        #expect(
+            CommandResolver.resolveTemplate(name: "thirds", display: nil, templates: templates, in: state)
+                == applied(.applyTemplate(thirds, on: macBook), display: macBook))
+        #expect(
+            CommandResolver.resolveTemplate(name: " READING ", display: nil, templates: templates, in: state)
+                == applied(.applyTemplate(reading, on: macBook), display: macBook))
+        #expect(
+            CommandResolver.resolveTemplate(name: "Nope", display: nil, templates: templates, in: state)
+                == .failure(
+                    CommandReply.Failure(
+                        code: .noSuchTemplate, message: "No template Nope", choices: templates.map(\.name))))
+        #expect(
+            CommandResolver.resolveTemplate(name: " Nope ", display: nil, templates: templates, in: state)
+                == .failure(
+                    CommandReply.Failure(
+                        code: .noSuchTemplate, message: "No template Nope", choices: templates.map(\.name))))
+        #expect(templates.map(\.name).last == "Reading")
+    }
+
+    /// Variant names are unique under `caseInsensitiveCompare`, so the
+    /// selector matches by the same rule: "STRASSE" finds "Straße".
+    @Test func `a variant name matches the way variant names are kept unique`() throws {
+        var state = try twoVariants()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace1 })
+        state.workspaces[index].variants[1].name = "Straße"
+        #expect(state.workspaces[index].refusal(forVariantName: "STRASSE") != nil)
+
+        #expect(
+            CommandResolver.resolveVariant("STRASSE", display: nil, in: state)
+                == applied(.applyVariant(1, on: macBook), display: macBook))
+    }
+
+    @Test func `a variant is matched by number or name and an unknown one lists them`() throws {
+        let state = try twoVariants()
+
+        for selector in ["2", "STACKED"] {
+            #expect(
+                CommandResolver.resolveVariant(selector, display: nil, in: state)
+                    == applied(.applyVariant(1, on: macBook), display: macBook))
+        }
+        for selector in ["5", "wide", "0", "99999999999999999999"] {
+            #expect(
+                CommandResolver.resolveVariant(selector, display: nil, in: state)
+                    == .failure(
+                        CommandReply.Failure(
+                            code: .noSuchVariant, message: "No variant \(selector)",
+                            choices: ["1", "2", "side by side", "stacked"])))
+        }
+    }
+
+    @Test func `template or variant resolves with build mode on either display`() throws {
+        var state = try twoVariants()
+        TwoDisplayDesk.focus(external, in: &state)
+        _ = state.handle(.setBuildMode(true))
+        #expect(state.desk.buildDisplay == external)
+        let halves = try template("Halves")
+
+        for (selector, display) in [("main", macBook), (external.key, external)] {
+            #expect(
+                CommandResolver.resolveTemplate(name: "Halves", display: selector, templates: templates, in: state)
+                    == applied(.applyTemplate(halves, on: display), display: display))
+            #expect(
+                CommandResolver.resolveVariant("1", display: selector, in: state)
+                    == applied(.applyVariant(0, on: display), display: display))
+        }
+    }
+
+    @Test func `template or variant during show all or on a display that shows nothing is refused`() throws {
+        var showingAll = try twoVariants()
+        _ = showingAll.handle(.showAll)
+        var bare = try twoVariants()
+        bare.desk.shown[external] = nil
+        let showAllOn = CommandReply.Failure(code: .refused, message: "show all is on", choices: [])
+        let nothingShown = CommandReply.Failure(
+            code: .refused, message: "that display shows no workspace", choices: [])
+
+        #expect(
+            CommandResolver.resolveTemplate(name: "Halves", display: nil, templates: templates, in: showingAll)
+                == .failure(showAllOn))
+        #expect(CommandResolver.resolveVariant("2", display: nil, in: showingAll) == .failure(showAllOn))
+        #expect(
+            CommandResolver.resolveTemplate(name: "Halves", display: "2", templates: templates, in: bare)
+                == .failure(nothingShown))
+        #expect(CommandResolver.resolveVariant("1", display: "2", in: bare) == .failure(nothingShown))
+        #expect(
+            CommandResolver.resolveVariant("1", display: "GONE#0", in: showingAll)
+                == .failure(
+                    CommandReply.Failure(code: .noSuchDisplay, message: "No display GONE#0", choices: connectedKeys)))
+    }
 }

@@ -281,4 +281,79 @@ struct CommandParserTests {
         }
         expectUsage(arguments, problem: problem)
     }
+
+    // MARK: template, variant, templates and save
+
+    @Test(arguments: [
+        (
+            ["template", "Thirds"],
+            CommandParser.Parsed.socket(
+                .template(name: "Thirds", display: nil, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (
+            ["template", "60 / 40", "--display", "main", "--dry-run", "--json", "--if-rev", "1:2"],
+            .socket(.template(name: "60 / 40", display: "main", isDryRun: true, ifRevision: "1:2"), json: true)
+        ),
+        (
+            ["variant", "2"],
+            .socket(.variant(variant: "2", display: nil, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (
+            ["variant", "--display", "2", "stacked", "--json"],
+            .socket(.variant(variant: "stacked", display: "2", isDryRun: false, ifRevision: nil), json: true)
+        ),
+        (["templates"], .socket(.templates, json: false)),
+        (["template", "--help"], .help),
+        (["variant", "2", "-h"], .help),
+        (["templates", "--help"], .help),
+        (["template"], .usage(problem: "template needs a name")),
+        (["template", "Halves", "Thirds"], .usage(problem: "template takes one name: Halves Thirds")),
+        (["template", "Thirds", "--bogus"], .usage(problem: "unknown option for template: --bogus")),
+        (["template", "Thirds", "--yes"], .usage(problem: "unknown option for template: --yes")),
+        (["variant"], .usage(problem: "variant needs a name or a number")),
+        (["variant", "1", "2"], .usage(problem: "variant takes one name or number: 1 2")),
+        (["variant", "1", "--overwrite"], .usage(problem: "unknown option for variant: --overwrite")),
+        (["templates", "--json"], .usage(problem: "unknown arguments: templates --json")),
+        (["templates", "Halves"], .usage(problem: "unknown arguments: templates Halves")),
+    ])
+    func `template and variant take a name and the mutation flags, and templates takes none`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        guard case .usage(let problem?) = expected else {
+            #expect(CommandParser.parse(arguments) == expected)
+            return
+        }
+        expectUsage(arguments, problem: problem)
+    }
+
+    @Test(arguments: [
+        (
+            ["save", "Reading"],
+            CommandParser.Parsed.socket(
+                .save(name: "Reading", overwrite: false, display: nil, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (
+            ["save", "reading", "--overwrite", "--display", "main", "--dry-run", "--json", "--if-rev", "1:2"],
+            .socket(
+                .save(name: "reading", overwrite: true, display: "main", isDryRun: true, ifRevision: "1:2"), json: true)
+        ),
+        (
+            ["save", "--", "-wide-"],
+            .socket(
+                .save(name: "-wide-", overwrite: false, display: nil, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (["save", "--help"], .help),
+        (["save", "Reading", "-h"], .help),
+        (["save"], .usage(problem: "save needs a name")),
+        (["save", "  "], .usage(problem: "save needs a name that is not blank")),
+        (["save", "Reading", "Wide"], .usage(problem: "save takes one name: Reading Wide")),
+        (["save", "Reading", "--yes"], .usage(problem: "unknown option for save: --yes")),
+    ])
+    func `save takes a name, --overwrite and the mutation flags`(arguments: [String], expected: CommandParser.Parsed) {
+        guard case .usage(let problem?) = expected else {
+            #expect(CommandParser.parse(arguments) == expected)
+            return
+        }
+        expectUsage(arguments, problem: problem)
+    }
 }

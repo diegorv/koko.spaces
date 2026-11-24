@@ -53,6 +53,10 @@ package enum Event: Equatable, Sendable {
     case toggleBuildMode
     /// Copy `template` into the active workspace's zone layout for `display`.
     case chooseTemplate(Template, on: DisplayID)
+    /// `koko template`: copy `template` into the zone layout of the
+    /// workspace shown on `display`, as `chooseTemplate` does, with no build
+    /// mode needed and none entered.
+    case applyTemplate(Template, on: DisplayID)
     /// The build-mode panel's Accordion row: mark `zone` of the layout on the
     /// build display `on` accordion in that direction, or unmark it with nil.
     case setAccordion(AccordionDirection?, zone: ZoneID, on: DisplayID)
@@ -71,6 +75,10 @@ package enum Event: Equatable, Sendable {
     /// The build-mode panel's variant row: arrange the workspace on the
     /// build display `display` by its variant at that index.
     case chooseVariant(Int, on: DisplayID)
+    /// `koko variant`: arrange the workspace shown on `display` by its
+    /// variant at that index, from 0, as `chooseVariant` does, with no build
+    /// mode needed and none entered.
+    case applyVariant(Int, on: DisplayID)
     /// "New variant…": a copy of the active variant of the workspace on the
     /// build display, under `named`, which becomes the active one.
     case addVariant(named: String, on: DisplayID)

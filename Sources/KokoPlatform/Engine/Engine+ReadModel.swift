@@ -13,9 +13,10 @@ extension Engine {
         }
     }
 
-    /// The command socket's answer to `request`. `ping` and `state` need no
-    /// trust and no launch; both read through the loop, so readiness and
-    /// trust always match the revision. A command that may change the desk
+    /// The command socket's answer to `request`. `ping`, `state` and
+    /// `templates` need no trust and no launch; they read through the loop,
+    /// so readiness and trust always match the revision, and `templates`
+    /// sees a template saved by a request before it. A command that may change the desk
     /// goes through `perform(_:)` (`commandReply`). Once the loop's stream
     /// has finished the answer is `shutting_down`.
     package func reply(to request: CommandRequest, app: String) async -> CommandReply {
@@ -53,6 +54,25 @@ extension Engine {
                     return resolution
                 },
                 resolver: { state in CommandResolver.resolveNew(name: name, display: display, in: state) })
+        case .template(let name, let display, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveTemplate(name: name, display: display, templates: self.templates, in: state)
+            }
+        case .variant(let variant, let display, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveVariant(variant, display: display, in: state)
+            }
+        case .save(let name, let overwrite, let display, let isDryRun, let ifRevision):
+            return await saveTemplateReply(
+                app: app, name: name, overwrite: overwrite, display: display, isDryRun: isDryRun,
+                ifRevision: ifRevision)
+        case .templates:
+            let templates = await read { _, _ in
+                BuiltInTemplates.all.map { CommandReply.TemplateEntry($0, isBuiltIn: true) }
+                    + self.settings.templates.map { CommandReply.TemplateEntry($0, isBuiltIn: false) }
+            }
+            guard let templates else { return .shuttingDown(app: app) }
+            return CommandReply(app: app, outcome: .templates(templates))
         case .ping:
             let ping = await read { state, revision in
                 CommandReply.Ping(pid: self.pid, isReady: state.isLaunched, trust: self.trust, revision: revision)

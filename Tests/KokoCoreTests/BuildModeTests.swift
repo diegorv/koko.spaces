@@ -303,6 +303,118 @@ struct BuildModeTests {
         #expect(state == before)
     }
 
+    // MARK: applyTemplate, the CLI's template outside build mode
+
+    @Test
+    func
+        `applyTemplate outside build mode changes the display's zones and moves zoned windows to the overlapping zone`()
+        throws
+    {
+        var state = try rightHalfSnapped()
+        _ = state.handle(.setBuildMode(false))
+        let thirds = try template("Thirds")
+        let configuration = state.currentConfiguration
+
+        let effects = state.handle(.applyTemplate(thirds, on: main))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.restore(window: key(1), binding: terminal11, frame: rightThird)])
+        let layout = try #require(state.workspaces[0].arrangements[configuration]?.zoneLayout)
+        #expect(layout.zones.map(\.rect) == thirds.zones)
+        #expect(
+            state.workspaces[0].arrangements[configuration]?.placements[MemberID(rawValue: 1)]
+                == .zone(id: layout.zones[2].id, display: main))
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: rightThird))
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: vimFrame))
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+    }
+
+    @Test func `applyTemplate in build mode on that display gives the same state as chooseTemplate`() throws {
+        var applied = try rightHalfSnapped()
+        var chosen = applied
+        let thirds = try template("Thirds")
+
+        let appliedEffects = applied.handle(.applyTemplate(thirds, on: main))
+        let chosenEffects = chosen.handle(.chooseTemplate(thirds, on: main))
+
+        expectInvariantsHold(applied)
+        #expect(applied == chosen)
+        #expect(appliedEffects == chosenEffects)
+        #expect(!appliedEffects.isEmpty)
+    }
+
+    @Test func `applyTemplate on fixture A changes only the display named`() throws {
+        let notesFrame = Frame(x: -142, y: -950, width: 960, height: 630)
+        var state = Fixtures.launchedState(
+            displays: Fixtures.arrangementA,
+            apps: [
+                Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame)]),
+                Fixtures.app(pid: 603, bundleID: "com.apple.Notes", windows: [Fixtures.window(51, notesFrame)]),
+            ])
+        for (pid, window) in [(Int32(501), UInt32(11)), (603, 51)] {
+            _ = state.handle(.activated(pid: pid, focusedWindow: window))
+            _ = state.handle(.putFrontWindowInZone(2))
+        }
+        expectInvariantsHold(state)
+        let notes = try #require(state.windows.values.first { $0.binding.windowID == 51 }).key
+        let external = try #require(state.shownWorkspace(on: Fixtures.externalID))
+        #expect(
+            external.arrangements[state.currentConfiguration]?.placements.values.contains {
+                if case .zone = $0 { true } else { false }
+            } == true)
+
+        let effects = state.handle(.applyTemplate(try template("Thirds"), on: Fixtures.macBookID))
+
+        expectInvariantsHold(state)
+        #expect(state.shownWorkspace(on: Fixtures.externalID) == external)
+        #expect(state.activeZones(on: Fixtures.macBookID) == (try template("Thirds")).zones)
+        #expect(!effects.isEmpty)
+        #expect(
+            !effects.contains {
+                switch $0 {
+                case .restore(let window, _, _), .park(let window, _, _), .focus(let window, _): window == notes
+                default: false
+                }
+            })
+    }
+
+    @Test func `applyTemplate during show all changes nothing`() throws {
+        var state = try rightHalfSnapped()
+        _ = state.handle(.setBuildMode(false))
+        _ = state.handle(.showAll)
+        #expect(state.desk.view == .showingAll)
+        let before = state
+
+        #expect(state.handle(.applyTemplate(try template("Thirds"), on: main)) == [])
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
+    @Test func `the active zones and marks of a display are those of its shown workspace`() throws {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        let configuration = state.currentConfiguration
+        let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[Fixtures.externalID] })
+        state.workspaces[index].arrangements[configuration]?.zoneLayout?.zones[1].accordion = .vertical
+        let externalRects = try #require(state.workspaces[index].arrangements[configuration]?.zoneLayout).zones.map(
+            \.rect)
+        let unknown = DisplayID(uuid: "00000000-0000-0000-0000-000000000000", index: 0)
+
+        #expect(state.activeZones(on: Fixtures.externalID) == externalRects)
+        #expect(state.activeAccordions(on: Fixtures.externalID) == [TemplateAccordion(zone: 2, direction: .vertical)])
+        #expect(state.activeAccordions(on: Fixtures.macBookID) == [])
+        #expect(state.activeZones(on: unknown) == nil)
+        #expect(state.activeAccordions(on: unknown) == [])
+        #expect(state.activeZonesOnBuildDisplay == nil)
+
+        TwoDisplayDesk.focus(Fixtures.externalID, in: &state)
+        _ = state.handle(.setBuildMode(true))
+
+        #expect(state.desk.buildDisplay == Fixtures.externalID)
+        #expect(state.activeZonesOnBuildDisplay == externalRects)
+        #expect(state.activeAccordionsOnBuildDisplay == [TemplateAccordion(zone: 2, direction: .vertical)])
+    }
+
     // MARK: On the focused display
 
     @Test func `with the focus on the AW2724HF, build mode builds there and the build-mode panel names it`() {

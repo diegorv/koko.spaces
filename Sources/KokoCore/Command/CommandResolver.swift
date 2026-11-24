@@ -9,11 +9,18 @@ package struct CommandResolution: Equatable, Sendable {
     package var isFocusOnly: Bool
     /// The workspace a command created; nil for every other command.
     package var workspace: CommandReply.Workspace?
+    /// True when the command wrote the settings, or for a dry run would
+    /// have: the reply's `changed` is then true, though a settings write
+    /// never moves the revision.
+    package var wroteSettings: Bool
 
-    package init(display: DisplayID?, isFocusOnly: Bool, workspace: CommandReply.Workspace? = nil) {
+    package init(
+        display: DisplayID?, isFocusOnly: Bool, workspace: CommandReply.Workspace? = nil, wroteSettings: Bool = false
+    ) {
         self.display = display
         self.isFocusOnly = isFocusOnly
         self.workspace = workspace
+        self.wroteSettings = wroteSettings
     }
 }
 
@@ -184,6 +191,125 @@ package enum CommandResolver {
             Resolved(
                 events: [.createWorkspace(name: name, display: display)],
                 resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// The command-layer line of `template` and `variant`: every apply
+    /// mints new zone ids.
+    package static let zoneIDsChanged = "Zone ids changed; read koko state again."
+
+    /// `koko template`: the display, then show all, then the workspace it
+    /// shows, then `name` once trimmed against `templates` (the built-ins,
+    /// then the owner's, as the build panel lists them), without case.
+    /// Build mode on any display does not refuse it.
+    package static func resolveTemplate(
+        name: String, display displaySelector: String?, templates: [Template], in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        switch applyTarget(displaySelector, in: state) {
+        case .success(let resolved): display = resolved.display
+        case .failure(let failure): return .failure(failure)
+        }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let template = templates.first(where: { $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }) else {
+            return .failure(
+                CommandReply.Failure(
+                    code: .noSuchTemplate, message: "No template \(trimmed)", choices: templates.map(\.name)))
+        }
+        return .success(
+            Resolved(
+                events: [.applyTemplate(template, on: display)], messages: [zoneIDsChanged],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// `koko variant`: checked as `template` is, then the selector: digits
+    /// only is a 1-based variant number, anything else a variant name
+    /// without case. `no_such_variant` lists the numbers, then the names.
+    package static func resolveVariant(
+        _ selector: String, display displaySelector: String?, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        let workspace: Workspace
+        switch applyTarget(displaySelector, in: state) {
+        case .success(let resolved): (display, workspace) = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        let variants = workspace.variants
+        let index: Int? =
+            if !selector.isEmpty, selector.allSatisfy({ $0.isASCII && $0.isNumber }) {
+                Int(selector, radix: 10).map { $0 - 1 }.flatMap { variants.indices.contains($0) ? $0 : nil }
+            } else {
+                variants.firstIndex { $0.name.caseInsensitiveCompare(selector) == .orderedSame }
+            }
+        guard let index else {
+            let choices = variants.indices.map { String($0 + 1) } + variants.map(\.name)
+            return .failure(
+                CommandReply.Failure(code: .noSuchVariant, message: "No variant \(selector)", choices: choices))
+        }
+        return .success(
+            Resolved(
+                events: [.applyVariant(index, on: display)], messages: [zoneIDsChanged],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// What `koko save` writes, once `resolveSave` let it through.
+    package struct Save: Equatable, Sendable {
+        package var display: DisplayID
+        /// The name as typed; the settings trim it.
+        package var name: String
+        package var zones: [ZoneRect]
+        package var accordions: [TemplateAccordion]
+        /// True replaces the zones of the owner's template of that name;
+        /// false adds a new template.
+        package var overwrites: Bool
+    }
+
+    /// `koko save`: the display, the name, the zones of the workspace it
+    /// shows, then the name against `settings`' templates. A name a
+    /// template has, ignoring case, is refused, unless `overwrite` names one
+    /// of the owner's; a built-in is never overwritten. `--overwrite` with a
+    /// new name saves a new template. Show all does not refuse it: it moves
+    /// nothing.
+    package static func resolveSave(
+        name: String, overwrite: Bool, display displaySelector: String?, settings: UserSettings,
+        in state: WorkspaceState
+    ) -> Result<Save, CommandReply.Failure> {
+        let display: DisplayID
+        switch self.display(displaySelector, in: state) {
+        case .success(let resolved): display = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .failure(refused("save needs a name")) }
+        guard let zones = state.activeZones(on: display), !zones.isEmpty else {
+            return .failure(refused("no zones to save"))
+        }
+        let accordions = state.activeAccordions(on: display)
+        guard settings.refusal(forTemplateName: name) == .taken else {
+            return .success(Save(display: display, name: name, zones: zones, accordions: accordions, overwrites: false))
+        }
+        guard overwrite else { return .failure(refused("template \(trimmed) exists")) }
+        // Your templates never share a name with a built-in, so a taken name none of yours has is a built-in's.
+        guard settings.indexOfTemplate(named: trimmed) != nil else {
+            return .failure(refused("a built-in template cannot be overwritten"))
+        }
+        return .success(Save(display: display, name: trimmed, zones: zones, accordions: accordions, overwrites: true))
+    }
+
+    /// The display a `template` or `variant` applies to and the workspace it
+    /// shows: show all and a display that shows no workspace are refused.
+    private static func applyTarget(
+        _ displaySelector: String?, in state: WorkspaceState
+    ) -> Result<(display: DisplayID, workspace: Workspace), CommandReply.Failure> {
+        let display: DisplayID
+        switch self.display(displaySelector, in: state) {
+        case .success(let resolved): display = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
+        guard let workspace = state.shownWorkspace(on: display) else {
+            return .failure(refused("that display shows no workspace"))
+        }
+        return .success((display, workspace))
     }
 
     private static func refused(_ message: String) -> CommandReply.Failure {

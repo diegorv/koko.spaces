@@ -33,7 +33,7 @@ extension Engine {
         switch reply.result {
         case .success(let outcome):
             let mutation = CommandReply.Mutation(
-                changed: outcome.changed, revision: reply.revision, isDryRun: isDryRun,
+                changed: outcome.changed || outcome.payload.wroteSettings, revision: reply.revision, isDryRun: isDryRun,
                 isFocusOnly: outcome.payload.isFocusOnly, display: outcome.payload.display?.key,
                 messages: outcome.messages, workspace: outcome.payload.workspace)
             return CommandReply(app: app, outcome: .mutation(mutation))

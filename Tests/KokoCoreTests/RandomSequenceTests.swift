@@ -87,6 +87,7 @@ struct RandomSequenceTests {
         var buildModeExits = 0
         var buildModeOffMain = 0
         var templateMoves = 0
+        var templateApplies = 0
         var renames = 0
         var showAlls = 0
         var showAllEnds = 0
@@ -99,6 +100,7 @@ struct RandomSequenceTests {
         var snaps = 0
         var zonePuts = 0
         var variantChanges = 0
+        var variantApplies = 0
         var spreads = 0
         var accordionRelayouts = 0
         var seatedJoins = 0
@@ -220,6 +222,10 @@ struct RandomSequenceTests {
                 if before.desk.view == .building, state.desk.view == .normal { buildModeExits += 1 }
             case .chooseTemplate:
                 if !effects.isEmpty { templateMoves += 1 }
+            case .applyTemplate:
+                if state.workspaces.map(\.arrangements) != before.workspaces.map(\.arrangements) {
+                    templateApplies += 1
+                }
             case .rename:
                 if state.workspaces.map(\.name) != before.workspaces.map(\.name) { renames += 1 }
             case .pointer(.down):
@@ -250,6 +256,9 @@ struct RandomSequenceTests {
                 if active(state) != active(before) { variantChanges += 1 }
                 if Self.spreadAWindow(before: before, after: state) { spreads += 1 }
                 if Self.windowsThatChangedWorkspace(before: before, after: state) > 0 { gathers += 1 }
+            case .applyVariant:
+                let active = { (state: WorkspaceState) in state.workspaces.map { [$0.id.rawValue, $0.activeVariant] } }
+                if active(state) != active(before) { variantApplies += 1 }
             case .moveShownWorkspace:
                 if Self.twoDisplaysSwapped(before: before, after: state) { workspaceMoves += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
@@ -296,6 +305,7 @@ struct RandomSequenceTests {
         #expect(buildModeExits > 0, "seed \(seed)")
         #expect(buildModeOffMain > 0, "seed \(seed)")
         #expect(templateMoves > 0, "seed \(seed)")
+        #expect(templateApplies > 0, "seed \(seed)")
         #expect(renames > 0, "seed \(seed)")
         #expect(showAlls > 0, "seed \(seed)")
         #expect(showAllEnds > 0, "seed \(seed)")
@@ -308,6 +318,7 @@ struct RandomSequenceTests {
         #expect(snaps > 0, "seed \(seed)")
         #expect(zonePuts > 0, "seed \(seed)")
         #expect(variantChanges > 0, "seed \(seed)")
+        #expect(variantApplies > 0, "seed \(seed)")
         #expect(spreads > 0, "seed \(seed)")
         #expect(accordionRelayouts > 0, "seed \(seed)")
         #expect(seatedJoins > 0, "seed \(seed)")
@@ -463,9 +474,9 @@ struct RandomSequenceTests {
                 }
             case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
                 .sendFrontWindow, .newWorkspace, .createWorkspace, .cancelNewWorkspace,
-                .setBuildMode, .toggleBuildMode, .chooseTemplate, .cycleVariant, .chooseVariant, .addVariant,
-                .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit, .parkLanded,
-                .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace:
+                .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .cycleVariant, .chooseVariant,
+                .applyVariant, .addVariant, .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit,
+                .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace:
                 break
             }
         }

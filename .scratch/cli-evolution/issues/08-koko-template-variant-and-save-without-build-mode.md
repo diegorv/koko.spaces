@@ -31,7 +31,7 @@ The reply's `display` is the display used. On success, `messages` holds "Zone id
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -94,10 +94,12 @@ Docs:
 - `KokoCommandTests."templates prints each template with its zones"` (exact string, from a fake `ask` reply holding the built-ins and one user template with an accordion mark)
 - `EngineRequestTests."koko template answers with the zone ids changed message"` (Engine from fakes, outside build mode: the reply comes after the held `FakeRuntimeStateFile` write, with `changed: true`, the display used and `messages == ["Zone ids changed; read koko state again."]`. `FakeWindowSystem.calls` holds the restores at the new zones' frames, and `FakeHUD` shows no such message)
 
-- [ ] Test first: every case named in Notes fails before the change and passes after.
-- [ ] Guard (passes before and after): the existing `BuildModeTests`, `VariantTests`, `SeatsTests`, `BuildModePanelModelTests` and `UserTemplatesTests` cases pass unchanged, including `BuildModeTests."choosing a template on a display other than the build display changes nothing"`. The panel still needs build mode.
-- [ ] `applyTemplate` and `applyVariant` have a branch in `RandomEvents` and reach `RandomEngineRun` as CLI requests. The `templateApplies` and `variantApplies` counters in `RandomSequenceTests` are above 0 for the three seeds, every other guard counter stays above 0, and the invariants hold at every step.
-- [ ] `docs/spec/cli.md` gains `template`, `templates` (with the object shape), `variant` and `save` (with `--overwrite` and `changed: true`). `docs/spec/build-mode-and-templates.md` links to it, as listed in Notes.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named in Notes fails before the change and passes after.
+- [x] Guard (passes before and after): the existing `BuildModeTests`, `VariantTests`, `SeatsTests`, `BuildModePanelModelTests` and `UserTemplatesTests` cases pass unchanged, including `BuildModeTests."choosing a template on a display other than the build display changes nothing"`. The panel still needs build mode.
+- [x] `applyTemplate` and `applyVariant` have a branch in `RandomEvents` and reach `RandomEngineRun` as CLI requests. The `templateApplies` and `variantApplies` counters in `RandomSequenceTests` are above 0 for the three seeds, every other guard counter stays above 0, and the invariants hold at every step.
+- [x] `docs/spec/cli.md` gains `template`, `templates` (with the object shape), `variant` and `save` (with `--overwrite` and `changed: true`). `docs/spec/build-mode-and-templates.md` links to it, as listed in Notes.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-23, branch `issue/08-koko-template-variant-and-save-without-build-mode`: `koko template`, `koko templates`, `koko variant` and `koko save` work without build mode, with random-sequence coverage and `docs/spec/cli.md` entries. Fix round (46f0439): templates untrusted/shutting_down test, case-insensitive variant match, trimmed name in "No template" message. Full suite `swift test` at 46f0439 passed (376 tests in 44 suites plus 1037 tests in 79 suites, 0 failures). Reviews: round 1 APPROVED, round 2 APPROVED.
