@@ -6,7 +6,9 @@ This is the second time the harness touches the desk, and the first time a scena
 
 This Issue is resolved when two consecutive runs have no harness-caused FAIL, or when the owner closes it in Comments.
 
-**Files:** .scratch/real-e2e/issues/09-live-run-2-the-morning-desk-twice.md, e2e/probed.md, .scratch/real-e2e/spec.md, .scratch/real-e2e/issues/NN-<slug>.md (one new file per triaged failure)
+**Files:** .scratch/real-e2e/issues/09-live-run-2-the-morning-desk-twice.md, e2e/probed.md, .scratch/real-e2e/spec.md, .scratch/real-e2e/issues/
+
+**File notes:** `.scratch/real-e2e/issues/` gains one new `NN-<slug>.md` file per triaged failure.
 
 **Blocked by:** 08
 

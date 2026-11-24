@@ -17,7 +17,7 @@ It has two parts:
 
 The Issue is resolved when every probe below has an answer recorded in `e2e/probed.md`, or the owner closes one on purpose in Comments.
 
-**Files:** e2e/src/probe/run-probe.ts, e2e/src/probe/probes.ts, e2e/src/probe/probes/*.ts, e2e/src/probe/render.ts, e2e/src/probe/probe.test.ts, e2e/package.json, e2e/src/run.ts, e2e/src/run.test.ts, e2e/src/core/guard.ts, e2e/src/core/guard.test.ts, e2e/src/drivers/app-catalog.probed.ts, e2e/src/drivers/kh.ts, e2e/probed.md, .scratch/real-e2e/issues/07-live-run-1-the-probe-run-on-the-owners-mac.md
+**Files:** e2e/src/probe/run-probe.ts, e2e/src/probe/probes.ts, e2e/src/probe/probes/, e2e/src/probe/render.ts, e2e/src/probe/probe.test.ts, e2e/package.json, e2e/src/run.ts, e2e/src/run.test.ts, e2e/src/core/guard.ts, e2e/src/core/guard.test.ts, e2e/src/drivers/app-catalog.probed.ts, e2e/src/drivers/kh.ts, e2e/probed.md, .scratch/real-e2e/issues/07-live-run-1-the-probe-run-on-the-owners-mac.md
 
 **File notes:**
 - New, Part A: `src/probe/*`.

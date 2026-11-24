@@ -4,9 +4,9 @@
 
 This Issue is resolved when two consecutive `full` runs have no harness-caused FAIL, an empty leftovers section and displays-02 run with arrangement A restored, and when the catalogue is re-timed. Issue 20 (deleting the old smoke) waits for it.
 
-**Files:** .scratch/real-e2e/issues/18-live-run-3-the-full-suite.md, .scratch/real-e2e/spec.md, e2e/src/catalogue.ts, e2e/src/catalogue.test.ts, .scratch/real-e2e/issues/<NN>-<slug>.md (the new `needs-triage` Issues, numbered from 21)
+**Files:** .scratch/real-e2e/issues/18-live-run-3-the-full-suite.md, .scratch/real-e2e/spec.md, e2e/src/catalogue.ts, e2e/src/catalogue.test.ts, .scratch/real-e2e/issues/
 
-**File notes:** No other file changes. `catalogue.ts` and its test change only in the minutes, at the re-timing step. A fix for a failure belongs to the `needs-triage` Issue it is filed in, never to this one.
+**File notes:** `.scratch/real-e2e/issues/` gains the new `needs-triage` Issues as `<NN>-<slug>.md`, numbered from 21. No other file changes. `catalogue.ts` and its test change only in the minutes, at the re-timing step. A fix for a failure belongs to the `needs-triage` Issue it is filed in, never to this one.
 
 **Blocked by:** 10, 11, 12, 13, 14, 15, 16, 17
 
