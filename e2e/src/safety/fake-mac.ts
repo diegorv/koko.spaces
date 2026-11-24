@@ -99,6 +99,8 @@ export class FakeMac {
   /** pid → `ps -o lstart=`. */
   readonly processes = new Map<number, string>([[harnessPid, "Tue Nov 24 10:00:00 2026"]]);
   readonly caffeinates: { pid: number; stopped: boolean }[] = [];
+  /** What `ps -A -o args=` lists, one process per line. */
+  psArgs: string[] = [];
   /** Called before each argv is answered, so a test can change the Mac mid-sequence. */
   onArgv?: (argv: string[]) => void;
   /** What `kh session` answers: an idle, unlocked Mac with the drag settings off. */
@@ -213,7 +215,7 @@ export class FakeMac {
     }
     if (program?.endsWith("/kh") === true && a === "session") return answered(`${JSON.stringify(this.khSession)}\n`);
     if (program?.endsWith("/kh") === true && a === "release-all") return answered(`${JSON.stringify({ released: [] })}\n`);
-    if (program === "ps" && args[0] === "-A") return answered("");
+    if (program === "ps" && args[0] === "-A") return answered(this.psArgs.map((l) => `${l}\n`).join(""));
     if (program === "osascript") {
       const script = args[1] ?? "";
       const running = /application id "([^"]+)" is running/.exec(script);

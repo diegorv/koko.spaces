@@ -10,7 +10,7 @@ import { catalog } from "../drivers/app-catalog";
 import type { Entry } from "../drivers/registry";
 import type { RunReport } from "../report/model";
 import { sha256OfFile, type Manifest } from "./backup";
-import { copyFile, moveAside, writeAtomic } from "./fs";
+import { copyFile, moveAside, trashRunTemp, writeAtomic } from "./fs";
 import type { KokoLife } from "./koko-life";
 import { lstartOf } from "./lock";
 import { kokoBundleId, type Paths } from "./paths";
@@ -106,6 +106,7 @@ export type PlanStep = { text: string } & (
   | { kind: "relaunch-app"; entry: Relaunch }
   | { kind: "rehome"; relaunch: Relaunch[] }
   | { kind: "caffeinate"; pid: number; lstart: string }
+  | { kind: "run-temp"; path: string }
   | { kind: "retire"; name: string }
 );
 
@@ -144,6 +145,9 @@ export function restorePlan(file: RestoreDoc | null, current: { manifest: Manife
 
   for (const e of entries) {
     if (e.kind === "caffeinate") steps.push({ kind: "caffeinate", pid: e.pid, lstart: e.lstart, text: `stop caffeinate (pid ${e.pid})` });
+  }
+  for (const e of entries) {
+    if (e.kind === "tmpdir") steps.push({ kind: "run-temp", path: e.path, text: `move the run's temp folder ${e.path} to the Trash` });
   }
 
   const name = manifest === null && mode === "restore-cli" ? `${runId}-incomplete` : runId;
@@ -361,6 +365,20 @@ export function makeExecutor(d: ExecDeps): Execute {
     return { ok: n === 0, line: n === 0 ? "the owner's windows re-homed" : `the owner's windows re-homed but for ${n}`, details: out.teardown };
   }
 
+  /** The throwaway Chrome profile lives in the folder: it moves only once no process uses that profile. */
+  async function runTemp(path: string): Promise<{ ok: boolean; line: string }> {
+    if (!existsSync(path)) return { ok: true, line: "the run's temp folder is already gone" };
+    const profile = `--user-data-dir=${join(path, "chrome-profile")}`;
+    const ps = await proc.run(["ps", "-A", "-o", "args="], { timeoutMs: 5_000 });
+    const why = ps.exit !== 0 ? "ps could not list the processes" : ps.stdout.split("\n").some((l) => l.includes(profile)) ? "a Chrome still runs with its profile" : null;
+    if (why !== null) {
+      const line = `the run's temp folder ${path} stays: ${why}`;
+      d.sink.leftovers.other.push(line);
+      return { ok: false, line };
+    }
+    return { ok: true, line: `the run's temp folder moved to the Trash: ${trashRunTemp(path, join(paths.home, ".Trash"))}` };
+  }
+
   return async (step) => {
     switch (step.kind) {
       case "release-input":
@@ -383,6 +401,8 @@ export function makeExecutor(d: ExecDeps): Execute {
         return rehome(step.relaunch);
       case "caffeinate":
         return caffeinate(step.pid, step.lstart);
+      case "run-temp":
+        return runTemp(step.path);
       case "retire":
         return { ok: true, line: `pending/ retired to ${moveAside(paths.pending, paths.done, step.name)}` };
     }

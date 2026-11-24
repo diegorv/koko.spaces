@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { Refused } from "../core/proc";
-import { moveAside, removeKokoFile, removeRunTemp, renameDir, writeAtomic, copyFile } from "./fs";
+import { moveAside, removeKokoFile, removeRunTemp, renameDir, trashRunTemp, writeAtomic, copyFile } from "./fs";
 import { pathsOf } from "./paths";
 
 const tempHome = () => mkdtempSync(join(tmpdir(), "koko-e2e-fs-"));
@@ -113,5 +113,25 @@ describe("fs", () => {
     writeFileSync(join(runTemp, "chrome.log"), "x");
     removeRunTemp(join(runTemp, "chrome.log"));
     expect(existsSync(join(runTemp, "chrome.log"))).toBe(false);
+  });
+
+  test("trashRunTemp moves a run's whole temp folder into the Trash, and only a koko-e2e-* folder directly in the temp dir", () => {
+    const trash = join(tempHome(), ".Trash");
+    const runTemp = mkdtempSync(join(tmpdir(), "koko-e2e-run-"));
+    mkdirSync(join(runTemp, "chrome-profile", "Default"), { recursive: true });
+    writeFileSync(join(runTemp, "chrome-profile", "Default", "Preferences"), "{}");
+    const moved = trashRunTemp(`${runTemp}/`, trash);
+    expect(moved).toBe(join(trash, basename(runTemp)));
+    expect(existsSync(runTemp)).toBe(false);
+    expect(readFileSync(join(moved, "chrome-profile", "Default", "Preferences"), "utf8")).toBe("{}");
+
+    const nested = join(mkdtempSync(join(tmpdir(), "koko-e2e-run-")), "chrome-profile");
+    mkdirSync(nested);
+    const other = mkdtempSync(join(tmpdir(), "other-"));
+    const link = join(tmpdir(), `koko-e2e-link-${basename(other)}`);
+    symlinkSync(other, link);
+    for (const p of [nested, other, tmpdir(), link, join(tmpdir(), "koko-e2e-x", "..", basename(other))]) expect(() => trashRunTemp(p, trash)).toThrow(Refused);
+    expect(existsSync(nested) && existsSync(other)).toBe(true);
+    expect(readdirSync(trash)).toEqual([basename(runTemp)]);
   });
 });

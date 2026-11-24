@@ -2,7 +2,7 @@
 // replace or remove something moves it aside instead, so nothing of the owner's or the run's is lost.
 import { closeSync, existsSync, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmdirSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, normalize, resolve, sep } from "node:path";
+import { basename, dirname, join, normalize, resolve, sep } from "node:path";
 import { Refused } from "../core/proc";
 import type { Paths } from "./paths";
 
@@ -62,6 +62,19 @@ export function removeKokoFile(paths: Paths, name: string, runId: string): void 
   if (manifestRunId !== runId) refuse(path, `the backup in pending/ belongs to run ${String(manifestRunId)}, not ${runId}`);
   if (!lstatSync(path).isFile()) refuse(path, "only a regular file");
   unlinkSync(path);
+}
+
+/**
+ * Moves a run's whole temp folder into the Trash (owner decision, 2026-11-24): a Chrome profile is a deep
+ * tree, and a recursive delete of a computed path is never made. Only a real folder named `koko-e2e-*`
+ * directly in `<os.tmpdir()>`, never a symlink. Returns where it went.
+ */
+export function trashRunTemp(path: string, trashDir: string): string {
+  const full = resolve(normalize(path));
+  const root = resolve(tmpdir());
+  if (dirname(full) !== root || !basename(full).startsWith("koko-e2e-")) refuse(full, `only a koko-e2e-* folder directly in ${root}`);
+  if (!lstatSync(full).isDirectory()) refuse(full, "only a real folder, never a symlink");
+  return moveAside(full, trashDir);
 }
 
 /** Deletes one file, or one empty folder, under `<os.tmpdir()>/koko-e2e-*`; never recursively. */

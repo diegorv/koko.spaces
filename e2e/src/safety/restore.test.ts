@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import type { GuardContext } from "../core/guard";
 import { backup, type Manifest } from "./backup";
 import { FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
@@ -96,6 +97,36 @@ describe("restore plan", () => {
     expect(bare.map((s) => s.kind)).toEqual(["release-input", "retire"]);
     expect(bare.at(-1)).toMatchObject({ name: "run-1-incomplete" });
     expect(restorePlan({ ...doc, entries: [] }, { manifest: null }, "teardown").at(-1)).toMatchObject({ name: "run-1" });
+  });
+
+  test("each run temp folder gets a step after caffeinate and before retire, in every mode", () => {
+    const doc = { schema: 1 as const, runId: "run-1", createdAt: "", entries: [{ kind: "tmpdir", path: "/t/koko-e2e-run-1/" } as RestoreEntry, { kind: "caffeinate", pid: 7, lstart: "x" } as RestoreEntry] };
+    for (const mode of ["teardown", "abort", "restore-cli"] as const) {
+      expect(restorePlan(doc, { manifest: null }, mode).map((s) => s.kind)).toEqual(["release-input", "caffeinate", "run-temp", "retire"]);
+    }
+    expect(restorePlan(doc, { manifest: null }, "teardown")).toContainEqual(expect.objectContaining({ kind: "run-temp", path: "/t/koko-e2e-run-1/" }));
+  });
+
+  test("the run's temp folder goes to the Trash once no Chrome uses its profile, and stays as a leftover while one does", async () => {
+    const r = await afterARun();
+    const folder = mkdtempSync(join(tmpdir(), "koko-e2e-run-"));
+    mkdirSync(join(folder, "chrome-profile"));
+    const step: PlanStep = { kind: "run-temp", path: `${folder}/`, text: "" };
+
+    r.mac.psArgs = [`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --user-data-dir=${join(folder, "chrome-profile")} --no-first-run`];
+    const kept = await r.execute(step);
+    expect(kept.ok).toBe(false);
+    expect(existsSync(folder)).toBe(true);
+    expect(r.sink.leftovers.other).toEqual([`the run's temp folder ${folder}/ stays: a Chrome still runs with its profile`]);
+
+    r.mac.psArgs = ["/usr/sbin/cfprefsd agent"];
+    const moved = await r.execute(step);
+    expect(moved).toEqual({ ok: true, line: `the run's temp folder moved to the Trash: ${join(r.mac.home, ".Trash", basename(folder))}` });
+    expect(existsSync(folder)).toBe(false);
+    expect(existsSync(join(r.mac.home, ".Trash", basename(folder), "chrome-profile"))).toBe(true);
+
+    expect(await r.execute(step)).toEqual({ ok: true, line: "the run's temp folder is already gone" });
+    expect(r.sink.leftovers.other).toHaveLength(1);
   });
 
   test("koko is relaunched only when it was running at the backup", async () => {
