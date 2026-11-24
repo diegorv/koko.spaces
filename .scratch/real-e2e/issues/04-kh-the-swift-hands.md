@@ -189,3 +189,5 @@ If the build gets too big, split it at this line:
 - [ ] `cd e2e && bun test && bun run typecheck` passes, and so do the typecheck check and the full suite of `.agent-relay-lite/config.json`.
 
 ## Comments
+
+- 2026-11-24, from Issue 02 review (finding 8, a nit): `e2e/src/safety/owner.ts:52` gives the owner-input reason as "you used the Mac at HH:MM:SS", without the spec's "during <scenario> step <n>", because the runner does not expose the running step. Add the scenario and step when this Issue wires the input driver.
