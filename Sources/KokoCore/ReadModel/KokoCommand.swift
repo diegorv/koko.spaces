@@ -18,6 +18,9 @@ package enum KokoCommand {
                koko switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko send <workspace> [--dry-run] [--if-rev <revision>] [--json]
                koko zone <n> [--dry-run] [--if-rev <revision>] [--json]
+               koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
+               koko delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko show-all [--dry-run] [--if-rev <revision>] [--json]
                koko --version
 
         Prints koko's desk as JSON for agents and scripts: the displays and the
@@ -58,6 +61,18 @@ package enum KokoCommand {
         is the window koko last saw focused there: from a terminal koko tracks, it is
         the terminal's own window. Neither takes --display. Both take --dry-run,
         --if-rev and --json as koko switch does, and are refused with no front window.
+
+        koko rename gives a workspace a new name; quote a name with spaces, and put
+        -- before a name that starts with -. A blank name is a usage error. Two
+        workspaces may share a name, and a name selector then answers ambiguous:
+        use id:<n>. koko delete deletes a workspace from a
+        display (focused by default) and moves its windows to the workspace named in
+        the reply's messages; --yes stands for the confirmation koko's menu asks for.
+        Without --yes, delete is a usage error unless it is a --dry-run. koko refuses
+        a delete that would leave a display with no workspace. koko show-all brings
+        every window on screen, as the menu's Show all does.
+        To leave show all, use koko switch. All three take --dry-run, --if-rev and
+        --json as koko switch does; only delete takes --display.
 
         Exit status: 0 done or printed, 1 no state file or one that cannot be read,
         2 usage, 3 no such workspace, display or zone, or an ambiguous name, 4 koko is

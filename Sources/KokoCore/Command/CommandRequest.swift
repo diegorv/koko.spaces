@@ -15,6 +15,13 @@ package enum CommandRequest: Equatable, Sendable {
     case send(workspace: String, isDryRun: Bool, ifRevision: String?)
     /// `koko zone`: the front window of the focused display to zone `number`.
     case zone(number: Int, isDryRun: Bool, ifRevision: String?)
+    /// `koko rename`: `workspace` a selector, `name` as typed; the core trims it.
+    case rename(workspace: String, name: String, isDryRun: Bool, ifRevision: String?)
+    /// `koko delete`: `display` nil means the focused display. `--yes` does
+    /// not travel: the client refuses a delete without it.
+    case delete(workspace: String, display: String?, isDryRun: Bool, ifRevision: String?)
+    /// `koko show-all`.
+    case showAll(isDryRun: Bool, ifRevision: String?)
 
     /// What the server makes of one request line.
     package enum Decoded: Equatable, Sendable {
@@ -51,13 +58,14 @@ package enum CommandRequest: Equatable, Sendable {
 
 extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
-        case command, display, ifRevision, workspace, zone
+        case command, display, ifRevision, name, workspace, zone
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
 
     private enum Command: String, Codable {
-        case ping, state, `switch`, send, zone
+        case ping, state, `switch`, send, zone, rename, delete
+        case showAll = "show-all"
     }
 
     package init(from decoder: any Decoder) throws {
@@ -79,6 +87,22 @@ extension CommandRequest: Codable {
         case .zone:
             self = .zone(
                 number: try container.decode(Int.self, forKey: .zone),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .rename:
+            self = .rename(
+                workspace: try container.decode(String.self, forKey: .workspace),
+                name: try container.decode(String.self, forKey: .name),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .delete:
+            self = .delete(
+                workspace: try container.decode(String.self, forKey: .workspace),
+                display: try container.decodeIfPresent(String.self, forKey: .display),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .showAll:
+            self = .showAll(
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         }
@@ -103,6 +127,22 @@ extension CommandRequest: Codable {
         case .zone(let number, let isDryRun, let ifRevision):
             try container.encode(Command.zone, forKey: .command)
             try container.encode(number, forKey: .zone)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .rename(let workspace, let name, let isDryRun, let ifRevision):
+            try container.encode(Command.rename, forKey: .command)
+            try container.encode(workspace, forKey: .workspace)
+            try container.encode(name, forKey: .name)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .delete(let workspace, let display, let isDryRun, let ifRevision):
+            try container.encode(Command.delete, forKey: .command)
+            try container.encode(workspace, forKey: .workspace)
+            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .showAll(let isDryRun, let ifRevision):
+            try container.encode(Command.showAll, forKey: .command)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         }

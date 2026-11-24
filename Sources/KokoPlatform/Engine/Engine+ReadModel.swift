@@ -32,6 +32,18 @@ extension Engine {
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveZone(number, in: state)
             }
+        case .rename(let workspace, let name, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveRename(workspace: workspace, name: name, in: state)
+            }
+        case .delete(let workspace, let display, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveDelete(workspace: workspace, display: display, in: state)
+            }
+        case .showAll(let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { _ in
+                CommandResolver.resolveShowAll()
+            }
         case .ping:
             let ping = await read { state, revision in
                 CommandReply.Ping(pid: self.pid, isReady: state.isLaunched, trust: self.trust, revision: revision)

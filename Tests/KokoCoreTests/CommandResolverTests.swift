@@ -278,4 +278,103 @@ struct CommandResolverTests {
         #expect(result == resolved([], display: external))
         #expect(sent == state)
     }
+
+    // MARK: rename, delete and show-all
+
+    /// A resolution with no display, as `rename` and `show-all` give.
+    private func displayless(_ events: [Event]) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+        .success(
+            CommandResolver.Resolved(events: events, resolution: CommandResolution(display: nil, isFocusOnly: false)))
+    }
+
+    @Test(arguments: ["2", "id:2", "workspace 2"])
+    func `rename resolves to rename with the workspace id`(selector: String) {
+        #expect(
+            CommandResolver.resolveRename(workspace: selector, name: " Mail ", in: desk())
+                == displayless([.rename(workspace2, to: " Mail ")]))
+    }
+
+    @Test func `rename of an unknown workspace or to a blank name is refused`() {
+        #expect(
+            CommandResolver.resolveRename(workspace: "7", name: "Mail", in: desk())
+                == .failure(
+                    CommandReply.Failure(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2", "3"])))
+        #expect(
+            CommandResolver.resolveRename(workspace: "2", name: " \n", in: desk()) == refused("rename needs a name"))
+    }
+
+    @Test func `show-all resolves to showAll with no display`() {
+        #expect(CommandResolver.resolveShowAll() == displayless([.showAll]))
+    }
+
+    /// Arrangement A with Workspace 3 "Mail" made on the AW2724HF, which
+    /// keeps the focus: Workspace 1 on the MacBook, Workspace 3 on the
+    /// AW2724HF, and Workspace 2 hidden, the AW2724HF's `previous`.
+    private func mailOnTheExternal() -> WorkspaceState {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        TwoDisplayDesk.focus(external, in: &state)
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.rename(workspace3, to: "Mail"))
+        _ = state.handle(.setBuildMode(false))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace3])
+        #expect(state.desk.previous[external] == workspace2)
+        #expect(state.targetDisplay == external)
+        return state
+    }
+
+    enum RefusedDelete: CaseIterable {
+        case asManyWorkspacesAsDisplays, theWorkspaceCancelReturnsTo
+    }
+
+    @Test(arguments: RefusedDelete.allCases)
+    func `a delete koko refuses gives the reason`(_ situation: RefusedDelete) {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        if situation == .theWorkspaceCancelReturnsTo {
+            TwoDisplayDesk.focus(external, in: &state)
+            _ = state.handle(.newWorkspace)
+            expectInvariantsHold(state)
+            #expect(state.namePrompt == workspace3)
+            #expect(state.desk.buildDisplay == external)
+            #expect(state.desk.previous[external] == workspace2)
+        }
+        let display = state.targetDisplay ?? macBook
+        #expect(state.deleteDestination(of: workspace2, on: display) == nil)
+
+        let result = CommandResolver.resolveDelete(workspace: "2", display: nil, in: state)
+
+        #expect(result == refused("koko keeps at least one workspace per display"))
+    }
+
+    @Test func `a delete of an unknown workspace is no such workspace, before the refusal`() {
+        let state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+
+        #expect(
+            CommandResolver.resolveDelete(workspace: "7", display: nil, in: state)
+                == .failure(
+                    CommandReply.Failure(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2"])))
+    }
+
+    @Test(
+        arguments: [
+            (nil, 3, Fixtures.externalID, "Its windows stay on screen and move to “Workspace 2”."),
+            ("main", 2, Fixtures.macBookID, "Its windows come back on screen and move to “Workspace 1”."),
+        ] as [(String?, Int, DisplayID, String)])
+    func `a delete names the workspace the windows move to`(
+        displaySelector: String?, deleting: Int, display: DisplayID, line: String
+    ) throws {
+        let state = mailOnTheExternal()
+        let workspace = WorkspaceID(rawValue: deleting)
+
+        let result = CommandResolver.resolveDelete(workspace: String(deleting), display: displaySelector, in: state)
+
+        #expect(
+            result
+                == .success(
+                    CommandResolver.Resolved(
+                        events: [.delete(workspace, display: display)], messages: [line],
+                        resolution: CommandResolution(display: display, isFocusOnly: false))))
+        let model = try #require(DeleteConfirmationModel(state, deleting: workspace, on: display))
+        #expect(model.detail == line)
+    }
 }

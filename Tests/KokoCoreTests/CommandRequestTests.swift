@@ -54,6 +54,30 @@ struct CommandRequestTests {
     }
 
     @Test(arguments: [
+        (
+            CommandRequest.rename(workspace: "2", name: " Deep work ", isDryRun: false, ifRevision: nil),
+            #"{"command":"rename","dryRun":false,"name":" Deep work ","protocol":1,"workspace":"2"}"#
+        ),
+        (
+            .delete(workspace: "3", display: "main", isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"delete","display":"main","dryRun":true,"ifRevision":"68444:13","protocol":1,"workspace":"3"}"#
+        ),
+        (
+            .delete(workspace: "id:9", display: nil, isDryRun: false, ifRevision: nil),
+            #"{"command":"delete","dryRun":false,"protocol":1,"workspace":"id:9"}"#
+        ),
+        (.showAll(isDryRun: false, ifRevision: nil), #"{"command":"show-all","dryRun":false,"protocol":1}"#),
+    ])
+    func `rename, delete and show-all encode their arguments and flags as one sorted line`(
+        request: CommandRequest, expected: String
+    ) throws {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
+    @Test(arguments: [
         (#"{"command":"ping","protocol":2}"#, 2),
         (#"{"command":"warp","protocol":7,"extra":[1]}"#, 7),
     ])

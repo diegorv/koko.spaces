@@ -744,4 +744,129 @@ struct EngineRequestTests {
         #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
         #expect(windowSystem.calls[effects...].contains { if case .park(terminal11, _) = $0 { true } else { false } })
     }
+
+    // MARK: koko rename, delete and show-all
+
+    /// The reply of a command that changed the desk, or would have.
+    private func mutated(
+        changed: Bool, revision: String, display: DisplayID?, isDryRun: Bool = false, messages: [String] = []
+    ) -> CommandReply {
+        CommandReply(
+            app: app,
+            outcome: .mutation(
+                .init(
+                    changed: changed, revision: revision, isDryRun: isDryRun, isFocusOnly: false,
+                    display: display?.key, messages: messages, workspace: nil)))
+    }
+
+    /// The window system's restores and parks, without the focus calls.
+    private func moves(_ calls: ArraySlice<FakeWindowSystem.Call>) -> [FakeWindowSystem.Call] {
+        calls.filter {
+            switch $0 {
+            case .restore, .park: true
+            case .focus, .activateKoko: false
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko delete moves the windows to the destination and answers after the write`() async throws {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        let (workspace1, workspace3) = (WorkspaceID(rawValue: 1), WorkspaceID(rawValue: 3))
+        let before = engine.state
+        let model = try #require(DeleteConfirmationModel(before, deleting: workspace1, on: OwnerDisplays.macBookID))
+        #expect(model.destination == workspace3)
+        #expect(model.detail.hasPrefix("Its windows stay on screen and move to “"))
+        let members = try #require(before.workspaces.first { $0.id == workspace1 }).members
+        #expect(members.count == 2)
+        let (dryWrites, dryCalls) = (file.writeCount, windowSystem.calls)
+
+        // The dry run first: it must leave the desk as a fresh engine's.
+        let dryRun = await engine.reply(
+            to: .delete(workspace: "1", display: nil, isDryRun: true, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(
+            dryRun
+                == mutated(
+                    changed: true, revision: "68444:3", display: OwnerDisplays.macBookID, isDryRun: true,
+                    messages: [model.detail]))
+        #expect(engine.state == before)
+        #expect(file.writeCount == dryWrites)
+        #expect(windowSystem.calls == dryCalls)
+
+        file.holdsWrites = true
+        let (writes, start) = (file.writeCount, log.calls.count)
+        let replying = Task {
+            let reply = await engine.reply(
+                to: .delete(workspace: "1", display: nil, isDryRun: false, ifRevision: nil), app: app)
+            log.record(.replied)
+            return reply
+        }
+        await yield { file.writeCount > writes }
+        await yield { log.calls.contains(.replied) }
+        #expect(!log.calls.contains(.replied))
+        file.release()
+        let reply = await replying.value
+
+        #expect(
+            reply
+                == mutated(
+                    changed: true, revision: "68444:4", display: OwnerDisplays.macBookID, messages: [model.detail]))
+        #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
+        let state = engine.state
+        #expect(!state.workspaces.contains { $0.id == workspace1 })
+        let destination = try #require(state.workspaces.first { $0.id == workspace3 })
+        let placements = destination.arrangements[state.currentConfiguration]?.placements ?? [:]
+        for (id, member) in members {
+            #expect(destination.members[id] == member)
+            #expect(placements[id].map { if case .free = $0 { true } else { false } } == true)
+        }
+    }
+
+    @Test func `koko show-all restores every parked window and a second show-all changes nothing`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.newWorkspace)
+        let revision = try #require(await engine.read { $1 })
+        await engine.waitForEffects()
+        #expect(revision == "68444:2")
+        #expect(engine.state.windows.values.allSatisfy { if case .parked = $0.visibility { true } else { false } })
+        let calls = windowSystem.calls.count
+        let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
+
+        let first = await engine.reply(to: .showAll(isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(first == mutated(changed: true, revision: "68444:3", display: nil))
+        #expect(await engine.readModel()?.showingAll == true)
+        #expect(
+            moves(windowSystem.calls[calls...]) == [
+                .restore(terminal11, terminalFrame),
+                .restore(terminal12, Frame(x: 600, y: 200, width: 800, height: 500)),
+            ])
+
+        let afterFirst = windowSystem.calls.count
+        let second = await engine.reply(to: .showAll(isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(second == mutated(changed: false, revision: "68444:3", display: nil))
+        #expect(windowSystem.calls.count == afterFirst)
+    }
+
+    @Test func `koko rename to the name it has answers changed false`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        let name = try #require(engine.state.workspaces.first?.name)
+
+        let same = await engine.reply(
+            to: .rename(workspace: "1", name: name, isDryRun: false, ifRevision: nil), app: app)
+        let renamed = await engine.reply(
+            to: .rename(workspace: "1", name: " Deep work ", isDryRun: false, ifRevision: nil), app: app)
+
+        #expect(same == mutated(changed: false, revision: "68444:1", display: nil))
+        #expect(renamed == mutated(changed: true, revision: "68444:2", display: nil))
+        #expect(engine.state.workspaces.first?.name == "Deep work")
+    }
 }

@@ -1,3 +1,5 @@
+import Foundation
+
 /// Classifies the `koko` arguments before any I/O, so help, usage errors
 /// and `--version` work with koko closed.
 package enum CommandParser {
@@ -25,6 +27,9 @@ package enum CommandParser {
         case "switch": return parseSwitch(Array(arguments.dropFirst()))
         case "send": return parseSend(Array(arguments.dropFirst()))
         case "zone": return parseZone(Array(arguments.dropFirst()))
+        case "rename": return parseRename(Array(arguments.dropFirst()))
+        case "delete": return parseDelete(Array(arguments.dropFirst()))
+        case "show-all": return parseShowAll(Array(arguments.dropFirst()))
         default: break
         }
         return switch arguments {
@@ -101,6 +106,71 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
+    /// `rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]`.
+    /// A name that is blank once trimmed is refused here; any other name is
+    /// sent as typed, and the core trims it. After `--`, a name that starts
+    /// with `-`, even `--help`, is a name.
+    private static func parseRename(_ arguments: [String]) -> Parsed {
+        let options = arguments.prefix { $0 != "--" }
+        if options.contains("--help") || options.contains("-h") { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "rename", valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "rename needs a workspace")
+        case 1: return .usage(problem: "rename needs a name")
+        case 2: break
+        default:
+            return .usage(problem: "rename takes a workspace and a name: \(flags.operands.joined(separator: " "))")
+        }
+        let name = flags.operands[1]
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .usage(problem: "rename needs a name")
+        }
+        let request = CommandRequest.rename(
+            workspace: flags.operands[0], name: name, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `--yes` is the confirmation, so without it only a dry run goes through.
+    private static func parseDelete(_ arguments: [String]) -> Parsed {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(
+            arguments, command: "delete", valueFlags: ["--display", "--if-rev"], acceptsYes: true)
+        {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "delete needs a workspace")
+        case 1: break
+        default: return .usage(problem: "delete takes one workspace: \(flags.operands.joined(separator: " "))")
+        }
+        guard flags.isConfirmed || flags.isDryRun else { return .usage(problem: "delete needs --yes") }
+        let request = CommandRequest.delete(
+            workspace: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `show-all [--dry-run] [--if-rev <revision>] [--json]`.
+    private static func parseShowAll(_ arguments: [String]) -> Parsed {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "show-all", valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        guard flags.operands.isEmpty else {
+            return .usage(problem: "show-all takes no arguments: \(flags.operands.joined(separator: " "))")
+        }
+        return .socket(.showAll(isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"]), json: flags.json)
+    }
+
     /// Help, or the usage error for a `--display` anywhere, for a command
     /// on the front window of the focused display, which never takes one;
     /// nil when neither applies.
@@ -119,20 +189,29 @@ package enum CommandParser {
 
         var json = false
         var isDryRun = false
+        /// `--yes`, which only a command that `acceptsYes` reads.
+        var isConfirmed = false
         /// The value given to each flag that takes one; the last wins.
         var values: [String: String] = [:]
         /// The arguments that are not flags, in order.
         var operands: [String] = []
 
         /// A flag's value is the next argument; one that starts with `-`
-        /// is the next flag, so the value is missing.
-        static func read(_ arguments: [String], command: String, valueFlags: Set<String>) -> Result<Self, Problem> {
+        /// is the next flag, so the value is missing. Every argument after
+        /// `--` is an operand.
+        static func read(
+            _ arguments: [String], command: String, valueFlags: Set<String>, acceptsYes: Bool = false
+        ) -> Result<Self, Problem> {
             var flags = MutationFlags()
             var remaining = arguments[...]
             while let argument = remaining.popFirst() {
                 switch argument {
                 case "--json": flags.json = true
                 case "--dry-run": flags.isDryRun = true
+                case "--yes" where acceptsYes: flags.isConfirmed = true
+                case "--":
+                    flags.operands.append(contentsOf: remaining)
+                    return .success(flags)
                 case _ where valueFlags.contains(argument):
                     guard let value = remaining.first, !value.hasPrefix("-") else {
                         return .failure(Problem(text: "\(argument) needs a value"))

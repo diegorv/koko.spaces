@@ -1,3 +1,5 @@
+import Foundation
+
 /// What a resolved command hands back for its reply, beside its events.
 package struct CommandResolution: Equatable, Sendable {
     /// The display the command acted on; nil for a command with none.
@@ -108,6 +110,61 @@ package enum CommandResolver {
             Resolved(
                 events: [.putFrontWindowInZone(number)],
                 resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// `koko rename`: the workspace by any selector, the name as typed for
+    /// the core to trim. A blank name the client let through (only a raw
+    /// socket request can carry one) is refused rather than dropped by the
+    /// rule. The core lets names repeat. No display.
+    package static func resolveRename(
+        workspace workspaceSelector: String, name: String, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let workspace: Workspace
+        switch self.workspace(workspaceSelector, in: state) {
+        case .success(let resolved): workspace = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .failure(refused("rename needs a name"))
+        }
+        return .success(
+            Resolved(
+                events: [.rename(workspace.id, to: name)],
+                resolution: CommandResolution(display: nil, isFocusOnly: false)))
+    }
+
+    /// `koko delete`: the display first, then the workspace, then the
+    /// delete confirmation's model for that display, which is nil exactly
+    /// when `deleteDestination` is: no more workspaces than displays, or the
+    /// workspace the name prompt's Cancel returns to. Its `detail`, the
+    /// alert's line naming where the windows go, is the reply's message;
+    /// the alert itself is not shown, since `--yes` stands for it.
+    package static func resolveDelete(
+        workspace workspaceSelector: String, display displaySelector: String?, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        let workspace: Workspace
+        switch self.display(displaySelector, in: state) {
+        case .success(let resolved): display = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        switch self.workspace(workspaceSelector, in: state) {
+        case .success(let resolved): workspace = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard let confirmation = DeleteConfirmationModel(state, deleting: workspace.id, on: display) else {
+            return .failure(refused("koko keeps at least one workspace per display"))
+        }
+        return .success(
+            Resolved(
+                events: [.delete(workspace.id, display: display)], messages: [confirmation.detail],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// `koko show-all`: always the `showAll` event, with no display. A second
+    /// show all changes nothing, so it answers `changed: false`.
+    package static func resolveShowAll() -> Result<Resolved, CommandReply.Failure> {
+        .success(Resolved(events: [.showAll], resolution: CommandResolution(display: nil, isFocusOnly: false)))
     }
 
     private static func refused(_ message: String) -> CommandReply.Failure {

@@ -7,18 +7,25 @@ package struct DeleteConfirmationModel: Equatable, Sendable {
     package let workspace: WorkspaceID
     /// The workspace the alert names as the one its windows move to.
     package let destination: WorkspaceID
-    /// The delete's display: the target display when the alert opened. The
-    /// click on Delete focuses the display under it, which must not change
-    /// what Delete does.
+    /// The delete's display: for the alert, the target display when it
+    /// opened. The click on Delete focuses the display under it, which must
+    /// not change what Delete does.
     package let display: DisplayID
     package let message: String
     package let detail: String
     /// Every display's shown workspace when the alert opened.
     private let shown: [DisplayID: WorkspaceID]
 
+    /// The alert's model: the delete's display is the target display.
     package init?(_ state: WorkspaceState, deleting workspace: WorkspaceID) {
-        guard let display = state.targetDisplay,
-            let destination = state.deleteDestination(of: workspace, on: display),
+        guard let display = state.targetDisplay else { return nil }
+        self.init(state, deleting: workspace, on: display)
+    }
+
+    /// The model for a delete from `display`; `koko delete --display` uses
+    /// its `detail` as the reply's destination line.
+    package init?(_ state: WorkspaceState, deleting workspace: WorkspaceID, on display: DisplayID) {
+        guard let destination = state.deleteDestination(of: workspace, on: display),
             let deleted = state.workspaces.first(where: { $0.id == workspace }),
             let target = state.workspaces.first(where: { $0.id == destination })
         else { return nil }

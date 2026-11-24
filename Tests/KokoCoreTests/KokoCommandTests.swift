@@ -196,6 +196,25 @@ struct KokoCommandTests {
         #expect(!didRead)
     }
 
+    @Test(arguments: [["rename", "--help"], ["delete", "3", "-h"], ["show-all", "--help"]])
+    func `rename, delete and show-all --help print the help, with the --yes rule and the way out of show all`(
+        arguments: [String]
+    ) {
+        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
+
+        #expect(outcome.status == 0)
+        #expect(outcome.output == KokoCommand.help)
+        #expect(outcome.output.contains("koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(
+            outcome.output.contains(
+                "koko delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(outcome.output.contains("koko show-all [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(outcome.output.contains("Without --yes, delete is a usage error unless it is a --dry-run."))
+        #expect(outcome.output.contains("To leave show all, use koko switch."))
+        #expect(!didAsk)
+        #expect(!didRead)
+    }
+
     @Test func `help says the data can lag the live desk`() {
         #expect(KokoCommand.help.contains("lag"))
     }
@@ -282,6 +301,7 @@ struct KokoCommandTests {
         (["switch", "-h"], KokoCommand.help, 0), (["switch"], "", 2),
         (["switch", "--json"], usageJSON("switch needs a workspace"), 2),
         (["switch", "2", "--if-rev"], "", 2),
+        (["delete", "3"], "", 2), (["rename", "2", " "], "", 2),
     ]
 
     /// What a usage error prints on standard output with `--json` among the arguments.

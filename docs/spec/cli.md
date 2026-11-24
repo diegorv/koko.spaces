@@ -1,6 +1,6 @@
 # koko CLI
 
-The `koko` command asks the running app over a per-user socket and prints its reply, for scripts, Raycast and agents. Today five commands ask the app: `koko ping`; `koko state`, which falls back to the runtime state file when koko is not running and whose JSON is described in [koko state](koko-state.md); `koko switch`, the first command that changes the desk, which sets the contract every later one reuses (selectors, reply, error and exit codes, `--json`, `--dry-run`, `--if-rev`, busy states); and `koko send` and `koko zone`, which move the front window. The decision behind the socket is [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md), and the plan for the rest of the commands is `.scratch/cli-evolution/spec.md`.
+The `koko` command asks the running app over a per-user socket and prints its reply, for scripts, Raycast and agents. Today eight commands ask the app: `koko ping`; `koko state`, which falls back to the runtime state file when koko is not running and whose JSON is described in [koko state](koko-state.md); `koko switch`, the first command that changes the desk, which sets the contract every later one reuses (selectors, reply, error and exit codes, `--json`, `--dry-run`, `--if-rev`, busy states); `koko send` and `koko zone`, which move the front window; and `koko rename`, `koko delete` and `koko show-all`. The decision behind the socket is [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md), and the plan for the rest of the commands is `.scratch/cli-evolution/spec.md`.
 
 ## Behaviors
 
@@ -97,6 +97,54 @@ Neither command takes `--display`: they act on the focused display, as their hot
 
 Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parseSend`, `parseZone`, `helpOrDisplay`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveSend`, `resolveZone`), `Sources/KokoCore/Workspace/WorkspaceState+Send.swift` (`frontWindow(on:)`), `Sources/KokoPlatform/Engine/Engine+ReadModel.swift` (`reply(to:app:)`), `CommandParserTests."send takes a workspace and zone a zone number, each with the mutation flags"`, `CommandParserTests."send and zone refuse --display"`, `CommandRequestTests."send and zone encode their argument and flags as one sorted line"`, `CommandResolverTests."send 3 resolves to sendFrontWindow and zone 2 to putFrontWindowInZone"`, `CommandResolverTests."send or zone with no front window is refused"`, `CommandResolverTests."zone past the layout gives no such zone with the zone numbers"`, `CommandResolverTests."zone during show all is refused, send during show all is not"`, `CommandResolverTests."send to an unnumbered workspace is refused"`, `CommandResolverTests."send to an unknown workspace names it before the front window is checked"`, `CommandResolverTests."send to the window's own workspace answers changed false"`, `KokoCommandTests."send --help and zone --help print the command's help and never ask koko"`, `CommandResolverTests."zone below 1 gives no such zone"`, `EngineRequestTests."koko zone 1 snaps the front window and answers after the write"`, `EngineRequestTests."koko send 2 sends the front window and answers after the write"`, `SendTests`, `PutInZoneTests` (the rules the resolver mirrors)
 
+### koko rename
+
+`core` · `tested`
+
+```
+koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
+```
+
+`koko rename` does what the panel's rename does (see [Workspace names may repeat](workspaces.md#workspace-names-may-repeat)): the core's `rename(id, to: name)`. It takes exactly two operands, the workspace (any [selector](#workspace-and-display-selectors): `1`...`9`, `id:<n>`, a name) and the name; quote a name with spaces. An argument that starts with `-` is read as an option, so a name like `-wip` goes after `--`: every argument after `--` is an operand, even `--help` (`koko rename 2 -- -wip`). A missing name, a third operand, or a name that is blank once whitespace and newlines are trimmed is a usage error (exit 2) decided before any connection, "koko: rename needs a name" for the blank and missing cases. The client sends `{"command":"rename","dryRun":…,"ifRevision":…,"name":…,"protocol":1,"workspace":…}` with the name as typed; the core trims it and never changes the number. A blank name that reaches the app anyway (a raw socket request) is `refused`, "rename needs a name". As the panel's rename does, renaming the workspace the name prompt asks about closes the prompt.
+
+Renaming a workspace to the name it already has changes nothing, so the reply is `ok: true, changed: false`. The reply's `display` is null, and `rename` takes no `--display` (a usage error). The core does not refuse a name another workspace has: names may repeat, and a later name selector that matches both answers `ambiguous` with their `id:` selectors.
+
+Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parseRename`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveRename`), `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift` (`rename`), `CommandParserTests."rename needs a name that is not blank"`, `CommandParserTests."rename sends the name as typed and show-all takes only the mutation flags"`, `CommandRequestTests."rename, delete and show-all encode their arguments and flags as one sorted line"`, `CommandResolverTests."rename resolves to rename with the workspace id"`, `CommandResolverTests."rename of an unknown workspace or to a blank name is refused"`, `CommandResolverTests."a name is matched without case and a shared name is ambiguous"`, `EngineRequestTests."koko rename to the name it has answers changed false"`
+
+### koko delete
+
+`core` · `tested` · `multi-display`
+
+```
+koko delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+```
+
+`koko delete` does what the menu's Delete does after its alert (see [Delete ▸ deletes any workspace after a confirmation](workspaces.md#delete--deletes-any-workspace-after-a-confirmation)): the core's `delete(id, display:)`. `--yes` is the confirmation, so the app's alert is not shown. Without `--yes` and without `--dry-run`, it is a usage error (exit 2), "koko: delete needs --yes", and the client never connects; `--dry-run` goes through with or without `--yes`. `--yes` belongs to `delete` alone: on any other command it is an unknown option. `--yes` does not travel: the client sends `{"command":"delete","display":…,"dryRun":…,"ifRevision":…,"protocol":1,"workspace":…}`.
+
+The app (`CommandResolver.resolveDelete`) resolves the display first (`focused` by default, as for `switch`), then the workspace, and always sends the resolved, connected display, never nil. Then it asks `deleteDestination(of:on:)`, through the delete confirmation's own model (`DeleteConfirmationModel(state, deleting:on:)`), which is nil exactly when the destination is:
+
+1. An unknown workspace is `no_such_workspace`, before the next check.
+2. With no more workspaces than connected displays, the delete is `refused` (exit 4), "koko keeps at least one workspace per display" (OQ-5).
+3. While a new workspace's name prompt is open, the workspace its Cancel returns to (the build display's `previous`) is `refused` with the same reason. The CLI has no busy check, so it reaches this case where the menu disables the row.
+
+On success, and in a dry run, `messages` holds one line naming the workspace that receives the windows, worded exactly as the alert's second line: "Its windows stay on screen and move to “Code”." for a workspace a display shows (or any workspace during show all), "Its windows come back on screen and move to “Code”." for a hidden one. It is a command-layer line: the HUD never shows it. The reply's `display` is the delete's display, and `changed` is true.
+
+Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parseDelete`, `MutationFlags`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveDelete`), `Sources/KokoCore/DeleteConfirmation/DeleteConfirmationModel.swift` (`init?(_:deleting:on:)`), `Sources/KokoCore/Workspace/WorkspaceState+Delete.swift` (`deleteDestination`), `CommandParserTests."delete without --yes is a usage error, with --dry-run it is not"`, `CommandParserTests."delete with --yes or --dry-run parses"`, `KokoCommandTests."help, a command's help, --version and usage errors never ask koko"`, `CommandResolverTests."a delete koko refuses gives the reason"`, `CommandResolverTests."a delete of an unknown workspace is no such workspace, before the refusal"`, `CommandResolverTests."a delete names the workspace the windows move to"`, `EngineRequestTests."koko delete moves the windows to the destination and answers after the write"`, `DeleteTests`, `DeleteConfirmationModelTests` (the rule and the wording the command reuses)
+
+### koko show-all
+
+`core` · `tested`
+
+```
+koko show-all [--dry-run] [--if-rev <revision>] [--json]
+```
+
+`koko show-all` does what the menu's Show all does (see [Show all](switching-and-show-all.md#show-all)): the core's `showAll`, which restores every parked window at its last shown frame. It takes no operand and no `--display` (both usage errors), and the reply's `display` is null. The first `show-all` replies `changed: true`, because show all is in the read model (`showingAll`) and so in the revision. Running it while show all is on is `ok: true, changed: false`: nothing is parked and the view stays the same.
+
+To leave show all, use `koko switch`: the core has no "show all off" event, and any switch ends show all (see [How show all ends](switching-and-show-all.md#how-show-all-ends)).
+
+Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parseShowAll`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveShowAll`), `Sources/KokoCore/Workspace/WorkspaceState+ShowAll.swift`, `CommandParserTests."rename sends the name as typed and show-all takes only the mutation flags"`, `CommandParserTests."delete without --yes is a usage error, with --dry-run it is not"` (the show-all rows), `CommandRequestTests."rename, delete and show-all encode their arguments and flags as one sorted line"`, `CommandResolverTests."show-all resolves to showAll with no display"`, `EngineRequestTests."koko show-all restores every parked window and a second show-all changes nothing"`, `EngineRequestTests."a focus-only switch that ends show all says changed"`, `KokoCommandTests."rename, delete and show-all --help print the help, with the --yes rule and the way out of show all"`
+
 ### Workspace and display selectors
 
 `core` · `tested` · `multi-display`
@@ -138,7 +186,7 @@ Without `--json`, a success prints nothing and an error prints `koko: <message>`
 
 - `changed` is whether the revision moved, or with `--dry-run` whether it would. The focused display is not in the revision, so a focus-only switch is normally `changed: false, focusOnly: true`. When it ends show all it is `changed: true`, because show all is in the read model and so in the revision. Ending build mode alone keeps `changed: false`: build mode is not in the read model.
 - `revision` is the revision once the command was handled; an error reply from the app carries it too.
-- `display` is the key of the display the command acted on, `focusOnly` is true when the switch only moved the focus, `messages` holds the command layer's lines first (which the HUD never shows; `switch` adds none) and then the core's HUD texts, which the HUD still shows. `workspace` is null for `switch`.
+- `display` is the key of the display the command acted on, `focusOnly` is true when the switch only moved the focus, `messages` holds the command layer's lines first (which the HUD never shows; only `delete` adds one, its destination line) and then the core's HUD texts, which the HUD still shows. `display` is null for `rename` and `show-all`. `workspace` is null for every command so far.
 
 An error the client decides with no reply from the app (`usage`, `not_running`, `not_responding`, `path_too_long`, and `protocol_mismatch` when the reply's own `protocol` is not 1) still prints `koko: <message>` on standard error, and with `--json` among the arguments it prints `{"error":{"choices":[],"code":…,"message":…},"ok":false}` on standard output, with no `app`, `protocol` or `revision`. So an agent that parses standard output always gets one JSON object; this holds for `ping --json` and `state --json` too, which are usage errors. A reply whose error code the client does not know is handled as `protocol_mismatch`, since the app and the client ship in one bundle; it keeps the reply's `app`, `protocol` and `revision`, so with `--json` it prints as a reply, not in the client-decided shape.
 
@@ -154,7 +202,7 @@ The JSON code is the contract; the exit code groups codes for shells.
 | --- | --- |
 | 0 | ok, no-op included |
 | 1 | `koko state` fell back to `state.json`, and the file is missing, unreadable or undecodable |
-| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or second argument, `--display` or `--if-rev` with no value, `--display` on `send` or `zone`, a zone number that is not 1 or more |
+| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or extra argument, `--display` or `--if-rev` with no value, `--display` on `send`, `zone`, `rename` or `show-all`, `--yes` on any command but `delete`, a zone number that is not 1 or more, a blank name for `rename`, `delete` without `--yes` (unless `--dry-run`) |
 | 3 | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | `not_trusted`, `not_ready`, `refused`, `shutting_down` |
 | 5 | `revision_conflict` |
@@ -184,7 +232,7 @@ Evidence: `EngineRequestTests."a switch while the name prompt is open closes it,
 
 `core` · `tested` · `hand-checked`
 
-`koko --help`, `-h`, `help`, a command's `--help` or `-h` (`koko switch --help`, `koko send --help` and `koko zone --help` among them), usage errors and `koko --version` never touch the socket or the state file, so they work with koko closed. A command's `--help` prints the general help, which holds every command's usage. `koko --version` prints `koko <version (build)>` and exits 0 (`koko unknown` for a build with neither value). Run through the `~/.local/bin/koko` link, the binary finds its app bundle from its executable's real path, because `Bundle.main` looks beside the link.
+`koko --help`, `-h`, `help`, a command's `--help` or `-h` (`koko switch --help`, `koko send --help`, `koko zone --help`, `koko rename --help`, `koko delete --help` and `koko show-all --help` among them), usage errors and `koko --version` never touch the socket or the state file, so they work with koko closed. A command's `--help` prints the general help, which holds every command's usage. `koko --version` prints `koko <version (build)>` and exits 0 (`koko unknown` for a build with neither value). Run through the `~/.local/bin/koko` link, the binary finds its app bundle from its executable's real path, because `Bundle.main` looks beside the link.
 
 Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parse`), `Sources/KokoCLI/KokoCLI.swift`, `KokoCommandTests."help, a command's help, --version and usage errors never ask koko"`, `AppVersionTests."the wire text is the short version and the build"`. The link was checked by hand on an ad hoc signed copy of the bundle (Issue 01 Comments).
 
@@ -218,7 +266,7 @@ Evidence: `Sources/KokoPlatform/CommandSocket/LiveCommandSocketClient.swift`, `S
 
 ## Not covered
 
-- Commands that change the desk other than `switch`, `send` and `zone`, and `send` and `zone` by window key. (Why: later Issues of `.scratch/cli-evolution/`.)
+- Commands that change the desk other than `switch`, `send`, `zone`, `rename`, `delete` and `show-all`, and `send` and `zone` by window key. (Why: later Issues of `.scratch/cli-evolution/`.)
 - A reply comes after the state write, not after the windows land, because effects are not awaited; a window left at its park point is only logged. (Why: the verify gap the spec states.)
 - A peer of another user being closed is tested only as the pure uid check; the live tests run as one user. (Why: a second user cannot be faked in a test.)
 - The app's own socket at launch and at quit is not tested end to end; the server is tested with a stub handler and with the Engine's `reply(to:app:)` on fakes. (Why: the composition root has no test seam; checked by reading `KokoSpacesApp.init` and `AppDelegate.applicationShouldTerminate`.)

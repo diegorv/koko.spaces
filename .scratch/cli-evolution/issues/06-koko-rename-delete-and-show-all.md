@@ -30,7 +30,7 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -100,14 +100,16 @@ Test first, using `Fixtures.launchedState(displays: Fixtures.arrangementA, ...)`
   - `rename 1 <its current name>` gives `ok`, `changed: false`, the same revision and a null display;
   - a new name gives `changed: true`.
 
-- [ ] Test first: every case named in Notes fails before the change and passes after.
-- [ ] Guard (passes before and after): `DeleteTests`, `DeleteConfirmationModelTests` and `ShowAllTests` pass unchanged. So do `StatusMenuModelTests` and the `KokoCommandTests` help cases. The menu's Delete and its alert behave as before.
-- [ ] `docs/spec/cli.md` gains:
+- [x] Test first: every case named in Notes fails before the change and passes after.
+- [x] Guard (passes before and after): `DeleteTests`, `DeleteConfirmationModelTests` and `ShowAllTests` pass unchanged. So do `StatusMenuModelTests` and the `KokoCommandTests` help cases. The menu's Delete and its alert behave as before.
+- [x] `docs/spec/cli.md` gains:
   - `rename`, with the blank-name usage error, the null display, and the note that names may repeat so a later name selector can be `ambiguous`;
   - `delete`, with the `--yes` rule, the refusal reasons (including the name-prompt case), the destination line in `messages`, and the note that the app's alert is not shown;
   - `show-all`, with leaving it through `koko switch`.
 
   Each gets its evidence (files and test names). `docs/spec/workspaces.md` "Delete ▸ deletes any workspace after a confirmation" (`:115`) links to it and says the CLI's `--yes` stands in for the alert. The sentence on the delete alert at `:146` is added as described in Notes.
-- [ ] The typecheck check and the full suite pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-23, branch `issue/06-koko-rename-delete-and-show-all`: adds `koko rename`, `koko delete` and `koko show-all`, their help and `docs/spec/cli.md` entries. Fix round after review 1: `--` ends the options so rename takes a name starting with `-`; show-all Evidence line cites its tests. Targeted: build, lint, CommandParserTests 11/11, KokoCommandTests 26/26. Full suite (swift test at c5ae85e) exit 0, 0 failures. Reviews: round 1 APPROVED, round 2 APPROVED (one optional nit on documenting `--` for other commands, left as is).

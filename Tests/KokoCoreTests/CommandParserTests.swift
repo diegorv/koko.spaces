@@ -131,4 +131,119 @@ struct CommandParserTests {
     func `send --help and zone --help are help`(arguments: [String]) {
         #expect(CommandParser.parse(arguments) == .help)
     }
+
+    // MARK: rename, delete and show-all
+
+    /// Checks that `arguments` are the usage error `problem`, decided
+    /// without asking koko, exit 2.
+    private func expectUsage(_ arguments: [String], problem: String) {
+        var didAsk = false
+
+        let outcome = KokoCommand.run(
+            arguments: arguments, stateFilePath: "/nowhere/state.json", readStateFile: { nil }, appName: { _ in nil },
+            version: AppVersion(shortVersion: "0.4.0", build: "57"),
+            ask: { _ in
+                didAsk = true
+                return .notRunning
+            })
+
+        #expect(CommandParser.parse(arguments) == .usage(problem: problem))
+        #expect(outcome.status == 2)
+        #expect(outcome.error.hasPrefix("koko: \(problem)\n"))
+        #expect(!didAsk)
+    }
+
+    @Test(
+        arguments: [
+            (["rename", "2", "Mail"], nil),
+            (["rename", "2"], "rename needs a name"),
+            (["rename", "2", ""], "rename needs a name"),
+            (["rename", "2", "  \n"], "rename needs a name"),
+            (["rename", "2", "Mail", "extra"], "rename takes a workspace and a name: 2 Mail extra"),
+            (["rename", "2", "Mail", "--display", "main"], "unknown option for rename: --display"),
+            (["rename"], "rename needs a workspace"),
+        ] as [([String], String?)])
+    func `rename needs a name that is not blank`(arguments: [String], problem: String?) {
+        guard let problem else {
+            #expect(
+                CommandParser.parse(arguments)
+                    == .socket(.rename(workspace: "2", name: "Mail", isDryRun: false, ifRevision: nil), json: false))
+            return
+        }
+        expectUsage(arguments, problem: problem)
+    }
+
+    @Test(arguments: [
+        (
+            ["rename", "id:4", "Deep work", "--json", "--if-rev", "1:2", "--dry-run"],
+            CommandParser.Parsed.socket(
+                .rename(workspace: "id:4", name: "Deep work", isDryRun: true, ifRevision: "1:2"), json: true)
+        ),
+        (
+            ["rename", "Mail", " Mail "],
+            .socket(.rename(workspace: "Mail", name: " Mail ", isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (
+            ["rename", "2", "--json", "--", "-wip"],
+            .socket(.rename(workspace: "2", name: "-wip", isDryRun: false, ifRevision: nil), json: true)
+        ),
+        (
+            ["rename", "--", "2", "--help"],
+            .socket(.rename(workspace: "2", name: "--help", isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (["show-all"], .socket(.showAll(isDryRun: false, ifRevision: nil), json: false)),
+        (
+            ["show-all", "--dry-run", "--json", "--if-rev", "1:2"],
+            .socket(.showAll(isDryRun: true, ifRevision: "1:2"), json: true)
+        ),
+    ])
+    func `rename sends the name as typed and show-all takes only the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["delete", "3"], "delete needs --yes"),
+        (["delete", "3", "--json", "--display", "main"], "delete needs --yes"),
+        (["delete"], "delete needs a workspace"),
+        (["delete", "--yes"], "delete needs a workspace"),
+        (["delete", "3", "4", "--yes"], "delete takes one workspace: 3 4"),
+        (["switch", "2", "--yes"], "unknown option for switch: --yes"),
+        (["rename", "2", "Mail", "--yes"], "unknown option for rename: --yes"),
+        (["show-all", "--yes"], "unknown option for show-all: --yes"),
+        (["show-all", "--display", "main"], "unknown option for show-all: --display"),
+        (["show-all", "2"], "show-all takes no arguments: 2"),
+    ])
+    func `delete without --yes is a usage error, with --dry-run it is not`(arguments: [String], problem: String) {
+        expectUsage(arguments, problem: problem)
+    }
+
+    @Test(arguments: [
+        (
+            ["delete", "3", "--yes"],
+            CommandRequest.delete(workspace: "3", display: nil, isDryRun: false, ifRevision: nil), false
+        ),
+        (["delete", "3", "--dry-run"], .delete(workspace: "3", display: nil, isDryRun: true, ifRevision: nil), false),
+        (
+            ["delete", "3", "--yes", "--dry-run", "--if-rev", "1:2"],
+            .delete(workspace: "3", display: nil, isDryRun: true, ifRevision: "1:2"), false
+        ),
+        (
+            ["delete", "3", "--yes", "--display", "main", "--json"],
+            .delete(workspace: "3", display: "main", isDryRun: false, ifRevision: nil), true
+        ),
+    ])
+    func `delete with --yes or --dry-run parses`(arguments: [String], request: CommandRequest, json: Bool) {
+        #expect(CommandParser.parse(arguments) == .socket(request, json: json))
+    }
+
+    @Test(arguments: [
+        ["rename", "--help"], ["rename", "2", "-h"], ["delete", "--help"], ["delete", "3", "-h"],
+        ["show-all", "--help"],
+        ["show-all", "-h"],
+    ])
+    func `rename, delete and show-all --help are help`(arguments: [String]) {
+        #expect(CommandParser.parse(arguments) == .help)
+    }
 }
