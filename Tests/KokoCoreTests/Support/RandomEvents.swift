@@ -14,7 +14,8 @@ import KokoCore
 /// them without it (`koko new`), presses the
 /// switch, send and show-all hotkeys, sends a window or puts it in a zone
 /// by its key (`koko send --window`, `koko zone --window`), focuses a window
-/// by its key (`koko focus`), enters and leaves build mode, picks
+/// by its key (`koko focus`), swaps two displays' workspaces from any view
+/// (`koko move-workspace`), enters and leaves build mode, picks
 /// templates, marks zones accordion, adds, chooses, deletes and cycles
 /// variants, applies a template or a variant from any view (`koko template`,
 /// `koko variant`), adds, renames and deletes variants from any view
@@ -182,7 +183,8 @@ struct RandomEvents {
     /// workspace behind it, or the switch URL with a display now and then,
     /// connected or gone (`switchDisplay`), ⌃⌥⌘⇧ and a digit, mostly another workspace's,
     /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘ and an F-key (`zoneNumber`), ⌃⌥⌘→ or ⌃⌥⌘←
-    /// (`workspaceMove`), a workspace deleted from the menu or the
+    /// (`workspaceMove`), `koko move-workspace`'s swap (`displaySwap`), a
+    /// workspace deleted from the menu or the
     /// build-mode panel, `koko new` (`createdWorkspace`), or a window sent,
     /// put in a zone or focused by its key (`windowSend`, `windowZonePut`,
     /// `windowFocus`).
@@ -197,6 +199,7 @@ struct RandomEvents {
         if let edit = cliVariantEdit(state) { return edit }
         if let seat = seatEvent(state) { return seat }
         if let move = workspaceMove() { return move }
+        if let swap = displaySwap(state) { return swap }
         if let gather = gatherWhileBuilding(state) { return gather }
         if let accordion = accordionWhileBuilding(state) { return accordion }
         let roll = Double.random(in: 0..<1, using: &hotkeys)
@@ -299,6 +302,25 @@ struct RandomEvents {
     private mutating func workspaceMove() -> Event? {
         guard Double.random(in: 0..<1, using: &escapes) < 0.012 else { return nil }
         return .moveShownWorkspace(Bool.random(using: &escapes) ? .next : .previous)
+    }
+
+    /// Now and then `koko move-workspace`'s swap, from any view: mostly two
+    /// different connected displays, now and then one that is gone, either
+    /// way round, or the same display twice. Drawn from `escapes`, like
+    /// `workspaceMove`.
+    private mutating func displaySwap(_ state: WorkspaceState) -> Event? {
+        guard Double.random(in: 0..<1, using: &escapes) < 0.0105,
+            let source = state.displays.randomElement(using: &escapes)?.id
+        else { return nil }
+        let roll = Double.random(in: 0..<1, using: &escapes)
+        if roll < 0.1 { return .swapShownWorkspaces(from: source, to: source) }
+        if roll < 0.2 {
+            let gone = DisplayID(uuid: "GONE", index: 0)
+            return Bool.random(using: &escapes)
+                ? .swapShownWorkspaces(from: source, to: gone) : .swapShownWorkspaces(from: gone, to: source)
+        }
+        let destination = state.displays.map(\.id).filter { $0 != source }.randomElement(using: &escapes)
+        return .swapShownWorkspaces(from: source, to: destination ?? source)
     }
 
     /// Now and then ⌃⌥⌘L, and while building with the panel up a variant

@@ -41,7 +41,7 @@ The reply:
 
 **Blocked by:** 04, 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -149,13 +149,13 @@ Changes to existing tests:
 - Issue 01's `KokoCommandTests."help, a command's help, --version and usage errors never ask koko"` table gains `["move-workspace", "2"]` (usage, exit 2) and `["move-workspace", "--help"]` (help, exit 0). Neither calls `ask`.
 - `RandomSequenceTests` gains the `displaySwaps` counter and the new case in its exhaustive switches, as in Notes.
 
-- [ ] Test first: every case named in Test first fails before the change and passes after.
-- [ ] Guard (passes before and after): every existing `MoveWorkspaceTests` case, `OtherAppMovesTests`, `ZoneSizeReportTests` (its ⌃⌥⌘→ cases at `:379-391`), `HotkeyBindingTests`, `HotkeySettingsTests` and `EngineHotkeyTests` pass unchanged. ⌃⌥⌘→ and ⌃⌥⌘← behave as before, "No other display" included.
-- [ ] `swapShownWorkspaces` has a `RandomEvents` branch and reaches `RandomEngineRun` as a `move-workspace` request. `displaySwaps` in `RandomSequenceTests` is above 0 for the three seeds, every other guard counter stays above 0, the invariants hold at every step, and `EngineRandomSequenceTests` passes for its seeds.
-- [ ] `docs/spec/cli.md` has the `move-workspace` section and its command index row. `docs/spec/displays.md` has the sentence at `:61` and the status in the bullet at `:283`, as listed in Notes.
-- [ ] `skills/koko/SKILL.md` has the two rules from Notes, and every command and flag in it is in `docs/spec/cli.md`'s command index.
-- [ ] The spec's Release gate item 8 has the `move-workspace` sentence from Notes.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named in Test first fails before the change and passes after.
+- [x] Guard (passes before and after): every existing `MoveWorkspaceTests` case, `OtherAppMovesTests`, `ZoneSizeReportTests` (its ⌃⌥⌘→ cases at `:379-391`), `HotkeyBindingTests`, `HotkeySettingsTests` and `EngineHotkeyTests` pass unchanged. ⌃⌥⌘→ and ⌃⌥⌘← behave as before, "No other display" included.
+- [x] `swapShownWorkspaces` has a `RandomEvents` branch and reaches `RandomEngineRun` as a `move-workspace` request. `displaySwaps` in `RandomSequenceTests` is above 0 for the three seeds, every other guard counter stays above 0, the invariants hold at every step, and `EngineRandomSequenceTests` passes for its seeds.
+- [x] `docs/spec/cli.md` has the `move-workspace` section and its command index row. `docs/spec/displays.md` has the sentence at `:61` and the status in the bullet at `:283`, as listed in Notes.
+- [x] `skills/koko/SKILL.md` has the two rules from Notes, and every command and flag in it is in `docs/spec/cli.md`'s command index.
+- [x] The spec's Release gate item 8 has the `move-workspace` sentence from Notes.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
@@ -173,3 +173,10 @@ Found while detailing this Issue on 2026-11-23. None changes the scope of N5. Ea
 4. **ADR-0010's "Not built" line is already out of date.** `docs/adr/0010-a-workspace-per-display.md:39` lists "AeroSpace's move-workspace-to-monitor" as not built, but ⌃⌥⌘→ and ⌃⌥⌘← (daily-workflow-gaps Issue 02, `docs/spec/displays.md:57-63`) already do it for the focused display, and this Issue adds the CLI form. Default: this Issue does not edit the ADR. `docs/spec/displays.md` and `docs/spec/cli.md` record the behaviour. If the owner wants the ADR to say so, a dated line under its Owner answers can name both.
 
 - Applied: the spec.md edits proposed above are already in spec.md (2026-11-23). Do not apply them again.
+
+### Delivery (2026-11-24)
+
+- Branch `issue/15-koko-move-workspace-puts-a-workspace-on-a-display`. Adds `koko move-workspace` (swaps the shown workspaces of two displays via `swapShownWorkspaces(from:to:)`), its random-sequence branch, and the cli.md, displays.md and SKILL.md text.
+- Fix round after review 1: the `kind(_:)` doc comment names both display keys; the log line reads `swapShownWorkspaces from <key> to <key>` with an `EventLogLineTests` case; `displaySelectors(_:)` is shared by `randomDisplaySelector` and the `move-workspace` request.
+- Tests: full suite passed at f573b82 (395 tests in 44 suites, 1129 tests in 80 suites, exit=0); typecheck and lint pass.
+- Reviews: round 1 APPROVED, round 2 APPROVED (no findings).

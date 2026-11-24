@@ -69,7 +69,8 @@ package enum EventLogLine {
     }
 
     /// The event's case name, with its workspace number and display key for
-    /// a switch or a send; nothing a user typed (names) or a scan read.
+    /// a switch or a send, and both display keys for a swap; nothing a user
+    /// typed (names) or a scan read.
     private static func kind(_ event: Event) -> String {
         switch event {
         case .launched: "launched"
@@ -103,6 +104,8 @@ package enum EventLogLine {
         case .appRulesChanged: "appRulesChanged"
         case .cycleVariant: "cycleVariant"
         case .moveShownWorkspace: "moveShownWorkspace"
+        case .swapShownWorkspaces(let source, let destination):
+            "swapShownWorkspaces from \(source.key) to \(destination.key)"
         case .chooseVariant: "chooseVariant"
         case .applyVariant: "applyVariant"
         case .addVariant: "addVariant"
@@ -128,7 +131,8 @@ package enum EventLogLine {
             .sendWindow, .putWindowInZone, .focusWindow, .newWorkspace, .createWorkspace, .cancelNewWorkspace,
             .setBuildMode,
             .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion, .setAccordionPadding, .appRulesChanged,
-            .cycleVariant, .moveShownWorkspace, .chooseVariant, .applyVariant, .addVariant, .renameVariant,
+            .cycleVariant, .moveShownWorkspace, .swapShownWorkspaces, .chooseVariant, .applyVariant, .addVariant,
+            .renameVariant,
             .deleteVariant, .createVariant, .nameVariant, .removeVariant, .seatApp, .unseatApp, .rename, .showAll,
             .delete, .pointer, .quit:
             false

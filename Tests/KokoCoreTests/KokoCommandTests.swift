@@ -481,6 +481,7 @@ struct KokoCommandTests {
         (["variant-delete", "2"], "", 2), (["variant-add", " "], "", 2),
         (["seat", "--help"], KokoCommand.help, 0), (["unseat", "-h"], KokoCommand.help, 0),
         (["seat", "com.a", "0"], "", 2), (["unseat"], "", 2),
+        (["move-workspace", "2"], "", 2), (["move-workspace", "--help"], KokoCommand.help, 0),
     ]
 
     /// What a usage error prints on standard output with `--json` among the arguments.

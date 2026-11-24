@@ -34,6 +34,17 @@ struct CommandRequestTests {
         #expect(CommandRequest.decode(line: line) == .request(request))
     }
 
+    @Test func `move-workspace encodes its selectors and flags as one sorted line with the switch keys`() throws {
+        let request = CommandRequest.moveWorkspace(workspace: "2", display: "main", isDryRun: true, ifRevision: nil)
+
+        let line = try request.line()
+
+        #expect(
+            String(decoding: line, as: UTF8.self)
+                == #"{"command":"move-workspace","display":"main","dryRun":true,"protocol":1,"workspace":"2"}"#)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
     @Test(arguments: [
         (
             CommandRequest.send(workspace: "3", isDryRun: false, ifRevision: nil),

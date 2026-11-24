@@ -26,6 +26,10 @@ extension Engine {
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveSwitch(workspace: workspace, display: display, in: state)
             }
+        case .moveWorkspace(let workspace, let display, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveMoveWorkspace(workspace: workspace, display: display, in: state)
+            }
         case .send(let workspace, let window, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 if let window {

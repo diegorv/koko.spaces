@@ -100,6 +100,7 @@ struct EngineRandomSequenceTests {
             ("koko variant-delete", { $0 == .cliRequest(.variantDelete) }),
             ("koko seat", { $0 == .cliRequest(.seat) }),
             ("koko unseat", { $0 == .cliRequest(.unseat) }),
+            ("koko move-workspace", { $0 == .cliRequest(.moveWorkspace) }),
             ("pointer drag", { $0 == .pointerDrag }),
             ("title-only change", { $0 == .titleChanged }),
             ("clock advance past the debounce", { $0 == .clockAdvanced(isPastTitleWriteDelay: true) }),

@@ -16,6 +16,7 @@ package enum KokoCommand {
         usage: koko state [--offline]
                koko ping
                koko switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko move-workspace <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
                koko zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
                koko focus <window-key> [--dry-run] [--if-rev <revision>] [--json]
@@ -68,6 +69,15 @@ package enum KokoCommand {
         would change and moves nothing. --if-rev refuses the switch when the desk's
         revision is no longer the one given. Success prints nothing; --json prints
         the reply, or the error, as one line of JSON.
+
+        koko move-workspace puts a workspace on a display; --display is required,
+        even with --dry-run, and focused is accepted. When another display shows
+        the workspace, the two displays swap their workspaces, as ⌃⌥⌘→ does; when
+        no display shows it, the display switches to it, as koko switch does. Both
+        move the keyboard to that display's front window. When the display already
+        shows it, nothing changes and the reply says changed false. The reply's
+        display is the display named, and focusOnly is false. It takes --dry-run,
+        --if-rev and --json as koko switch does.
 
         koko send moves the front window of the focused display to a workspace, as
         ⌃⌥⌘⇧ and a digit does; the workspace is chosen as for koko switch and must

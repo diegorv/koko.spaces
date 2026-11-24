@@ -41,7 +41,7 @@ extension WorkspaceState {
         desk.buildDisplay = nil
         namePrompt = nil
         desktopClickDisplay = nil
-        if let other = desk.shown.first(where: { $0.key != display && $0.value == target })?.key {
+        if let other = self.display(otherThan: display, showing: target) {
             focusedDisplay = other
             return (endsAMode ? reassertEveryDisplay() : [], focusEffect(on: other))
         }
@@ -50,6 +50,13 @@ extension WorkspaceState {
         desk.previous[display] = active
         desk.shown[display] = target
         return (reassertEveryDisplay(), focusEffect(on: display))
+    }
+
+    /// The display other than `display` that shows `workspace`, nil when
+    /// none does: a switch there only moves the focus, and
+    /// `koko move-workspace` swaps with it.
+    func display(otherThan display: DisplayID, showing workspace: WorkspaceID) -> DisplayID? {
+        desk.shown.first { $0.key != display && $0.value == workspace }?.key
     }
 
     /// The `switchToPrevious` rule: a switch of `display` to its `previous`.

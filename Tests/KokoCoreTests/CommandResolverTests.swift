@@ -155,6 +155,112 @@ struct CommandResolverTests {
         #expect(state.focusedDisplay == external)
     }
 
+    // MARK: move-workspace
+
+    private static let unnumbered = WorkspaceID(rawValue: 4)
+
+    /// `desk()` with Workspace 4, hidden and without a number, and the focus
+    /// on the AW2724HF when `focusOnAW`.
+    private func moveDesk(focusOnAW: Bool) throws -> WorkspaceState {
+        var state = desk()
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.switchTo(workspace1))
+        let index = try #require(state.workspaces.firstIndex { $0.id == Self.unnumbered })
+        state.workspaces[index].number = nil
+        if focusOnAW { _ = state.handle(.switchToNumber(2, display: nil)) }
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        #expect(state.targetDisplay == (focusOnAW ? external : macBook))
+        return state
+    }
+
+    @Test(arguments: [
+        (
+            false, "2", "main", [Event.swapShownWorkspaces(from: Fixtures.externalID, to: Fixtures.macBookID)],
+            Fixtures.macBookID
+        ),
+        (
+            false, "1", "2", [.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID)],
+            Fixtures.externalID
+        ),
+        (
+            false, "3", Fixtures.externalID.key, [.switchTo(WorkspaceID(rawValue: 3), display: Fixtures.externalID)],
+            Fixtures.externalID
+        ),
+        (false, "id:4", "main", [.switchTo(unnumbered, display: Fixtures.macBookID)], Fixtures.macBookID),
+        (false, "2", "2", [], Fixtures.externalID),
+        (
+            true, "1", "focused", [.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID)],
+            Fixtures.externalID
+        ),
+        (true, "2", "focused", [], Fixtures.externalID),
+    ])
+    func `move-workspace swaps, switches or does nothing by where the workspace is shown`(
+        focusOnAW: Bool, workspace: String, display: String, events: [Event], destination: DisplayID
+    ) throws {
+        let state = try moveDesk(focusOnAW: focusOnAW)
+
+        let result = CommandResolver.resolveMoveWorkspace(workspace: workspace, display: display, in: state)
+
+        #expect(result == resolved(events, display: destination))
+    }
+
+    @Test func `with one display, move-workspace switches a hidden workspace there or does nothing`() {
+        var state = Fixtures.launchedState(displays: Fixtures.lidClosed)
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.switchTo(workspace1))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [external: workspace1])
+        #expect(state.workspaces.map(\.id) == [workspace1, workspace2])
+
+        let shown = CommandResolver.resolveMoveWorkspace(workspace: "1", display: "main", in: state)
+        let hidden = CommandResolver.resolveMoveWorkspace(workspace: "2", display: "main", in: state)
+
+        #expect(shown == resolved([], display: external))
+        #expect(hidden == resolved([.switchTo(workspace2, display: external)], display: external))
+    }
+
+    @Test(arguments: [
+        (
+            "7", "main",
+            CommandReply.Failure(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2", "3"])
+        ),
+        (
+            "2", "3",
+            CommandReply.Failure(
+                code: .noSuchDisplay, message: "No display 3",
+                choices: [Fixtures.macBookID.key, Fixtures.externalID.key])
+        ),
+        (
+            "2", "0",
+            CommandReply.Failure(
+                code: .noSuchDisplay, message: "No display 0",
+                choices: [Fixtures.macBookID.key, Fixtures.externalID.key])
+        ),
+        (
+            "2", Fixtures.mainDisplay.id.key,
+            CommandReply.Failure(
+                code: .noSuchDisplay, message: "No display \(Fixtures.mainDisplay.id.key)",
+                choices: [Fixtures.macBookID.key, Fixtures.externalID.key])
+        ),
+        (
+            "mail", "main",
+            CommandReply.Failure(code: .ambiguous, message: "2 workspaces are named mail", choices: ["id:2", "id:3"])
+        ),
+    ])
+    func `move-workspace refuses an unknown workspace or display with Issue 04's codes and choices`(
+        workspace: String, display: String, failure: CommandReply.Failure
+    ) {
+        var state = desk()
+        _ = state.handle(.rename(workspace2, to: "Mail"))
+        _ = state.handle(.rename(workspace3, to: "MAIL"))
+        expectInvariantsHold(state)
+
+        let result = CommandResolver.resolveMoveWorkspace(workspace: workspace, display: display, in: state)
+
+        #expect(result == .failure(failure))
+    }
+
     // MARK: send and zone
 
     /// Arrangement A with Terminal's window 11 in Workspace 1 on the MacBook

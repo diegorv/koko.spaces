@@ -68,10 +68,41 @@ package enum CommandResolver {
             } else {
                 .switchTo(workspace.id, display: display)
             }
-        let other = state.desk.shown.first { $0.key != display && $0.value == workspace.id }?.key
+        let other = state.display(otherThan: display, showing: workspace.id)
         return .success(
             Resolved(
                 events: [event], resolution: CommandResolution(display: other ?? display, isFocusOnly: other != nil)))
+    }
+
+    /// `koko move-workspace`: the display first, then the workspace, then
+    /// where the workspace is shown. On that display already: no events, so
+    /// show all, build mode and the name prompt stay and no focus moves. On
+    /// no display: `switchTo` there, a numbered workspace too, as
+    /// `koko switch` does to a hidden workspace. On another display:
+    /// `swapShownWorkspaces` from that display to this one. `display` is the
+    /// named display in every case.
+    package static func resolveMoveWorkspace(
+        workspace workspaceSelector: String, display displaySelector: String, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        let workspace: Workspace
+        switch self.display(displaySelector, in: state) {
+        case .success(let resolved): display = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        switch self.workspace(workspaceSelector, in: state) {
+        case .success(let resolved): workspace = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        let events: [Event] =
+            if state.desk.shown[display] == workspace.id {
+                []
+            } else if let source = state.display(otherThan: display, showing: workspace.id) {
+                [.swapShownWorkspaces(from: source, to: display)]
+            } else {
+                [.switchTo(workspace.id, display: display)]
+            }
+        return .success(Resolved(events: events, resolution: CommandResolution(display: display, isFocusOnly: false)))
     }
 
     /// `koko send`: the workspace first, so a typo is named even with no

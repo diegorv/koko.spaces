@@ -85,6 +85,11 @@ package enum Event: Equatable, Sendable {
     /// ⌃⌥⌘→ or ⌃⌥⌘←: the target display and the next (or previous) display
     /// swap their shown workspaces.
     case moveShownWorkspace(DisplayDirection)
+    /// `koko move-workspace`: `from` and `to` swap their shown workspaces,
+    /// and `to` becomes the focused display, with the moved workspace's front
+    /// member focused there. The same display twice, or a display that shows
+    /// no workspace, changes nothing.
+    case swapShownWorkspaces(from: DisplayID, to: DisplayID)
     /// The build-mode panel's variant row: arrange the workspace on the
     /// build display `display` by its variant at that index.
     case chooseVariant(Int, on: DisplayID)

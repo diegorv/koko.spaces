@@ -469,4 +469,97 @@ struct MoveWorkspaceTests {
         #expect(state.windows[key(2)]?.display == external)
         #expect(state.workspaces.map(\.members) == workspaces)
     }
+
+    /// The states the swap is checked against the hotkey on.
+    enum SwapSetup: CaseIterable, Sendable {
+        case twoDisplays, showAll, namePrompt, threeDisplays
+    }
+
+    @Test(arguments: SwapSetup.allCases)
+    func `swapping a display with its neighbour gives the same state and effects as the hotkey`(setup: SwapSetup) {
+        let (state, hotkey, swap): (WorkspaceState, Event, Event) =
+            switch setup {
+            case .twoDisplays:
+                (desk(), .moveShownWorkspace(.next), .swapShownWorkspaces(from: macBook, to: external))
+            case .showAll:
+                {
+                    var state = deskWithHidden()
+                    _ = state.handle(.showAll)
+                    return (state, .moveShownWorkspace(.next), .swapShownWorkspaces(from: macBook, to: external))
+                }()
+            case .namePrompt:
+                {
+                    var state = desk()
+                    _ = state.handle(.newWorkspace)
+                    #expect(state.namePrompt != nil)
+                    return (state, .moveShownWorkspace(.next), .swapShownWorkspaces(from: macBook, to: external))
+                }()
+            case .threeDisplays:
+                (
+                    threeDisplays(), .moveShownWorkspace(.previous),
+                    .swapShownWorkspaces(from: macBook, to: rightDisplay.id)
+                )
+            }
+        var (byHotkey, bySwap) = (state, state)
+
+        let hotkeyEffects = byHotkey.handle(hotkey)
+        let swapEffects = bySwap.handle(swap)
+
+        expectInvariantsHold(byHotkey)
+        expectInvariantsHold(bySwap)
+        #expect(bySwap == byHotkey)
+        #expect(swapEffects == hotkeyEffects)
+        #expect(bySwap.desk.shown != state.desk.shown)
+    }
+
+    @Test
+    func
+        `swapping from the AW to the focused MacBook brings the AW's workspace there and focuses its front window`()
+    {
+        var state = desk()
+
+        let effects = state.handle(.swapShownWorkspaces(from: external, to: macBook))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace2, external: workspace1])
+        #expect(state.focusedDisplay == macBook)
+        #expect(
+            effects == [
+                .restore(
+                    window: key(2), binding: notes21,
+                    frame: mapped(TwoDisplayDesk.notesFrame, from: externalDisplay, to: macBookDisplay)),
+                .restore(
+                    window: key(1), binding: terminal11,
+                    frame: mapped(TwoDisplayDesk.terminalFrame, from: macBookDisplay, to: externalDisplay)),
+                .focus(window: key(2), binding: notes21),
+            ])
+    }
+
+    /// Fixture A lacks the plain main display, so its id names a display
+    /// that is not connected.
+    private static let gone = Fixtures.mainDisplay.id
+
+    @Test(arguments: [
+        (false, Fixtures.macBookID, Fixtures.macBookID),
+        (false, Fixtures.macBookID, gone),
+        (false, gone, Fixtures.externalID),
+        (true, Fixtures.externalID, Fixtures.externalID),
+    ])
+    func `swapping a display with itself or with one that is not connected changes nothing`(
+        lidClosed: Bool, source: DisplayID, destination: DisplayID
+    ) {
+        var state =
+            lidClosed
+            ? Fixtures.launchedState(
+                displays: Fixtures.lidClosed,
+                apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, TwoDisplayDesk.terminalFrame)])])
+            : desk()
+        let before = state
+
+        let effects = state.handle(.swapShownWorkspaces(from: source, to: destination))
+
+        expectInvariantsHold(state)
+        #expect(state == before)
+        #expect(effects == [])
+    }
 }

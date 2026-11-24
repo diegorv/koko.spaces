@@ -45,6 +45,17 @@ struct EventLogLineTests {
                 == "#4 switchToPrevious queued 0 shown [37D8832A#0:1] -> [37D8832A#0:1] effects 0")
     }
 
+    @Test func `a swap gives the display it moves from and the one it moves to`() {
+        let line = EventLogLine.processed(
+            .swapShownWorkspaces(from: above, to: laptop), index: 5, queued: 0,
+            shownBefore: [laptop: one, above: two], shownAfter: [laptop: two, above: one],
+            displaysChanged: false, effects: 3)
+        #expect(
+            line
+                == "#5 swapShownWorkspaces from 9C1F04B2#0 to 37D8832A#0 queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:2 9C1F04B2#0:1] effects 3"
+        )
+    }
+
     @Test func `an observation with a display change says so, and gives no shown when shown stays`() {
         let observation = Observation(displays: [])
         let line = EventLogLine.processed(

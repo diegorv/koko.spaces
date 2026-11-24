@@ -697,4 +697,80 @@ struct CommandParserTests {
     ) {
         expectUsage(arguments, problem: problem)
     }
+
+    private static let displayKey = "37D8832A-2D66-02CA-B9F7-8F30A301B230#0"
+
+    private static func moving(
+        _ workspace: String, to display: String, isDryRun: Bool = false, ifRevision: String? = nil,
+        json: Bool = false
+    ) -> CommandParser.Parsed {
+        .socket(
+            .moveWorkspace(workspace: workspace, display: display, isDryRun: isDryRun, ifRevision: ifRevision),
+            json: json)
+    }
+
+    @Test(arguments: [
+        (["move-workspace", "2", "--display", "main"], moving("2", to: "main")),
+        (
+            ["move-workspace", "Mail", "--display", "focused", "--dry-run", "--json"],
+            moving("Mail", to: "focused", isDryRun: true, json: true)
+        ),
+        (
+            ["move-workspace", "id:9", "--if-rev", "68444:13", "--display", displayKey],
+            moving("id:9", to: displayKey, ifRevision: "68444:13")
+        ),
+        (
+            ["move-workspace", "--json", "--display", "2", "--dry-run", "3"],
+            moving("3", to: "2", isDryRun: true, json: true)
+        ),
+        (["move-workspace", "--help"], .help),
+        (["move-workspace", "2", "-h"], .help),
+    ])
+    func `move-workspace takes a workspace, a required display and the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test func `move-workspace --help prints the help with its line and the required display, and never asks the app`()
+    {
+        var didAsk = false
+
+        let outcome = KokoCommand.run(
+            arguments: ["move-workspace", "--help"], stateFilePath: "/nowhere/state.json", readStateFile: { nil },
+            appName: { _ in nil }, version: AppVersion(shortVersion: "0.4.0", build: "57"),
+            ask: { _ in
+                didAsk = true
+                return .notRunning
+            })
+
+        #expect(outcome.status == 0)
+        #expect(outcome.output == KokoCommand.help)
+        #expect(
+            outcome.output.contains(
+                "koko move-workspace <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(outcome.output.contains("--display is required"))
+        #expect(!didAsk)
+    }
+
+    @Test(arguments: [
+        (["move-workspace", "2"], "move-workspace needs --display"),
+        (["move-workspace", "2", "--dry-run"], "move-workspace needs --display"),
+        (["move-workspace", "--display", "main"], "move-workspace needs a workspace"),
+        (["move-workspace", "2", "3", "--display", "main"], "move-workspace takes one workspace: 2 3"),
+        (["move-workspace", "2", "--display"], "--display needs a value"),
+        (["move-workspace", "2", "--display", "main", "--if-rev"], "--if-rev needs a value"),
+        (["move-workspace", "2", "--display", "main", "--yes"], "unknown option for move-workspace: --yes"),
+        (["move-workspace", "2", "--display", "main", "--window", "5"], "unknown option for move-workspace: --window"),
+        (["move-workspace", "2", "--display", "main", "--name", "Mail"], "unknown option for move-workspace: --name"),
+        (
+            ["move-workspace", "2", "--display", "main", "--overwrite"],
+            "unknown option for move-workspace: --overwrite"
+        ),
+    ])
+    func `move-workspace without --display, without a workspace or with a flag it does not take is a usage error`(
+        arguments: [String], problem: String
+    ) {
+        expectUsage(arguments, problem: problem)
+    }
 }

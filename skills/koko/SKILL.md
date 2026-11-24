@@ -31,6 +31,7 @@ Words: a **workspace** is a numbered, named group of windows; each **display** s
 Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>` and `--json`.
 
 - `koko switch <workspace> [--display <display>]`: show a workspace on a display.
+- `koko move-workspace <workspace> --display <display>`: put a workspace on a display; when another display shows it, the two displays swap.
 - `koko send <workspace> --window <key>`: move a window to a workspace.
 - `koko zone <n> --window <key>`: put a window in zone n of its workspace, which a display must show.
 - `koko focus <key>`: raise a shown window and give it the keyboard, on its own display.
@@ -51,9 +52,10 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - After `template` or `variant`, read `koko state` again before the next `zone`: both mint new zone ids. Zone numbers stay the selector.
 - To make a new arrangement, run `koko variant-add <name>`: a copy of the active variant becomes the active one and nothing moves. Then shape it with `koko template` or `koko zone --window`.
 - After deleting a variant, read `koko state` again: the numbers of the variants after it shift down by one, and deleting the active variant changes the zone ids.
-- On two displays, pass `--display` to every command that takes it: `switch`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
+- On two displays, pass `--display` to every command that takes it: `switch`, `move-workspace`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`. `move-workspace` always requires it. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
 - Name the window: `koko send <workspace> --window <key>` and `koko zone <n> --window <key>`. Without `--window` they act on the window koko last saw focused on the focused display, which can be your own terminal and is never "the window you mean". With `--window` the keyboard focus stays where it is.
 - Run `koko focus <key>` last, once `koko state` shows the arrangement you meant, because it takes the keyboard from your terminal. Its reply is `changed: false` and `focusOnly: true`; that is success. `koko state` cannot show whether the window came forward (verify gap).
+- To put a workspace on a display, run `koko move-workspace <workspace> --display '<key>'`. When another display shows it, the two displays swap; when it is hidden, the display switches to it. The keyboard goes to that display. `koko switch` to a workspace another display shows only moves focus (`focusOnly: true`).
 - A `switch` reply with `focusOnly: true` means another display already shows that workspace: the focus moved there, no window moved, and the reply's `display` is that display.
 - No command opens an app. Arrange only windows that are already open (`koko state` lists them), and tell the owner which app to open when one is missing.
 - `koko delete` and `koko variant-delete` need `--yes`, which stands for the confirmation. No command needs the owner's go-ahead first.

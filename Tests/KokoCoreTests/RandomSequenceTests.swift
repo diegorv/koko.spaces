@@ -42,7 +42,9 @@ struct RandomSequenceTests {
     /// variant, none gained, renamed or lost a variant by the CLI's twins
     /// (`koko variant-add`, `variant-rename`, `variant-delete`), no app was
     /// seated or unseated by `seatApp` or `unseatApp` (`koko seat`,
-    /// `koko unseat`), no window was focused by key (`koko focus`), no
+    /// `koko unseat`), no window was focused by key (`koko focus`), no two
+    /// displays swapped their workspaces by `swapShownWorkspaces`
+    /// (`koko move-workspace`), no
     /// accordion stack was laid out, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, never
     /// entered on a display other than the main one, no
@@ -134,6 +136,7 @@ struct RandomSequenceTests {
         var ruledSwitches = 0
         var seatsOnTheOtherDisplay = 0
         var workspaceMoves = 0
+        var displaySwaps = 0
         var zoneSizeReports = 0
         // Six times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, and a template that
@@ -305,6 +308,8 @@ struct RandomSequenceTests {
                 if effects.count == 1, case .focus = effects[0] { windowFocuses += 1 }
             case .moveShownWorkspace:
                 if Self.twoDisplaysSwapped(before: before, after: state) { workspaceMoves += 1 }
+            case .swapShownWorkspaces:
+                if Self.twoDisplaysSwapped(before: before, after: state) { displaySwaps += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
                 .setAccordion, .setAccordionPadding, .appRulesChanged:
                 break
@@ -390,6 +395,7 @@ struct RandomSequenceTests {
         #expect(ruledSwitches > 0, "seed \(seed)")
         #expect(seatsOnTheOtherDisplay > 0, "seed \(seed)")
         #expect(workspaceMoves > 0, "seed \(seed)")
+        #expect(displaySwaps > 0, "seed \(seed)")
         #expect(zoneSizeReports > 0, "seed \(seed)")
     }
 
@@ -531,7 +537,8 @@ struct RandomSequenceTests {
                 .applyVariant, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant,
                 .removeVariant, .seatApp, .unseatApp,
                 .rename, .showAll, .delete, .pointer, .quit,
-                .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace:
+                .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace,
+                .swapShownWorkspaces:
                 break
             }
         }

@@ -37,7 +37,7 @@ final class RandomEngineRun {
     /// The `koko` commands the CLI input sends.
     enum CLICommand: Hashable {
         case `switch`, new, template, variant, save, sendWindow, zoneWindow, focus, ruleSet, ruleRemove, prefer
-        case variantAdd, variantRename, variantDelete, seat, unseat
+        case variantAdd, variantRename, variantDelete, seat, unseat, moveWorkspace
     }
 
     private enum Kind: CaseIterable {
@@ -434,8 +434,10 @@ final class RandomEngineRun {
     /// `variant-rename` or `variant-delete` (`editVariant`), or `koko seat`
     /// or `koko unseat` (`seatOrUnseat`), or `koko send --window`,
     /// `koko zone --window` or `koko focus` (`byWindowKey`), or `koko rule-set`,
-    /// `rule-remove` or `prefer` (`changeRules`); each now and then a dry
-    /// run, with an if-revision that is missing, current or stale.
+    /// `rule-remove` or `prefer` (`changeRules`), or `koko move-workspace`
+    /// with a random workspace and a display selector that is never nil;
+    /// each now and then a dry run, with an if-revision that is missing,
+    /// current or stale.
     private func sendCommand() async -> Input {
         let state = engine.state
         if chance(30) { return await applyOrSave(state) }
@@ -455,6 +457,14 @@ final class RandomEngineRun {
             [workspace.number.map(String.init), "id:\(workspace.id.rawValue)", workspace.name].compactMap { $0 }
         }
         let workspace = chance(85) ? workspaces.randomElement(using: &rng) ?? "1" : "\(number(in: 1...9))"
+        if chance(20) {
+            let request = CommandRequest.moveWorkspace(
+                workspace: workspace, display: displaySelectors(state).randomElement(using: &rng) ?? "main",
+                isDryRun: chance(25),
+                ifRevision: randomIfRevision())
+            await send(request)
+            return .cliRequest(.moveWorkspace)
+        }
         let request = CommandRequest.switch(
             workspace: workspace, display: randomDisplaySelector(state), isDryRun: chance(25),
             ifRevision: randomIfRevision())
@@ -598,8 +608,12 @@ final class RandomEngineRun {
     /// Nil (the focused display) now and then, else a selector that may
     /// name no connected display.
     private func randomDisplaySelector(_ state: WorkspaceState) -> String? {
-        let displays = ["focused", "main", "1", "2", "3", "GONE#0"] + state.displays.map(\.id.key)
-        return chance(40) ? nil : displays.randomElement(using: &rng)
+        chance(40) ? nil : displaySelectors(state).randomElement(using: &rng)
+    }
+
+    /// Every display selector kind, some naming no connected display.
+    private func displaySelectors(_ state: WorkspaceState) -> [String] {
+        ["focused", "main", "1", "2", "3", "GONE#0"] + state.displays.map(\.id.key)
     }
 
     private func randomIfRevision() -> String? {
