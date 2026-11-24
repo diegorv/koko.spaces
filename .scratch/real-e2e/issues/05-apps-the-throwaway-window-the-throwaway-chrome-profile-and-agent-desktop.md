@@ -223,3 +223,5 @@ Test first (each fails before the change):
 ## Comments
 
 - 2026-11-24, from Issue 03 review (finding 4, a nit): `e2e/src/run.ts` finds each scenario's events-log slice by counting `unmet` calls, which depends on the runner calling `unmet` exactly once per scenario, in `selected` order. A runner change would put lines in the wrong slice without any test failing. If this Issue touches `dsl/runner.ts`, give it an `onScenarioStart(id)` hook (or put `events` marks into `ScenarioResult`) instead.
+
+- 2026-11-24, from Issue 02 review (finding 8, a nit), passed on by Issue 04's review because this Issue wires kh into the runner: `e2e/src/safety/owner.ts` gives the owner-input reason as "you used the Mac at HH:MM:SS", without the spec's "during <scenario> step <n>", because the runner does not expose the running step. Add the scenario and step here.
