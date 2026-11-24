@@ -10,6 +10,8 @@ import { makeKokoLife } from "./koko-life";
 import type { Boundary } from "./session";
 import { crashAt } from "./session-harness";
 import { makeExecutor, parseDisplayplacerLine, RestoreFile, restorePlan, runPlan, type PlanStep, type RestoreEntry, type Sink } from "./restore";
+import { FakeDesk, mainKey } from "./fake-desk";
+import { recordOwnerDesk, type RehomeRecord } from "./rehome";
 
 const sink = (): Sink => ({ leftovers: { ownerWindowsNotRehomed: [], appsNotRelaunched: [], settingsNotRestored: [], restoreMismatch: [], other: [] }, banners: [] });
 const isRunningScript = 'application id "dev.diegorv.koko-spaces" is running';
@@ -313,5 +315,241 @@ describe("a crash", () => {
       expect({ at, defaults: mac.kokoDefaults }).toEqual({ at, defaults: ownerDefaults });
       expect({ at, pending: existsSync(mac.paths.pending), running: mac.koko.running }).toEqual({ at, pending: false, running: runningAfter[at] });
     }
+  });
+});
+
+describe("relaunching the owner's apps and re-homing", () => {
+  const relaunchVscode: RestoreEntry = { kind: "relaunch", app: "vscode", bundleId: "com.microsoft.VSCode" };
+  const relaunchWhatsapp: RestoreEntry = { kind: "relaunch", app: "whatsapp", bundleId: "net.whatsapp.WhatsApp" };
+  const suitePid: RestoreEntry = { kind: "pid", pid: 4321, lstart: "Tue Nov 24 10:05:00 2026", name: "kitty", app: "kitty" };
+  const record: RehomeRecord = { schema: 1, takenAt: "", revision: "68444:13", displays: [], windows: [] };
+
+  /** afterARun, with a re-home record written into the backup as the session writes it. */
+  async function withRecord() {
+    const r = await afterARun();
+    writeFileSync(join(r.mac.paths.backup, "rehome.json"), JSON.stringify(record));
+    const manifest: Manifest = { ...r.manifest, extra: [{ name: "rehome.json", sha256: "x" }] };
+    return { ...r, manifest };
+  }
+
+  test("the replay re-homes after the files are restored, koko is relaunched and the owner's apps are relaunched, and before the leftovers diff", async () => {
+    const r = await withRecord();
+    const doc = { schema: 1 as const, runId: "run-1", createdAt: "", entries: [{ kind: "caffeinate", pid: 7, lstart: "x" } as RestoreEntry, relaunchVscode] };
+    const plan = restorePlan(doc, { manifest: r.manifest }, "teardown");
+    expect(plan.map((s) => s.kind)).toEqual(["release-input", "koko-files", "relaunch-koko", "relaunch-app", "rehome", "caffeinate", "retire"]);
+    // With no record in the backup there is nothing to re-home from.
+    expect(restorePlan(doc, { manifest: { ...r.manifest, extra: [] } }, "teardown").map((s) => s.kind)).not.toContain("rehome");
+
+    const order: string[] = [];
+    const seen: { state: string | null; running: boolean; record: RehomeRecord | null; relaunch: unknown }[] = [];
+    const execute = makeExecutor({
+      paths: r.mac.paths,
+      proc: r.proc,
+      koko: r.koko,
+      guard: r.guard,
+      sink: r.sink,
+      relaunchApp: async (e) => {
+        order.push(`relaunch ${e.app}`);
+        return { ok: true };
+      },
+      rehome: async (rec, relaunch) => {
+        order.push("rehome");
+        seen.push({ state: r.mac.file("state.json"), running: r.mac.koko.running, record: rec, relaunch });
+        return { teardown: ['send Visual Studio Code window 41 to "Dev": done'], notRehomed: ["WhatsApp: want free in Notes, have no window (window gone)"], other: [] };
+      },
+    });
+    const lines = await runPlan(plan.filter((s) => s.kind !== "caffeinate"), async (s) => {
+      if (s.kind === "relaunch-koko") order.push("relaunch koko");
+      return execute(s);
+    });
+    expect(order).toEqual(["relaunch koko", "relaunch vscode", "rehome"]);
+    expect(seen).toEqual([{ state: ownerState, running: true, record, relaunch: [{ app: "vscode", bundleId: "com.microsoft.VSCode" }] }]);
+    expect(r.sink.leftovers.ownerWindowsNotRehomed).toEqual(["WhatsApp: want free in Notes, have no window (window gone)"]);
+    const rehomed = lines.find((l) => l.step.kind === "rehome");
+    expect(rehomed).toMatchObject({ ok: false, details: ['send Visual Studio Code window 41 to "Dev": done'] });
+  });
+
+  test("the abort replay re-homes too and leaves suite-launched apps running", async () => {
+    const r = await withRecord();
+    const doc = { schema: 1 as const, runId: "run-1", createdAt: "", entries: [suitePid, relaunchWhatsapp] };
+    const plan = restorePlan(doc, { manifest: r.manifest }, "abort");
+    expect(plan.map((s) => s.kind)).toEqual(["release-input", "koko-files", "relaunch-koko", "relaunch-app", "rehome", "retire"]);
+    let rehomed = 0;
+    const before = r.mac.calls.length;
+    const lines = await runPlan(plan, makeExecutor({ paths: r.mac.paths, proc: r.proc, koko: r.koko, guard: r.guard, sink: r.sink, relaunchApp: async () => ({ ok: true }), rehome: async () => (rehomed++, { teardown: [], notRehomed: [], other: [] }) }));
+    expect(lines.every((l) => l.ok)).toBe(true);
+    expect(rehomed).toBe(1);
+    const sent = r.mac.calls.slice(before).map((c) => c.join(" "));
+    expect(sent.filter((c) => c.includes("4321") || c.includes("kitty") || c.startsWith("kill"))).toEqual([]);
+  });
+
+  test("relaunch entries go through apps.relaunch exactly once", async () => {
+    const r = await withRecord();
+    const doc = { schema: 1 as const, runId: "run-1", createdAt: "", entries: [relaunchWhatsapp, relaunchVscode, relaunchWhatsapp] };
+    const plan = restorePlan(doc, { manifest: r.manifest }, "teardown");
+    expect(plan.filter((s) => s.kind === "relaunch-app").map((s) => s.text)).toEqual([
+      "relaunch WhatsApp and wait for its first window",
+      "relaunch Visual Studio Code and wait for its first window",
+    ]);
+    const relaunched: string[] = [];
+    const execute = makeExecutor({
+      paths: r.mac.paths,
+      proc: r.proc,
+      koko: r.koko,
+      guard: r.guard,
+      sink: r.sink,
+      relaunchApp: async (e) => (relaunched.push(e.app), e.app === "vscode" ? { check: "Visual Studio Code was relaunched but showed no window within 30 s" } : { ok: true }),
+      rehome: async () => ({ teardown: [], notRehomed: [], other: [] }),
+    });
+    await runPlan(plan, execute);
+    expect(relaunched).toEqual(["whatsapp", "vscode"]);
+    expect(r.sink.leftovers.appsNotRelaunched).toEqual(["Visual Studio Code was relaunched but showed no window within 30 s"]);
+  });
+
+  test("e2e:restore --dry-run prints the re-home plan and sends nothing", async () => {
+    const mac = new FakeMac();
+    await crashAt(mac, "fresh-start");
+    const code = (window: Partial<RehomeRecord["windows"][number]>) => ({
+      windowID: 11,
+      pid: 501,
+      bundleId: "com.apple.Terminal",
+      title: "secret-title",
+      app: "Terminal",
+      workspace: { id: 1, number: 1, name: "Code" },
+      display: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
+      placement: "zone" as const,
+      zoneNumber: 1,
+      shown: true,
+      freeFrame: null,
+      ...window,
+    });
+    const fixture: RehomeRecord = { ...record, windows: [code({}), code({ windowID: 4100, pid: 700, bundleId: "com.microsoft.VSCode", app: "Visual Studio Code" })] };
+    writeFileSync(join(mac.paths.backup, "rehome.json"), JSON.stringify(fixture));
+    const manifest = JSON.parse(readFileSync(mac.paths.manifest, "utf8")) as Manifest;
+    writeFileSync(mac.paths.manifest, JSON.stringify({ ...manifest, extra: [{ name: "rehome.json", sha256: "x" }] }));
+    const cli = async () => {
+      const out: string[] = [];
+      const before = mac.calls.length;
+      const code = await restoreCli(["--dry-run"], { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
+      return { code, out, sent: mac.calls.slice(before) };
+    };
+
+    const running = await cli();
+    expect(running.code).toBe(0);
+    expect(running.out).toContain("  4. re-home the owner's windows from the record in the backup");
+    expect(running.out.filter((l) => l.startsWith("re-home:"))).toEqual(['re-home: zone Terminal window 1 into zone 1 of "Code"', "re-home: Visual Studio Code: window gone"]);
+    // The CLI link or the app binary it resolves to.
+    const isKoko = (c: string[]) => c[0]?.endsWith("/koko") === true;
+    expect(running.sent.filter(isKoko).map((c) => c.slice(1).join(" "))).toEqual(["state"]);
+    for (const l of running.out) expect(l).not.toContain("secret-title");
+
+    mac.koko.running = false;
+    const stopped = await cli();
+    expect(stopped.out.filter((l) => l.startsWith("re-home:"))).toEqual(["re-home: after koko is relaunched, 2 recorded windows will be joined"]);
+    expect(stopped.sent.filter(isKoko)).toEqual([]);
+    expect(existsSync(mac.paths.pending)).toBe(true);
+  });
+});
+
+describe("re-homing's failures and wiring", () => {
+  const recorded = (app: string): RehomeRecord["windows"][number] => ({
+    windowID: 11,
+    pid: 501,
+    bundleId: "com.apple.Terminal",
+    title: "secret-title",
+    app,
+    workspace: { id: 1, number: 1, name: "Code" },
+    display: mainKey,
+    placement: "zone",
+    zoneNumber: 1,
+    shown: true,
+    freeFrame: null,
+  });
+
+  test("a re-homing that throws still lists every recorded window as not re-homed", async () => {
+    const r = await afterARun();
+    const rec: RehomeRecord = { schema: 1, takenAt: "", revision: null, displays: [], windows: [recorded("Terminal")] };
+    writeFileSync(join(r.mac.paths.backup, "rehome.json"), JSON.stringify(rec));
+    const execute = makeExecutor({
+      paths: r.mac.paths,
+      proc: r.proc,
+      koko: r.koko,
+      guard: r.guard,
+      sink: r.sink,
+      rehome: async () => {
+        throw new Error("koko state printed no JSON");
+      },
+    });
+    const line = await execute({ kind: "rehome", relaunch: [], text: "re-home" });
+    expect(line).toEqual({ ok: false, line: "the owner's windows re-homed but for 1", details: ["re-homing failed: koko state printed no JSON"] });
+    expect(r.sink.leftovers.ownerWindowsNotRehomed).toEqual(["Terminal: want zone 1 of Code, have unknown (re-homing failed: koko state printed no JSON)"]);
+  });
+
+  test("a re-homing that throws with only displays recorded lists each display and does not pass", async () => {
+    const r = await afterARun();
+    const rec: RehomeRecord = { schema: 1, takenAt: "", revision: null, displays: [{ key: "main", shownWorkspace: { id: 1, number: 1, name: "Code" } }], windows: [] };
+    writeFileSync(join(r.mac.paths.backup, "rehome.json"), JSON.stringify(rec));
+    const execute = makeExecutor({
+      paths: r.mac.paths,
+      proc: r.proc,
+      koko: r.koko,
+      guard: r.guard,
+      sink: r.sink,
+      rehome: async () => {
+        throw new Error("koko state printed no JSON");
+      },
+    });
+    const line = await execute({ kind: "rehome", relaunch: [], text: "re-home" });
+    expect(line).toEqual({ ok: false, line: "the owner's windows re-homed but for 1", details: ["re-homing failed: koko state printed no JSON"] });
+    expect(r.sink.leftovers.other).toEqual(['display main: want "Code" shown, have unknown (re-homing failed: koko state printed no JSON)']);
+  });
+
+  test("the files-restored phase is set on the run's restore file, so a later write keeps it", async () => {
+    const r = await afterARun();
+    const file = RestoreFile.open(r.mac.paths, "run-1", r.mac.clock);
+    const execute = makeExecutor({ paths: r.mac.paths, proc: r.proc, koko: r.koko, guard: r.guard, sink: r.sink, restoreFile: file });
+    await execute(step(r.manifest));
+    await file.add({ kind: "caffeinate", pid: 7, lstart: "x" });
+    await file.putRegistry([]);
+    expect(RestoreFile.read(r.mac.paths)?.filesRestored).toBe(true);
+  });
+
+  test("e2e:restore re-homes with the real runRehome, kh and koko driver behind the real guard", async () => {
+    const desk = new FakeDesk();
+    desk.put(1, { key: 1, windowID: 11, pid: 501, bundleId: "com.apple.Terminal", app: "Terminal", title: "secret-title", zoneNumber: 1, display: mainKey });
+    const rec = await recordOwnerDesk(desk.koko(), desk.kh, desk.mac.clock);
+    const mac = desk.mac;
+    await crashAt(mac, "scenarios");
+    writeFileSync(join(mac.paths.backup, "rehome.json"), JSON.stringify(rec));
+    const manifest = JSON.parse(readFileSync(mac.paths.manifest, "utf8")) as Manifest;
+    writeFileSync(mac.paths.manifest, JSON.stringify({ ...manifest, extra: [{ name: "rehome.json", sha256: "x" }] }));
+    // The owner's koko comes back with Terminal out of its zone.
+    const term = desk.ws(1).windows[0];
+    if (term === undefined) throw new Error("Terminal");
+    term.placement = "free";
+    term.zone = null;
+    const out: string[] = [];
+    // --yes: the run's own koko files are newer than the fake's frozen heartbeat.
+    const code = await restoreCli(["--yes"], { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
+    expect(desk.mutations()).toEqual(["zone 1 --window 1"]);
+    expect(out).toContain("✔ the owner's windows re-homed");
+    expect(out).toContain('  zone Terminal window 1 into zone 1 of "Code": done');
+    expect(code).toBe(0);
+    for (const l of out) expect(l).not.toContain("secret-title");
+  });
+
+  test("e2e:restore --dry-run previews koko as not running when its state cannot be read live", async () => {
+    const desk = new FakeDesk();
+    const rec: RehomeRecord = { schema: 1, takenAt: "", revision: null, displays: [], windows: [recorded("Terminal")] };
+    const mac = desk.mac;
+    await crashAt(mac, "scenarios");
+    writeFileSync(join(mac.paths.backup, "rehome.json"), JSON.stringify(rec));
+    const manifest = JSON.parse(readFileSync(mac.paths.manifest, "utf8")) as Manifest;
+    writeFileSync(mac.paths.manifest, JSON.stringify({ ...manifest, extra: [{ name: "rehome.json", sha256: "x" }] }));
+    desk.state.source = "file";
+    const out: string[] = [];
+    const code = await restoreCli(["--dry-run"], { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
+    expect(code).toBe(0);
+    expect(out.filter((l) => l.startsWith("re-home:"))).toEqual(["re-home: after koko is relaunched, 1 recorded windows will be joined"]);
   });
 });

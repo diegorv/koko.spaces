@@ -3,6 +3,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Proc } from "../core/proc";
+import { chromePreflight, type PreflightLine } from "../drivers/apps";
 import { installedBuild } from "./backup";
 import { describeHolder, inspectLock } from "./lock";
 import type { Paths } from "./paths";
@@ -13,6 +14,12 @@ export type PreflightCheck = { name: string; run(): Promise<PreflightResult> };
 /** Issue 04's `kh session`. `wm` holds the raw `com.apple.WindowManager` values, null for a missing key. */
 export type SessionReading = { locked: boolean; displayAsleep: boolean; hidIdleS: number; wm: Record<string, number | null> };
 export type SessionProbe = { read(): Promise<SessionReading> };
+
+/** Issue 05's app driver at preflight: every process with its bundle id and argv, and owner decision 2's list. */
+export type AppsPreflight = {
+  processes(): Promise<{ pid: number; bundleId: string | null; args: string }[]>;
+  skippedQuits(): Promise<PreflightLine[]>;
+};
 
 export async function preflight(checks: PreflightCheck[]): Promise<{ refusals: { name: string; refusal: string; fix: string }[]; facts: string[] }> {
   const refusals: { name: string; refusal: string; fix: string }[] = [];
@@ -45,8 +52,41 @@ const ok = (fact?: string): PreflightResult => (fact === undefined ? { ok: true 
 const no = (refusal: string, fix: string): PreflightResult => ({ ok: false, refusal, fix });
 const restoreFix = "run `bun run e2e:restore`";
 
-export function defaultChecks(o: { paths: Paths; proc: Proc; session: SessionProbe | null }): PreflightCheck[] {
-  const { paths, proc, session } = o;
+const chromeFix = "quit Google Chrome; the suite runs its own throwaway profile";
+
+/** With the app driver wired, Chrome is judged by `chromePreflight` and the skipped quits become a header fact. */
+export function defaultChecks(o: { paths: Paths; proc: Proc; session: SessionProbe | null; apps?: AppsPreflight }): PreflightCheck[] {
+  const { paths, proc, session, apps } = o;
+  const chrome: PreflightCheck =
+    apps === undefined
+      ? {
+          name: "chrome",
+          async run() {
+            const r = await proc.run(["osascript", "-e", 'application id "com.google.Chrome" is running'], { timeoutMs: 5_000 });
+            return r.stdout.trim() === "false" ? ok() : no("Google Chrome is running", chromeFix);
+          },
+        }
+      : {
+          name: "chrome",
+          async run() {
+            // No throwaway Chrome exists yet, so any Chrome is the owner's.
+            const r = chromePreflight(await apps.processes(), null);
+            // The report adds its own full stop after a refusal.
+            return r.ok ? ok() : no(r.refusal.replace(/\.$/, ""), chromeFix);
+          },
+        };
+  const skipped: PreflightCheck[] =
+    apps === undefined
+      ? []
+      : [
+          {
+            name: "skipped-quits",
+            async run() {
+              const lines = await apps.skippedQuits();
+              return lines.length === 0 ? ok() : ok(`quit steps that will be skipped unless you quit these apps first: ${lines.map((l) => `${l.name} (pid ${l.pid}): ${l.reason}`).join("; ")}`);
+            },
+          },
+        ];
   return [
     {
       name: "pending",
@@ -98,13 +138,8 @@ export function defaultChecks(o: { paths: Paths; proc: Proc; session: SessionPro
         return changes.length === 0 ? ok() : ok(`the run turns off: ${changes.map((c) => `${c.key} (now ${c.prior ?? "missing"})`).join(", ")}`);
       },
     },
-    {
-      name: "chrome",
-      async run() {
-        const r = await proc.run(["osascript", "-e", 'application id "com.google.Chrome" is running'], { timeoutMs: 5_000 });
-        return r.stdout.trim() === "false" ? ok() : no("Google Chrome is running", "quit Google Chrome; the suite runs its own throwaway profile");
-      },
-    },
+    chrome,
+    ...skipped,
     {
       name: "stop",
       async run() {

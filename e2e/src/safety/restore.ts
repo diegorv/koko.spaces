@@ -6,12 +6,15 @@ import { dirname, join } from "node:path";
 import type { Clock } from "../core/clock";
 import type { GuardContext } from "../core/guard";
 import type { Child, Proc } from "../core/proc";
+import { catalog } from "../drivers/app-catalog";
+import type { Entry } from "../drivers/registry";
 import type { RunReport } from "../report/model";
 import { sha256OfFile, type Manifest } from "./backup";
 import { copyFile, moveAside, writeAtomic } from "./fs";
 import type { KokoLife } from "./koko-life";
 import { lstartOf } from "./lock";
 import { kokoBundleId, type Paths } from "./paths";
+import { noneRehomed, type Relaunch, type RehomeOutcome, type RehomeRecord } from "./rehome";
 
 export type RestoreEntry =
   | { kind: "caffeinate"; pid: number; lstart: string }
@@ -19,9 +22,23 @@ export type RestoreEntry =
   /** Owner decision 10; `prior: null` means the key was absent. */
   | { kind: "macos-setting"; domain: "com.apple.WindowManager"; key: string; type: "bool" | "int"; prior: string | null }
   /** Owner decision 9: the `displayplacer` arguments of the restore line `displayplacer list` printed. */
-  | { kind: "arrangement"; args: string[] };
+  | { kind: "arrangement"; args: string[] }
+  /** drivers/registry.ts: the suite's pids, windows and temp folder, and the owner apps it quit. */
+  | Entry;
 
-export type RestoreDoc = { schema: 1; runId: string; createdAt: string; entries: RestoreEntry[] };
+const registryKinds = new Set<string>(["pid", "window", "relaunch", "tmpdir"]);
+
+/** The name of the re-home record (safety/rehome.ts) in the backup, beside the manifest. */
+export const rehomeFile = "rehome.json";
+
+export type RestoreDoc = {
+  schema: 1;
+  runId: string;
+  createdAt: string;
+  entries: RestoreEntry[];
+  /** Set when the restore starts putting the owner's files back: from then on core/guard.ts allows only re-homing. */
+  filesRestored?: true;
+};
 
 export class RestoreFile {
   private constructor(
@@ -46,7 +63,29 @@ export class RestoreFile {
     this.doc.entries.push(entry);
     writeAtomic(this.path, JSON.stringify(this.doc, null, 2));
   }
+
+  /** The registry's `persist`: every registry entry so far replaces the ones on disk, in one atomic write. */
+  async putRegistry(entries: Entry[]): Promise<void> {
+    this.doc.entries = [...this.doc.entries.filter((e) => !registryKinds.has(e.kind)), ...entries];
+    writeAtomic(this.path, JSON.stringify(this.doc, null, 2));
+  }
+
+  /** Sets the phase on this file's doc, so a later `add` or `putRegistry` keeps it. */
+  markFilesRestored(): void {
+    this.doc.filesRestored = true;
+    writeAtomic(this.path, JSON.stringify(this.doc, null, 2));
+  }
 }
+
+/** Writes the phase into the restore file on disk, for a replay that holds no `RestoreFile`; nothing happens when there is none. */
+function markFilesRestored(paths: Paths): void {
+  const doc = RestoreFile.read(paths);
+  if (doc === null) return;
+  writeAtomic(paths.restoreFile, JSON.stringify({ ...doc, filesRestored: true }, null, 2));
+}
+
+/** The guard's `ownerStateLive`, read from the restore file: the owner's files are coming back and `pending/` is not retired. */
+export const ownerStateLive = (paths: Paths): boolean => RestoreFile.read(paths)?.filesRestored === true;
 
 export function readManifest(paths: Paths): Manifest | null {
   return existsSync(paths.manifest) ? (JSON.parse(readFileSync(paths.manifest, "utf8")) as Manifest) : null;
@@ -64,14 +103,17 @@ export type PlanStep = { text: string } & (
   | { kind: "macos-setting"; entry: Extract<RestoreEntry, { kind: "macos-setting" }> }
   | { kind: "koko-files"; manifest: Manifest }
   | { kind: "relaunch-koko" }
+  | { kind: "relaunch-app"; entry: Relaunch }
+  | { kind: "rehome"; relaunch: Relaunch[] }
   | { kind: "caffeinate"; pid: number; lstart: string }
   | { kind: "retire"; name: string }
 );
 
 /**
- * The replay, in an order fixed by kind, not by insertion. Issue 05 adds closing owned windows and quitting
- * suite-launched apps (teardown only) after the release, and relaunching owner apps after koko; Issue 06
- * adds re-homing. `current.manifest` covers a crash between the backup's rename and its restore entry.
+ * The replay, in an order fixed by kind, not by insertion: the owner's apps are relaunched after koko, and
+ * re-homing comes after them, before the leftovers are read. No step closes the suite's windows or quits
+ * its apps, so an abort leaves them running. `current.manifest` covers a crash between the backup's rename
+ * and its restore entry.
  */
 export function restorePlan(file: RestoreDoc | null, current: { manifest: Manifest | null }, mode: PlanMode): PlanStep[] {
   const entries = file?.entries ?? [];
@@ -91,6 +133,15 @@ export function restorePlan(file: RestoreDoc | null, current: { manifest: Manife
     if (manifest.kokoWasRunning) steps.push({ kind: "relaunch-koko", text: "relaunch koko and wait until it is ready and trusted" });
   }
 
+  // One relaunch per app, however many times the run quit it.
+  const relaunch: Relaunch[] = [];
+  for (const e of entries) if (e.kind === "relaunch" && !relaunch.some((r) => r.app === e.app)) relaunch.push({ app: e.app, bundleId: e.bundleId });
+  for (const r of relaunch) steps.push({ kind: "relaunch-app", entry: r, text: `relaunch ${catalog[r.app].name} and wait for its first window` });
+  // `extra` is read from disk: a hand-made manifest may lack it.
+  if (manifest?.kokoWasRunning === true && (manifest.extra ?? []).some((x) => x.name === rehomeFile)) {
+    steps.push({ kind: "rehome", relaunch, text: "re-home the owner's windows from the record in the backup" });
+  }
+
   for (const e of entries) {
     if (e.kind === "caffeinate") steps.push({ kind: "caffeinate", pid: e.pid, lstart: e.lstart, text: `stop caffeinate (pid ${e.pid})` });
   }
@@ -100,8 +151,12 @@ export function restorePlan(file: RestoreDoc | null, current: { manifest: Manife
   return steps;
 }
 
-export type StepLine = { step: PlanStep; ok: boolean; line: string };
-export type Execute = (step: PlanStep) => Promise<{ ok: boolean; line: string }>;
+/** `details` are the lines of a step that does several things (re-homing's commands), for the teardown list. */
+export type StepLine = { step: PlanStep; ok: boolean; line: string; details?: string[] };
+export type Execute = (step: PlanStep) => Promise<{ ok: boolean; line: string; details?: string[] }>;
+
+/** A step's lines as the teardown list and `e2e:restore` print them. */
+export const stepLines = (l: StepLine): string[] => [`${l.ok ? "✔" : "✘"} ${l.line}`, ...(l.details ?? []).map((x) => `  ${x}`)];
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -130,11 +185,27 @@ export type ExecDeps = {
   koko: KokoLife;
   guard: GuardContext;
   sink: Sink;
+  /** The run's open restore file; without one (`e2e:restore`) the phase is written to the file on disk. */
+  restoreFile?: Pick<RestoreFile, "markFilesRestored">;
   /** Issue 04's `kh release-all`. */
   releaseInput?: () => Promise<void>;
   /** The run's own caffeinate child; after a crash there is none. */
   caffeinate?: Child | null;
+  /** Issue 05's `apps.relaunch`. */
+  relaunchApp?: (entry: Relaunch) => Promise<{ ok: true } | { check: string }>;
+  /** safety/rehome.ts `runRehome` with its drivers; `record` is null when the backup's is missing or unreadable. */
+  rehome?: (record: RehomeRecord | null, relaunch: Relaunch[]) => Promise<RehomeOutcome>;
 };
+
+/** The backup's re-home record, or null when it is missing or unreadable. */
+export function readRehomeRecord(paths: Paths): RehomeRecord | null {
+  try {
+    const r = JSON.parse(readFileSync(join(paths.backup, rehomeFile), "utf8")) as RehomeRecord;
+    return r.schema === 1 && Array.isArray(r.windows) && Array.isArray(r.displays) ? r : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The restore line `displayplacer list` prints, split into its double-quoted arguments. */
 export function parseDisplayplacerLine(line: string): string[] {
@@ -207,6 +278,9 @@ export function makeExecutor(d: ExecDeps): Execute {
   }
 
   async function kokoFiles(m: Manifest): Promise<{ ok: boolean; line: string }> {
+    // Before the first file moves: from here the owner's real state is what koko will run on.
+    if (d.restoreFile === undefined) markFilesRestored(paths);
+    else d.restoreFile.markFilesRestored();
     await d.koko.quit();
     let attempt = await putFilesBack(m);
     if (attempt.cameBack) {
@@ -253,6 +327,40 @@ export function makeExecutor(d: ExecDeps): Execute {
     return { ok: true, line: `caffeinate (pid ${pid}) still running, left alone` };
   }
 
+  async function relaunchApp(e: Relaunch): Promise<{ ok: boolean; line: string }> {
+    const name = catalog[e.app].name;
+    let r: { ok: true } | { check: string };
+    try {
+      r = d.relaunchApp === undefined ? { check: `${name} not relaunched: no app driver wired` } : await d.relaunchApp(e);
+    } catch (x) {
+      r = { check: `${name} not relaunched: ${message(x)}` };
+    }
+    if ("ok" in r) return { ok: true, line: `${name} relaunched` };
+    d.sink.leftovers.appsNotRelaunched.push(r.check);
+    return { ok: false, line: r.check };
+  }
+
+  async function rehome(relaunch: Relaunch[]): Promise<{ ok: boolean; line: string; details?: string[] }> {
+    if (d.rehome === undefined) {
+      d.sink.leftovers.ownerWindowsNotRehomed.push("no re-home driver wired");
+      return { ok: false, line: "the owner's windows not re-homed: no re-home driver wired" };
+    }
+    const record = readRehomeRecord(paths);
+    let out: RehomeOutcome;
+    try {
+      out = await d.rehome(record, relaunch);
+    } catch (e) {
+      // runRehome lists what koko stopping leaves; anything else it throws still lists every window and display.
+      const reason = `re-homing failed: ${message(e)}`;
+      const displays = (record?.displays ?? []).flatMap((r) => (r.shownWorkspace === null ? [] : [`display ${r.key}: want "${r.shownWorkspace.name}" shown, have unknown (${reason})`]));
+      out = { teardown: [reason], notRehomed: noneRehomed(record, reason), other: displays };
+    }
+    d.sink.leftovers.ownerWindowsNotRehomed.push(...out.notRehomed);
+    d.sink.leftovers.other.push(...out.other);
+    const n = out.notRehomed.length + out.other.length;
+    return { ok: n === 0, line: n === 0 ? "the owner's windows re-homed" : `the owner's windows re-homed but for ${n}`, details: out.teardown };
+  }
+
   return async (step) => {
     switch (step.kind) {
       case "release-input":
@@ -269,6 +377,10 @@ export function makeExecutor(d: ExecDeps): Execute {
         await d.koko.launch();
         await d.koko.waitReady();
         return { ok: true, line: "koko relaunched, ready and trusted" };
+      case "relaunch-app":
+        return relaunchApp(step.entry);
+      case "rehome":
+        return rehome(step.relaunch);
       case "caffeinate":
         return caffeinate(step.pid, step.lstart);
       case "retire":

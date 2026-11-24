@@ -115,7 +115,10 @@ export async function main(argv: string[], env: Record<string, string | undefine
   const { createSession } = await import("./safety/session");
   const { installSignals, signalExitCodes } = await import("./safety/signals");
   const { createKoko, kokoPreflight } = await import("./drivers/koko");
+  const { makeDrivers } = await import("./drivers/wire");
   const { createEvents } = await import("./oracles/events");
+  const { recordOwnerDesk, runRehome } = await import("./safety/rehome");
+  const { ownerStateLive } = await import("./safety/restore");
   const clock = deps.clock ?? realClock;
   const repoRoot = deps.repoRoot ?? resolve(e2eRoot, "..");
   const paths = pathsOf(deps.home ?? homedir());
@@ -127,7 +130,10 @@ export async function main(argv: string[], env: Record<string, string | undefine
   let logFile: string | null = null;
   const log = (r: ProcLogRecord) => (logFile === null ? pending.push(r) : appendFileSync(logFile, JSON.stringify(r) + "\n"));
   const guard = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null as string[] | null };
-  const proc = deps.proc?.(log, () => guard) ?? makeProc({ guardContext: () => guard, clock, log });
+  // Built after the session, which owns the restore file the registry writes to; read lazily per spawn.
+  let drivers!: ReturnType<typeof makeDrivers>;
+  const guardContext = (): GuardContext => ({ ...guard, ...drivers?.registry.guardFacts(), ownerStateLive: ownerStateLive(paths) });
+  const proc = deps.proc?.(log, guardContext) ?? makeProc({ guardContext, clock, log });
 
   const startedAt = clock.now();
   const git = await gitFacts(proc, repoRoot);
@@ -152,9 +158,30 @@ export async function main(argv: string[], env: Record<string, string | undefine
     git,
     harnessPid: deps.harnessPid ?? process.pid,
     selected,
-    checks: [...defaultChecks({ paths, proc, session: probe }), ...kokoPreflight(kokoCli)],
+    checks: [
+      ...defaultChecks({
+        paths,
+        proc,
+        session: probe,
+        apps: {
+          async processes() {
+            const ps = await proc.run(["ps", "-A", "-o", "pid=,args="], { timeoutMs: 5_000 });
+            const args = new Map(ps.stdout.split("\n").flatMap((l) => {
+              const m = /^\s*(\d+)\s+(.*)$/.exec(l);
+              return m === null ? [] : [[Number(m[1]), m[2] as string] as const];
+            }));
+            return (await drivers.kh.appList()).map((a) => ({ pid: a.pid, bundleId: a.bundle, args: args.get(a.pid) ?? "" }));
+          },
+          skippedQuits: async () => drivers.apps.preflightInfo(await drivers.registry.start()),
+        },
+      }),
+      ...kokoPreflight(kokoCli),
+    ],
     koko,
     owner,
+    recordDesk: () => recordOwnerDesk(kokoCli, drivers.kh, clock),
+    relaunchApp: (e) => drivers.apps.relaunch(e),
+    rehome: (record, relaunch) => runRehome({ koko: kokoCli, kh: drivers.kh, clock }, record, relaunch),
     onStarted() {
       runDir = makeRunDir(paths.runs, runId);
       logFile = join(runDir, "logs", "harness.ndjson");
@@ -183,6 +210,8 @@ export async function main(argv: string[], env: Record<string, string | undefine
       return results;
     },
   });
+
+  drivers = makeDrivers({ run: { proc, clock, runsDir: paths.runs }, runId, restore: session, koko: kokoCli, events });
 
   /** Each scenario that ran gets its slice of the events log in `logs/<id>.events.ndjson`. */
   function writeSlices(results: ScenarioResult[]): void {

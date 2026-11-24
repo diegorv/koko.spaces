@@ -1,13 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FakeClock } from "../core/clock";
+import { classify, type GuardContext } from "../core/guard";
 import type { Proc, RunResult } from "../core/proc";
 import { liveArrangementA } from "../fixtures/koko-state";
 import { parseState } from "../oracles/state";
+import { pathsOf } from "../safety/paths";
+import { RestoreFile } from "../safety/restore";
 import { khBin } from "./kh";
 import type { KhDisplay } from "./kh-types";
+import type { Entry } from "./registry";
 import { makeDrivers } from "./wire";
 
 /** Every argv a fake Proc in this file received. */
@@ -26,7 +30,11 @@ const main: KhDisplay = { cgId: 1, uuid: "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13",
 const aw: KhDisplay = { cgId: 2, uuid: "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21", main: false, name: "AW2724HF", frame: { x: -242, y: -1080, w: 1920, h: 1080 }, visible: { x: -242, y: -1050, w: 1920, h: 1050 } };
 
 /** A desk where koko (pid 68444) focuses the AW, which shows workspace 2 "Web" (the fixture). */
-function setup() {
+function setup(
+  restore: { putRegistry(entries: Entry[]): Promise<void> } = { putRegistry: async () => {} },
+  /** The context core/guard.ts judges each argv in; with none, nothing is judged. */
+  guard?: (d: ReturnType<typeof makeDrivers>) => GuardContext,
+) {
   const clock = new FakeClock(runStart);
   const order: string[] = [];
   type W = { id: number; pid: number; title: string; frame: { x: number; y: number; w: number; h: number } };
@@ -39,6 +47,8 @@ function setup() {
   const proc: Proc = {
     spawned: 0,
     async run(argv) {
+      const verdict = guard === undefined ? { allow: true as const } : classify(argv, guard(drivers));
+      if (!verdict.allow) throw new Error(`guard refused ${argv.join(" ")}: ${verdict.reason}`);
       received.push(argv);
       order.push(argv[0] === khBin ? `kh ${argv.slice(1).join(" ")}` : argv.join(" "));
       clock.advance(10);
@@ -92,7 +102,7 @@ function setup() {
   const drivers = makeDrivers({
     run: { proc, clock, runsDir: mkdtempSync(join(tmpdir(), "wire-runs-")), tmpRoot: mkdtempSync(join(tmpdir(), "wire-tmp-")) },
     runId: "r1",
-    persist: async () => {},
+    restore,
     koko: { ping: async () => ({ app: "0.4.0", ok: true, pid: 68444, protocol: 1, ready: true, revision: "68444:13", trust: "trusted" }), state: async () => state },
     events: {
       mark: () => clock.now(),
@@ -134,6 +144,46 @@ describe("drivers/wire", () => {
     // The sink was registered before the window was used.
     expect(h.drivers.registry.entries().map((e) => e.kind)).toEqual(["tmpdir", "pid", "window"]);
     expect(h.drivers.kh.armedFor).toBe(68444);
+  });
+
+  test("the registry's entries are written through the restore file before the call that registered them returns", async () => {
+    const paths = pathsOf(mkdtempSync(join(tmpdir(), "wire-home-")));
+    mkdirSync(paths.pending, { recursive: true });
+    const file = RestoreFile.open(paths, "r1", new FakeClock(runStart));
+    await file.add({ kind: "caffeinate", pid: 7, lstart: "x" });
+    // What the disk held at each write, and whether the run's temp folder existed yet.
+    const writes: { kinds: string[]; tmpExists: boolean }[] = [];
+    const h = setup({
+      async putRegistry(entries) {
+        await file.putRegistry(entries);
+        const tmp = entries.find((e) => e.kind === "tmpdir");
+        writes.push({ kinds: (RestoreFile.read(paths)?.entries ?? []).map((e) => e.kind), tmpExists: tmp !== undefined && existsSync(tmp.path) });
+      },
+    });
+    await h.drivers.registry.registerRelaunch("whatsapp");
+    expect(RestoreFile.read(paths)?.entries).toEqual([
+      { kind: "caffeinate", pid: 7, lstart: "x" },
+      { kind: "relaunch", app: "whatsapp", bundleId: "net.whatsapp.WhatsApp" },
+    ]);
+    const tmp = await h.drivers.registry.runTmp();
+    expect(existsSync(tmp)).toBe(true);
+    expect(writes).toEqual([
+      { kinds: ["caffeinate", "relaunch"], tmpExists: false },
+      { kinds: ["caffeinate", "relaunch", "tmpdir"], tmpExists: false },
+    ]);
+  });
+
+  test("a wired apps.closeWindow of the sink passes the real guard with the registry's guardFacts, as run.ts builds it", async () => {
+    const h = setup(undefined, (d) => ({ backupHeld: true, ...d.registry.guardFacts() }));
+    await h.drivers.registry.start();
+    await h.drivers.kh.press("ctrl+alt+cmd+1", { global: true, expectLine: /^hotkey switchToNumber 1\b/ });
+    expect(h.order.some((l) => l.startsWith("kh windows close"))).toBe(true);
+    expect(h.wins).toEqual([]);
+
+    // Without the registry's facts the same close is refused.
+    const bare = setup(undefined, () => ({ backupHeld: true }));
+    await bare.drivers.registry.start();
+    await expect(bare.drivers.kh.press("ctrl+alt+cmd+1", { global: true, expectLine: /^hotkey switchToNumber 1\b/ })).rejects.toThrow("kh windows close");
   });
 
   test("bun test never spawns open or kh for real here", () => {

@@ -18,6 +18,11 @@ export type GuardContext = {
   protectedWindows?: number[];
   /** `<tmpdir>/koko-e2e-<runId>/`: the only folder `code -n` may open. */
   runTmp?: string;
+  /**
+   * The restore has started putting the owner's files back and `pending/` is not retired yet, as the restore
+   * file says (safety/restore.ts `ownerStateLive`): only re-homing's own koko mutations may run.
+   */
+  ownerStateLive?: boolean;
 };
 export type Classification = { allow: true } | { allow: false; rule: string; reason: string };
 
@@ -204,16 +209,33 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
     return { allow: true };
   }
 
-  if (program === "koko" && !ctx.backupHeld) {
+  if (program === "koko" && (!ctx.backupHeld || ctx.ownerStateLive === true)) {
     // A flag after `--` is an operand, so it cannot make a mutation look read-only.
     const sep = args.indexOf("--");
     const flags = sep === -1 ? args : args.slice(0, sep);
     const readOnly =
       kokoReads.has(args[0] ?? "") || flags.includes("--help") || flags.includes("--version") || flags.includes("--dry-run");
-    if (!readOnly) return refuse("koko-before-backup", "a koko mutation before the backup is held would change the owner's real state");
+    if (!readOnly && !ctx.backupHeld) return refuse("koko-before-backup", "a koko mutation before the backup is held would change the owner's real state");
+    if (!readOnly && !rehomeMutation(args)) {
+      return refuse("koko-owner-state-live", "the owner's files are back; only re-homing's send --window, zone --window and switch --display may run");
+    }
   }
 
   return { allow: true };
+}
+
+const wsSel = /^(\d+|id:\d+)$/;
+const count = /^\d+$/;
+const displaySel = /^(main|[^#\s]+#\d+)$/;
+
+/** The three shapes safety/rehome.ts builds through the koko driver, `--json` right after the command. */
+function rehomeMutation(args: readonly string[]): boolean {
+  const [cmd, json, target, flag, value, ...rest] = args;
+  if (json !== "--json" || target === undefined || value === undefined || rest.length > 0) return false;
+  if (cmd === "send") return wsSel.test(target) && flag === "--window" && count.test(value);
+  if (cmd === "zone") return count.test(target) && flag === "--window" && count.test(value);
+  if (cmd === "switch") return wsSel.test(target) && flag === "--display" && displaySel.test(value);
+  return false;
 }
 
 /** `app activate`, `windows focus` and `windows close` never reach Herdr or T3 Code, and `close` only the suite's windows. */

@@ -6,6 +6,8 @@ import { renderJson } from "./json";
 import { renderMarkdown } from "./markdown";
 import { makeReport, runVerdict, type CheckResult, type ScenarioResult, type StepResult } from "./model";
 import { writeReport } from "./write";
+import { FakeDesk, mainKey } from "../safety/fake-desk";
+import { recordOwnerDesk, runRehome } from "../safety/rehome";
 
 const check = (o: Partial<CheckResult> & Pick<CheckResult, "name" | "status">): CheckResult => ({
   expect: "it holds",
@@ -215,5 +217,40 @@ describe("report", () => {
     expect(lstatSync(latestLink).isSymbolicLink()).toBe(true);
     expect(readlinkSync(latestLink)).toBe(dir);
     expect(existsSync(join(latestLink, "report.md"))).toBe(true);
+  });
+
+  test("ownerWindowsNotRehomed lines from re-homing render in the Markdown and the JSON from one model, with no window title", async () => {
+    const d = new FakeDesk();
+    const titles = ["secret-term-title", "secret-code-title", "secret-chat-title"];
+    d.put(1, { key: 1, windowID: 11, pid: 501, bundleId: "com.apple.Terminal", app: "Terminal", title: titles[0], zoneNumber: 1, display: mainKey });
+    d.put(3, { key: 41, windowID: 4100, pid: 700, bundleId: "com.microsoft.VSCode", app: "Visual Studio Code", title: titles[1], zoneNumber: 2 });
+    d.put(4, { key: 60, windowID: 6000, pid: 900, bundleId: "net.whatsapp.WhatsApp", app: "WhatsApp", title: titles[2] });
+    const record = await recordOwnerDesk(d.koko(), d.kh, d.mac.clock);
+    for (const w of d.state.workspaces) w.windows = [];
+    // Terminal survived but lost its zone, and koko refuses it; VS Code was not relaunched; WhatsApp came back.
+    d.put(1, { key: 1, windowID: 11, pid: 501, bundleId: "com.apple.Terminal", app: "Terminal", title: titles[0], display: mainKey });
+    d.put(2, { key: 160, windowID: 16000, pid: 1900, bundleId: "net.whatsapp.WhatsApp", app: "WhatsApp", title: "WhatsApp (2)" });
+    d.refuse = (args) => (args[0] === "zone" ? { code: "refused", message: "Zone 1 is held", exit: 4 } : null);
+    const out = await runRehome({ koko: d.koko(), kh: d.kh, clock: d.mac.clock }, record, [{ app: "whatsapp", bundleId: "net.whatsapp.WhatsApp" }]);
+    expect(out.notRehomed).toEqual([
+      "Visual Studio Code: want zone 2 of Dev, have no window (window gone)",
+      "Terminal: want zone 1 of Code, have free in Code (koko refused: Zone 1 is held)",
+    ]);
+
+    const m = model([passing]);
+    m.leftovers.ownerWindowsNotRehomed = out.notRehomed;
+    m.teardown = out.teardown;
+    const md = renderMarkdown(m);
+    const json = renderJson(m);
+    expect(md).toContain(`- Owner windows not re-homed: ${out.notRehomed.join("; ")}`);
+    expect((JSON.parse(json) as typeof m).leftovers.ownerWindowsNotRehomed).toEqual(out.notRehomed);
+    expect(md).toContain('- send WhatsApp window 160 to "Notes": done');
+    // Every argv the run would log to harness.ndjson, as proc logs it.
+    const ndjson = d.mac.calls.map((argv) => JSON.stringify({ argv })).join("\n");
+    for (const title of titles) {
+      expect(md).not.toContain(title);
+      expect(json).not.toContain(title);
+      expect(ndjson).not.toContain(title);
+    }
   });
 });

@@ -229,6 +229,39 @@ describe("guard", () => {
     }
   });
 
+  test("after the files are restored, only rehome's send --window, zone --window and switch --display are allowed, and any other koko mutation is refused", () => {
+    const live: GuardContext = { backupHeld: true, ownerStateLive: true };
+    for (const argv of [
+      ["koko", "send", "--json", "3", "--window", "41"],
+      ["koko", "send", "--json", "id:7", "--window", "41"],
+      ["koko", "zone", "--json", "2", "--window", "41"],
+      ["koko", "switch", "--json", "3", "--display", "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0"],
+      ["koko", "switch", "--json", "id:7", "--display", "main"],
+      ["koko", "ping"],
+      ["koko", "state"],
+      ["koko", "switch", "--json", "--dry-run", "1", "--display", "main"],
+    ]) {
+      expect({ argv, rule: refusedBy(argv, live) }).toEqual({ argv, rule: null });
+    }
+    for (const argv of [
+      ["koko", "switch", "2"],
+      ["koko", "send", "3", "--window", "41"],
+      ["koko", "send", "--json", "Dev", "--window", "41"],
+      ["koko", "send", "--json", "3"],
+      ["koko", "zone", "--json", "2"],
+      ["koko", "zone", "--json", "2", "--window", "41", "--display", "main"],
+      ["koko", "switch", "--json", "3", "--display", "focused"],
+      ["koko", "rename", "--json", "1", "Mine"],
+      ["koko", "delete", "--json", "1", "--yes", "--display", "main"],
+      ["koko", "show-all", "--json"],
+      ["koko", "focus", "--json", "41"],
+    ]) {
+      expect({ argv, rule: refusedBy(argv, live) }).toEqual({ argv, rule: "koko-owner-state-live" });
+    }
+    // Before that phase the same mutations pass once the backup is held.
+    expect(refusedBy(["koko", "rename", "--json", "1", "Mine"], after)).toBeNull();
+  });
+
   test("git, ps and an osascript that asks whether an app id is running pass", () => {
     expect(classify(["git", "rev-parse", "--short=7", "HEAD"], before)).toEqual({ allow: true });
     expect(classify(["ps", "-o", "lstart=", "-p", "1"], before)).toEqual({ allow: true });

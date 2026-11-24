@@ -1,6 +1,6 @@
 // Test-only: a Mac the safety self-tests drive through the real proc and guard. It plays koko, `defaults`,
-// `plutil`, `ps`, `pgrep`, `displayplacer`, `caffeinate`, `log stream` and `git` on a temp home, so no test
-// touches the real desk.
+// `plutil`, `ps`, `pgrep`, `displayplacer`, `caffeinate`, `log stream`, `git` and kh's `app list` and
+// `windows frame` on a temp home, so no test touches the real desk.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -194,6 +194,15 @@ export class FakeMac {
   private answer(argv: string[]): Spawned {
     const [program, ...args] = argv;
     const a = args.join(" ");
+    // Of the catalog's apps only Chrome may run, and every window keeps one frame.
+    if (program?.endsWith("/kh") === true && a === "app list") {
+      const apps = this.chromeRunning ? [{ pid: 777, bundle: "com.google.Chrome", name: "Google Chrome", activationPolicy: "regular" }] : [];
+      return answered(`${JSON.stringify({ apps })}\n`);
+    }
+    if (program?.endsWith("/kh") === true && args[0] === "windows" && args[1] === "frame") {
+      return answered(`${JSON.stringify({ id: Number(args[2]), frame: { x: 40, y: 80, w: 800, h: 600 }, minimized: false, axFound: true })}\n`);
+    }
+    if (program === "ps" && args[0] === "-A") return answered("");
     if (program === "osascript") {
       const script = args[1] ?? "";
       const running = /application id "([^"]+)" is running/.exec(script);

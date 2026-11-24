@@ -16,7 +16,9 @@ import { lstartOf, takeLock } from "./lock";
 import type { OwnerWatch } from "./owner";
 import type { Paths } from "./paths";
 import { preflight, type PreflightCheck } from "./preflight";
-import { arrangementOf, makeExecutor, readManifest, RestoreFile, restorePlan, runPlan, type PlanMode, type RestoreEntry, type Sink } from "./restore";
+import type { Entry } from "../drivers/registry";
+import type { RehomeRecord } from "./rehome";
+import { arrangementOf, makeExecutor, readManifest, rehomeFile, RestoreFile, restorePlan, runPlan, stepLines, type ExecDeps, type PlanMode, type RestoreEntry, type Sink } from "./restore";
 import { defaultSeedTemplates, seedSettings, type SeedFacts, type SeedTemplate } from "./seed";
 import type { SignalName } from "./signals";
 
@@ -71,6 +73,10 @@ export type SessionDeps = {
   seedTemplates?: SeedTemplate[];
   /** Issue 04's `kh release-all`. */
   releaseInput?: () => Promise<void>;
+  /** safety/rehome.ts `recordOwnerDesk`, read while the owner's koko still runs, before it is quit. */
+  recordDesk?: () => Promise<RehomeRecord>;
+  relaunchApp?: ExecDeps["relaunchApp"];
+  rehome?: ExecDeps["rehome"];
   /** Called once preflight passed, before anything is changed: the run folder can be made. */
   onStarted?: () => void;
   runScenarios(hooks: RunnerHooks): Promise<ScenarioResult[]>;
@@ -93,7 +99,12 @@ export type SessionOutcome =
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export function createSession(d: SessionDeps): { run(): Promise<SessionOutcome>; abort(reason: string, signal?: SignalName): void } {
+export function createSession(d: SessionDeps): {
+  run(): Promise<SessionOutcome>;
+  abort(reason: string, signal?: SignalName): void;
+  /** The registry's `persist` (drivers/wire.ts): refused before the run has opened its restore file. */
+  putRegistry(entries: Entry[]): Promise<void>;
+} {
   const { paths, proc, guard, clock, koko, owner } = d;
   const templates = d.seedTemplates ?? defaultSeedTemplates;
   const baselines = d.baselines ?? [{ name: "koko-state", read: async () => ((await koko.isRunning()) ? await koko.stateJson() : null) }];
@@ -101,6 +112,7 @@ export function createSession(d: SessionDeps): { run(): Promise<SessionOutcome>;
   let signal: SignalName | null = null;
   let seed: SeedFacts | null = null;
   let settings: Record<string, unknown> | null = null;
+  let restoreFile: RestoreFile | null = null;
 
   async function readBaselines(path: string): Promise<void> {
     const out: Record<string, unknown> = {};
@@ -132,6 +144,7 @@ export function createSession(d: SessionDeps): { run(): Promise<SessionOutcome>;
 
     const lock = await takeLock({ paths, proc, runId: d.runId, pid: d.harnessPid, clock });
     const file = RestoreFile.open(paths, d.runId, clock);
+    restoreFile = file;
     const caffeinate = proc.start(["caffeinate", "-d", "-i", "-w", String(d.harnessPid)]);
     await file.add({ kind: "caffeinate", pid: caffeinate.pid, lstart: (await lstartOf(proc, caffeinate.pid)) ?? "" });
     const watching = new AbortController();
@@ -149,11 +162,14 @@ export function createSession(d: SessionDeps): { run(): Promise<SessionOutcome>;
         await readBaselines(paths.baselineBefore);
         await boundary("baseline-before");
         const kokoWasRunning = await koko.isRunning();
+        // Quitting unparks every window, so the record is read first; it is written with the backup.
+        const record = kokoWasRunning && d.recordDesk !== undefined ? await d.recordDesk() : null;
         await koko.quit();
         quitOwnersKoko = kokoWasRunning;
         await readBaselines(paths.baselineAfter);
         await boundary("quit");
-        await backup({ paths, proc, runId: d.runId, git: d.git, kokoWasRunning, clock });
+        const extra = record === null ? [] : [{ name: rehomeFile, data: JSON.stringify(record, null, 2) }];
+        await backup({ paths, proc, runId: d.runId, git: d.git, kokoWasRunning, clock, extra });
         await file.add({ kind: "koko-files", backup: paths.backup, kokoWasRunning });
         guard.backupHeld = true;
         await boundary("backup");
@@ -208,7 +224,7 @@ export function createSession(d: SessionDeps): { run(): Promise<SessionOutcome>;
     const plan = restorePlan(file.doc, { manifest }, mode);
     // With no backup the owner's files were never touched, so the plan has no koko-files step and no relaunch.
     if (quitOwnersKoko && manifest === null) plan.splice(plan.length - 1, 0, { kind: "relaunch-koko", text: "relaunch koko and wait until it is ready and trusted" });
-    const lines = await runPlan(plan, makeExecutor({ paths, proc, koko, guard, sink, releaseInput: d.releaseInput, caffeinate }));
+    const lines = await runPlan(plan, makeExecutor({ paths, proc, koko, guard, sink, restoreFile: file, releaseInput: d.releaseInput, caffeinate, relaunchApp: d.relaunchApp, rehome: d.rehome }));
     guard.backupHeld = false;
     return {
       kind: "ran",
@@ -216,7 +232,7 @@ export function createSession(d: SessionDeps): { run(): Promise<SessionOutcome>;
       abortReason: owner.aborting ?? failure,
       signal,
       facts: pre.facts,
-      teardown: lines.map((l) => `${l.ok ? "✔" : "✘"} ${l.line}`),
+      teardown: lines.flatMap(stepLines),
       leftovers: sink.leftovers,
       banners: sink.banners,
     };
@@ -227,6 +243,10 @@ export function createSession(d: SessionDeps): { run(): Promise<SessionOutcome>;
     abort(reason, sig) {
       signal ??= sig ?? null;
       owner.abort(reason);
+    },
+    async putRegistry(entries) {
+      if (restoreFile === null) throw new Error("the registry wrote before the run opened its restore file");
+      await restoreFile.putRegistry(entries);
     },
   };
 }

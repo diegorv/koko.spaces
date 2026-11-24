@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { copyFile, moveAside } from "./fs";
 import { backup, type Manifest } from "./backup";
 import { FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
+import type { RehomeRecord } from "./rehome";
+import { sessionOn } from "./session-harness";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const git = { sha: "abc1234", dirty: true };
@@ -85,5 +87,34 @@ describe("backup", () => {
     const plist = join(mac.paths.kokoApp, "Contents", "Info.plist");
     expect(mac.calls).toContainEqual(["plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", plist]);
     expect(mac.calls).toContainEqual(["plutil", "-extract", "CFBundleVersion", "raw", "-o", "-", plist]);
+  });
+
+  test("rehome.json is read before koko is quit and written into pending/backup.tmp before the rename to pending/backup", async () => {
+    const mac = new FakeMac();
+    const record: RehomeRecord = { schema: 1, takenAt: "t", revision: "68444:13", displays: [], windows: [] };
+    const order: string[] = [];
+    let inTmpBeforeRename = false;
+    mac.onArgv = (argv) => {
+      if (argv[2] === 'tell application id "dev.diegorv.koko-spaces" to quit' && order.length === 1) order.push("quit");
+      // The backup reads koko's build after writing its extras and before the rename.
+      if (argv[0] === "plutil" && existsSync(join(mac.paths.backupTmp, "rehome.json")) && !existsSync(mac.paths.backup)) inTmpBeforeRename = true;
+    };
+    let atBackup: { manifest: Manifest; rehome: string } | null = null;
+    const s = sessionOn(mac, {
+      recordDesk: async () => {
+        order.push(`record, koko running ${mac.koko.running}`);
+        return record;
+      },
+      boundary: async (b) => {
+        if (b === "backup") atBackup = { manifest: JSON.parse(readFileSync(mac.paths.manifest, "utf8")) as Manifest, rehome: readFileSync(join(mac.paths.backup, "rehome.json"), "utf8") };
+      },
+    });
+    await s.session.run();
+    expect(order).toEqual(["record, koko running true", "quit"]);
+    expect(inTmpBeforeRename).toBe(true);
+    expect(atBackup).not.toBeNull();
+    const at = atBackup as unknown as { manifest: Manifest; rehome: string };
+    expect(JSON.parse(at.rehome)).toEqual(record);
+    expect(at.manifest.extra).toEqual([{ name: "rehome.json", sha256: sha(at.rehome) }]);
   });
 });

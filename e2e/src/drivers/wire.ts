@@ -29,13 +29,13 @@ function sinkFrame(visible: KhRect): KhRect {
 export type Drivers = ReturnType<typeof makeDrivers>;
 
 /**
- * `run.runsDir` is the reports folder (safety/paths.ts `runs`); `persist` writes the registry's entries
- * atomically (Issue 06 passes Issue 02's restore file).
+ * `run.runsDir` is the reports folder (safety/paths.ts `runs`). `restore` is the run's restore file
+ * (safety/restore.ts `RestoreFile.putRegistry`): every registry entry is on disk before its call returns.
  */
 export function makeDrivers<K extends { ping(): Promise<Ping>; state(): Promise<KokoState> }>(o: {
   run: { proc: Proc; clock: Clock; runsDir: string; tmpRoot?: string };
   runId: string;
-  persist(entries: Entry[]): Promise<void>;
+  restore: { putRegistry(entries: Entry[]): Promise<void> };
   koko: K;
   events: EventsPort;
 }) {
@@ -65,7 +65,7 @@ export function makeDrivers<K extends { ping(): Promise<Ping>; state(): Promise<
     },
   };
   const kh = createKh({ proc, clock, arming });
-  const registry = createRegistry({ proc, kh, persist: o.persist, runId: o.runId, clock, tmpRoot: o.run.tmpRoot });
+  const registry = createRegistry({ proc, kh, persist: (entries) => o.restore.putRegistry(entries), runId: o.runId, clock, tmpRoot: o.run.tmpRoot });
   const apps = createApps({ proc, kh, registry, clock });
   const desktop = createDesktop({ proc, runsDir: o.run.runsDir, runId: o.runId });
   return { koko: o.koko, kh, apps, desktop, registry };

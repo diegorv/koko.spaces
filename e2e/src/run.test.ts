@@ -7,13 +7,13 @@ import type { RunReport } from "./report/model";
 import { fresh, nothing, pass, scenario } from "./dsl/scenario";
 import { main, type MainDeps } from "./run";
 import { FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
+import { FakeDesk, mainKey } from "./safety/fake-desk";
 import { calmProbe, stillClock } from "./safety/session-harness";
 
 const gate = "koko e2e: the live suite drives this Mac's desk. Set E2E_LIVE=1 to run it; a relay build never does. --list works without it.";
 
 /** A fake Mac (git, koko, defaults…) behind the real proc and guard, and captured output. */
-function setup() {
-  const mac = new FakeMac();
+function setup(mac = new FakeMac()) {
   const requests: SpawnRequest[] = [];
   const out: string[] = [];
   const err: string[] = [];
@@ -100,8 +100,9 @@ describe("run", () => {
       ["git status --porcelain --untracked-files=no", "/repo"],
     ]);
     // Every spawn is the session's own (git, preflight with koko's ping, state, 24 help probes and dry run,
-    // the lock, caffeinate, the events log); the scenario adds none.
-    expect(h.spawned()).toBe(36);
+    // the app list and ps reads of the Chrome and skipped-quit checks, the lock, caffeinate, the events log);
+    // the scenario adds none.
+    expect(h.spawned()).toBe(40);
 
     const dir = runDir(h.mac);
     expect(h.out).toEqual([join(dir, "report.md")]);
@@ -114,9 +115,9 @@ describe("run", () => {
     expect(md).toContain("| harness-00 | The harness writes its report and touches nothing | PASS | 3/0/0 |");
     expect(md).toContain("1. Read the harness clock twice (none: the owner wants each step's reason in the report before trusting any scenario), PASS");
     expect(md).toContain("✔ harness00.c1 clock-moves-forward: the second reading is not earlier than the first");
-    expect(md).toMatch(/✔ harness00\.c2 nothing-spawned: the step spawned no process: 36 spawned/);
+    expect(md).toMatch(/✔ harness00\.c2 nothing-spawned: the step spawned no process: 40 spawned/);
     expect(md).toContain(`ℹ harness00.c3 run-folder: ${dir}`);
-    expect(md).toMatch(/✔ never\.no-process: no process is spawned and no key, click or drag is posted: 36 spawned/);
+    expect(md).toMatch(/✔ never\.no-process: no process is spawned and no key, click or drag is posted: 40 spawned/);
     expect(md).toContain("## Works as built, maybe not as you expect\n\nNone in this run.");
     expect(md).toContain("- Owner windows not re-homed: none");
     expect(md).toContain("## Probe facts\n\nNone in this run.");
@@ -159,6 +160,29 @@ describe("run", () => {
     expect(h.mac.file("state.json")).toBe(ownerState);
     expect(h.mac.file("settings.json")).toBe(ownerSettings);
     expect(h.mac.koko.running).toBe(true);
+  });
+
+  test("with E2E_LIVE=1 the session records the owner's desk and its teardown re-homes it with the real drivers behind the real guard", async () => {
+    const desk = new FakeDesk();
+    desk.put(1, { key: 1, windowID: 11, pid: 501, bundleId: "com.apple.Terminal", app: "Terminal", title: "secret-title", zoneNumber: 1, display: mainKey });
+    // The run's fresh koko shows the fresh desk; the owner's koko comes back with Terminal out of its zone.
+    const owner = desk.state;
+    const freshDesk = new FakeMac().koko.state();
+    desk.mac.koko.state = () => (desk.mac.koko.launches === 1 ? freshDesk : JSON.stringify(owner));
+    desk.mac.onArgv = (argv) => {
+      if (argv[0] === "open" && argv[1] === desk.mac.paths.kokoApp && desk.mac.koko.launches === 1) {
+        const term = owner.workspaces[0]?.windows[0];
+        if (term !== undefined) Object.assign(term, { placement: "free", zone: null });
+      }
+    };
+    const h = setup(desk.mac);
+    expect(await main(["--only", "harness-01"], { E2E_LIVE: "1" }, h.deps)).toBe(0);
+    expect(desk.mutations()).toEqual(["zone 1 --window 1"]);
+    const json = JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8")) as RunReport;
+    expect(json.teardown).toContain("✔ the owner's windows re-homed");
+    expect(json.teardown).toContain('  zone Terminal window 1 into zone 1 of "Code": done');
+    expect(json.leftovers.ownerWindowsNotRehomed).toEqual([]);
+    expect(readFileSync(join(runDir(h.mac), "logs", "harness.ndjson"), "utf8")).not.toContain("secret-title");
   });
 
   test("with E2E_LIVE=1 koko's events log runs from after preflight to the end, and each scenario's slice is written beside the report", async () => {
@@ -288,7 +312,7 @@ describe("run", () => {
     expect(h.err).toEqual([
       "koko e2e: preflight refused the run; nothing was changed.",
       "- session: no session probe. Fix: build kh (Issue 04)",
-      "- chrome: Google Chrome is running. Fix: quit Google Chrome; the suite runs its own throwaway profile",
+      "- chrome: Quit Google Chrome before the run: the suite uses its own throwaway Chrome profile (owner decision 12). Fix: quit Google Chrome; the suite runs its own throwaway profile",
     ]);
     expect(h.out).toEqual([]);
     expect(existsSync(h.mac.paths.e2eRoot)).toBe(false);

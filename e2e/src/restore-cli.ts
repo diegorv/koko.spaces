@@ -6,11 +6,16 @@ import { join } from "node:path";
 import { realClock, type Clock } from "./core/clock";
 import type { GuardContext } from "./core/guard";
 import { makeProc, type Proc } from "./core/proc";
+import { createApps } from "./drivers/apps";
+import { createKh } from "./drivers/kh";
+import { createKoko } from "./drivers/koko";
+import { createRegistry } from "./drivers/registry";
 import { installedBuild, type KokoBuild } from "./safety/backup";
 import { makeKokoLife } from "./safety/koko-life";
 import { inspectLock } from "./safety/lock";
 import { pathsOf } from "./safety/paths";
-import { arrangementOf, makeExecutor, readManifest, RestoreFile, restorePlan, runPlan, type RestoreDoc, type Sink } from "./safety/restore";
+import { previewRehome, runRehome } from "./safety/rehome";
+import { arrangementOf, makeExecutor, ownerStateLive, readManifest, readRehomeRecord, RestoreFile, restorePlan, runPlan, stepLines, type RestoreDoc, type Sink } from "./safety/restore";
 import type { GuardState } from "./safety/session";
 
 export type RestoreCliDeps = {
@@ -44,7 +49,9 @@ export async function main(argv: string[], deps: RestoreCliDeps = {}): Promise<n
   const clock = deps.clock ?? realClock;
   const paths = pathsOf(deps.home ?? homedir());
   const guard: GuardState = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null };
-  const proc = deps.proc?.(() => guard) ?? makeProc({ guardContext: () => guard, clock });
+  // The phase comes from the restore file, so a restore that crashed after the files came back stays in it.
+  const guardContext = (): GuardContext => ({ ...guard, ownerStateLive: ownerStateLive(paths) });
+  const proc = deps.proc?.(guardContext) ?? makeProc({ guardContext, clock });
 
   if (!existsSync(paths.pending)) {
     out("nothing to restore");
@@ -68,7 +75,18 @@ export async function main(argv: string[], deps: RestoreCliDeps = {}): Promise<n
   else out(`backup taken ${age(clock.now() - Date.parse(taken))}`);
   out("plan:");
   plan.forEach((s, i) => out(`  ${i + 1}. ${s.text}`));
-  if (flags.has("--dry-run")) return 0;
+  const koko = makeKokoLife({ proc, paths, clock });
+  const kokoCli = createKoko({ proc, clock, paths });
+  if (flags.has("--dry-run")) {
+    const step = plan.find((s) => s.kind === "rehome");
+    if (step !== undefined) {
+      const record = readRehomeRecord(paths);
+      // A koko that answers no live state is previewed as one that is not running.
+      const live = record !== null && (await koko.isRunning()) ? await kokoCli.state().catch(() => null) : null;
+      for (const l of previewRehome(record, live, step.relaunch)) out(`re-home: ${l}`);
+    }
+    return 0;
+  }
 
   if (manifest !== null) {
     const now = await installedBuild(proc, paths);
@@ -93,10 +111,15 @@ export async function main(argv: string[], deps: RestoreCliDeps = {}): Promise<n
   guard.backupHeld = manifest !== null;
   guard.arrangementArgs = arrangementOf(doc);
   const sink: Sink = { leftovers: { ownerWindowsNotRehomed: [], appsNotRelaunched: [], settingsNotRestored: [], restoreMismatch: [], other: [] }, banners: [] };
-  const koko = makeKokoLife({ proc, paths, clock });
-  const lines = await runPlan(plan, makeExecutor({ paths, proc, koko, guard, sink }));
+  const kh = createKh({ proc, clock, arming: null });
+  // The relaunch registers nothing; the registry is only the app driver's dependency.
+  const apps = createApps({ proc, kh, registry: createRegistry({ proc, kh, persist: async () => {}, runId, clock }), clock });
+  const lines = await runPlan(
+    plan,
+    makeExecutor({ paths, proc, koko, guard, sink, relaunchApp: (e) => apps.relaunch(e), rehome: (record, relaunch) => runRehome({ koko: kokoCli, kh, clock }, record, relaunch) }),
+  );
   guard.backupHeld = false;
-  for (const l of lines) out(`${l.ok ? "✔" : "✘"} ${l.line}`);
+  for (const l of lines) for (const line of stepLines(l)) out(line);
   for (const b of sink.banners) out(`! ${b}`);
   for (const [what, items] of Object.entries(sink.leftovers)) for (const item of items) out(`leftover (${what}): ${item}`);
   return lines.every((l) => l.ok) ? 0 : 1;

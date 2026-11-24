@@ -3,6 +3,7 @@ import type { Clock } from "../core/clock";
 import { runScenarios } from "../dsl/runner";
 import { fresh, nothing, pass, scenario, type Scenario, type Step } from "../dsl/scenario";
 import { harnessPid, type FakeMac } from "./fake-mac";
+import type { RehomeRecord } from "./rehome";
 import { makeKokoLife } from "./koko-life";
 import { createOwnerWatch } from "./owner";
 import { defaultChecks, type SessionProbe } from "./preflight";
@@ -48,6 +49,7 @@ export function sessionOn(
     baselines?: BaselineSource[];
     boundary?: (b: Boundary) => Promise<void>;
     releaseInput?: () => Promise<void>;
+    recordDesk?: () => Promise<RehomeRecord>;
   } = {},
 ) {
   const guard: GuardState = { backupHeld: false, pendingDir: mac.paths.pending, arrangementArgs: null };
@@ -69,6 +71,7 @@ export function sessionOn(
     owner,
     baselines: o.baselines,
     releaseInput: o.releaseInput,
+    recordDesk: o.recordDesk,
     boundary: o.boundary,
     runScenarios:
       o.runScenarios ??

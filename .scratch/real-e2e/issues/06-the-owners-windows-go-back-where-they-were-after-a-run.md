@@ -35,7 +35,7 @@ This Issue also connects Issue 05's drivers to Issue 02's safety code, because i
 
 **Blocked by:** 02, 03, 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -166,11 +166,11 @@ Test first (each fails before the change):
 - `wire.test.ts` (Issue 05's file):
   - `"the registry's entries are written through the restore file before the call that registered them returns"`.
 
-- [ ] Test first: every case named under Test first fails before the change and passes after.
-- [ ] Guard: Issue 02's existing backup, restore and preflight tests still pass unchanged. The only changes to them are the new cases above.
-- [ ] Guard: no title of a recorded window appears in `report.json`, `report.md` or `harness.ndjson` in any test fixture (a check over the rendered output).
-- [ ] `bun run e2e:restore --dry-run` against a temp-dir `pending/` with a `rehome.json` fixture prints the re-home lines, and the fake `Proc` received no koko mutation.
-- [ ] `cd e2e && bun test && bun run typecheck` passes, and so do the typecheck check and the full suite of `.agent-relay-lite/config.json`.
+- [x] Test first: every case named under Test first fails before the change and passes after.
+- [x] Guard: Issue 02's existing backup, restore and preflight tests still pass unchanged. The only changes to them are the new cases above.
+- [x] Guard: no title of a recorded window appears in `report.json`, `report.md` or `harness.ndjson` in any test fixture (a check over the rendered output).
+- [x] `bun run e2e:restore --dry-run` against a temp-dir `pending/` with a `rehome.json` fixture prints the re-home lines, and the fake `Proc` received no koko mutation.
+- [x] `cd e2e && bun test && bun run typecheck` passes, and so do the typecheck check and the full suite of `.agent-relay-lite/config.json`.
 
 ## Comments
 
@@ -181,3 +181,4 @@ Test first (each fails before the change):
 - 2026-11-24, from Issue 05 review round 2 (a minor finding): `e2e/src/core/guard.ts` allows the bare `open -b com.google.Chrome` reopen when any owned suite pid exists, not only a Chrome pid. Put the app in `guardFacts().ownedPids` and add a refused row for a reopen with no owned Chrome pid.
 
 - 2026-11-24, from Issue 03 review (finding 4, a nit), not done by Issue 05 because it did not touch the runner: `e2e/src/run.ts` finds each scenario's events-log slice by counting `unmet` calls, which depends on the runner calling `unmet` exactly once per scenario, in `selected` order. If this Issue touches `dsl/runner.ts` or that part of `run.ts`, give the runner an `onScenarioStart(id)` hook (or put `events` marks into `ScenarioResult`) instead.
+- 2026-11-24, branch `issue/06-the-owners-windows-go-back-where-they-were-after-a-run`: restore now re-homes the owner's recorded windows and displays from `rehome.json` (koko waits, 90 s cap, per-window and per-display leftovers, dry-run lines). Fix round 1 (review.md, CHANGES_REQUESTED): koko going down is caught and every window listed, a stop no longer skips the check, display shown workspaces are checked, free-vs-zoned differences count, the cap counts the waits. Fix round 2 (review-2.md, APPROVED, one nit): a throwing re-home lists each recorded display. Round 3 (review-3.md): APPROVED, no findings. Full suite at 81850cd: swift test passed (395 + 1129 tests), bun test 283 pass, 1 skip, 0 fail, typecheck passed; exit=0 (run 1 had failed static/no-sleep.test.ts on `.sleep(` in rehome.test.ts, fixed).
