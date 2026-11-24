@@ -78,6 +78,24 @@ struct CommandRequestTests {
     }
 
     @Test(arguments: [
+        (
+            CommandRequest.new(name: " Mail ", display: "main", isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"new","display":"main","dryRun":true,"ifRevision":"68444:13","name":" Mail ","protocol":1}"#
+        ),
+        (
+            .new(name: nil, display: nil, isDryRun: false, ifRevision: nil),
+            #"{"command":"new","dryRun":false,"protocol":1}"#
+        ),
+    ])
+    func `new encodes its name, display and flags as one sorted line`(request: CommandRequest, expected: String) throws
+    {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
+    @Test(arguments: [
         (#"{"command":"ping","protocol":2}"#, 2),
         (#"{"command":"warp","protocol":7,"extra":[1]}"#, 7),
     ])

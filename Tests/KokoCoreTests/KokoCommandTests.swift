@@ -215,6 +215,20 @@ struct KokoCommandTests {
         #expect(!didRead)
     }
 
+    @Test(arguments: [["new", "--help"], ["new", "--name", "Mail", "-h"]])
+    func `new --help prints the help, which says new opens no prompt`(arguments: [String]) {
+        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
+
+        #expect(outcome.status == 0)
+        #expect(outcome.output == KokoCommand.help)
+        #expect(
+            outcome.output.contains(
+                "koko new [--name <name>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(outcome.output.contains("no name prompt"))
+        #expect(!didAsk)
+        #expect(!didRead)
+    }
+
     @Test func `help says the data can lag the live desk`() {
         #expect(KokoCommand.help.contains("lag"))
     }
@@ -301,7 +315,7 @@ struct KokoCommandTests {
         (["switch", "-h"], KokoCommand.help, 0), (["switch"], "", 2),
         (["switch", "--json"], usageJSON("switch needs a workspace"), 2),
         (["switch", "2", "--if-rev"], "", 2),
-        (["delete", "3"], "", 2), (["rename", "2", " "], "", 2),
+        (["delete", "3"], "", 2), (["rename", "2", " "], "", 2), (["new", "--name", " "], "", 2),
     ]
 
     /// What a usage error prints on standard output with `--json` among the arguments.

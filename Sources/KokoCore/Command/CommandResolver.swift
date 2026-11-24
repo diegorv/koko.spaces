@@ -167,6 +167,25 @@ package enum CommandResolver {
         .success(Resolved(events: [.showAll], resolution: CommandResolution(display: nil, isFocusOnly: false)))
     }
 
+    /// `koko new`: the display, then `createWorkspace` on it with the name
+    /// as typed, for the core to trim; a nil or blank name gives
+    /// "Workspace n". The core lets names repeat. The reply's `workspace`
+    /// is not known until the events ran: the Engine fills it in with
+    /// `CommandReply.Workspace.added(before:after:)`.
+    package static func resolveNew(
+        name: String?, display displaySelector: String?, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        switch self.display(displaySelector, in: state) {
+        case .success(let resolved): display = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        return .success(
+            Resolved(
+                events: [.createWorkspace(name: name, display: display)],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
     private static func refused(_ message: String) -> CommandReply.Failure {
         CommandReply.Failure(code: .refused, message: message, choices: [])
     }
@@ -238,5 +257,16 @@ package enum CommandResolver {
         let numbered = state.workspaces.compactMap(\.number).sorted().map(String.init)
         let unnumbered = state.workspaces.filter { $0.number == nil }.map(\.id.rawValue).sorted().map { "id:\($0)" }
         return numbered + unnumbered
+    }
+}
+
+extension CommandReply.Workspace {
+    /// The workspace in `after` whose id `before` does not have, as `new`
+    /// replies it; nil when none was added.
+    package static func added(before: WorkspaceState, after: WorkspaceState) -> Self? {
+        let known = Set(before.workspaces.map(\.id))
+        return after.workspaces.first { !known.contains($0.id) }.map {
+            Self(id: $0.id.rawValue, number: $0.number, name: $0.name)
+        }
     }
 }

@@ -869,4 +869,67 @@ struct EngineRequestTests {
         #expect(renamed == mutated(changed: true, revision: "68444:2", display: nil))
         #expect(engine.state.workspaces.first?.name == "Deep work")
     }
+
+    // MARK: koko new
+
+    private func creating(isDryRun: Bool = false) -> CommandRequest {
+        .new(name: "Mail", display: nil, isDryRun: isDryRun, ifRevision: nil)
+    }
+
+    /// The reply of a `new` that created `workspace`, or would have.
+    private func created(revision: String, isDryRun: Bool = false, workspace: CommandReply.Workspace) -> CommandReply {
+        CommandReply(
+            app: app,
+            outcome: .mutation(
+                .init(
+                    changed: true, revision: revision, isDryRun: isDryRun, isFocusOnly: false, display: laptop.id.key,
+                    messages: [], workspace: workspace)))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko new answers with the new workspace's id, number and name`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        file.holdsWrites = true
+        let (writes, start) = (file.writeCount, log.calls.count)
+
+        let replying = Task {
+            let reply = await engine.reply(to: creating(), app: app)
+            log.record(.replied)
+            return reply
+        }
+        await yield { file.writeCount > writes }
+        await yield { log.calls.contains(.replied) }
+        #expect(!log.calls.contains(.replied))
+        file.release()
+        let reply = await replying.value
+
+        #expect(
+            reply == created(revision: "68444:2", workspace: CommandReply.Workspace(id: 2, number: 2, name: "Mail")))
+        #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
+        #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 2))
+        #expect(engine.state.desk.view == .normal)
+        #expect(engine.state.namePrompt == nil)
+    }
+
+    @Test func `a dry-run koko new answers with the id and number it would get and creates nothing`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        await engine.waitForEffects()
+        let (writes, calls, state) = (file.writeCount, windowSystem.calls.count, engine.state)
+
+        let dryRun = await engine.reply(to: creating(isDryRun: true), app: app)
+        await engine.waitForEffects()
+
+        let workspace = CommandReply.Workspace(id: 2, number: 2, name: "Mail")
+        #expect(dryRun == created(revision: "68444:1", isDryRun: true, workspace: workspace))
+        #expect(engine.state.workspaces == state.workspaces)
+        #expect(engine.state == state)
+        #expect(file.writeCount == writes)
+        #expect(windowSystem.calls[calls...].isEmpty)
+
+        let real = await engine.reply(to: creating(), app: app)
+
+        #expect(real == created(revision: "68444:2", workspace: workspace))
+    }
 }

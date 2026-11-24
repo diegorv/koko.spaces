@@ -419,4 +419,163 @@ struct NewWorkspaceTests {
         #expect(state.focusedDisplay == TwoDisplayDesk.external.id)
         #expect(state.targetDisplay == TwoDisplayDesk.external.id)
     }
+
+    // MARK: createWorkspace, koko new's event
+
+    @Test func `createWorkspace shows a named workspace on the display with no prompt and no build mode`() throws {
+        var state = launched(alsoNumbered: [])
+
+        let effects = state.handle(.createWorkspace(name: "  Mail ", display: main))
+
+        expectInvariantsHold(state)
+        let created = try #require(state.workspaces.first { $0.id == WorkspaceID(rawValue: 2) })
+        #expect(created.name == "Mail")
+        #expect(created.number == 2)
+        #expect(created.members == [:])
+        let halves = try #require(BuiltInTemplates.all.first { $0.name == "Halves" })
+        #expect(created.arrangements[state.currentConfiguration]?.zoneLayout?.zones.map(\.rect) == halves.zones)
+        #expect(
+            state.desk
+                == Desk(shown: [main: created.id], previous: [main: WorkspaceID(rawValue: 1)], view: .normal))
+        #expect(state.namePrompt == nil)
+        #expect(NamePromptModel(state) == nil)
+        #expect(
+            effects == [
+                .park(
+                    window: WindowKey(rawValue: 1), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 11),
+                    position: parkPoint),
+                .park(
+                    window: WindowKey(rawValue: 2), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 12),
+                    position: parkPoint),
+                .activateKoko,
+            ])
+    }
+
+    @Test(arguments: [nil, "   "] as [String?])
+    func `createWorkspace with no name is called Workspace n with the lowest free number`(name: String?) throws {
+        var state = launched(alsoNumbered: [2, 4])
+
+        _ = state.handle(.createWorkspace(name: name, display: main))
+
+        expectInvariantsHold(state)
+        let created = try #require(state.desk.shown[main].flatMap { id in state.workspaces.first { $0.id == id } })
+        #expect(created.number == 3)
+        #expect(created.name == "Workspace 3")
+        #expect(state.workspaces.map(\.number) == [1, 2, 3, 4])
+    }
+
+    @Test func `createWorkspace past nine gives an unnumbered workspace`() throws {
+        var state = launched(alsoNumbered: Array(2...9))
+
+        _ = state.handle(.createWorkspace(name: nil, display: main))
+        expectInvariantsHold(state)
+        let first = try #require(state.desk.shown[main].flatMap { id in state.workspaces.first { $0.id == id } })
+        _ = state.handle(.createWorkspace(name: "Scratch", display: main))
+        expectInvariantsHold(state)
+        let second = try #require(state.desk.shown[main].flatMap { id in state.workspaces.first { $0.id == id } })
+
+        #expect(first.number == nil)
+        #expect(first.name == "Workspace 10")
+        #expect(second.number == nil)
+        #expect(second.name == "Scratch")
+        #expect(state.desk.previous[main] == first.id)
+        #expect(state.desk.view == .normal)
+    }
+
+    @Test
+    func
+        `createWorkspace on fixture A shows it on the display named and the other display keeps its workspace`()
+    {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let macBook = TwoDisplayDesk.macBook.id
+        let external = TwoDisplayDesk.external.id
+
+        let effects = state.handle(.createWorkspace(name: "Mail", display: macBook))
+
+        expectInvariantsHold(state)
+        #expect(
+            state.desk
+                == Desk(
+                    shown: [macBook: WorkspaceID(rawValue: 3), external: WorkspaceID(rawValue: 2)],
+                    previous: [macBook: WorkspaceID(rawValue: 1)], view: .normal, buildDisplay: nil))
+        let terminalPark = TwoDisplayDesk.parkPoint(
+            on: TwoDisplayDesk.macBook, app: "com.apple.Terminal", width: TwoDisplayDesk.terminalFrame.width)
+        #expect(
+            effects == [
+                .park(window: WindowKey(rawValue: 1), binding: TwoDisplayDesk.terminal11, position: terminalPark),
+                .activateKoko,
+            ])
+        #expect(state.windows[WindowKey(rawValue: 2)]?.visibility == .shown(frame: TwoDisplayDesk.notesFrame))
+        #expect(state.windows[WindowKey(rawValue: 2)]?.display == external)
+        #expect(state.focusedDisplay == macBook)
+    }
+
+    @Test(arguments: [nil, DisplayID(uuid: "GONE", index: 0)] as [DisplayID?])
+    func `createWorkspace with no display, or one that is not connected, uses the target display`(display: DisplayID?) {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let macBook = TwoDisplayDesk.macBook.id
+        let external = TwoDisplayDesk.external.id
+
+        _ = state.handle(.createWorkspace(name: "Mail", display: display))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: WorkspaceID(rawValue: 1), external: WorkspaceID(rawValue: 3)])
+        #expect(state.desk.previous == [external: WorkspaceID(rawValue: 2)])
+        #expect(state.focusedDisplay == external)
+    }
+
+    enum ModeBeforeCreate: CaseIterable {
+        case showAll, namePrompt
+    }
+
+    @Test(arguments: ModeBeforeCreate.allCases)
+    func `createWorkspace ends show all and an open name prompt`(mode: ModeBeforeCreate) throws {
+        var state = launched(alsoNumbered: [])
+        switch mode {
+        case .showAll:
+            _ = state.handle(.createWorkspace(name: nil, display: main))
+            _ = state.handle(.showAll)
+            #expect(state.desk.view == .showingAll)
+        case .namePrompt:
+            _ = state.handle(.newWorkspace)
+            #expect(state.namePrompt == WorkspaceID(rawValue: 2))
+        }
+        expectInvariantsHold(state)
+
+        _ = state.handle(.createWorkspace(name: nil, display: main))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+        #expect(state.namePrompt == nil)
+        let created = try #require(state.workspaces.first { $0.id == WorkspaceID(rawValue: 3) })
+        #expect(created.number == 3)
+        #expect(state.desk.shown[main] == created.id)
+        #expect(state.desk.previous[main] == WorkspaceID(rawValue: 2))
+        #expect(state.workspaces.first { $0.id == WorkspaceID(rawValue: 2) }?.name == "Workspace 2")
+        // Terminal's windows belong to Workspace 1, which no display shows.
+        #expect(
+            state.windows.mapValues(\.visibility) == [
+                WindowKey(rawValue: 1): .parked(lastShown: terminalFrame),
+                WindowKey(rawValue: 2): .parked(lastShown: vimFrame),
+            ])
+    }
+
+    @Test func `createWorkspace before the first launch changes nothing`() {
+        var state = WorkspaceState()
+
+        #expect(state.handle(.createWorkspace(name: "Mail", display: nil)) == [])
+        #expect(state == WorkspaceState())
+    }
+
+    @Test func `createWorkspace on a display that shows no workspace mints nothing`() {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let macBook = TwoDisplayDesk.macBook.id
+        // Unreachable after launch (invariant 1); built by hand to pin the guard.
+        state.desk.shown[macBook] = nil
+        let before = state
+
+        #expect(state.handle(.createWorkspace(name: "Mail", display: macBook)) == [])
+        #expect(state == before)
+    }
 }

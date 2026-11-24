@@ -30,6 +30,7 @@ package enum CommandParser {
         case "rename": return parseRename(Array(arguments.dropFirst()))
         case "delete": return parseDelete(Array(arguments.dropFirst()))
         case "show-all": return parseShowAll(Array(arguments.dropFirst()))
+        case "new": return parseNew(Array(arguments.dropFirst()))
         default: break
         }
         return switch arguments {
@@ -169,6 +170,29 @@ package enum CommandParser {
             return .usage(problem: "show-all takes no arguments: \(flags.operands.joined(separator: " "))")
         }
         return .socket(.showAll(isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"]), json: flags.json)
+    }
+
+    /// `new [--name <name>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// A name that is blank once trimmed is refused here, as for `rename`;
+    /// any other name is sent as typed, and the core trims it.
+    private static func parseNew(_ arguments: [String]) -> Parsed {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "new", valueFlags: ["--name", "--display", "--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        guard flags.operands.isEmpty else {
+            return .usage(problem: "new takes no arguments: \(flags.operands.joined(separator: " "))")
+        }
+        let name = flags.values["--name"]
+        if let name, name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return .usage(problem: "new needs a name that is not blank")
+        }
+        let request = CommandRequest.new(
+            name: name, display: flags.values["--display"], isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
     }
 
     /// Help, or the usage error for a `--display` anywhere, for a command

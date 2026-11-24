@@ -377,4 +377,34 @@ struct CommandResolverTests {
         let model = try #require(DeleteConfirmationModel(state, deleting: workspace, on: display))
         #expect(model.detail == line)
     }
+
+    // MARK: new
+
+    @Test func `the workspace added since a state is found by id, and none gives nil`() {
+        let state = desk()
+        var copy = state
+        _ = copy.handle(.createWorkspace(name: "Mail", display: macBook))
+
+        #expect(
+            CommandReply.Workspace.added(before: state, after: copy)
+                == CommandReply.Workspace(id: 4, number: 4, name: "Mail"))
+        #expect(CommandReply.Workspace.added(before: state, after: state) == nil)
+    }
+
+    @Test func `new resolves to createWorkspace on the chosen display`() {
+        var state = desk()
+        TwoDisplayDesk.focus(external, in: &state)
+        #expect(state.targetDisplay == external)
+
+        #expect(
+            CommandResolver.resolveNew(name: "Mail", display: "main", in: state)
+                == resolved([.createWorkspace(name: "Mail", display: macBook)], display: macBook))
+        #expect(
+            CommandResolver.resolveNew(name: nil, display: nil, in: state)
+                == resolved([.createWorkspace(name: nil, display: external)], display: external))
+        #expect(
+            CommandResolver.resolveNew(name: nil, display: "GONE#0", in: state)
+                == .failure(
+                    CommandReply.Failure(code: .noSuchDisplay, message: "No display GONE#0", choices: connectedKeys)))
+    }
 }

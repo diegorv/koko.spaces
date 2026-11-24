@@ -21,6 +21,7 @@ package enum KokoCommand {
                koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
                koko delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko show-all [--dry-run] [--if-rev <revision>] [--json]
+               koko new [--name <name>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko --version
 
         Prints koko's desk as JSON for agents and scripts: the displays and the
@@ -73,6 +74,14 @@ package enum KokoCommand {
         every window on screen, as the menu's Show all does.
         To leave show all, use koko switch. All three take --dry-run, --if-rev and
         --json as koko switch does; only delete takes --display.
+
+        koko new creates a workspace and shows it at once on a display (focused by
+        default), as a switch to it would, with no name prompt and no build mode.
+        It takes the lowest free number from 1 to 9, or none when all nine are
+        taken, and the name given, else "Workspace n"; a blank --name is a usage
+        error. The reply's workspace holds its id, number and name; with --dry-run,
+        the ones it would get. It takes --dry-run, --if-rev and --json as koko
+        switch does.
 
         Exit status: 0 done or printed, 1 no state file or one that cannot be read,
         2 usage, 3 no such workspace, display or zone, or an ambiguous name, 4 koko is

@@ -24,7 +24,7 @@ The reply's `workspace` is `{"id", "number", "name"}` of the new workspace. `num
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -119,11 +119,13 @@ Test first (each fails before the change):
   - The reply's `workspace` equals what a real run then returns. `changed` is true and the revision is kept.
   - `engine.state.workspaces` is unchanged, nothing is written, and `FakeWindowSystem.calls` is empty.
 
-- [ ] Test first: every case named in Notes fails before the change and passes after.
-- [ ] Guard (passes before and after): the existing `NewWorkspaceTests`, `OtherDisplayWorkspaceTests`, `NamePromptModelTests` and `SwitchTests` cases pass unchanged. ⌃⌥⌘N and the menu's New workspace still open the prompt and enter build mode.
-- [ ] A `createWorkspaces` counter in `RandomSequenceTests` is > 0 for the three seeds. Every other guard counter stays > 0, and the invariants hold at every step. `EngineRandomSequenceTests` sees the new input for every seed.
-- [ ] `docs/spec/cli.md` gains `new`: its flags, the numbering and name rules, the reply's `workspace`, the dry run, and that it opens no prompt and enters no build mode.
-- [ ] `docs/spec/workspaces.md`: the intro (`:3`) and the numbering section (`:27`) say that `koko new` creates a workspace without the prompt, shown at once on the display it names. Add a link to `docs/spec/cli.md`, with the evidence (files and test names).
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named in Notes fails before the change and passes after.
+- [x] Guard (passes before and after): the existing `NewWorkspaceTests`, `OtherDisplayWorkspaceTests`, `NamePromptModelTests` and `SwitchTests` cases pass unchanged. ⌃⌥⌘N and the menu's New workspace still open the prompt and enter build mode.
+- [x] A `createWorkspaces` counter in `RandomSequenceTests` is > 0 for the three seeds. Every other guard counter stays > 0, and the invariants hold at every step. `EngineRandomSequenceTests` sees the new input for every seed.
+- [x] `docs/spec/cli.md` gains `new`: its flags, the numbering and name rules, the reply's `workspace`, the dry run, and that it opens no prompt and enters no build mode.
+- [x] `docs/spec/workspaces.md`: the intro (`:3`) and the numbering section (`:27`) say that `koko new` creates a workspace without the prompt, shown at once on the display it names. Add a link to `docs/spec/cli.md`, with the evidence (files and test names).
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-23, branch `issue/07-koko-new-creates-a-named-workspace-without-the-prompt`: `koko new [--name] [--display] [--dry-run]` creates a workspace via `createWorkspace(named:on:)`, shows it at once with no prompt or build mode, and replies with its `{id, number, name}`; the random runs send it; `docs/spec/cli.md` and `docs/spec/workspaces.md` document it. Review round 1 APPROVED (three fixes applied: source citation in workspaces.md, RandomEngineRun note in cli.md, new test for a display that shows nothing); round 2 APPROVED with no findings. Full suite `swift test` at 75a5c6d: exit 0, 1016 tests in 79 suites passed.

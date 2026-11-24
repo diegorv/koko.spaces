@@ -86,6 +86,8 @@ extension WorkspaceState {
             return sendFrontWindow(toNumber: number)
         case .newWorkspace:
             return newWorkspace()
+        case .createWorkspace(let name, let display):
+            return (connected(display) ?? targetDisplay).map { createWorkspace(named: name, on: $0) } ?? []
         case .cancelNewWorkspace:
             return cancelNewWorkspace()
         case .setBuildMode(let isOn):

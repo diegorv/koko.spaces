@@ -89,6 +89,7 @@ package enum EventLogLine {
         case .putFrontWindowInZone(let zone): "putFrontWindowInZone \(zone)"
         case .sendFrontWindow(let number): "sendFrontWindow \(number)"
         case .newWorkspace: "newWorkspace"
+        case .createWorkspace: "createWorkspace"
         case .cancelNewWorkspace: "cancelNewWorkspace"
         case .setBuildMode(let isOn): "setBuildMode \(isOn)"
         case .toggleBuildMode: "toggleBuildMode"
@@ -114,9 +115,9 @@ package enum EventLogLine {
         switch event {
         case .switchTo, .switchToNumber, .switchToPrevious: true
         case .launched, .observed, .parkLanded, .activated, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
-            .newWorkspace, .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .setAccordion,
-            .setAccordionPadding, .appRulesChanged, .cycleVariant, .moveShownWorkspace, .chooseVariant, .addVariant,
-            .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit:
+            .newWorkspace, .createWorkspace, .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate,
+            .setAccordion, .setAccordionPadding, .appRulesChanged, .cycleVariant, .moveShownWorkspace, .chooseVariant,
+            .addVariant, .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit:
             false
         }
     }

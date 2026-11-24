@@ -5,8 +5,14 @@ extension Engine {
     /// `resolve` runs `resolver` against the state on the loop, so the
     /// trust, ready and if-revision checks stay the Engine's and the
     /// selectors meet the current desk. A refusal carries the revision.
+    /// `refine`, when given, sets what the resolution can only learn from
+    /// the state after the events (`EngineResolution.refine`).
     func commandReply(
         app: String, ifRevision: String?, isDryRun: Bool,
+        refine: (
+            @MainActor @Sendable (CommandResolution, _ before: WorkspaceState, _ after: WorkspaceState) ->
+                CommandResolution
+        )? = nil,
         resolver:
             @escaping @MainActor @Sendable (WorkspaceState) -> Result<
                 CommandResolver.Resolved, CommandReply.Failure
@@ -17,7 +23,8 @@ extension Engine {
             case .success(let resolved):
                 .success(
                     EngineResolution(
-                        events: resolved.events, messages: resolved.messages, payload: resolved.resolution))
+                        events: resolved.events, messages: resolved.messages, payload: resolved.resolution,
+                        refine: refine))
             case .failure(let failure):
                 .failure(.refused(code: failure.code, message: failure.message, choices: failure.choices))
             }

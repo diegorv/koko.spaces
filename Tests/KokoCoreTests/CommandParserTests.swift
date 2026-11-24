@@ -246,4 +246,39 @@ struct CommandParserTests {
     func `rename, delete and show-all --help are help`(arguments: [String]) {
         #expect(CommandParser.parse(arguments) == .help)
     }
+
+    // MARK: new
+
+    @Test(arguments: [
+        (
+            ["new"],
+            CommandParser.Parsed.socket(.new(name: nil, display: nil, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (
+            ["new", "--name", "Mail"],
+            .socket(.new(name: "Mail", display: nil, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (
+            ["new", "--name", "Mail", "--display", "main", "--dry-run", "--json", "--if-rev", "1:2"],
+            .socket(.new(name: "Mail", display: "main", isDryRun: true, ifRevision: "1:2"), json: true)
+        ),
+        (
+            ["new", "--name", " Mail "],
+            .socket(.new(name: " Mail ", display: nil, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (["new", "--help"], .help),
+        (["new", "--name", "  "], .usage(problem: "new needs a name that is not blank")),
+        (["new", "Mail"], .usage(problem: "new takes no arguments: Mail")),
+        (["new", "--name"], .usage(problem: "--name needs a value")),
+        (["new", "--bogus"], .usage(problem: "unknown option for new: --bogus")),
+    ])
+    func `new takes a name, a display and the mutation flags, and a blank name is a usage error`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        guard case .usage(let problem?) = expected else {
+            #expect(CommandParser.parse(arguments) == expected)
+            return
+        }
+        expectUsage(arguments, problem: problem)
+    }
 }

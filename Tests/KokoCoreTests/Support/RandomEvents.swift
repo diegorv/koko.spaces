@@ -10,7 +10,8 @@ import KokoCore
 /// settings' app rules, a relaunch now and then with a variant added by hand
 /// to settings.json; the user activates apps
 /// (⌘Tab, the Dock), switches workspaces,
-/// creates new ones and confirms or cancels their name prompt, presses the
+/// creates new ones and confirms or cancels their name prompt, or creates
+/// them without it (`koko new`), presses the
 /// switch, send and show-all hotkeys, enters and leaves build mode, picks
 /// templates, marks zones accordion, adds, chooses, deletes and cycles
 /// variants, renames and
@@ -171,8 +172,8 @@ struct RandomEvents {
     /// workspace behind it, or the switch URL with a display now and then,
     /// connected or gone (`switchDisplay`), ⌃⌥⌘⇧ and a digit, mostly another workspace's,
     /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘ and an F-key (`zoneNumber`), ⌃⌥⌘→ or ⌃⌥⌘←
-    /// (`workspaceMove`), or a workspace deleted from the menu or the
-    /// build-mode panel.
+    /// (`workspaceMove`), a workspace deleted from the menu or the
+    /// build-mode panel, or `koko new` (`createdWorkspace`).
     /// A send mostly comes right after the user focuses a shown member of the
     /// target display's workspace, so that there is a front window to send,
     /// and now and then goes to a workspace another display shows.
@@ -193,7 +194,8 @@ struct RandomEvents {
             if roll < 0.085 { return deletion(state) }
             if roll < 0.09 { return .switchToPrevious }
             if roll < 0.095 { return .cycleZone }
-            return roll < 0.1 ? .putFrontWindowInZone(zoneNumber(state)) : nil
+            if roll < 0.1 { return .putFrontWindowInZone(zoneNumber(state)) }
+            return roll < 0.105 ? createdWorkspace(state) : nil
         }
         let source = state.targetWorkspace
         var number = digit(mostlyOneOf: state.workspaces.filter { $0.id != source?.id })
@@ -210,6 +212,14 @@ struct RandomEvents {
         else { return .sendFrontWindow(toNumber: number) }
         pendingSend = number
         return .activated(pid: front.binding.pid, focusedWindow: front.binding.windowID)
+    }
+
+    /// `koko new`, named, unnamed or with a blank name, on a display that
+    /// is connected, gone or nil (`switchDisplay`).
+    private mutating func createdWorkspace(_ state: WorkspaceState) -> Event {
+        let names: [String?] = ["Mail", nil, "   "]
+        return .createWorkspace(
+            name: names[Int.random(in: names.indices, using: &hotkeys)], display: switchDisplay(state))
     }
 
     /// While the name prompt is open, now and then Esc, which cancels the

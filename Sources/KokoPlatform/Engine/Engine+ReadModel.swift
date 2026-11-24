@@ -44,6 +44,15 @@ extension Engine {
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { _ in
                 CommandResolver.resolveShowAll()
             }
+        case .new(let name, let display, let isDryRun, let ifRevision):
+            return await commandReply(
+                app: app, ifRevision: ifRevision, isDryRun: isDryRun,
+                refine: { resolution, before, after in
+                    var resolution = resolution
+                    resolution.workspace = .added(before: before, after: after)
+                    return resolution
+                },
+                resolver: { state in CommandResolver.resolveNew(name: name, display: display, in: state) })
         case .ping:
             let ping = await read { state, revision in
                 CommandReply.Ping(pid: self.pid, isReady: state.isLaunched, trust: self.trust, revision: revision)

@@ -39,6 +39,12 @@ package enum Event: Equatable, Sendable {
     case sendFrontWindow(toNumber: Int)
     /// Create the next numbered, empty workspace and start building it.
     case newWorkspace
+    /// `koko new`: create a workspace as `newWorkspace` mints one, named
+    /// `name` once trimmed (nil or blank keeps "Workspace n"), and show it
+    /// on `display` with the effects of a switch there, with no name prompt
+    /// and no build mode. Nil, or a display that is not connected, means the
+    /// target display.
+    case createWorkspace(name: String?, display: DisplayID?)
     /// Cancel or Esc at the name prompt: discard the new workspace and switch back.
     case cancelNewWorkspace
     /// Enter (true) or leave (false) build mode for the active workspace.

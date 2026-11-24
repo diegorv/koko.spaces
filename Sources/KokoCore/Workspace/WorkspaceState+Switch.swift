@@ -84,6 +84,22 @@ extension WorkspaceState {
         return reassertEveryDisplay()
     }
 
+    /// The `createWorkspace` rule, `koko new`'s: a workspace minted as
+    /// `newWorkspace` mints one, renamed to `name` when one is given (the
+    /// `rename` rule trims it and ignores a blank one), then shown on
+    /// `display` by `switchTo(_:on:)`, whose effects it returns: the
+    /// workspace `display` showed becomes its `previous` and its windows
+    /// are parked, show all, build mode and the name prompt end (a prompted
+    /// workspace stays, as for any switch), and with no member to focus koko
+    /// is activated. No prompt opens and build mode is not entered. A
+    /// display that shows no workspace gets none, so nothing is minted.
+    mutating func createWorkspace(named name: String?, on display: DisplayID) -> [Effect] {
+        guard desk.shown[display] != nil else { return [] }
+        let workspace = mintWorkspace()
+        if let name { _ = rename(workspace, to: name) }
+        return switchTo(workspace, on: display)
+    }
+
     /// Adds an empty workspace with the lowest free number from 1 to 9
     /// (none when all nine are taken), named after it, with a copy of the
     /// default template as its zone layout, and returns its id. It is

@@ -20,7 +20,7 @@ final class RandomEngineRun {
         case appActivated, focusChanged
         case menuSwitch, menuNewWorkspace
         /// A `koko` command sent through `perform`, as the command socket sends it.
-        case cliRequest
+        case cliRequest(CLICommand)
         case pointerDown, pointerDrag, pointerUp
         case callsHeld, callsReleased, nextCallFails, appStopsAnswering, appAnswersAgain
         case clockAdvanced(isPastTitleWriteDelay: Bool)
@@ -32,6 +32,11 @@ final class RandomEngineRun {
         case quit
         /// The input found nothing to act on (no window to close, a menu that is disabled).
         case nothing
+    }
+
+    /// The `koko` commands the CLI input sends.
+    enum CLICommand: Hashable {
+        case `switch`, new
     }
 
     private enum Kind: CaseIterable {
@@ -421,28 +426,49 @@ final class RandomEngineRun {
         return .menuNewWorkspace
     }
 
-    /// `koko switch` with a random workspace and display selector, each
-    /// mostly one that exists, now and then a dry run, and an if-revision
-    /// that is missing, current or stale.
+    /// Mostly `koko switch` with a random workspace and display selector,
+    /// each mostly one that exists, now and then `koko new` with a name or
+    /// none on a random display selector; either now and then a dry run,
+    /// with an if-revision that is missing, current or stale.
     private func sendCommand() async -> Input {
         let state = engine.state
+        if chance(20) {
+            let names: [String?] = ["Mail", nil, " Code "]
+            let request = CommandRequest.new(
+                name: names.randomElement(using: &rng) ?? nil, display: randomDisplaySelector(state),
+                isDryRun: chance(25), ifRevision: randomIfRevision())
+            await send(request)
+            return .cliRequest(.new)
+        }
         let workspaces = state.workspaces.flatMap { workspace in
             [workspace.number.map(String.init), "id:\(workspace.id.rawValue)", workspace.name].compactMap { $0 }
         }
         let workspace = chance(85) ? workspaces.randomElement(using: &rng) ?? "1" : "\(number(in: 1...9))"
-        let displays = ["focused", "main", "1", "2", "3", "GONE#0"] + state.displays.map(\.id.key)
-        let display = chance(40) ? nil : displays.randomElement(using: &rng)
-        let ifRevision: String? =
-            switch number(in: 0...3) {
-            case 0: engine.revision
-            case 1: "0:0"
-            default: nil
-            }
         let request = CommandRequest.switch(
-            workspace: workspace, display: display, isDryRun: chance(25), ifRevision: ifRevision)
+            workspace: workspace, display: randomDisplaySelector(state), isDryRun: chance(25),
+            ifRevision: randomIfRevision())
+        await send(request)
+        return .cliRequest(.switch)
+    }
+
+    /// Nil (the focused display) now and then, else a selector that may
+    /// name no connected display.
+    private func randomDisplaySelector(_ state: WorkspaceState) -> String? {
+        let displays = ["focused", "main", "1", "2", "3", "GONE#0"] + state.displays.map(\.id.key)
+        return chance(40) ? nil : displays.randomElement(using: &rng)
+    }
+
+    private func randomIfRevision() -> String? {
+        switch number(in: 0...3) {
+        case 0: engine.revision
+        case 1: "0:0"
+        default: nil
+        }
+    }
+
+    private func send(_ request: CommandRequest) async {
         let reply = await engine.reply(to: request, app: "random")
         if case .mutation(let mutation) = reply.outcome, mutation.changed, !mutation.isDryRun { commandChanges += 1 }
-        return .cliRequest
     }
 
     private func usePointer() -> Input {

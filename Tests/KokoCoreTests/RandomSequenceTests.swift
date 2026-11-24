@@ -40,7 +40,8 @@ struct RandomSequenceTests {
     /// variant, no accordion stack was laid out, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, never
     /// entered on a display other than the main one, no
-    /// workspace renamed or no new workspace cancelled, or in which show all
+    /// workspace renamed, no new workspace cancelled or none created without
+    /// the prompt (`koko new`), or in which show all
     /// never restored a window and never ended, or no workspace, active or
     /// not, was deleted and no delete refused for want of a spare workspace,
     /// or in which no display was plugged in or unplugged, no lid closed and
@@ -80,6 +81,7 @@ struct RandomSequenceTests {
         var sends = 0
         var crossDisplaySends = 0
         var newWorkspaces = 0
+        var createWorkspaces = 0
         var cancels = 0
         var buildModeEntries = 0
         var buildModeExits = 0
@@ -205,6 +207,12 @@ struct RandomSequenceTests {
                 if effects.contains(where: { if case .restore = $0 { true } else { false } }) { crossDisplaySends += 1 }
             case .newWorkspace:
                 newWorkspaces += 1
+            case .createWorkspace:
+                if state.workspaces.count > before.workspaces.count, state.desk.view != .building,
+                    state.namePrompt == nil
+                {
+                    createWorkspaces += 1
+                }
             case .cancelNewWorkspace:
                 if state.workspaces.count < before.workspaces.count { cancels += 1 }
             case .setBuildMode, .toggleBuildMode:
@@ -282,6 +290,7 @@ struct RandomSequenceTests {
         #expect(sends > 0, "seed \(seed)")
         #expect(crossDisplaySends > 0, "seed \(seed)")
         #expect(newWorkspaces > 0, "seed \(seed)")
+        #expect(createWorkspaces > 0, "seed \(seed)")
         #expect(cancels > 0, "seed \(seed)")
         #expect(buildModeEntries > 0, "seed \(seed)")
         #expect(buildModeExits > 0, "seed \(seed)")
@@ -453,7 +462,7 @@ struct RandomSequenceTests {
                     outcomes[.comebackRestore, default: 0] += 1
                 }
             case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
-                .sendFrontWindow, .newWorkspace, .cancelNewWorkspace,
+                .sendFrontWindow, .newWorkspace, .createWorkspace, .cancelNewWorkspace,
                 .setBuildMode, .toggleBuildMode, .chooseTemplate, .cycleVariant, .chooseVariant, .addVariant,
                 .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit, .parkLanded,
                 .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace:
@@ -476,7 +485,8 @@ struct RandomSequenceTests {
         state.mainDisplay.flatMap { state.desk.shown[$0.id] }
     }
 
-    /// For a switch event outside show all, with two displays or more, that
+    /// For a switch event, or a `createWorkspace`, which switches to the
+    /// workspace it creates, outside show all, with two displays or more, that
     /// changed `desk.shown`: whether it changed one display's entry alone and
     /// left every window shown on another display where it was, with no
     /// effect. Nil for any other step. Show all is left out: ending it parks
@@ -487,7 +497,7 @@ struct RandomSequenceTests {
         event: Event, before: WorkspaceState, after: WorkspaceState, effects: [Effect]
     ) -> Bool? {
         switch event {
-        case .switchTo, .switchToNumber, .switchToPrevious: break
+        case .switchTo, .switchToNumber, .switchToPrevious, .createWorkspace: break
         default: return nil
         }
         guard before.desk.view != .showingAll, !before.isDeskReassertPending, before.displays.count > 1,

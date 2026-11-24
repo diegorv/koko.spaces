@@ -1,6 +1,6 @@
 # Workspaces
 
-A workspace is a named, numbered group of windows. This file covers how you create one (⌃⌥⌘N or New workspace), the number and the name it gets, the name prompt, how you rename it, and how you delete it and where its windows go. Switching between workspaces, show all, build mode and sending a window are described in their own files and linked from here.
+A workspace is a named, numbered group of windows. This file covers how you create one (⌃⌥⌘N or New workspace, or `koko new`, which creates it without the name prompt and shows it at once on the display it names; see [koko new](cli.md#koko-new)), the number and the name it gets, the name prompt, how you rename it, and how you delete it and where its windows go. Switching between workspaces, show all, build mode and sending a window are described in their own files and linked from here.
 
 ## Behaviors
 
@@ -24,7 +24,7 @@ Evidence: `Sources/KokoCore/Workspace/Workspace.swift:5-6`, `Sources/KokoCore/Wo
 
 `corner case` · `tested`
 
-When workspaces 1 to 9 all exist, ⌃⌥⌘N still creates a workspace, without a number. Its name counts on from 10: the lowest "Workspace n" (n ≥ 10) that no workspace is named yet, so "Workspace 10", then "Workspace 11". An unnumbered workspace has no ⌃⌥⌘ digit; you reach it from its menu row, which shows no shortcut. Unnumbered workspaces are listed after the numbered ones, in creation order. There is no limit on how many unnumbered workspaces you can create.
+When workspaces 1 to 9 all exist, ⌃⌥⌘N still creates a workspace, without a number. Its name counts on from 10: the lowest "Workspace n" (n ≥ 10) that no workspace is named yet, so "Workspace 10", then "Workspace 11". An unnumbered workspace has no ⌃⌥⌘ digit; you reach it from its menu row, which shows no shortcut. Unnumbered workspaces are listed after the numbered ones, in creation order. There is no limit on how many unnumbered workspaces you can create. `koko new` follows the same number and name rules, past nine too, but opens no name prompt and enters no build mode: the workspace is shown at once on the display the command names, with its `--name` or "Workspace n" (see [koko new](cli.md#koko-new); `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift` (`createWorkspace(named:on:)`), `NewWorkspaceTests."createWorkspace with no name is called Workspace n with the lowest free number"`, `NewWorkspaceTests."createWorkspace past nine gives an unnumbered workspace"`).
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:48-57`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:107-112`, `NewWorkspaceTests."with 1 to 9 taken a new workspace has no number and counts on past 9 in its name"`, `StatusMenuModelTests."numbered rows show the shortcut text and unnumbered rows show none"`, `StatusMenuModelTests."rows are ordered by number with a checkmark on the active one and unnumbered workspaces last"`.
 
