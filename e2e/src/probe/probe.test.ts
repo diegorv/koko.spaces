@@ -242,8 +242,10 @@ describe("probe run", () => {
     expect(ts).toContain("  herdr: { minWidth: 520, reopensAt: null, launchToStateMs: null, editedAttr: null },");
     expect(ts).toContain('  "github-desktop": { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },');
     expect(ts).toContain("export const probedChrome = { firstRunSheets: [], handOff: true };");
-    // With no answers at all, every value is null: the file the repo starts with.
-    expect(renderCatalog([])).toBe(readFileSync(join(import.meta.dir, "../drivers/app-catalog.probed.ts"), "utf8"));
+    // With no answers at all, every value is null.
+    const empty = renderCatalog([]);
+    for (const k of appKeys) expect(empty).toContain(`  ${k.includes("-") ? `"${k}"` : k}: { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },`);
+    expect(empty).toContain("export const probedChrome = { firstRunSheets: null, handOff: null };");
   });
 
   test("an owner window resized to read its minimum width gets its frame back in the same probe and is listed in the report", async () => {

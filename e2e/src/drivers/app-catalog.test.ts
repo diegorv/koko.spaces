@@ -94,21 +94,24 @@ describe("drivers/app-catalog", () => {
     expect(catalog.t3.launch).toBeNull();
   });
 
-  test("the probed file has a key for every value the catalog reads, all null before the probe", () => {
+  test("the probed file has a key for every value the catalog reads, each null or of its type, and spec() merges it under the rows", () => {
+    const kinds: Record<(typeof PROBED_APP_FIELDS)[number], "number" | "string"> = { minWidth: "number", reopensAt: "string", launchToStateMs: "number", editedAttr: "string" };
     expect(Object.keys(probedApps).sort()).toEqual([...appKeys].sort());
     for (const key of appKeys) {
       const values = probedApps[key] as Record<string, unknown>;
       expect(Object.keys(values).sort()).toEqual([...PROBED_APP_FIELDS].sort());
-      for (const field of PROBED_APP_FIELDS) expect(values[field]).toBeNull();
+      for (const field of PROBED_APP_FIELDS) if (values[field] !== null) expect(typeof values[field]).toBe(kinds[field]);
     }
     expect(Object.keys(probedChrome).sort()).toEqual([...PROBED_CHROME_FIELDS].sort());
-    for (const field of PROBED_CHROME_FIELDS) expect((probedChrome as Record<string, unknown>)[field]).toBeNull();
+    const chrome = probedChrome as { firstRunSheets: unknown; handOff: unknown };
+    if (chrome.firstRunSheets !== null) expect(Array.isArray(chrome.firstRunSheets)).toBe(true);
+    if (chrome.handOff !== null) expect(typeof chrome.handOff).toBe("boolean");
     const text = readFileSync(join(import.meta.dir, "app-catalog.probed.ts"), "utf8");
     expect(text.split("\n")[0]).toContain("bun run e2e:probe");
-    // Known minimum widths live in the rows (research 07); the probe fills the rest.
+    // Known minimum widths live in the rows (research 07) and win; the probe fills the rest.
     expect(spec("github-desktop").minWidth).toBe(960);
     expect(spec("kokobrain").minWidth).toBe(800);
     expect(spec("claude").minWidth).toBe(600);
-    expect(spec("chrome").minWidth).toBeNull();
+    expect(spec("chrome").minWidth).toBe(probedApps.chrome.minWidth);
   });
 });
