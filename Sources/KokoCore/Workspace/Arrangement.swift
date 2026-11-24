@@ -17,6 +17,13 @@ package struct Arrangement: Codable, Equatable, Sendable {
         self.seats = seats
     }
 
+    /// Seats `app` last in `zone`'s list, after taking it out of every
+    /// other list, so it sits in one zone and the last seat wins.
+    package mutating func seat(_ app: BundleID, in zone: ZoneID) {
+        unseat(app)
+        seats[zone, default: []].append(app)
+    }
+
     /// Takes `app` out of every zone's list; a list left empty goes.
     package mutating func unseat(_ app: BundleID) {
         for (zone, apps) in seats where apps.contains(app) {

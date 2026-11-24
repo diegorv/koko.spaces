@@ -17,7 +17,9 @@ import KokoCore
 /// templates, marks zones accordion, adds, chooses, deletes and cycles
 /// variants, applies a template or a variant from any view (`koko template`,
 /// `koko variant`), adds, renames and deletes variants from any view
-/// (`koko variant-add`, `variant-rename`, `variant-delete`), renames and
+/// (`koko variant-add`, `variant-rename`, `variant-delete`), seats and
+/// unseats apps in any variant with no window (`koko seat`, `koko unseat`),
+/// renames and
 /// deletes workspaces, and drags windows
 /// (moving, resizing, toggling ⇧ and dropping, other events arriving mid-drag). The desk carries out the
 /// effects it is handed, so parked windows sit at the park point until one
@@ -191,6 +193,7 @@ struct RandomEvents {
         if let variant = variantEvent(state) { return variant }
         if let apply = cliApply(state) { return apply }
         if let edit = cliVariantEdit(state) { return edit }
+        if let seat = seatEvent(state) { return seat }
         if let move = workspaceMove() { return move }
         if let gather = gatherWhileBuilding(state) { return gather }
         if let accordion = accordionWhileBuilding(state) { return accordion }
@@ -338,6 +341,43 @@ struct RandomEvents {
         case 1: return .nameVariant(Int.random(in: 0...count, using: &escapes), to: name, on: display)
         default: return .removeVariant(Int.random(in: 0...count, using: &escapes), on: display)
         }
+    }
+
+    /// Now and then `koko seat` or `koko unseat`, from any view, on a
+    /// connected display, sometimes a gone one, for a variant index in
+    /// `0...count`, so one index has no variant. A seat names mostly an app
+    /// of the workspace's members or of the simulated desk, sometimes
+    /// `app.closed`, which no window has, and a zone in `1...k+1`, so one
+    /// number runs past the layout; an unseat names mostly an app that
+    /// variant seats. Drawn from `escapes`, like `templateWhileBuilding`.
+    private mutating func seatEvent(_ state: WorkspaceState) -> Event? {
+        guard Double.random(in: 0..<1, using: &escapes) < 0.02 else { return nil }
+        let display =
+            Double.random(in: 0..<1, using: &escapes) < 0.9
+            ? state.displays.randomElement(using: &escapes)?.id ?? DisplayID(uuid: "GONE", index: 0)
+            : DisplayID(uuid: "GONE", index: 0)
+        let workspace = state.shownWorkspace(on: display)
+        let count = workspace?.variants.count ?? 1
+        let variant = Int.random(in: 0...count, using: &escapes)
+        let arrangement =
+            workspace.flatMap { $0.variants.indices.contains(variant) ? $0.variants[variant] : nil }?
+            .arrangements[state.currentConfiguration]
+        let closed = BundleID(rawValue: "app.closed")
+        if Bool.random(using: &escapes) {
+            let seated = (arrangement?.seats.values.flatMap { $0 } ?? []).sorted { $0.rawValue < $1.rawValue }
+            let app =
+                Double.random(in: 0..<1, using: &escapes) < 0.8
+                ? seated.randomElement(using: &escapes) ?? closed : closed
+            return .unseatApp(app, variant: variant, on: display)
+        }
+        let members = (workspace?.members.values.map(\.app) ?? []).sorted { $0.rawValue < $1.rawValue }
+        let roll = Double.random(in: 0..<1, using: &escapes)
+        let app =
+            roll < 0.5
+            ? members.randomElement(using: &escapes) ?? closed
+            : roll < 0.85 ? BundleID(rawValue: "app.\(Int.random(in: 0..<4, using: &escapes))") : closed
+        let zones = arrangement?.zoneLayout?.zones.count ?? 0
+        return .seatApp(app, zone: Int.random(in: 1...zones + 1, using: &escapes), variant: variant, on: display)
     }
 
     /// When the workspace on the build display (else the target display)

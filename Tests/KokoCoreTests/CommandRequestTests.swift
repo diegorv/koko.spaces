@@ -179,6 +179,29 @@ struct CommandRequestTests {
     }
 
     @Test(arguments: [
+        (
+            CommandRequest.seat(
+                app: "com.tinyspeck.slackmacgap", zone: 2, variant: "Comms", display: "main", isDryRun: false,
+                ifRevision: nil),
+            #"{"bundleId":"com.tinyspeck.slackmacgap","command":"seat","display":"main","dryRun":false,"protocol":1,"variant":"Comms","zone":2}"#
+        ),
+        (
+            .seat(app: "com.a", zone: 1, variant: nil, display: nil, isDryRun: true, ifRevision: "68444:13"),
+            #"{"bundleId":"com.a","command":"seat","dryRun":true,"ifRevision":"68444:13","protocol":1,"zone":1}"#
+        ),
+        (
+            .unseat(app: "com.a", variant: "2", display: "2", isDryRun: false, ifRevision: nil),
+            #"{"bundleId":"com.a","command":"unseat","display":"2","dryRun":false,"protocol":1,"variant":"2"}"#
+        ),
+    ])
+    func `seat and unseat encode as one sorted line`(request: CommandRequest, expected: String) throws {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
+    @Test(arguments: [
         (#"{"command":"ping","protocol":2}"#, 2),
         (#"{"command":"warp","protocol":7,"extra":[1]}"#, 7),
     ])

@@ -398,6 +398,80 @@ package enum CommandResolver {
                 resolution: CommandResolution(display: display, isFocusOnly: false)))
     }
 
+    /// `koko seat`: the display and the workspace it shows, as
+    /// `variant-add` checks them, with no busy state refusing it, since
+    /// nothing moves; then the variant, by `variantSelector` or the active
+    /// one; then zone `number` among that variant's zones for the current
+    /// display configuration, which need not be the ones on screen. With a
+    /// tracked window of `app` in the workspace, the reply says it stays
+    /// where it is.
+    package static func resolveSeat(
+        app: String, zone number: Int, variant variantSelector: String?, display displaySelector: String?,
+        in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        let workspace: Workspace
+        let variant: Int
+        switch seatTarget(variantSelector, display: displaySelector, in: state) {
+        case .success(let resolved): (display, workspace, variant) = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        let name = workspace.variants[variant].name
+        let index = state.workspaces.firstIndex { $0.id == workspace.id }
+        let zones = index.flatMap { state.variantZones(ofWorkspaceAt: $0, variant: variant) } ?? []
+        guard zones.indices.contains(number - 1) else {
+            return .failure(
+                CommandReply.Failure(
+                    code: .noSuchZone, message: "No zone \(number) in variant \(name)",
+                    choices: zones.indices.map { String($0 + 1) }))
+        }
+        guard !isBlank(app) else { return .failure(refused("seat needs a bundle id")) }
+        let bundleID = BundleID(rawValue: app)
+        let isOpen = workspace.members.values.contains { $0.app == bundleID && $0.window != nil }
+        let advice =
+            variant == workspace.activeVariant
+            ? "use koko zone --window to move it."
+            : "applying variant \(name) puts it in this seat only when that variant has no place for it yet."
+        return .success(
+            Resolved(
+                events: [.seatApp(bundleID, zone: number, variant: variant, on: display)],
+                messages: isOpen ? ["A window of \(app) is open and stays where it is; \(advice)"] : [],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// `koko unseat`: checked as `seat`, with no zone. It adds no line.
+    package static func resolveUnseat(
+        app: String, variant variantSelector: String?, display displaySelector: String?, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        let variant: Int
+        switch seatTarget(variantSelector, display: displaySelector, in: state) {
+        case .success(let resolved): (display, _, variant) = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard !isBlank(app) else { return .failure(refused("unseat needs a bundle id")) }
+        return .success(
+            Resolved(
+                events: [.unseatApp(BundleID(rawValue: app), variant: variant, on: display)],
+                resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// The display, the workspace it shows and the variant index a `seat`
+    /// or `unseat` acts on: show all does not refuse it, and no selector
+    /// means the active variant.
+    private static func seatTarget(
+        _ variantSelector: String?, display displaySelector: String?, in state: WorkspaceState
+    ) -> Result<(display: DisplayID, workspace: Workspace, variant: Int), CommandReply.Failure> {
+        let display: DisplayID
+        let workspace: Workspace
+        switch applyTarget(displaySelector, in: state, refusesShowAll: false) {
+        case .success(let resolved): (display, workspace) = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard let variantSelector else { return .success((display, workspace, workspace.activeVariant)) }
+        return variantIndex(variantSelector, in: workspace).map { (display, workspace, $0) }
+    }
+
     /// The index of the variant `selector` names in `workspace`: digits
     /// only is a 1-based number, anything else a name without case.
     /// `no_such_variant` lists the numbers, then the names.

@@ -60,6 +60,12 @@ package enum CommandRequest: Equatable, Sendable {
     /// `koko variant-delete`: `variant` a 1-based number or a name, as
     /// typed. `--yes` does not travel, as for `delete`.
     case variantDelete(variant: String, display: String?, isDryRun: Bool, ifRevision: String?)
+    /// `koko seat`: `app` a bundle id, matched exactly; `zone` a 1-based
+    /// zone number; `variant` a 1-based number or a name, as typed, nil for
+    /// the active variant. `display` nil means the focused display.
+    case seat(app: String, zone: Int, variant: String?, display: String?, isDryRun: Bool, ifRevision: String?)
+    /// `koko unseat`: as `seat`, with no zone.
+    case unseat(app: String, variant: String?, display: String?, isDryRun: Bool, ifRevision: String?)
 
     /// What the server makes of one request line.
     package enum Decoded: Equatable, Sendable {
@@ -103,6 +109,7 @@ extension CommandRequest: Codable {
 
     private enum Command: String, Codable {
         case ping, state, `switch`, send, zone, rename, delete, new, templates, template, variant, save, rules, prefer
+        case seat, unseat
         case showAll = "show-all"
         case ruleSet = "rule-set"
         case ruleRemove = "rule-remove"
@@ -213,6 +220,21 @@ extension CommandRequest: Codable {
                 display: try container.decodeIfPresent(String.self, forKey: .display),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .seat:
+            self = .seat(
+                app: try container.decode(String.self, forKey: .bundleId),
+                zone: try container.decode(Int.self, forKey: .zone),
+                variant: try container.decodeIfPresent(String.self, forKey: .variant),
+                display: try container.decodeIfPresent(String.self, forKey: .display),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .unseat:
+            self = .unseat(
+                app: try container.decode(String.self, forKey: .bundleId),
+                variant: try container.decodeIfPresent(String.self, forKey: .variant),
+                display: try container.decodeIfPresent(String.self, forKey: .display),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         }
     }
 
@@ -315,6 +337,21 @@ extension CommandRequest: Codable {
         case .variantDelete(let variant, let display, let isDryRun, let ifRevision):
             try container.encode(Command.variantDelete, forKey: .command)
             try container.encode(variant, forKey: .variant)
+            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .seat(let app, let zone, let variant, let display, let isDryRun, let ifRevision):
+            try container.encode(Command.seat, forKey: .command)
+            try container.encode(app, forKey: .bundleId)
+            try container.encode(zone, forKey: .zone)
+            try container.encodeIfPresent(variant, forKey: .variant)
+            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .unseat(let app, let variant, let display, let isDryRun, let ifRevision):
+            try container.encode(Command.unseat, forKey: .command)
+            try container.encode(app, forKey: .bundleId)
+            try container.encodeIfPresent(variant, forKey: .variant)
             try container.encodeIfPresent(display, forKey: .display)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)

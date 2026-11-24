@@ -7,9 +7,45 @@ extension WorkspaceState {
     mutating func seatApp(_ app: BundleID, in zone: ZoneID, ofWorkspaceAt index: Int) {
         let configuration = currentConfiguration
         guard var arrangement = workspaces[index].arrangements[configuration] else { return }
-        arrangement.unseat(app)
-        arrangement.seats[zone, default: []].append(app)
+        arrangement.seat(app, in: zone)
         workspaces[index].arrangements[configuration] = arrangement
+    }
+
+    /// The `seatApp` event's rule (`koko seat`): seats `app` in zone
+    /// `number`, from 1 in layout order, of the variant at `variant` of the
+    /// workspace shown on `display`, as a snap seats it, in that variant's
+    /// arrangement of the current display configuration only; the variant
+    /// need not be active. No window moves and nothing is focused. A
+    /// display that shows no workspace, an index with no variant, a variant
+    /// with no layout here or a number past its zones changes nothing.
+    mutating func seat(_ app: BundleID, inZone number: Int, ofVariant variant: Int, on display: DisplayID) -> [Effect] {
+        guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[display] }),
+            let zones = variantZones(ofWorkspaceAt: index, variant: variant), zones.indices.contains(number - 1)
+        else { return [] }
+        workspaces[index].variants[variant].arrangements[currentConfiguration]?.seat(app, in: zones[number - 1].id)
+        return []
+    }
+
+    /// The `unseatApp` event's rule (`koko unseat`): takes `app` out of
+    /// every zone of the variant at `variant` of the workspace shown on
+    /// `display`, in its arrangement of the current display configuration
+    /// only. No window moves. Anything that names nothing changes nothing.
+    mutating func unseat(_ app: BundleID, ofVariant variant: Int, on display: DisplayID) -> [Effect] {
+        guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[display] }),
+            workspaces[index].variants.indices.contains(variant)
+        else { return [] }
+        workspaces[index].variants[variant].arrangements[currentConfiguration]?.unseat(app)
+        return []
+    }
+
+    /// The zones, in layout order, of the variant at `variant` of the
+    /// workspace at `index` for the current display configuration: what
+    /// `koko seat` counts its zone number in. Empty when that variant has no
+    /// layout here; nil when there is no such variant. For the active
+    /// variant these are the zones `zones(on:)` frames.
+    func variantZones(ofWorkspaceAt index: Int, variant: Int) -> [Zone]? {
+        guard workspaces[index].variants.indices.contains(variant) else { return nil }
+        return workspaces[index].variants[variant].arrangements[currentConfiguration]?.zoneLayout?.zones ?? []
     }
 
     /// After a window of `app` takes a free placement in the workspace at

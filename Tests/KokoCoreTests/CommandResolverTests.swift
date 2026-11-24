@@ -1069,4 +1069,192 @@ struct CommandResolverTests {
         #expect(try CommandResolver.resolveVariantAdd(name: "wide", display: nil, in: state).get().messages == [])
         #expect(try CommandResolver.resolveVariantRename("2", to: "tall", display: nil, in: state).get().messages == [])
     }
+
+    // MARK: seat and unseat
+
+    private let notes = BundleID(rawValue: "com.apple.Notes")
+    private let slackID = "com.tinyspeck.slackmacgap"
+
+    /// `TwoDisplayDesk` focused on the AW2724HF, whose workspace (Notes'
+    /// window 21, key 2) has two variants, "side by side" (active, Halves)
+    /// and "stacked", a copy.
+    private func seatDesk() throws -> WorkspaceState {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[external] })
+        state.workspaces[index].variants[0].name = "side by side"
+        state.workspaces[index].variants.append(
+            Variant(name: "stacked", arrangements: state.workspaces[index].variants[0].arrangements))
+        expectInvariantsHold(state)
+        #expect(state.targetDisplay == external)
+        return state
+    }
+
+    private func seated(
+        _ event: Event, display: DisplayID, messages: [String] = []
+    ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+        .success(
+            CommandResolver.Resolved(
+                events: [event], messages: messages, resolution: CommandResolution(display: display, isFocusOnly: false)
+            ))
+    }
+
+    @Test func `seat resolves the display, the variant and the zone number to seatApp`() throws {
+        let state = try seatDesk()
+        let slack = BundleID(rawValue: slackID)
+
+        let result = CommandResolver.resolveSeat(app: slackID, zone: 2, variant: nil, display: nil, in: state)
+        #expect(result == seated(.seatApp(slack, zone: 2, variant: 0, on: external), display: external))
+        #expect((try? result.get())?.resolution.display?.key == external.key)
+        for selector in ["2", "STACKED"] {
+            #expect(
+                CommandResolver.resolveSeat(app: slackID, zone: 2, variant: selector, display: nil, in: state)
+                    == seated(.seatApp(slack, zone: 2, variant: 1, on: external), display: external))
+        }
+        #expect(
+            CommandResolver.resolveSeat(app: slackID, zone: 1, variant: nil, display: "main", in: state)
+                == seated(.seatApp(slack, zone: 1, variant: 0, on: macBook), display: macBook))
+    }
+
+    @Test func `seat checks the zone against the named variant's layout, not the active one`() throws {
+        var state = try seatDesk()
+        let thirds = try template("Thirds")
+        _ = state.handle(.applyVariant(1, on: external))
+        _ = state.handle(.applyTemplate(thirds, on: external))
+        _ = state.handle(.applyVariant(0, on: external))
+        expectInvariantsHold(state)
+        let slack = BundleID(rawValue: slackID)
+
+        #expect(
+            CommandResolver.resolveSeat(app: slackID, zone: 3, variant: "2", display: nil, in: state)
+                == seated(.seatApp(slack, zone: 3, variant: 1, on: external), display: external))
+        #expect(
+            CommandResolver.resolveSeat(app: slackID, zone: 3, variant: nil, display: nil, in: state)
+                == .failure(
+                    CommandReply.Failure(
+                        code: .noSuchZone, message: "No zone 3 in variant side by side", choices: ["1", "2"])))
+
+        let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[external] })
+        state.workspaces[index].variants[1].arrangements[state.currentConfiguration]?.zoneLayout = nil
+        #expect(
+            CommandResolver.resolveSeat(app: slackID, zone: 1, variant: "stacked", display: nil, in: state)
+                == .failure(
+                    CommandReply.Failure(code: .noSuchZone, message: "No zone 1 in variant stacked", choices: [])))
+    }
+
+    @Test
+    func
+        `seat and unseat refuse an unknown variant, a display that is not connected and a display that shows no workspace`()
+        throws
+    {
+        var state = try seatDesk()
+
+        for selector in ["5", "wide"] {
+            let noSuchVariant: Result<CommandResolver.Resolved, CommandReply.Failure> = .failure(
+                CommandReply.Failure(
+                    code: .noSuchVariant, message: "No variant \(selector)",
+                    choices: ["1", "2", "side by side", "stacked"]))
+            #expect(
+                CommandResolver.resolveSeat(app: slackID, zone: 1, variant: selector, display: nil, in: state)
+                    == noSuchVariant)
+            #expect(
+                CommandResolver.resolveUnseat(app: slackID, variant: selector, display: nil, in: state) == noSuchVariant
+            )
+        }
+        let noSuchDisplay: Result<CommandResolver.Resolved, CommandReply.Failure> = .failure(
+            CommandReply.Failure(code: .noSuchDisplay, message: "No display 3", choices: connectedKeys))
+        #expect(
+            CommandResolver.resolveSeat(app: slackID, zone: 1, variant: nil, display: "3", in: state) == noSuchDisplay)
+        #expect(CommandResolver.resolveUnseat(app: slackID, variant: nil, display: "3", in: state) == noSuchDisplay)
+
+        state.desk.shown[external] = nil
+        let nothingShown = refusal("that display shows no workspace")
+        #expect(
+            CommandResolver.resolveSeat(app: slackID, zone: 1, variant: nil, display: "2", in: state) == nothingShown)
+        #expect(CommandResolver.resolveUnseat(app: slackID, variant: nil, display: "2", in: state) == nothingShown)
+    }
+
+    @Test func `seat and unseat refuse a blank bundle id that only a raw request can carry`() throws {
+        let state = try seatDesk()
+
+        #expect(
+            CommandResolver.resolveSeat(app: " ", zone: 1, variant: nil, display: nil, in: state)
+                == refusal("seat needs a bundle id"))
+        #expect(
+            CommandResolver.resolveUnseat(app: "", variant: nil, display: nil, in: state)
+                == refusal("unseat needs a bundle id"))
+    }
+
+    enum OpenWindow: CaseIterable {
+        case activeVariant, inactiveVariant, leftAlone, noWindow, missingMember, unseat
+    }
+
+    @Test(arguments: OpenWindow.allCases)
+    func `seat with an open window of the app adds the line for its variant, and unseat adds none`(row: OpenWindow)
+        throws
+    {
+        var state = try seatDesk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[external] })
+        let member = try #require(state.workspaces[index].members.values.first { $0.app == notes })
+        let active = "A window of com.apple.Notes is open and stays where it is; use koko zone --window to move it."
+        let inactive =
+            "A window of com.apple.Notes is open and stays where it is; applying variant stacked puts it in this seat only when that variant has no place for it yet."
+        var app = notes.rawValue
+        var variant: String?
+        let expected: [String]
+        switch row {
+        case .activeVariant: expected = [active]
+        case .inactiveVariant: (variant, expected) = ("2", [inactive])
+        case .leftAlone:
+            state.windows[try #require(member.window)]?.isLeftAlone = true
+            expected = [active]
+        case .noWindow: (app, expected) = (slackID, [])
+        case .missingMember:
+            state.workspaces[index].members[member.id]?.window = nil
+            expected = []
+        case .unseat: expected = []
+        }
+
+        let result =
+            row == .unseat
+            ? CommandResolver.resolveUnseat(app: app, variant: variant, display: nil, in: state)
+            : CommandResolver.resolveSeat(app: app, zone: 1, variant: variant, display: nil, in: state)
+
+        #expect((try result.get()).messages == expected)
+    }
+
+    @Test(arguments: ["show all", "build mode on the MacBook", "build mode on the AW2724HF"])
+    func `seat and unseat resolve during show all and in build mode on either display`(row: String) throws {
+        var state = try seatDesk()
+        switch row {
+        case "show all": _ = state.handle(.showAll)
+        case "build mode on the MacBook":
+            TwoDisplayDesk.focus(macBook, in: &state)
+            _ = state.handle(.setBuildMode(true))
+        default: _ = state.handle(.setBuildMode(true))
+        }
+        let slack = BundleID(rawValue: slackID)
+
+        for (selector, display) in [("main", macBook), (external.key, external)] {
+            #expect(
+                CommandResolver.resolveSeat(app: slackID, zone: 1, variant: "1", display: selector, in: state)
+                    == seated(.seatApp(slack, zone: 1, variant: 0, on: display), display: display))
+            #expect(
+                CommandResolver.resolveUnseat(app: slackID, variant: "1", display: selector, in: state)
+                    == seated(.unseatApp(slack, variant: 0, on: display), display: display))
+        }
+    }
+
+    @Test func `unseat resolves to unseatApp with the variant and needs no zone`() throws {
+        var state = try seatDesk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[external] })
+        state.workspaces[index].variants[1].arrangements[state.currentConfiguration]?.zoneLayout = nil
+        let slack = BundleID(rawValue: slackID)
+
+        #expect(
+            CommandResolver.resolveUnseat(app: slackID, variant: nil, display: nil, in: state)
+                == seated(.unseatApp(slack, variant: 0, on: external), display: external))
+        #expect(
+            CommandResolver.resolveUnseat(app: slackID, variant: "stacked", display: nil, in: state)
+                == seated(.unseatApp(slack, variant: 1, on: external), display: external))
+    }
 }

@@ -167,6 +167,30 @@ struct GatherTests {
         #expect(state.windows[key(2)]?.visibility == .shown(frame: leftHalf))
     }
 
+    @Test
+    func
+        `a seat event on an inactive variant, then applying it, gathers the app's parked window from a hidden workspace`()
+        throws
+    {
+        var state = try desk(seats: [:])
+
+        #expect(state.handle(.seatApp(spotify, zone: 1, variant: 0, on: main)) == [])
+        #expect(members(of: workspace2, in: state) == [member(2)])
+
+        let effects = state.handle(.chooseVariant(0, on: main))
+
+        expectInvariantsHold(state)
+        let left = try zones(state)[0]
+        #expect(
+            effects == [
+                .restore(window: key(1), binding: binding(601, 61), frame: chromeFrame),
+                .restore(window: key(2), binding: binding(801, 81), frame: leftHalf),
+            ])
+        #expect(members(of: workspace1, in: state) == [member(1), member(2)])
+        #expect(members(of: workspace2, in: state) == [])
+        #expect(arrangement(state, of: workspace1)?.placements[member(2)] == .zone(id: left, display: main))
+    }
+
     @Test func `gather never takes a window from the workspace another display shows`() throws {
         let spotifyFrame = Frame(x: 300, y: 300, width: 600, height: 400)
         var state = Fixtures.launchedState(

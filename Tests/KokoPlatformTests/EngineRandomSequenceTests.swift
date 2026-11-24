@@ -97,6 +97,8 @@ struct EngineRandomSequenceTests {
             ("koko variant-add", { $0 == .cliRequest(.variantAdd) }),
             ("koko variant-rename", { $0 == .cliRequest(.variantRename) }),
             ("koko variant-delete", { $0 == .cliRequest(.variantDelete) }),
+            ("koko seat", { $0 == .cliRequest(.seat) }),
+            ("koko unseat", { $0 == .cliRequest(.unseat) }),
             ("pointer drag", { $0 == .pointerDrag }),
             ("title-only change", { $0 == .titleChanged }),
             ("clock advance past the debounce", { $0 == .clockAdvanced(isPastTitleWriteDelay: true) }),

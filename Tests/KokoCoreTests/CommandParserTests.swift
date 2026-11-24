@@ -560,4 +560,83 @@ struct CommandParserTests {
     ) {
         expectUsage(arguments, problem: problem)
     }
+
+    // MARK: seat and unseat
+
+    @Test(arguments: [
+        (
+            ["seat", "com.tinyspeck.slackmacgap", "2"],
+            CommandParser.Parsed.socket(
+                .seat(
+                    app: "com.tinyspeck.slackmacgap", zone: 2, variant: nil, display: nil, isDryRun: false,
+                    ifRevision: nil), json: false)
+        ),
+        (
+            ["seat", "com.tinyspeck.slackmacgap", "2", "--variant", "2", "--display", "main"],
+            .socket(
+                .seat(
+                    app: "com.tinyspeck.slackmacgap", zone: 2, variant: "2", display: "main", isDryRun: false,
+                    ifRevision: nil), json: false)
+        ),
+        (
+            ["seat", "com.tinyspeck.slackmacgap", "1", "--variant", "Comms", "--dry-run", "--json"],
+            .socket(
+                .seat(
+                    app: "com.tinyspeck.slackmacgap", zone: 1, variant: "Comms", display: nil, isDryRun: true,
+                    ifRevision: nil), json: true)
+        ),
+        (
+            ["unseat", "com.tinyspeck.slackmacgap", "--if-rev", "68444:13"],
+            .socket(
+                .unseat(
+                    app: "com.tinyspeck.slackmacgap", variant: nil, display: nil, isDryRun: false,
+                    ifRevision: "68444:13"), json: false)
+        ),
+        (
+            [
+                "seat", "--json", "--variant", "2", "com.tinyspeck.slackmacgap", "--display", "2", "3", "--if-rev",
+                "1:2",
+            ],
+            .socket(
+                .seat(
+                    app: "com.tinyspeck.slackmacgap", zone: 3, variant: "2", display: "2", isDryRun: false,
+                    ifRevision: "1:2"), json: true)
+        ),
+        (
+            ["unseat", "--display", "main", "--variant", "Comms", "--dry-run", "com.tinyspeck.slackmacgap"],
+            .socket(
+                .unseat(
+                    app: "com.tinyspeck.slackmacgap", variant: "Comms", display: "main", isDryRun: true,
+                    ifRevision: nil), json: false)
+        ),
+        (["seat", "--help"], .help),
+        (["seat", "com.a", "1", "-h"], .help),
+        (["unseat", "--help"], .help),
+    ])
+    func `seat and unseat take their arguments, --variant, --display and the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["seat"], "seat needs a bundle id and a zone number"),
+        (["seat", "com.a"], "seat needs a bundle id and a zone number"),
+        (["seat", "com.a", "0"], "seat needs a zone number of 1 or more: 0"),
+        (["seat", "com.a", "x"], "seat needs a zone number of 1 or more: x"),
+        (["seat", "", "1"], "a bundle id cannot be empty or contain spaces"),
+        (["seat", "com.a b", "1"], "a bundle id cannot be empty or contain spaces"),
+        (["seat", "com.a", "1", "extra"], "seat takes a bundle id and a zone number: com.a 1 extra"),
+        (["unseat"], "unseat needs a bundle id"),
+        (["unseat", "com.a", "extra"], "unseat takes one bundle id: com.a extra"),
+        (["seat", "com.a", "1", "--variant"], "--variant needs a value"),
+        (["unseat", "com.a", "--variant"], "--variant needs a value"),
+        (["seat", "com.a", "1", "--window", "7"], "unknown option for seat: --window"),
+        (["unseat", "com.a", "--yes"], "unknown option for unseat: --yes"),
+    ])
+    func `seat and unseat with a missing, extra or malformed argument are usage errors`(
+        arguments: [String], problem: String
+    ) {
+        expectUsage(arguments, problem: problem)
+    }
 }

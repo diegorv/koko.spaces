@@ -974,4 +974,191 @@ struct SeatsTests {
         if case .parked = state.windows[seated]?.visibility {} else { Issue.record("the seated window is not parked") }
         #expect(effects.allSatisfy { if case .focus(seated, _) = $0 { false } else { true } })
     }
+
+    // MARK: A seat with no window (koko seat, koko unseat)
+
+    /// `desk()` with "B", a copy of "Variant 1", added in build mode and
+    /// active, then build mode left: variant 0 is inactive.
+    private func deskWithB() -> WorkspaceState {
+        var state = desk()
+        _ = state.handle(.setBuildMode(true))
+        _ = state.handle(.addVariant(named: "B", on: main))
+        _ = state.handle(.setBuildMode(false))
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test
+    func `seating an app in an inactive variant changes only that variant's arrangement and moves no window`() throws {
+        var state = deskWithB()
+        let configuration = state.currentConfiguration
+        let elsewhere = DisplayConfigurationID(rawValue: "elsewhere")
+        var other = try #require(state.workspaces[0].variants[0].arrangements[configuration])
+        let otherLeft = try #require(other.zoneLayout?.zones.first?.id)
+        other.seats = [otherLeft: [vsCode]]
+        state.workspaces[0].variants[0].arrangements[elsewhere] = other
+        expectInvariantsHold(state)
+        let before = state
+
+        let effects = state.handle(.seatApp(notes, zone: 2, variant: 0, on: main))
+
+        #expect(effects == [])
+        expectInvariantsHold(state)
+        let right = try zones(state)[1]
+        #expect(state.workspaces[0].variants[0].arrangements[configuration]?.seats == [right: [notes]])
+        #expect(state.workspaces[0].variants[0].arrangements[elsewhere] == other)
+        #expect(state.workspaces[0].variants[1] == before.workspaces[0].variants[1])
+        #expect(
+            state.workspaces[0].variants[0].arrangements[configuration]?.placements
+                == before.workspaces[0].variants[0].arrangements[configuration]?.placements)
+        #expect(state.windows == before.windows)
+        #expect(state.workspaces[0].members == before.workspaces[0].members)
+        #expect(state.workspaces[0].lastFocused == before.workspaces[0].lastFocused)
+        #expect(state.focusedDisplay == before.focusedDisplay)
+    }
+
+    @Test func `seating an app moves it out of its other zone and puts it last in the zone`() throws {
+        var state = desk()
+        let (left, right) = (try zones(state)[0], try zones(state)[1])
+
+        _ = state.handle(.seatApp(chrome, zone: 1, variant: 0, on: main))
+        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, on: main))
+        #expect(arrangement(state)?.seats == [right: [chrome]])
+        #expect(arrangement(state)?.seats[left] == nil)
+
+        _ = state.handle(.seatApp(notes, zone: 2, variant: 0, on: main))
+        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, on: main))
+        #expect(arrangement(state)?.seats == [right: [notes, chrome]])
+
+        let before = state
+        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, on: main))
+        #expect(state == before)
+        expectInvariantsHold(state)
+    }
+
+    @Test func `the seat event on the active variant gives the same seats as ⌃⌥⌘F1`() {
+        var pressed = desk()
+        var seated = pressed
+
+        put(&pressed, window: 61, inZone: 1)
+        _ = seated.handle(.seatApp(chrome, zone: 1, variant: 0, on: main))
+
+        #expect(arrangement(seated)?.seats == arrangement(pressed)?.seats)
+        #expect(arrangement(seated)?.seats.isEmpty == false)
+        expectInvariantsHold(seated)
+    }
+
+    @Test func `unseating an app removes its seat in that variant only`() throws {
+        var state = deskWithB()
+        let left = try zones(state)[0]
+        _ = state.handle(.seatApp(chrome, zone: 1, variant: 0, on: main))
+        _ = state.handle(.seatApp(chrome, zone: 1, variant: 1, on: main))
+        let configuration = state.currentConfiguration
+
+        #expect(state.handle(.unseatApp(chrome, variant: 0, on: main)) == [])
+
+        #expect(state.workspaces[0].variants[0].arrangements[configuration]?.seats == [:])
+        #expect(state.workspaces[0].variants[1].arrangements[configuration]?.seats == [left: [chrome]])
+        let before = state
+        #expect(state.handle(.unseatApp(chrome, variant: 0, on: main)) == [])
+        #expect(state.handle(.unseatApp(notes, variant: 1, on: main)) == [])
+        #expect(state == before)
+        expectInvariantsHold(state)
+    }
+
+    @Test(arguments: [
+        "a display that is not connected", "a variant index with no variant",
+        "a variant with no arrangement in the current configuration", "a variant with an arrangement and no layout",
+        "zone 3 on Halves",
+    ])
+    func `a seat event that names nothing changes nothing`(row: String) {
+        var state = desk()
+        var display = main
+        var variant = 0
+        var zone = 1
+        switch row {
+        case "a display that is not connected": display = Fixtures.arrangementA[1].id
+        case "a variant index with no variant": variant = 1
+        case "a variant with no arrangement in the current configuration":
+            state.workspaces[0].variants[0].arrangements[state.currentConfiguration] = nil
+        case "a variant with an arrangement and no layout":
+            state.workspaces[0].variants[0].arrangements[state.currentConfiguration]?.zoneLayout = nil
+        default: zone = 3
+        }
+        let before = state
+
+        let effects = state.handle(.seatApp(notes, zone: zone, variant: variant, on: display))
+
+        #expect(effects == [])
+        #expect(state == before)
+    }
+
+    @Test(arguments: ["show all", "build mode on the MacBook", "build mode on the AW2724HF"])
+    func `a seat event during show all or in build mode on either display records the seat and moves no window`(
+        row: String
+    ) throws {
+        var state = TwoDisplayDesk.launched()
+        let external = TwoDisplayDesk.external.id
+        switch row {
+        case "show all": _ = state.handle(.showAll)
+        case "build mode on the MacBook":
+            TwoDisplayDesk.focus(TwoDisplayDesk.macBook.id, in: &state)
+            _ = state.handle(.setBuildMode(true))
+        default:
+            TwoDisplayDesk.focus(external, in: &state)
+            _ = state.handle(.setBuildMode(true))
+        }
+        expectInvariantsHold(state)
+        let before = state
+        let aw = try #require(state.desk.shown[external])
+
+        let effects = state.handle(.seatApp(notes, zone: 1, variant: 0, on: external))
+
+        #expect(effects == [])
+        let zone = try zones(state, of: aw)[0]
+        #expect(arrangement(state, of: aw)?.seats == [zone: [notes]])
+        #expect(state.windows == before.windows)
+        #expect(state.desk.view == before.desk.view)
+        #expect(state.desk.buildDisplay == before.desk.buildDisplay)
+        expectInvariantsHold(state)
+    }
+
+    @Test
+    func `on fixture A a seat event through the AW2724HF seats the AW's workspace and leaves the MacBook's alone`()
+        throws
+    {
+        var state = TwoDisplayDesk.launched()
+        TwoDisplayDesk.focus(TwoDisplayDesk.macBook.id, in: &state)
+        let before = state
+        let aw = try #require(state.desk.shown[TwoDisplayDesk.external.id])
+        let macBook = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
+
+        let effects = state.handle(.seatApp(chrome, zone: 2, variant: 0, on: TwoDisplayDesk.external.id))
+
+        #expect(effects == [])
+        let right = try zones(state, of: aw)[1]
+        #expect(arrangement(state, of: aw)?.seats == [right: [chrome]])
+        #expect(state.workspaces.first { $0.id == macBook } == before.workspaces.first { $0.id == macBook })
+        var expected = before
+        expected.workspaces = state.workspaces
+        #expect(state == expected)
+        expectInvariantsHold(state)
+    }
+
+    @Test func `an app seated by the seat event while closed opens its next window in that seat`() throws {
+        var state = desk()
+        #expect(state.handle(.seatApp(notes, zone: 2, variant: 0, on: main)) == [])
+        let right = try zones(state)[1]
+
+        let effects = observe(
+            &state, [chromeApp([Fixtures.window(61, chromeFrame)]), notesApp([Fixtures.window(21, notesFrame)])])
+
+        #expect(placement(state, 2) == .zone(id: right, display: main))
+        #expect(
+            effects == [
+                .restore(
+                    window: key(2), binding: LiveBinding(pid: 502, processStart: 5_020, windowID: 21),
+                    frame: rightHalf)
+            ])
+    }
 }

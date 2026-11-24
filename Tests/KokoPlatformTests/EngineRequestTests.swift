@@ -1509,6 +1509,75 @@ struct EngineRequestTests {
         #expect(!hud.announcements.contains(zoneIDsChanged))
     }
 
+    // MARK: koko seat and unseat
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko seat on an inactive variant writes its seat to the settings and moves no window`() async throws {
+        let saved = SavedSettings()
+        let engine = await variantEngine(saved: saved)
+        defer { engine.finish() }
+        _ = await engine.reply(to: adding("B"), app: app)
+        await engine.settingsWriting?.value
+        await engine.waitForEffects()
+        #expect(engine.state.workspaces.first?.activeVariant == 1)
+        saved.all = []
+        saved.fields = []
+        let slack = BundleID(rawValue: "com.tinyspeck.slackmacgap")
+        let seat = { (isDryRun: Bool) in
+            CommandRequest.seat(
+                app: slack.rawValue, zone: 2, variant: "1", display: nil, isDryRun: isDryRun, ifRevision: nil)
+        }
+        let unseat = CommandRequest.unseat(
+            app: slack.rawValue, variant: "1", display: nil, isDryRun: false, ifRevision: nil)
+        let (state, writes, calls) = (engine.state, file.writeCount, windowSystem.calls.count)
+        let revision = try #require(await engine.read { $1 })
+        #expect(revision == "68444:2")
+
+        let dryRun = await engine.reply(to: seat(true), app: app)
+        await engine.settingsWriting?.value
+        await engine.waitForEffects()
+
+        #expect(dryRun == mutated(changed: true, revision: revision, display: laptop.id, isDryRun: true))
+        #expect(engine.state == state)
+        #expect(file.writeCount == writes)
+        #expect(saved.fields == [])
+
+        file.holdsWrites = true
+        let start = log.calls.count
+        let replying = Task {
+            let reply = await engine.reply(to: seat(false), app: app)
+            log.record(.replied)
+            return reply
+        }
+        await yield { file.writeCount > writes }
+        await yield { log.calls.contains(.replied) }
+        #expect(!log.calls.contains(.replied))
+        file.release()
+        let reply = await replying.value
+        await engine.settingsWriting?.value
+        await engine.waitForEffects()
+
+        #expect(reply == mutated(changed: true, revision: "68444:3", display: laptop.id))
+        #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
+        #expect(saved.fields == [[.variants]])
+        #expect(saved.all.last?.variants[1]?[0].seats == [VariantSeat(zone: 2, apps: [slack])])
+        #expect(saved.all.last?.variants[1]?[1].seats == [])
+        #expect(windowSystem.calls.count == calls)
+
+        file.holdsWrites = false
+        let unseated = await engine.reply(to: unseat, app: app)
+        await engine.settingsWriting?.value
+        let again = await engine.reply(to: unseat, app: app)
+        await engine.settingsWriting?.value
+        await engine.waitForEffects()
+
+        #expect(unseated == mutated(changed: true, revision: "68444:4", display: laptop.id))
+        #expect(again == mutated(changed: false, revision: "68444:4", display: laptop.id))
+        #expect(saved.fields == [[.variants], [.variants]])
+        #expect(saved.all.last?.variants[1]?[0].seats == [])
+        #expect(windowSystem.calls.count == calls)
+    }
+
     @Test func `variant-rename to the name it has answers changed false`() async throws {
         let engine = await launchedEngine()
         defer { engine.finish() }

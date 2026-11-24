@@ -29,6 +29,8 @@ package enum KokoCommand {
                koko variant-add <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko variant-rename <name|n> <new-name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko variant-delete <name|n> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko seat <bundle-id> <n> [--variant <name|n>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko unseat <bundle-id> [--variant <name|n>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko rules
                koko rule-set <bundle-id> <workspace> [--dry-run] [--if-rev <revision>] [--json]
                koko rule-remove <bundle-id> [--dry-run] [--if-rev <revision>] [--json]
@@ -122,6 +124,17 @@ package enum KokoCommand {
         variant go down by one. A variant named with digits only is reached by its
         number. None needs build mode. All three take --display, --dry-run,
         --if-rev and --json as koko template does.
+
+        koko seat seats an app, by its bundle id (matched exactly, as
+        windows[].bundleId prints it; koko does not check it), in zone n of a
+        variant of the workspace a display shows (focused by default): the active
+        variant, or the one --variant names by its number from 1 or its name. n is
+        the zone's number in that variant, as variants[].zones[].number prints it.
+        The app's next window goes there, and applying the variant gathers a
+        parked window of it. Nothing opens, no window moves and nothing is focused;
+        show all and build mode do not refuse it. koko unseat removes the app's
+        seat in that variant. Both take --display, --dry-run, --if-rev and --json
+        as koko template does.
 
         koko rules prints the app rules and the preferred displays as JSON: appRules
         in the Settings window's order, each a bundle id and a workspace number, and

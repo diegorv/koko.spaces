@@ -37,7 +37,7 @@ final class RandomEngineRun {
     /// The `koko` commands the CLI input sends.
     enum CLICommand: Hashable {
         case `switch`, new, template, variant, save, sendWindow, zoneWindow, ruleSet, ruleRemove, prefer
-        case variantAdd, variantRename, variantDelete
+        case variantAdd, variantRename, variantDelete, seat, unseat
     }
 
     private enum Kind: CaseIterable {
@@ -209,7 +209,7 @@ final class RandomEngineRun {
             .trust: isTrusted ? 2 : 12, .openWindow: 10, .closeWindow: 5, .moveWindow: 5, .retitle: 6,
             .launchApp: 3, .quitApp: 2, .changeDisplays: 2, .activate: 10, .menu: 6, .pointer: 15, .clock: 12,
             .holdCalls: 2, .releaseCalls: 3, .fail: 3, .holdScan: allowsCompound ? 5 : 0,
-            .pair: allowsCompound ? 5 : 0, .cli: 5,
+            .pair: allowsCompound ? 5 : 0, .cli: 12,
         ]
         var roll = rng.next() % Kind.allCases.reduce(0) { $0 + weights[$1, default: 0] }
         var kind = Kind.trust
@@ -431,7 +431,8 @@ final class RandomEngineRun {
     /// each mostly one that exists, now and then `koko new` with a name or
     /// none on a random display selector, or `koko template`, `koko variant`
     /// or `koko save` (`applyOrSave`), or `koko variant-add`,
-    /// `variant-rename` or `variant-delete` (`editVariant`), or `koko send --window` or
+    /// `variant-rename` or `variant-delete` (`editVariant`), or `koko seat`
+    /// or `koko unseat` (`seatOrUnseat`), or `koko send --window` or
     /// `koko zone --window` (`byWindowKey`), or `koko rule-set`,
     /// `rule-remove` or `prefer` (`changeRules`); each now and then a dry
     /// run, with an if-revision that is missing, current or stale.
@@ -449,6 +450,7 @@ final class RandomEngineRun {
             return .cliRequest(.new)
         }
         if chance(30) { return await changeRules(state) }
+        if chance(25) { return await seatOrUnseat(state) }
         let workspaces = state.workspaces.flatMap { workspace in
             [workspace.number.map(String.init), "id:\(workspace.id.rawValue)", workspace.name].compactMap { $0 }
         }
@@ -515,6 +517,28 @@ final class RandomEngineRun {
             await send(.variantDelete(variant: selector, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
             return .cliRequest(.variantDelete)
         }
+    }
+
+    /// `koko seat` with a bundle id of a tracked app or one no window has
+    /// and a zone number that may run past the layout, or `koko unseat`,
+    /// each with a variant selector that may be absent or name no variant,
+    /// on a random display selector.
+    private func seatOrUnseat(_ state: WorkspaceState) async -> Input {
+        let display = randomDisplaySelector(state)
+        let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
+        let variants: [String?] = [nil, "1", "2", "3", "Variant 1", "stacked"]
+        let variant = variants.randomElement(using: &rng) ?? nil
+        let apps = Set(state.windows.values.map(\.fingerprint.app.rawValue)).sorted() + ["com.tinyspeck.slackmacgap"]
+        let app = apps.randomElement(using: &rng) ?? "com.tinyspeck.slackmacgap"
+        if chance(50) {
+            await send(
+                .seat(
+                    app: app, zone: number(in: 1...4), variant: variant, display: display, isDryRun: isDryRun,
+                    ifRevision: ifRevision))
+            return .cliRequest(.seat)
+        }
+        await send(.unseat(app: app, variant: variant, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
+        return .cliRequest(.unseat)
     }
 
     /// `koko send --window` to a workspace selector that mostly exists, or

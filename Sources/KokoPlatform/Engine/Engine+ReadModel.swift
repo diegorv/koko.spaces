@@ -83,6 +83,14 @@ extension Engine {
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveVariantDelete(variant, display: display, in: state)
             }
+        case .seat(let bundleID, let zone, let variant, let display, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveSeat(app: bundleID, zone: zone, variant: variant, display: display, in: state)
+            }
+        case .unseat(let bundleID, let variant, let display, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveUnseat(app: bundleID, variant: variant, display: display, in: state)
+            }
         case .save(let name, let overwrite, let display, let isDryRun, let ifRevision):
             return await saveTemplateReply(
                 app: app, name: name, overwrite: overwrite, display: display, isDryRun: isDryRun,

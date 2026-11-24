@@ -51,7 +51,7 @@ The reply:
 
 **Blocked by:** 03, 08, 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -157,13 +157,13 @@ If the build gets too big: split the core (the two events, `Arrangement.seat`, `
 
 Multiple displays: a seat belongs to a workspace's variant, not to a display. `--display` only picks which workspace, and the zone resolves in whichever display later shows it (build-mode-and-templates.md, "Multiple displays", `:219`). Status to record in `docs/spec/cli.md` and in that bullet: core-tested on fixture A (the AW2724HF case above), Engine-tested on one display, and hand-checked on arrangement A in Release gate item 8. Arrangement B, the lid closed and three displays are not tested.
 
-- [ ] Test first: every case named in Test first fails before the change and passes after.
-- [ ] Guard (passes before and after): the existing `SeatsTests`, `GatherTests`, `VariantTests`, `PutInZoneTests`, `VariantDefinitionsTests` and `EngineVariantsTests` cases pass unchanged. ⌃⌥⌘F-n and a drop record seats exactly as before.
-- [ ] `seatApp` and `unseatApp` have `RandomEvents` branches and reach `RandomEngineRun` as CLI requests. `seatChanges` and `unseatChanges` are above 0 for the three seeds, neither event ever returns an effect, every other guard counter stays above 0, and the invariants hold at every step. `EngineRandomSequenceTests` passes for its seeds.
-- [ ] `docs/spec/cli.md` documents `seat` and `unseat` and has their index rows. `docs/spec/build-mode-and-templates.md` "Seats" and `GLOSSARY.md` "Seat" link to them, as listed in Notes.
-- [ ] `skills/koko/SKILL.md` has the lines listed in Notes, and every command and flag in them is in `docs/spec/cli.md`'s command index.
-- [ ] The spec's Release gate item 8 carries the text in Notes.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named in Test first fails before the change and passes after.
+- [x] Guard (passes before and after): the existing `SeatsTests`, `GatherTests`, `VariantTests`, `PutInZoneTests`, `VariantDefinitionsTests` and `EngineVariantsTests` cases pass unchanged. ⌃⌥⌘F-n and a drop record seats exactly as before.
+- [x] `seatApp` and `unseatApp` have `RandomEvents` branches and reach `RandomEngineRun` as CLI requests. `seatChanges` and `unseatChanges` are above 0 for the three seeds, neither event ever returns an effect, every other guard counter stays above 0, and the invariants hold at every step. `EngineRandomSequenceTests` passes for its seeds.
+- [x] `docs/spec/cli.md` documents `seat` and `unseat` and has their index rows. `docs/spec/build-mode-and-templates.md` "Seats" and `GLOSSARY.md` "Seat" link to them, as listed in Notes.
+- [x] `skills/koko/SKILL.md` has the lines listed in Notes, and every command and flag in them is in `docs/spec/cli.md`'s command index.
+- [x] The spec's Release gate item 8 carries the text in Notes.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
@@ -178,3 +178,9 @@ Each has a default that the Issue above builds. A different answer changes only 
 5. **Proposed spec.md edit (Contract, Reply, `messages`, spec.md:130).** The spec lists the command-layer lines the HUD never shows, and this Issue adds one. Issue 12 proposes an edit to the same sentence, so apply both together. Old: "`delete`'s destination line (Issue 06) and the "Zone ids changed" line of `template` and `variant` (Issue 08)." New: "`delete`'s destination line (Issue 06), the "Zone ids changed" line of `template` and `variant` (Issue 08) and of `variant-delete` when it deletes the active variant (Issue 12), and `seat`'s open-window line (Issue 13)." This edit is for the spec's owner, not for the relay agent, which changes only the Release gate.
 
 - Applied: the spec.md edits proposed above are already in spec.md (2026-11-23). Do not apply them again.
+
+### 2026-11-24 delivery (branch `issue/13-koko-seat-and-unseat-without-a-window`)
+
+- Built `koko seat` and `koko unseat`: the `seatApp`/`unseatApp` core events, parser, resolver, Engine routing, help, random-run coverage, and the cli.md, build-mode-and-templates.md, GLOSSARY and skill docs.
+- Review round 1: APPROVED (`work/13/review.md`). Finding 1 (minor): the `.cli` weight stays at 12, and the `together(menuSwitch, callsReleased)` order dependence is recorded in `follow-ups.md`. Finding 2 (optional nit) not changed: the order matches `rule-set`. Finding 3: no change needed.
+- Full suite: 1108 tests in 79 suites passed, exit 0 (`test-logs/cli-evolution/13-deliver.log`).

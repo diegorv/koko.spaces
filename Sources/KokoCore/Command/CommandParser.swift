@@ -41,6 +41,8 @@ package enum CommandParser {
         case "variant-add": return parseVariantAdd(Array(arguments.dropFirst()))
         case "variant-rename": return parseVariantRename(Array(arguments.dropFirst()))
         case "variant-delete": return parseVariantDelete(Array(arguments.dropFirst()))
+        case "seat": return parseSeat(Array(arguments.dropFirst()))
+        case "unseat": return parseUnseat(Array(arguments.dropFirst()))
         default: break
         }
         return switch arguments {
@@ -431,6 +433,51 @@ package enum CommandParser {
         let request = CommandRequest.variantDelete(
             variant: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `seat <bundle-id> <zone> [--variant <name|n>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`,
+    /// the zone a whole number of 1 or more with no upper cap, as for `zone`.
+    private static func parseSeat(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "seat", valueFlags: ["--variant", "--display", "--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0, 1: return .usage(problem: "seat needs a bundle id and a zone number")
+        case 2: break
+        default:
+            return .usage(problem: "seat takes a bundle id and a zone number: \(flags.operands.joined(separator: " "))")
+        }
+        if let problem = bundleIDProblem(flags.operands[0]) { return .usage(problem: problem) }
+        guard let zone = wholeNumber(flags.operands[1]) else {
+            return .usage(problem: "seat needs a zone number of 1 or more: \(flags.operands[1])")
+        }
+        let request = CommandRequest.seat(
+            app: flags.operands[0], zone: zone, variant: flags.values["--variant"], display: flags.values["--display"],
+            isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `unseat <bundle-id> [--variant <name|n>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    private static func parseUnseat(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "unseat", valueFlags: ["--variant", "--display", "--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "unseat needs a bundle id")
+        case 1: break
+        default: return .usage(problem: "unseat takes one bundle id: \(flags.operands.joined(separator: " "))")
+        }
+        if let problem = bundleIDProblem(flags.operands[0]) { return .usage(problem: problem) }
+        let request = CommandRequest.unseat(
+            app: flags.operands[0], variant: flags.values["--variant"], display: flags.values["--display"],
+            isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 

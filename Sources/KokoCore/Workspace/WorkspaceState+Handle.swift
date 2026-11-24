@@ -130,6 +130,10 @@ extension WorkspaceState {
             return nameVariant(index, to: name, on: display)
         case .removeVariant(let index, let display):
             return removeVariant(index, on: display)
+        case .seatApp(let app, let zone, let variant, let display):
+            return seat(app, inZone: zone, ofVariant: variant, on: display)
+        case .unseatApp(let app, let variant, let display):
+            return unseat(app, ofVariant: variant, on: display)
         case .rename(let workspace, let name):
             return rename(workspace, to: name)
         case .showAll:

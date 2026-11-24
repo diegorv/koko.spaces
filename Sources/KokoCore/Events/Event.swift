@@ -103,6 +103,15 @@ package enum Event: Equatable, Sendable {
     /// `koko variant-delete`: `deleteVariant`'s unguarded twin, for the
     /// workspace shown on `display`; the index is from 0.
     case removeVariant(Int, on: DisplayID)
+    /// `koko seat`: seat the app in zone `zone`, its 1-based number in
+    /// layout order, of the variant at `variant`, from 0, of the workspace
+    /// shown on `display`, in the arrangement of the current display
+    /// configuration, as a snap seats it. No window moves.
+    case seatApp(BundleID, zone: Int, variant: Int, on: DisplayID)
+    /// `koko unseat`: take the app out of every zone of the variant at
+    /// `variant`, from 0, of the workspace shown on `display`, in the
+    /// arrangement of the current display configuration. No window moves.
+    case unseatApp(BundleID, variant: Int, on: DisplayID)
     /// Give a workspace a new name; its number never changes.
     case rename(WorkspaceID, to: String)
     /// ⌃⌥⌘0: show every window, parked ones back at their last shown frame,
