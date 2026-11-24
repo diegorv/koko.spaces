@@ -4,6 +4,15 @@ import { axLine, axRoot, axWalk, desktopCall, displayAt, errorText, noAnswer, ty
 
 const bar = ["snapshot", "--app", "koko.spaces", "--surface", "menu-bar-extras", "-i", "--include-bounds"];
 
+/**
+ * koko's status items in a menu-bar-extras snapshot: the root or its direct items with a status or menu-item
+ * role and a size on screen. The rows of the menu under an item carry bounds too, so they are not walked.
+ */
+export function statusItems(root: AxNode): AxNode[] {
+  const shown = (n: AxNode) => n.bounds !== undefined && n.bounds.width > 0 && n.bounds.height > 0;
+  return [root, ...(root.children ?? [])].filter((n) => /menu ?(bar ?)?item|status/i.test(n.role ?? "") && shown(n));
+}
+
 /** AXPress on the item, read the menu it opened for "Rename…", open the prompt and cancel it by AX. */
 async function rename(ctx: ProbeContext, item: AxNode): Promise<Record<string, unknown>> {
   if (item.ref_id === undefined) return { rename: "no answer: the status item has no ref" };
@@ -32,7 +41,7 @@ export const p06: Probe = {
     const root = axRoot(await desktopCall(ctx, bar));
     if (root === null) return noAnswer("no answer: the menu-bar-extras snapshot was empty");
     const displays = await ctx.kh.displays();
-    const items = [...axWalk(root)].filter((n) => /menu ?bar ?item|status/i.test(n.role ?? "") && n.bounds !== undefined);
+    const items = statusItems(root);
     const placed = items.map((n) => {
       const b = n.bounds as NonNullable<AxNode["bounds"]>;
       return { item: axLine(n), bounds: b, display: displayAt(displays, { x: b.x, y: b.y, w: b.width, h: b.height })?.name ?? "none" };
