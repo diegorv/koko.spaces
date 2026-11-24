@@ -152,6 +152,19 @@ struct SeatsTests {
         #expect(pressed.workspaces.map(\.arrangements) == dropped.workspaces.map(\.arrangements))
     }
 
+    @Test func `an app seated by putWindowInZone opens its next window in that seat`() throws {
+        var state = desk()
+        _ = state.handle(.putWindowInZone(key(1), zone: 1))
+        expectInvariantsHold(state)
+        let left = try zones(state)[0]
+        #expect(arrangement(state)?.seats == [left: [chrome]])
+
+        let effects = observe(&state, [chromeApp([Fixtures.window(61, leftHalf), Fixtures.window(62, otherFrame)])])
+
+        #expect(placement(state, 2) == .zone(id: left, display: main))
+        #expect(effects == [.restore(window: key(2), binding: chrome(62), frame: leftHalf)])
+    }
+
     @Test func `a seat outlives its window: after the app quits, its next window opens in the zone`() throws {
         var state = desk()
         put(&state, window: 61, inZone: 1)

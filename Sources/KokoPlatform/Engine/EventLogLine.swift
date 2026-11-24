@@ -88,6 +88,8 @@ package enum EventLogLine {
         case .cycleZone: "cycleZone"
         case .putFrontWindowInZone(let zone): "putFrontWindowInZone \(zone)"
         case .sendFrontWindow(let number): "sendFrontWindow \(number)"
+        case .sendWindow(let key, let workspace): "sendWindow \(key.rawValue) to \(workspace.rawValue)"
+        case .putWindowInZone(let key, let zone): "putWindowInZone \(key.rawValue) zone \(zone)"
         case .newWorkspace: "newWorkspace"
         case .createWorkspace: "createWorkspace"
         case .cancelNewWorkspace: "cancelNewWorkspace"
@@ -117,10 +119,10 @@ package enum EventLogLine {
         switch event {
         case .switchTo, .switchToNumber, .switchToPrevious: true
         case .launched, .observed, .parkLanded, .activated, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
-            .newWorkspace, .createWorkspace, .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate,
-            .applyTemplate, .setAccordion, .setAccordionPadding, .appRulesChanged, .cycleVariant, .moveShownWorkspace,
-            .chooseVariant, .applyVariant, .addVariant, .renameVariant, .deleteVariant, .rename, .showAll, .delete,
-            .pointer, .quit:
+            .sendWindow, .putWindowInZone, .newWorkspace, .createWorkspace, .cancelNewWorkspace, .setBuildMode,
+            .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion, .setAccordionPadding, .appRulesChanged,
+            .cycleVariant, .moveShownWorkspace, .chooseVariant, .applyVariant, .addVariant, .renameVariant,
+            .deleteVariant, .rename, .showAll, .delete, .pointer, .quit:
             false
         }
     }

@@ -279,6 +279,119 @@ struct CommandResolverTests {
         #expect(sent == state)
     }
 
+    // MARK: send and zone with --window
+
+    /// A resolution whose display may be nil, as `send --window` gives for
+    /// a window that ends up parked.
+    private func resolved(
+        _ events: [Event], endingOn display: DisplayID?
+    ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+        .success(
+            CommandResolver.Resolved(
+                events: events, resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    private let terminal = WindowKey(rawValue: 1)
+
+    @Test func `an unknown key gives no such window with the tracked keys`() {
+        var state = frontDesk()
+        state.windows[terminal]?.isLeftAlone = true
+        let noSuchWindow = Result<CommandResolver.Resolved, CommandReply.Failure>.failure(
+            CommandReply.Failure(code: .noSuchWindow, message: "No window 9", choices: ["1", "2"]))
+
+        #expect(CommandResolver.resolveSend(window: 9, workspace: "7", in: state) == noSuchWindow)
+        #expect(CommandResolver.resolveZone(1, window: 9, in: state) == noSuchWindow)
+    }
+
+    @Test func `a left-alone window is refused for send and zone`() {
+        var state = frontDesk()
+        state.windows[terminal]?.isLeftAlone = true
+        expectInvariantsHold(state)
+
+        #expect(CommandResolver.resolveSend(window: 1, workspace: "7", in: state) == refused("window 1 is left alone"))
+        #expect(CommandResolver.resolveZone(9, window: 1, in: state) == refused("window 1 is left alone"))
+    }
+
+    @Test func `zone for a window in a hidden workspace is refused`() {
+        var state = frontDesk()
+        _ = state.handle(.sendWindow(terminal, to: workspace3))
+        expectInvariantsHold(state)
+
+        #expect(
+            CommandResolver.resolveZone(1, window: 1, in: state)
+                == refused("window 1 is not shown; switch to its workspace first"))
+        #expect(
+            CommandResolver.resolveZone(9, window: 1, in: state)
+                == refused("window 1 is not shown; switch to its workspace first"))
+    }
+
+    @Test func `zone with a key past the layout gives no such zone, and during show all is refused`() throws {
+        var state = frontDesk()
+        let noSuchZone = { (number: Int, choices: [String]) -> Result<CommandResolver.Resolved, CommandReply.Failure> in
+            .failure(CommandReply.Failure(code: .noSuchZone, message: "No zone \(number)", choices: choices))
+        }
+
+        // The window's own display, not the focused one.
+        #expect(
+            CommandResolver.resolveZone(2, window: 1, in: state)
+                == resolved([.putWindowInZone(terminal, zone: 2)], endingOn: macBook))
+        #expect(CommandResolver.resolveZone(3, window: 1, in: state) == noSuchZone(3, ["1", "2"]))
+        #expect(CommandResolver.resolveZone(0, window: 1, in: state) == noSuchZone(0, ["1", "2"]))
+        var noLayout = state
+        let index = try #require(noLayout.workspaces.firstIndex { $0.id == workspace1 })
+        noLayout.workspaces[index].arrangements[noLayout.currentConfiguration]?.zoneLayout = nil
+        expectInvariantsHold(noLayout)
+        #expect(CommandResolver.resolveZone(1, window: 1, in: noLayout) == noSuchZone(1, []))
+
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+        #expect(CommandResolver.resolveZone(1, window: 1, in: state) == refused("show all is on"))
+    }
+
+    @Test
+    func `send with a key reaches an unnumbered workspace by id and names the display the window ends on`() {
+        var state = frontDesk(extraWorkspaces: 8, lastName: "Spare")
+        let spare = WorkspaceID(rawValue: 10)
+        #expect(state.workspaces.last?.id == spare)
+        #expect(state.workspaces.last?.number == nil)
+
+        #expect(
+            CommandResolver.resolveSend(window: 1, workspace: "id:10", in: state)
+                == resolved([.sendWindow(terminal, to: spare)], endingOn: nil))
+        #expect(
+            CommandResolver.resolveSend(window: 1, workspace: "spare", in: state)
+                == resolved([.sendWindow(terminal, to: spare)], endingOn: nil))
+        #expect(
+            CommandResolver.resolveSend(window: 1, workspace: "2", in: state)
+                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external))
+        #expect(
+            CommandResolver.resolveSend(window: 1, workspace: "Nope", in: state)
+                == .failure(
+                    CommandReply.Failure(
+                        code: .noSuchWorkspace, message: "No workspace Nope",
+                        choices: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "id:10"])))
+
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+        #expect(
+            CommandResolver.resolveSend(window: 1, workspace: "id:10", in: state)
+                == resolved([.sendWindow(terminal, to: spare)], endingOn: macBook))
+        #expect(
+            CommandResolver.resolveSend(window: 1, workspace: "2", in: state)
+                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external))
+    }
+
+    @Test func `send with a key to the window's own workspace answers changed false`() {
+        let state = frontDesk()
+        var sent = state
+
+        let result = CommandResolver.resolveSend(window: 1, workspace: "1", in: state)
+        _ = sent.handle(.sendWindow(terminal, to: workspace1))
+
+        #expect(result == resolved([], endingOn: macBook))
+        #expect(sent == state)
+    }
+
     // MARK: rename, delete and show-all
 
     /// A resolution with no display, as `rename` and `show-all` give.

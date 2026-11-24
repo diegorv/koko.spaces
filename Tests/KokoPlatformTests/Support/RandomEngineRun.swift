@@ -36,7 +36,7 @@ final class RandomEngineRun {
 
     /// The `koko` commands the CLI input sends.
     enum CLICommand: Hashable {
-        case `switch`, new, template, variant, save
+        case `switch`, new, template, variant, save, sendWindow, zoneWindow
     }
 
     private enum Kind: CaseIterable {
@@ -429,11 +429,13 @@ final class RandomEngineRun {
     /// Mostly `koko switch` with a random workspace and display selector,
     /// each mostly one that exists, now and then `koko new` with a name or
     /// none on a random display selector, or `koko template`, `koko variant`
-    /// or `koko save` (`applyOrSave`); each now and then a dry run, with an
-    /// if-revision that is missing, current or stale.
+    /// or `koko save` (`applyOrSave`), or `koko send --window` or
+    /// `koko zone --window` (`byWindowKey`); each now and then a dry run,
+    /// with an if-revision that is missing, current or stale.
     private func sendCommand() async -> Input {
         let state = engine.state
         if chance(30) { return await applyOrSave(state) }
+        if chance(25) { return await byWindowKey(state) }
         if chance(20) {
             let names: [String?] = ["Mail", nil, " Code "]
             let request = CommandRequest.new(
@@ -483,6 +485,25 @@ final class RandomEngineRun {
                     isDryRun: isDryRun, ifRevision: ifRevision))
             return .cliRequest(.save)
         }
+    }
+
+    /// `koko send --window` to a workspace selector that mostly exists, or
+    /// `koko zone --window` with a zone number that may run past the
+    /// layout, each with a key that is mostly a tracked window's.
+    private func byWindowKey(_ state: WorkspaceState) async -> Input {
+        let keys = state.windows.keys.map(\.rawValue).sorted()
+        let key = chance(90) ? keys.randomElement(using: &rng) ?? 1 : 9_999
+        let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
+        if chance(50) {
+            await send(.zone(number: number(in: 1...4), window: key, isDryRun: isDryRun, ifRevision: ifRevision))
+            return .cliRequest(.zoneWindow)
+        }
+        let workspaces = state.workspaces.flatMap { workspace in
+            [workspace.number.map(String.init), "id:\(workspace.id.rawValue)", workspace.name].compactMap { $0 }
+        }
+        let workspace = chance(85) ? workspaces.randomElement(using: &rng) ?? "1" : "Nope"
+        await send(.send(workspace: workspace, window: key, isDryRun: isDryRun, ifRevision: ifRevision))
+        return .cliRequest(.sendWindow)
     }
 
     /// Nil (the focused display) now and then, else a selector that may

@@ -16,8 +16,8 @@ package enum KokoCommand {
         usage: koko state [--offline]
                koko ping
                koko switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
-               koko send <workspace> [--dry-run] [--if-rev <revision>] [--json]
-               koko zone <n> [--dry-run] [--if-rev <revision>] [--json]
+               koko send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
+               koko zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
                koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
                koko delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko show-all [--dry-run] [--if-rev <revision>] [--json]
@@ -66,6 +66,10 @@ package enum KokoCommand {
         is the window koko last saw focused there: from a terminal koko tracks, it is
         the terminal's own window. Neither takes --display. Both take --dry-run,
         --if-rev and --json as koko switch does, and are refused with no front window.
+        With --window <key> (windows[].key in koko state) they act on that window
+        instead, shown or parked, and move no keyboard focus: send then takes any
+        workspace, id:<n> included, and zone uses the layout of the window's own
+        workspace, which a display must show. Agents should prefer --window.
 
         koko rename gives a workspace a new name; quote a name with spaces, and put
         -- before a name that starts with -. A blank name is a usage error. Two

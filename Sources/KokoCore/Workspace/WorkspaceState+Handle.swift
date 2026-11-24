@@ -84,6 +84,10 @@ extension WorkspaceState {
             return putFrontWindowInZone(number)
         case .sendFrontWindow(let number):
             return sendFrontWindow(toNumber: number)
+        case .sendWindow(let key, let workspace):
+            return sendWindow(key, to: workspace)
+        case .putWindowInZone(let key, let number):
+            return putWindowInZone(key, zone: number)
         case .newWorkspace:
             return newWorkspace()
         case .createWorkspace(let name, let display):

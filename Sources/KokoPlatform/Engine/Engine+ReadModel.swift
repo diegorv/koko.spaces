@@ -25,13 +25,21 @@ extension Engine {
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveSwitch(workspace: workspace, display: display, in: state)
             }
-        case .send(let workspace, let isDryRun, let ifRevision):
+        case .send(let workspace, let window, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveSend(workspace: workspace, in: state)
+                if let window {
+                    CommandResolver.resolveSend(window: window, workspace: workspace, in: state)
+                } else {
+                    CommandResolver.resolveSend(workspace: workspace, in: state)
+                }
             }
-        case .zone(let number, let isDryRun, let ifRevision):
+        case .zone(let number, let window, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveZone(number, in: state)
+                if let window {
+                    CommandResolver.resolveZone(number, window: window, in: state)
+                } else {
+                    CommandResolver.resolveZone(number, in: state)
+                }
             }
         case .rename(let workspace, let name, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in

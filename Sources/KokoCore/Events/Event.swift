@@ -37,6 +37,14 @@ package enum Event: Equatable, Sendable {
     case putFrontWindowInZone(Int)
     /// ⌃⌥⌘⇧ and a digit: move the front window to the workspace with that number.
     case sendFrontWindow(toNumber: Int)
+    /// `koko send --window`: move the window with that key to the workspace,
+    /// shown or parked, wherever it is. It comes from the CLI and focuses
+    /// nothing, so the caller keeps the keyboard.
+    case sendWindow(WindowKey, to: WorkspaceID)
+    /// `koko zone --window`: put the window with that key in zone n of its
+    /// own workspace, on the display that shows it. It comes from the CLI
+    /// and focuses nothing.
+    case putWindowInZone(WindowKey, zone: Int)
     /// Create the next numbered, empty workspace and start building it.
     case newWorkspace
     /// `koko new`: create a workspace as `newWorkspace` mints one, named

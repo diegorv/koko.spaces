@@ -190,8 +190,10 @@ struct KokoCommandTests {
         #expect(outcome.status == 0)
         #expect(outcome.error == "")
         #expect(outcome.output == KokoCommand.help)
-        #expect(outcome.output.contains("koko send <workspace> [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(outcome.output.contains("koko zone <n> [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(
+            outcome.output.contains("koko send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]")
+        )
+        #expect(outcome.output.contains("koko zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(!didAsk)
         #expect(!didRead)
     }

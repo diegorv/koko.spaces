@@ -70,11 +70,11 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
-    /// `send <workspace> [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]`.
     private static func parseSend(_ arguments: [String]) -> Parsed {
         if let parsed = helpOrDisplay(arguments, command: "send") { return parsed }
         let flags: MutationFlags
-        switch MutationFlags.read(arguments, command: "send", valueFlags: ["--if-rev"]) {
+        switch MutationFlags.read(arguments, command: "send", valueFlags: ["--window", "--if-rev"]) {
         case .success(let read): flags = read
         case .failure(let problem): return .usage(problem: problem.text)
         }
@@ -83,18 +83,24 @@ package enum CommandParser {
         case 1: break
         default: return .usage(problem: "send takes one workspace: \(flags.operands.joined(separator: " "))")
         }
+        let window: Int?
+        switch windowKey(flags, command: "send") {
+        case .success(let key): window = key
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
         let request = CommandRequest.send(
-            workspace: flags.operands[0], isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+            workspace: flags.operands[0], window: window, isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 
-    /// `zone <n> [--dry-run] [--if-rev <revision>] [--json]`, `n` a whole
-    /// number of 1 or more written as plain digits. There is no upper cap:
-    /// only the app knows how many zones the layout has.
+    /// `zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]`,
+    /// `n` a whole number of 1 or more written as plain digits. There is no
+    /// upper cap: only the app knows how many zones the layout has.
     private static func parseZone(_ arguments: [String]) -> Parsed {
         if let parsed = helpOrDisplay(arguments, command: "zone") { return parsed }
         let flags: MutationFlags
-        switch MutationFlags.read(arguments, command: "zone", valueFlags: ["--if-rev"]) {
+        switch MutationFlags.read(arguments, command: "zone", valueFlags: ["--window", "--if-rev"]) {
         case .success(let read): flags = read
         case .failure(let problem): return .usage(problem: problem.text)
         }
@@ -104,11 +110,16 @@ package enum CommandParser {
         default: return .usage(problem: "zone takes one zone number: \(flags.operands.joined(separator: " "))")
         }
         let operand = flags.operands[0]
-        guard operand.first != "0", operand.allSatisfy({ $0.isASCII && $0.isNumber }),
-            let number = Int(operand, radix: 10)
-        else { return .usage(problem: "zone needs a zone number of 1 or more: \(operand)") }
+        guard let number = wholeNumber(operand) else {
+            return .usage(problem: "zone needs a zone number of 1 or more: \(operand)")
+        }
+        let window: Int?
+        switch windowKey(flags, command: "zone") {
+        case .success(let key): window = key
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
         let request = CommandRequest.zone(
-            number: number, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+            number: number, window: window, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 
@@ -266,6 +277,23 @@ package enum CommandParser {
             name: name, overwrite: flags.isOverwrite, display: flags.values["--display"], isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
+    }
+
+    /// The `--window` value, a window key's raw value, or nil without the
+    /// flag; anything but a whole number of 1 or more is a usage error.
+    private static func windowKey(_ flags: MutationFlags, command: String) -> Result<Int?, MutationFlags.Problem> {
+        guard let value = flags.values["--window"] else { return .success(nil) }
+        guard let key = wholeNumber(value) else {
+            return .failure(MutationFlags.Problem(text: "\(command) needs a window key of 1 or more: \(value)"))
+        }
+        return .success(key)
+    }
+
+    /// A whole number of 1 or more in plain ASCII digits, with no sign and
+    /// no leading zero, that fits an `Int`.
+    private static func wholeNumber(_ text: String) -> Int? {
+        guard text.first != "0", text.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return Int(text, radix: 10)
     }
 
     /// Help, or the usage error for a `--display` anywhere, for a command

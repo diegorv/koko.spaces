@@ -14,6 +14,7 @@ struct EngineRequestTests {
         isMain: true)
     private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
     private let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+    private let terminal12 = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
     private let bootSession = BootSessionID(rawValue: 1)
     private let scheduler = FakeScheduler()
     private let log = CallLog()
@@ -767,6 +768,73 @@ struct EngineRequestTests {
         #expect(!mutation.isDryRun && !mutation.isFocusOnly)
         #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
         #expect(windowSystem.calls[effects...].contains { if case .park(terminal11, _) = $0 { true } else { false } })
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko zone with a window key restores that window at the zone's frame`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        let found = await engine.read { state, _ in state.windows.values.first { $0.binding == terminal12 }?.key }
+        let key = try #require(found ?? nil)
+        await engine.waitForEffects()
+        let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+        file.holdsWrites = true
+        let (writes, start, effects) = (file.writeCount, log.calls.count, windowSystem.calls.count)
+
+        let replying = Task {
+            let reply = await engine.reply(
+                to: .zone(number: 2, window: key.rawValue, isDryRun: false, ifRevision: nil), app: app)
+            log.record(.replied)
+            return reply
+        }
+        await yield { file.writeCount > writes }
+        await yield { log.calls.contains(.replied) }
+        #expect(!log.calls.contains(.replied))
+        file.release()
+        let reply = await replying.value
+        await engine.waitForEffects()
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(mutation.display == laptop.id.key)
+        #expect(!mutation.isDryRun && !mutation.isFocusOnly)
+        #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
+        #expect(Array(windowSystem.calls[effects...]) == [.restore(terminal12, rightHalf)])
+        #expect(windowSystem.frame(of: 12) == rightHalf)
+        #expect(engine.state.focusedWindow == engine.state.windows.values.first { $0.binding == terminal11 }?.key)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko send with a window key to a hidden workspace parks it and answers display null`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        let found = await engine.read { state, _ in state.windows.values.first { $0.binding == terminal12 }?.key }
+        let key = try #require(found ?? nil)
+        await engine.waitForEffects()
+        let effects = windowSystem.calls.count
+
+        let reply = await engine.reply(
+            to: .send(workspace: "2", window: key.rawValue, isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(mutation.display == nil)
+        let calls = Array(windowSystem.calls[effects...])
+        #expect(calls.count == 1)
+        #expect(calls.allSatisfy { if case .park(terminal12, _) = $0 { true } else { false } })
+        #expect(
+            engine.state.workspaces.first { $0.id == WorkspaceID(rawValue: 2) }?.members.values.map(\.window) == [key])
     }
 
     // MARK: koko rename, delete and show-all

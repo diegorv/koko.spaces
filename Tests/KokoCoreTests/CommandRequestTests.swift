@@ -43,6 +43,14 @@ struct CommandRequestTests {
             .zone(number: 2, isDryRun: true, ifRevision: "68444:13"),
             #"{"command":"zone","dryRun":true,"ifRevision":"68444:13","protocol":1,"zone":2}"#
         ),
+        (
+            .send(workspace: "id:10", window: 7, isDryRun: false, ifRevision: nil),
+            #"{"command":"send","dryRun":false,"protocol":1,"window":7,"workspace":"id:10"}"#
+        ),
+        (
+            .zone(number: 1, window: 12, isDryRun: false, ifRevision: nil),
+            #"{"command":"zone","dryRun":false,"protocol":1,"window":12,"zone":1}"#
+        ),
     ])
     func `send and zone encode their argument and flags as one sorted line`(
         request: CommandRequest, expected: String

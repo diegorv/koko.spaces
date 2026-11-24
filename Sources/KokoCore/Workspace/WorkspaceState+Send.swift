@@ -15,63 +15,113 @@ extension WorkspaceState {
     /// target display (`targetDisplay`); when it is not a shown window,
     /// nothing changes. A number no workspace has is announced, and the
     /// source workspace's own number changes nothing.
-    /// Otherwise the member moves to the workspace numbered `number` and
-    /// becomes that workspace's most recently focused member, as it was the
-    /// front window. To a hidden workspace it takes a free placement at its
-    /// frame on its own display and is parked at that display's corner. To
-    /// the workspace shown on another display it is restored there, at its
-    /// frame mapped into that display (`frame(_:mappedOnto:)`), with a free
-    /// placement there, and stays shown. When the target workspace seats the
-    /// window's app, the placement is that zone instead, and a restore on
-    /// another display puts it at its `zoneFrame` there; a parked one is
-    /// restored to the zone by the next switch. The app's seat in the source
-    /// goes when this was its last window in a zone there (`moveMember`).
-    /// Then the next most recently focused member of the source workspace is
-    /// focused; with no shown member left, koko is activated rather than
-    /// leave the keyboard with the window sent away. The focused display
-    /// stays the source display (owner question 5).
-    /// The membership is per window, so another window of the same app stays.
-    /// During show all nothing is parked (invariant 5) and nothing is
-    /// focused: a window sent to a hidden workspace stays shown until show
-    /// all ends, and one sent to another display is still restored there.
+    /// Otherwise the member moves to the workspace numbered `number`
+    /// (`move(_:member:from:to:)`) and becomes that workspace's most
+    /// recently focused member, as it was the front window. Then the next
+    /// most recently focused member of the source workspace is focused; with
+    /// no shown member left, koko is activated rather than leave the
+    /// keyboard with the window sent away. The focused display stays the
+    /// source display (owner question 5). During show all nothing is
+    /// focused.
     mutating func sendFrontWindow(toNumber number: Int) -> [Effect] {
-        guard let main = mainDisplay, let sourceDisplay = targetDisplay, let front = frontWindow(on: sourceDisplay)
+        guard mainDisplay != nil, let sourceDisplay = targetDisplay, let front = frontWindow(on: sourceDisplay)
         else { return [] }
-        let (source, member, window, frame) = (front.workspace, front.member, front.window, front.frame)
-        let (memberID, key) = (member.id, window.key)
+        let (source, member) = (front.workspace, front.member)
         guard let target = workspaces.firstIndex(where: { $0.number == number }) else {
             return [Self.noWorkspace(number)]
         }
         guard target != source else { return [] }
 
+        let move = move(front.window.key, member: member, from: source, to: target)
+        workspaces[target].lastFocused = member.id
+        guard desk.view != .showingAll else { return move }
+        let focus = focusShownMember(ofWorkspaceAt: source, preferring: focusHistory)
+        guard focus.isEmpty else { return move + focus }
+        return move + [.activateKoko]
+    }
+
+    /// The `sendWindow` rule, from `koko send --window`: the window `key`,
+    /// shown or parked, moves to `workspace` as a send moves the front
+    /// window (`move(_:member:from:to:)`), with no focus step: nothing is
+    /// focused, no workspace's most recently focused member is set, and the
+    /// focus history and focused display stay as they are, so the caller
+    /// keeps the keyboard, even when it sent its own window away. A window
+    /// that is not tracked or is left alone, an unknown workspace and the
+    /// window's own workspace change nothing.
+    mutating func sendWindow(_ key: WindowKey, to workspace: WorkspaceID) -> [Effect] {
+        guard let (source, member) = sendable(key), let target = workspaces.firstIndex(where: { $0.id == workspace }),
+            target != source
+        else { return [] }
+        return move(key, member: member, from: source, to: target)
+    }
+
+    /// The workspace index and member of the window `key`, when it is
+    /// tracked and not left alone: the windows `sendWindow` and
+    /// `putWindowInZone` act on. The CLI's refusals check the same.
+    func sendable(_ key: WindowKey) -> (workspace: Int, member: Member)? {
+        guard let window = windows[key], !window.isLeftAlone, let index = owner(of: key),
+            let member = workspaces[index].members.values.first(where: { $0.window == key })
+        else { return nil }
+        return (index, member)
+    }
+
+    /// The display that shows the window `key` once `sendWindow` moved it to
+    /// the workspace at `target`: the display that shows that workspace, the
+    /// window's own display during show all, when it stays shown, and nil
+    /// when it ends up parked.
+    func displayAfterSend(of key: WindowKey, toWorkspaceAt target: Int) -> DisplayID? {
+        if let shownOn = desk.shown.first(where: { $0.value == workspaces[target].id })?.key { return shownOn }
+        return desk.view == .showingAll ? windows[key]?.display : nil
+    }
+
+    /// Moves `member`, whose window is `key`, from the workspace at `source`
+    /// to the one at `target`, as a send does, and returns the window's one
+    /// move, if any. The window's frame is its shown frame, or its last
+    /// shown frame when parked. To a hidden workspace it takes a free
+    /// placement at that frame on its own display; a shown window is parked
+    /// at that display's corner, and a parked one stays parked with no
+    /// effect. To the workspace a display shows it is restored there, at its
+    /// frame mapped into that display (`frame(_:mappedOnto:)`), with a free
+    /// placement there, and it takes that display as its own (ADR-0010).
+    /// When the target workspace seats the window's app, the placement is
+    /// that zone instead, and a restore puts it at its `zoneFrame` there; a
+    /// parked one is restored to the zone by the next switch. The app's seat
+    /// in the source goes when this was its last window in a zone there
+    /// (`moveMember`). The membership is per window, so another window of
+    /// the same app stays. During show all nothing is parked (invariant 5):
+    /// a window sent to a hidden workspace stays shown until show all ends,
+    /// and one sent to a shown workspace is still restored there. It focuses
+    /// nothing.
+    private mutating func move(_ key: WindowKey, member: Member, from source: Int, to target: Int) -> [Effect] {
+        guard let main = mainDisplay, let window = windows[key] else { return [] }
+        let (frame, isShown) =
+            switch window.visibility {
+            case .shown(let frame): (frame, true)
+            case .parked(let lastShown): (lastShown, false)
+            }
         let shownOn = displays.first { desk.shown[$0.id] == workspaces[target].id }
         var placed = shownOn.map { self.frame(frame, mappedOnto: $0) } ?? frame
         let display = shownOn?.id ?? window.display
         let placement =
             seatedZone(of: member.app, inWorkspaceAt: target).map { Placement.zone(id: $0, display: display) }
             ?? .free(frame: placed, display: display)
-        moveMember(memberID, from: source, to: target, placement: placement, display: display)
+        moveMember(member.id, from: source, to: target, placement: placement, display: display)
         if let shownOn, case .zone = placement,
             let zoned = self.frame(of: placement, window: key, in: workspaces[target], on: shownOn)
         {
             placed = zoned
         }
-        workspaces[target].lastFocused = memberID
-        let move: Effect
         if shownOn != nil {
             windows[key]?.visibility = .shown(frame: placed)
-            move = .restore(window: key, binding: window.binding, frame: placed)
-            guard desk.view != .showingAll else { return [move] }
-        } else {
-            guard desk.view != .showingAll else { return [] }
-            windows[key]?.visibility = .parked(lastShown: frame)
-            move = .park(
+            return [.restore(window: key, binding: window.binding, frame: placed)]
+        }
+        guard desk.view != .showingAll, isShown else { return [] }
+        windows[key]?.visibility = .parked(lastShown: frame)
+        return [
+            .park(
                 window: key, binding: window.binding,
                 position: parkPosition(of: window, on: parkingDisplay(of: window, main: main)))
-        }
-        let focus = focusShownMember(ofWorkspaceAt: source, preferring: focusHistory)
-        guard focus.isEmpty else { return [move] + focus }
-        return [move, .activateKoko]
+        ]
     }
 
     /// The front window of the workspace shown on `display`: its most

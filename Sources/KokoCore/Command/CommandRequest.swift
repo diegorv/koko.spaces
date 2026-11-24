@@ -11,10 +11,12 @@ package enum CommandRequest: Equatable, Sendable {
     /// means the focused display.
     case `switch`(workspace: String, display: String?, isDryRun: Bool, ifRevision: String?)
     /// `koko send`: the front window of the focused display to `workspace`,
-    /// a selector as typed.
-    case send(workspace: String, isDryRun: Bool, ifRevision: String?)
-    /// `koko zone`: the front window of the focused display to zone `number`.
-    case zone(number: Int, isDryRun: Bool, ifRevision: String?)
+    /// a selector as typed; with `window`, a window key's raw value, that
+    /// window instead (`--window`).
+    case send(workspace: String, window: Int? = nil, isDryRun: Bool, ifRevision: String?)
+    /// `koko zone`: the front window of the focused display to zone
+    /// `number`; with `window`, that window, in its own workspace's layout.
+    case zone(number: Int, window: Int? = nil, isDryRun: Bool, ifRevision: String?)
     /// `koko rename`: `workspace` a selector, `name` as typed; the core trims it.
     case rename(workspace: String, name: String, isDryRun: Bool, ifRevision: String?)
     /// `koko delete`: `display` nil means the focused display. `--yes` does
@@ -73,7 +75,7 @@ package enum CommandRequest: Equatable, Sendable {
 
 extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
-        case command, display, ifRevision, name, overwrite, variant, workspace, zone
+        case command, display, ifRevision, name, overwrite, variant, window, workspace, zone
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
@@ -97,11 +99,13 @@ extension CommandRequest: Codable {
         case .send:
             self = .send(
                 workspace: try container.decode(String.self, forKey: .workspace),
+                window: try container.decodeIfPresent(Int.self, forKey: .window),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .zone:
             self = .zone(
                 number: try container.decode(Int.self, forKey: .zone),
+                window: try container.decodeIfPresent(Int.self, forKey: .window),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .rename:
@@ -160,14 +164,16 @@ extension CommandRequest: Codable {
             try container.encodeIfPresent(display, forKey: .display)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .send(let workspace, let isDryRun, let ifRevision):
+        case .send(let workspace, let window, let isDryRun, let ifRevision):
             try container.encode(Command.send, forKey: .command)
             try container.encode(workspace, forKey: .workspace)
+            try container.encodeIfPresent(window, forKey: .window)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .zone(let number, let isDryRun, let ifRevision):
+        case .zone(let number, let window, let isDryRun, let ifRevision):
             try container.encode(Command.zone, forKey: .command)
             try container.encode(number, forKey: .zone)
+            try container.encodeIfPresent(window, forKey: .window)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .rename(let workspace, let name, let isDryRun, let ifRevision):

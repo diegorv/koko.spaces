@@ -103,20 +103,96 @@ package enum CommandResolver {
     /// front window. `no_such_zone` lists the zone numbers there.
     package static func resolveZone(_ number: Int, in state: WorkspaceState) -> Result<Resolved, CommandReply.Failure> {
         guard state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
-        let zones = state.targetDisplay.map(state.zones(on:)) ?? []
-        // `number >= 1` first: the socket decodes any Int, and `Int.min - 1` traps.
-        guard number >= 1, zones.indices.contains(number - 1) else {
-            return .failure(
-                CommandReply.Failure(
-                    code: .noSuchZone, message: "No zone \(number)", choices: zones.indices.map { String($0 + 1) }))
+        guard let display = state.targetDisplay, state.zone(number, on: display) != nil else {
+            return .failure(noSuchZone(number, on: state.targetDisplay, in: state))
         }
-        guard let display = state.targetDisplay, state.frontWindow(on: display) != nil else {
+        guard state.frontWindow(on: display) != nil else {
             return .failure(refused("no front window"))
         }
         return .success(
             Resolved(
                 events: [.putFrontWindowInZone(number)],
                 resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// `koko send --window`: the window `key` first (`no_such_window` lists
+    /// every tracked key, ascending; a window left alone is refused), then
+    /// the workspace, by any selector, so an unnumbered workspace is reached
+    /// by `id:`. A send to the window's own workspace resolves to no events.
+    /// `display` is the display that shows the window afterwards
+    /// (`displayAfterSend`), nil when it ends up parked.
+    package static func resolveSend(
+        window key: Int, workspace workspaceSelector: String, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let source: Int
+        switch window(key, in: state) {
+        case .success(let index): source = index
+        case .failure(let failure): return .failure(failure)
+        }
+        let workspace: Workspace
+        switch self.workspace(workspaceSelector, in: state) {
+        case .success(let resolved): workspace = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        let windowKey = WindowKey(rawValue: key)
+        guard let target = state.workspaces.firstIndex(where: { $0.id == workspace.id }) else {
+            return .failure(
+                CommandReply.Failure(
+                    code: .noSuchWorkspace, message: "No workspace \(workspaceSelector)",
+                    choices: workspaceChoices(in: state)))
+        }
+        let events: [Event] = target == source ? [] : [.sendWindow(windowKey, to: workspace.id)]
+        return .success(
+            Resolved(
+                events: events,
+                resolution: CommandResolution(
+                    display: state.displayAfterSend(of: windowKey, toWorkspaceAt: target), isFocusOnly: false)))
+    }
+
+    /// `koko zone --window`: the window `key` as for `send --window`, then,
+    /// in the order of the `putWindowInZone` rule, show all, a workspace no
+    /// display shows (the agent switches to it first), and zone `number` in
+    /// the layout on the display that shows it. `display` is that display.
+    package static func resolveZone(
+        _ number: Int, window key: Int, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        if case .failure(let failure) = window(key, in: state) { return .failure(failure) }
+        guard state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
+        let windowKey = WindowKey(rawValue: key)
+        guard let target = state.zoneTarget(of: windowKey) else {
+            return .failure(refused("window \(key) is not shown; switch to its workspace first"))
+        }
+        guard state.zone(number, on: target.display) != nil else {
+            return .failure(noSuchZone(number, on: target.display, in: state))
+        }
+        return .success(
+            Resolved(
+                events: [.putWindowInZone(windowKey, zone: number)],
+                resolution: CommandResolution(display: target.display, isFocusOnly: false)))
+    }
+
+    /// The index of the workspace the window `key` belongs to, when it is
+    /// tracked and not left alone (`sendable(_:)`, the rules' own check).
+    private static func window(_ key: Int, in state: WorkspaceState) -> Result<Int, CommandReply.Failure> {
+        let windowKey = WindowKey(rawValue: key)
+        guard state.windows[windowKey] != nil else {
+            let choices = state.windows.keys.map(\.rawValue).sorted().map(String.init)
+            return .failure(CommandReply.Failure(code: .noSuchWindow, message: "No window \(key)", choices: choices))
+        }
+        guard let (index, _) = state.sendable(windowKey) else {
+            return .failure(refused("window \(key) is left alone"))
+        }
+        return .success(index)
+    }
+
+    /// `no_such_zone` for zone `number` of the layout on `display`, with
+    /// that layout's zone numbers as choices.
+    private static func noSuchZone(
+        _ number: Int, on display: DisplayID?, in state: WorkspaceState
+    ) -> CommandReply.Failure {
+        let zones = display.map(state.zones(on:)) ?? []
+        return CommandReply.Failure(
+            code: .noSuchZone, message: "No zone \(number)", choices: zones.indices.map { String($0 + 1) })
     }
 
     /// `koko rename`: the workspace by any selector, the name as typed for

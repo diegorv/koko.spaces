@@ -43,8 +43,9 @@ struct EngineRandomSequenceTests {
     }
 
     /// Guards the generator: a sequence without a grant, a revocation, an
-    /// observation trigger, an activation, a menu switch, a CLI `switch` and
-    /// `new` (and one that changed the desk), a pointer drag, a
+    /// observation trigger, an activation, a menu switch, a CLI `switch`,
+    /// `new`, `template`, `variant`, `save`, `send --window` and
+    /// `zone --window` (and one that changed the desk), a pointer drag, a
     /// hung or failing call, a title-only change, a clock advance past the
     /// title-write debounce, a window joining on another display than the
     /// main one or a parked window seen there keeping its workspace would
@@ -87,6 +88,8 @@ struct EngineRandomSequenceTests {
             ("koko template", { $0 == .cliRequest(.template) }),
             ("koko variant", { $0 == .cliRequest(.variant) }),
             ("koko save", { $0 == .cliRequest(.save) }),
+            ("koko send --window", { $0 == .cliRequest(.sendWindow) }),
+            ("koko zone --window", { $0 == .cliRequest(.zoneWindow) }),
             ("pointer drag", { $0 == .pointerDrag }),
             ("title-only change", { $0 == .titleChanged }),
             ("clock advance past the debounce", { $0 == .clockAdvanced(isPastTitleWriteDelay: true) }),

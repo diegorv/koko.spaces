@@ -30,11 +30,13 @@ struct RandomSequenceTests {
     /// Guards the generator: a sequence in which no window ever joined, on
     /// the main display or another one, left,
     /// swapped a tab, got focus, was parked and restored by a switch, was
-    /// sent to another workspace, hidden or shown on another display,
+    /// sent to another workspace, hidden or shown on another display, or
+    /// sent there by its key (`koko send --window`),
     /// escaped and was parked again, was seen
     /// parked on a display other than the main one and kept its workspace, appeared off
     /// every display and was rescued, survived a crash, a quit or a reboot,
-    /// or was dragged, snapped, put in a zone by a hotkey or placed freely, changed workspace by
+    /// or was dragged, snapped, put in a zone by a hotkey or by its key
+    /// (`koko zone --window`) or placed freely, changed workspace by
     /// crossing to another display, seen there or dropped there,
     /// or moved by a new template, in which no workspace changed its active
     /// variant, no accordion stack was laid out, in which no digit switched or found no
@@ -80,6 +82,7 @@ struct RandomSequenceTests {
         var missingNumbers = 0
         var sends = 0
         var crossDisplaySends = 0
+        var windowSends = 0
         var newWorkspaces = 0
         var createWorkspaces = 0
         var cancels = 0
@@ -99,6 +102,7 @@ struct RandomSequenceTests {
         var arms = 0
         var snaps = 0
         var zonePuts = 0
+        var windowZonePuts = 0
         var variantChanges = 0
         var variantApplies = 0
         var spreads = 0
@@ -207,6 +211,9 @@ struct RandomSequenceTests {
                 if effects.contains(where: { if case .park = $0 { true } else { false } }) { sends += 1 }
                 // Only a send to a workspace another display shows restores the window.
                 if effects.contains(where: { if case .restore = $0 { true } else { false } }) { crossDisplaySends += 1 }
+            case .sendWindow(let key, _):
+                if Self.windowsThatChangedWorkspace(before: before, after: state) > 0 { windowSends += 1 }
+                Self.expectFocusUntouched(by: key, effects: effects, before: before, after: state, seed: seed)
             case .newWorkspace:
                 newWorkspaces += 1
             case .createWorkspace:
@@ -251,6 +258,11 @@ struct RandomSequenceTests {
                 }
             case .putFrontWindowInZone:
                 if state.workspaces.map(\.arrangements) != before.workspaces.map(\.arrangements) { zonePuts += 1 }
+            case .putWindowInZone(let key, _):
+                if state.workspaces.map(\.arrangements) != before.workspaces.map(\.arrangements) {
+                    windowZonePuts += 1
+                }
+                Self.expectFocusUntouched(by: key, effects: effects, before: before, after: state, seed: seed)
             case .cycleVariant, .chooseVariant, .addVariant, .renameVariant, .deleteVariant:
                 let active = { (state: WorkspaceState) in state.workspaces.map { [$0.id.rawValue, $0.activeVariant] } }
                 if active(state) != active(before) { variantChanges += 1 }
@@ -298,6 +310,7 @@ struct RandomSequenceTests {
         #expect(missingNumbers > 0, "seed \(seed)")
         #expect(sends > 0, "seed \(seed)")
         #expect(crossDisplaySends > 0, "seed \(seed)")
+        #expect(windowSends > 0, "seed \(seed)")
         #expect(newWorkspaces > 0, "seed \(seed)")
         #expect(createWorkspaces > 0, "seed \(seed)")
         #expect(cancels > 0, "seed \(seed)")
@@ -317,6 +330,7 @@ struct RandomSequenceTests {
         #expect(arms > 0, "seed \(seed)")
         #expect(snaps > 0, "seed \(seed)")
         #expect(zonePuts > 0, "seed \(seed)")
+        #expect(windowZonePuts > 0, "seed \(seed)")
         #expect(variantChanges > 0, "seed \(seed)")
         #expect(variantApplies > 0, "seed \(seed)")
         #expect(spreads > 0, "seed \(seed)")
@@ -473,7 +487,7 @@ struct RandomSequenceTests {
                     outcomes[.comebackRestore, default: 0] += 1
                 }
             case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
-                .sendFrontWindow, .newWorkspace, .createWorkspace, .cancelNewWorkspace,
+                .sendFrontWindow, .sendWindow, .putWindowInZone, .newWorkspace, .createWorkspace, .cancelNewWorkspace,
                 .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .cycleVariant, .chooseVariant,
                 .applyVariant, .addVariant, .renameVariant, .deleteVariant, .rename, .showAll, .delete, .pointer, .quit,
                 .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace:
@@ -650,6 +664,24 @@ struct RandomSequenceTests {
                 else { return false }
                 return landed != overlapping.id
             }
+        }
+    }
+
+    /// Moving window `key` by its key never touches focus: no focus effect,
+    /// the same focus history and focused display, and each workspace keeps
+    /// its last focused member, except the source losing the moved window.
+    private static func expectFocusUntouched(
+        by key: WindowKey, effects: [Effect], before: WorkspaceState, after: WorkspaceState, seed: UInt64
+    ) {
+        #expect(
+            !effects.contains { if case .focus = $0 { true } else if case .activateKoko = $0 { true } else { false } },
+            "seed \(seed): moving window \(key.rawValue) by its key focused something")
+        #expect(after.focusHistory == before.focusHistory, "seed \(seed): focus history changed")
+        #expect(after.focusedDisplay == before.focusedDisplay, "seed \(seed): focused display changed")
+        for (old, new) in zip(before.workspaces, after.workspaces) where new.lastFocused != old.lastFocused {
+            let movedWindow = old.lastFocused.flatMap { old.members[$0]?.window }
+            let lostTheMovedWindow = new.lastFocused == nil && movedWindow == key
+            #expect(lostTheMovedWindow, "seed \(seed): last focused of workspace \(old.id.rawValue) changed")
         }
     }
 

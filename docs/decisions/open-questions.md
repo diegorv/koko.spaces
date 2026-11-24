@@ -43,6 +43,7 @@ _Answer:_ as recommended. A tenth workspace can be created; it gets no number an
 _Answer:_ as recommended. Only drops: a snap, a ⇧-drag, a resize by an edge, plus joining. Moves made by apps themselves or by keyboard window tools are not recorded, which keeps "koko never re-arranges what the user arranged" (UX-16) without echo loops.
 _Revised (owner, 2026-11-19, `.scratch/zone-resize/spec.md`):_ a resize without ⇧ of a zoned window by an edge inside the zone layout changes the zone layout instead: the edge's divider moves to the dropped edge (with a magnet to halves, thirds and quarters), the window keeps its zone and the windows of the changed zones follow. A resize by an outer edge, with ⇧, or of a free window still records a free placement. Moves and resizes that do not come from a drag are unchanged.
 _Revised (owner, 2026-11-23, daily-workflow-gaps Issue 14):_ a free window's placement follows any move or resize koko observes except its own (a keyboard window tool, the app itself, a script), on the window's own display, in the active variant and display configuration. koko's restores, macOS's answer to them, parking and the move below the bar do not count. A zoned window keeps its zone and goes back to it on the next restore.
+_Revised (owner, 2026-11-23, cli-evolution Issue 09):_ `koko zone <n> --window <key>` is a user intent like ⌃⌥⌘F-n: it records the zone placement and the app's seat. A send by key moves the membership and records no seat.
 
 ## Phase placement of confirmed features
 

@@ -442,4 +442,135 @@ struct SendTests {
         #expect(state.windows[key(2)]?.display == external)
         #expect(state.windows[key(2)]?.visibility == .shown(frame: mapped))
     }
+
+    // MARK: sendWindow
+
+    @Test func `sendWindow from a shown workspace to a hidden one parks the window and produces no focus`() throws {
+        var state = desk()
+        let before = state
+
+        let effects = state.handle(.sendWindow(key(2), to: workspace2))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.park(window: key(2), binding: terminal12, position: parkPoint)])
+        let active = try #require(state.workspaces.first { $0.id == workspace1 })
+        let target = try #require(state.workspaces.first { $0.id == workspace2 })
+        #expect(Set(active.members.keys) == [member(1), member(3)])
+        #expect(active.lastFocused == member(1))
+        #expect(target.members[member(2)]?.window == key(2))
+        #expect(target.lastFocused == nil)
+        #expect(
+            target.arrangements[state.currentConfiguration]?.placements
+                == [member(2): .free(frame: vimFrame, display: main)])
+        #expect(state.windows[key(2)]?.visibility == .parked(lastShown: vimFrame))
+        #expect(state.focusHistory == before.focusHistory)
+        #expect(state.focusedDisplay == before.focusedDisplay)
+        #expect(state.desk == before.desk)
+    }
+
+    @Test func `sendWindow on fixture A to the workspace the AW shows restores the window on the AW`() throws {
+        var state = twoDisplays()
+        let before = state
+
+        let effects = state.handle(.sendWindow(key(2), to: workspace2))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.restore(window: key(2), binding: terminal12, frame: onTheExternal(vimFrame))])
+        let target = try #require(state.workspaces.first { $0.id == workspace2 })
+        #expect(target.members[member(2)]?.window == key(2))
+        #expect(
+            target.arrangements[state.currentConfiguration]?.placements[member(2)]
+                == .free(frame: onTheExternal(vimFrame), display: external))
+        #expect(state.windows[key(2)]?.display == external)
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: onTheExternal(vimFrame)))
+        #expect(state.focusedDisplay == macBook)
+        #expect(state.focusHistory == before.focusHistory)
+
+        // A parked window of a hidden workspace comes back on the AW2724HF.
+        _ = state.handle(.sendWindow(key(1), to: workspace3))
+        expectInvariantsHold(state)
+        #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
+
+        let back = state.handle(.sendWindow(key(1), to: workspace2))
+
+        expectInvariantsHold(state)
+        #expect(back == [.restore(window: key(1), binding: terminal11, frame: onTheExternal(terminalFrame))])
+        #expect(state.workspaces.first { $0.id == workspace2 }?.members[member(1)]?.window == key(1))
+        #expect(state.windows[key(1)]?.display == external)
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: onTheExternal(terminalFrame)))
+        #expect(state.focusedDisplay == macBook)
+    }
+
+    @Test(arguments: [false, true])
+    func `sendWindow between hidden workspaces keeps the window parked`(isSeated: Bool) throws {
+        var state = desk(extraWorkspaces: 2)
+        _ = state.handle(.sendWindow(key(2), to: workspace2))
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace3 })
+        let configuration = state.currentConfiguration
+        let seat = try #require(state.workspaces[index].arrangements[configuration]?.zoneLayout?.zones.last).id
+        if isSeated {
+            state.workspaces[index].arrangements[configuration]?.seats = [
+                seat: [BundleID(rawValue: "com.apple.Terminal")]
+            ]
+        }
+        expectInvariantsHold(state)
+
+        let effects = state.handle(.sendWindow(key(2), to: workspace3))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.workspaces.first { $0.id == workspace2 }?.members.isEmpty == true)
+        #expect(state.workspaces[index].members[member(2)]?.window == key(2))
+        #expect(state.windows[key(2)]?.visibility == .parked(lastShown: vimFrame))
+        #expect(
+            state.workspaces[index].arrangements[configuration]?.placements[member(2)]
+                == (isSeated ? .zone(id: seat, display: main) : .free(frame: vimFrame, display: main)))
+    }
+
+    enum ShowAllTarget: CaseIterable {
+        case hidden, shownOnTheOtherDisplay
+    }
+
+    @Test(arguments: ShowAllTarget.allCases)
+    func `sendWindow during show all parks nothing and still restores on another display`(target: ShowAllTarget) {
+        var state = twoDisplays()
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+        let before = state
+
+        let effects = state.handle(.sendWindow(key(2), to: target == .hidden ? workspace3 : workspace2))
+
+        expectInvariantsHold(state)
+        switch target {
+        case .hidden:
+            #expect(effects == [])
+            #expect(state.workspaces.first { $0.id == workspace3 }?.members[member(2)]?.window == key(2))
+            #expect(state.windows[key(2)]?.visibility == .shown(frame: vimFrame))
+            #expect(state.windows[key(2)]?.display == macBook)
+        case .shownOnTheOtherDisplay:
+            #expect(effects == [.restore(window: key(2), binding: terminal12, frame: onTheExternal(vimFrame))])
+            #expect(state.workspaces.first { $0.id == workspace2 }?.members[member(2)]?.window == key(2))
+            #expect(state.windows[key(2)]?.display == external)
+        }
+        #expect(state.desk == before.desk)
+        #expect(state.focusHistory == before.focusHistory)
+        #expect(state.focusedDisplay == before.focusedDisplay)
+    }
+
+    @Test func `sendWindow to the window's own workspace, an unknown key or a left-alone window changes nothing`() {
+        var leftAlone = desk()
+        leftAlone.windows[key(2)]?.isLeftAlone = true
+
+        for (var state, event) in [
+            (desk(), Event.sendWindow(key(2), to: workspace1)),
+            (desk(), .sendWindow(key(9), to: workspace2)),
+            (desk(), .sendWindow(key(2), to: WorkspaceID(rawValue: 9))),
+            (leftAlone, .sendWindow(key(2), to: workspace2)),
+        ] {
+            expectInvariantsHold(state)
+            let before = state
+            #expect(state.handle(event) == [], "\(event)")
+            #expect(state == before, "\(event)")
+        }
+    }
 }

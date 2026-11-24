@@ -106,7 +106,14 @@ struct CommandParserTests {
         (["send"], "send needs a workspace"),
         (["send", "--dry-run"], "send needs a workspace"),
         (["send", "2", "3"], "send takes one workspace: 2 3"),
-        (["send", "2", "--window", "4"], "unknown option for send: --window"),
+        (
+            ["send", "2", "--window", "4", "--display", "main"],
+            "send acts on the focused display; it takes no --display"
+        ),
+        (
+            ["zone", "2", "--display", "main", "--window", "4"],
+            "zone acts on the focused display; it takes no --display"
+        ),
     ])
     func `send and zone refuse --display`(arguments: [String], problem: String) {
         var didAsk = false
@@ -123,6 +130,58 @@ struct CommandParserTests {
         #expect(outcome.status == 2)
         #expect(outcome.error.hasPrefix("koko: \(problem)\n"))
         #expect(!didAsk)
+    }
+
+    @Test func `send and zone take --window with a key, and a missing or non-numeric key is a usage error`() {
+        let parsed: [([String], CommandParser.Parsed)] = [
+            (
+                ["send", "3", "--window", "7"],
+                .socket(.send(workspace: "3", window: 7, isDryRun: false, ifRevision: nil), json: false)
+            ),
+            (
+                ["send", "--window", "12", "id:10", "--json", "--dry-run", "--if-rev", "1:2"],
+                .socket(.send(workspace: "id:10", window: 12, isDryRun: true, ifRevision: "1:2"), json: true)
+            ),
+            (
+                ["zone", "2", "--window", "7"],
+                .socket(.zone(number: 2, window: 7, isDryRun: false, ifRevision: nil), json: false)
+            ),
+            (
+                ["zone", "--window", "7", "--json", "1"],
+                .socket(.zone(number: 1, window: 7, isDryRun: false, ifRevision: nil), json: true)
+            ),
+        ]
+        for (arguments, expected) in parsed {
+            #expect(CommandParser.parse(arguments) == expected, "\(arguments)")
+        }
+        let usage: [([String], String)] = [
+            (["send", "3", "--window"], "--window needs a value"),
+            (["send", "3", "--window", "--json"], "--window needs a value"),
+            (["zone", "1", "--window", "-1"], "--window needs a value"),
+            (["send", "3", "--window", "x"], "send needs a window key of 1 or more: x"),
+            (["send", "3", "--window", "0"], "send needs a window key of 1 or more: 0"),
+            (["zone", "1", "--window", "07"], "zone needs a window key of 1 or more: 07"),
+            (["zone", "1", "--window", "+7"], "zone needs a window key of 1 or more: +7"),
+            (
+                ["zone", "1", "--window", "99999999999999999999"],
+                "zone needs a window key of 1 or more: 99999999999999999999"
+            ),
+        ]
+        for (arguments, problem) in usage {
+            var didAsk = false
+            let outcome = KokoCommand.run(
+                arguments: arguments, stateFilePath: "/nowhere/state.json", readStateFile: { nil },
+                appName: { _ in nil }, version: AppVersion(shortVersion: "0.4.0", build: "57"),
+                ask: { _ in
+                    didAsk = true
+                    return .notRunning
+                })
+
+            #expect(CommandParser.parse(arguments) == .usage(problem: problem), "\(arguments)")
+            #expect(outcome.status == 2, "\(arguments)")
+            #expect(outcome.error.hasPrefix("koko: \(problem)\n"), "\(arguments)")
+            #expect(!didAsk, "\(arguments)")
+        }
     }
 
     @Test(arguments: [

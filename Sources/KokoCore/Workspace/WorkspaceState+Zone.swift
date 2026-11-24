@@ -11,12 +11,51 @@ extension WorkspaceState {
     /// focused, so it comes in front of them.
     mutating func putFrontWindowInZone(_ number: Int) -> [Effect] {
         guard let display = targetDisplay, desk.view != .showingAll else { return [] }
-        let zones = zones(on: display)
-        guard zones.indices.contains(number - 1) else { return [.announce("No zone \(number)")] }
+        guard let zone = zone(number, on: display) else { return [Self.noZone(number)] }
         guard let front = frontWindow(on: display) else { return [] }
         let (index, member) = (front.workspace, front.member.id)
-        let restore = snap(front.window.key, member: member, ofWorkspaceAt: index, to: zones[number - 1], on: display)
+        let restore = snap(front.window.key, member: member, ofWorkspaceAt: index, to: zone, on: display)
         return restore + focusShownMember(ofWorkspaceAt: index, preferring: [member])
+    }
+
+    /// The `putWindowInZone` rule, from `koko zone --window`: the window
+    /// `key` is snapped to zone n of its own workspace's layout on the
+    /// display that shows that workspace (`zoneTarget(of:)`), and its app is
+    /// seated there, as ⌃⌥⌘F-n does (OQ-12). Nothing is focused, so a window
+    /// joining a stack is not raised. During show all, for a window that is
+    /// not tracked or is left alone, and for one whose workspace no display
+    /// shows, nothing changes. A layout with fewer than n zones is announced,
+    /// as for the hotkey.
+    mutating func putWindowInZone(_ key: WindowKey, zone number: Int) -> [Effect] {
+        guard let target = zoneTarget(of: key) else { return [] }
+        guard let zone = zone(number, on: target.display) else { return [Self.noZone(number)] }
+        return snap(key, member: target.member, ofWorkspaceAt: target.workspace, to: zone, on: target.display)
+    }
+
+    /// Where `putWindowInZone` snaps the window `key`: its workspace's
+    /// index, its member and the display that shows that workspace. Nil
+    /// during show all, for a window that is not tracked or is left alone
+    /// (`sendable(_:)`), and when no display shows its workspace.
+    func zoneTarget(of key: WindowKey) -> (workspace: Int, member: MemberID, display: DisplayID)? {
+        guard desk.view != .showingAll, let (index, member) = sendable(key),
+            let display = desk.shown.first(where: { $0.value == workspaces[index].id })?.key
+        else { return nil }
+        return (index, member.id, display)
+    }
+
+    /// Zone `number` (1-based, layout order) of the layout on `display`, or
+    /// nil when it has fewer zones: the hotkey, `putWindowInZone` and the
+    /// CLI's `no_such_zone` all count the same zones.
+    func zone(_ number: Int, on display: DisplayID) -> (id: ZoneID, frame: Frame)? {
+        let zones = zones(on: display)
+        // `number >= 1` first: the socket decodes any Int, and `Int.min - 1` traps.
+        guard number >= 1, zones.indices.contains(number - 1) else { return nil }
+        return zones[number - 1]
+    }
+
+    /// "No zone n", for a zone number past the layout.
+    private static func noZone(_ number: Int) -> Effect {
+        .announce("No zone \(number)")
     }
 
     /// Snaps the window `key`, member `member` of the workspace at `index`,

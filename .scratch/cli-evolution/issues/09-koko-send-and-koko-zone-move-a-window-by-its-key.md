@@ -36,7 +36,7 @@ Parser: `--window` takes a whole number of 1 or more. A missing value or a value
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -93,10 +93,12 @@ Docs:
 - `EngineRequestTests."koko send with a window key to a hidden workspace parks it and answers display null"`.
 - `SeatsTests."an app seated by putWindowInZone opens its next window in that seat"`.
 
-- [ ] Test first: every case named in Notes fails before the change and passes after.
-- [ ] Guard (passes before and after): `SendTests`, `PutInZoneTests`, `SeatsTests`, `ShowAllTests` and `EngineHotkeyTests` pass unchanged. ⌃⌥⌘⇧N and ⌃⌥⌘F-n still move the focus as before, and `koko send`/`koko zone` without `--window` behave as Issue 05 left them.
-- [ ] `windowSends` and `windowZonePuts` in `RandomSequenceTests` are above 0 for the three seeds. Every other guard counter stays above 0. The invariants hold at every step. `EngineRandomSequenceTests` sees the new input for its seeds.
-- [ ] `docs/spec/cli.md` documents `--window` on `send` and `zone`. `docs/spec/send-and-hotkeys.md` and `docs/spec/zones-drag-and-snap.md` link to it. `docs/decisions/open-questions.md` OQ-12 records the answer for the CLI. All as listed in Notes.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named in Notes fails before the change and passes after.
+- [x] Guard (passes before and after): `SendTests`, `PutInZoneTests`, `SeatsTests`, `ShowAllTests` and `EngineHotkeyTests` pass unchanged. ⌃⌥⌘⇧N and ⌃⌥⌘F-n still move the focus as before, and `koko send`/`koko zone` without `--window` behave as Issue 05 left them.
+- [x] `windowSends` and `windowZonePuts` in `RandomSequenceTests` are above 0 for the three seeds. Every other guard counter stays above 0. The invariants hold at every step. `EngineRandomSequenceTests` sees the new input for its seeds.
+- [x] `docs/spec/cli.md` documents `--window` on `send` and `zone`. `docs/spec/send-and-hotkeys.md` and `docs/spec/zones-drag-and-snap.md` link to it. `docs/decisions/open-questions.md` OQ-12 records the answer for the CLI. All as listed in Notes.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-23, branch `issue/09-koko-send-and-koko-zone-move-a-window-by-its-key`: `koko send --window` and `koko zone --window` move a window by its key without focusing it (core events `sendWindow`/`putWindowInZone`, resolver checks, engine wiring, random-sequence coverage, docs in `docs/spec/cli.md` and OQ-12). Fix round after review 1: `resolveSend` guards the target index (`no_such_workspace`), and the random run asserts focus stays untouched on window-key sends and zone puts. Full suite (`swift test`) at 594849a: exit 0, 378 tests in 44 suites and 1054 tests in 79 suites passed, 0 failures. Reviews: round 1 APPROVED (2 nits, both fixed), round 2 APPROVED (no findings).

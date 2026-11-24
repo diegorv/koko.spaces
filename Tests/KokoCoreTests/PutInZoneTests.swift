@@ -350,4 +350,101 @@ struct PutInZoneTests {
                 .focus(window: key(1), binding: terminal11),
             ])
     }
+
+    // MARK: putWindowInZone
+
+    @Test func `putWindowInZone snaps a window that is not in front, seats its app and focuses nothing`() throws {
+        var state = desk(front: 11)
+        let before = state
+        var pressed = desk(front: 12)
+        _ = pressed.handle(.putFrontWindowInZone(2))
+
+        let effects = state.handle(.putWindowInZone(key(2), zone: 2))
+
+        expectInvariantsHold(state)
+        let zone = try zones(state)[1].id
+        #expect(effects == [.restore(window: key(2), binding: terminal12, frame: rightHalf)])
+        #expect(placement(state, 2) == .zone(id: zone, display: main))
+        #expect(state.workspaces.map(\.arrangements) == pressed.workspaces.map(\.arrangements))
+        #expect(
+            state.shownWorkspace(on: main)?.arrangements[state.currentConfiguration]?.seats == [
+                zone: [BundleID(rawValue: "com.apple.Terminal")]
+            ])
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: rightHalf))
+        #expect(state.shownWorkspace(on: main)?.lastFocused == member(1))
+        #expect(state.focusHistory == before.focusHistory)
+        #expect(state.focusedDisplay == before.focusedDisplay)
+    }
+
+    enum LeftAsItIs: CaseIterable {
+        case leftAlone, unknownKey, hiddenWorkspace, showingAll
+    }
+
+    @Test(arguments: LeftAsItIs.allCases)
+    func `putWindowInZone leaves a left-alone window, a hidden workspace's window and show all alone`(
+        _ situation: LeftAsItIs
+    ) {
+        var state = desk()
+        var key = key(2)
+        switch situation {
+        case .leftAlone: state.windows[key]?.isLeftAlone = true
+        case .unknownKey: key = WindowKey(rawValue: 9)
+        case .hiddenWorkspace:
+            _ = state.handle(.newWorkspace)
+            if let prompt = state.namePrompt { _ = state.handle(.rename(prompt, to: "")) }
+            _ = state.handle(.setBuildMode(false))
+            _ = state.handle(.switchTo(WorkspaceID(rawValue: 1)))
+            _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+            _ = state.handle(.sendFrontWindow(toNumber: 2))
+            #expect(state.windows[key]?.visibility == .parked(lastShown: vimFrame))
+        case .showingAll: _ = state.handle(.showAll)
+        }
+        expectInvariantsHold(state)
+        let before = state
+
+        #expect(state.handle(.putWindowInZone(key, zone: 1)) == [])
+        #expect(state == before)
+    }
+
+    @Test
+    func
+        `putWindowInZone on fixture A snaps a window of the AW's workspace into the AW's zone while focus stays on the MacBook`()
+        throws
+    {
+        let onTheExternal = Frame(x: -142, y: -950, width: 960, height: 630)
+        let notes21 = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+        var state = Fixtures.launchedState(
+            displays: Fixtures.arrangementA,
+            apps: [
+                Fixtures.app(pid: 501, windows: [Fixtures.window(11, terminalFrame)]),
+                Fixtures.app(pid: 502, bundleID: "com.apple.Notes", windows: [Fixtures.window(21, onTheExternal)]),
+            ])
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        expectInvariantsHold(state)
+        #expect(state.focusedDisplay == Fixtures.macBookID)
+        let before = state
+        let external = Fixtures.arrangementA[1].visibleFrame
+        let externalLeft = Frame(x: external.x, y: external.y, width: external.width / 2, height: external.height)
+
+        let effects = state.handle(.putWindowInZone(key(2), zone: 1))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.restore(window: key(2), binding: notes21, frame: externalLeft)])
+        #expect(
+            placement(state, 2, on: Fixtures.externalID)
+                == .zone(id: try zones(state, on: Fixtures.externalID)[0].id, display: Fixtures.externalID))
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: externalLeft))
+        #expect(state.focusedDisplay == Fixtures.macBookID)
+        #expect(state.focusHistory == before.focusHistory)
+        #expect(state.workspaces[0] == before.workspaces[0])
+    }
+
+    @Test func `putWindowInZone past the layout says No zone n`() {
+        var state = desk()
+        let before = state
+
+        #expect(state.handle(.putWindowInZone(key(2), zone: 3)) == [.announce("No zone 3")])
+        #expect(state == before)
+    }
 }
