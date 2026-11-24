@@ -17,7 +17,7 @@ It has two parts:
 
 The Issue is resolved when every probe below has an answer recorded in `e2e/probed.md`, or the owner closes one on purpose in Comments.
 
-**Files:** e2e/src/probe/run-probe.ts, e2e/src/probe/probes.ts, e2e/src/probe/probes/, e2e/src/probe/render.ts, e2e/src/probe/probe.test.ts, e2e/package.json, e2e/src/run.ts, e2e/src/run.test.ts, e2e/src/core/guard.ts, e2e/src/core/guard.test.ts, e2e/src/drivers/app-catalog.probed.ts, e2e/src/drivers/kh.ts, e2e/probed.md, .scratch/real-e2e/issues/07-live-run-1-the-probe-run-on-the-owners-mac.md
+**Files:** e2e/src/probe/run-probe.ts, e2e/src/probe/probes.ts, e2e/src/probe/probes/, e2e/src/probe/render.ts, e2e/src/probe/probe.test.ts, e2e/package.json, e2e/src/run.ts, e2e/src/run.test.ts, e2e/src/core/guard.ts, e2e/src/core/guard.test.ts, e2e/src/drivers/app-catalog.probed.ts, e2e/src/drivers/kh.ts, e2e/probed.md, e2e/src/safety/owner.ts, e2e/src/safety/owner.test.ts, e2e/src/dsl/runner.ts, e2e/src/dsl/runner.test.ts, .scratch/real-e2e/issues/07-live-run-1-the-probe-run-on-the-owners-mac.md
 
 **File notes:**
 - New, Part A: `src/probe/*`.
@@ -159,3 +159,8 @@ Part B, the run (ticked by the session, with evidence in Comments):
 - [ ] After the last run, the leftovers section is empty: the owner's files and settings are restored, owner windows are re-homed, the throwaway Chrome profile is gone, and every suite-launched app is quit.
 
 ## Comments
+
+- 2026-11-24, open findings carried here by the owner's decision, for Part A (test first, like the rest of Part A). Issues 04, 05 and 06 each passed them on without fixing them, so they stop here:
+  1. From Issue 02 review (finding 8): `e2e/src/safety/owner.ts` gives the owner-input reason as "you used the Mac at HH:MM:SS", without the spec's "during <scenario> step <n>", because the runner does not expose the running step. Expose the running scenario and step to the owner watch and put them in the reason.
+  2. From Issue 05 review round 2: `e2e/src/core/guard.ts` (`openAllowed`) allows the bare `open -b com.google.Chrome` reopen when any owned suite pid exists, not only a Chrome pid. Allow it only while the suite owns a Chrome pid, with a refused row in `guard.test.ts` for a reopen with only non-Chrome pids owned.
+  3. From Issue 03 review (finding 4): `e2e/src/run.ts` finds each scenario's events-log slice by counting `unmet` calls, which depends on the runner calling `unmet` exactly once per scenario, in `selected` order. Give the runner an `onScenarioStart(id)` hook (or put `events` marks into `ScenarioResult`) and slice by it. The hook can also carry item 1's scenario and step.
