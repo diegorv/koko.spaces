@@ -221,3 +221,5 @@ Test first (each fails before the change):
 - [ ] `cd e2e && bun test && bun run typecheck` passes, and so do the typecheck check and the full suite of `.agent-relay-lite/config.json`.
 
 ## Comments
+
+- 2026-11-24, from Issue 03 review (finding 4, a nit): `e2e/src/run.ts` finds each scenario's events-log slice by counting `unmet` calls, which depends on the runner calling `unmet` exactly once per scenario, in `selected` order. A runner change would put lines in the wrong slice without any test failing. If this Issue touches `dsl/runner.ts`, give it an `onScenarioStart(id)` hook (or put `events` marks into `ScenarioResult`) instead.
