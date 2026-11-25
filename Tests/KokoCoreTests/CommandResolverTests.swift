@@ -1301,6 +1301,29 @@ struct CommandResolverTests {
                     [AppRule(app: spotify, workspace: 2), AppRule(app: terminalApp, workspace: 1)], contextDisplays))
     }
 
+    @Test func `rule-set --switch sets the rule's switch, and rule-set without it clears it`() throws {
+        let (state, _) = try mailDesk()
+        let switching = [AppRule(app: spotify, workspace: 5), AppRule(app: terminalApp, workspace: 1, switch: true)]
+
+        #expect(
+            CommandResolver.resolveRuleSet(
+                app: terminalApp.rawValue, workspace: "1", switch: true, rules: contextRules,
+                preferredDisplays: contextDisplays, in: state) == ruled(switching, contextDisplays))
+        #expect(
+            CommandResolver.resolveRuleSet(
+                app: slack.rawValue, workspace: "3", switch: true, rules: contextRules,
+                preferredDisplays: contextDisplays, in: state)
+                == ruled(contextRules + [AppRule(app: slack, workspace: 3, switch: true)], contextDisplays))
+        #expect(
+            CommandResolver.resolveRuleSet(
+                app: terminalApp.rawValue, workspace: "1", rules: switching, preferredDisplays: contextDisplays,
+                in: state) == ruled(contextRules, contextDisplays))
+        #expect(
+            CommandResolver.resolveRuleSet(
+                app: terminalApp.rawValue, workspace: "1", switch: true, rules: switching,
+                preferredDisplays: contextDisplays, in: state) == ruled(switching, contextDisplays, isChanged: false))
+    }
+
     @Test func `rule-set with the rule it already has gives no events and wroteSettings false`() throws {
         let (state, _) = try mailDesk()
 

@@ -151,13 +151,13 @@ struct SettingsWindowModelTests {
     @Test func `the apps rows follow the settings order with each app's name, else its bundle id, and its workspace`() {
         let model = SettingsWindowModel(
             loginItem: .notRegistered, version: version,
-            appRules: [AppRule(app: spotify, workspace: 5), AppRule(app: chrome, workspace: 2)],
+            appRules: [AppRule(app: spotify, workspace: 5), AppRule(app: chrome, workspace: 2, switch: true)],
             appNames: [chrome: "Google Chrome"])
 
         #expect(
             model.appRules == [
-                SettingsWindowModel.AppRuleItem(app: spotify, name: "com.spotify.client", workspace: 5),
-                SettingsWindowModel.AppRuleItem(app: chrome, name: "Google Chrome", workspace: 2),
+                SettingsWindowModel.AppRuleItem(app: spotify, name: "com.spotify.client", workspace: 5, switch: false),
+                SettingsWindowModel.AppRuleItem(app: chrome, name: "Google Chrome", workspace: 2, switch: true),
             ])
     }
 
@@ -197,11 +197,15 @@ struct SettingsWindowModelTests {
         #expect(rows[2].selected == notConnected)
     }
 
-    @Test func `the apps and workspace displays notes`() {
-        #expect(SettingsWindowModel.appsNote == "A new window of each app opens in its workspace.")
+    @Test func `the apps and workspace displays notes, and the switch toggle`() {
+        #expect(
+            SettingsWindowModel.appsNote
+                == "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window."
+        )
+        #expect(SettingsWindowModel.switchToggleTitle == "Switch to its workspace")
         #expect(
             SettingsWindowModel.workspaceDisplaysNote
-                == "When an app's rule opens its window in a hidden workspace, that workspace appears on the display picked here, if it is connected."
+                == "When a rule that switches to its workspace opens a window in a hidden workspace, that workspace appears on the display picked here, if it is connected."
         )
     }
 

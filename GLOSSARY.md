@@ -73,7 +73,7 @@ An app a variant names for one of its zones, per display configuration. Seats ch
 _Avoid_: slot, pin, preset (alone)
 
 **App rule**:
-An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, and the desk follows it there. It never moves a window koko already tracks. A rule wins over a seat: a ruled app's new window is never moved by a seat elsewhere.
+An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, without switching any display or taking the keyboard (shown on another display, it moves there; hidden, it is parked). A rule with `switch` also switches a display to that workspace and gives the window the keyboard. It never moves a window koko already tracks. A rule wins over a seat: a ruled app's new window is never moved by a seat elsewhere.
 _Avoid_: window rule, on-window-detected, home workspace
 
 **Placement**:
@@ -139,7 +139,7 @@ The workspace a display that is gone gets back when it is plugged in again.
 _Avoid_: saved workspace, lost workspace
 
 **Preferred display**:
-The display a hidden workspace is shown on when a ruled app's new window opens for it, when that display is connected. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014). Nothing else reads it: switches, ⌘Tab and display changes ignore it, and it never moves a shown workspace.
+The display a hidden workspace is shown on when a switch rule's new window opens for it, when that display is connected; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014). Nothing else reads it: switches, ⌘Tab and display changes ignore it, and it never moves a shown workspace.
 _Avoid_: home display, force assignment, assigned monitor
 
 **Crossing**:

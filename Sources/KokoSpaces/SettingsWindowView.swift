@@ -199,9 +199,10 @@ struct SettingsWindowView: View {
         if isRecording { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
     }
 
-    /// One row per app rule with a workspace picker from 1 to 9 and a button
-    /// that removes it, a note while there is none, and Add App…, which adds
-    /// a rule to workspace 1 for an app chosen in /Applications.
+    /// One row per app rule with a workspace picker from 1 to 9, a "Switch
+    /// to its workspace" toggle and a button that removes it, a note while
+    /// there is none, and Add App…, which adds a rule to workspace 1 for an
+    /// app chosen in /Applications.
     private func appsSection(_ model: SettingsWindowModel) -> some View {
         Section {
             if model.appRules.isEmpty {
@@ -224,6 +225,11 @@ struct SettingsWindowView: View {
                         }
                         .labelsHidden()
                         .fixedSize()
+                        Toggle(
+                            SettingsWindowModel.switchToggleTitle,
+                            isOn: Binding(
+                                get: { item.switch },
+                                set: { engine.setAppRule(for: item.app, workspace: item.workspace, switch: $0) }))
                         Button {
                             engine.setAppRule(for: item.app, workspace: nil)
                         } label: {

@@ -344,9 +344,11 @@ package final class Engine {
     ///
     /// A scan's activation (`scanAskedAt`) that names a window koko parked
     /// since that activation was asked for, by an event other than an observation
-    /// (a switch, a send), reaches no rule: the scan read the app in front
-    /// before koko's own focus landed, and handing it on would switch the
-    /// desk back to the workspace just hidden (daily-workflow-gaps Issue 22).
+    /// (a switch, a send) or by an observation that first saw the window (a
+    /// ruled newcomer of a rule without `switch`), reaches no rule: the scan
+    /// read the app in front before koko's own focus landed, and handing it
+    /// on would switch the desk back to the workspace just hidden
+    /// (daily-workflow-gaps Issue 22).
     ///
     /// Each event writes one `events` log line (`EventLogLine.processed`)
     /// once the core has handled it. The step ends with the revision bump
@@ -381,7 +383,13 @@ package final class Engine {
             if case .parked = state.windows[$0.key]?.visibility { true } else { false }
         }
         if case .observed = event {
-            // Its parks answer what its own scan read: a re-park, a re-assert.
+            // Its parks answer what its own scan read (a re-park, a re-assert), except
+            // the park of a window the state did not hold before: a newcomer a rule
+            // without `switch` parked is koko's own decision, which the scan's
+            // activation of that app must not undo.
+            for case .park(let window, _, _) in effects where before.windows[window] == nil {
+                parkedByEvent[window] = index
+            }
         } else {
             for case .park(let window, _, _) in effects { parkedByEvent[window] = index }
         }

@@ -363,6 +363,11 @@ struct KokoCommandTests {
             outcome.output.contains(
                 "koko prefer <workspace> <display>|--clear [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(outcome.output.contains("koko send --window"))
+        #expect(
+            outcome.output.contains(
+                "koko rule-set <bundle-id> <workspace> [--switch] [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(outcome.output.contains("without switching any display"))
+        #expect(outcome.output.contains("Only a --switch rule reads a preferred display"))
         #expect(!didAsk)
         #expect(!didRead)
     }
@@ -456,6 +461,32 @@ struct KokoCommandTests {
                   "display" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
                   "workspace" : 4
                 }
+              ]
+            }
+
+            """, "", 0
+        ),
+        (
+            .reply(
+                CommandReply(
+                    app: "0.4.0 (57)",
+                    outcome: .rules(
+                        .init(
+                            appRules: [
+                                AppRule(app: BundleID(rawValue: "com.google.Chrome"), workspace: 2, switch: true)
+                            ],
+                            preferredDisplays: [:])))),
+            """
+            {
+              "appRules" : [
+                {
+                  "app" : "com.google.Chrome",
+                  "switch" : true,
+                  "workspace" : 2
+                }
+              ],
+              "preferredDisplays" : [
+
               ]
             }
 

@@ -46,13 +46,15 @@ extension Engine {
     }
 
     /// The Settings window's Apps page: a new window of `app` joins the
-    /// workspace numbered `workspace`; nil removes the app's rule. A rule for
-    /// a new app goes last, a ruled app's changes in place, and a number
-    /// outside `AppRule.numbers` changes and writes nothing. The rules are
-    /// written, and the core uses them from the next observation on.
-    package func setAppRule(for app: BundleID, workspace: Int?) {
+    /// workspace numbered `workspace`, switching to it with `switch` (its
+    /// toggle); nil removes the app's rule. A rule for a new app goes last, a
+    /// ruled app's changes in place, a nil `switch` (the workspace picker)
+    /// keeps its flag, and a number outside `AppRule.numbers` changes and
+    /// writes nothing. The rules are written, and the core uses them from the
+    /// next observation on.
+    package func setAppRule(for app: BundleID, workspace: Int?, switch: Bool? = nil) {
         if let workspace, !AppRule.numbers.contains(workspace) { return }
-        settings.appRules = AppRule.rules(settings.appRules, setting: app, to: workspace)
+        settings.appRules = AppRule.rules(settings.appRules, setting: app, to: workspace, switch: `switch`)
         writeSettings([.appRules])
         sendAppRules()
     }

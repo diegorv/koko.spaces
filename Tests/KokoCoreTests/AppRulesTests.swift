@@ -3,7 +3,8 @@ import KokoCore
 import Testing
 
 /// App rules: a new window of a ruled app joins the rule's workspace instead
-/// of the one shown where it opened, and the desk follows it there.
+/// of the one shown where it opened, without switching any display; with a
+/// switch rule the desk follows it there.
 struct AppRulesTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -52,7 +53,9 @@ struct AppRulesTests {
         Fixtures.app(pid: 701, bundleID: spotify.rawValue, windows: windows)
     }
 
-    private func rule(_ app: BundleID, to workspace: Int) -> AppRule { AppRule(app: app, workspace: workspace) }
+    private func rule(_ app: BundleID, to workspace: Int, switch: Bool = false) -> AppRule {
+        AppRule(app: app, workspace: workspace, switch: `switch`)
+    }
 
     private func setRules(_ state: inout WorkspaceState, _ rules: [AppRule], preferred: [Int: DisplayID] = [:]) {
         #expect(state.handle(.appRulesChanged(rules: rules, preferredDisplays: preferred)) == [])
@@ -128,11 +131,52 @@ struct AppRulesTests {
 
     // MARK: The ruled workspace is hidden
 
-    @Test func `a ruled window opening on the focused MacBook shows its hidden workspace there and takes the keyboard`()
+    @Test(arguments: [false, true])
+    func `a ruled window opening for a hidden workspace joins it parked, no display switching and nothing focused`(
+        prefersTheExternal: Bool
+    ) throws {
+        var state = desk()
+        setRules(&state, [rule(chrome, to: 2)], preferred: prefersTheExternal ? [2: external] : [:])
+        let before = state.desk
+        let focusedWindow = state.focusedWindow
+
+        let effects = observe(&state, [terminal, notes, chromeApp([Fixtures.window(31, chromeFrame)])])
+
+        let chromeKey = try key(of: 31, in: state)
+        #expect(owner(of: chromeKey, in: state) == workspace2)
+        #expect(placement(of: chromeKey, in: state) == .free(frame: chromeFrame, display: macBook))
+        #expect(state.windows[chromeKey]?.visibility == .parked(lastShown: chromeFrame))
+        #expect(
+            effects == [
+                .park(
+                    window: chromeKey, binding: chrome(31),
+                    position: parkPoint(on: macBookDisplay, app: chrome.rawValue, width: 800)),
+                .announce("com.google.Chrome opened in Workspace 2 (hidden)"),
+            ])
+        #expect(state.desk == before)
+        #expect(state.focusedDisplay == macBook)
+        #expect(state.focusedWindow == focusedWindow)
+        #expect(state.workspaces.first { $0.id == workspace2 }?.lastFocused == nil)
+    }
+
+    @Test func `the announce names the app by its name`() throws {
+        var state = desk()
+        setRules(&state, [rule(chrome, to: 2)])
+        let named = Fixtures.app(
+            pid: 601, bundleID: chrome.rawValue, windows: [Fixtures.window(31, chromeFrame)], name: "Google Chrome")
+
+        let effects = observe(&state, [terminal, notes, named])
+
+        #expect(effects.last == .announce("Google Chrome opened in Workspace 2 (hidden)"))
+    }
+
+    @Test
+    func
+        `a switch rule's window opening on the focused MacBook shows its hidden workspace there and takes the keyboard`()
         throws
     {
         var state = desk()
-        setRules(&state, [rule(chrome, to: 2)])
+        setRules(&state, [rule(chrome, to: 2, switch: true)])
 
         let effects = observe(&state, [terminal, notes, chromeApp([Fixtures.window(31, chromeFrame)])])
 
@@ -153,11 +197,12 @@ struct AppRulesTests {
         #expect(state.desk.shown[macBook] == workspace1)
     }
 
-    @Test func `with the keyboard on the AW2724HF, a ruled window opening on the MacBook shows its workspace there`()
+    @Test
+    func `with the keyboard on the AW2724HF, a switch rule's window opening on the MacBook shows its workspace there`()
         throws
     {
         var state = desk(focusedOnTheExternal: true)
-        setRules(&state, [rule(chrome, to: 2)])
+        setRules(&state, [rule(chrome, to: 2, switch: true)])
 
         let effects = observe(&state, [terminal, notes, chromeApp([Fixtures.window(31, chromeFrame)])])
 
@@ -178,7 +223,8 @@ struct AppRulesTests {
     }
 
     @Test
-    func `in arrangement B a ruled window opening on the MacBook shows its hidden workspace on the focused AW2724HF`()
+    func
+        `in arrangement B a switch rule's window opening on the MacBook shows its hidden workspace on the focused AW2724HF`()
         throws
     {
         let aw = Fixtures.arrangementB[0]
@@ -189,7 +235,7 @@ struct AppRulesTests {
         _ = state.handle(.switchTo(workspace1))
         #expect(state.desk.shown == [external: workspace1, macBook: workspace2])
         #expect(state.focusedDisplay == external)
-        setRules(&state, [rule(chrome, to: 3)])
+        setRules(&state, [rule(chrome, to: 3, switch: true)])
 
         let effects = observe(
             &state, [terminal, chromeApp([Fixtures.window(31, macBookFrame)])], displays: Fixtures.arrangementB)
@@ -212,10 +258,13 @@ struct AppRulesTests {
         #expect(state.focusedDisplay == external)
     }
 
-    @Test func `a hidden workspace's connected preferred display shows it, the focused MacBook keeping its own`() throws
+    @Test
+    func
+        `for a switch rule a hidden workspace's connected preferred display shows it, the focused MacBook keeping its own`()
+        throws
     {
         var state = desk()
-        setRules(&state, [rule(chrome, to: 2)], preferred: [2: external])
+        setRules(&state, [rule(chrome, to: 2, switch: true)], preferred: [2: external])
 
         let effects = observe(&state, [terminal, notes, chromeApp([Fixtures.window(31, chromeFrame)])])
 
@@ -234,7 +283,10 @@ struct AppRulesTests {
         #expect(state.focusedDisplay == external)
     }
 
-    @Test func `a preferred display that is not connected is ignored: the focused display shows the workspace`() throws
+    @Test
+    func
+        `for a switch rule a preferred display that is not connected is ignored: the focused display shows the workspace`()
+        throws
     {
         let external = Fixtures.lidClosed[0]
         var state = Fixtures.launchedState(displays: Fixtures.lidClosed, apps: [terminal])
@@ -242,7 +294,7 @@ struct AppRulesTests {
         endPromptAndBuildMode(&state)
         _ = state.handle(.switchTo(workspace1))
         #expect(state.desk.shown == [external.id: workspace1])
-        setRules(&state, [rule(chrome, to: 2)], preferred: [2: macBook])
+        setRules(&state, [rule(chrome, to: 2, switch: true)], preferred: [2: macBook])
 
         let effects = observe(
             &state, [terminal, chromeApp([Fixtures.window(31, chromeFrame)])], displays: Fixtures.lidClosed)
@@ -257,12 +309,41 @@ struct AppRulesTests {
     // MARK: The ruled workspace is shown
 
     @Test(arguments: [false, true])
-    func `a ruled window opening on the MacBook moves to the AW2724HF that shows its workspace and takes the keyboard`(
+    func `a ruled window opening on the MacBook moves to the AW2724HF that shows its workspace, the keyboard staying`(
         prefersTheMacBook: Bool
     ) throws {
         var state = TwoDisplayDesk.launched()
         TwoDisplayDesk.focus(macBook, in: &state)
         setRules(&state, [rule(chrome, to: 2)], preferred: prefersTheMacBook ? [2: macBook] : [:])
+        let desk = state.desk
+        let focusedWindow = state.focusedWindow
+
+        let effects = observe(&state, TwoDisplayDesk.apps + [chromeApp([Fixtures.window(31, chromeFrame)])])
+
+        let chromeKey = try key(of: 31, in: state)
+        let shown = try shownFrame(of: chromeKey, in: state)
+        #expect(owner(of: chromeKey, in: state) == workspace2)
+        #expect(externalDisplay.visibleFrame.rect.contains(shown.rect))
+        #expect(state.windows[chromeKey]?.display == external)
+        #expect(state.desk == desk)
+        #expect(
+            effects == [
+                .restore(window: chromeKey, binding: chrome(31), frame: shown),
+                .announce("com.google.Chrome opened in Workspace 2"),
+            ])
+        #expect(state.focusedDisplay == macBook)
+        #expect(state.focusedWindow == focusedWindow)
+    }
+
+    @Test(arguments: [false, true])
+    func
+        `a switch rule's window opening on the MacBook moves to the AW2724HF that shows its workspace and takes the keyboard`(
+            prefersTheMacBook: Bool
+        ) throws
+    {
+        var state = TwoDisplayDesk.launched()
+        TwoDisplayDesk.focus(macBook, in: &state)
+        setRules(&state, [rule(chrome, to: 2, switch: true)], preferred: prefersTheMacBook ? [2: macBook] : [:])
         let desk = state.desk
 
         let effects = observe(&state, TwoDisplayDesk.apps + [chromeApp([Fixtures.window(31, chromeFrame)])])
@@ -385,11 +466,12 @@ struct AppRulesTests {
         return (state, zone)
     }
 
-    @Test func `a ruled window goes to its app's seat in the workspace it joins, restored once after the switch`()
+    @Test
+    func `a switch rule's window goes to its app's seat in the workspace it joins, restored once after the switch`()
         throws
     {
         var (state, zone) = try deskSeatingChrome()
-        setRules(&state, [rule(chrome, to: 2)])
+        setRules(&state, [rule(chrome, to: 2, switch: true)])
 
         let effects = observe(&state, [terminal, notes, chromeApp([Fixtures.window(31, chromeFrame)])])
 
@@ -405,19 +487,20 @@ struct AppRulesTests {
         #expect(state.windows[chromeKey]?.visibility == .shown(frame: leftHalf))
     }
 
-    @Test func `a ruled window whose workspace stays hidden takes its seat and parks`() throws {
-        var (state, zone) = try deskSeatingChrome(withWorkspace4: true)
-        setRules(&state, [rule(chrome, to: 2), rule(spotify, to: 4)])
+    @Test(arguments: [false, true])
+    func `a ruled window whose workspace stays hidden takes its seat and parks`(withASwitchRuleToo: Bool) throws {
+        var (state, zone) = try deskSeatingChrome(withWorkspace4: withASwitchRuleToo)
+        setRules(&state, [rule(chrome, to: 2)] + (withASwitchRuleToo ? [rule(spotify, to: 4, switch: true)] : []))
+        let before = state.desk
 
         let effects = observe(
             &state,
-            [
-                terminal, notes, chromeApp([Fixtures.window(31, chromeFrame)]),
-                spotifyApp([Fixtures.window(41, spotifyFrame)]),
-            ])
+            [terminal, notes, chromeApp([Fixtures.window(31, chromeFrame)])]
+                + (withASwitchRuleToo ? [spotifyApp([Fixtures.window(41, spotifyFrame)])] : []))
 
         let chromeKey = try key(of: 31, in: state)
-        #expect(state.desk.shown[macBook] == workspace4)
+        #expect(state.desk.shown[macBook] == (withASwitchRuleToo ? workspace4 : workspace1))
+        if !withASwitchRuleToo { #expect(state.desk == before) }
         #expect(owner(of: chromeKey, in: state) == workspace2)
         #expect(placement(of: chromeKey, in: state) == .zone(id: zone, display: macBook))
         #expect(state.windows[chromeKey]?.visibility == .parked(lastShown: chromeFrame))
@@ -427,6 +510,35 @@ struct AppRulesTests {
                     window: chromeKey, binding: chrome(31),
                     position: parkPoint(on: macBookDisplay, app: chrome.rawValue, width: 800))
             ])
+        #expect(effects.contains(.announce("com.google.Chrome opened in Workspace 2 (hidden)")))
+    }
+
+    @Test func `a ruled window goes to its app's seat in the workspace the other display shows, the keyboard staying`()
+        throws
+    {
+        var state = desk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace3 })
+        let zone = try #require(
+            state.workspaces[index].arrangements[state.currentConfiguration]?.zoneLayout?.zones.first?.id)
+        state.workspaces[index].arrangements[state.currentConfiguration]?.seats = [zone: [chrome]]
+        expectInvariantsHold(state)
+        setRules(&state, [rule(chrome, to: 3)])
+        let before = state.desk
+
+        let effects = observe(&state, [terminal, notes, chromeApp([Fixtures.window(31, chromeFrame)])])
+
+        let chromeKey = try key(of: 31, in: state)
+        let shown = try shownFrame(of: chromeKey, in: state)
+        #expect(owner(of: chromeKey, in: state) == workspace3)
+        #expect(placement(of: chromeKey, in: state) == .zone(id: zone, display: external))
+        #expect(externalDisplay.visibleFrame.rect.contains(shown.rect))
+        #expect(
+            effects == [
+                .restore(window: chromeKey, binding: chrome(31), frame: shown),
+                .announce("com.google.Chrome opened in Workspace 3"),
+            ])
+        #expect(state.desk == before)
+        #expect(state.focusedDisplay == macBook)
     }
 
     /// `desk()` with Chrome seated in zone 1 of Workspace 3, which the
@@ -446,14 +558,14 @@ struct AppRulesTests {
 
         let chromeKey = try key(of: 31, in: state)
         #expect(!state.workspaces[index].members.values.contains { $0.app == chrome })
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace3])
         if number == 2 {
             #expect(owner(of: chromeKey, in: state) == workspace2)
-            #expect(state.desk.shown == [macBook: workspace2, external: workspace3])
+            #expect(state.windows[chromeKey]?.visibility == .parked(lastShown: chromeFrame))
         } else {
             #expect(owner(of: chromeKey, in: state) == workspace1)
             #expect(placement(of: chromeKey, in: state) == .free(frame: chromeFrame, display: macBook))
             #expect(effects == [])
-            #expect(state.desk.shown == [macBook: workspace1, external: workspace3])
         }
     }
 
@@ -558,15 +670,21 @@ struct AppRulesTests {
         #expect(state.desk.shown[macBook] == workspace1)
 
         _ = observe(&state, apps)
-        #expect(owner(of: try key(of: 31, in: state), in: state) == workspace2)
-        #expect(state.desk.shown[macBook] == workspace2)
+        let chromeKey = try key(of: 31, in: state)
+        #expect(owner(of: chromeKey, in: state) == workspace2)
+        #expect(state.windows[chromeKey]?.visibility == .parked(lastShown: chromeFrame))
+        #expect(state.desk.shown[macBook] == workspace1)
     }
 
     // MARK: Several at once, left alone
 
-    @Test func `of two ruled windows in one observation the last decides the switch and the other parks`() throws {
+    /// Chrome's rule switches or not; Spotify's does.
+    @Test(arguments: [true, false])
+    func `of two ruled windows in one observation the last switch rule's decides the switch and the other parks`(
+        chromeSwitches: Bool
+    ) throws {
         var state = desk(withWorkspace4: true)
-        setRules(&state, [rule(chrome, to: 2), rule(spotify, to: 4)])
+        setRules(&state, [rule(chrome, to: 2, switch: chromeSwitches), rule(spotify, to: 4, switch: true)])
 
         let effects = observe(
             &state,
@@ -589,6 +707,9 @@ struct AppRulesTests {
                     window: chromeKey, binding: chrome(31),
                     position: parkPoint(on: macBookDisplay, app: chrome.rawValue, width: 800))
             ])
+        #expect(
+            effects.filter { $0.window == nil }
+                == (chromeSwitches ? [] : [.announce("com.google.Chrome opened in Workspace 2 (hidden)")]))
     }
 
     @Test func `a ruled window that opens left alone joins its workspace, and its comeback shows that workspace`()

@@ -495,6 +495,12 @@ struct CommandParserTests {
                 .ruleSet(app: "com.google.Chrome", workspace: "id:4", isDryRun: false, ifRevision: "1:2"), json: true)
         ),
         (
+            ["rule-set", "com.google.Chrome", "--switch", "2"],
+            .socket(
+                .ruleSet(app: "com.google.Chrome", workspace: "2", switches: true, isDryRun: false, ifRevision: nil),
+                json: false)
+        ),
+        (
             ["rule-remove", "com.google.Chrome", "--if-rev", "68444:13"],
             .socket(.ruleRemove(app: "com.google.Chrome", isDryRun: false, ifRevision: "68444:13"), json: false)
         ),
@@ -545,6 +551,8 @@ struct CommandParserTests {
         (["rule-set", "com.google.Chrome", "3", "--display", "main"], "unknown option for rule-set: --display"),
         (["prefer", "4", "main", "--display", "main"], "unknown option for prefer: --display"),
         (["rule-remove", "com.google.Chrome", "--clear"], "unknown option for rule-remove: --clear"),
+        (["rule-remove", "com.google.Chrome", "--switch"], "unknown option for rule-remove: --switch"),
+        (["prefer", "4", "main", "--switch"], "unknown option for prefer: --switch"),
         (["rules", "--json"], "rules takes no arguments: --json"),
         (["rules", "--dry-run"], "rules takes no arguments: --dry-run"),
         (["rules", "--if-rev", "1:2"], "rules takes no arguments: --if-rev 1:2"),

@@ -16,29 +16,48 @@ extension WorkspaceState {
 
     /// Puts the desk in step with the ruled newcomers, which joined their
     /// rule's workspace as shown on the display they opened on, in
-    /// observation order. The last one not left alone decides: it becomes
-    /// its workspace's most recently focused member, and the display T that
-    /// shows its workspace, else the workspace's preferred display
-    /// (`preferredDisplays`) when connected, else `targetDisplay`, switches
-    /// to it (`switchDesk`). The switch re-asserts every display: a newcomer
-    /// on the display that shows its workspace stays, one on another display
-    /// is restored there, one whose workspace stays hidden parks. When T
-    /// showed the workspace already the switch focuses nothing, so the
-    /// decider is focused here. With no decider (all left alone) nothing
-    /// moves; the comeback rule shows the workspace when one comes back.
+    /// observation order. A rule without `switch` (crossings-and-rules
+    /// owner decision 4) switches no display and focuses nothing: the
+    /// re-assert of every display (`reassertEveryDisplay`) restores its
+    /// newcomer onto the display that shows its workspace, or parks it when
+    /// its workspace is hidden.
+    ///
+    /// Among the newcomers of `switch` rules, the last one not left alone
+    /// decides: it becomes its workspace's most recently focused member, and
+    /// the display T that shows its workspace, else the workspace's
+    /// preferred display (`preferredDisplays`) when connected, else
+    /// `targetDisplay`, switches to it (`switchDesk`). That switch re-asserts
+    /// every display for every newcomer: one on the display that shows its
+    /// workspace stays, one on another display is restored there, one whose
+    /// workspace stays hidden parks. When T showed the workspace already the
+    /// switch focuses nothing, so the decider is focused here.
+    ///
+    /// A left-alone newcomer is neither moved nor announced; the comeback
+    /// rule shows its workspace when it comes back.
     ///
     /// Each ruled newcomer whose app is seated in its workspace goes to that
     /// zone: one that opened on T for the decider's workspace stays in place
     /// through the switch and is then snapped there (`seatNewcomer`); any
     /// other, a left-alone one included, takes the zone placement before the
-    /// switch, naming the display that will show its workspace, else its
-    /// own, so the switch (or its comeback) restores it into the zone or
+    /// re-assert, naming the display that will show its workspace, else its
+    /// own, so the re-assert (or its comeback) restores it into the zone or
     /// parks it.
     ///
-    /// Returns the seat restores and the switch's moves, and the focus; nil
-    /// focus when no rule switched.
-    mutating func followAppRules(_ ruled: [WindowKey]) -> (moves: [Effect], focus: [Effect]?) {
-        let decider = ruled.last(where: { windows[$0]?.isLeftAlone == false })
+    /// Each newcomer of a rule without `switch` that is not left alone is
+    /// then announced, "<app> opened in <workspace name>", with " (hidden)"
+    /// when no display shows that workspace; an app with no name is named
+    /// by its bundle id.
+    ///
+    /// Returns the seat restores, the re-assert's moves and the announces,
+    /// and the focus; nil focus when no rule switched.
+    mutating func followAppRules(_ ruled: [(window: WindowKey, app: ObservedApp)]) -> (
+        moves: [Effect], focus: [Effect]?
+    ) {
+        let joined = ruled.filter { windows[$0.window]?.isLeftAlone == false }
+        let rules = appRules
+        let switches = { (app: ObservedApp) in rules.first { $0.app == app.bundleID }?.switch == true }
+        let quiet = joined.filter { !switches($0.app) }
+        let decider = joined.last(where: { switches($0.app) })?.window
         let owner = decider.flatMap { self.owner(of: $0) }
         let target = owner.flatMap { owner -> DisplayID? in
             let workspace = workspaces[owner].id
@@ -48,7 +67,7 @@ extension WorkspaceState {
         }
 
         var inPlace: [WindowKey] = []
-        for key in ruled {
+        for key in ruled.map(\.window) {
             guard let index = self.owner(of: key), let own = windows[key]?.display else { continue }
             if index == owner, own == target {
                 inPlace.append(key)
@@ -65,12 +84,23 @@ extension WorkspaceState {
         }
 
         guard let decider, let owner, let target, let targetScreen = displays.first(where: { $0.id == target })
-        else { return ([], nil) }
+        else { return (quiet.isEmpty ? [] : reassertEveryDisplay() + announce(quiet), nil) }
         let workspace = workspaces[owner].id
         markFocused(decider)
         let isShownThere = desk.shown[target] == workspace
         let (moves, focus) = switchDesk(to: workspace, on: target)
         let seated = inPlace.flatMap { seatNewcomer($0, on: targetScreen) }
-        return (seated + moves, isShownThere ? focusEffect(on: target) : focus)
+        return (seated + moves + announce(quiet), isShownThere ? focusEffect(on: target) : focus)
+    }
+
+    /// "<app> opened in <workspace name>" for each ruled newcomer, with
+    /// " (hidden)" when no display shows its workspace.
+    private func announce(_ ruled: [(window: WindowKey, app: ObservedApp)]) -> [Effect] {
+        ruled.compactMap { newcomer in
+            guard let index = owner(of: newcomer.window) else { return nil }
+            let hidden = isHidden(workspaces[index].id) ? " (hidden)" : ""
+            return .announce(
+                "\(newcomer.app.name ?? newcomer.app.bundleID.rawValue) opened in \(workspaces[index].name)\(hidden)")
+        }
     }
 }

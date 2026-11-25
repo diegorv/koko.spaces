@@ -260,8 +260,11 @@ struct EngineTests {
         #expect(first.state.appRules == [AppRule(app: Self.chrome, workspace: 2)])
         let chrome31 = try #require(first.state.windows.values.first { $0.binding.windowID == 31 }?.key)
         #expect(first.state.workspaces.first { $0.members.values.contains { $0.window == chrome31 } }?.number == 1)
+        let focused = first.state.focusedDisplay
         #expect(try await openChrome(32, in: windows, engine: first) == WorkspaceID(rawValue: 2))
-        #expect(first.state.focusedDisplay == OwnerDisplays.externalID)
+        // Workspace 2 is on the AW2724HF: the window goes there and the keyboard stays.
+        #expect(first.state.windows.values.first { $0.binding.windowID == 32 }?.display == OwnerDisplays.externalID)
+        #expect(first.state.focusedDisplay == focused)
         #expect(first.state.invariantViolations() == [])
         first.finish()
 

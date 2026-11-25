@@ -204,6 +204,10 @@ struct CommandRequestTests {
             #"{"bundleId":"com.tinyspeck.slackmacgap","command":"rule-set","dryRun":false,"ifRevision":"68444:13","protocol":1,"workspace":"3"}"#
         ),
         (
+            .ruleSet(app: "com.google.Chrome", workspace: "2", switches: true, isDryRun: false, ifRevision: nil),
+            #"{"bundleId":"com.google.Chrome","command":"rule-set","dryRun":false,"protocol":1,"switch":true,"workspace":"2"}"#
+        ),
+        (
             .ruleRemove(app: "com.google.Chrome", isDryRun: true, ifRevision: nil),
             #"{"bundleId":"com.google.Chrome","command":"rule-remove","dryRun":true,"protocol":1}"#
         ),

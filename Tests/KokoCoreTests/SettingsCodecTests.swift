@@ -250,6 +250,29 @@ struct SettingsCodecTests {
         #expect(encoded["preferredDisplays"] as? NSDictionary == expected["preferredDisplays"] as? NSDictionary)
     }
 
+    @Test func `a switch rule is written with switch true, and a rule without the key reads false`() throws {
+        let settings = UserSettings(
+            appRules: [
+                AppRule(app: Self.chrome, workspace: 2, switch: true), AppRule(app: Self.spotify, workspace: 5),
+            ])
+        let expected = try object(
+            Data(
+                #"""
+                {"appRules": [{"app": "com.google.Chrome", "workspace": 2, "switch": true}, {"app": "com.spotify.client", "workspace": 5}]}
+                """#.utf8))
+
+        let encoded = try SettingsCodec.encode(settings)
+
+        #expect(try object(encoded)["appRules"] as? NSArray == expected["appRules"] as? NSArray)
+        #expect(try SettingsCodec.decode(encoded) == settings)
+        let read = try SettingsCodec.decode(
+            Data(
+                #"{"schemaVersion": 1, "appRules": [{"app": "com.google.Chrome", "workspace": 2, "switch": false}, {"app": "com.spotify.client", "workspace": 5}]}"#
+                    .utf8))
+        #expect(read.appRules == [AppRule(app: Self.chrome, workspace: 2), AppRule(app: Self.spotify, workspace: 5)])
+        #expect(read.appRules.allSatisfy { !$0.switch })
+    }
+
     @Test func `a file without app rules or preferred displays reads none`() throws {
         let settings = try SettingsCodec.decode(Data(#"{"schemaVersion": 1}"#.utf8))
 

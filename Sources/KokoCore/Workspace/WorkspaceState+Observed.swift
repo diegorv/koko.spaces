@@ -240,16 +240,16 @@ extension WorkspaceState {
     /// their restores right after the bar's, newcomers
     /// join and, with `seatsNewcomers`, go to their app's seat
     /// (`seatNewcomer`); with the displays settled, a ruled newcomer
-    /// (`ruledWorkspace`) joins its rule's workspace instead, and the desk
-    /// follows the ruled ones (`followAppRules`); outside a relaunch, one
+    /// (`ruledWorkspace`) joins its rule's workspace instead, and the ruled
+    /// ones are put in place (`followAppRules`); outside a relaunch, one
     /// with no rule whose app is seated in the workspace another display
     /// shows (`seatingWorkspace`) goes to that seat (`seatNewcomerAway`), its
     /// restore and announce among the seat restores. Then escaped windows are
     /// parked again and, with the displays settled, windows over the bar are
     /// moved below it (`keepBelowBar`), their restores ahead of the rest. The
     /// seat restores follow the comeback's restores and come before its parks;
-    /// the rule's moves follow, then the re-parks, then one focus: the
-    /// rule's when it switched the desk, else the comeback's.
+    /// the rule's moves and announces follow, then the re-parks, then one
+    /// focus: the rule's when it switched the desk, else the comeback's.
     private mutating func apply(_ decision: Decision, of observation: Observation, seatsNewcomers: Bool)
         -> (effects: [Effect], putBackLines: [String])
     {
@@ -308,10 +308,12 @@ extension WorkspaceState {
             lines.append(putBack.line)
         }
         var seated: [Effect] = []
-        var ruled: [WindowKey] = []
+        var ruled: [(window: WindowKey, app: ObservedApp)] = []
         for newcomer in decision.newcomers {
             if isSettled, let index = ruledWorkspace(of: newcomer.app, openedOn: newcomer.display) {
-                ruled.append(joinWorkspace(at: index, on: newcomer.display, newcomer.candidate, of: newcomer.app))
+                ruled.append(
+                    (joinWorkspace(at: index, on: newcomer.display, newcomer.candidate, of: newcomer.app), newcomer.app)
+                )
                 continue
             }
             // Asked after the earlier newcomers joined, so a second new

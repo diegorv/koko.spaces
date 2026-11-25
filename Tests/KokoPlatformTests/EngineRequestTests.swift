@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import KokoCore
 import KokoPlatform
 import Testing
@@ -2007,6 +2008,41 @@ struct EngineRequestTests {
         #expect(saved.all.map(\.appRules) == [[AppRule(app: chrome, workspace: 2)]])
         #expect(windowSystem.calls.count == calls)
         #expect(try #require(await engine.read { $1 }) == revision)
+    }
+
+    @Test func `rule-set --switch writes a switch rule that koko rules lists, and rule-set without it clears it`()
+        async throws
+    {
+        let saved = SavedSettings()
+        let engine = await rulingEngine(saved: saved)
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+        let switching = AppRule(app: chrome, workspace: 2, switch: true)
+
+        let set = await engine.reply(
+            to: .ruleSet(app: chrome.rawValue, workspace: "2", switches: true, isDryRun: false, ifRevision: nil),
+            app: app)
+        await engine.settingsWriting?.value
+
+        #expect(set == mutated(changed: true, revision: revision, display: nil))
+        #expect(engine.state.appRules == [switching])
+        #expect(saved.all.map(\.appRules) == [[switching]])
+        let written = try SettingsCodec.encode(try #require(saved.all.last))
+        let object = try #require(try JSONSerialization.jsonObject(with: written) as? [String: Any])
+        #expect(
+            object["appRules"] as? NSArray == [["app": chrome.rawValue, "workspace": 2, "switch": true]] as NSArray)
+        let listed = await engine.reply(to: .rules, app: app)
+        #expect(
+            listed.outcome
+                == .rules(CommandReply.RulesListing(appRules: [switching], preferredDisplays: [:])))
+
+        let cleared = await engine.reply(
+            to: .ruleSet(app: chrome.rawValue, workspace: "2", isDryRun: false, ifRevision: nil), app: app)
+        await engine.settingsWriting?.value
+
+        #expect(cleared == mutated(changed: true, revision: revision, display: nil))
+        #expect(engine.state.appRules == [AppRule(app: chrome, workspace: 2)])
+        #expect(saved.all.map(\.appRules) == [[switching], [AppRule(app: chrome, workspace: 2)]])
     }
 
     @Test(arguments: [

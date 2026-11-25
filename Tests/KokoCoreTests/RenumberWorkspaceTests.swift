@@ -137,16 +137,17 @@ struct RenumberWorkspaceTests {
         expectInvariantsHold(state)
     }
 
-    @Test func `the core's rules and preferred displays follow an exchange`() {
+    @Test func `the core's rules and preferred displays follow an exchange, each rule keeping its switch`() {
         var state = desk()
         _ = state.handle(
             .appRulesChanged(
-                rules: [AppRule(app: chrome, workspace: 1), AppRule(app: spotify, workspace: 3)],
+                rules: [AppRule(app: chrome, workspace: 1, switch: true), AppRule(app: spotify, workspace: 3)],
                 preferredDisplays: [1: Fixtures.mainDisplay.id]))
 
         _ = state.handle(.renumberWorkspace(WorkspaceID(rawValue: 1), to: 3))
 
-        #expect(state.appRules == [AppRule(app: chrome, workspace: 3), AppRule(app: spotify, workspace: 1)])
+        #expect(
+            state.appRules == [AppRule(app: chrome, workspace: 3, switch: true), AppRule(app: spotify, workspace: 1)])
         #expect(state.preferredDisplays == [3: Fixtures.mainDisplay.id])
     }
 

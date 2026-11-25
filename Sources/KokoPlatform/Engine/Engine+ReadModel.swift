@@ -127,10 +127,11 @@ extension Engine {
             return await saveTemplateReply(
                 app: app, name: name, overwrite: overwrite, workspace: workspace, isDryRun: isDryRun,
                 ifRevision: ifRevision)
-        case .ruleSet(let bundleID, let workspace, let isDryRun, let ifRevision):
+        case .ruleSet(let bundleID, let workspace, let switches, let isDryRun, let ifRevision):
             return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { state, rules, displays in
                 CommandResolver.resolveRuleSet(
-                    app: bundleID, workspace: workspace, rules: rules, preferredDisplays: displays, in: state)
+                    app: bundleID, workspace: workspace, switch: switches, rules: rules, preferredDisplays: displays,
+                    in: state)
             }
         case .ruleRemove(let bundleID, let isDryRun, let ifRevision):
             return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { _, rules, displays in

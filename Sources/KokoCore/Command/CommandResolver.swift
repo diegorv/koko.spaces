@@ -829,13 +829,14 @@ package enum CommandResolver {
     }
 
     /// `koko rule-set`: the workspace, which must have a number, then `app`'s
-    /// rule set to it in `rules`, the settings' list (`AppRule.rules`). It
+    /// rule set to it and to `switch` in `rules`, the settings' list
+    /// (`AppRule.rules`): without `--switch` the rule does not switch. It
     /// reads no busy state and moves no window. A blank bundle id the client
     /// let through (only a raw socket request can carry one) is refused, since
     /// the settings would drop its rule on the next launch.
     package static func resolveRuleSet(
-        app: String, workspace workspaceSelector: String, rules: [AppRule], preferredDisplays: [Int: DisplayID],
-        in state: WorkspaceState
+        app: String, workspace workspaceSelector: String, switch: Bool = false, rules: [AppRule],
+        preferredDisplays: [Int: DisplayID], in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         let number: Int
         switch self.number(of: workspaceSelector, in: state) {
@@ -846,7 +847,8 @@ package enum CommandResolver {
         return .success(
             ruleChange(
                 rules: rules, preferredDisplays: preferredDisplays,
-                to: AppRule.rules(rules, setting: BundleID(rawValue: app), to: number), preferredDisplays))
+                to: AppRule.rules(rules, setting: BundleID(rawValue: app), to: number, switch: `switch`),
+                preferredDisplays))
     }
 
     /// `koko rule-remove`: `app`'s rule dropped from `rules`. It resolves

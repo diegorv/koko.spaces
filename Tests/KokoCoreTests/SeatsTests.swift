@@ -1118,7 +1118,7 @@ struct SeatsTests {
 
     @Test
     func
-        `in one observation a seat-moved new window followed by a ruled one whose hidden workspace replaces the seat's: the ruled one decides and the seated one parks in its zone`()
+        `in one observation a seat-moved new window followed by a switch rule's one whose hidden workspace replaces the seat's: the ruled one decides and the seated one parks in its zone`()
         throws
     {
         var state = deskSeatingAway(onTheMacBook: true)
@@ -1134,7 +1134,7 @@ struct SeatsTests {
         #expect(
             state.handle(
                 .appRulesChanged(
-                    rules: [AppRule(app: chrome, workspace: number)],
+                    rules: [AppRule(app: chrome, workspace: number, switch: true)],
                     preferredDisplays: [number: TwoDisplayDesk.macBook.id])) == [])
         expectInvariantsHold(state)
         #expect(state.desk.shown[TwoDisplayDesk.macBook.id] == macBookWorkspace)

@@ -283,4 +283,45 @@ struct EngineObservingTests {
         #expect(windowSystem.observationCount == 2)
         engine.finish()
     }
+
+    /// macOS makes a just-opened window key, so its focus change asks for a
+    /// scan that then activates the app: that activation must not switch to
+    /// the workspace the rule just parked the window in.
+    @Test(.timeLimit(.minutes(1)))
+    func `a ruled window parked by the scan is not switched to by the scan's activation of its app`() async throws {
+        let chrome = BundleID(rawValue: "com.google.Chrome")
+        let windowSystem = FakeWindowSystem(apps: [Self.app(pid: 501, "com.apple.Terminal", windowID: 11)])
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: OwnerDisplays.arrangementA), windowSystem: windowSystem,
+            runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
+            trustSource: trustSource, nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [],
+            hud: FakeHUD(), scheduler: scheduler, saveSettings: { _, _ in })
+        engine.start()
+        await engine.launching?.value
+        while engine.queuedEventCount > 0 || engine.state.workspaces.isEmpty { await Task.yield() }
+        await engine.process(.createWorkspace(name: nil, display: nil))
+        await engine.process(.switchToPrevious)
+        await engine.waitForEffects()
+        let hidden = try #require(
+            engine.state.workspaces.first { $0.number != nil && !engine.state.desk.shown.values.contains($0.id) })
+        engine.setAppRule(for: chrome, workspace: try #require(hidden.number))
+        let shownBefore = engine.state.desk.shown
+        let focusedBefore = engine.state.focusedDisplay
+
+        windowSystem.apps.append(Self.app(pid: 601, "com.google.Chrome", windowID: 31))
+        windowSystem.frontmostWindow = 31
+        engine.requestScan(thenActivate: 601)
+        await engine.scanning?.value
+        while engine.queuedEventCount > 0 { await Task.yield() }
+        await engine.waitForEffects()
+
+        let key = try #require(engine.state.windows.values.first { $0.binding.windowID == 31 }?.key)
+        guard case .parked = engine.state.windows[key]?.visibility else {
+            Issue.record("the ruled window is not parked: \(String(describing: engine.state.windows[key]?.visibility))")
+            return
+        }
+        #expect(engine.state.desk.shown == shownBefore)
+        #expect(engine.state.focusedDisplay == focusedBefore)
+        engine.finish()
+    }
 }

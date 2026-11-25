@@ -80,11 +80,15 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// The name macOS shows for the app, else its bundle id.
         package let name: String
         package let workspace: Int
+        /// The rule's `AppRule.switch`, which its "Switch to its workspace"
+        /// toggle shows.
+        package let `switch`: Bool
 
-        package init(app: BundleID, name: String, workspace: Int) {
+        package init(app: BundleID, name: String, workspace: Int, switch: Bool) {
             self.app = app
             self.name = name
             self.workspace = workspace
+            self.switch = `switch`
         }
     }
 
@@ -145,7 +149,10 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let recordingPrompt = "Press keys…"
     package static let hotkeysNote =
         "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9, zones keep F1–F9, and each takes the modifiers you press."
-    package static let appsNote = "A new window of each app opens in its workspace."
+    package static let appsNote =
+        "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window."
+    /// The title of a rule's toggle for `AppRule.switch`.
+    package static let switchToggleTitle = "Switch to its workspace"
     /// Shown on the Apps page in place of the rows while there is no rule.
     package static let appsEmptyNote = "No app rules yet. Add an app to open its new windows in a workspace."
     package static let addAppTitle = "Add App…"
@@ -155,7 +162,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// The header over the bar top inset and the accordion padding.
     package static let layoutSectionTitle = "Layout"
     package static let workspaceDisplaysNote =
-        "When an app's rule opens its window in a hidden workspace, that workspace appears on the display picked here, if it is connected."
+        "When a rule that switches to its workspace opens a window in a hidden workspace, that workspace appears on the display picked here, if it is connected."
     package static let singleDisplayHint = "Only one display is connected, so every workspace opens on it."
     package static let anyDisplayTitle = "Any display"
     /// A saved preferred display that is not connected.
@@ -218,7 +225,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
         footer = version.text
         self.appRules = appRules.map {
-            AppRuleItem(app: $0.app, name: appNames[$0.app] ?? $0.app.rawValue, workspace: $0.workspace)
+            AppRuleItem(
+                app: $0.app, name: appNames[$0.app] ?? $0.app.rawValue, workspace: $0.workspace, switch: $0.switch)
         }
         let titles = AppRule.numbers.map { number in
             workspaceNames[number].map { StatusMenuModel.title(number: number, name: $0) } ?? "Workspace \(number)"

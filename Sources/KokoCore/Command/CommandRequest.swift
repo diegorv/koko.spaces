@@ -61,8 +61,9 @@ package enum CommandRequest: Equatable, Sendable {
     /// a read, like `state`.
     case rules
     /// `koko rule-set`: `app` a bundle id, matched exactly; `workspace` a
-    /// selector as typed.
-    case ruleSet(app: String, workspace: String, isDryRun: Bool, ifRevision: String?)
+    /// selector as typed; `switches` (`--switch`) makes the rule switch a
+    /// display to the workspace (`AppRule.switch`).
+    case ruleSet(app: String, workspace: String, switches: Bool = false, isDryRun: Bool, ifRevision: String?)
     /// `koko rule-remove`: `app` a bundle id, matched exactly.
     case ruleRemove(app: String, isDryRun: Bool, ifRevision: String?)
     /// `koko prefer`: `workspace` and `display` selectors as typed;
@@ -118,8 +119,8 @@ package enum CommandRequest: Equatable, Sendable {
 
 extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
-        case bundleId, command, display, gather, ifRevision, name, number, off, overwrite, seat, variant, window,
-            workspace, zone
+        case bundleId, command, display, gather, ifRevision, name, number, off, overwrite, seat, `switch`, variant,
+            window, workspace, zone
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
@@ -239,6 +240,7 @@ extension CommandRequest: Codable {
             self = .ruleSet(
                 app: try container.decode(String.self, forKey: .bundleId),
                 workspace: try container.decode(String.self, forKey: .workspace),
+                switches: try container.decodeIfPresent(Bool.self, forKey: .switch) ?? false,
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .ruleRemove:
@@ -388,10 +390,12 @@ extension CommandRequest: Codable {
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .rules: try container.encode(Command.rules, forKey: .command)
-        case .ruleSet(let app, let workspace, let isDryRun, let ifRevision):
+        case .ruleSet(let app, let workspace, let switches, let isDryRun, let ifRevision):
             try container.encode(Command.ruleSet, forKey: .command)
             try container.encode(app, forKey: .bundleId)
             try container.encode(workspace, forKey: .workspace)
+            // Only when set, so a line without `--switch` stays as it was.
+            if switches { try container.encode(true, forKey: .switch) }
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .ruleRemove(let app, let isDryRun, let ifRevision):

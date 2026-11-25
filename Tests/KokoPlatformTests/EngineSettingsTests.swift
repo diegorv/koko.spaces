@@ -123,6 +123,24 @@ struct EngineSettingsTests {
             ])
     }
 
+    @Test func `the switch toggle sets a rule's switch, and the workspace picker keeps it, each written`() async {
+        let saved = SavedSettings()
+        let engine = engine(settings: UserSettings(appRules: [AppRule(app: Self.chrome, workspace: 2)]), saved: saved)
+
+        engine.setAppRule(for: Self.chrome, workspace: 2, switch: true)
+        engine.setAppRule(for: Self.chrome, workspace: 3)
+        engine.setAppRule(for: Self.chrome, workspace: 3, switch: false)
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings.appRules == [AppRule(app: Self.chrome, workspace: 3)])
+        #expect(
+            saved.all.map(\.appRules) == [
+                [AppRule(app: Self.chrome, workspace: 2, switch: true)],
+                [AppRule(app: Self.chrome, workspace: 3, switch: true)],
+                [AppRule(app: Self.chrome, workspace: 3)],
+            ])
+    }
+
     @Test(arguments: [0, 10, -1])
     func `a rule to a number outside 1 to 9 changes and writes nothing`(number: Int) async {
         let saved = SavedSettings()
@@ -187,7 +205,8 @@ struct EngineSettingsTests {
             return engine.state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id
         }
 
-        engine.setAppRule(for: Self.chrome, workspace: 2)
+        // A switch rule, so the keyboard following the window shows the core has the flag.
+        engine.setAppRule(for: Self.chrome, workspace: 2, switch: true)
         engine.setPreferredDisplay(Self.external, forWorkspace: 4)
         #expect(try await openChrome(31) == WorkspaceID(rawValue: 2))
         #expect(engine.state.focusedDisplay == Self.external)

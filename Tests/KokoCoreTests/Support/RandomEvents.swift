@@ -778,13 +778,15 @@ struct RandomEvents {
     /// the apps (`app.0` … `app.3`) to a number from 1 to 9, which no
     /// workspace may have, and as that number's preferred display one of the
     /// connected displays or none. Drawn from `escapes`, like
-    /// `templateWhileBuilding`.
+    /// `templateWhileBuilding`. An even number's rule switches, so both
+    /// kinds of rule run without another draw.
     private mutating func appRules() -> Event {
         let app = BundleID(rawValue: "app.\(Int.random(in: 0..<4, using: &escapes))")
         let number = Int.random(in: 1...9, using: &escapes)
         let display = Bool.random(using: &escapes) ? Self.setups[setup].randomElement(using: &escapes)?.id : nil
         return .appRulesChanged(
-            rules: [AppRule(app: app, workspace: number)], preferredDisplays: display.map { [number: $0] } ?? [:])
+            rules: [AppRule(app: app, workspace: number, switch: number.isMultiple(of: 2))],
+            preferredDisplays: display.map { [number: $0] } ?? [:])
     }
 
     /// A relaunch after koko stopped: mostly in the same boot session, often

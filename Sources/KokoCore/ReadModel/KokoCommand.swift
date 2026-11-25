@@ -37,7 +37,7 @@ package enum KokoCommand {
                koko seat <bundle-id> <n> [--variant <name|n>] --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
                koko unseat <bundle-id> [--variant <name|n>] --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
                koko rules
-               koko rule-set <bundle-id> <workspace> [--dry-run] [--if-rev <revision>] [--json]
+               koko rule-set <bundle-id> <workspace> [--switch] [--dry-run] [--if-rev <revision>] [--json]
                koko rule-remove <bundle-id> [--dry-run] [--if-rev <revision>] [--json]
                koko prefer <workspace> <display>|--clear [--dry-run] [--if-rev <revision>] [--json]
                koko --version
@@ -226,15 +226,22 @@ package enum KokoCommand {
 
         koko rules prints the app rules and the preferred displays as JSON: appRules
         in the Settings window's order, each a bundle id and a workspace number, and
-        preferredDisplays by workspace number, each a display key. koko rule-set
-        makes the new windows of an app join a workspace; the bundle id is matched
-        exactly, case included, as koko state prints it (windows[].bundleId).
+        preferredDisplays by workspace number, each a display key; a --switch rule
+        has "switch": true. koko rule-set makes the new windows of an app join a
+        workspace without switching any display or taking the keyboard: a new
+        window goes to the display that shows the workspace, or is parked with it
+        when it is hidden, and the HUD says "<app> opened in <workspace>". With
+        --switch the rule also switches a display to the workspace (the one that
+        shows it, else its preferred display, else the focused one) and the window
+        takes the keyboard; rule-set without --switch clears it. The bundle id is
+        matched exactly, case included, as koko state prints it (windows[].bundleId).
         koko rule-remove drops the app's rule. koko prefer sets the display a
         workspace prefers (pass its key: an ordinal changes with the arrangement),
-        and --clear removes it. The workspace must have a number. A rule moves no
-        window already open: move those with koko send --window. The reply says
-        changed, and the revision stays. All three take --dry-run, --if-rev and
-        --json as koko switch does.
+        and --clear removes it. Only a --switch rule reads a preferred display, and
+        koko move-workspace when it fills the display a workspace left. The
+        workspace must have a number. A rule moves no window already open: move
+        those with koko send --window. The reply says changed, and the revision
+        stays. All three take --dry-run, --if-rev and --json as koko switch does.
 
         Every mutation's reply has acted: what it acted on, as koko read the desk
         for it, --dry-run included. acted.workspace {id, name, number} is the
