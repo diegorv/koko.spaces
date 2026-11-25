@@ -149,11 +149,12 @@ struct RandomSequenceTests {
         var zoneSizeReports = 0
         var goneDisplayEvents = 0
         var switchesBesideTheBuildDisplay = 0
-        // Six times the other tests' length: crossings by a drop need a
-        // second display and a drag that ends there, and a template that
-        // moves a window needs a member in a zone, which a thousand events
-        // do not reach for every seed.
-        for step in 1...8_000 {
+        // Twelve times the other tests' length: crossings by a drop need a
+        // second display and a drag that ends there, a template that moves
+        // a window needs a member in a zone, and a new window seated on the
+        // other display needs both, which a thousand events do not reach for
+        // every seed.
+        for step in 1...12_000 {
             let event = try events.next(after: state)
             let before = state
             let effects = state.handle(event)
@@ -234,7 +235,8 @@ struct RandomSequenceTests {
             case .sendFrontWindow:
                 Self.expectSeatsUntouched(by: event, before: before, after: state, seed: seed, step: step)
                 if effects.contains(where: { if case .park = $0 { true } else { false } }) { sends += 1 }
-                // Only a send to a workspace another display shows restores the window.
+                // Only a send to a workspace another display shows restores the window, or
+                // during show all one of a hidden workspace's window to the workspace its display shows.
                 if effects.contains(where: { if case .restore = $0 { true } else { false } }) { crossDisplaySends += 1 }
             case .sendWindow(let key, _):
                 Self.expectSeatsUntouched(by: event, before: before, after: state, seed: seed, step: step)

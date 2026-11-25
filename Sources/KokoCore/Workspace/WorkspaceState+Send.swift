@@ -21,11 +21,12 @@ extension WorkspaceState {
     /// most recently focused member of the source workspace is focused; with
     /// no shown member left, koko is activated rather than leave the
     /// keyboard with the window sent away. The focused display stays the
-    /// source display (owner question 5). During show all nothing is
-    /// focused.
+    /// source display (owner question 5). During show all the window sent
+    /// is the one with the keyboard instead (`sendKeyboardWindowDuringShowAll`).
     mutating func sendFrontWindow(toNumber number: Int) -> [Effect] {
-        guard mainDisplay != nil, let sourceDisplay = targetDisplay, let front = frontWindow(on: sourceDisplay)
-        else { return [] }
+        guard mainDisplay != nil else { return [] }
+        if desk.view == .showingAll { return sendKeyboardWindowDuringShowAll(toNumber: number) }
+        guard let sourceDisplay = targetDisplay, let front = frontWindow(on: sourceDisplay) else { return [] }
         let (source, member) = (front.workspace, front.member)
         guard let target = workspaces.firstIndex(where: { $0.number == number }) else {
             return [Self.noWorkspace(number)]
@@ -34,10 +35,41 @@ extension WorkspaceState {
 
         let move = move(front.window.key, member: member, from: source, to: target)
         workspaces[target].lastFocused = member.id
-        guard desk.view != .showingAll else { return move }
         let focus = focusShownMember(ofWorkspaceAt: source, preferring: focusHistory)
         guard focus.isEmpty else { return move + focus }
         return move + [.activateKoko]
+    }
+
+    /// `sendFrontWindow` during show all (modes-and-show-all owner decision
+    /// 5): every window is shown then, so an activation never switches and
+    /// the shown workspace's most recently focused member is not the window
+    /// just clicked. The window sent is the focused window, the tracked one
+    /// with the keyboard, of any workspace and on any display. With the
+    /// keyboard on a window koko does not track (koko's own, a dialog, an
+    /// ignored app) nothing changes and the HUD says so. A left-alone
+    /// focused window, a number no workspace has and the window's own
+    /// workspace act as for the front window, and keep show all. Otherwise
+    /// the window moves as a send moves the front window, then show all
+    /// ends as ⌃⌥⌘0 ends it, with every display re-asserted, so a window
+    /// sent to a hidden workspace is parked; the keyboard goes to the member
+    /// of the target display's workspace first in the focus history, else
+    /// to koko, never to a window just parked.
+    private mutating func sendKeyboardWindowDuringShowAll(toNumber number: Int) -> [Effect] {
+        guard let key = focusedWindow, windows[key] != nil else { return [Self.noKeyboardWindow] }
+        guard let (source, member) = sendable(key), isShown(key) else { return [] }
+        guard let target = workspaces.firstIndex(where: { $0.number == number }) else {
+            return [Self.noWorkspace(number)]
+        }
+        guard target != source else { return [] }
+
+        let move = move(key, member: member, from: source, to: target)
+        workspaces[target].lastFocused = member.id
+        desk.view = .normal
+        let reassert = reassertEveryDisplay()
+        guard let display = targetDisplay, let shown = workspaces.firstIndex(where: { $0.id == desk.shown[display] })
+        else { return move + reassert }
+        let focus = focusShownMember(ofWorkspaceAt: shown, preferring: focusHistory)
+        return move + reassert + (focus.isEmpty ? [.activateKoko] : focus)
     }
 
     /// The `sendWindow` rule, from `koko send --window`: the window `key`,
@@ -141,8 +173,9 @@ extension WorkspaceState {
     /// The front window of the workspace shown on `display`: its most
     /// recently focused member, with that workspace's index, when the
     /// member's window is shown, at `frame`, and not left alone; nil
-    /// otherwise. A send, ⌃⌥⌘F-n and the CLI's `send` and `zone` checks all
-    /// go through it, so the rules and the CLI's refusals agree.
+    /// otherwise. A send outside show all, ⌃⌥⌘F-n and the CLI's `send` and
+    /// `zone` checks all go through it, so the rules and the CLI's refusals
+    /// agree.
     func frontWindow(on display: DisplayID) -> (
         workspace: Int, member: Member, window: TrackedWindow, frame: Frame
     )? {
@@ -182,4 +215,8 @@ extension WorkspaceState {
     private static func noWorkspace(_ number: Int) -> Effect {
         .announce("No workspace \(number)")
     }
+
+    /// The HUD line of a send during show all with the keyboard on a window
+    /// koko does not track.
+    private static let noKeyboardWindow = Effect.announce("No koko window has the keyboard")
 }

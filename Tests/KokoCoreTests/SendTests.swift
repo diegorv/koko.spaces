@@ -408,9 +408,12 @@ struct SendTests {
         #expect(state.windows == sent.windows)
     }
 
+    /// Where a Terminal window parks on the MacBook in arrangement A.
+    private let macBookCorner = CGPoint(x: 1469, y: 889)
+
     @Test
     func
-        `during show all a send to a hidden workspace moves only the membership, and one to the AW2724HF's workspace restores the window there to stay`()
+        `during show all a send to a hidden workspace parks the window as show all ends, and one to the AW2724HF's workspace restores it there to stay`()
         throws
     {
         var state = twoDisplays()
@@ -420,31 +423,89 @@ struct SendTests {
         let toHidden = state.handle(.sendFrontWindow(toNumber: 3))
 
         expectInvariantsHold(state)
-        #expect(toHidden == [])
+        #expect(
+            toHidden == [
+                .park(window: key(1), binding: terminal11, position: macBookCorner),
+                .focus(window: key(2), binding: terminal12), .announce("Show all ended"),
+            ])
+        #expect(state.desk.view == .normal)
         #expect(state.workspaces.first { $0.id == workspace3 }?.members[member(1)]?.window == key(1))
-        #expect(state.windows[key(1)]?.visibility == .shown(frame: terminalFrame))
+        #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
         #expect(state.windows[key(1)]?.display == macBook)
 
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
         _ = state.handle(.activated(pid: 501, focusedWindow: 12))
         let mapped = onTheExternal(vimFrame)
         let toTheExternal = state.handle(.sendFrontWindow(toNumber: 2))
 
         expectInvariantsHold(state)
-        #expect(toTheExternal == [.restore(window: key(2), binding: terminal12, frame: mapped), terminalMoved])
-        #expect(state.windows[key(2)]?.display == external)
-        #expect(state.desk.view == .showingAll)
-
-        _ = state.handle(
-            .observed(Fixtures.observation(displays: Fixtures.arrangementA, apps: twoDisplayApps(vimAt: mapped))))
-        expectInvariantsHold(state)
-        _ = state.handle(.switchTo(workspace1))
-        expectInvariantsHold(state)
-
+        #expect(
+            toTheExternal == [
+                .restore(window: key(2), binding: terminal12, frame: mapped), terminalMoved,
+                .park(window: key(1), binding: terminal11, position: macBookCorner), .activateKoko,
+                .announce("Show all ended"),
+            ])
         #expect(state.desk.view == .normal)
         let notes = try #require(state.workspaces.first { $0.id == workspace2 })
         #expect(notes.members[member(2)]?.window == key(2))
         #expect(state.windows[key(2)]?.display == external)
         #expect(state.windows[key(2)]?.visibility == .shown(frame: mapped))
+        #expect(state.focusedDisplay == macBook)
+    }
+
+    @Test
+    func
+        `on fixture A, a click during show all on a hidden workspace's window makes the send hotkey send it, not the MacBook's front window`()
+        throws
+    {
+        var state = twoDisplays()
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        _ = state.handle(.sendFrontWindow(toNumber: 3))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+        #expect(state.workspaces.first { $0.id == workspace1 }?.lastFocused == member(1))
+
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .showingAll)
+        #expect(state.workspaces.first { $0.id == workspace1 }?.lastFocused == member(1))
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        let effects = state.handle(.sendFrontWindow(toNumber: 2))
+
+        expectInvariantsHold(state)
+        let mapped = onTheExternal(vimFrame)
+        #expect(
+            effects == [
+                .restore(window: key(2), binding: terminal12, frame: mapped), terminalMoved,
+                .focus(window: key(1), binding: terminal11), .announce("Show all ended"),
+            ])
+        #expect(state.desk.view == .normal)
+        #expect(state.workspaces.first { $0.id == workspace2 }?.members[member(2)]?.window == key(2))
+        #expect(state.workspaces.first { $0.id == workspace1 }?.members[member(1)]?.window == key(1))
+        #expect(state.workspaces.first { $0.id == workspace3 }?.members.isEmpty == true)
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: terminalFrame))
+    }
+
+    @Test func `on fixture A, during show all the keyboard on the AW2724HF sends its window from there`() throws {
+        var state = twoDisplays()
+        _ = state.handle(.showAll)
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+        #expect(state.focusedDisplay == external)
+
+        let effects = state.handle(.sendFrontWindow(toNumber: 3))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .park(window: key(3), binding: notes21, position: externalCorner), .activateKoko,
+                .announce("Show all ended"),
+            ])
+        #expect(state.workspaces.first { $0.id == workspace3 }?.members[member(3)]?.window == key(3))
+        #expect(state.workspaces.first { $0.id == workspace1 }?.members.count == 2)
+        #expect(state.focusedDisplay == external)
     }
 
     @Test

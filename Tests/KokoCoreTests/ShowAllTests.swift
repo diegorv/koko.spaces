@@ -276,7 +276,7 @@ struct ShowAllTests {
         #expect(state.windows[key(3)]?.visibility == .shown(frame: safariFrame))
     }
 
-    @Test func `sending the front window during show all moves its membership and parks it only when show all ends`()
+    @Test func `sending the window with the keyboard during show all moves it, ends show all and parks it then`()
         throws
     {
         var state = twoWorkspaces()
@@ -285,8 +285,14 @@ struct ShowAllTests {
         let effects = state.handle(.sendFrontWindow(toNumber: 2))
 
         expectInvariantsHold(state)
-        #expect(effects == [])
-        #expect(state.desk.view == .showingAll)
+        #expect(
+            effects == [
+                .park(window: key(1), binding: terminal11, position: parkPoint),
+                .park(window: key(2), binding: notes21, position: parkPoint),
+                .activateKoko, .announce("Show all ended"),
+            ])
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.shown[main] == workspace1)
         let target = try #require(state.workspaces.first { $0.id == workspace2 })
         let member = try #require(target.members.values.first { $0.window == key(1) })
         #expect(target.lastFocused == member.id)
@@ -294,16 +300,72 @@ struct ShowAllTests {
             target.arrangements[state.currentConfiguration]?.placements[member.id]
                 == .free(frame: terminalFrame, display: main))
         #expect(state.workspaces.first { $0.id == workspace1 }?.members.isEmpty == true)
+    }
 
-        let switchEffects = state.handle(.switchTo(workspace1))
+    @Test(arguments: [
+        (leftAlone: true, number: 2, expected: [Effect]()),
+        (leftAlone: false, number: 7, expected: [Effect.announce("No workspace 7")]),
+        (leftAlone: false, number: 1, expected: [Effect]()),
+    ])
+    func
+        `during show all a send of a left-alone window, to a digit with no workspace or to its own workspace keeps show all`(
+            leftAlone: Bool, number: Int, expected: [Effect]
+        )
+    {
+        var state = twoWorkspaces()
+        _ = state.handle(.showAll)
+        if leftAlone { state.windows[key(1)]?.isLeftAlone = true }
+        let before = state
+
+        let effects = state.handle(.sendFrontWindow(toNumber: number))
+
+        expectInvariantsHold(state)
+        #expect(effects == expected)
+        #expect(state.desk.view == .showingAll)
+        #expect(state == before)
+    }
+
+    @Test
+    func
+        `during show all a click on a hidden workspace's window makes the send hotkey send it, not the shown workspace's front window`()
+        throws
+    {
+        var state = twoWorkspaces()
+        _ = state.handle(.showAll)
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .showingAll)
+        #expect(state.desk.shown[main] == workspace1)
+
+        let effects = state.handle(.sendFrontWindow(toNumber: 1))
 
         expectInvariantsHold(state)
         #expect(
-            switchEffects == [
-                .park(window: key(1), binding: terminal11, position: parkPoint),
-                .park(window: key(2), binding: notes21, position: parkPoint),
-                .announce("Show all ended"),
+            effects == [
+                .restore(window: key(2), binding: notes21, frame: notesFrame),
+                .focus(window: key(2), binding: notes21), .announce("Show all ended"),
             ])
+        #expect(state.desk.view == .normal)
+        let active = try #require(state.workspaces.first { $0.id == workspace1 })
+        #expect(Set(active.members.values.compactMap(\.window)) == [key(1), key(2)])
+        #expect(state.workspaces.first { $0.id == workspace2 }?.members.isEmpty == true)
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: terminalFrame))
+    }
+
+    @Test(arguments: [(pid: Int32(509), window: UInt32?(99)), (pid: Int32(1), window: UInt32?.none)])
+    func `during show all the send hotkey with the keyboard on a window koko does not track only says so`(
+        pid: Int32, window: UInt32?
+    ) {
+        var state = twoWorkspaces()
+        _ = state.handle(.showAll)
+        _ = state.handle(.activated(pid: pid, focusedWindow: window))
+        let before = state
+
+        let effects = state.handle(.sendFrontWindow(toNumber: 2))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.announce("No koko window has the keyboard")])
+        #expect(state == before)
     }
 
     @Test func `a window of another workspace back from being left alone during show all switches nothing`() {

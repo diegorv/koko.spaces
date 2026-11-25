@@ -1,6 +1,6 @@
 # 05: Send during show all sends the window with the keyboard
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 04
 
@@ -8,7 +8,11 @@
 
 Multi-display: the window with the keyboard may be on either display; core test on fixture A. Not hand-checked on two monitors.
 
-- [ ] Core: during show all an activation of a tracked window records it as that display's front window for send (without switching or ending show all, as today); the send hotkey sends it and ends show all as Issue 01 says. Tests in `ShowAllTests`/`SendTests`: click window B of a hidden workspace during show all, send hotkey → B is sent, not the shown workspace's last-focused window.
-- [ ] Untracked keyboard owner during show all: no state change, `.announce("No koko window has the keyboard")` (core test).
-- [ ] Docs: `docs/spec/switching-and-show-all.md`, `docs/spec/send-and-hotkeys.md`.
-- [ ] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+- [x] Core: during show all an activation of a tracked window records it as that display's front window for send (without switching or ending show all, as today); the send hotkey sends it and ends show all as Issue 01 says. Tests in `ShowAllTests`/`SendTests`: click window B of a hidden workspace during show all, send hotkey → B is sent, not the shown workspace's last-focused window.
+- [x] Untracked keyboard owner during show all: no state change, `.announce("No koko window has the keyboard")` (core test).
+- [x] Docs: `docs/spec/switching-and-show-all.md`, `docs/spec/send-and-hotkeys.md`.
+- [x] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+
+## Comments
+
+- 2026-11-25, branch `issue/05-send-during-show-all-sends-the-window-with-the-keyboard`: docs(modes-and-show-all): Issue 05 discovery; feat(core): the send hotkey during show all sends the window with the keyboard and ends show all; docs: the send hotkey during show all sends the window with the keyboard and ends show all; test: the long random walk runs 12,000 events; docs(modes-and-show-all): Issue 05 review; test: a send during show all that changes nothing keeps show all; docs(modes-and-show-all): Issue 05 re-review round 2. Deliver: Review rounds: round 1 APPROVED (.scratch/modes-and-show-all/work/05/review.md, by claude). I fixed its two minor findings in commit 37b45f18. (1) A new parameterized test in Tests/KokoCoreTests/ShowAllTests.swift, "during show all a send of a left-alone window, to a digit with no workspace or to its own workspace keeps show all". It covers three cases (expected effects [], [.announce("No workspace 7")] and []) and checks that desk.view == .showingAll and state == before. I tried moving `desk.view = .normal` above the guards as a temporary change and all three cases failed; I then reverted it. The test is also cited in the Evidence line of docs/spec/send-and-hotkeys.md. (2) In docs/spec/switching-and-show-all.md, under "How show all ends", the ShowAllTests test listed in the EngineMenuTests group now sits in the ShowAllTests group. The resolution is written in review.md. The test file change is `code`, so this needs a re-review before delivery. Nothing was delivered: I did not run deliver sync or deliver merge, and the worktree is kept. - not fixed (nit): Tests/KokoCoreTests/RandomSequenceTests.swift:238-239. The comment does not parse ("during show all one of a hidden workspace's window to the workspace its display shows"). Fix: reword it, for example "…, or, during show all, a hidden workspace's window sent to the workspace its own display shows." These nits are not tracked further. Not checked: the left-alone case is set up by setting isLeftAlone directly on the window, not through an observation where the window is minimized. Tests: Full suite at 37b45f18 passed, exit=0: swift test ran 435 tests in 44 suites and 1271 tests in 85 suites with 0 failures; e2e bun test had 306 pass, 1 skip, 0 fail across 40 files; bun run typecheck passed. Log: /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/modes-and-show-all/05-deliver.log. Targeted checks: the typecheck (swift build --build-tests && scripts/lint.sh) exited 0, and scripts/test-file.sh Tests/KokoCoreTests/ShowAllTests.swift exited 0 with 18 tests, the new one running 3 cases.. Reviews: round 1: APPROVED (.scratch/modes-and-show-all/work/05/review.md, by claude); round 2: APPROVED (.scratch/modes-and-show-all/work/05/review-2.md, by claude). not fixed (nit): nit, Tests/KokoCoreTests/RandomSequenceTests.swift:238-239 (carried over from round 1, still open): the comment does not parse. Fix: reword it, e.g. '..., or, during show all, a hidden workspace's window sent to the workspace its own display shows.'. These nits are not tracked further.
