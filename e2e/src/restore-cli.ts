@@ -110,13 +110,15 @@ export async function main(argv: string[], deps: RestoreCliDeps = {}): Promise<n
 
   guard.backupHeld = manifest !== null;
   guard.arrangementArgs = arrangementOf(doc);
+  // The guard lets `kh windows close` reach only the windows the restore file lists as the suite's.
+  guard.ownedWindows = doc.entries.flatMap((e) => (e.kind === "window" ? [e.cg] : []));
   const sink: Sink = { leftovers: { ownerWindowsNotRehomed: [], appsNotRelaunched: [], settingsNotRestored: [], restoreMismatch: [], other: [] }, banners: [] };
   const kh = createKh({ proc, clock, arming: null });
-  // The relaunch registers nothing; the registry is only the app driver's dependency.
+  // The relaunch and the close register nothing; the registry is only the app driver's dependency.
   const apps = createApps({ proc, kh, registry: createRegistry({ proc, kh, persist: async () => {}, runId, clock }), clock });
   const lines = await runPlan(
     plan,
-    makeExecutor({ paths, proc, koko, guard, sink, relaunchApp: (e) => apps.relaunch(e), rehome: (record, relaunch) => runRehome({ koko: kokoCli, kh, clock }, record, relaunch) }),
+    makeExecutor({ paths, proc, koko, guard, sink, closeWindow: (w) => apps.closeWindow(w), relaunchApp: (e) => apps.relaunch(e), chromeTitles: () => apps.chromeTitles(), rehome: (record, relaunch) => runRehome({ koko: kokoCli, kh, clock }, record, relaunch) }),
   );
   guard.backupHeld = false;
   for (const l of lines) for (const line of stepLines(l)) out(line);

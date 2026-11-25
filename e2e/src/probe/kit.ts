@@ -19,7 +19,7 @@ export type Touch = "koko-state" | "suite-windows" | "owner-window-move" | "owne
 /** What the probe adds to `app-catalog.probed.ts`. */
 export type CatalogAnswer = {
   apps?: Partial<Record<AppKey, Partial<ProbedApp>>>;
-  chrome?: { firstRunSheets?: string[]; handOff?: boolean };
+  chrome?: { newWindowWithin10s?: boolean; appleScriptSees?: boolean };
 };
 
 export type Answer = { answered: boolean; summary: string; facts: Record<string, unknown>; catalog?: CatalogAnswer };

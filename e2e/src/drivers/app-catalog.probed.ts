@@ -17,4 +17,4 @@ export const probedApps = {
   "koko-e2e-window": { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },
 };
 
-export const probedChrome = { firstRunSheets: ["(no title)"], handOff: true };
+export const probedChrome = { newWindowWithin10s: null, appleScriptSees: null };

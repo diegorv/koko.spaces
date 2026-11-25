@@ -206,14 +206,6 @@ export async function liveRun(o: {
         proc,
         session: probe,
         apps: {
-          async processes() {
-            const ps = await proc.run(["ps", "-A", "-o", "pid=,args="], { timeoutMs: 5_000 });
-            const args = new Map(ps.stdout.split("\n").flatMap((l) => {
-              const m = /^\s*(\d+)\s+(.*)$/.exec(l);
-              return m === null ? [] : [[Number(m[1]), m[2] as string] as const];
-            }));
-            return (await drivers.kh.appList()).map((a) => ({ pid: a.pid, bundleId: a.bundle, args: args.get(a.pid) ?? "" }));
-          },
           skippedQuits: async () => drivers.apps.preflightInfo(await drivers.registry.start()),
         },
       }),
@@ -223,7 +215,9 @@ export async function liveRun(o: {
     owner,
     releaseInput: async () => void (await drivers.kh.releaseAll()),
     recordDesk: () => recordOwnerDesk(kokoCli, drivers.kh, clock),
+    closeWindow: (w) => drivers.apps.closeWindow(w),
     relaunchApp: (e) => drivers.apps.relaunch(e),
+    chromeTitles: () => drivers.apps.chromeTitles(),
     rehome: (record, relaunch) => runRehome({ koko: kokoCli, kh: drivers.kh, clock }, record, relaunch),
     onStarted() {
       runDir = makeRunDir(paths.runs, runId);

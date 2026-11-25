@@ -7,7 +7,7 @@ import type { RehomeRecord } from "./rehome";
 import { makeKokoLife } from "./koko-life";
 import { createOwnerWatch } from "./owner";
 import { defaultChecks, type SessionProbe } from "./preflight";
-import { createSession, type BaselineSource, type Boundary, type GuardState, type RunnerHooks } from "./session";
+import { createSession, type BaselineSource, type Boundary, type GuardState, type RunnerHooks, type SessionDeps } from "./session";
 import type { ScenarioResult } from "../report/model";
 
 export const calmProbe: SessionProbe = {
@@ -50,6 +50,7 @@ export function sessionOn(
     boundary?: (b: Boundary) => Promise<void>;
     releaseInput?: () => Promise<void>;
     recordDesk?: () => Promise<RehomeRecord>;
+    closeWindow?: SessionDeps["closeWindow"];
   } = {},
 ) {
   const guard: GuardState = { backupHeld: false, pendingDir: mac.paths.pending, arrangementArgs: null };
@@ -72,6 +73,7 @@ export function sessionOn(
     baselines: o.baselines,
     releaseInput: o.releaseInput,
     recordDesk: o.recordDesk,
+    closeWindow: o.closeWindow,
     boundary: o.boundary,
     runScenarios:
       o.runScenarios ??

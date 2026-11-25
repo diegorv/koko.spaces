@@ -65,8 +65,8 @@ export function removeKokoFile(paths: Paths, name: string, runId: string): void 
 }
 
 /**
- * Moves a run's whole temp folder into the Trash (owner decision, 2026-11-24): a Chrome profile is a deep
- * tree, and a recursive delete of a computed path is never made. Only a real folder named `koko-e2e-*`
+ * Moves a run's whole temp folder into the Trash (owner decision, 2026-11-24): its VS Code and Finder
+ * folders may hold deep trees, and a recursive delete of a computed path is never made. Only a real folder named `koko-e2e-*`
  * directly in `<os.tmpdir()>`, never a symlink. Returns where it went.
  */
 export function trashRunTemp(path: string, trashDir: string): string {

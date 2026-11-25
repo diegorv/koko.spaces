@@ -222,7 +222,7 @@ describe("probe run", () => {
   test("probed.md and app-catalog.probed.ts are rendered from the answers, every catalog key present and null where unanswered", () => {
     const results: ProbeResult[] = [
       { probe: fakeProbe("P09", async () => answer("")), ms: 1200, answer: answer("Todoist settles at 400 pt", { facts: { todoist: 400 }, catalog: { apps: { todoist: { minWidth: 400 }, herdr: { minWidth: 520 } } } }) },
-      { probe: fakeProbe("P11", async () => answer(""), { consumers: ["05", "08"] }), ms: 900, answer: answer("no sheets", { catalog: { chrome: { firstRunSheets: [], handOff: true } } }) },
+      { probe: fakeProbe("P11", async () => answer(""), { consumers: ["05", "08"] }), ms: 900, answer: answer("one new window within 10 s", { catalog: { chrome: { newWindowWithin10s: true, appleScriptSees: false } } }) },
       { probe: fakeProbe("P10", async () => answer(""), { consumers: ["10–15"] }), ms: 10, answer: { answered: false, summary: "no answer: every catalog app was running", facts: {} } },
     ];
     const md = renderProbedMd(results, { runId: "20261124-101500-abc1234", date: "2026-11-24", ownerMoves: ["Herdr (window 7): changed and put back to 0,33 900×700"] });
@@ -241,11 +241,11 @@ describe("probe run", () => {
     expect(ts).toContain("  todoist: { minWidth: 400, reopensAt: null, launchToStateMs: null, editedAttr: null },");
     expect(ts).toContain("  herdr: { minWidth: 520, reopensAt: null, launchToStateMs: null, editedAttr: null },");
     expect(ts).toContain('  "github-desktop": { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },');
-    expect(ts).toContain("export const probedChrome = { firstRunSheets: [], handOff: true };");
+    expect(ts).toContain("export const probedChrome = { newWindowWithin10s: true, appleScriptSees: false };");
     // With no answers at all, every value is null.
     const empty = renderCatalog([]);
     for (const k of appKeys) expect(empty).toContain(`  ${k.includes("-") ? `"${k}"` : k}: { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },`);
-    expect(empty).toContain("export const probedChrome = { firstRunSheets: null, handOff: null };");
+    expect(empty).toContain("export const probedChrome = { newWindowWithin10s: null, appleScriptSees: null };");
   });
 
   test("an owner window resized to read its minimum width gets its frame back in the same probe and is listed in the report", async () => {

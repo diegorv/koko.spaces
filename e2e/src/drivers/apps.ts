@@ -1,7 +1,8 @@
 // The app driver (D1 §2c with the Issue 05 corrections): it launches the owner's real apps in the background,
 // opens and closes the suite's own windows, activates an app as the ⌘Tab stand-in, and quits an owner app
 // only after its unsaved-work check passes. It refuses Herdr and T3 Code itself, before core/guard.ts sees
-// an argv: two layers. Chrome is only ever the run's throwaway profile (owner decision 12).
+// an argv: two layers. Chrome is the owner's own (owner decision 12): the suite's windows open in it and
+// only they are closed.
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { realClock, type Clock } from "../core/clock";
@@ -29,7 +30,6 @@ export class AppStepFailed extends Error {
 
 export const windowAppPath = join(resolve(import.meta.dir, "../.."), ".build", "KokoE2EWindow.app");
 const chromeBundle = "com.google.Chrome";
-const chromeRefusal = "Quit Google Chrome before the run: the suite uses its own throwaway Chrome profile (owner decision 12).";
 
 const openMs = 10_000;
 const quitMs = 10_000;
@@ -44,15 +44,8 @@ const windowCapMs = (row: AppRow): number => (row.settle === "slow" ? 30_000 : 1
 export type QuitOutcome = { quit: true } | { quit: false; notRunning: true } | { skipped: string } | { check: string };
 
 export const isProtected = (row: AppRow): boolean => row.protected === true || protectedBundles.includes(row.bundleId);
-
-/**
- * Preflight's Chrome rule, pure: any `com.google.Chrome` process whose argv lacks the run's `--user-data-dir`
- * refuses the run. At preflight there is no throwaway Chrome yet, so any Chrome at all refuses.
- */
-export function chromePreflight(processes: { pid: number; bundleId: string | null; args: string }[], userDataDir: string | null): { ok: true } | { ok: false; refusal: string } {
-  const foreign = processes.filter((p) => p.bundleId === chromeBundle && (userDataDir === null || !p.args.includes(`--user-data-dir=${userDataDir}`)));
-  return foreign.length === 0 ? { ok: true } : { ok: false, refusal: chromeRefusal };
-}
+/** The suite's windows of these apps may open in an owner process: Finder, and the owner's Chrome (owner decision 12). */
+const inOwnerApp = (row: AppRow): boolean => row.quit === "never" || row.key === "chrome";
 
 export type PreflightLine = { app: AppKey; name: string; pid: number; reason: string };
 
@@ -109,25 +102,12 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
   const run = (argv: string[], timeoutMs: number): Promise<RunResult> => proc.run(argv, { timeoutMs });
 
   const pidsOf = async (bundleId: string): Promise<number[]> => (await kh.appList()).filter((a) => a.bundle === bundleId).map((a) => a.pid);
-  const argsOf = async (pid: number): Promise<string> => (await run(["ps", "-o", "args=", "-p", String(pid)], psMs)).stdout.trim();
   const ownedOf = (app: AppKey): OwnedApp | undefined => owned.filter((a) => a.app === app).at(-1);
 
-  async function chromeProfile(): Promise<string> {
-    return join(await registry.runTmp(), "chrome-profile");
-  }
-
-  /** The suite's Chrome is running and no other Chrome is: the only time an Apple Event may go to Chrome. */
-  async function chromeAlone(): Promise<OwnedApp | null> {
-    const suite = ownedOf("chrome");
-    if (suite === undefined) return null;
-    const pids = await pidsOf(chromeBundle);
-    if (pids.length !== 1 || pids[0] !== suite.pid) return null;
-    return (await registry.stillSame(suite)) && (await argsOf(suite.pid)).includes(`--user-data-dir=${await chromeProfile()}`) ? suite : null;
-  }
-
-  async function recipeArgs(name: string, frame?: KhRect) {
+  async function recipeArgs(row: AppRow, name: string, frame?: KhRect) {
     const runTmp = await registry.runTmp();
-    return { runTmp, name, codeOnPath: which("code") !== null, windowApp: d.windowApp ?? windowAppPath, frame };
+    const running = (await pidsOf(row.bundleId)).length > 0;
+    return { runTmp, name, codeOnPath: which("code") !== null, windowApp: d.windowApp ?? windowAppPath, running, frame };
   }
 
   /** The folders a VS Code or Finder window opens exist before the window is asked for. */
@@ -141,15 +121,12 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
     if (r.exit !== 0) throw new AppStepFailed(`${argv[0]} for ${row.name} exited ${r.exit}: ${r.stderr.trim()}`);
   }
 
-  /** The new pid of `row` after a launch: for Chrome, the one whose argv holds the run's profile. */
+  /** The new pid of `row` after a launch. */
   async function newPid(row: AppRow, before: Set<number>): Promise<number> {
-    const profile = row.key === "chrome" ? await chromeProfile() : null;
     const seen = await wait(
       async () => {
         const fresh = (await pidsOf(row.bundleId)).filter((p) => !before.has(p));
-        if (profile === null) return fresh.length === 1 ? fresh[0] : undefined;
-        for (const p of fresh) if ((await argsOf(p)).includes(`--user-data-dir=${profile}`)) return p;
-        return undefined;
+        return fresh.length === 1 ? fresh[0] : undefined;
       },
       pidCapMs,
       `a new ${row.name} process`,
@@ -181,7 +158,9 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       const row = catalog[app];
       refuseProtected(row, "launched");
       if (row.quit === "never" || row.launch === null) throw new AppRefused(`${row.name} is never launched by the suite`);
-      const args = await recipeArgs(name);
+      const args = await recipeArgs(row, name);
+      // A running Chrome gets its window from AppleScript, which starts no process to register: use newWindow.
+      if (row.key === "chrome" && args.running) throw new AppRefused("the owner's Chrome runs; a launch would only add a window to it, use newWindow");
       makeFolder(row, args.runTmp, name);
       const before = new Set(await pidsOf(row.bundleId));
       await runRecipe(row, row.launch(args));
@@ -206,15 +185,12 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       const row = catalog[app];
       refuseProtected(row, "given a window");
       if (row.newWindow === undefined) throw new AppRefused(`${row.name} has no new-window recipe`);
-      if (row.key === "chrome" && ownedOf("chrome") !== undefined && (await chromeAlone()) === null) {
-        throw new AppRefused("another Chrome runs beside the suite's throwaway one");
-      }
       const pidsBefore = new Set(await pidsOf(row.bundleId));
       // A single-instance app hands the window to the running process, so an owner instance would get it.
-      if (row.quit !== "never" && row.quitVia !== "term" && [...pidsBefore].some((p) => !owned.some((a) => a.pid === p))) {
+      if (!inOwnerApp(row) && row.quitVia !== "term" && [...pidsBefore].some((p) => !owned.some((a) => a.pid === p))) {
         throw new AppRefused(`the owner's ${row.name} runs; a new window would open in it`);
       }
-      const args = await recipeArgs(name, o.frame);
+      const args = await recipeArgs(row, name, o.frame);
       makeFolder(row, args.runTmp, name);
       const before = new Set((await kh.windows({})).filter((w) => w.bundle === row.bundleId).map((w) => w.id));
       const title = row.title(name);
@@ -242,8 +218,8 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       let holder: { app: AppKey; pid: number; lstart: string } | undefined = owned.find((a) => a.pid === w.pid);
       if (holder === undefined && !pidsBefore.has(w.pid)) holder = await own(row, w.pid);
       if (holder === undefined) {
-        // An app the owner runs (Finder): the window is the suite's, the process is not.
-        if (row.quit !== "never") throw new AppStepFailed(`the new ${row.name} window belongs to pid ${w.pid}, which the suite did not start`);
+        // An app the owner runs (Finder, Chrome): the window is the suite's, the process is not.
+        if (!inOwnerApp(row)) throw new AppStepFailed(`the new ${row.name} window belongs to pid ${w.pid}, which the suite did not start`);
         const lstart = await registry.lstartOf(w.pid);
         if (lstart === null) throw new AppStepFailed(`${row.name} pid ${w.pid} exited`);
         holder = { app, pid: w.pid, lstart };
@@ -283,15 +259,12 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       const row = catalog[app];
       refuseProtected(row, "reopened");
       if (row.quit === "never") throw new AppRefused(`${row.name} is never reopened`);
-      // With no Chrome of the suite's running, `open -b` would start the owner's profile.
-      if (row.key === "chrome" && (await chromeAlone()) === null) throw new AppRefused("Chrome is reopened only while the suite's throwaway Chrome is the only one");
       await runRecipe(row, ["open", "-b", row.bundleId]);
       return `opened ${row.name} as a Dock click does (open -b)`;
     },
 
-    /** Window titles of the suite's Chrome, by AppleScript, only while it is the only Chrome. */
+    /** Window titles of every Chrome window, the owner's and the suite's, by AppleScript. */
     async chromeTitles(): Promise<string[]> {
-      if ((await chromeAlone()) === null) throw new AppRefused("AppleScript goes to Chrome only while the suite's throwaway Chrome is the only one");
       // One title per line: AppleScript's own list output joins with ", ", which a title may hold.
       const r = await run(
         ["osascript", "-e", `tell application id "${chromeBundle}" to set titles to title of every window`, "-e", "set text item delimiters to linefeed", "-e", "titles as text"],
@@ -355,7 +328,6 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
         // Another instance of the bundle would also get the Apple Event.
         const pids = await pidsOf(row.bundleId);
         if (pids.length !== 1 || pids[0] !== a.pid) throw new AppRefused(`another ${row.name} runs beside the suite's; no quit is sent`);
-        if (row.key === "chrome" && (await chromeAlone()) === null) throw new AppRefused("Chrome is quit only while the suite's throwaway Chrome is the only one");
         const r = await quitByAppleEvent(row);
         if (r.exit !== 0 && /-1743\b/.test(r.stderr)) throw new AppStepFailed(`Automation not granted for ${row.name}`);
       }

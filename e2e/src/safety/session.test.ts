@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
+import { moveAside } from "./fs";
 import { defaultSeedTemplates } from "./seed";
 import { sessionOn, testScenario } from "./session-harness";
 import type { SessionOutcome } from "./session";
+import type { OwnedWindow } from "../drivers/registry";
 
 const ran = (o: SessionOutcome) => {
   if (o.kind !== "ran") throw new Error(`refused: ${JSON.stringify(o.refusals)}`);
@@ -119,6 +121,28 @@ describe("session", () => {
     expect(quits.every((c) => c[2] === 'tell application id "dev.diegorv.koko-spaces" to quit')).toBe(true);
   });
 
+  test("the abort replay closes the Chrome windows the restore file lists, through the closeWindow dep", async () => {
+    const mac = new FakeMac();
+    const closed: OwnedWindow[] = [];
+    let s!: ReturnType<typeof sessionOn>;
+    s = sessionOn(mac, {
+      closeWindow: async (w) => (closed.push(w), "closed"),
+      runScenarios: async (h) => {
+        await h.freshStart();
+        await s.session.putRegistry([
+          { kind: "window", cg: 9001, pid: 777, lstart: "Wed Nov 25 10:00:00 2026", app: "chrome", cameWithLaunch: false },
+          { kind: "window", cg: 9002, pid: 777, lstart: "Wed Nov 25 10:00:00 2026", app: "chrome", cameWithLaunch: true },
+        ]);
+        s.session.abort("received SIGINT", "SIGINT");
+        return [];
+      },
+    });
+    const outcome = ran(await s.session.run());
+    expect(outcome.abortReason).toBe("received SIGINT");
+    expect(closed.map((w) => [w.app, w.cg, w.pid])).toEqual([["chrome", 9001, 777]]);
+    expectOwnerFilesBack(mac);
+  });
+
   test("a STOP file stops the run at the next step boundary with verdict ABORTED", async () => {
     const mac = new FakeMac();
     const steps = [{ run: async () => writeFileSync(mac.paths.stop, "") }, { run: async () => {} }];
@@ -167,9 +191,11 @@ describe("session", () => {
 
   test("a refused preflight changes nothing", async () => {
     const mac = new FakeMac();
+    // The owner's running Chrome is a test app, not a refusal; a koko CLI that does not exist is one.
     mac.chromeRunning = true;
+    moveAside(mac.paths.kokoCli, join(mac.home, "aside"));
     const outcome = await sessionOn(mac).session.run();
-    expect(outcome).toEqual({ kind: "refused", refusals: [{ name: "chrome", refusal: "Google Chrome is running", fix: "quit Google Chrome; the suite runs its own throwaway profile" }] });
+    expect(outcome).toEqual({ kind: "refused", refusals: [{ name: "koko-cli", refusal: `${mac.paths.kokoCli} does not exist`, fix: "run scripts/install.sh, which links it to the installed app" }] });
     expect(existsSync(mac.paths.e2eRoot)).toBe(false);
   });
 });

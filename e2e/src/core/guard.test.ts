@@ -79,7 +79,7 @@ describe("guard", () => {
     ]) {
       expect(refusedBy(argv)).toBe("open-protected-app");
     }
-    expect(refusedBy(["open", "-b", "com.google.Chrome", "--args", "--user-data-dir=/tmp/x/chrome-profile"], { backupHeld: true, runTmp: "/tmp/x/" })).toBeNull();
+    expect(refusedBy(["open", "-g", "-b", "com.google.Chrome", "--args", "--new-window", "data:text/html,<title>koko-e2e-c1</title>"], { backupHeld: true })).toBeNull();
   });
 
   test("a shell -c string, env, xargs, nohup and sudo are refused because their argv cannot be classified", () => {
@@ -335,11 +335,11 @@ describe("guard", () => {
   test("the app driver's open, osascript, code, codesign and agent-desktop argv are classified, while open -a and a quit of a never app stay refused", () => {
     const root = "/w/koko/e2e";
     const runTmp = "/var/folders/x/T/koko-e2e-r1/";
-    const ctx: GuardContext = { backupHeld: true, runTmp, ownedPids: [{ pid: 123, lstart: "x", lastRead: "x", bundleId: "com.google.Chrome" }] };
+    const ctx: GuardContext = { backupHeld: true, runTmp, ownedPids: [{ pid: 123, lstart: "x", lastRead: "x" }] };
     for (const argv of [
       ["open", "-b", "com.google.Chrome"],
       ["open", "-g", "-b", "net.whatsapp.WhatsApp"],
-      ["open", "-n", "-g", "-b", "com.google.Chrome", "--args", `--user-data-dir=${runTmp}chrome-profile`, "--no-first-run", "--new-window", "data:text/html,<title>koko-e2e-c1</title>"],
+      ["open", "-g", "-b", "com.google.Chrome", "--args", "--new-window", "data:text/html,<title>koko-e2e-c1</title>"],
       ["open", "-n", "-g", "-b", "net.kovidgoyal.kitty", "--args", "--title", "koko-e2e-k1"],
       ["open", "-n", "-g", `${root}/.build/KokoE2EWindow.app`, "--args", "--title", "koko-e2e-sink", "--frame", "0,33,400,300"],
       ["open", "/Users/o/Applications/koko.spaces.app"],
@@ -373,10 +373,8 @@ describe("guard", () => {
       [["osascript", "-e", 'tell application id "com.apple.Safari" to quit'], "osascript-quit-unknown"],
       [["osascript", "-e", 'tell application id "com.apple.mail" to quit'], "osascript-quit-unknown"],
       [["osascript", "-e", 'tell application id "net.whatsapp.WhatsApp" to quit', "-e", 'tell application id "com.apple.mail" to quit'], "osascript-quit-unknown"],
-      [["open", "-g", "-b", "com.google.Chrome"], "open-shape"],
       [["open", "-n", "-g", "-b", "com.google.Chrome", "--args", "--new-window"], "open-shape"],
       [["open", "-n", "-g", "-b", "com.google.Chrome", "--args", "--user-data-dir=/Users/o/Library/Application Support/Google/Chrome"], "open-shape"],
-      [["open", "-n", "-g", "-b", "com.google.Chrome", "--args", `--user-data-dir=${runTmp}chrome-profile`, "--user-data-dir=/Users/o/chrome"], "open-shape"],
       [["code", "-n", "/Users/o/Dev/project"], "code-shape"],
       [["code", "-n", `${runTmp}../../escape`], "code-shape"],
       [["code", `${runTmp}vscode-c1`], "code-shape"],
@@ -393,13 +391,59 @@ describe("guard", () => {
     }
     // Without the run's temp folder no code -n passes.
     expect(refusedBy(["code", "-n", `${runTmp}vscode-c1`], after)).toBe("code-shape");
-    // Without a pid of the suite's, a bare reopen of Chrome would start the owner's profile; without the run's
-    // temp folder no Chrome profile is the throwaway one.
-    expect(refusedBy(["open", "-b", "com.google.Chrome"], { backupHeld: true, runTmp })).toBe("open-shape");
-    // A pid of another suite app does not make a bare reopen of Chrome the suite's own Chrome.
-    const kittyOnly: GuardContext = { backupHeld: true, runTmp, ownedPids: [{ pid: 124, lstart: "x", lastRead: "x", bundleId: "net.kovidgoyal.kitty" }] };
-    expect(refusedBy(["open", "-b", "com.google.Chrome"], kittyOnly)).toBe("open-shape");
-    expect(refusedBy(["open", "-n", "-g", "-b", "com.google.Chrome", "--args", `--user-data-dir=${runTmp}chrome-profile`], after)).toBe("open-shape");
+  });
+
+  test("the suite's Chrome window and Chrome's quit and reopen are allowed, and Herdr and T3 Code are still refused", () => {
+    // The owner's Chrome: no suite pid and no run temp folder are needed (owner decision 12).
+    const ctx: GuardContext = { backupHeld: true };
+    const page = "data:text/html,<title>koko-e2e-c1</title>";
+    for (const argv of [
+      ["open", "-g", "-b", "com.google.Chrome", "--args", "--new-window", page],
+      ["osascript", "-e", 'tell application id "com.google.Chrome"', "-e", "set w to make new window", "-e", `set URL of active tab of w to "${page}"`, "-e", "end tell"],
+      ["osascript", "-e", 'tell application id "com.google.Chrome" to quit'],
+      // The reopen of a reopen test, and the teardown's relaunch.
+      ["open", "-b", "com.google.Chrome"],
+      ["open", "-g", "-b", "com.google.Chrome"],
+    ]) {
+      expect(`${argv.join(" ")} -> ${refusedBy(argv, ctx)}`).toBe(`${argv.join(" ")} -> null`);
+    }
+    // Nothing else for Chrome: no second instance, no other profile, no other page or flag.
+    for (const argv of [
+      ["open", "-n", "-g", "-b", "com.google.Chrome", "--args", "--new-window", page],
+      ["open", "-n", "-b", "com.google.Chrome"],
+      ["open", "-g", "-b", "com.google.Chrome", "--args", "--user-data-dir=/tmp/koko-e2e-r1/chrome-profile", "--new-window", page],
+      ["open", "-g", "-b", "com.google.Chrome", "--args", "--new-window", "https://example.com"],
+      ["open", "-g", "-b", "com.google.Chrome", "--args", "--new-window"],
+      ["open", "-g", "-b", "com.google.Chrome", "--args", "--new-window", page, "--incognito"],
+    ]) {
+      expect(`${argv.join(" ")} -> ${refusedBy(argv, ctx)}`).toBe(`${argv.join(" ")} -> open-shape`);
+    }
+    // Any other script for the owner's Chrome could close a window or tab of the owner's.
+    const chrome = 'tell application id "com.google.Chrome"';
+    for (const argv of [
+      ["osascript", "-e", `${chrome} to close every window`],
+      ["osascript", "-e", `${chrome} to close active tab of window 1`],
+      ["osascript", "-e", `${chrome} to delete tab 1 of window 1`],
+      ["osascript", "-e", `${chrome} to execute active tab of window 1 javascript "1"`],
+      ["osascript", "-e", chrome, "-e", "close window 1", "-e", "end tell"],
+      ["osascript", "-e", chrome, "-e", "set w to make new window", "-e", 'set URL of active tab of w to "https://example.com"', "-e", "end tell"],
+      ["osascript", "-e", chrome, "-e", "set w to make new window", "-e", `set URL of active tab of w to "${page}"`, "-e", "close window 1", "-e", "end tell"],
+      ["osascript", "-e", `${chrome} to quit`, "-e", `${chrome} to close every window`],
+      // Bundle ids match without regard to case.
+      ["osascript", "-e", 'tell application id "com.google.chrome" to close every window'],
+    ]) {
+      expect(`${argv.join(" ")} -> ${refusedBy(argv, ctx)}`).toBe(`${argv.join(" ")} -> osascript-chrome-shape`);
+    }
+    for (const [argv, rule] of [
+      [["open", "-g", "-b", "dev.herdr.app"], "open-protected-app"],
+      [["open", "-g", "-b", "com.t3tools.t3code", "--args", "--new-window", page], "open-protected-app"],
+      [["osascript", "-e", 'tell application id "dev.herdr.app" to quit'], "osascript-protected-app"],
+      [["osascript", "-e", 'tell application id "com.t3tools.t3code" to quit'], "osascript-protected-app"],
+      [["osascript", "-e", 'tell application id "com.t3tools.t3code" to activate'], "osascript-protected-app"],
+      [["osascript", "-e", 'tell application id "com.apple.systemevents" to keystroke "x"', "-e", "-- Herdr"], "osascript-protected-app"],
+    ] as const) {
+      expect(`${argv.join(" ")} -> ${refusedBy([...argv], ctx)}`).toBe(`${argv.join(" ")} -> ${rule}`);
+    }
   });
 
   test("kh app activate, windows focus and windows close are refused for a protected app, and close for a window the registry does not hold", () => {

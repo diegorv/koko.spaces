@@ -82,10 +82,12 @@ describe("preflight", () => {
     expect(r.refusals).toEqual([{ name: "session", refusal: "the session check failed: kh session exited 1", fix: "fix the cause above, then start the run again" }]);
   });
 
-  test("Google Chrome running is refused", async () => {
+  test("a running owner Chrome does not refuse the run", async () => {
     const mac = new FakeMac();
     mac.chromeRunning = true;
-    expect((await run(mac)).refusals).toEqual([{ name: "chrome", refusal: "Google Chrome is running", fix: "quit Google Chrome; the suite runs its own throwaway profile" }]);
+    const r = await run(mac);
+    expect(r.refusals).toEqual([]);
+    expect(defaultChecks({ paths: mac.paths, proc: mac.proc(), session: probe() }).map((c) => c.name)).not.toContain("chrome");
   });
 
   test("a STOP file left from an earlier run is refused", async () => {
@@ -131,22 +133,14 @@ describe("preflight", () => {
     expect(ran.map((a) => a.join(" ")).filter((line) => !reads.some((re) => re.test(line)))).toEqual([]);
   });
 
-  test("a Chrome not started by this run refuses the run with the owner-decision-12 message, and the skipped-quit list reaches the report header", async () => {
+  test("the skipped-quit list reaches the report header", async () => {
     const mac = new FakeMac();
+    mac.chromeRunning = true;
     const skipped = [
       { app: "whatsapp" as const, name: "WhatsApp", pid: 900, reason: "WhatsApp has no unsaved-work mark" },
       { app: "finder" as const, name: "Finder", pid: 400, reason: "never quit" },
     ];
-    const withApps = (processes: { pid: number; bundleId: string | null; args: string }[]) =>
-      preflight(defaultChecks({ paths: mac.paths, proc: mac.proc(), session: probe(), apps: { processes: async () => processes, skippedQuits: async () => skipped } }));
-    const chrome = await withApps([
-      { pid: 1, bundleId: "com.apple.finder", args: "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder" },
-      { pid: 2, bundleId: "com.google.Chrome", args: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" },
-    ]);
-    expect(chrome.refusals).toEqual([
-      { name: "chrome", refusal: "Quit Google Chrome before the run: the suite uses its own throwaway Chrome profile (owner decision 12)", fix: "quit Google Chrome; the suite runs its own throwaway profile" },
-    ]);
-    const calm = await withApps([{ pid: 1, bundleId: "com.apple.finder", args: "Finder" }]);
+    const calm = await preflight(defaultChecks({ paths: mac.paths, proc: mac.proc(), session: probe(), apps: { skippedQuits: async () => skipped } }));
     expect(calm.refusals).toEqual([]);
     expect(calm.facts).toContain("quit steps that will be skipped unless you quit these apps first: WhatsApp (pid 900): WhatsApp has no unsaved-work mark; Finder (pid 400): never quit");
   });

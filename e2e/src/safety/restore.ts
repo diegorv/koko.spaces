@@ -7,7 +7,7 @@ import type { Clock } from "../core/clock";
 import type { GuardContext } from "../core/guard";
 import type { Child, Proc } from "../core/proc";
 import { catalog } from "../drivers/app-catalog";
-import type { Entry } from "../drivers/registry";
+import type { Entry, OwnedWindow } from "../drivers/registry";
 import type { RunReport } from "../report/model";
 import { sha256OfFile, type Manifest } from "./backup";
 import { copyFile, moveAside, trashRunTemp, writeAtomic } from "./fs";
@@ -97,8 +97,11 @@ export const arrangementOf = (doc: RestoreDoc | null): string[] | null =>
 
 export type PlanMode = "teardown" | "abort" | "restore-cli";
 
+type WindowEntry = Extract<Entry, { kind: "window" }>;
+
 export type PlanStep = { text: string } & (
   | { kind: "release-input" }
+  | { kind: "close-windows"; windows: WindowEntry[] }
   | { kind: "arrangement"; args: string[] }
   | { kind: "macos-setting"; entry: Extract<RestoreEntry, { kind: "macos-setting" }> }
   | { kind: "koko-files"; manifest: Manifest }
@@ -112,14 +115,18 @@ export type PlanStep = { text: string } & (
 
 /**
  * The replay, in an order fixed by kind, not by insertion: the owner's apps are relaunched after koko, and
- * re-homing comes after them, before the leftovers are read. No step closes the suite's windows or quits
- * its apps, so an abort leaves them running. `current.manifest` covers a crash between the backup's rename
- * and its restore entry.
+ * re-homing comes after them, before the leftovers are read. The only windows a step closes are the ones the
+ * suite opened in Chrome, the owner's own app (owner decision 12); no step quits the suite's apps, so an
+ * abort leaves them running. `current.manifest` covers a crash between the backup's rename and its restore
+ * entry.
  */
 export function restorePlan(file: RestoreDoc | null, current: { manifest: Manifest | null }, mode: PlanMode): PlanStep[] {
   const entries = file?.entries ?? [];
   const runId = file?.runId ?? current.manifest?.runId ?? "unknown-run";
   const steps: PlanStep[] = [{ kind: "release-input", text: "release modifiers and the mouse button" }];
+
+  const chrome = entries.filter((e): e is WindowEntry => e.kind === "window" && e.app === "chrome" && e.cameWithLaunch !== true);
+  if (chrome.length > 0) steps.push({ kind: "close-windows", windows: chrome, text: `close the ${chrome.length} Chrome windows the suite opened` });
 
   const arrangement = arrangementOf(file);
   if (arrangement !== null) steps.push({ kind: "arrangement", args: arrangement, text: `put the display arrangement back: displayplacer ${arrangement.map((a) => `"${a}"`).join(" ")}` });
@@ -195,8 +202,12 @@ export type ExecDeps = {
   releaseInput?: () => Promise<void>;
   /** The run's own caffeinate child; after a crash there is none. */
   caffeinate?: Child | null;
+  /** Issue 05's `apps.closeWindow`: closes a window only while its CG id is there with the same pid and lstart. */
+  closeWindow?: (w: OwnedWindow) => Promise<"closed" | "already gone" | "blocked">;
   /** Issue 05's `apps.relaunch`. */
   relaunchApp?: (entry: Relaunch) => Promise<{ ok: true } | { check: string }>;
+  /** Issue 27's `apps.chromeTitles`: the titles of every Chrome window, read after Chrome is relaunched. */
+  chromeTitles?: () => Promise<string[]>;
   /** safety/rehome.ts `runRehome` with its drivers; `record` is null when the backup's is missing or unreadable. */
   rehome?: (record: RehomeRecord | null, relaunch: Relaunch[]) => Promise<RehomeOutcome>;
 };
@@ -331,6 +342,21 @@ export function makeExecutor(d: ExecDeps): Execute {
     return { ok: true, line: `caffeinate (pid ${pid}) still running, left alone` };
   }
 
+  /**
+   * Chrome restores its windows when it is quit and reopened, and a restored window has a new CG id, so
+   * `close-windows` cannot find it. The suite's windows carry the `koko-e2e-` title; they are listed, not closed.
+   */
+  async function listRestoredSuiteWindows(): Promise<void> {
+    if (d.chromeTitles === undefined) return;
+    try {
+      for (const title of (await d.chromeTitles()).filter((t) => t.startsWith("koko-e2e-"))) {
+        d.sink.leftovers.other.push(`Chrome restored a window the suite opened, "${title}"; it stays open`);
+      }
+    } catch (x) {
+      d.sink.leftovers.other.push(`Chrome's window titles could not be read after the relaunch, so the suite's windows it restored are not listed: ${message(x)}`);
+    }
+  }
+
   async function relaunchApp(e: Relaunch): Promise<{ ok: boolean; line: string }> {
     const name = catalog[e.app].name;
     let r: { ok: true } | { check: string };
@@ -339,7 +365,10 @@ export function makeExecutor(d: ExecDeps): Execute {
     } catch (x) {
       r = { check: `${name} not relaunched: ${message(x)}` };
     }
-    if ("ok" in r) return { ok: true, line: `${name} relaunched` };
+    if ("ok" in r) {
+      if (e.app === "chrome") await listRestoredSuiteWindows();
+      return { ok: true, line: `${name} relaunched` };
+    }
     d.sink.leftovers.appsNotRelaunched.push(r.check);
     return { ok: false, line: r.check };
   }
@@ -365,17 +394,26 @@ export function makeExecutor(d: ExecDeps): Execute {
     return { ok: n === 0, line: n === 0 ? "the owner's windows re-homed" : `the owner's windows re-homed but for ${n}`, details: out.teardown };
   }
 
-  /** The throwaway Chrome profile lives in the folder: it moves only once no process uses that profile. */
+  async function closeWindows(windows: WindowEntry[]): Promise<{ ok: boolean; line: string }> {
+    const counts = { closed: 0, "already gone": 0 };
+    const left: string[] = [];
+    for (const w of windows) {
+      let r: string;
+      try {
+        r = d.closeWindow === undefined ? "no app driver wired" : await d.closeWindow({ app: w.app, cg: w.cg, pid: w.pid, lstart: w.lstart, title: "", cameWithLaunch: false });
+      } catch (x) {
+        r = message(x);
+      }
+      if (r === "closed" || r === "already gone") counts[r]++;
+      else left.push(`Chrome window ${w.cg} the suite opened stays open: ${r === "blocked" ? "a sheet blocks its close" : r}`);
+    }
+    d.sink.leftovers.other.push(...left);
+    const line = `the suite's Chrome windows: ${counts.closed} closed, ${counts["already gone"]} already gone${left.length === 0 ? "" : `, ${left.length} left open`}`;
+    return { ok: left.length === 0, line };
+  }
+
   async function runTemp(path: string): Promise<{ ok: boolean; line: string }> {
     if (!existsSync(path)) return { ok: true, line: "the run's temp folder is already gone" };
-    const profile = `--user-data-dir=${join(path, "chrome-profile")}`;
-    const ps = await proc.run(["ps", "-A", "-o", "args="], { timeoutMs: 5_000 });
-    const why = ps.exit !== 0 ? "ps could not list the processes" : ps.stdout.split("\n").some((l) => l.includes(profile)) ? "a Chrome still runs with its profile" : null;
-    if (why !== null) {
-      const line = `the run's temp folder ${path} stays: ${why}`;
-      d.sink.leftovers.other.push(line);
-      return { ok: false, line };
-    }
     return { ok: true, line: `the run's temp folder moved to the Trash: ${trashRunTemp(path, join(paths.home, ".Trash"))}` };
   }
 
@@ -385,6 +423,8 @@ export function makeExecutor(d: ExecDeps): Execute {
         if (d.releaseInput === undefined) return { ok: true, line: "no input driver wired" };
         await d.releaseInput();
         return { ok: true, line: "modifiers and the mouse button released" };
+      case "close-windows":
+        return closeWindows(step.windows);
       case "arrangement":
         return arrangement(step.args);
       case "macos-setting":

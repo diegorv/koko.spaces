@@ -9,8 +9,8 @@ export type GuardContext = {
   pendingDir?: string;
   /** The `displayplacer` arguments of the restore file's `arrangement` entry, or null before one is saved. */
   arrangementArgs?: string[] | null;
-  /** The suite's pids (drivers/registry.ts): the registered lstart, the one read right before its use, and the app's bundle id. */
-  ownedPids?: { pid: number; lstart: string; lastRead: string | null; bundleId?: string }[];
+  /** The suite's pids (drivers/registry.ts): the registered lstart and the one read right before its use. */
+  ownedPids?: { pid: number; lstart: string; lastRead: string | null }[];
   /** The CG ids of the suite's own windows: the only ones `kh windows close` may close. */
   ownedWindows?: number[];
   /** Herdr's and T3 Code's pids and CG ids, as preflight found them. */
@@ -120,6 +120,10 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
       return refuse("osascript-protected-app", "the script could quit, close, kill, activate or type into Herdr or T3 Code");
     }
     if (appByName.test(text)) return refuse("osascript-app-by-name", 'the script addresses an app by name; use application id "…"');
+    // Bundle ids match without regard to case, so `com.google.chrome` reaches the owner's Chrome too.
+    if (text.toLowerCase().includes(chromeId.toLowerCase()) && !chromeScriptAllowed(script)) {
+      return refuse("osascript-chrome-shape", "a script for the owner's Chrome may only quit it, open the suite's data: window, or read the window titles");
+    }
     if (/\bquit\b/i.test(text)) {
       if (neverQuitIds.some((id) => text.includes(`application id "${id}"`))) {
         return refuse("osascript-never-quit", "the script quits an app whose catalog policy is never");
@@ -135,7 +139,7 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
   if (program === "open") {
     if (args.some(namesProtected)) return refuse("open-protected-app", "opening Herdr or T3 Code would activate it and hand it the keyboard");
     if (args.some((a) => /^-[a-zA-Z]*a[a-zA-Z]*$/.test(a))) return refuse("open-by-name", "open -a picks an app by name; the suite opens by bundle id");
-    return openAllowed(args, ctx) ? { allow: true } : refuse("open-shape", "open runs only -b <catalog bundle>, the suite's KokoE2EWindow.app or koko");
+    return openAllowed(args) ? { allow: true } : refuse("open-shape", "open runs only -b <catalog bundle>, the suite's KokoE2EWindow.app or koko");
   }
   if (program === "code") {
     const [flag, path, ...rest] = args;
@@ -235,6 +239,20 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
   return { allow: true };
 }
 
+const chromePage = '"data:text/html,<title>koko-e2e-[\\w.-]+</title>"';
+const chromeScripts: RegExp[] = [
+  new RegExp(`^tell application id "${chromeId}" to quit$`),
+  new RegExp(`^tell application id "${chromeId}" to set titles to title of every window\\nset text item delimiters to linefeed\\ntitles as text$`),
+  new RegExp(`^tell application id "${chromeId}"\\nset w to make new window\\nset URL of active tab of w to ${chromePage}\\nend tell$`),
+];
+
+/**
+ * The only three scripts the suite sends to the owner's Chrome (drivers/apps.ts, drivers/app-catalog.ts): quit,
+ * the `make new window` block with the suite's data: page, and the window titles read. Anything else (close,
+ * delete, execute, another page) could touch an owner window or tab.
+ */
+const chromeScriptAllowed = (script: readonly string[]): boolean => chromeScripts.some((re) => re.test(script.join("\n")));
+
 const wsSel = /^(\d+|id:\d+)$/;
 const count = /^\d+$/;
 const displaySel = /^(main|[^#\s]+#\d+)$/;
@@ -274,19 +292,21 @@ function killAllowed(args: readonly string[], ctx: GuardContext): boolean {
 
 /**
  * `open [-n] [-g] -b <bundle> [--args …]` for a catalog bundle, or `open [-n] [-g] <app> [--args …]` for the
- * suite's KokoE2EWindow.app or koko's own app. Chrome only ever starts with the run's throwaway profile, and
- * a bare `open -b` reopen of it passes only while the suite holds a Chrome pid (owner decision 12).
+ * suite's KokoE2EWindow.app or koko's own app. Chrome is the owner's own (owner decision 12): `open [-g] -b`
+ * reopens or relaunches it, and `--args --new-window <data: page>` starts it with the suite's window; never
+ * `-n`, another profile or another flag.
  */
-function openAllowed(args: readonly string[], ctx: GuardContext): boolean {
+function openAllowed(args: readonly string[]): boolean {
   const end = args.indexOf("--args");
   const head = end === -1 ? args : args.slice(0, end);
   const flags = head.filter((a) => a === "-n" || a === "-g");
   const rest = head.filter((a) => a !== "-n" && a !== "-g");
   if (flags.length !== new Set(flags).size) return false;
   if (rest[0] === "-b" && rest[1] === chromeId && rest.length === 2) {
-    if (end === -1) return flags.length === 0 && (ctx.ownedPids ?? []).some((p) => p.bundleId === chromeId);
-    const dirs = args.slice(end + 1).filter((a) => a.startsWith("--user-data-dir"));
-    return ctx.runTmp !== undefined && dirs.length === 1 && dirs[0] === `--user-data-dir=${join(ctx.runTmp, "chrome-profile")}`;
+    if (flags.includes("-n")) return false;
+    if (end === -1) return true;
+    const [flag, page, ...more] = args.slice(end + 1);
+    return flag === "--new-window" && page !== undefined && page.startsWith("data:text/html,") && more.length === 0;
   }
   if (rest[0] === "-b") return rest.length === 2 && openableIds.has(rest[1] as string);
   if (rest.length !== 1) return false;

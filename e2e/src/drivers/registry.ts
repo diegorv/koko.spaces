@@ -13,7 +13,8 @@ import type { KhApp } from "./kh-types";
 export type Entry =
   /** `name` is the catalog's display name of `app`, not `ps`'s comm. */
   | { kind: "pid"; pid: number; lstart: string; name: string; app: AppKey }
-  | { kind: "window"; cg: number; pid: number; lstart: string; app: AppKey }
+  /** `cameWithLaunch`: a window a launch restored, which no teardown closes (it may be the owner's). */
+  | { kind: "window"; cg: number; pid: number; lstart: string; app: AppKey; cameWithLaunch: boolean }
   | { kind: "relaunch"; app: AppKey; bundleId: string }
   | { kind: "tmpdir"; path: string };
 
@@ -118,7 +119,7 @@ export function createRegistry(o: {
 
     /** `owner` is the window's process: the suite's own, or an app the owner runs (a Finder window of the suite's). */
     async registerWindow(owner: { app: AppKey; pid: number; lstart: string }, cg: number, title: string, cameWithLaunch: boolean): Promise<OwnedWindow> {
-      await add({ kind: "window", cg, pid: owner.pid, lstart: owner.lstart, app: owner.app });
+      await add({ kind: "window", cg, pid: owner.pid, lstart: owner.lstart, app: owner.app, cameWithLaunch });
       return { app: owner.app, cg, pid: owner.pid, lstart: owner.lstart, title, cameWithLaunch };
     },
 
@@ -150,7 +151,7 @@ export function createRegistry(o: {
     guardFacts(): Required<Pick<GuardContext, "ownedPids" | "ownedWindows">> & Pick<GuardContext, "runTmp"> {
       const pids = entries.filter((e) => e.kind === "pid");
       return {
-        ownedPids: pids.map((e) => ({ pid: e.pid, lstart: e.lstart, lastRead: lastRead.get(e.pid) ?? null, bundleId: catalog[e.app].bundleId })),
+        ownedPids: pids.map((e) => ({ pid: e.pid, lstart: e.lstart, lastRead: lastRead.get(e.pid) ?? null })),
         ownedWindows: entries.flatMap((e) => (e.kind === "window" ? [e.cg] : [])),
         ...(tmp === null ? {} : { runTmp: tmp }),
       };

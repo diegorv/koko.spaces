@@ -6,7 +6,10 @@ import { FakeClock } from "../core/clock";
 import type { Proc, RunResult } from "../core/proc";
 import { sources } from "../static/scan";
 import { catalog, rowOfBundle, type AppKey, type CheckInput } from "./app-catalog";
-import { AppRefused, AppStepFailed, chromePreflight, createApps, preflightInfo, type AppsKh } from "./apps";
+import type { KokoLife } from "../safety/koko-life";
+import type { Paths } from "../safety/paths";
+import { makeExecutor, restorePlan, type PlanStep, type Sink } from "../safety/restore";
+import { AppRefused, AppStepFailed, createApps, preflightInfo, type AppsKh } from "./apps";
 import type { KhApp, KhUnsavedWindow, KhWindow } from "./kh-types";
 import { createRegistry, type Entry, type OwnedApp, type OwnedWindow } from "./registry";
 
@@ -85,20 +88,19 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
   }
 
   function defaultOpen(argv: string[]): void {
+    // A running Chrome makes the window AppleScript asks for.
+    if (argv[0] === "osascript") {
+      const chrome = procs.find((p) => p.bundle === "com.google.Chrome");
+      if (chrome !== undefined) addWin(chrome.pid, titleOf(argv, "com.google.Chrome"));
+      return;
+    }
     let bundle: string | null = null;
     if (argv[0] === "code") bundle = "com.microsoft.VSCode";
     else if (argv.includes("-b")) bundle = argv[argv.indexOf("-b") + 1] as string;
     else if (argv.some((a) => a.endsWith("KokoE2EWindow.app"))) bundle = "dev.diegorv.koko-e2e.window";
     if (bundle === null) return;
     const args = argv.includes("--args") ? argv.slice(argv.indexOf("--args") + 1).join(" ") : "";
-    const profile = /--user-data-dir=\S+/.exec(args)?.[0];
     const running = procs.filter((p) => p.bundle === bundle);
-    // A second Chrome with the same profile hands its window to the running one.
-    const handOff = profile !== undefined ? running.find((p) => p.args.includes(profile)) : undefined;
-    if (handOff !== undefined) {
-      addWin(handOff.pid, titleOf(argv, bundle));
-      return;
-    }
     if (!argv.includes("-n") && argv[0] !== "code" && running.length > 0) return;
     const p = spawnProc(bundle, args, rowOfBundle(bundle)?.name ?? "X");
     addWin(p.pid, titleOf(argv, bundle));
@@ -130,6 +132,10 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
         if (finder !== null) {
           const pid = procs.find((p) => p.bundle === "com.apple.finder")?.pid;
           if (pid !== undefined) addWin(pid, basename(finder[1] as string));
+          return answer(argv, "");
+        }
+        if (args.includes("set w to make new window")) {
+          state.onOpen(argv);
           return answer(argv, "");
         }
         const bundle = /application id "([^"]+)"/.exec(script)?.[1] as string;
@@ -419,50 +425,108 @@ describe("drivers/apps", () => {
     expect(h.wins).toHaveLength(winsBefore);
   });
 
-  test("Chrome launches with --user-data-dir under the run's temp folder, and AppleScript and quit go to Chrome only while the throwaway pid is the only Chrome", async () => {
-    const h = desk();
+  test("a Chrome window opened by the suite while Chrome runs comes from Chrome itself, without a throwaway profile", async () => {
+    const h = desk({ owner: ["chrome"] });
     await h.start();
-    const { app } = await h.apps.launch("chrome", "c1");
-    const profile = join(h.tmpRoot, "koko-e2e-r1", "chrome-profile");
-    const launch = h.order.find((l) => l.startsWith("open -n -g -b com.google.Chrome")) as string;
-    expect(launch).toContain(`--user-data-dir=${profile} `);
-    expect(launch).toContain("--no-first-run --no-default-browser-check --new-window data:text/html,<title>koko-e2e-c1</title>");
-    expect(h.registry.entries()[0]).toEqual({ kind: "tmpdir", path: `${join(h.tmpRoot, "koko-e2e-r1")}/` });
-    expect(await h.apps.chromeTitles()).toEqual(["koko-e2e-c1"]);
-    // A title holding ", " stays one title.
-    const comma = h.addWin(app.pid, "Inbox, 3 unread");
-    expect(await h.apps.chromeTitles()).toEqual(["koko-e2e-c1", "Inbox, 3 unread"]);
-    h.wins.splice(h.wins.indexOf(comma), 1);
-
-    // Another Chrome appears: no Apple Event goes to Chrome while it runs.
-    const other = h.spawnProc("com.google.Chrome", "", "Google Chrome");
-    const quitsBefore = sent(h.order, "osascript").length;
-    expect(await thrown(h.apps.chromeTitles())).toBeInstanceOf(AppRefused);
-    expect(await thrown(h.apps.quitOwned(app))).toBeInstanceOf(AppRefused);
-    expect(await thrown(h.apps.reopen("chrome"))).toBeInstanceOf(AppRefused);
-    expect(await thrown(h.apps.newWindow("chrome", "c2"))).toBeInstanceOf(AppRefused);
-    expect(sent(h.order, "osascript")).toHaveLength(quitsBefore);
-
-    h.remove(other.pid);
-    expect(await h.apps.quitOwned(app)).toBe("quit");
-    expect(h.order).toContain('osascript -e tell application id "com.google.Chrome" to quit');
-    expect(await h.apps.quitOwned(app)).toBe("already gone");
-
-    // With the throwaway Chrome quit and no Chrome running, a new window starts a fresh throwaway one.
+    const owner = h.procs[0] as FProc;
+    const w = await h.apps.newWindow("chrome", "c1");
+    expect(sent(h.order, "osascript")).toEqual([
+      'osascript -e tell application id "com.google.Chrome" -e set w to make new window -e set URL of active tab of w to "data:text/html,<title>koko-e2e-c1</title>" -e end tell',
+    ]);
+    expect(sent(h.order, "open ")).toEqual([]);
+    // The window is the suite's; the process stays the owner's and is never registered as the suite's.
+    expect(w).toMatchObject({ app: "chrome", pid: owner.pid, lstart: owner.lstart, title: "koko-e2e-c1", cameWithLaunch: false });
+    expect(h.registry.entries().filter((e) => e.kind === "pid")).toEqual([]);
+    expect(h.registry.entries().filter((e) => e.kind === "window")).toEqual([{ kind: "window", cg: w.cg, pid: owner.pid, lstart: owner.lstart, app: "chrome", cameWithLaunch: false }]);
     expect(h.apps.owned()).toEqual([]);
-    const fresh = await h.apps.newWindow("chrome", "c4");
-    expect(fresh.title).toBe("koko-e2e-c4");
+    // AppleScript, a reopen and an activate go to the owner's Chrome.
+    expect(await h.apps.chromeTitles()).toEqual(["Google Chrome", "koko-e2e-c1"]);
+    expect(await h.apps.reopen("chrome")).toBe("opened Google Chrome as a Dock click does (open -b)");
+    expect(await h.apps.activate("chrome")).toBe("activated Google Chrome (⌘Tab stand-in)");
+    expect(h.activated).toEqual([owner.pid]);
+    expect(await h.apps.closeWindow(w)).toBe("closed");
+    expect(h.wins.map((x) => x.title)).toEqual(["Google Chrome"]);
+
+    // With no Chrome running, the window starts Chrome in the owner's profile, and the process is the suite's.
+    const n = desk();
+    await n.start();
+    const fresh = await n.apps.newWindow("chrome", "c2");
+    expect(sent(n.order, "open ")).toEqual(["open -g -b com.google.Chrome --args --new-window data:text/html,<title>koko-e2e-c2</title>"]);
+    for (const gone of ["--user-data-dir", "--no-first-run", "--no-default-browser-check", "chrome-profile", "-n "]) expect(n.order.join("\n")).not.toContain(gone);
+    expect(n.apps.owned().map((a) => a.pid)).toEqual([fresh.pid]);
   });
 
-  test("chromePreflight refuses while a Chrome without the run's --user-data-dir is running", () => {
-    const message = "Quit Google Chrome before the run: the suite uses its own throwaway Chrome profile (owner decision 12).";
-    expect(chromePreflight([], null)).toEqual({ ok: true });
-    expect(chromePreflight([{ pid: 1, bundleId: "com.apple.finder", args: "" }], null)).toEqual({ ok: true });
-    expect(chromePreflight([{ pid: 2, bundleId: "com.google.Chrome", args: "" }], null)).toEqual({ ok: false, refusal: message });
-    const dir = "/tmp/koko-e2e-r1/chrome-profile";
-    const suite = { pid: 3, bundleId: "com.google.Chrome", args: `--user-data-dir=${dir} --no-first-run` };
-    expect(chromePreflight([suite], dir)).toEqual({ ok: true });
-    expect(chromePreflight([suite, { pid: 4, bundleId: "com.google.Chrome", args: "--profile-directory=Default" }], dir)).toEqual({ ok: false, refusal: message });
+  test("launching Chrome while the owner's Chrome runs is refused before any recipe runs", async () => {
+    const h = desk({ owner: ["chrome"] });
+    await h.start();
+    const sentBefore = h.order.length;
+    expect(await thrown(h.apps.launch("chrome", "c0"))).toBeInstanceOf(AppRefused);
+    expect(h.order.slice(sentBefore).filter((c) => c.startsWith("osascript") || c.startsWith("open "))).toEqual([]);
+    expect(h.registry.entries().filter((e) => e.kind === "window")).toEqual([]);
+  });
+
+  test("the teardown closes only the Chrome windows the suite opened", async () => {
+    const h = desk({ owner: ["chrome"], ownerWindows: { chrome: [{ title: "Inbox, 3 unread" }, { title: "Docs" }] } });
+    await h.start();
+    const owner = h.wins.map((w) => w.id);
+    const c1 = await h.apps.newWindow("chrome", "c1");
+    const c2 = await h.apps.newWindow("chrome", "c2");
+    // The suite closed c2 itself; a kitty window of the suite's is no Chrome window.
+    expect(await h.apps.closeWindow(c2)).toBe("closed");
+    await h.apps.newWindow("kitty", "k1");
+    const closedBefore = h.closed.length;
+
+    for (const mode of ["teardown", "abort", "restore-cli"] as const) {
+      const plan = restorePlan({ schema: 1, runId: "r1", createdAt: "", entries: h.registry.entries() }, { manifest: null }, mode);
+      expect(plan.map((s) => s.kind).slice(0, 2)).toEqual(["release-input", "close-windows"]);
+    }
+    const step = restorePlan({ schema: 1, runId: "r1", createdAt: "", entries: h.registry.entries() }, { manifest: null }, "abort").find((s) => s.kind === "close-windows") as PlanStep;
+    const sink: Sink = { leftovers: { ownerWindowsNotRehomed: [], appsNotRelaunched: [], settingsNotRestored: [], restoreMismatch: [], other: [] }, banners: [] };
+    const execute = makeExecutor({ paths: {} as Paths, proc: h.proc, koko: {} as KokoLife, guard: { backupHeld: true }, sink, closeWindow: (w) => h.apps.closeWindow(w) });
+    expect(await execute(step)).toEqual({ ok: true, line: "the suite's Chrome windows: 1 closed, 1 already gone" });
+    expect(h.closed.slice(closedBefore)).toEqual([c1.cg]);
+    for (const id of owner) expect(h.wins.some((w) => w.id === id)).toBe(true);
+    expect(h.wins.some((w) => w.title === "koko-e2e-k1")).toBe(true);
+    expect(sent(h.order, "to quit")).toEqual([]);
+
+    // Windows a Chrome launch restored are never closed by the teardown, even when the suite started Chrome.
+    const n = desk();
+    await n.start();
+    n.state.onOpen = (argv) => {
+      const p = n.spawnProc("com.google.Chrome", "", "Google Chrome");
+      n.addWin(p.pid, "koko-e2e-c0");
+      n.addWin(p.pid, "restored owner session");
+      void argv;
+    };
+    const launched = await n.apps.launch("chrome", "c0");
+    expect(launched.windows.every((w) => w.cameWithLaunch)).toBe(true);
+    expect(restorePlan({ schema: 1, runId: "r1", createdAt: "", entries: n.registry.entries() }, { manifest: null }, "teardown").map((s) => s.kind)).not.toContain("close-windows");
+  });
+
+  test("Chrome is quit by Apple Event in a reopen test and relaunched by the teardown when it ran at the start", async () => {
+    const h = desk({ owner: ["chrome"], ownerWindows: { chrome: [{}, {}, {}] } });
+    await h.start();
+    expect(await h.apps.ensureNotRunning("chrome")).toEqual({ quit: true });
+    const persist = h.order.indexOf("persist relaunch");
+    const quit = h.order.indexOf('osascript -e tell application id "com.google.Chrome" to quit');
+    expect(persist).toBeGreaterThan(-1);
+    expect(quit).toBeGreaterThan(persist);
+    expect(sent(h.order, "kill")).toEqual([]);
+    expect(h.registry.entries()).toContainEqual({ kind: "relaunch", app: "chrome", bundleId: "com.google.Chrome" });
+    // The reopen of the test is a bare open -b.
+    expect(await h.apps.reopen("chrome")).toBe("opened Google Chrome as a Dock click does (open -b)");
+    h.remove((h.procs.find((p) => p.bundle === "com.google.Chrome") as FProc).pid);
+
+    const plan = restorePlan({ schema: 1, runId: "r1", createdAt: "", entries: h.registry.entries() }, { manifest: null }, "abort");
+    expect(plan.filter((s) => s.kind === "relaunch-app").map((s) => s.text)).toEqual(["relaunch Google Chrome and wait for its first window"]);
+    expect(await h.apps.relaunch({ app: "chrome", bundleId: "com.google.Chrome" })).toEqual({ ok: true });
+    expect(h.order).toContain("open -g -b com.google.Chrome");
+
+    // A sheet or dialog in the owner's Chrome makes the quit a CHECK.
+    const d = desk({ owner: ["chrome"], ownerWindows: { chrome: [{}, { sheet: true }] } });
+    await d.start();
+    expect(await d.apps.ensureNotRunning("chrome")).toEqual({ check: "left Google Chrome running: a sheet or dialog is open" });
+    expect(sent(d.order, "to quit")).toEqual([]);
   });
 
   test("preflightInfo lists the running owner apps whose quit steps will be skipped, each with its reason", async () => {

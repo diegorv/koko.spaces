@@ -107,26 +107,23 @@ describe("restore plan", () => {
     expect(restorePlan(doc, { manifest: null }, "teardown")).toContainEqual(expect.objectContaining({ kind: "run-temp", path: "/t/koko-e2e-run-1/" }));
   });
 
-  test("the run's temp folder goes to the Trash once no Chrome uses its profile, and stays as a leftover while one does", async () => {
+  test("the run-temp step trashes the run's folder without waiting on a Chrome profile", async () => {
     const r = await afterARun();
     const folder = mkdtempSync(join(tmpdir(), "koko-e2e-run-"));
-    mkdirSync(join(folder, "chrome-profile"));
+    mkdirSync(join(folder, "vscode-c1"));
     const step: PlanStep = { kind: "run-temp", path: `${folder}/`, text: "" };
 
-    r.mac.psArgs = [`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --user-data-dir=${join(folder, "chrome-profile")} --no-first-run`];
-    const kept = await r.execute(step);
-    expect(kept.ok).toBe(false);
-    expect(existsSync(folder)).toBe(true);
-    expect(r.sink.leftovers.other).toEqual([`the run's temp folder ${folder}/ stays: a Chrome still runs with its profile`]);
-
-    r.mac.psArgs = ["/usr/sbin/cfprefsd agent"];
+    // Even a Chrome whose argv names a profile in the folder holds nothing up, and no ps is read.
+    r.mac.psArgs = [`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --user-data-dir=${join(folder, "chrome-profile")}`];
+    const before = r.mac.calls.length;
     const moved = await r.execute(step);
     expect(moved).toEqual({ ok: true, line: `the run's temp folder moved to the Trash: ${join(r.mac.home, ".Trash", basename(folder))}` });
+    expect(r.mac.calls.slice(before)).toEqual([]);
     expect(existsSync(folder)).toBe(false);
-    expect(existsSync(join(r.mac.home, ".Trash", basename(folder), "chrome-profile"))).toBe(true);
+    expect(existsSync(join(r.mac.home, ".Trash", basename(folder), "vscode-c1"))).toBe(true);
 
     expect(await r.execute(step)).toEqual({ ok: true, line: "the run's temp folder is already gone" });
-    expect(r.sink.leftovers.other).toHaveLength(1);
+    expect(r.sink.leftovers.other).toEqual([]);
   });
 
   test("koko is relaunched only when it was running at the backup", async () => {
@@ -435,6 +432,62 @@ describe("relaunching the owner's apps and re-homing", () => {
     await runPlan(plan, execute);
     expect(relaunched).toEqual(["whatsapp", "vscode"]);
     expect(r.sink.leftovers.appsNotRelaunched).toEqual(["Visual Studio Code was relaunched but showed no window within 30 s"]);
+  });
+
+  test("a Chrome relaunch lists the suite's windows Chrome restored, by title, and no owner window", async () => {
+    const r = await withRecord();
+    const relaunchChrome: RestoreEntry = { kind: "relaunch", app: "chrome", bundleId: "com.google.Chrome" };
+    const doc = { schema: 1 as const, runId: "run-1", createdAt: "", entries: [relaunchChrome, relaunchVscode] };
+    const plan = restorePlan(doc, { manifest: r.manifest }, "teardown");
+    let reads = 0;
+    const execute = makeExecutor({
+      paths: r.mac.paths,
+      proc: r.proc,
+      koko: r.koko,
+      guard: r.guard,
+      sink: r.sink,
+      relaunchApp: async () => ({ ok: true }),
+      chromeTitles: async () => (reads++, ["Inbox, 3 unread", "koko-e2e-c1", "Docs", "koko-e2e-c2"]),
+      rehome: async () => ({ teardown: [], notRehomed: [], other: [] }),
+    });
+    const lines = await runPlan(plan, execute);
+    // Read once, for Chrome only; VS Code's relaunch reads nothing.
+    expect(reads).toBe(1);
+    expect(r.sink.leftovers.other).toEqual([
+      'Chrome restored a window the suite opened, "koko-e2e-c1"; it stays open',
+      'Chrome restored a window the suite opened, "koko-e2e-c2"; it stays open',
+    ]);
+    expect(lines.filter((l) => l.step.kind === "relaunch-app").map((l) => l.ok)).toEqual([true, true]);
+
+    // An unreadable title list is a leftover too, and a Chrome that was not relaunched is not read.
+    const failing = await withRecord();
+    const f = makeExecutor({
+      paths: failing.mac.paths,
+      proc: failing.proc,
+      koko: failing.koko,
+      guard: failing.guard,
+      sink: failing.sink,
+      relaunchApp: async () => ({ ok: true }),
+      chromeTitles: async () => {
+        throw new Error("Chrome's window titles: not authorized");
+      },
+      rehome: async () => ({ teardown: [], notRehomed: [], other: [] }),
+    });
+    await runPlan(restorePlan(doc, { manifest: failing.manifest }, "teardown"), f);
+    expect(failing.sink.leftovers.other).toEqual(["Chrome's window titles could not be read after the relaunch, so the suite's windows it restored are not listed: Chrome's window titles: not authorized"]);
+    const gone = await withRecord();
+    const g = makeExecutor({
+      paths: gone.mac.paths,
+      proc: gone.proc,
+      koko: gone.koko,
+      guard: gone.guard,
+      sink: gone.sink,
+      relaunchApp: async () => ({ check: "Google Chrome was relaunched but showed no window within 30 s" }),
+      chromeTitles: async () => (reads++, ["koko-e2e-c1"]),
+      rehome: async () => ({ teardown: [], notRehomed: [], other: [] }),
+    });
+    await runPlan(restorePlan(doc, { manifest: gone.manifest }, "teardown"), g);
+    expect(reads).toBe(1);
   });
 
   test("e2e:restore --dry-run prints the re-home plan and sends nothing", async () => {

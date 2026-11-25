@@ -38,7 +38,7 @@ const valueText = (v: unknown): string => (v === null || v === undefined ? "null
 /** Every catalog key with every probed field, filled from the answers in table order and null where unanswered. */
 export function renderCatalog(results: ProbeResult[]): string {
   const apps = new Map<AppKey, ProbedApp>(appKeys.map((k) => [k, { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null }]));
-  const chrome: { firstRunSheets: string[] | null; handOff: boolean | null } = { firstRunSheets: null, handOff: null };
+  const chrome: { newWindowWithin10s: boolean | null; appleScriptSees: boolean | null } = { newWindowWithin10s: null, appleScriptSees: null };
   for (const r of results) {
     if (!r.answer.answered) continue;
     for (const [k, fields] of Object.entries(r.answer.catalog?.apps ?? {})) {
@@ -46,8 +46,8 @@ export function renderCatalog(results: ProbeResult[]): string {
       if (row !== undefined && fields !== undefined) Object.assign(row, fields);
     }
     const c = r.answer.catalog?.chrome;
-    if (c?.firstRunSheets !== undefined) chrome.firstRunSheets = c.firstRunSheets;
-    if (c?.handOff !== undefined) chrome.handOff = c.handOff;
+    if (c?.newWindowWithin10s !== undefined) chrome.newWindowWithin10s = c.newWindowWithin10s;
+    if (c?.appleScriptSees !== undefined) chrome.appleScriptSees = c.appleScriptSees;
   }
   const row = (k: AppKey): string => {
     const p = apps.get(k) as ProbedApp;
@@ -60,7 +60,7 @@ export function renderCatalog(results: ProbeResult[]): string {
     ...appKeys.map(row),
     "};",
     "",
-    `export const probedChrome = { firstRunSheets: ${valueText(chrome.firstRunSheets)}, handOff: ${valueText(chrome.handOff)} };`,
+    `export const probedChrome = { newWindowWithin10s: ${valueText(chrome.newWindowWithin10s)}, appleScriptSees: ${valueText(chrome.appleScriptSees)} };`,
     "",
   ].join("\n");
 }

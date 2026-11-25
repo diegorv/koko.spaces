@@ -31,7 +31,9 @@ describe("drivers/app-catalog", () => {
     expect(catalog.herdr.protected).toBe(true);
     expect(catalog.t3.protected).toBe(true);
     expect(appKeys.filter((k) => catalog[k].protected === true).sort()).toEqual(["herdr", "t3"]);
-    expect(catalog.chrome.quit).toBe("suite-only");
+    // The owner's Chrome may be quit by Apple Event like the other owner apps (owner decision 12).
+    expect(catalog.chrome.quit).toBe("after-check");
+    expect(catalog.chrome.quitVia).toBeUndefined();
     expect(catalog["koko-e2e-window"].quit).toBe("suite-only");
     // A never or suite-only app has no check of an owner instance, so nothing ever reads it as clean.
     for (const key of appKeys.filter((k) => catalog[k].quit !== "after-check")) expect("cannotTell" in catalog[key].check(input())).toBe(true);
@@ -62,6 +64,12 @@ describe("drivers/app-catalog", () => {
     expect(todoist(input({ windows: [win(1)] }))).toEqual({ clean: true });
     expect("cannotTell" in todoist(input({ windows: [win(1, { subrole: "AXFloatingWindow" })] }))).toBe(true);
 
+    // The owner accepts that a quit may lose a form Chrome does not restore; an open sheet or dialog cannot tell.
+    const chrome = catalog.chrome.check;
+    expect(chrome(input({ windows: [win(1), win(2), win(3)] }))).toEqual({ clean: true });
+    expect("cannotTell" in chrome(input({ windows: [win(1), win(2, { sheet: true })] }))).toBe(true);
+    expect("cannotTell" in chrome(input({ windows: [win(1, { dialog: true })] }))).toBe(true);
+
     for (const key of ["claude", "chatgpt", "kokobrain", "kitty"] as const) {
       expect("cannotTell" in catalog[key].check(input({ windows: [win(1)] }))).toBe(true);
     }
@@ -69,22 +77,36 @@ describe("drivers/app-catalog", () => {
     expect("dirty" in wa(input({ windows: [win(1, { edited: true, editedAttr: "AXDocumentEdited" })] }))).toBe(true);
   });
 
-  test("every app is addressed by bundle id, and Chrome always runs in the run's throwaway profile", () => {
-    const args = { runTmp: "/tmp/koko-e2e-r1", name: "c1", codeOnPath: false, windowApp: "/w/e2e/.build/KokoE2EWindow.app" };
+  test("every app is addressed by bundle id, and a Chrome window opened while Chrome runs comes from Chrome itself, without a throwaway profile", () => {
+    const args = { runTmp: "/tmp/koko-e2e-r1", name: "c1", codeOnPath: false, windowApp: "/w/e2e/.build/KokoE2EWindow.app", running: false };
     for (const key of appKeys) {
       const row = catalog[key];
       for (const recipe of [row.launch, row.newWindow]) {
         if (recipe === null || recipe === undefined) continue;
-        const argv = recipe(args);
-        expect(argv).not.toContain("-a");
-        expect(argv.join(" ")).not.toContain('tell application "');
+        for (const running of [false, true]) {
+          const argv = recipe({ ...args, running });
+          expect(argv).not.toContain("-a");
+          expect(argv.join(" ")).not.toContain('tell application "');
+        }
       }
     }
-    const chrome = catalog.chrome.newWindow?.(args) ?? [];
-    expect(chrome.slice(0, 5)).toEqual(["open", "-n", "-g", "-b", "com.google.Chrome"]);
-    expect(chrome).toContain("--user-data-dir=/tmp/koko-e2e-r1/chrome-profile");
-    expect(chrome.at(-1)).toBe("data:text/html,<title>koko-e2e-c1</title>");
-    expect(catalog.chrome.launch?.(args)).toEqual(chrome);
+    // Chrome not running: it starts in the owner's profile, one window for the run.
+    const start = catalog.chrome.newWindow?.(args) ?? [];
+    expect(start).toEqual(["open", "-g", "-b", "com.google.Chrome", "--args", "--new-window", "data:text/html,<title>koko-e2e-c1</title>"]);
+    expect(catalog.chrome.launch?.(args)).toEqual(start);
+    // Chrome running ignores `open --args`, so the window comes from Chrome's own AppleScript.
+    const running = catalog.chrome.newWindow?.({ ...args, running: true }) ?? [];
+    expect(running).toEqual([
+      "osascript",
+      "-e", 'tell application id "com.google.Chrome"',
+      "-e", "set w to make new window",
+      "-e", 'set URL of active tab of w to "data:text/html,<title>koko-e2e-c1</title>"',
+      "-e", "end tell",
+    ]);
+    for (const argv of [start, running]) {
+      for (const gone of ["--user-data-dir", "--no-first-run", "--no-default-browser-check", "chrome-profile"]) expect(argv.join(" ")).not.toContain(gone);
+      expect(argv).not.toContain("-n");
+    }
     expect(catalog.vscode.newWindow?.({ ...args, codeOnPath: true })).toEqual(["code", "-n", "/tmp/koko-e2e-r1/vscode-c1"]);
     expect(catalog.vscode.newWindow?.(args)).toEqual(["open", "-n", "-g", "-b", "com.microsoft.VSCode", "--args", "-n", "/tmp/koko-e2e-r1/vscode-c1"]);
     expect(catalog["koko-e2e-window"].newWindow?.({ ...args, frame: { x: -242, y: -1050, w: 300, h: 200 } })).toEqual([
@@ -103,9 +125,8 @@ describe("drivers/app-catalog", () => {
       for (const field of PROBED_APP_FIELDS) if (values[field] !== null) expect(typeof values[field]).toBe(kinds[field]);
     }
     expect(Object.keys(probedChrome).sort()).toEqual([...PROBED_CHROME_FIELDS].sort());
-    const chrome = probedChrome as { firstRunSheets: unknown; handOff: unknown };
-    if (chrome.firstRunSheets !== null) expect(Array.isArray(chrome.firstRunSheets)).toBe(true);
-    if (chrome.handOff !== null) expect(typeof chrome.handOff).toBe("boolean");
+    expect([...PROBED_CHROME_FIELDS].sort()).toEqual(["appleScriptSees", "newWindowWithin10s"]);
+    for (const v of Object.values(probedChrome)) if (v !== null) expect(typeof v).toBe("boolean");
     const text = readFileSync(join(import.meta.dir, "app-catalog.probed.ts"), "utf8");
     expect(text.split("\n")[0]).toContain("bun run e2e:probe");
     // Known minimum widths live in the rows (research 07) and win; the probe fills the rest.

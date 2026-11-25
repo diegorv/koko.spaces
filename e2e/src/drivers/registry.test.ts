@@ -110,11 +110,11 @@ describe("drivers/registry", () => {
     expect(await h.registry.registerApp("chrome", 100)).toBeNull();
     if (owned === null) throw new Error("unreachable");
     expect(await h.registry.stillSame(owned)).toBe(true);
-    expect(h.registry.guardFacts().ownedPids).toEqual([{ pid: 101, lstart: owned.lstart, lastRead: owned.lstart, bundleId: "net.kovidgoyal.kitty" }]);
+    expect(h.registry.guardFacts().ownedPids).toEqual([{ pid: 101, lstart: owned.lstart, lastRead: owned.lstart }]);
     // The pid was reused by another process.
     lstarts.set(101, lstartAt(runStart + 90_000));
     expect(await h.registry.stillSame(owned)).toBe(false);
-    expect(h.registry.guardFacts().ownedPids).toEqual([{ pid: 101, lstart: owned.lstart, lastRead: lstartAt(runStart + 90_000), bundleId: "net.kovidgoyal.kitty" }]);
+    expect(h.registry.guardFacts().ownedPids).toEqual([{ pid: 101, lstart: owned.lstart, lastRead: lstartAt(runStart + 90_000) }]);
     lstarts.delete(101);
     expect(await h.registry.stillSame(owned)).toBe(false);
     expect(h.registry.guardFacts().ownedPids[0]?.lastRead).toBeNull();

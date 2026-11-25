@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, utimesSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { main } from "./restore-cli";
 import { FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
@@ -41,6 +41,27 @@ describe("e2e:restore", () => {
     ]);
     expect({ koko: listing(mac.paths.kokoFolder), e2e: listing(mac.paths.e2eRoot), state: mac.file("state.json") }).toEqual({ koko: before.koko, e2e: before.e2e, state: before.state });
     expect(mac.calls.slice(before.calls).map((c) => c[0])).toEqual(["ps"]);
+  });
+
+  test("it closes the Chrome windows the restore file lists, through kh, and no other Chrome window", async () => {
+    const mac = new FakeMac();
+    await crashAt(mac, "fresh-start");
+    writtenAfterHeartbeat(mac, 0);
+    const chromeLstart = "Tue Nov 24 09:00:00 2026";
+    mac.processes.set(777, chromeLstart);
+    // 9001 is the suite's; 9002 is the owner's own window in the same Chrome.
+    mac.khWindows.push({ id: 9001, pid: 777 }, { id: 9002, pid: 777 });
+    const doc = JSON.parse(readFileSync(mac.paths.restoreFile, "utf8")) as { entries: unknown[] };
+    doc.entries.push({ kind: "window", cg: 9001, pid: 777, lstart: chromeLstart, app: "chrome", cameWithLaunch: false });
+    writeFileSync(mac.paths.restoreFile, JSON.stringify(doc));
+    const r = await cli(mac, []);
+    expect(r.err).toEqual([]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("  2. close the 1 Chrome windows the suite opened");
+    expect(r.out).toContain("✔ the suite's Chrome windows: 1 closed, 0 already gone");
+    // The guard let `kh windows close 9001` through, and nothing else was closed.
+    expect(mac.calls.filter((c) => c[0]?.endsWith("/kh") === true && c[2] === "close").map((c) => c.slice(1))).toEqual([["windows", "close", "9001"]]);
+    expect(mac.khWindows).toEqual([{ id: 9002, pid: 777 }]);
   });
 
   test("with nothing pending it says so and exits 0", async () => {

@@ -118,14 +118,14 @@ describe("fs", () => {
   test("trashRunTemp moves a run's whole temp folder into the Trash, and only a koko-e2e-* folder directly in the temp dir", () => {
     const trash = join(tempHome(), ".Trash");
     const runTemp = mkdtempSync(join(tmpdir(), "koko-e2e-run-"));
-    mkdirSync(join(runTemp, "chrome-profile", "Default"), { recursive: true });
-    writeFileSync(join(runTemp, "chrome-profile", "Default", "Preferences"), "{}");
+    mkdirSync(join(runTemp, "vscode-c1", ".vscode"), { recursive: true });
+    writeFileSync(join(runTemp, "vscode-c1", ".vscode", "settings.json"), "{}");
     const moved = trashRunTemp(`${runTemp}/`, trash);
     expect(moved).toBe(join(trash, basename(runTemp)));
     expect(existsSync(runTemp)).toBe(false);
-    expect(readFileSync(join(moved, "chrome-profile", "Default", "Preferences"), "utf8")).toBe("{}");
+    expect(readFileSync(join(moved, "vscode-c1", ".vscode", "settings.json"), "utf8")).toBe("{}");
 
-    const nested = join(mkdtempSync(join(tmpdir(), "koko-e2e-run-")), "chrome-profile");
+    const nested = join(mkdtempSync(join(tmpdir(), "koko-e2e-run-")), "vscode-c1");
     mkdirSync(nested);
     const other = mkdtempSync(join(tmpdir(), "other-"));
     const link = join(tmpdir(), `koko-e2e-link-${basename(other)}`);

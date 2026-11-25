@@ -4,6 +4,8 @@ import type { AxNode, ProbeContext } from "./kit";
 import { parseMessage, type LogLine } from "../oracles/events";
 import { doesNotFitOnOwnerWindow, hudAnswer, watch } from "./probes/p05-hud-text-by-ax";
 import { p06, statusItems } from "./probes/p06-status-item-per-display";
+import { p11 } from "./probes/p11-chrome-new-window-in-owners-chrome";
+import { AppRefused, AppStepFailed } from "../drivers/apps";
 import { dividerDrag } from "./probes/p14-drag-pacing-near-divider";
 import type { KhDragPlan } from "../drivers/kh-types";
 
@@ -186,5 +188,69 @@ describe("probe bodies", () => {
     const ctx = { kh } as unknown as ProbeContext;
     await dividerDrag(ctx, 41, { from: { x: 716, y: -531.5 }, to: { x: 526, y: -531.5 }, watchPid: 900, stepMs: 8 });
     expect(calls).toEqual(["focus 41", "drag 41 edge from 716 step-ms 8"]);
+  });
+
+  test("P11 opens one window in the owner's Chrome, records its id, display and whether AppleScript sees it, and closes only it", async () => {
+    const clock = new FakeClock(1_000);
+    const calls: string[] = [];
+    const w = { app: "chrome" as const, cg: 7001, pid: 92, lstart: "x", title: "koko-e2e-probe-c1 - Google Chrome", cameWithLaunch: false };
+    const apps = {
+      newWindow: async (app: string, name: string) => (calls.push(`newWindow ${app} ${name}`), clock.advance(1_200), w),
+      chromeTitles: async () => ["Inbox", "koko-e2e-probe-c1"],
+      closeWindow: async (x: { cg: number }) => (calls.push(`close ${x.cg}`), "closed"),
+      quitOwned: async () => (calls.push("quit"), "quit"),
+      owned: () => [],
+    };
+    const kh = {
+      appList: async () => [{ pid: 92, bundle: "com.google.Chrome", name: "Google Chrome", activationPolicy: "regular" }],
+      windows: async () => [{ id: 7001, pid: 92, bundle: "com.google.Chrome", layer: 0, onscreen: true, alpha: 1, frame: { x: -100, y: -900, w: 800, h: 600 } }],
+      displays: async () => displays,
+    };
+    const ctx = { apps, kh, clock, startApps: [{ bundleId: "com.google.Chrome", pid: 92, lstart: "x" }], shared: new Map() } as unknown as ProbeContext;
+    const a = await p11.run(ctx);
+    expect(a.answered).toBe(true);
+    expect(a.catalog).toEqual({ chrome: { newWindowWithin10s: true, appleScriptSees: true } });
+    expect(a.facts).toMatchObject({ chromeWasRunning: true, ms: 1_200, windowId: 7001, display: "AW2724HF", appleScript: { windows: 2, seesIt: true } });
+    // The owner's Chrome is never quit; only the probe's own window is closed.
+    expect(calls).toEqual(["newWindow chrome probe-c1", "close 7001"]);
+
+    // Two candidate windows (or none) is an answer: the call did not give one new window.
+    apps.newWindow = async () => Promise.reject(new AppStepFailed("2 new Google Chrome windows titled koko-e2e-probe-c1, not one"));
+    const two = await p11.run(ctx);
+    expect(two.answered).toBe(true);
+    expect(two.catalog).toEqual({ chrome: { newWindowWithin10s: false } });
+
+    // A refusal or a missing grant is no answer, whatever Chrome's state.
+    apps.newWindow = async () => Promise.reject(new AppRefused("refused"));
+    const refused = await p11.run(ctx);
+    expect(refused.answered).toBe(false);
+    expect(refused.catalog).toBeUndefined();
+  });
+
+  test("P11 starts Chrome when none runs, closes its window first, then quits the Chrome it started and records its launch", async () => {
+    const clock = new FakeClock(1_000);
+    const calls: string[] = [];
+    const w = { app: "chrome" as const, cg: 7002, pid: 93, lstart: "y", title: "koko-e2e-probe-c1", cameWithLaunch: false };
+    const started = { app: "chrome" as const, pid: 93, lstart: "y" };
+    const apps = {
+      newWindow: async () => (calls.push("newWindow"), clock.advance(2_000), w),
+      chromeTitles: async () => ["koko-e2e-probe-c1"],
+      closeWindow: async (x: { cg: number }) => (calls.push(`close ${x.cg}`), "closed"),
+      quitOwned: async (a: { pid: number }) => (calls.push(`quit ${a.pid}`), "quit"),
+      owned: () => [started],
+    };
+    const kh = {
+      appList: async () => [],
+      windows: async () => [{ id: 7002, pid: 93, bundle: "com.google.Chrome", layer: 0, onscreen: true, alpha: 1, frame: { x: -100, y: -900, w: 800, h: 600 } }],
+      displays: async () => displays,
+    };
+    const koko = { waitState: async () => ({ ok: true }) };
+    const shared = new Map<string, unknown>();
+    const ctx = { apps, kh, koko, clock, startApps: [], shared } as unknown as ProbeContext;
+    const a = await p11.run(ctx);
+    expect(a.answered).toBe(true);
+    expect(a.facts).toMatchObject({ chromeWasRunning: false, ms: 2_000 });
+    expect(calls).toEqual(["newWindow", "close 7002", "quit 93"]);
+    expect(shared.get("launchToStateMs")).toEqual({ chrome: [2_000] });
   });
 });

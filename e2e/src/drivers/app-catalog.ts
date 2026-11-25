@@ -34,7 +34,8 @@ export type CheckVerdict = { clean: true } | { cannotTell: string } | { dirty: s
 export type CheckInput = { windows: KhUnsavedWindow[]; descendants: string[]; suiteWindows: ReadonlySet<number> };
 export type UnsavedCheck = (i: CheckInput) => CheckVerdict;
 
-export type RecipeArgs = { runTmp: string; name: string; codeOnPath: boolean; windowApp: string; frame?: KhRect };
+/** `running`: a process of the app runs now. */
+export type RecipeArgs = { runTmp: string; name: string; codeOnPath: boolean; windowApp: string; running: boolean; frame?: KhRect };
 /** The argv that launches the app or opens a window of it. */
 export type Recipe = (a: RecipeArgs) => string[];
 
@@ -61,11 +62,11 @@ export type AppRow = {
 
 /** What `app-catalog.probed.ts` holds for every app, and what the probe adds for Chrome. */
 export const PROBED_APP_FIELDS = ["minWidth", "reopensAt", "launchToStateMs", "editedAttr"] as const;
-export const PROBED_CHROME_FIELDS = ["firstRunSheets", "handOff"] as const;
+export const PROBED_CHROME_FIELDS = ["newWindowWithin10s", "appleScriptSees"] as const;
 export type ProbedApp = { minWidth: number | null; reopensAt: string | null; launchToStateMs: number | null; editedAttr: string | null };
 const probed: Record<AppKey, ProbedApp> = probedApps;
-/** Chrome's first-run sheets, and whether a second `open` with the same profile hands the window to the running instance. */
-export const chromeProbed: { firstRunSheets: string[] | null; handOff: boolean | null } = probedChrome;
+/** P11: whether the suite's new-window call gives one new window in the owner's Chrome within 10 s, and whether AppleScript sees it. */
+export const chromeProbed: { newWindowWithin10s: boolean | null; appleScriptSees: boolean | null } = probedChrome;
 
 const shells = new Set(["zsh", "bash", "sh", "fish"]);
 /** `ps` writes a login shell as `-zsh` and some commands as a path. */
@@ -93,11 +94,13 @@ const verdict = (why: string | null): CheckVerdict => (why === null ? { clean: t
 const openBundle =
   (bundleId: string): Recipe =>
   () => ["open", "-g", "-b", bundleId];
-const chromeWindow: Recipe = (a) => [
-  "open", "-n", "-g", "-b", "com.google.Chrome", "--args",
-  `--user-data-dir=${join(a.runTmp, "chrome-profile")}`, "--no-first-run", "--no-default-browser-check", "--new-window",
-  `data:text/html,<title>koko-e2e-${a.name}</title>`,
-];
+// The owner's own Chrome and profile (owner decision 12). A running Chrome ignores `open --args`, so its
+// window comes from Chrome's AppleScript `make new window`.
+const chromeWindow: Recipe = (a) => {
+  const page = `data:text/html,<title>koko-e2e-${a.name}</title>`;
+  if (!a.running) return ["open", "-g", "-b", "com.google.Chrome", "--args", "--new-window", page];
+  return ["osascript", "-e", 'tell application id "com.google.Chrome"', "-e", "set w to make new window", "-e", `set URL of active tab of w to "${page}"`, "-e", "end tell"];
+};
 const vscodeWindow: Recipe = (a) => {
   const folder = join(a.runTmp, `vscode-${a.name}`);
   return a.codeOnPath ? ["code", "-n", folder] : ["open", "-n", "-g", "-b", "com.microsoft.VSCode", "--args", "-n", folder];
@@ -131,8 +134,9 @@ export const catalog: Record<AppKey, AppRow> = {
     check: noCheck("iTerm2 is never quit"), launch: null, title: same, settle: "normal",
   },
   chrome: {
-    key: "chrome", name: "Google Chrome", bundleId: "com.google.Chrome", tech: "native", singleWindow: false, quit: "suite-only",
-    check: noCheck("the suite's Chrome is a throwaway profile; the owner's Chrome must not run"), launch: chromeWindow, newWindow: chromeWindow,
+    key: "chrome", name: "Google Chrome", bundleId: "com.google.Chrome", tech: "native", singleWindow: false, quit: "after-check",
+    // The owner accepts that a quit may lose a form or a session Chrome does not restore (owner decision 12).
+    check: (i) => verdict(hasSheetOrDialog(i) ? "a sheet or dialog is open" : null), launch: chromeWindow, newWindow: chromeWindow,
     title: koko, settle: "normal",
   },
   vscode: {

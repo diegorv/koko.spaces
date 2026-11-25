@@ -12,7 +12,7 @@ import { p07 } from "./probes/p07-grab-points-per-app";
 import { p08 } from "./probes/p08-open-b-vs-dock-click";
 import { p09 } from "./probes/p09-minimum-widths";
 import { p10 } from "./probes/p10-where-apps-reopen";
-import { p11 } from "./probes/p11-chrome-first-run-sheets";
+import { p11 } from "./probes/p11-chrome-new-window-in-owners-chrome";
 import { p12 } from "./probes/p12-state-latency-after-launch";
 import { p13 } from "./probes/p13-pid-posted-text-reaches-prompt";
 import { p14 } from "./probes/p14-drag-pacing-near-divider";

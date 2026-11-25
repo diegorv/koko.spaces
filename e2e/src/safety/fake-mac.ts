@@ -99,6 +99,8 @@ export class FakeMac {
   /** pid → `ps -o lstart=`. */
   readonly processes = new Map<number, string>([[harnessPid, "Tue Nov 24 10:00:00 2026"]]);
   readonly caffeinates: { pid: number; stopped: boolean }[] = [];
+  /** The windows `kh windows list` shows; `kh windows close <id>` removes one. */
+  readonly khWindows: { id: number; pid: number }[] = [];
   /** What `ps -A -o args=` lists, one process per line. */
   psArgs: string[] = [];
   /** Called before each argv is answered, so a test can change the Mac mid-sequence. */
@@ -209,6 +211,17 @@ export class FakeMac {
     if (program?.endsWith("/kh") === true && a === "app list") {
       const apps = this.chromeRunning ? [{ pid: 777, bundle: "com.google.Chrome", name: "Google Chrome", activationPolicy: "regular" }] : [];
       return answered(`${JSON.stringify({ apps })}\n`);
+    }
+    if (program?.endsWith("/kh") === true && args[0] === "windows" && args[1] === "list") {
+      const at = args.indexOf("--pid");
+      const pid = at === -1 ? undefined : Number(args[at + 1]);
+      const windows = this.khWindows.filter((w) => pid === undefined || w.pid === pid).map((w) => ({ ...w, bundle: "com.google.Chrome", layer: 0, onscreen: true, alpha: 1, frame: { x: 0, y: 0, w: 800, h: 600 } }));
+      return answered(`${JSON.stringify({ windows })}\n`);
+    }
+    if (program?.endsWith("/kh") === true && args[0] === "windows" && args[1] === "close") {
+      const at = this.khWindows.findIndex((w) => w.id === Number(args[2]));
+      if (at !== -1) this.khWindows.splice(at, 1);
+      return answered(`${JSON.stringify({ closed: Number(args[2]) })}\n`);
     }
     if (program?.endsWith("/kh") === true && args[0] === "windows" && args[1] === "frame") {
       return answered(`${JSON.stringify({ id: Number(args[2]), frame: { x: 40, y: 80, w: 800, h: 600 }, minimized: false, axFound: true })}\n`);
