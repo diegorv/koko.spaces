@@ -26,7 +26,7 @@ Not verified here: how the owner's Chrome takes `make new window` and a quit wit
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Comments
 
