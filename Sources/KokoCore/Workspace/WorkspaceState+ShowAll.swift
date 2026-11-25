@@ -2,17 +2,16 @@ extension WorkspaceState {
     /// The `showAll` rule (the spec's "Core rules"): the view becomes
     /// showingAll and every parked window is restored to its last shown
     /// frame. Memberships and placements do not change, so the active
-    /// workspace is the one the desk returns to. Called while building, it
-    /// leaves build mode, closing the name prompt and keeping the new
-    /// workspace, so the escape hatch always works. `endShowAll` ends it;
-    /// a hotkey or menu switch, or entering build mode, ends it too, with
-    /// the HUD saying so (`handle(_:)`). Before the first launch nothing
-    /// changes.
+    /// workspace is the one the desk returns to. While building it is
+    /// refused with `finishBuildModeFirst` and changes nothing: build mode
+    /// ends only when asked, never as a side effect of show all.
+    /// `endShowAll` ends it; a hotkey or menu switch, or entering build
+    /// mode, ends it too, with the HUD saying so (`handle(_:)`). Before the
+    /// first launch nothing changes.
     mutating func showAll() -> [Effect] {
         guard isLaunched else { return [] }
+        guard desk.view != .building else { return [Self.finishBuildModeFirst] }
         desk.view = .showingAll
-        desk.buildDisplay = nil
-        namePrompt = nil
         return restoreEveryParkedWindow()
     }
 

@@ -186,28 +186,22 @@ struct ShowAllTests {
         #expect(state.desk.view == .building)
     }
 
-    @Test func `show all while building leaves build mode, closes the name prompt and keeps the new workspace`() {
+    @Test func `show all while building is refused with a HUD, and the name prompt and the new workspace stay`() {
         var state = twoWorkspaces()
         _ = state.handle(.newWorkspace)
         expectInvariantsHold(state)
         #expect(state.namePrompt == WorkspaceID(rawValue: 3))
+        let before = state
 
         let effects = state.handle(.showAll)
 
-        expectInvariantsHold(state)
-        #expect(
-            effects == [
-                .restore(window: key(1), binding: terminal11, frame: terminalFrame),
-                .restore(window: key(2), binding: notes21, frame: notesFrame),
-            ])
-        #expect(state.desk.view == .showingAll)
-        #expect(state.namePrompt == nil)
-        #expect(state.workspaces.map(\.id) == [workspace1, workspace2, WorkspaceID(rawValue: 3)])
+        #expect(effects == [.announce("Finish build mode first (⌃⌥⌘M)")])
+        #expect(state == before)
     }
 
     @Test
     func
-        `show all while building on the AW2724HF clears the build display, and build mode after it starts on the focused display`()
+        `show all while building on the AW2724HF keeps the build display, and build mode after show all starts on the focused display`()
     {
         var state = TwoDisplayDesk.focusedOnTheExternal()
         _ = state.handle(.setBuildMode(true))
@@ -215,6 +209,12 @@ struct ShowAllTests {
 
         _ = state.handle(.showAll)
 
+        expectInvariantsHold(state)
+        #expect(state.desk.view == .building)
+        #expect(state.desk.buildDisplay == Fixtures.externalID)
+
+        _ = state.handle(.setBuildMode(false))
+        _ = state.handle(.showAll)
         expectInvariantsHold(state)
         #expect(state.desk.view == .showingAll)
         #expect(state.desk.buildDisplay == nil)

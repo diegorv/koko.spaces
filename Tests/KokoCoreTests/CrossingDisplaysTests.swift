@@ -857,6 +857,7 @@ struct CrossingDisplaysTests {
         let moving = try key(state, main == macBook ? terminalBinding : notesBinding)
         let hidden = try #require(state.desk.shown[main])
         _ = state.handle(.newWorkspace)
+        _ = state.handle(.setBuildMode(false))
         let empty = try #require(state.desk.shown[main])
         _ = state.handle(.showAll)
         expectInvariantsHold(state)
@@ -899,6 +900,7 @@ struct CrossingDisplaysTests {
         let moving = try key(state, other == external ? notesBinding : terminalBinding)
         let moved = main == macBook ? arrangement.movedToTheMacBook : arrangement.movedToTheExternal
         _ = state.handle(.newWorkspace)
+        _ = state.handle(.setBuildMode(false))
         let shownOnMain = try #require(state.desk.shown[main])
         _ = state.handle(.showAll)
         expectInvariantsHold(state)

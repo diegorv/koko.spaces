@@ -89,6 +89,7 @@ struct EngineMenuTests {
         let engine = await launchedEngine()
         let loop = Task { await engine.run() }
         engine.choose(.newWorkspace)
+        engine.send(.setBuildMode(false))
         engine.choose(.showAll)
         await waitUntil { engine.state.desk.view == .showingAll }
         await waitUntil { windowSystem.calls.contains(.restore(terminal12, vimFrame)) }

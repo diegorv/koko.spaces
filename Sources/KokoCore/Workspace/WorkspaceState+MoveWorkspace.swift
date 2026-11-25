@@ -37,16 +37,15 @@ extension WorkspaceState {
     /// HUD for the hotkey, a line of the reply's `messages` for the CLI. A
     /// display with no name (`Display.name`) is named by its key.
     ///
-    /// Like a switch, it ends show all, build mode and the name prompt (a new
-    /// workspace keeps its default name) and forgets a bare-desktop click.
+    /// Like a switch, it ends show all, and build mode and the name prompt
+    /// when `source` or `destination` is the build display (a new workspace
+    /// keeps its default name), and forgets a bare-desktop click.
     /// The same display twice, or a display that shows no workspace (one
     /// that is not connected included, invariant 1), changes nothing.
     mutating func moveWorkspaceToDisplay(from source: DisplayID, to destination: DisplayID) -> [Effect] {
         guard source != destination, let moved = desk.shown[source], let arriving = desk.shown[destination]
         else { return [] }
-        desk.view = .normal
-        desk.buildDisplay = nil
-        namePrompt = nil
+        endModes(changing: [source, destination])
         desktopClickDisplay = nil
         desk.shown[destination] = moved
         desk.previous[destination] = arriving
@@ -74,8 +73,9 @@ extension WorkspaceState {
     /// display and the moved workspace's front member is focused there
     /// (`focusEffect(on:)`), so the keyboard goes with it.
     ///
-    /// Like a switch, it ends show all, build mode and the name prompt (a new
-    /// workspace keeps its default name) and forgets a bare-desktop click.
+    /// Like a switch, it ends show all, and build mode and the name prompt
+    /// when `source` or `destination` is the build display (a new workspace
+    /// keeps its default name), and forgets a bare-desktop click.
     /// `previous` and `returning` are not touched: no workspace was hidden.
     /// Placements are not rewritten: the re-assert of every display restores
     /// each member shown with another display as its own to its placement
@@ -88,9 +88,7 @@ extension WorkspaceState {
     mutating func swapShownWorkspaces(from source: DisplayID, to destination: DisplayID) -> [Effect] {
         guard source != destination, let moved = desk.shown[source], let arriving = desk.shown[destination]
         else { return [] }
-        desk.view = .normal
-        desk.buildDisplay = nil
-        namePrompt = nil
+        endModes(changing: [source, destination])
         desktopClickDisplay = nil
         desk.shown[source] = arriving
         desk.shown[destination] = moved

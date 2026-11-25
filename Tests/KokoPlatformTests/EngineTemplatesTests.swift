@@ -138,6 +138,32 @@ struct EngineTemplatesTests {
         #expect(saved.all.isEmpty)
     }
 
+    /// Build mode on the MacBook of fixture A: `koko new` on the AW2724HF
+    /// switches only that display, so build mode and the prompt stay; a
+    /// switch on the MacBook then ends build mode and closes it.
+    @Test(arguments: ["template", "variant"])
+    func `the template and variant prompts close only when build mode ends, not on a switch of another display`(
+        kind: String
+    ) async {
+        let engine = await launchedEngine(saved: SavedSettings(), displays: OwnerDisplays.arrangementA)
+        let macBook = OwnerDisplays.macBookID
+        #expect(engine.state.desk.buildDisplay == macBook)
+        let isOpen = { kind == "template" ? engine.isNamingTemplate : engine.isNamingVariant }
+        if kind == "template" { engine.openSaveTemplate() } else { engine.openNewVariant() }
+        #expect(isOpen())
+
+        await engine.process(.createWorkspace(name: nil, display: OwnerDisplays.externalID))
+
+        #expect(engine.state.desk.shown[OwnerDisplays.externalID] == WorkspaceID(rawValue: 3))
+        #expect(engine.state.desk.buildDisplay == macBook)
+        #expect(isOpen())
+
+        await engine.process(.switchTo(WorkspaceID(rawValue: 2), display: macBook))
+
+        #expect(engine.state.desk.view == .normal)
+        #expect(!isOpen())
+    }
+
     @Test func `Rename closes the template prompt, and Save as template closes the rename prompt`() async {
         let engine = await launchedEngine(saved: SavedSettings())
 

@@ -13,16 +13,19 @@ extension WorkspaceState {
     ///
     /// Switching to the workspace `display` shows re-asserts the desk: it
     /// keeps `previous`, returns effects only for windows out of place, and
-    /// focuses nothing. Either way the name prompt closes, `display`
-    /// becomes the focused display, and a click on the bare desktop before
-    /// it no longer counts (`desktopClickDisplay`).
+    /// focuses nothing. Either way `display` becomes the focused display,
+    /// and a click on the bare desktop before it no longer counts
+    /// (`desktopClickDisplay`).
+    ///
+    /// Any switch ends show all. Build mode and the name prompt end only
+    /// for a switch on the build display: a switch on another display
+    /// leaves them, and the workspace being built, as they were.
     ///
     /// Switching to a workspace another display shows (owner question 1,
     /// ADR-0010) moves no window and changes no `shown` or `previous` entry:
     /// that display becomes the focused display and its front member is
-    /// focused, as `focusEffect(on:)` picks it. During show all, build mode
-    /// or the name prompt it still ends them, with the re-assert of every
-    /// display first.
+    /// focused, as `focusEffect(on:)` picks it. When it ends a mode, the
+    /// re-assert of every display comes first.
     ///
     /// A workspace that does not exist, or a switch before the first launch
     /// or on a display that shows nothing, changes nothing.
@@ -36,10 +39,7 @@ extension WorkspaceState {
     mutating func switchDesk(to target: WorkspaceID, on display: DisplayID) -> (moves: [Effect], focus: [Effect]) {
         guard let active = desk.shown[display], workspaces.contains(where: { $0.id == target })
         else { return ([], []) }
-        let endsAMode = desk.view != .normal || namePrompt != nil
-        desk.view = .normal
-        desk.buildDisplay = nil
-        namePrompt = nil
+        let endsAMode = endModes(changing: [display])
         desktopClickDisplay = nil
         if let other = self.display(otherThan: display, showing: target) {
             focusedDisplay = other
@@ -50,6 +50,19 @@ extension WorkspaceState {
         desk.previous[display] = active
         desk.shown[display] = target
         return (reassertEveryDisplay(), focusEffect(on: display))
+    }
+
+    /// Ends the modes a switch, move or swap on `displays` ends: show all
+    /// always; build mode and the name prompt only when one of `displays`
+    /// is the build display, so an action on another display leaves them
+    /// alone. Returns whether a mode ended.
+    @discardableResult
+    mutating func endModes(changing displays: [DisplayID]) -> Bool {
+        let endsShowAll = desk.view == .showingAll
+        let endsBuildMode = desk.buildDisplay.map(displays.contains) ?? false
+        if endsShowAll { desk.view = .normal }
+        if endsBuildMode { endBuildMode() }
+        return endsShowAll || endsBuildMode
     }
 
     /// The display other than `display` that shows `workspace`, nil when
@@ -91,9 +104,12 @@ extension WorkspaceState {
     /// becomes building, and the name prompt opens for it. The other
     /// displays keep their workspaces. While the prompt is open nothing
     /// changes, so a double press still cancels back to the workspace
-    /// before it.
+    /// before it. While building on another display it is refused with
+    /// `finishBuildModeFirst`: build mode there ends only when asked.
     mutating func newWorkspace() -> [Effect] {
-        guard let display = targetDisplay, let active = desk.shown[display], namePrompt == nil else { return [] }
+        guard let display = targetDisplay, let active = desk.shown[display] else { return [] }
+        if let build = desk.buildDisplay, build != display { return [Self.finishBuildModeFirst] }
+        guard namePrompt == nil else { return [] }
         let workspace = mintWorkspace()
         desk.shown[display] = workspace
         desk.previous[display] = active
@@ -110,8 +126,9 @@ extension WorkspaceState {
     /// `rename` rule trims it and ignores a blank one), then shown on
     /// `display` by `switchTo(_:on:)`, whose effects it returns: the
     /// workspace `display` showed becomes its `previous` and its windows
-    /// are parked, show all, build mode and the name prompt end (a prompted
-    /// workspace stays, as for any switch), and with no member to focus koko
+    /// are parked, show all ends, build mode and the name prompt end when
+    /// `display` is the build display (a prompted workspace stays, as for
+    /// any switch), and with no member to focus koko
     /// is activated. No prompt opens and build mode is not entered. A
     /// display that shows no workspace gets none, so nothing is minted.
     mutating func createWorkspace(named name: String?, on display: DisplayID) -> [Effect] {

@@ -45,6 +45,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko renumber <workspace> <n>`: give a workspace number n (1-9); the workspace that held n takes the old number. Rules, preferred displays and variants follow the workspace; no window moves. Read `koko state` again before using a number selector.
 - `koko save <name> [--overwrite] --workspace <workspace>`: store a workspace's zones as a template.
 - `koko show-all`: bring every window on screen; `koko show-all --off` ends it. Each replies `changed: false` when the view is already that way.
+- While the owner is in build mode, `koko show-all` is refused, and so is `koko new` on another display while the new workspace's name prompt is open: "build mode is on; finish it first (⌃⌥⌘M)". The CLI cannot end build mode; ask the owner to finish it (⌃⌥⌘M, Esc or Done). Commands on other displays leave build mode alone.
 - `koko templates`: the templates and their zones.
 - `koko rules`: the app rules (`appRules`, each an app's bundle id and a workspace number) and the preferred displays (`preferredDisplays`, each a workspace number and a display key).
 - `koko rule-set <bundle-id> <workspace>`, `koko rule-remove <bundle-id>`: make the app's new windows join a workspace, or stop.

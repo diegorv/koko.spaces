@@ -50,7 +50,8 @@ struct RandomSequenceTests {
     /// workspace took another number by ⌃⌥⌘→ or ⌃⌥⌘← (`reorderWorkspace`), no
     /// accordion stack was laid out, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, never
-    /// entered on a display other than the main one, no
+    /// entered on a display other than the main one, never kept through a
+    /// switch of another display, no
     /// workspace renamed, no new workspace cancelled or none created without
     /// the prompt (`koko new`), or in which show all
     /// never restored a window and never ended, or no workspace, active or
@@ -147,6 +148,7 @@ struct RandomSequenceTests {
         var reorders = 0
         var zoneSizeReports = 0
         var goneDisplayEvents = 0
+        var switchesBesideTheBuildDisplay = 0
         // Six times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, and a template that
         // moves a window needs a member in a zone, which a thousand events
@@ -270,7 +272,10 @@ struct RandomSequenceTests {
                     freeDrops += 1
                 }
             case .showAll:
-                if !effects.isEmpty { showAlls += 1 }
+                if before.desk.view == .building, state != before {
+                    Issue.record("seed \(seed), step \(step): show all while building changed something")
+                }
+                if state.desk.view == .showingAll, !effects.isEmpty { showAlls += 1 }
             case .delete(let workspace, _):
                 if state.workspaces.count < before.workspaces.count {
                     deletes += 1
@@ -397,6 +402,17 @@ struct RandomSequenceTests {
                 goneDisplayEvents += 1
             }
             if Self.relaysOutAnAccordionStack(effects, before: before, after: state) { accordionRelayouts += 1 }
+            if let build = before.desk.buildDisplay, case .switchTo(_, let display?) = event, display != build,
+                before.displays.contains(where: { $0.id == display })
+            {
+                if state.desk.view != .building || state.desk.buildDisplay != build
+                    || state.namePrompt != before.namePrompt
+                {
+                    Issue.record(
+                        "seed \(seed), step \(step), \(event): a switch beside the build display ended build mode")
+                }
+                switchesBesideTheBuildDisplay += 1
+            }
             switch Self.switchLeftTheOtherDisplaysAlone(event: event, before: before, after: state, effects: effects) {
             case true?: switchesLeavingTheOtherDisplays += 1
             case false?: Issue.record("seed \(seed), step \(step), \(event): a switch touched another display")
@@ -461,6 +477,7 @@ struct RandomSequenceTests {
         #expect(displayFocuses > 0, "seed \(seed)")
         #expect(spreads > 0, "seed \(seed)")
         #expect(goneDisplayEvents > 0, "seed \(seed)")
+        #expect(switchesBesideTheBuildDisplay > 0, "seed \(seed)")
         #expect(accordionRelayouts > 0, "seed \(seed)")
         #expect(seatedJoins > 0, "seed \(seed)")
         #expect(gathers > 0, "seed \(seed)")

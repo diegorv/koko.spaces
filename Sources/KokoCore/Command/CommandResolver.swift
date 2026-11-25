@@ -420,10 +420,13 @@ package enum CommandResolver {
     /// `koko delete`: show all first (`showAllIsOn`), then the display,
     /// then the workspace, then the
     /// delete confirmation's model for that display, which is nil exactly
-    /// when `deleteDestination` is: no more workspaces than displays, or the
-    /// workspace the name prompt's Cancel returns to. Its `detail`, the
-    /// alert's line naming where the windows go, is the reply's message;
-    /// the alert itself is not shown, since `--yes` stands for it.
+    /// when `deleteDestination` is: no more workspaces than displays
+    /// (`keepsOnePerDisplay`), or, while the name prompt is open
+    /// (`namePromptIsOpen`), the workspace its Cancel returns to, or another
+    /// display's workspace when that one is the only hidden workspace. Its
+    /// `detail`, the alert's line naming where the windows go, is the
+    /// reply's message; the alert itself is not shown, since `--yes` stands
+    /// for it.
     package static func resolveDelete(
         workspace workspaceSelector: String, display displaySelector: String?, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
@@ -439,7 +442,8 @@ package enum CommandResolver {
         case .failure(let failure): return .failure(failure)
         }
         guard let confirmation = DeleteConfirmationModel(state, deleting: workspace.id, on: display) else {
-            return .failure(refused("koko keeps at least one workspace per display"))
+            let keepsOne = state.workspaces.count <= state.displays.count
+            return .failure(refused(state.namePrompt == nil || keepsOne ? keepsOnePerDisplay : namePromptIsOpen))
         }
         return .success(
             Resolved(
@@ -449,17 +453,21 @@ package enum CommandResolver {
 
     /// `koko show-all`, and with `off` (`--off`) its end: the `showAll`
     /// event, which toggles, only when it changes the view; otherwise no
-    /// events, so the reply is `changed: false`. No display.
+    /// events, so the reply is `changed: false`. Turning it on while
+    /// building is refused (`buildModeIsOn`): build mode ends only when
+    /// asked. No display.
     package static func resolveShowAll(off: Bool, in state: WorkspaceState) -> Result<Resolved, CommandReply.Failure> {
         let isShowingAll = state.desk.view == .showingAll
+        if !off, state.desk.view == .building { return .failure(refused(buildModeIsOn)) }
         return .success(
             Resolved(
                 events: off == isShowingAll ? [.showAll] : [],
                 resolution: CommandResolution(display: nil, isFocusOnly: false)))
     }
 
-    /// `koko new`: show all first (`showAllIsOn`), then the display, then
-    /// `createWorkspace` on it with the name
+    /// `koko new`: show all first (`showAllIsOn`), then the display, which
+    /// is refused (`buildModeIsOn`) when it is not the build display while
+    /// the name prompt is open, then `createWorkspace` on it with the name
     /// as typed, for the core to trim; a nil or blank name gives
     /// "Workspace n". The core lets names repeat. The reply's `workspace`
     /// is not known until the events ran: the Engine fills it in with
@@ -473,6 +481,7 @@ package enum CommandResolver {
         case .success(let resolved): display = resolved
         case .failure(let failure): return .failure(failure)
         }
+        if state.namePrompt != nil, display != state.desk.buildDisplay { return .failure(refused(buildModeIsOn)) }
         return .success(
             Resolved(
                 events: [.createWorkspace(name: name, display: display)],
@@ -922,6 +931,16 @@ package enum CommandResolver {
     }
 
     private static let showAllIsOn = "show all is on; run koko show-all --off first"
+
+    /// The refusal of `show-all` while building and of `new` on another
+    /// display while the name prompt is open; the CLI cannot end build mode.
+    private static let buildModeIsOn = "build mode is on; finish it first (⌃⌥⌘M)"
+
+    private static let keepsOnePerDisplay = "koko keeps at least one workspace per display"
+
+    /// The refusal of a `delete` that would take the workspace the name
+    /// prompt's Cancel switches the build display back to.
+    private static let namePromptIsOpen = "the name prompt is open; name or cancel the new workspace first"
 
     /// `focused` (and nil) is the target display, `main` the main display,
     /// `1`...`n` counts `displaysInReadingOrder`, and anything else is a

@@ -883,6 +883,34 @@ struct CommandResolverTests {
         #expect(CommandResolver.resolveShowAll(off: true, in: showingAll) == displayless([.showAll]))
     }
 
+    private let buildModeIsOn = "build mode is on; finish it first (⌃⌥⌘M)"
+
+    @Test(arguments: ["build mode", "name prompt"])
+    func `show-all while building is refused, and show-all --off changes nothing`(mode: String) {
+        var state = desk()
+        _ = state.handle(mode == "build mode" ? .setBuildMode(true) : .newWorkspace)
+
+        #expect(CommandResolver.resolveShowAll(off: false, in: state) == refused(buildModeIsOn))
+        #expect(CommandResolver.resolveShowAll(off: true, in: state) == displayless([]))
+    }
+
+    @Test func `new on another display is refused while the build display's name prompt is open, and runs there`() {
+        var prompting = desk()
+        _ = prompting.handle(.newWorkspace)
+        #expect(prompting.desk.buildDisplay == macBook)
+        var building = desk()
+        _ = building.handle(.setBuildMode(true))
+
+        #expect(
+            CommandResolver.resolveNew(name: "Mail", display: external.key, in: prompting) == refused(buildModeIsOn))
+        #expect(
+            CommandResolver.resolveNew(name: "Mail", display: "main", in: prompting)
+                == resolved([.createWorkspace(name: "Mail", display: macBook)], display: macBook))
+        #expect(
+            CommandResolver.resolveNew(name: "Mail", display: external.key, in: building)
+                == resolved([.createWorkspace(name: "Mail", display: external)], display: external))
+    }
+
     /// Arrangement A with Workspace 3 "Mail" made on the AW2724HF, which
     /// keeps the focus: Workspace 1 on the MacBook, Workspace 3 on the
     /// AW2724HF, and Workspace 2 hidden, the AW2724HF's `previous`.
@@ -900,13 +928,13 @@ struct CommandResolverTests {
     }
 
     enum RefusedDelete: CaseIterable {
-        case asManyWorkspacesAsDisplays, theWorkspaceCancelReturnsTo
+        case asManyWorkspacesAsDisplays, theWorkspaceCancelReturnsTo, anotherDisplaysWhenOnlyCancelsIsHidden
     }
 
     @Test(arguments: RefusedDelete.allCases)
     func `a delete koko refuses gives the reason`(_ situation: RefusedDelete) {
         var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
-        if situation == .theWorkspaceCancelReturnsTo {
+        if situation != .asManyWorkspacesAsDisplays {
             TwoDisplayDesk.focus(external, in: &state)
             _ = state.handle(.newWorkspace)
             expectInvariantsHold(state)
@@ -914,12 +942,19 @@ struct CommandResolverTests {
             #expect(state.desk.buildDisplay == external)
             #expect(state.desk.previous[external] == workspace2)
         }
+        let deleting = situation == .anotherDisplaysWhenOnlyCancelsIsHidden ? workspace1 : workspace2
         let display = state.targetDisplay ?? macBook
-        #expect(state.deleteDestination(of: workspace2, on: display) == nil)
+        #expect(state.deleteDestination(of: deleting, on: display) == nil)
 
-        let result = CommandResolver.resolveDelete(workspace: "2", display: nil, in: state)
+        let result = CommandResolver.resolveDelete(
+            workspace: deleting == workspace1 ? "1" : "2", display: nil, in: state)
 
-        #expect(result == refused("koko keeps at least one workspace per display"))
+        #expect(
+            result
+                == refused(
+                    situation == .asManyWorkspacesAsDisplays
+                        ? "koko keeps at least one workspace per display"
+                        : "the name prompt is open; name or cancel the new workspace first"))
     }
 
     @Test func `a delete of an unknown workspace is no such workspace, before the refusal`() {

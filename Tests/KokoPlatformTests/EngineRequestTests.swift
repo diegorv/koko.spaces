@@ -1537,7 +1537,8 @@ struct EngineRequestTests {
     {
         let engine = await launchedEngine()
         defer { engine.finish() }
-        engine.send(.newWorkspace)
+        // `koko new`, not ⌃⌥⌘N: show all is refused while building.
+        engine.send(.createWorkspace(name: nil, display: nil))
         let revision = try #require(await engine.read { $1 })
         await engine.waitForEffects()
         #expect(revision == "68444:2")

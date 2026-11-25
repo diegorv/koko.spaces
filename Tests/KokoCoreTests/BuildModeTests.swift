@@ -461,7 +461,7 @@ struct BuildModeTests {
     /// Workspace 1 is the MacBook's, workspace 2 the AW2724HF's: each
     /// switch re-asserts its own display.
     @Test(arguments: [1, 2])
-    func `a switch on either display while building on the AW2724HF ends build mode and clears the build display`(
+    func `while building on the AW2724HF only a switch there ends build mode and clears the build display`(
         number: Int
     ) {
         var state = TwoDisplayDesk.focusedOnTheExternal()
@@ -471,8 +471,9 @@ struct BuildModeTests {
         _ = state.handle(.switchToNumber(number, display: display))
 
         expectInvariantsHold(state)
-        #expect(state.desk.view == .normal)
-        #expect(state.desk.buildDisplay == nil)
+        let endsBuildMode = display == Fixtures.externalID
+        #expect(state.desk.view == (endsBuildMode ? .normal : .building))
+        #expect(state.desk.buildDisplay == (endsBuildMode ? nil : Fixtures.externalID))
     }
 
     @Test

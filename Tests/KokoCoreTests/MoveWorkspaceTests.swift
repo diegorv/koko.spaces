@@ -374,6 +374,31 @@ struct MoveWorkspaceTests {
         #expect(state.workspaces.first { $0.id == workspace6 }?.name == "Workspace 6")
     }
 
+    /// On two displays a move or swap always changes the build display; a
+    /// third display is needed for one that does not.
+    @Test(arguments: ["move", "swap", "move with the name prompt", "swap with the name prompt"])
+    func `a move or swap between the AW and a third display leaves build mode on the MacBook and its name prompt`(
+        how: String
+    ) {
+        var state = threeDisplays()
+        _ = state.handle(how.hasSuffix("name prompt") ? .newWorkspace : .setBuildMode(true))
+        let before = state
+        #expect(state.desk.buildDisplay == macBook)
+
+        let event: Event =
+            how.hasPrefix("move")
+            ? .moveWorkspaceToDisplay(from: external, to: rightDisplay.id)
+            : .swapShownWorkspaces(from: external, to: rightDisplay.id)
+        _ = state.handle(event)
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[rightDisplay.id] == before.desk.shown[external])
+        #expect(state.desk.view == .building)
+        #expect(state.desk.buildDisplay == macBook)
+        #expect(state.namePrompt == before.namePrompt)
+        #expect(state.desk.shown[macBook] == before.desk.shown[macBook])
+    }
+
     @Test
     func `a move sets the destination's previous and leaves the source's previous and returning alone`() {
         var state = deskWithHidden()

@@ -149,6 +149,14 @@ package enum KokoCommand {
         and the other variant commands go ahead. ⌃⌥⌘0 toggles show all, and the
         hotkeys and menu rows that switch still end it.
 
+        Build mode ends only by ⌃⌥⌘M, Esc, the panel's Done, a switch on the
+        build display (its own workspace included), or a move, swap or delete
+        that changes the workspace the build display shows; a command on
+        another display leaves it and its name prompt alone. While
+        building, koko show-all is refused, and while the name prompt of ⌃⌥⌘N is
+        open, koko new on another display is refused. The error says build mode
+        is on; finish it first (⌃⌥⌘M).
+
         koko renumber gives a workspace number n, 1-9, as ⌃⌥⌘→ and ⌃⌥⌘← do one step
         at a time. The workspace that held n takes the old number, or none when the
         workspace had none; a name "Workspace <old>" becomes "Workspace n", and

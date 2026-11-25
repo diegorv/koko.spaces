@@ -56,6 +56,10 @@ extension WorkspaceState {
         return reassertEveryDisplay()
     }
 
+    /// The HUD line of show all, and of ⌃⌥⌘N on another display, refused
+    /// while building.
+    static let finishBuildModeFirst = Effect.announce("Finish build mode first (⌃⌥⌘M)")
+
     /// Leaves build mode as `setBuildMode(false)` does: the normal view,
     /// no build display and the name prompt closed, keeping the new
     /// workspace. Outside build mode only the prompt closes.

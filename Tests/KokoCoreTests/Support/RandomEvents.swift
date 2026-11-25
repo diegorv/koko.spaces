@@ -85,6 +85,9 @@ struct RandomEvents {
     /// Draws whether a workspace-scoped CLI event names a hidden workspace,
     /// apart from the other generators, so that it takes no draw from them.
     private var hiddenTargets: SplitMix64
+    /// Draws a switch of a display beside the build display while building
+    /// apart from the other generators, so that it takes no draw from them.
+    private var besideTheBuildDisplay: SplitMix64
     /// The number to send the front window to next, after focusing it.
     private var pendingSend: Int?
     /// The display to gather on next, after a variant change there
@@ -169,6 +172,7 @@ struct RandomEvents {
         seatsAfterDrops = SplitMix64(seed: seed ^ 0x9E37_79B9_7F4A_7C15)
         gathersAfterVariants = SplitMix64(seed: seed ^ 0x94D0_49BB_1331_11EB)
         hiddenTargets = SplitMix64(seed: seed ^ 0xBF58_476D_1CE4_E5B9)
+        besideTheBuildDisplay = SplitMix64(seed: seed ^ 0x6A09_E667_F3BC_C909)
         setup = Int.random(in: 0..<Self.setups.count, using: &generator)
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
     }
@@ -236,6 +240,7 @@ struct RandomEvents {
         // First, so that the step it takes draws from no other generator.
         if let gone = goneDisplayEvent(state) { return gone }
         if let reorder = workspaceReorder() { return reorder }
+        if let beside = switchBesideTheBuildDisplay(state) { return beside }
         if let focus = displayFocus(state) { return focus }
         if let prompt = promptAnswer(state) { return prompt }
         if let template = templateWhileBuilding(state) { return template }
@@ -360,6 +365,18 @@ struct RandomEvents {
         case 1: return .switchToNumber(Int.random(in: 1...9, using: &goneDisplays), display: gone)
         default: return .createWorkspace(name: "Mail", display: gone)
         }
+    }
+
+    /// While building with two displays or more, now and then a switch of
+    /// a display that is not the build display, which leaves build mode and
+    /// the name prompt alone. Drawn from `besideTheBuildDisplay`.
+    private mutating func switchBesideTheBuildDisplay(_ state: WorkspaceState) -> Event? {
+        guard let build = state.desk.buildDisplay,
+            Double.random(in: 0..<1, using: &besideTheBuildDisplay) < 0.02,
+            let display = state.displays.filter({ $0.id != build }).randomElement(using: &besideTheBuildDisplay),
+            let target = state.workspaces.randomElement(using: &besideTheBuildDisplay)
+        else { return nil }
+        return .switchTo(target.id, display: display.id)
     }
 
     /// Now and then ⌃⌥⌘→ or ⌃⌥⌘←, from any view. Drawn from `reorders`.

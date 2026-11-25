@@ -6,19 +6,24 @@ extension WorkspaceState {
     /// another display shows. For a hidden workspace, the one `display`
     /// shows. Nil, which refuses the delete, while there are no more
     /// workspaces than connected displays (OQ-5), for a workspace that does
-    /// not exist, or when `display` shows nothing. Nil too for the build
-    /// display's `previous` while the name prompt is open: Cancel switches
-    /// the build display back to it, so it must stay.
+    /// not exist, or when `display` shows nothing. While the name prompt is
+    /// open, the build display's `previous` is never deleted and never the
+    /// destination for another display: Cancel switches the build display
+    /// back to it, so it must stay hidden. Nil when it is the only hidden
+    /// workspace left for another display.
     package func deleteDestination(of workspace: WorkspaceID, on display: DisplayID) -> WorkspaceID? {
         guard let here = desk.shown[display], workspaces.count > displays.count,
             workspaces.contains(where: { $0.id == workspace })
         else { return nil }
+        let cancelDestination = namePrompt == nil ? nil : desk.buildDisplay.flatMap { desk.previous[$0] }
         guard let shownOn = desk.shown.first(where: { $0.value == workspace })?.key else {
-            let isCancelDestination = namePrompt != nil && workspace == desk.buildDisplay.flatMap { desk.previous[$0] }
-            return isCancelDestination ? nil : here
+            return workspace == cancelDestination ? nil : here
         }
-        if let previous = desk.previous[shownOn], previous != workspace, isHidden(previous) { return previous }
-        return lowestHiddenWorkspace()
+        let keep = shownOn == desk.buildDisplay ? nil : cancelDestination
+        if let previous = desk.previous[shownOn], previous != workspace, previous != keep, isHidden(previous) {
+            return previous
+        }
+        return lowestHiddenWorkspace(where: { $0.id != keep })
     }
 
     /// The `delete` rule (the spec's "Core rules"), from `display`, the

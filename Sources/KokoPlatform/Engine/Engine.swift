@@ -386,7 +386,8 @@ package final class Engine {
             for case .park(let window, _, _) in effects { parkedByEvent[window] = index }
         }
         // The template and variant prompts belong to build mode: once it
-        // ends (Done, Esc, a switch) the save has nothing left to save, and
+        // ends (Done, Esc, a switch on the build display; a switch on another
+        // display leaves build mode on) the save has nothing left to save, and
         // a rename closes with the panel it was opened from.
         if state.desk.view != .building {
             isNamingTemplate = false

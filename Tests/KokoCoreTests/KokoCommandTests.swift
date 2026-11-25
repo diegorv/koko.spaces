@@ -211,6 +211,19 @@ struct KokoCommandTests {
         #expect(!KokoCommand.help.contains("[--window <key>]"))
     }
 
+    @Test func `help says how build mode ends and which commands it refuses`() {
+        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
+
+        #expect(
+            prose.contains(
+                "Build mode ends only by ⌃⌥⌘M, Esc, the panel's Done, a switch on the build display (its own workspace included), or a move, swap or delete"
+            ))
+        #expect(prose.contains("a command on another display leaves it and its name prompt alone"))
+        #expect(prose.contains("While building, koko show-all is refused"))
+        #expect(prose.contains("koko new on another display is refused"))
+        #expect(prose.contains("build mode is on; finish it first (⌃⌥⌘M)"))
+    }
+
     @Test func `help says koko zone only places the window outside build mode and --seat also seats its app`() {
         let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
 
