@@ -3,6 +3,8 @@ import { FakeClock } from "../core/clock";
 import type { AxNode, ProbeContext } from "./kit";
 import { doesNotFitOnOwnerWindow } from "./probes/p05-hud-text-by-ax";
 import { statusItems } from "./probes/p06-status-item-per-display";
+import { dividerDrag } from "./probes/p14-drag-pacing-near-divider";
+import type { KhDragPlan } from "../drivers/kh-types";
 
 // The shape `agent-desktop snapshot --app koko.spaces --surface menu-bar-extras -i --include-bounds` returned on
 // the owner's Mac (live run 1, 2026-11-24): the item under a root menu, and every menu row with bounds too.
@@ -75,5 +77,19 @@ describe("probe bodies", () => {
     calls.length = 0;
     expect(await doesNotFitOnOwnerWindow(none, "MB#0", async () => ({}))).toBe("not exercised: koko tracks no GitHub Desktop window");
     expect(calls).toEqual([]);
+  });
+
+  test("P14 focuses window 1 before each divider drag, so window 2's resize area past its left edge is behind it", async () => {
+    const calls: string[] = [];
+    const kh = {
+      focus: async (id: number) => void calls.push(`focus ${id}`),
+      drag: async (plan: KhDragPlan) => {
+        calls.push(`drag ${plan.window} ${plan.kind} from ${plan.from.x} step-ms ${plan.stepMs ?? "default"}`);
+        return { ok: true, followed: true, timeline: [], droppedFrame: null, shiftPhases: [] };
+      },
+    };
+    const ctx = { kh } as unknown as ProbeContext;
+    await dividerDrag(ctx, 41, { from: { x: 716, y: -531.5 }, to: { x: 526, y: -531.5 }, watchPid: 900, stepMs: 8 });
+    expect(calls).toEqual(["focus 41", "drag 41 edge from 716 step-ms 8"]);
   });
 });

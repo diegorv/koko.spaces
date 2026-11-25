@@ -112,6 +112,26 @@ func edgeResized(startSize: CGSize, size: CGSize) -> Bool {
     abs(size.width - startSize.width) > 2 || abs(size.height - startSize.height) > 2
 }
 
+/// How far past its bounds a window may take a press as a resize: koko's `DragTuning.resizeMargin`.
+let resizeMargin: CGFloat = 6
+
+/// The windows an edge press at `point` may resize besides the target: every visible layer-0 window whose frame,
+/// grown by `resizeMargin`, holds the point, in the list's order.
+func edgeNeighbours(of target: CGWindowID, at point: CGPoint, in list: [CGWin]) -> [CGWin] {
+    list.filter {
+        $0.id != target && $0.layer == 0 && $0.alpha > 0
+            && $0.frame.insetBy(dx: -resizeMargin, dy: -resizeMargin).contains(point)
+    }
+}
+
+/// A neighbour in front of the target in the front-to-back on-screen list, whose resize area past its own edge
+/// may take the press (probe run 1c, Issue 22: P14 pressed 2 pt inside window 1, flush against window 2 in
+/// front, and window 1 never resized). A target missing from the list is behind every window.
+func neighbourInFront(of target: CGWindowID, at point: CGPoint, in list: [CGWin]) -> CGWin? {
+    let targetAt = list.firstIndex { $0.id == target } ?? list.endIndex
+    return edgeNeighbours(of: target, at: point, in: Array(list[..<targetAt])).first
+}
+
 enum DragKind: String {
     case move, edge
 }

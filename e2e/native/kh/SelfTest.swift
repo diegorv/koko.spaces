@@ -57,6 +57,8 @@ private let paceRule =
     "drag step i ends at i+1 step-ms from the first step: its window reads start that read cost before its end, and an overrun step sleeps nothing"
 private let followRule =
     "the window follows when its origin moved by the cursor's delta, give or take the last step and 2 pt, after 3 steps, and an edge drag needs a size change over 2 pt"
+private let neighbourRule =
+    "an edge drag's neighbours are the other layer-0 windows within 6 pt of the press, and one listed before the target is in front of it"
 private let ownerRule =
     "owner input is seen when HID idle is shorter than the time since kh's own last post by more than 0.3 s, and never when it is longer"
 private let phaseRule = "a shift phase list parses, and a phase shorter than 150 ms is a usage error"
@@ -237,6 +239,23 @@ func runSelfTest() -> [String: Any] {
     t.expect("\(followRule): resized by 3", true, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 803, height: 600)))
     t.expect("\(followRule): taller by 3", true, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 800, height: 597)))
     t.expect("\(followRule): resized by 2", false, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 802, height: 598)))
+
+    // Probe run 1c (2026-11-25), P14: window 1 ends at x 718, window 2 sits flush from there and was zoned last,
+    // koko's border (layer 3) outlines window 2, and the press is 2 pt inside window 1's right edge.
+    let win = { (id: CGWindowID, layer: Int, frame: CGRect) in CGWin(id: id, pid: 9, layer: layer, onscreen: true, alpha: 1, frame: frame) }
+    let w1 = win(1, 0, CGRect(x: -242, y: -996, width: 960, height: 929))
+    let w2 = win(2, 0, CGRect(x: 718, y: -996, width: 960, height: 929))
+    let border = win(3, 3, CGRect(x: 716, y: -997, width: 963, height: 933))
+    let press = CGPoint(x: 716, y: -531.5)
+    t.expect("\(neighbourRule): the flush window is a neighbour", [2], edgeNeighbours(of: 1, at: press, in: [border, w2, w1]).map(\.id))
+    t.expect("\(neighbourRule): the flush window in front", 2, neighbourInFront(of: 1, at: press, in: [border, w2, w1])?.id)
+    t.expect("\(neighbourRule): the target in front", nil, neighbourInFront(of: 1, at: press, in: [border, w1, w2])?.id)
+    let w2Away = win(2, 0, CGRect(x: 723, y: -996, width: 955, height: 929))
+    t.expect("\(neighbourRule): 7 pt away is no neighbour", nil, neighbourInFront(of: 1, at: press, in: [w2Away, w1])?.id)
+    t.expect("\(neighbourRule): 6 pt away is one", 2, neighbourInFront(of: 1, at: press, in: [win(2, 0, CGRect(x: 722, y: -996, width: 956, height: 929)), w1])?.id)
+    t.expect("\(neighbourRule): a target missing from the list has every neighbour in front", 2, neighbourInFront(of: 1, at: press, in: [border, w2])?.id)
+    let hidden = CGWin(id: 2, pid: 9, layer: 0, onscreen: true, alpha: 0, frame: w2.frame)
+    t.expect("\(neighbourRule): a transparent window is no neighbour", nil, neighbourInFront(of: 1, at: press, in: [hidden, w1])?.id)
 
     t.expect("\(ownerRule): touched", true, ownerInputSeen(hidIdleS: 0.1, sinceOwnPostS: 1.0))
     t.expect("\(ownerRule): only 0.2 s shorter", false, ownerInputSeen(hidIdleS: 0.8, sinceOwnPostS: 1.0))

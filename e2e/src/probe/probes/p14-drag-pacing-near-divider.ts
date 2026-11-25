@@ -1,7 +1,7 @@
 // P14: how divider drags land near koko's magnet (0.40 stays, 0.49 snaps to 1/2, 0.345 to 1/3) at the default
 // pacing and at --step-ms 8. It also leaves X1 (a ⇧ title-bar drop) and X5 (pointer lines per drag) their facts.
 import type { DisplaySel } from "../../drivers/koko";
-import type { KhRect } from "../../drivers/kh-types";
+import type { KhDrag, KhDragPlan, KhRect } from "../../drivers/kh-types";
 import { shownWorkspace } from "../../oracles/state";
 import { desk, errorText, keyOf, linesSince, noAnswer, settledFrame, sinkOn, type Probe, type ProbeContext } from "../kit";
 
@@ -11,11 +11,21 @@ const pacings: { name: string; stepMs?: number }[] = [{ name: "default" }, { nam
 const pointerLines = (ctx: ProbeContext, mark: number) =>
   linesSince(ctx, mark).filter((l) => l.event.type === "processed" && l.event.kind === "pointer").map((l) => l.message);
 
+/**
+ * An edge drag of `window`, focused first: window 2, zoned last, is in front and flush against window 1's right
+ * edge, and its resize area past its own left edge may take the press (probe run 1c resized nothing; kh refuses
+ * `neighbour_in_front`).
+ */
+export async function dividerDrag(ctx: ProbeContext, window: number, plan: Omit<KhDragPlan, "window" | "kind">): Promise<KhDrag> {
+  await ctx.kh.focus(window);
+  return ctx.kh.drag({ ...plan, window, kind: "edge" });
+}
+
 export const p14: Probe = {
   id: "P14",
   question: "Drag pacing and drop accuracy near the divider magnet",
   records:
-    "`koko new --name Probe --display <AW>`, Halves, and two `KokoE2EWindow` windows put in zones 1 and 2 by `koko zone --window`. Divider drags (window 1's right edge, 2 pt inside) to 0.40 (stays), 0.49 (→ 1/2) and 0.345 (→ 1/3), at the default pacing and at `--step-ms 8`. Record the fraction from `koko state` and from AX, the `#n pointer … effects k` lines per drag, and the dropped edge vs the plan",
+    "`koko new --name Probe --display <AW>`, Halves, and two `KokoE2EWindow` windows put in zones 1 and 2 by `koko zone --window`. Divider drags (window 1 focused, its right edge, 2 pt inside) to 0.40 (stays), 0.49 (→ 1/2) and 0.345 (→ 1/3), at the default pacing and at `--step-ms 8`. Record the fraction from `koko state` and from AX, the `#n pointer … effects k` lines per drag, and the dropped edge vs the plan",
   consumers: ["04", "10", "12"],
   touches: ["suite-windows", "koko-state"],
   async run(ctx) {
@@ -48,7 +58,7 @@ export const p14: Probe = {
             const from = { x: f.x + f.w - 2, y: f.y + f.h / 2 };
             const to = { x: vis.x + target * vis.w, y: from.y };
             const mark = ctx.events.mark();
-            const d = await ctx.kh.drag({ window: w1.cg, from, to, kind: "edge", watchPid: kokoPid, ...(pacing.stepMs === undefined ? {} : { stepMs: pacing.stepMs }) });
+            const d = await dividerDrag(ctx, w1.cg, { from, to, watchPid: kokoPid, ...(pacing.stepMs === undefined ? {} : { stepMs: pacing.stepMs }) });
             const after = await settledFrame(ctx, w1.cg);
             const ws = shownWorkspace(await ctx.koko.state(), aw.k.id);
             const zones = (ws?.zones ?? []).filter((z) => z.display === aw.k.id || z.display === null).map((z) => ({ number: z.number, x: z.x, width: z.width }));

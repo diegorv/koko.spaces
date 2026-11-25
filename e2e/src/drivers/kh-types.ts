@@ -58,7 +58,16 @@ export type KhDragPlan = {
 export type KhDrag = {
   ok: true;
   followed: boolean;
-  timeline: { t: number; x: number; y: number; frame: KhRect | null; shift: boolean; koko: { id: number; layer: number; frame: KhRect }[] | null }[];
+  /** `near`, on an edge drag only: the other windows within 6 pt of the press, which may take it as their resize. */
+  timeline: {
+    t: number;
+    x: number;
+    y: number;
+    frame: KhRect | null;
+    shift: boolean;
+    koko: { id: number; layer: number; frame: KhRect }[] | null;
+    near?: { id: number; frame: KhRect }[];
+  }[];
   droppedFrame: KhRect | null;
   shiftPhases: { shift: "down" | "up"; t: number }[];
 };

@@ -67,6 +67,22 @@ private func mouseDrag(_ o: DragOptions) throws -> [String: Any] {
         }
     }
     let ownIDs = Set(cgWindows().filter { $0.pid == target.pid && $0.layer == 0 }.map(\.id))
+    // An edge press also lands in the resize area of any window just past it; the timeline records their frames.
+    var neighbours: [CGWin] = []
+    if o.kind == .edge {
+        let onScreen = cgWindows(onScreenOnly: true)
+        // Refused before any event: the caller focuses the target first, so its own edge takes the press.
+        if let front = neighbourInFront(of: o.window, at: o.from, in: onScreen) {
+            throw KhExit.refused(
+                "neighbour_in_front",
+                detail: ["window": Int(front.id), "bundle": orNull(bundleOf(front.pid)), "frame": rectJSON(front.frame)])
+        }
+        neighbours = edgeNeighbours(of: o.window, at: o.from, in: onScreen)
+    }
+    let neighbourIDs = Set(neighbours.map(\.id))
+    func nearJSON(_ list: [CGWin]) -> [[String: Any]] {
+        list.filter { neighbourIDs.contains($0.id) }.map { ["id": Int($0.id), "frame": rectJSON($0.frame)] }
+    }
     let toggles = o.shift.phases.map { phaseSteps($0, stepCount: o.steps.count) } ?? [:]
     let start = Date()
     var timeline: [[String: Any]] = []
@@ -113,10 +129,12 @@ private func mouseDrag(_ o: DragOptions) throws -> [String: Any] {
         // costs several times as much, enough to stretch a step past step-ms.
         let onScreen = cgWindows(onScreenOnly: true)
         readCostMs = monotonicMs() - readStart
-        timeline.append([
+        var entry: [String: Any] = [
             "t": epochMs() - epochMs(start), "x": Double(p.x), "y": Double(p.y), "frame": orNull(now.map { rectJSON($0.frame) }),
             "shift": shiftDown, "koko": kokoWindows(o.watchPid, in: onScreen),
-        ])
+        ]
+        if o.kind == .edge { entry["near"] = nearJSON(onScreen) }
+        timeline.append(entry)
         // A Chrome tab torn off into a new window would be dropped somewhere else.
         if let torn = onScreen.first(where: { $0.pid == target.pid && $0.layer == 0 && !ownIDs.contains($0.id) }) {
             try giveUp("tear_off", ["window": Int(torn.id)])
@@ -130,7 +148,7 @@ private func mouseDrag(_ o: DragOptions) throws -> [String: Any] {
             case .move where frame.isNull || !windowFollows(startOrigin: target.frame.origin, origin: frame.origin, cursorDelta: delta, lastStep: lastStep):
                 try giveUp("window_not_following", ["start": rectJSON(target.frame), "cursorDelta": ["dx": Double(delta.dx), "dy": Double(delta.dy)]])
             case .edge where frame.isNull || !edgeResized(startSize: target.frame.size, size: frame.size):
-                try giveUp("no_resize", ["start": rectJSON(target.frame)])
+                try giveUp("no_resize", ["start": rectJSON(target.frame), "nearStart": nearJSON(neighbours)])
             default: break
             }
         }
