@@ -6,8 +6,9 @@ import Testing
 
 /// The Engine on the owner's displays (ADR-0010): a window on the display
 /// other than the main one is a member of the workspace shown there, a
-/// window moved there becomes one, a switch on the main display moves none
-/// of that display's windows, and a switch acts on the focused display.
+/// window dragged there becomes one and one another app moved there is put
+/// back, a switch on the main display moves none of that display's windows,
+/// and a switch acts on the focused display.
 @MainActor
 struct EngineEveryDisplayTests {
     private let scheduler = FakeScheduler()
@@ -97,8 +98,35 @@ struct EngineEveryDisplayTests {
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: arrangements)
+    func `a window another app moved onto the other display is put back on the main display, in its workspace`(
+        arrangement: Arrangement
+    ) async throws {
+        let terminal = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: arrangement.onMain),
+            Self.app(pid: 502, "com.apple.Notes", windowID: 21, frame: arrangement.onOther),
+        ])
+        let engine = await launchedEngine(arrangement, windowSystem)
+        let main = try #require(arrangement.displays.first { $0.isMain })
+        let terminalKey = try #require(engine.state.windows.values.first { $0.binding == terminal }?.key)
+        let shownOnMain = try #require(engine.state.desk.shown[main.id])
+
+        windowSystem.move(terminal) { $0 = arrangement.movedToOther }
+        await engine.process(
+            .observed(await windowSystem.observe(displays: arrangement.displays, time: .seconds(1))))
+        await engine.waitForEffects()
+
+        #expect(engine.state.invariantViolations() == [])
+        #expect(windowSystem.calls.contains { if case .restore(terminal, _) = $0 { true } else { false } })
+        #expect(windowSystem.frame(of: 11) == arrangement.onMain)
+        #expect(owner(of: terminalKey, in: engine) == shownOnMain)
+        #expect(engine.state.windows[terminalKey]?.display == main.id)
+    }
+
+    /// Holds ⇧ so that the drop does not snap into the other display's zone.
+    @Test(.timeLimit(.minutes(1)), arguments: arrangements)
     func
-        `a window moved onto the other display moves to its workspace and a switch on the main display leaves it alone`(
+        `a window dragged onto the other display moves to its workspace and a switch on the main display leaves it alone`(
             arrangement: Arrangement
         ) async throws
     {
@@ -114,8 +142,15 @@ struct EngineEveryDisplayTests {
         let member = try #require(
             engine.state.workspaces.first { $0.id == engine.state.desk.shown[main.id] }?.members.values
                 .first { $0.window == terminalKey }?.id)
+        let (start, moved) = (arrangement.onMain, arrangement.movedToOther)
+        let cursor = CGPoint(x: moved.x + 100, y: moved.y + 10)
+        let underCursor = WindowListEntry(windowID: 11, pid: 501, layer: 0, bounds: start)
 
-        windowSystem.move(terminal) { $0 = arrangement.movedToOther }
+        await engine.process(.pointer(.down(location: CGPoint(x: start.x + 100, y: start.y + 10), window: underCursor)))
+        windowSystem.move(terminal) { $0 = moved }
+        await engine.process(.pointer(.dragged(location: cursor, frame: moved)))
+        await engine.process(.pointer(.shiftChanged(isShiftDown: true)))
+        await engine.process(.pointer(.up(location: cursor, frame: moved)))
         await engine.process(
             .observed(await windowSystem.observe(displays: arrangement.displays, time: .seconds(1))))
         await engine.waitForEffects()
@@ -425,14 +460,14 @@ struct EngineEveryDisplayTests {
         engine.state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id
     }
 
-    /// The Issue's run 1: the MacBook shows the empty Workspace 1, so koko
-    /// is in front, and the AW2724HF shows Workspace 2 (Herdr, GitHub
+    /// MVP 03 Issue 19's run 1: the MacBook shows the empty Workspace 1, so
+    /// koko is in front, and the AW2724HF shows Workspace 2 (Herdr, GitHub
     /// Desktop). Terminal is launched and its window opens on the MacBook,
     /// then another app moves it onto the AW2724HF by Accessibility, which
-    /// only a scan sees. Terminal stays in front all along, so no activation
-    /// names its window: the observations do. ⌃⌥⌘⇧1 sends it back.
+    /// only a scan sees: koko puts it back on the MacBook, in Workspace 1
+    /// (crossings-and-rules owner decision 1).
     @Test(.timeLimit(.minutes(1)))
-    func `a just-launched window moved onto the other display by Accessibility is sent back by the old number`()
+    func `a just-launched window moved onto the other display by Accessibility is put back on the MacBook`()
         async throws
     {
         let arrangement = Self.arrangements[0]
@@ -451,27 +486,22 @@ struct EngineEveryDisplayTests {
         let terminalKey = try #require(engine.state.windows.values.first { $0.binding == Self.terminal31 }?.key)
         #expect(owner(of: terminalKey, in: engine) == WorkspaceID(rawValue: 1))
 
+        let callsBefore = windowSystem.calls.count
         windowSystem.move(Self.terminal31) { $0 = arrangement.movedToOther }
         engine.requestScan()
-        await settle(engine)
-        #expect(owner(of: terminalKey, in: engine) == WorkspaceID(rawValue: 2))
-        let callsBefore = windowSystem.calls.count
-
-        engine.send(try sendBinding(1))
         await settle(engine)
 
         let calls = windowSystem.calls.dropFirst(callsBefore)
         #expect(engine.state.invariantViolations() == [])
         #expect(owner(of: terminalKey, in: engine) == WorkspaceID(rawValue: 1))
         #expect(calls.contains { if case .restore(Self.terminal31, _) = $0 { true } else { false } })
-        let restored = try #require(windowSystem.frame(of: 31))
-        let macBookDisplay = try #require(arrangement.displays.first { $0.id == macBook })
-        #expect(macBookDisplay.frame.rect.contains(restored.center))
+        #expect(windowSystem.frame(of: 31) == arrangement.onMain)
+        #expect(engine.state.windows[terminalKey]?.display == macBook)
     }
 
-    /// The Issue's run 2: GitHub Desktop, in Workspace 1 on the MacBook, was
-    /// focused last there. Terminal is launched and moved onto the
-    /// AW2724HF as in run 1, so it is in Workspace 2 and in front. A
+    /// MVP 03 Issue 19's run 2: GitHub Desktop, in Workspace 1 on the
+    /// MacBook, was focused last there. Terminal is launched on the
+    /// AW2724HF, so it is in Workspace 2 and in front. A
     /// mouse-down on its title bar (no activation: Terminal is already in
     /// front), a drag and a drop on the MacBook move it into Workspace 1;
     /// the scan after the drop sees it there. ⌃⌥⌘⇧2 sends Terminal back, not
@@ -495,12 +525,9 @@ struct EngineEveryDisplayTests {
         await settle(engine)
         #expect(engine.state.focusedDisplay == macBook)
 
-        await launchTerminal(engine, windowSystem, at: Frame(x: 600, y: 300, width: 700, height: 450))
-        let terminalKey = try #require(engine.state.windows.values.first { $0.binding == Self.terminal31 }?.key)
         let start = arrangement.movedToOther
-        windowSystem.move(Self.terminal31) { $0 = start }
-        engine.requestScan()
-        await settle(engine)
+        await launchTerminal(engine, windowSystem, at: start)
+        let terminalKey = try #require(engine.state.windows.values.first { $0.binding == Self.terminal31 }?.key)
         #expect(owner(of: terminalKey, in: engine) == WorkspaceID(rawValue: 2))
 
         let titleBar = CGPoint(x: start.x + 100, y: start.y + 10)

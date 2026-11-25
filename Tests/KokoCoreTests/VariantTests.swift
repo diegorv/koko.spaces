@@ -429,13 +429,24 @@ struct VariantTests {
         run(&state, [.observed(closed)])
         #expect(try !placesAnywhere(1))
 
-        // A crossing: Terminal's window moves onto the AW2724HF.
-        var crossed = observation(
-            state, terminal: [Fixtures.window(61, Frame(x: 200, y: -800, width: 400, height: 300))])
-        crossed.apps.removeAll { $0.pid == 601 }
-        crossed.windowList.removeAll { $0.pid == 601 }
-        crossed.runningPIDs.remove(601)
-        run(&state, [.observed(crossed)])
+        // A crossing: Terminal's window is ⇧-dropped onto the AW2724HF.
+        let terminalKey = try #require(state.windows.values.first { $0.binding.pid == 501 }?.key)
+        guard case .shown(let start)? = state.windows[terminalKey]?.visibility else {
+            Issue.record("Terminal's window is not shown")
+            return
+        }
+        let dropped = Frame(x: 200, y: -800, width: start.width, height: start.height)
+        let cursor = CGPoint(x: dropped.x + 100, y: dropped.y + 10)
+        run(
+            &state,
+            [
+                .pointer(
+                    .down(
+                        location: CGPoint(x: start.x + 100, y: start.y + 10),
+                        window: Fixtures.listed(61, pid: 501, bounds: start))),
+                .pointer(.dragged(location: cursor, frame: dropped)), .pointer(.shiftChanged(isShiftDown: true)),
+                .pointer(.up(location: cursor, frame: dropped)),
+            ])
         #expect(try workspace(state, on: external).members[member(4)] != nil)
         #expect(try !placesAnywhere(4))
     }

@@ -433,7 +433,9 @@ struct SeatsTests {
         }
 
         expectInvariantsHold(state)
-        #expect(state.workspaces.first { $0.id == aw }?.members[member(1)] != nil)
+        // Another app's move is put back; only the drop changes the window's workspace.
+        let owner = row == "an observation" ? macBook : aw
+        #expect(state.workspaces.first { $0.id == owner }?.members[member(1)] != nil)
         #expect(arrangement(state, of: macBook)?.seats == terminalSeat)
         #expect(arrangement(state, of: aw)?.seats == notesSeat)
     }

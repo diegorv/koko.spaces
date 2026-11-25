@@ -38,6 +38,12 @@ package struct TrackedWindow: Codable, Equatable, Sendable {
     /// (`WorkspaceState.refresh`). Nil once seen; a state saved without it
     /// loads as nil.
     package var unansweredRestore: Frame?
+    /// The frame of koko's put-back of the window after another app moved
+    /// it onto another display (`WorkspaceState.putBack`), until the answer
+    /// to a restore is seen. An answer to that put-back still on the other
+    /// display is final: the window crosses instead of being put back on
+    /// every scan. A state saved without it loads as nil.
+    package var putBackFrame: Frame?
 
     package init(
         key: WindowKey, binding: LiveBinding, fingerprint: Fingerprint, display: DisplayID,

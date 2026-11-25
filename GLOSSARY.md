@@ -142,6 +142,10 @@ _Avoid_: saved workspace, lost workspace
 The display a hidden workspace is shown on when a ruled app's new window opens for it, when that display is connected. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014). Nothing else reads it: switches, ⌘Tab and display changes ignore it, and it never moves a shown workspace.
 _Avoid_: home display, force assignment, assigned monitor
 
+**Crossing**:
+A shown window that ends up centred on a display other than its own. Your own drag across moves it to the workspace shown there, keeping its member and taking a free placement where it was dropped. A send moves it to the workspace it names, on whatever display shows it. A crossing another app or macOS makes (Rectangle, Raycast, the app itself, a script) is put back: the window keeps its workspace and placements, is restored where its placement says on its own display, and the HUD says "<app> moved back to <display>". If it answers that restore still on the other display (its app refused the move or moved it back at once), it joins the workspace shown there instead, with no second restore. Two other crossings are kept: during show all a hidden workspace's window takes the other display and keeps its workspace, and a window left alone (minimized, its app hidden, native fullscreen), which koko never moves, joins the other display's workspace. A display change (unplug, replug, lid) is not a crossing.
+_Avoid_: migration, display move (for another app's move)
+
 ## Switching
 
 **Switch**:

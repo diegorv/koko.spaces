@@ -203,16 +203,36 @@ struct DropTests {
         #expect(placement(state, 1) == .zone(id: try rightZone(state), display: main))
     }
 
+    /// Story 55: nothing is pulled from the user's hand, so the put-back
+    /// waits for the button to be up.
     @Test
-    func `during a drag another window centred on another display still moves to the workspace shown there`() {
+    func `during a drag another window another app moved onto another display is put back once the button is up`() {
         var state = twoTerminalWindows(displays: bothDisplays)
         dragTerminalToRightHalf(&state)
+        let before = state
         let onSide = Frame(x: 2_000, y: 200, width: 800, height: 500)
+        let vim = WindowKey(rawValue: 2)
+        let vimBinding = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
 
         observe(&state, hangingOnSide, onSide)
 
-        #expect(state.shownWorkspace(on: main)?.members[MemberID(rawValue: 1)]?.window == WindowKey(rawValue: 1))
-        expectCrossedToTheSideDisplay(state, 2, at: onSide)
+        #expect(state.workspaces == before.workspaces)
+        #expect(state.windows[vim] == before.windows[vim])
+
+        var buttonUp = Fixtures.observation(
+            displays: bothDisplays,
+            apps: [Fixtures.app(pid: 501, windows: [Fixtures.window(11, hangingOnSide), Fixtures.window(12, onSide)])])
+        buttonUp.isLeftMouseDown = false
+        let effects = state.handle(.observed(buttonUp))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(window: vim, binding: vimBinding, frame: vimFrame),
+                .announce("com.apple.Terminal moved back to \(main.key)"),
+            ])
+        #expect(state.workspaces == before.workspaces)
+        #expect(state.windows[vim]?.visibility == .shown(frame: vimFrame))
     }
 
     /// Holds ⇧ since zones work on every display (MVP 03 Issue 13).
@@ -233,8 +253,12 @@ struct DropTests {
         expectCrossedToTheSideDisplay(state, 1, at: dropped)
     }
 
+    /// Your own drop is what changes a window's workspace (crossings-and-rules
+    /// owner decision 1): with the cursor still on its own display, the
+    /// display that holds the dropped frame's centre takes it at the drop,
+    /// and the next observation keeps it there.
     @Test
-    func `a free drop with the window centred on another display moves it there at the next observation`() {
+    func `a free drop with the window centred on another display moves it there at the drop`() {
         var state = twoTerminalWindows(displays: bothDisplays)
         dragTerminalToRightHalf(&state)
         observe(&state, hangingOnSide, vimFrame)
@@ -242,10 +266,17 @@ struct DropTests {
         let effects = state.handle(.pointer(.up(location: inRightHalf, frame: hangingOnSide)))
         expectInvariantsHold(state)
         #expect(effects == [])
-        #expect(state.windows[WindowKey(rawValue: 1)] != nil)
+        expectCrossedToTheSideDisplay(state, 1, at: hangingOnSide)
 
-        observe(&state, hangingOnSide, vimFrame, isLeftMouseDown: false)
+        var buttonUp = Fixtures.observation(
+            displays: bothDisplays,
+            apps: [
+                Fixtures.app(pid: 501, windows: [Fixtures.window(11, hangingOnSide), Fixtures.window(12, vimFrame)])
+            ])
+        buttonUp.isLeftMouseDown = false
+        #expect(state.handle(.observed(buttonUp)) == [])
 
+        expectInvariantsHold(state)
         expectCrossedToTheSideDisplay(state, 1, at: hangingOnSide)
     }
 

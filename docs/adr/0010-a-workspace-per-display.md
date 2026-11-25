@@ -1,6 +1,6 @@
 # 10. A workspace per display
 
-Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md) and [ADR-0014](0014-move-hides-swap-is-explicit.md).
+Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md), [ADR-0014](0014-move-hides-swap-is-explicit.md) and the 2026-11-25 owner decision on crossings ([below](#amendment-2026-11-25-only-a-drag-moves-a-window-to-another-displays-workspace)).
 
 ## Context
 
@@ -18,7 +18,7 @@ AeroSpace keeps one global pool of workspaces. Each monitor shows one, a workspa
 - The desk holds, keyed by DisplayID (never by "main"): `shown` (connected displays), `previous` (per display), `returning` (displays that are gone), the global `view` (normal, building, show all) and an optional build display.
 - A transient focused display, held in the pure core, is the target of hotkeys and menu actions. It is the display of the last activated tracked window, the last click, or the last switch; it defaults to the main display. koko://switch may name a display. Hotkey bindings carry no display.
 - Switching to a workspace already shown on another display moves focus there and moves no window.
-- A shown window belongs to the workspace shown on the display that holds it. Moving a window to another display (drag, send, or Accessibility) moves its membership. It never takes the window out of koko. A parked window seen on a display is an escape and is re-parked.
+- A shown window belongs to the workspace shown on the display that holds it. Moving a window to another display by a drag or a send moves its membership; a move by another app or macOS is put back (amended 2026-11-25, below). It never takes the window out of koko. A parked window seen on a display is an escape and is re-parked.
 - A hidden window parks at the corner of the display it was last shown on (this amends ADR-0003's "main display"). If that display is gone, it parks on the main display.
 - A display that goes away leaves its workspace hidden, with its memberships kept, as its returning workspace. A survivor whose workspace has no members takes the lost display's workspace until the lost display comes back.
 - A display that appears gets its returning workspace back, even when another display shows it then; that display goes back to its previous workspace if it is hidden. A display left without a workspace this way, or one with no returning workspace (none, or deleted), gets the lowest-numbered empty hidden workspace, else a new empty one.
@@ -56,3 +56,7 @@ The owner answered the fourteen questions of `docs/decisions/mvp-03-scope.md` ("
 - Deleting the workspace shown on the other display leaves the keyboard where you are working.
 - The build panel keeps MVP 02's placement on whichever display it opens.
 - The menu label shortens an unnumbered workspace's name with … when the label is past 12 characters.
+
+## Amendment, 2026-11-25: only a drag moves a window to another display's workspace
+
+Owner decision 1 of `.scratch/crossings-and-rules/spec.md`. A shown window that another app or macOS moves onto another display (Rectangle, Raycast, the app itself, a script) no longer joins the workspace shown there: koko puts it back where its placement says on its own display (its zone, or its free frame), keeping its workspace, member and placements, and the HUD says "<app> moved back to <display>". Only the owner's own drag, and a send, move a window to another display's workspace. A display change (unplug, replug, lid) is not a crossing. During show all a hidden workspace's window moved to the other display still takes that display and keeps its workspace, and a window left alone (minimized, hidden, native fullscreen), which koko never moves, still joins the other display's workspace.

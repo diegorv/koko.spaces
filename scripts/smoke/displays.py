@@ -1,17 +1,20 @@
 """Moves windows between the MacBook and the second display and checks that
-each one joins the workspace the display it lands on shows (MVP 03 Issue 06).
+each one dragged there joins the workspace the display it lands on shows (MVP
+03 Issue 06), and each one moved there by Accessibility is put back on its own
+display, in its workspace (crossings-and-rules Issue 01).
 Puts the displays in arrangement A (the MacBook main, the second display
 above it at (-242,-1080)) and in arrangement B (the second display main, the
 MacBook below it at (242,1080)) with displayplacer, and restores A at the
 end, whatever happens.
 
-In A: a VS Code window moved onto the second display by Accessibility, and
-an iTerm window dragged there by its title bar, join its workspace, and a
-switch on the MacBook leaves both in place. In B: a Chrome window dragged
-from the MacBook onto the second display joins its (the main display's)
-workspace, and an iTerm window moved from the second display onto the
-MacBook joins the MacBook's workspace and stays there through a switch on
-the main display. The apps rotate so a quirk of one shows, and every label
+In A: a VS Code window moved onto the second display by Accessibility is
+put back on the MacBook, an iTerm window dragged there by its title bar joins
+its workspace, and a switch on the MacBook leaves it in place. In B: a Chrome
+window dragged from the MacBook onto the second display joins its (the main
+display's) workspace, and an iTerm window moved from the second display onto
+the MacBook by Accessibility is put back on the second display; dragged onto
+the MacBook, it joins the MacBook's workspace and stays there through a
+switch on the main display. The apps rotate so a quirk of one shows, and every label
 names the app it drove.
 
 In both, a click on the second display's bare desktop, then ⌃⌥⌘ and the
@@ -255,14 +258,14 @@ try:
         check_in(moved, macbook, "A: the new VS Code window")
         kk.move_onto(moved, other, 0.1)
         kk.sleep(3)
-        check_in(moved, other, "A: the VS Code window moved by Accessibility")
+        check_in(moved, macbook, "A: the VS Code window moved by Accessibility, put back")
     dragged = open_window("iTerm", macbook)
     if dragged is not None:
         check_in(dragged, macbook, "A: the new iTerm window")
         drag_title_bar(dragged, other)
         check_in(dragged, other, "A: the iTerm window dragged by its title bar")
-    switch_on_main_and_back("A", [(app, w) for app, w in (("VS Code", moved), ("iTerm", dragged)) if w is not None],
-                            other)
+    if dragged is not None:
+        switch_on_main_and_back("A", [("iTerm", dragged)], other)
     switch_only_the_other_display("A", macbook, other)
     move_the_shown_workspace("A", macbook, other)
     send_to_the_other_display("A", "Google Chrome", macbook, other)
@@ -280,7 +283,9 @@ try:
         check_in(moved, other, "B: the new iTerm window")
         kk.move_onto(moved, macbook, 0.1)
         kk.sleep(3)
-        check_in(moved, macbook, "B: the iTerm window moved onto the MacBook by Accessibility")
+        check_in(moved, other, "B: the iTerm window moved onto the MacBook by Accessibility, put back")
+        drag_title_bar(moved, macbook)
+        check_in(moved, macbook, "B: the iTerm window dragged onto the MacBook")
         switch_on_main_and_back("B", [("iTerm", moved)], macbook)
     switch_only_the_other_display("B", macbook, other)
     move_the_shown_workspace("B", macbook, other)

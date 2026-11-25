@@ -197,7 +197,7 @@ struct MembersOnEveryDisplayTests {
 
     @Test(arguments: [false, true])
     func
-        `a window placed in a zone and moved from the MacBook to the AW2724HF keeps its member in the AW2724HF's workspace, placed freely`(
+        `a window placed in a zone and dragged from the MacBook to the AW2724HF keeps its member in the AW2724HF's workspace, placed freely, and one another app moved is put back in its zone`(
             byDrag: Bool
         ) throws
     {
@@ -224,7 +224,14 @@ struct MembersOnEveryDisplayTests {
             _ = state.handle(.pointer(.up(location: cursor, frame: onTheExternal)))
             expectInvariantsHold(state)
         } else {
-            _ = observe(&state, [terminal(onTheExternal), notes(), mail()])
+            let before = state.workspaces
+            let effects = observe(&state, [terminal(onTheExternal), notes(), mail()])
+
+            #expect(effects.first == .restore(window: terminalKey, binding: terminalBinding, frame: rightHalf))
+            #expect(state.workspaces == before)
+            #expect(state.windows[terminalKey]?.display == macBook)
+            #expect(state.windows[terminalKey]?.visibility == .shown(frame: rightHalf))
+            return
         }
 
         #expect(state.workspaces[0].members.isEmpty)

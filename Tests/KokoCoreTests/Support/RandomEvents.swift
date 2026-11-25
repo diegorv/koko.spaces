@@ -1040,10 +1040,10 @@ struct RandomEvents {
         parked.remove(apps[app].windows[window].windowID)
     }
 
-    /// Now and then a window the core shows is moved, by hand or by
-    /// Accessibility, until it is centred on a display other than its own,
-    /// so that it crosses there. Only while the displays are the ones
-    /// `state` knows, as for an escape.
+    /// Now and then a window the core shows is moved, by Accessibility or
+    /// by a drag koko did not follow, until it is centred on a display
+    /// other than its own, so that it is put back. Only while the displays
+    /// are the ones `state` knows, as for an escape.
     private mutating func crossOneShownWindow(seenBy state: WorkspaceState) {
         guard Double.random(in: 0..<1, using: &escapes) < 0.3,
             state.displays.allSatisfy(displays.contains), displays.allSatisfy(state.displays.contains)

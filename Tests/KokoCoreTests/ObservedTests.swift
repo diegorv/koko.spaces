@@ -296,9 +296,36 @@ struct ObservedTests {
         #expect(placements(state)?.keys.map(\.self) == [MemberID(rawValue: 1)], sourceLocation: sourceLocation)
     }
 
+    /// Expects window 12 (key and member 2) to be put back: still a member of
+    /// workspace 1 with its free placement at `notesFrame` on the main
+    /// display, shown there again by the only restore of `effects`, which
+    /// end with the HUD line naming `bundleID` (the fixture apps have no
+    /// name) and the main display (no name either).
+    private func expectPutBackOnTheMainDisplay(
+        _ state: WorkspaceState, effects: [Effect], bundleID: String = "com.apple.Terminal",
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) {
+        let key = WindowKey(rawValue: 2)
+        guard let binding = state.windows[key]?.binding else {
+            Issue.record("window 12 is not tracked", sourceLocation: sourceLocation)
+            return
+        }
+        #expect(
+            effects == [
+                .restore(window: key, binding: binding, frame: notesFrame),
+                .announce("\(bundleID) moved back to \(main.key)"),
+            ], sourceLocation: sourceLocation)
+        #expect(state.workspaces.first?.members[MemberID(rawValue: 2)]?.window == key, sourceLocation: sourceLocation)
+        #expect(
+            placements(state)?[MemberID(rawValue: 2)] == .free(frame: notesFrame, display: main),
+            sourceLocation: sourceLocation)
+        #expect(state.windows[key]?.display == main, sourceLocation: sourceLocation)
+        #expect(state.windows[key]?.visibility == .shown(frame: notesFrame), sourceLocation: sourceLocation)
+    }
+
     @Test
     func
-        `a window now centred on another display, with the display configuration unchanged, moves to the workspace shown there`()
+        `a window another app moved onto another display, with the display configuration unchanged, is put back`()
     {
         let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
         var state = twoTerminalWindows(displays: displays)
@@ -311,8 +338,34 @@ struct ObservedTests {
                     apps: [terminal([Fixtures.window(11, terminalFrame), Fixtures.window(12, onSide)])])))
 
         expectInvariantsHold(state)
-        #expect(effects == [])
-        expectCrossedToTheSideDisplay(state, at: onSide)
+        expectPutBackOnTheMainDisplay(state, effects: effects)
+    }
+
+    @Test
+    func `two windows of one app moved onto another display in one observation are put back under one HUD line`() {
+        let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
+        var state = twoTerminalWindows(displays: displays)
+        let bindings = [1, 2].compactMap { state.windows[WindowKey(rawValue: $0)]?.binding }
+
+        let effects = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: displays,
+                    apps: [
+                        terminal([
+                            Fixtures.window(11, Frame(x: 1_600, y: 100, width: 800, height: 500)),
+                            Fixtures.window(12, Frame(x: 2_000, y: 200, width: 600, height: 400)),
+                        ])
+                    ])))
+
+        expectInvariantsHold(state)
+        #expect(bindings.count == 2)
+        #expect(
+            effects == [
+                .restore(window: WindowKey(rawValue: 1), binding: bindings[0], frame: terminalFrame),
+                .restore(window: WindowKey(rawValue: 2), binding: bindings[1], frame: notesFrame),
+                .announce("com.apple.Terminal moved back to \(main.key)"),
+            ])
     }
 
     /// The main display with a display beside each side edge: no parking
@@ -417,7 +470,7 @@ struct ObservedTests {
             bundleID: "com.apple.Terminal", x: 1511, y: 941, landedAtY: 941, stays: true),
     ])
     func
-        `a shown window centred on another display stays in its workspace only while at its own park point and not left alone, and otherwise moves to the workspace shown there`(
+        `a shown window centred on another display stays only while at its own park point and not left alone, is put back when not left alone, and moves to the workspace shown there when left alone`(
             row: ParkPointRow
         )
     {
@@ -452,13 +505,16 @@ struct ObservedTests {
                         ])
                     ])))
 
-        #expect(effects == [])
         expectInvariantsHold(state)
         if row.stays {
+            #expect(effects == [])
             #expect(state.windows == before.windows)
             #expect(state.workspaces == before.workspaces)
-        } else {
+        } else if row.isMinimized {
+            #expect(effects == [])
             expectCrossedToTheSideDisplay(state, at: atPoint)
+        } else {
+            expectPutBackOnTheMainDisplay(state, effects: effects, bundleID: row.bundleID)
         }
     }
 
@@ -743,7 +799,7 @@ struct ObservedTests {
 
     @Test
     func
-        `a window seen shown on the main display no longer counts as at the position it was observed parked at, and crosses from there`()
+        `a window seen shown on the main display no longer counts as at the position it was observed parked at, and is put back from there`()
     {
         let displays = besideBothSides
         var state = twoTerminalWindows(displays: displays)
@@ -769,9 +825,9 @@ struct ObservedTests {
             ])
 
         #expect(state.windowsLeftAtParkPoint(in: seenAgain) == [])
-        #expect(state.handle(.observed(seenAgain)) == [])
+        let effects = state.handle(.observed(seenAgain))
         expectInvariantsHold(state)
-        expectCrossedToTheSideDisplay(state, at: Frame(x: 1511, y: 941, width: 600, height: 400))
+        expectPutBackOnTheMainDisplay(state, effects: effects)
     }
 
     @Test

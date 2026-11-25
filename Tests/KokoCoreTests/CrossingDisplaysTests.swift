@@ -2,10 +2,12 @@ import CoreGraphics
 import KokoCore
 import Testing
 
-/// A shown window moved to another display, by Accessibility, by hand or by
-/// a drag, becomes a member of the workspace shown there with the same
-/// member id and a free placement where it now is; it never leaves koko
-/// (ADR-0010). On the owner's MacBook and AW2724HF, arrangements A and B.
+/// A shown window dragged to another display becomes a member of the
+/// workspace shown there with the same member id and a free placement where
+/// it now is; it never leaves koko (ADR-0010). One another app or macOS
+/// moved there is put back where its placement says, with a HUD line
+/// (crossings-and-rules owner decision 1). On the owner's MacBook and
+/// AW2724HF, arrangements A and B.
 struct CrossingDisplaysTests {
     struct OwnerDesk: Sendable, CustomTestStringConvertible {
         let name: String
@@ -128,47 +130,187 @@ struct CrossingDisplaysTests {
 
     // MARK: By observation
 
+    /// The displays as an observation reports them, with the names macOS gives them.
+    private func named(_ displays: [Display]) -> [Display] {
+        displays.map { display in
+            var named = display
+            named.name = display.id == Fixtures.macBookID ? "Built-in Retina Display" : "AW2724HF"
+            return named
+        }
+    }
+
+    /// The observation of the desk with Terminal at `terminalAt` and Notes
+    /// at `notesAt`, the apps and displays named as macOS names them.
+    private func observation(_ arrangement: OwnerDesk, terminalAt: Frame? = nil, notesAt: Frame? = nil)
+        -> Observation
+    {
+        Fixtures.observation(
+            displays: named(arrangement.displays),
+            apps: [
+                Fixtures.app(
+                    pid: 501, bundleID: "com.apple.Terminal",
+                    windows: [Fixtures.window(11, terminalAt ?? arrangement.onTheMacBook)], name: "Terminal"),
+                Fixtures.app(
+                    pid: 502, bundleID: "com.apple.Notes",
+                    windows: [Fixtures.window(21, notesAt ?? arrangement.onTheExternal)], name: "Notes"),
+            ])
+    }
+
+    /// Owner decision 1 of the crossings-and-rules spec (2026-11-25): only
+    /// your own drag changes a window's workspace; a move by another app or
+    /// macOS is undone.
     @Test(arguments: arrangements, [true, false])
-    func `a settled observation of a shown window centred on the other display moves it to the workspace shown there`(
+    func `a free window another app moved onto the other display is put back on its own display, with a HUD line`(
         arrangement: OwnerDesk, toTheExternal: Bool
     ) throws {
         var state = desk(arrangement)
         let binding = toTheExternal ? terminalBinding : notesBinding
         let moving = try key(state, binding)
-        let (from, to) = toTheExternal ? (macBook, external) : (external, macBook)
+        let from = toTheExternal ? macBook : external
+        let start = toTheExternal ? arrangement.onTheMacBook : arrangement.onTheExternal
         let moved = toTheExternal ? arrangement.movedToTheExternal : arrangement.movedToTheMacBook
         let source = try index(state, of: state.desk.shown[from])
-        let target = try index(state, of: state.desk.shown[to])
         let memberID = try #require(member(state, of: moving))
+        let elsewhere = Placement.free(frame: Frame(x: 1, y: 1, width: 10, height: 10), display: macBook)
         state.workspaces[source].arrangements[laptopAlone] = Arrangement(
-            zoneLayout: nil,
-            placements: [memberID: .free(frame: Frame(x: 1, y: 1, width: 10, height: 10), display: macBook)])
-        state.windows[moving]?.parkedTopLeft = CGPoint(x: 1, y: 1)
+            zoneLayout: nil, placements: [memberID: elsewhere])
         expectInvariantsHold(state)
+        let before = memberships(state)
 
-        let apps =
-            toTheExternal
-            ? [terminal(moved), notes(arrangement.onTheExternal)]
-            : [terminal(arrangement.onTheMacBook), notes(moved)]
-        let effects = state.handle(.observed(Fixtures.observation(displays: arrangement.displays, apps: apps)))
+        let effects = state.handle(
+            .observed(
+                toTheExternal
+                    ? observation(arrangement, terminalAt: moved) : observation(arrangement, notesAt: moved)))
 
         expectInvariantsHold(state)
-        #expect(effects == [])
-        #expect(owner(state, of: moving) == state.workspaces[target].id)
-        #expect(state.workspaces[target].members[memberID]?.window == moving)
-        #expect(placement(state, of: moving) == .free(frame: moved, display: to))
-        #expect(state.windows[moving]?.display == to)
-        #expect(state.windows[moving]?.visibility == .shown(frame: moved))
-        #expect(state.windows[moving]?.parkedTopLeft == nil)
-        #expect(state.workspaces[source].members[memberID] == nil)
-        #expect(state.workspaces[source].arrangements.values.allSatisfy { $0.placements[memberID] == nil })
+        let line =
+            toTheExternal ? "Terminal moved back to Built-in Retina Display" : "Notes moved back to AW2724HF"
+        #expect(effects == [.restore(window: moving, binding: binding, frame: start), .announce(line)])
+        #expect(memberships(state) == before)
+        #expect(member(state, of: moving) == memberID)
+        #expect(placement(state, of: moving) == .free(frame: start, display: from))
+        #expect(state.workspaces[source].arrangements[laptopAlone]?.placements[memberID] == elsewhere)
+        #expect(state.windows[moving]?.display == from)
+        #expect(state.windows[moving]?.visibility == .shown(frame: start))
     }
 
-    /// Issue 04 owner answer 2.3 (consistency review): a crossing never seats a window.
+    @Test(arguments: arrangements)
+    func `a zoned window another app moved onto the AW2724HF is put back into its zone on the MacBook`(
+        arrangement: OwnerDesk
+    ) throws {
+        var state = desk(arrangement)
+        let moving = try key(state, terminalBinding)
+        let memberID = try #require(member(state, of: moving))
+        let source = try index(state, of: owner(state, of: moving))
+        let start = arrangement.onTheMacBook
+        let zone = try zone(state, on: macBook, at: CGPoint(x: start.x + start.width / 2, y: start.y + 10))
+        state.workspaces[source].arrangements[state.currentConfiguration]?.placements[memberID] = .zone(
+            id: zone.id, display: macBook)
+        state.windows[moving]?.visibility = .shown(frame: zone.frame)
+        expectInvariantsHold(state)
+        let before = memberships(state)
+
+        let effects = state.handle(.observed(observation(arrangement, terminalAt: arrangement.movedToTheExternal)))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(window: moving, binding: terminalBinding, frame: zone.frame),
+                .announce("Terminal moved back to Built-in Retina Display"),
+            ])
+        #expect(memberships(state) == before)
+        #expect(placement(state, of: moving) == .zone(id: zone.id, display: macBook))
+        #expect(state.windows[moving]?.display == macBook)
+        #expect(state.windows[moving]?.visibility == .shown(frame: zone.frame))
+    }
+
+    /// The put-back's restore is in flight while macOS still reports the
+    /// window where the other app left it: no second restore follows, and
+    /// once it lands nothing more happens.
+    @Test(arguments: arrangements)
+    func `two observations in a row of a window another app moved onto the other display give one restore`(
+        arrangement: OwnerDesk
+    ) throws {
+        var state = desk(arrangement)
+        let moving = try key(state, terminalBinding)
+        let before = memberships(state)
+        let moved = arrangement.movedToTheExternal
+
+        let first = state.handle(.observed(observation(arrangement, terminalAt: moved)))
+        var inFlight = observation(arrangement, terminalAt: moved)
+        inFlight.windowsBeingMoved = [moving]
+        let second = state.handle(.observed(inFlight))
+        let landed = state.handle(.observed(observation(arrangement)))
+
+        expectInvariantsHold(state)
+        let restores = (first + second + landed).filter { if case .restore = $0 { true } else { false } }
+        #expect(restores == [.restore(window: moving, binding: terminalBinding, frame: arrangement.onTheMacBook)])
+        #expect(second == [])
+        #expect(landed == [])
+        #expect(memberships(state) == before)
+        #expect(placement(state, of: moving) == .free(frame: arrangement.onTheMacBook, display: macBook))
+    }
+
+    /// An app that refuses the put-back, or moves its window back as soon
+    /// as it lands, answers koko's restore on the other display: that answer
+    /// is final, so koko does not restore and announce on every scan.
+    @Test(arguments: arrangements)
+    func `a window still on the other display when it answers its put-back joins that display's workspace`(
+        arrangement: OwnerDesk
+    ) throws {
+        var state = desk(arrangement)
+        let moving = try key(state, terminalBinding)
+        let moved = arrangement.movedToTheExternal
+
+        let first = state.handle(.observed(observation(arrangement, terminalAt: moved)))
+        var inFlight = observation(arrangement, terminalAt: moved)
+        inFlight.windowsBeingMoved = [moving]
+        _ = state.handle(.observed(inFlight))
+        let answered = state.handle(.observed(observation(arrangement, terminalAt: moved)))
+        let later = state.handle(.observed(observation(arrangement, terminalAt: moved)))
+
+        expectInvariantsHold(state)
+        #expect(first.contains(.announce("Terminal moved back to Built-in Retina Display")))
+        #expect(!(answered + later).contains { if case .restore(moving, _, _) = $0 { true } else { false } })
+        #expect(!(answered + later).contains { if case .announce = $0 { true } else { false } })
+        #expect(owner(state, of: moving) == state.desk.shown[external])
+        #expect(state.windows[moving]?.display == external)
+        #expect(state.windows[moving]?.visibility == .shown(frame: moved))
+    }
+
+    /// macOS moves windows between displays when one goes away or comes
+    /// back: that is a display change, which puts nothing back and changes
+    /// no membership (ADR-0010).
     @Test
-    func `a seated app's window moved onto the other display by another app stays free there, and no seat moves it`()
-        throws
-    {
+    func `on fixture A an unplug and a replug of the AW2724HF put no window back and change no membership`() throws {
+        let arrangement = Self.arrangements[0]
+        var state = desk(arrangement)
+        let before = memberships(state)
+        let macBookAlone = try #require(arrangement.displays.first { $0.id == macBook })
+        let notesOnTheMacBook = Fixtures.observation(
+            displays: [macBookAlone],
+            apps: [terminal(arrangement.onTheMacBook), notes(arrangement.movedToTheMacBook)])
+
+        let unplugged = state.handle(.observed(notesOnTheMacBook))
+        let settled = state.handle(.observed(notesOnTheMacBook))
+        let replugged = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: arrangement.displays,
+                    apps: [terminal(arrangement.onTheMacBook), notes(arrangement.movedToTheMacBook)])))
+
+        expectInvariantsHold(state)
+        let lines = (unplugged + settled + replugged).compactMap { effect -> String? in
+            if case .announce(let line) = effect { line } else { nil }
+        }
+        #expect(!lines.contains { $0.contains("moved back") })
+        #expect(memberships(state) == before)
+    }
+
+    /// Issue 04 owner answer 2.3 (consistency review): a crossing never seats
+    /// a window. Holds ⇧ so that the drop does not snap.
+    @Test
+    func `a seated app's window ⇧-dropped onto the other display stays free there, and no seat moves it`() throws {
         let arrangement = Self.arrangements[0]
         var state = desk(arrangement)
         let moving = try key(state, terminalBinding)
@@ -179,16 +321,22 @@ struct CrossingDisplaysTests {
             zone: [BundleID(rawValue: "com.apple.Terminal")]
         ]
         expectInvariantsHold(state)
+        let start = arrangement.onTheMacBook
         let moved = arrangement.movedToTheExternal
         let visible = try #require(arrangement.displays.first { $0.id == external }?.visibleFrame)
         #expect(visible.rect.contains(moved.rect))
 
+        let drop = dragAndDrop(
+            &state, 11, pid: 501, at: start, by: CGPoint(x: start.x + 100, y: start.y + 10),
+            to: CGPoint(x: moved.x + 100, y: moved.y + 10), shift: true)
         let effects = state.handle(
             .observed(
                 Fixtures.observation(
-                    displays: arrangement.displays, apps: [terminal(moved), notes(arrangement.onTheExternal)])))
+                    displays: arrangement.displays, apps: [terminal(drop.frame), notes(arrangement.onTheExternal)])))
 
         expectInvariantsHold(state)
+        #expect(drop.frame == moved)
+        #expect(drop.effects == [])
         #expect(effects == [])
         #expect(owner(state, of: moving) == state.workspaces[target].id)
         #expect(placement(state, of: moving) == .free(frame: moved, display: external))
@@ -246,27 +394,33 @@ struct CrossingDisplaysTests {
     }
 
     @Test(arguments: arrangements)
-    func `a native-tab swap whose new window is seen on the AW2724HF moves it to the workspace shown there`(
+    func `a native-tab swap whose new window is seen on the AW2724HF is put back on the MacBook`(
         arrangement: OwnerDesk
     ) throws {
         var state = desk(arrangement)
         let moving = try key(state, terminalBinding)
         let memberID = try #require(member(state, of: moving))
-        let target = state.desk.shown[external]
+        let source = state.desk.shown[macBook]
         let moved = arrangement.movedToTheExternal
         let swapped = Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: [Fixtures.window(12, moved)])
 
-        _ = state.handle(
+        let effects = state.handle(
             .observed(
                 Fixtures.observation(
                     displays: arrangement.displays, apps: [swapped, notes(arrangement.onTheExternal)])))
 
         expectInvariantsHold(state)
+        let binding = LiveBinding(pid: 501, processStart: 5_010, windowID: 12)
+        #expect(
+            effects == [
+                .restore(window: moving, binding: binding, frame: arrangement.onTheMacBook),
+                .announce("com.apple.Terminal moved back to \(macBook.key)"),
+            ])
         #expect(state.windows[moving]?.binding.windowID == 12)
-        #expect(owner(state, of: moving) == target)
+        #expect(owner(state, of: moving) == source)
         #expect(member(state, of: moving) == memberID)
-        #expect(placement(state, of: moving) == .free(frame: moved, display: external))
-        #expect(state.windows[moving]?.display == external)
+        #expect(placement(state, of: moving) == .free(frame: arrangement.onTheMacBook, display: macBook))
+        #expect(state.windows[moving]?.display == macBook)
     }
 
     @Test(arguments: arrangements)
@@ -304,12 +458,12 @@ struct CrossingDisplaysTests {
         let source = try index(state, of: owner(state, of: moving))
         state.workspaces[source].lastFocused = memberID
         expectInvariantsHold(state)
+        let start = arrangement.onTheMacBook
+        let moved = arrangement.movedToTheExternal
 
-        _ = state.handle(
-            .observed(
-                Fixtures.observation(
-                    displays: arrangement.displays,
-                    apps: [terminal(arrangement.movedToTheExternal), notes(arrangement.onTheExternal)])))
+        _ = dragAndDrop(
+            &state, 11, pid: 501, at: start, by: CGPoint(x: start.x + 100, y: start.y + 10),
+            to: CGPoint(x: moved.x + 100, y: moved.y + 10), shift: true)
 
         expectInvariantsHold(state)
         #expect(owner(state, of: moving) == state.desk.shown[external])
@@ -657,31 +811,37 @@ struct CrossingDisplaysTests {
     }
 
     /// Another app moving the window by Accessibility: no pointer event,
-    /// only the next observation.
+    /// only the next observation, which puts the window back.
     @Test(arguments: arrangements, [true, false])
-    func `the focused window seen on the other display takes the keyboard there and is sent back by the old number`(
+    func `the focused window another app moved onto the other display is put back and keeps the keyboard where it was`(
         arrangement: OwnerDesk, toTheExternal: Bool
     ) throws {
         var state = desk(arrangement)
         let binding = toTheExternal ? terminalBinding : notesBinding
         let moving = try key(state, binding)
-        let (from, to) = toTheExternal ? (macBook, external) : (external, macBook)
+        let from = toTheExternal ? macBook : external
         let apps =
             toTheExternal
             ? [terminal(arrangement.movedToTheExternal), notes(arrangement.onTheExternal)]
             : [terminal(arrangement.onTheMacBook), notes(arrangement.movedToTheMacBook)]
         focus(&state, last: binding)
+        let memberID = try #require(member(state, of: moving))
+        let source = try index(state, of: state.desk.shown[from])
 
         _ = state.handle(.observed(Fixtures.observation(displays: arrangement.displays, apps: apps)))
-        expectInvariantsHold(state)
 
-        try expectTheKeyboardFollows(
-            &state, moving, of: binding, from: from, to: to, among: arrangement.displays)
+        expectInvariantsHold(state)
+        #expect(owner(state, of: moving) == state.workspaces[source].id)
+        #expect(state.workspaces[source].lastFocused == memberID)
+        #expect(state.focusHistory.first == memberID)
+        #expect(state.focusedWindow == moving)
+        #expect(state.focusedDisplay == from)
     }
 
     /// The other window has the keyboard. By observation, a click on the
     /// bare desktop of the moving window's display makes that display the
-    /// focused one first; a drag's own mouse-down does the same.
+    /// focused one first; a drag's own mouse-down does the same. Only the
+    /// drag changes the window's workspace: the observation puts it back.
     @Test(arguments: arrangements, [(true, false), (false, false), (true, true), (false, true)])
     func
         `a window that crosses without the keyboard changes neither the most recently focused member nor the focused display`(
@@ -718,7 +878,7 @@ struct CrossingDisplaysTests {
 
         expectInvariantsHold(state)
         let target = try index(state, of: state.desk.shown[to])
-        #expect(owner(state, of: moving) == state.workspaces[target].id)
+        #expect(owner(state, of: moving) == state.desk.shown[byDrag ? to : from])
         #expect(state.workspaces[target].lastFocused == focusedMember)
         #expect(state.focusHistory.first == focusedMember)
         #expect(state.focusedWindow == focused)
@@ -890,33 +1050,36 @@ struct CrossingDisplaysTests {
     }
 
     @Test(arguments: arrangements)
-    func `during show all a member of a shown workspace moved to the other display moves to the workspace shown there`(
+    func `during show all a member of a shown workspace another app moved to the other display is put back`(
         arrangement: OwnerDesk
     ) throws {
         var state = desk(arrangement)
         let main = try #require(state.mainDisplay).id
         let other = main == macBook ? external : macBook
         // A member of the workspace the other display shows, moved onto the main display.
-        let moving = try key(state, other == external ? notesBinding : terminalBinding)
+        let binding = other == external ? notesBinding : terminalBinding
+        let moving = try key(state, binding)
+        let start = other == external ? arrangement.onTheExternal : arrangement.onTheMacBook
         let moved = main == macBook ? arrangement.movedToTheMacBook : arrangement.movedToTheExternal
         _ = state.handle(.newWorkspace)
         _ = state.handle(.setBuildMode(false))
-        let shownOnMain = try #require(state.desk.shown[main])
         _ = state.handle(.showAll)
         expectInvariantsHold(state)
         let memberID = try #require(member(state, of: moving))
+        let before = memberships(state)
         let apps =
             main == macBook
             ? [terminal(arrangement.onTheMacBook), notes(moved)]
             : [terminal(moved), notes(arrangement.onTheExternal)]
 
-        _ = state.handle(.observed(Fixtures.observation(displays: arrangement.displays, apps: apps)))
+        let effects = state.handle(.observed(Fixtures.observation(displays: arrangement.displays, apps: apps)))
 
         expectInvariantsHold(state)
-        #expect(owner(state, of: moving) == shownOnMain)
+        #expect(effects.first == .restore(window: moving, binding: binding, frame: start))
+        #expect(memberships(state) == before)
         #expect(member(state, of: moving) == memberID)
-        #expect(placement(state, of: moving) == .free(frame: moved, display: main))
-        #expect(state.windows[moving]?.display == main)
+        #expect(placement(state, of: moving) == .free(frame: start, display: other))
+        #expect(state.windows[moving]?.display == other)
     }
 
     // MARK: At a relaunch

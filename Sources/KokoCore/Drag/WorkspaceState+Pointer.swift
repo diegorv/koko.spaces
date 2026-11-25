@@ -57,7 +57,9 @@ extension WorkspaceState {
     /// with the cursor on another display than the window's own crosses to
     /// the workspace shown there with a free placement at the dropped frame
     /// (`cross`), when that frame is centred there too; otherwise it changes
-    /// nothing. A move with ⇧ or outside every zone, or any other resize,
+    /// nothing. Only a drop changes a window's workspace this way: one
+    /// another app or macOS moves is put back (`putBack`). A move with ⇧ or
+    /// outside every zone, or any other resize,
     /// records a free placement at the dropped frame on the window's own
     /// display (`TrackedWindow.display`) in the workspace it is a member of.
     /// Only in build mode on the build display (`seatsOnSnap`) does a snap
@@ -68,11 +70,14 @@ extension WorkspaceState {
     /// the bar is moved below it on the display it lands on
     /// (`Display.keptBelowBar`), recorded there and restored there.
     ///
-    /// A free frame whose centre is not on the window's own display is not
-    /// recorded (invariant 6); the next observation decides where the window
-    /// belongs, by its centre. A tall window dropped freely with the cursor
-    /// on one display and its centre on another is left to it, so that it
-    /// does not change workspace twice.
+    /// A free frame whose centre is not on the window's own display is never
+    /// recorded there (invariant 6): with the cursor on the window's own
+    /// display and the centre on another, the window crosses to the
+    /// workspace shown where its centre is, since the next observation puts
+    /// back a window that only it sees on another display (`putBack`). A
+    /// tall window dropped freely with the cursor on another display and
+    /// its centre on its own changes nothing, and the next observation
+    /// records it there; with its centre on no display, nothing changes.
     private mutating func drop() -> [Effect] {
         switch drag {
         case .idle, .armed: return []
@@ -109,7 +114,12 @@ extension WorkspaceState {
         {
             return restores
         }
-        guard own.frame.rect.contains(grab.frame.center) else { return [] }
+        if !own.frame.rect.contains(grab.frame.center) {
+            guard let holder = displays.first(where: { $0.frame.rect.contains(grab.frame.center) }) else { return [] }
+            let placed = holder.keptBelowBar(grab.frame)
+            cross(grab.window, to: holder, at: placed)
+            return placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)]
+        }
         let placed = own.keptBelowBar(grab.frame)
         workspaces[workspace].arrangements[configuration]?.placements[member] = .free(frame: placed, display: own.id)
         if seatsOnSnap(on: own.id), let app = workspaces[workspace].members[member]?.app {

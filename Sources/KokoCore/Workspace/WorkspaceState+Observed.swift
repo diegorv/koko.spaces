@@ -4,9 +4,10 @@ extension WorkspaceState {
     /// The `observed` rule (the spec's "Core rules"): diffs the observation
     /// against the state. New managed windows join the workspace shown on the
     /// display that holds their centre once the left mouse button is up,
-    /// gone windows leave, shown windows moved to a display other than their
-    /// own (`TrackedWindow.display`) cross to the workspace shown there
-    /// (`cross`) unless at their own park point, still being moved by koko or
+    /// gone windows leave, shown windows another app or macOS moved to a
+    /// display other than their own (`TrackedWindow.display`) are put back
+    /// (`putBack`), or in a few cases take that display (`keepsCrossing`),
+    /// unless at their own park point, still being moved by koko or
     /// held by koko's drag, a native-tab swap re-binds its window
     /// key (ADR-0004), and titles and left-alone states refresh. A window
     /// whose left-alone state ends out of place takes the desk with it (see
@@ -29,18 +30,21 @@ extension WorkspaceState {
     ///
     /// It first decides what each sighting means (`decide`), then applies
     /// that decision (`apply`). The effects end with one announcement when
-    /// any zoned window answered koko's restore larger than the frame koko
-    /// asked for (`Refresh.doesNotFit`): one line per window, in window-key
-    /// order, identical lines once.
+    /// any window was put back or any zoned window answered koko's restore
+    /// larger than the frame koko asked for (`Refresh.doesNotFit`): the
+    /// put-back lines first, then one size line per window, each in
+    /// window-key order, identical lines once.
     mutating func observe(_ observation: Observation, allowsCrossings: Bool = true, seatsNewcomers: Bool = true)
         -> [Effect]
     {
         guard isLaunched, !observation.isSessionLocked, !observation.displays.isEmpty else { return [] }
         guard let decision = decide(observation, allowsCrossings: allowsCrossings) else { return [] }
-        let effects = apply(decision, of: observation, seatsNewcomers: seatsNewcomers)
+        let (effects, putBackLines) = apply(decision, of: observation, seatsNewcomers: seatsNewcomers)
         var lines: [String] = []
-        for key in decision.misfits.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
-            guard let line = decision.misfits[key], !lines.contains(line) else { continue }
+        let misfitLines = decision.misfits.keys.sorted(by: { $0.rawValue < $1.rawValue }).compactMap {
+            decision.misfits[$0]
+        }
+        for line in putBackLines + misfitLines where !lines.contains(line) {
             lines.append(line)
         }
         return lines.isEmpty ? effects : effects + [.announce(lines.joined(separator: "\n"))]
@@ -63,8 +67,9 @@ extension WorkspaceState {
         /// without, that no tab swap explains.
         let gone: Set<WindowKey>
         /// Tracked windows now centred on a display other than their own
-        /// (`Refresh.crosses`), with that display and their frame there.
-        let crossings: [WindowKey: (display: Display, frame: Frame)]
+        /// (`Refresh.crosses`), with that display, their frame there and
+        /// whether it answers koko's put-back.
+        let crossings: [WindowKey: (display: Display, frame: Frame, isAnswer: Bool)]
         /// A gone window and the one new window of its app that is the same
         /// window with a new id (ADR-0004).
         let tabSwaps: [(window: WindowKey, candidate: WindowCandidate)]
@@ -137,13 +142,13 @@ extension WorkspaceState {
 
         var joining: [Newcomer] = []
         var strays: [(app: ObservedApp, candidate: WindowCandidate)] = []
-        var crossings: [WindowKey: (display: Display, frame: Frame)] = [:]
+        var crossings: [WindowKey: (display: Display, frame: Frame, isAnswer: Bool)] = [:]
         var escaped: Set<WindowKey> = []
         var misfits: [WindowKey: String] = [:]
         func record(_ outcome: Refresh, of key: WindowKey, app: ObservedApp, answer: Frame) {
             switch outcome {
             case .stays: break
-            case .crosses(let display, let frame): crossings[key] = (display, frame)
+            case .crosses(let display, let frame, let isAnswer): crossings[key] = (display, frame, isAnswer)
             case .escaped: escaped.insert(key)
             case .doesNotFit(let asked):
                 misfits[key] = Self.zoneSizeLine(app: app.name ?? app.bundleID.rawValue, answer: answer, asked: asked)
@@ -226,10 +231,13 @@ extension WorkspaceState {
     }
 
     /// The second step of `observe`: carries out `decision` and returns the
-    /// effects. Tab swaps re-bind and refresh their window, gone windows are
-    /// forgotten, the frontmost window takes the focus, windows on another
-    /// display cross, comebacks are followed and, after a display change, the
-    /// desk is re-asserted; then, once the left mouse button is up, newcomers
+    /// effects, and the put-back HUD lines. Tab swaps re-bind and refresh
+    /// their window, gone windows are forgotten, the frontmost window takes
+    /// the focus, windows on another display that keep the crossing
+    /// (`keepsCrossing`) cross, comebacks are followed and, after a display
+    /// change, the desk is re-asserted; then, once the left mouse button is
+    /// up, the other windows on another display are put back (`putBack`),
+    /// their restores right after the bar's, newcomers
     /// join and, with `seatsNewcomers`, go to their app's seat
     /// (`seatNewcomer`); with the displays settled, a ruled newcomer
     /// (`ruledWorkspace`) joins its rule's workspace instead, and the desk
@@ -243,7 +251,7 @@ extension WorkspaceState {
     /// the rule's moves follow, then the re-parks, then one focus: the
     /// rule's when it switched the desk, else the comeback's.
     private mutating func apply(_ decision: Decision, of observation: Observation, seatsNewcomers: Bool)
-        -> [Effect]
+        -> (effects: [Effect], putBackLines: [String])
     {
         let main = decision.main
         let isSettled = decision.isSettled
@@ -256,7 +264,7 @@ extension WorkspaceState {
                 allowsCrossings: decision.allowsCrossings)
             {
             case .stays, .doesNotFit: break
-            case .crosses(let display, let frame): crossings[swap.window] = (display, frame)
+            case .crosses(let display, let frame, let isAnswer): crossings[swap.window] = (display, frame, isAnswer)
             case .escaped: escaped.insert(swap.window)
             }
         }
@@ -268,9 +276,14 @@ extension WorkspaceState {
             takeFrontmostFocus(from: observation)
             followDesktopClick(from: observation)
         }
+        var outsideMoves: [WindowKey] = []
         for key in crossings.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
             guard let crossing = crossings[key] else { continue }
-            cross(key, to: crossing.display, at: crossing.frame)
+            if crossing.isAnswer || keepsCrossing(key, to: crossing.display) {
+                cross(key, to: crossing.display, at: crossing.frame)
+            } else {
+                outsideMoves.append(key)
+            }
         }
         // Followed whatever the button, since the left-alone states are
         // already refreshed, and before new windows join, so that they join
@@ -284,7 +297,16 @@ extension WorkspaceState {
         // A tab torn out of a browser is a new window while the button is
         // still down; it joins on the first observation after the drop (story 68).
         // Story 55: nothing is pulled from the user's hand.
-        guard !observation.isLeftMouseDown else { return moves + comeback.focus }
+        // An outside move seen with the button down is seen again once it
+        // is up, since `refresh` adopted nothing for it.
+        guard !observation.isLeftMouseDown else { return (moves + comeback.focus, []) }
+        var putBacks: [Effect] = []
+        var lines: [String] = []
+        for key in outsideMoves {
+            guard let putBack = putBack(key, of: observation) else { continue }
+            putBacks.append(putBack.restore)
+            lines.append(putBack.line)
+        }
         var seated: [Effect] = []
         var ruled: [WindowKey] = []
         for newcomer in decision.newcomers {
@@ -317,8 +339,57 @@ extension WorkspaceState {
             return .park(window: key, binding: window.binding, position: parkPosition(of: window, on: display))
         }
         let isRestore = { (effect: Effect) in if case .restore = effect { true } else { false } }
-        return belowBar + moves.filter(isRestore) + seated + moves.filter { !isRestore($0) } + rule.moves + reparks
-            + (rule.focus ?? comeback.focus)
+        let effects =
+            belowBar + putBacks + moves.filter(isRestore) + seated + moves.filter { !isRestore($0) } + rule.moves
+            + reparks + (rule.focus ?? comeback.focus)
+        return (effects, lines)
+    }
+
+    /// Whether a shown window seen centred on `display`, not its own, still
+    /// takes that display as a crossing (`cross`) rather than being put back
+    /// (`putBack`): during show all a member of a hidden workspace, on
+    /// screen only because of show all (it takes the display, not the
+    /// workspace); a member of the workspace `display` already shows, whose
+    /// own display only lagged behind; a window left alone, which koko never
+    /// moves; and one whose own display is not connected.
+    private func keepsCrossing(_ key: WindowKey, to display: Display) -> Bool {
+        guard let window = windows[key], let owner = owner(of: key) else { return true }
+        let workspace = workspaces[owner].id
+        return (desk.view == .showingAll && isHidden(workspace)) || desk.shown[display.id] == workspace
+            || window.isLeftAlone || !displays.contains { $0.id == window.display }
+    }
+
+    /// Puts back a shown window another app or macOS moved onto another
+    /// display (crossings-and-rules owner decision 1): only the owner's own
+    /// drag changes a window's workspace (`drop`). The window keeps its
+    /// workspace, member, placements and display, and is restored to where
+    /// its placement in the current configuration puts it on its own
+    /// display (`frame(of:window:in:on:)`), or to its last shown frame
+    /// there without one. Returns that restore and its HUD line, "<app>
+    /// moved back to <display>", with the app's name as `observation`
+    /// reports it, else its bundle id. Its restore in flight
+    /// (`Observation.windowsBeingMoved`) makes `refresh` ignore later
+    /// sightings until it lands, so one crossing gives one restore. A
+    /// window that answers this restore (`TrackedWindow.putBackFrame`) still
+    /// on the other display (its app refused the move or moved it back at
+    /// once) crosses (`cross`) instead of being put back again, so koko
+    /// does not restore and announce it on every scan.
+    private mutating func putBack(_ key: WindowKey, of observation: Observation) -> (restore: Effect, line: String)? {
+        guard let window = windows[key], case .shown(let last) = window.visibility,
+            let own = displays.first(where: { $0.id == window.display }), let owner = owner(of: key),
+            let member = workspaces[owner].members.values.first(where: { $0.window == key })?.id
+        else { return nil }
+        let placement = workspaces[owner].arrangements[currentConfiguration]?.placements[member]
+        let frame =
+            placement.flatMap { self.frame(of: $0, window: key, in: workspaces[owner], on: own) }
+            ?? self.frame(last, mappedOnto: own)
+        windows[key]?.visibility = .shown(frame: frame)
+        windows[key]?.putBackFrame = frame
+        let app = observation.apps.first { $0.pid == window.binding.pid }?.name ?? window.fingerprint.app.rawValue
+        return (
+            .restore(window: key, binding: window.binding, frame: frame),
+            "\(app) moved back to \(own.name ?? own.id.key)"
+        )
     }
 
     /// No window sits over the bar (MVP 03 Issue 24): every tracked window
@@ -406,8 +477,10 @@ extension WorkspaceState {
         case stays
         /// It is shown and now centred, at `frame`, on `display`, which is
         /// not its own, with the displays settled, and not at its own park
-        /// point, still being moved by koko or held by koko's drag.
-        case crosses(Display, frame: Frame)
+        /// point, still being moved by koko or held by koko's drag;
+        /// `isAnswer` when it is the answer to koko's put-back
+        /// (`TrackedWindow.putBackFrame`).
+        case crosses(Display, frame: Frame, isAnswer: Bool)
         /// It is parked, yet centred on a display away from its park point.
         case escaped
         /// It stays, and it is zoned and answered koko's restore to `asked`
@@ -458,8 +531,8 @@ extension WorkspaceState {
     /// asked for its offset frame.
     /// A shown window centred on another
     /// connected display crosses there, unless it is at its own park point or
-    /// koko's drag holds it (`drag`), when the drop decides; its frame is
-    /// adopted by the crossing (`cross`), not here.
+    /// koko's drag holds it (`drag`), when the drop decides; `apply` puts it
+    /// back or adopts its frame (`cross`), not here.
     private mutating func refresh(
         _ key: WindowKey, from candidate: WindowCandidate, main: Display, observation: Observation,
         isSettled: Bool, allowsCrossings: Bool
@@ -484,6 +557,8 @@ extension WorkspaceState {
         if observation.windowsBeingMoved.contains(key) { return .stays }
         let answered = window.unansweredRestore
         window.unansweredRestore = nil
+        let answersPutBack = answered != nil && answered == window.putBackFrame
+        if answered != nil { window.putBackFrame = nil }
         if let display = displays.first(where: { $0.id == window.display }), display.frame.rect.contains(centre) {
             window.visibility = .shown(frame: candidate.frame)
             // Out of its park position for good: a stale one must not match a later frame.
@@ -522,7 +597,7 @@ extension WorkspaceState {
         guard isSettled, allowsCrossings,
             let destination = displays.first(where: { $0.id != window.display && $0.frame.rect.contains(centre) })
         else { return .stays }
-        return .crosses(destination, frame: candidate.frame)
+        return .crosses(destination, frame: candidate.frame, isAnswer: answersPutBack)
     }
 
     /// A free window's placement follows a move or resize koko did not make

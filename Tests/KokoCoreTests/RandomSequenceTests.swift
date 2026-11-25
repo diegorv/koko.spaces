@@ -37,7 +37,8 @@ struct RandomSequenceTests {
     /// every display and was rescued, survived a crash, a quit or a reboot,
     /// or was dragged, snapped, put in a zone by a hotkey or by its key
     /// (`koko zone --window`) or placed freely, changed workspace by
-    /// crossing to another display, seen there or dropped there,
+    /// crossing to another display dropped there, was put back from
+    /// another display it was seen on,
     /// or moved by a new template, in which no workspace changed its active
     /// variant, none gained, renamed or lost a variant by the CLI's twins
     /// (`koko variant-add`, `variant-rename`, `variant-delete`), no app was
@@ -129,7 +130,7 @@ struct RandomSequenceTests {
         var seatedJoins = 0
         var gathers = 0
         var freeDrops = 0
-        var crossingsByObservation = 0
+        var putBacks = 0
         var crossingsByDrop = 0
         var plugs = 0
         var unplugs = 0
@@ -175,7 +176,11 @@ struct RandomSequenceTests {
             }
             switch event {
             case .observed(let observation):
-                if effects.contains(where: { if case .announce = $0 { true } else { false } }) { zoneSizeReports += 1 }
+                let lines = effects.compactMap { effect -> String? in
+                    if case .announce(let line) = effect { line } else { nil }
+                }
+                if lines.contains(where: { $0.contains("doesn't fit its zone") }) { zoneSizeReports += 1 }
+                if lines.contains(where: { $0.contains(" moved back to ") }) { putBacks += 1 }
                 reparks += effects.count { if case .park = $0 { true } else { false } }
                 parkedSeenOnAnotherDisplay += Self.parkedWindowsKept(
                     onAnotherDisplayIn: observation, before: before, after: state)
@@ -188,7 +193,6 @@ struct RandomSequenceTests {
                     before.windows[$0.key] == nil && $0.display != state.mainDisplay?.id
                 }
                 leaves += before.windows.keys.count { state.windows[$0] == nil }
-                crossingsByObservation += Self.windowsThatChangedWorkspace(before: before, after: state)
                 tabSwaps += state.windows.values.count {
                     before.windows[$0.key].map(\.binding.windowID) ?? $0.binding.windowID != $0.binding.windowID
                 }
@@ -484,7 +488,7 @@ struct RandomSequenceTests {
         #expect(seatedJoins > 0, "seed \(seed)")
         #expect(gathers > 0, "seed \(seed)")
         #expect(freeDrops > 0, "seed \(seed)")
-        #expect(crossingsByObservation > 0, "seed \(seed)")
+        #expect(putBacks > 0, "seed \(seed)")
         #expect(crossingsByDrop > 0, "seed \(seed)")
         #expect(plugs > 0, "seed \(seed)")
         #expect(unplugs > 0, "seed \(seed)")
