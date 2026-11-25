@@ -66,36 +66,40 @@ extension WorkspaceState {
     }
 
     /// The `chooseTemplate` rule, the build-mode panel's picker:
-    /// `applyTemplate` on `display` when it is the build display. Any other
-    /// display (outside build mode there is none) changes nothing.
+    /// `applyTemplate` to the workspace shown on `display` when it is the
+    /// build display. Any other display (outside build mode there is none)
+    /// changes nothing.
     mutating func chooseTemplate(_ template: Template, on display: DisplayID) -> [Effect] {
-        guard display == desk.buildDisplay else { return [] }
-        return applyTemplate(template, on: display)
+        guard display == desk.buildDisplay, let workspace = desk.shown[display] else { return [] }
+        return applyTemplate(template, to: workspace)
     }
 
     /// The `applyTemplate` rule (`koko template`, and the body of
     /// `chooseTemplate`): a copy of `template` with new zone ids and the
     /// template's accordion marks replaces the zone layout, and its marks,
-    /// of the active variant of the workspace shown on `display`, for the
-    /// current display configuration only (UX-8). Each member in a zone,
-    /// whatever display its placement names, moves to the new zone that
-    /// overlaps its old one most (the first of those equal within a
-    /// tolerance, `ZoneLayout.zone(overlappingMost:)`), and a shown window
-    /// that is not left alone is restored to its `zoneFrame` there in
-    /// `display`'s visible frame, in window-key order. Free placements stay.
-    /// Build mode is neither needed nor entered. A template with no zones,
-    /// show all, a display that is not connected or shows no workspace
-    /// changes nothing.
-    mutating func applyTemplate(_ template: Template, on display: DisplayID) -> [Effect] {
-        guard !template.zones.isEmpty, desk.view != .showingAll,
-            let shown = displays.first(where: { $0.id == display }),
-            let workspace = workspaces.firstIndex(where: { $0.id == desk.shown[display] })
+    /// of the active variant of workspace `id`, for the current display
+    /// configuration only (UX-8). Each member in a zone, whatever display
+    /// its placement names, moves to the new zone that overlaps its old one
+    /// most (the first of those equal within a tolerance,
+    /// `ZoneLayout.zone(overlappingMost:)`). When a display shows the
+    /// workspace, a shown window that is not left alone is restored to its
+    /// `zoneFrame` there in that display's visible frame, in window-key
+    /// order; a hidden workspace gets no effect, and its next switch
+    /// restores its windows in the new zones. Free placements stay. Build
+    /// mode is neither needed nor entered. A template with no zones, a
+    /// workspace that does not exist, or show all while a display shows
+    /// the workspace changes nothing.
+    mutating func applyTemplate(_ template: Template, to id: WorkspaceID) -> [Effect] {
+        let shownOn = desk.shown.first { $0.value == id }?.key
+        guard !template.zones.isEmpty, shownOn == nil || desk.view != .showingAll,
+            let workspace = workspaces.firstIndex(where: { $0.id == id })
         else { return [] }
         let configuration = currentConfiguration
         var arrangement =
             workspaces[workspace].arrangements[configuration] ?? Arrangement(zoneLayout: nil, placements: [:])
         let zones = arrangement.replaceZones(with: template.zones, accordions: template.accordions, ids: &nextIDs)
         workspaces[workspace].arrangements[configuration] = arrangement
+        guard let shown = displays.first(where: { $0.id == shownOn }) else { return [] }
 
         // After the new arrangement is stored, so accordion counts come from the new layout.
         var moved: [WindowKey: Frame] = [:]

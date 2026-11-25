@@ -381,31 +381,31 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["template", "Thirds", "--display", "focused"],
+            ["template", "Thirds", "--workspace", "2"],
             CommandParser.Parsed.socket(
-                .template(name: "Thirds", display: "focused", isDryRun: false, ifRevision: nil), json: false)
+                .template(name: "Thirds", workspace: "2", isDryRun: false, ifRevision: nil), json: false)
         ),
         (
-            ["template", "60 / 40", "--display", "main", "--dry-run", "--json", "--if-rev", "1:2"],
-            .socket(.template(name: "60 / 40", display: "main", isDryRun: true, ifRevision: "1:2"), json: true)
+            ["template", "60 / 40", "--workspace", "Mail", "--dry-run", "--json", "--if-rev", "1:2"],
+            .socket(.template(name: "60 / 40", workspace: "Mail", isDryRun: true, ifRevision: "1:2"), json: true)
         ),
         (
-            ["variant", "2", "--display", "main"],
-            .socket(.variant(variant: "2", display: "main", isDryRun: false, ifRevision: nil), json: false)
+            ["variant", "2", "--workspace", "Mail"],
+            .socket(.variant(variant: "2", workspace: "Mail", isDryRun: false, ifRevision: nil), json: false)
         ),
         (
-            ["variant", "--display", "2", "stacked", "--json"],
-            .socket(.variant(variant: "stacked", display: "2", isDryRun: false, ifRevision: nil), json: true)
+            ["variant", "--workspace", "id:9", "stacked", "--json"],
+            .socket(.variant(variant: "stacked", workspace: "id:9", isDryRun: false, ifRevision: nil), json: true)
         ),
         (
-            ["variant", "2", "--gather", "--display", "main"],
+            ["variant", "2", "--gather", "--workspace", "Mail"],
             .socket(
-                .variant(variant: "2", display: "main", gathers: true, isDryRun: false, ifRevision: nil), json: false)
+                .variant(variant: "2", workspace: "Mail", gathers: true, isDryRun: false, ifRevision: nil), json: false)
         ),
         (
-            ["variant", "--gather", "--dry-run", "--display", "focused", "Code"],
+            ["variant", "--gather", "--dry-run", "--workspace", "2", "Code"],
             .socket(
-                .variant(variant: "Code", display: "focused", gathers: true, isDryRun: true, ifRevision: nil),
+                .variant(variant: "Code", workspace: "2", gathers: true, isDryRun: true, ifRevision: nil),
                 json: false)
         ),
         (["templates"], .socket(.templates, json: false)),
@@ -436,20 +436,22 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["save", "Reading", "--display", "focused"],
+            ["save", "Reading", "--workspace", "2"],
             CommandParser.Parsed.socket(
-                .save(name: "Reading", overwrite: false, display: "focused", isDryRun: false, ifRevision: nil),
+                .save(name: "Reading", overwrite: false, workspace: "2", isDryRun: false, ifRevision: nil),
                 json: false)
         ),
         (
-            ["save", "reading", "--overwrite", "--display", "main", "--dry-run", "--json", "--if-rev", "1:2"],
+            ["save", "reading", "--overwrite", "--workspace", "Mail", "--dry-run", "--json", "--if-rev", "1:2"],
             .socket(
-                .save(name: "reading", overwrite: true, display: "main", isDryRun: true, ifRevision: "1:2"), json: true)
+                .save(name: "reading", overwrite: true, workspace: "Mail", isDryRun: true, ifRevision: "1:2"),
+                json: true)
         ),
         (
-            ["save", "--display", "main", "--", "-wide-"],
+            ["save", "--workspace", "Mail", "--", "-wide-"],
             .socket(
-                .save(name: "-wide-", overwrite: false, display: "main", isDryRun: false, ifRevision: nil), json: false)
+                .save(name: "-wide-", overwrite: false, workspace: "Mail", isDryRun: false, ifRevision: nil),
+                json: false)
         ),
         (["save", "--help"], .help),
         (["save", "Reading", "-h"], .help),
@@ -554,28 +556,29 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["variant-add", "wide", "--display", "focused"],
+            ["variant-add", "wide", "--workspace", "2"],
             CommandParser.Parsed.socket(
-                .variantAdd(name: "wide", display: "focused", isDryRun: false, ifRevision: nil), json: false)
+                .variantAdd(name: "wide", workspace: "2", isDryRun: false, ifRevision: nil), json: false)
         ),
         (
-            ["variant-rename", "2", "tall", "--display", "main", "--json"],
+            ["variant-rename", "2", "tall", "--workspace", "Mail", "--json"],
             .socket(
-                .variantRename(variant: "2", name: "tall", display: "main", isDryRun: false, ifRevision: nil),
+                .variantRename(variant: "2", name: "tall", workspace: "Mail", isDryRun: false, ifRevision: nil),
                 json: true)
         ),
         (
-            ["variant-delete", "stacked", "--yes", "--if-rev", "68444:13", "--display", "2"],
+            ["variant-delete", "stacked", "--yes", "--if-rev", "68444:13", "--workspace", "id:9"],
             .socket(
-                .variantDelete(variant: "stacked", display: "2", isDryRun: false, ifRevision: "68444:13"), json: false)
+                .variantDelete(variant: "stacked", workspace: "id:9", isDryRun: false, ifRevision: "68444:13"),
+                json: false)
         ),
         (
-            ["variant-delete", "2", "--dry-run", "--display", "main"],
-            .socket(.variantDelete(variant: "2", display: "main", isDryRun: true, ifRevision: nil), json: false)
+            ["variant-delete", "2", "--dry-run", "--workspace", "Mail"],
+            .socket(.variantDelete(variant: "2", workspace: "Mail", isDryRun: true, ifRevision: nil), json: false)
         ),
         (
-            ["variant-add", "--display", "main", "--", "-wide-"],
-            .socket(.variantAdd(name: "-wide-", display: "main", isDryRun: false, ifRevision: nil), json: false)
+            ["variant-add", "--workspace", "Mail", "--", "-wide-"],
+            .socket(.variantAdd(name: "-wide-", workspace: "Mail", isDryRun: false, ifRevision: nil), json: false)
         ),
         (["variant-add", "--help"], .help),
         (["variant-rename", "2", "-h"], .help),
@@ -602,7 +605,7 @@ struct CommandParserTests {
         (["variant-rename", "2", "tall", "--yes"], "unknown option for variant-rename: --yes"),
         (["variant-delete", "2", "--yes", "--window", "7"], "unknown option for variant-delete: --window"),
         (["variant-add", "wide", "--window", "7"], "unknown option for variant-add: --window"),
-        (["variant-add", "wide", "--display"], "--display needs a value"),
+        (["variant-add", "wide", "--workspace"], "--workspace needs a value"),
         (["variant", "2", "--yes"], "unknown option for variant: --yes"),
     ])
     func `variant-delete needs --yes unless it is a dry run, and a blank or missing name is a usage error`(
@@ -615,58 +618,58 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["seat", "com.tinyspeck.slackmacgap", "2", "--display", "focused"],
+            ["seat", "com.tinyspeck.slackmacgap", "2", "--workspace", "2"],
             CommandParser.Parsed.socket(
                 .seat(
-                    app: "com.tinyspeck.slackmacgap", zone: 2, variant: nil, display: "focused", isDryRun: false,
+                    app: "com.tinyspeck.slackmacgap", zone: 2, variant: nil, workspace: "2", isDryRun: false,
                     ifRevision: nil), json: false)
         ),
         (
-            ["seat", "com.tinyspeck.slackmacgap", "2", "--variant", "2", "--display", "main"],
+            ["seat", "com.tinyspeck.slackmacgap", "2", "--variant", "2", "--workspace", "Mail"],
             .socket(
                 .seat(
-                    app: "com.tinyspeck.slackmacgap", zone: 2, variant: "2", display: "main", isDryRun: false,
+                    app: "com.tinyspeck.slackmacgap", zone: 2, variant: "2", workspace: "Mail", isDryRun: false,
                     ifRevision: nil), json: false)
         ),
         (
             [
-                "seat", "com.tinyspeck.slackmacgap", "1", "--variant", "Comms", "--dry-run", "--json", "--display",
-                "main",
+                "seat", "com.tinyspeck.slackmacgap", "1", "--variant", "Comms", "--dry-run", "--json", "--workspace",
+                "Mail",
             ],
             .socket(
                 .seat(
-                    app: "com.tinyspeck.slackmacgap", zone: 1, variant: "Comms", display: "main", isDryRun: true,
+                    app: "com.tinyspeck.slackmacgap", zone: 1, variant: "Comms", workspace: "Mail", isDryRun: true,
                     ifRevision: nil), json: true)
         ),
         (
-            ["unseat", "com.tinyspeck.slackmacgap", "--if-rev", "68444:13", "--display", "focused"],
+            ["unseat", "com.tinyspeck.slackmacgap", "--if-rev", "68444:13", "--workspace", "2"],
             .socket(
                 .unseat(
-                    app: "com.tinyspeck.slackmacgap", variant: nil, display: "focused", isDryRun: false,
+                    app: "com.tinyspeck.slackmacgap", variant: nil, workspace: "2", isDryRun: false,
                     ifRevision: "68444:13"), json: false)
         ),
         (
             [
-                "seat", "--json", "--variant", "2", "com.tinyspeck.slackmacgap", "--display", "2", "3", "--if-rev",
+                "seat", "--json", "--variant", "2", "com.tinyspeck.slackmacgap", "--workspace", "id:9", "3", "--if-rev",
                 "1:2",
             ],
             .socket(
                 .seat(
-                    app: "com.tinyspeck.slackmacgap", zone: 3, variant: "2", display: "2", isDryRun: false,
+                    app: "com.tinyspeck.slackmacgap", zone: 3, variant: "2", workspace: "id:9", isDryRun: false,
                     ifRevision: "1:2"), json: true)
         ),
         (
-            ["unseat", "--display", "main", "--variant", "Comms", "--dry-run", "com.tinyspeck.slackmacgap"],
+            ["unseat", "--workspace", "Mail", "--variant", "Comms", "--dry-run", "com.tinyspeck.slackmacgap"],
             .socket(
                 .unseat(
-                    app: "com.tinyspeck.slackmacgap", variant: "Comms", display: "main", isDryRun: true,
+                    app: "com.tinyspeck.slackmacgap", variant: "Comms", workspace: "Mail", isDryRun: true,
                     ifRevision: nil), json: false)
         ),
         (["seat", "--help"], .help),
         (["seat", "com.a", "1", "-h"], .help),
         (["unseat", "--help"], .help),
     ])
-    func `seat and unseat take their arguments, --variant, --display and the mutation flags`(
+    func `seat and unseat take their arguments, --variant, --workspace and the mutation flags`(
         arguments: [String], expected: CommandParser.Parsed
     ) {
         #expect(CommandParser.parse(arguments) == expected)
@@ -973,9 +976,7 @@ struct CommandParserTests {
     /// Each display-scoped command with every other argument it needs, and
     /// no `--display`.
     private static let displayScoped: [[String]] = [
-        ["switch", "2"], ["new", "--name", "Mail"], ["delete", "3", "--yes"], ["template", "Halves"],
-        ["variant", "2"], ["variant-add", "wide"], ["variant-rename", "2", "tall"], ["variant-delete", "2", "--yes"],
-        ["save", "Reading"], ["seat", "com.tinyspeck.slackmacgap", "2"], ["unseat", "com.tinyspeck.slackmacgap"],
+        ["switch", "2"], ["new", "--name", "Mail"], ["delete", "3", "--yes"],
     ]
 
     @Test(arguments: displayScoped, [false, true])
@@ -991,6 +992,39 @@ struct CommandParserTests {
         #expect(CommandParser.parse([arguments[0], "-h"]) == .help)
     }
 
+    // MARK: --workspace is required
+
+    /// Each workspace-scoped command with every other argument it needs, and
+    /// no `--workspace`.
+    private static let workspaceScoped: [[String]] = [
+        ["template", "Halves"], ["variant", "2"], ["variant-add", "wide"], ["variant-rename", "2", "tall"],
+        ["variant-delete", "2", "--yes"], ["save", "Reading"], ["seat", "com.tinyspeck.slackmacgap", "2"],
+        ["unseat", "com.tinyspeck.slackmacgap"],
+    ]
+
+    @Test(arguments: workspaceScoped, [false, true])
+    func `a workspace-scoped command without --workspace, or with --display, is a usage error, also with --dry-run`(
+        arguments: [String], isDryRun: Bool
+    ) {
+        let dryRun = isDryRun ? ["--dry-run"] : []
+        let command = arguments[0]
+        expectUsage(arguments + dryRun, problem: "\(command) needs --workspace <workspace>")
+        for display in [["--display", "main"], ["--display"]] {
+            expectUsage(
+                arguments + dryRun + ["--workspace", "2"] + display,
+                problem: "\(command) takes --workspace, not --display")
+            expectUsage(
+                [command] + display + arguments.dropFirst() + dryRun,
+                problem: "\(command) takes --workspace, not --display")
+        }
+    }
+
+    @Test(arguments: workspaceScoped)
+    func `a workspace-scoped command's --help needs no --workspace`(arguments: [String]) {
+        #expect(CommandParser.parse(arguments + ["--help"]) == .help)
+        #expect(CommandParser.parse([arguments[0], "-h"]) == .help)
+    }
+
     @Test(arguments: ["focused", "main", "2", displayKey])
     func `switch takes each kind of display selector`(display: String) {
         #expect(CommandParser.parse(["switch", "2", "--display", display]) == Self.switching("2", display: display))
@@ -1002,7 +1036,7 @@ struct CommandParserTests {
     /// the name goes.
     private static let naming: [[String]] = [
         ["rename", "2", "<name>"], ["new", "--name", "<name>", "--display", "focused"],
-        ["variant-add", "<name>", "--display", "focused"], ["variant-rename", "2", "<name>", "--display", "focused"],
+        ["variant-add", "<name>", "--workspace", "2"], ["variant-rename", "2", "<name>", "--workspace", "2"],
     ]
 
     /// A name, and the name the usage error gives for it, nil when it is sent.

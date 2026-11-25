@@ -134,13 +134,15 @@ extension WorkspaceState {
         return activateVariant(index, ofWorkspaceAt: workspace)
     }
 
-    /// The `applyVariant` rule (`koko variant`): the workspace shown on
-    /// `display` is arranged by its variant at `index` (`activateVariant`),
-    /// as `chooseVariant` does, with no build display needed and build mode
-    /// not entered. Show all, a display that shows no workspace, or an index
-    /// with no variant, changes nothing.
-    mutating func applyVariant(_ index: Int, on display: DisplayID) -> [Effect] {
-        guard desk.view != .showingAll, let workspace = workspaces.firstIndex(where: { $0.id == desk.shown[display] })
+    /// The `applyVariant` rule (`koko variant`): workspace `id`, shown on
+    /// any display or hidden, is arranged by its variant at `index`
+    /// (`activateVariant`), as `chooseVariant` does, with no build display
+    /// needed and build mode not entered. A workspace that does not exist,
+    /// an index with no variant, or show all while a display shows the
+    /// workspace, changes nothing.
+    mutating func applyVariant(_ index: Int, to id: WorkspaceID) -> [Effect] {
+        guard let workspace = workspaces.firstIndex(where: { $0.id == id }),
+            isHidden(id) || desk.view != .showingAll
         else { return [] }
         return activateVariant(index, ofWorkspaceAt: workspace)
     }
@@ -158,11 +160,11 @@ extension WorkspaceState {
     }
 
     /// The `createVariant` rule (`koko variant-add`): the CLI's unguarded
-    /// twin of `addVariant`, for the workspace shown on `display`, with no
-    /// build display needed and build mode not entered. A display that
-    /// shows no workspace changes nothing.
-    mutating func createVariant(named name: String, on display: DisplayID) -> [Effect] {
-        guard let workspace = workspaceIndex(shownOn: display) else { return [] }
+    /// twin of `addVariant`, for workspace `id`, shown or hidden, with no
+    /// build display needed and build mode not entered. A workspace that
+    /// does not exist changes nothing.
+    mutating func createVariant(named name: String, in id: WorkspaceID) -> [Effect] {
+        guard let workspace = workspaces.firstIndex(where: { $0.id == id }) else { return [] }
         return addVariant(named: name, toWorkspaceAt: workspace)
     }
 
@@ -177,10 +179,10 @@ extension WorkspaceState {
     }
 
     /// The `nameVariant` rule (`koko variant-rename`): the CLI's unguarded
-    /// twin of `renameVariant`, for the workspace shown on `display`, with
-    /// no build display needed.
-    mutating func nameVariant(_ index: Int, to name: String, on display: DisplayID) -> [Effect] {
-        guard let workspace = workspaceIndex(shownOn: display) else { return [] }
+    /// twin of `renameVariant`, for workspace `id`, shown or hidden, with no
+    /// build display needed.
+    mutating func nameVariant(_ index: Int, to name: String, in id: WorkspaceID) -> [Effect] {
+        guard let workspace = workspaces.firstIndex(where: { $0.id == id }) else { return [] }
         return renameVariant(index, to: name, ofWorkspaceAt: workspace)
     }
 
@@ -198,14 +200,14 @@ extension WorkspaceState {
     }
 
     /// The `removeVariant` rule (`koko variant-delete`): the CLI's unguarded
-    /// twin of `deleteVariant`, for the workspace shown on `display`, with
-    /// no build display needed. During show all, deleting the active
-    /// variant changes nothing, as `applyVariant` does, since it would
-    /// arrange the windows; deleting another one moves no window and goes
-    /// ahead.
-    mutating func removeVariant(_ index: Int, on display: DisplayID) -> [Effect] {
-        guard let workspace = workspaceIndex(shownOn: display),
-            desk.view != .showingAll || index != workspaces[workspace].activeVariant
+    /// twin of `deleteVariant`, for workspace `id`, shown or hidden, with no
+    /// build display needed. During show all, deleting the active variant
+    /// of a workspace a display shows changes nothing, as `applyVariant`
+    /// does, since it would arrange the windows; deleting another one, or
+    /// one of a hidden workspace, moves no window and goes ahead.
+    mutating func removeVariant(_ index: Int, in id: WorkspaceID) -> [Effect] {
+        guard let workspace = workspaces.firstIndex(where: { $0.id == id }),
+            isHidden(id) || desk.view != .showingAll || index != workspaces[workspace].activeVariant
         else { return [] }
         return deleteVariant(index, ofWorkspaceAt: workspace)
     }

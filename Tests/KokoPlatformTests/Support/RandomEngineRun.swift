@@ -108,6 +108,9 @@ final class RandomEngineRun {
     private var focusDisplayDraws: SplitMix64
     /// Draws ⌃⌥⌘→ and ⌃⌥⌘← apart from `rng`, so that it takes no draw from it.
     private var reorderDraws: SplitMix64
+    /// Draws a hidden workspace for a workspace-scoped command apart from
+    /// `rng`, so that it takes no draw from it.
+    private var workspaceDraws: SplitMix64
     private let scheduler = FakeScheduler()
     private let trustSource: FakeTrustSource
     private let displayProvider = FakeDisplayProvider(displays: [laptop])
@@ -157,6 +160,7 @@ final class RandomEngineRun {
         displayDraws = SplitMix64(seed: ~seed)
         focusDisplayDraws = SplitMix64(seed: seed ^ 0x8CB9_2BA7_2F3D_8DD7)
         reorderDraws = SplitMix64(seed: seed ^ 0x2545_F491_4F6C_DD1D)
+        workspaceDraws = SplitMix64(seed: seed ^ 0x9E37_79B9_7F4A_7C15)
         // Even seeds launch already trusted, odd ones wait for a grant.
         trustSource = FakeTrustSource(initial: seed % 2 == 0)
         windowSystem = FakeWindowSystem(apps: [
@@ -515,33 +519,50 @@ final class RandomEngineRun {
         return .cliRequest(.focusDisplay)
     }
 
+    /// A workspace selector for a workspace-scoped command: the workspace
+    /// a display shows, that display drawn as `randomDisplaySelector` draws
+    /// one, so `rng` gives the same draws as for a display; a selector that
+    /// names no connected display names no workspace either. Now and then,
+    /// drawn from `workspaceDraws` alone, a hidden workspace instead.
+    private func randomWorkspaceSelector(_ state: WorkspaceState) -> String {
+        let display = randomDisplaySelector(state)
+        let hidden = state.workspaces.filter { !state.desk.shown.values.contains($0.id) }
+        if workspaceDraws.next() % 100 < 30, let workspace = hidden.randomElement(using: &workspaceDraws) {
+            return "id:\(workspace.id.rawValue)"
+        }
+        guard case .success(let shownOn) = CommandResolver.display(display, in: state),
+            let workspace = state.desk.shown[shownOn]
+        else { return "Nope" }
+        return "id:\(workspace.rawValue)"
+    }
+
     /// `koko template` with a built-in name in any case or one that does
     /// not exist, `koko variant` with a number or a name that may name no
     /// variant, or `koko save` with a new, taken or built-in name, with or
-    /// without `--overwrite`, each on a random display selector.
+    /// without `--overwrite`, each on a random workspace selector.
     private func applyOrSave(_ state: WorkspaceState) async -> Input {
-        let display = randomDisplaySelector(state)
+        let workspace = randomWorkspaceSelector(state)
         let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
         switch number(in: 0...2) {
         case 0:
             let names = BuiltInTemplates.all.map(\.name) + ["thirds", "Nope"]
             await send(
                 .template(
-                    name: names.randomElement(using: &rng) ?? "Halves", display: display, isDryRun: isDryRun,
+                    name: names.randomElement(using: &rng) ?? "Halves", workspace: workspace, isDryRun: isDryRun,
                     ifRevision: ifRevision))
             return .cliRequest(.template)
         case 1:
             let selectors = ["1", "2", "3", "Variant 1", "stacked"]
             await send(
                 .variant(
-                    variant: selectors.randomElement(using: &rng) ?? "1", display: display, isDryRun: isDryRun,
+                    variant: selectors.randomElement(using: &rng) ?? "1", workspace: workspace, isDryRun: isDryRun,
                     ifRevision: ifRevision))
             return .cliRequest(.variant)
         default:
             let names = ["Wide", "wide", "Halves", "Code"]
             await send(
                 .save(
-                    name: names.randomElement(using: &rng) ?? "Wide", overwrite: chance(50), display: display,
+                    name: names.randomElement(using: &rng) ?? "Wide", overwrite: chance(50), workspace: workspace,
                     isDryRun: isDryRun, ifRevision: ifRevision))
             return .cliRequest(.save)
         }
@@ -549,9 +570,9 @@ final class RandomEngineRun {
 
     /// `koko variant-add` with a new, taken or blank name, or
     /// `koko variant-rename` or `variant-delete` with a number or a name
-    /// that may name no variant, each on a random display selector.
+    /// that may name no variant, each on a random workspace selector.
     private func editVariant(_ state: WorkspaceState) async -> Input {
-        let display = randomDisplaySelector(state)
+        let workspace = randomWorkspaceSelector(state)
         let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
         let selectors = ["1", "2", "3", "Variant 1", "stacked"]
         let selector = selectors.randomElement(using: &rng) ?? "1"
@@ -559,15 +580,16 @@ final class RandomEngineRun {
         let name = names.randomElement(using: &rng) ?? "wide"
         switch number(in: 0...2) {
         case 0:
-            await send(.variantAdd(name: name, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
+            await send(.variantAdd(name: name, workspace: workspace, isDryRun: isDryRun, ifRevision: ifRevision))
             return .cliRequest(.variantAdd)
         case 1:
             await send(
                 .variantRename(
-                    variant: selector, name: name, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
+                    variant: selector, name: name, workspace: workspace, isDryRun: isDryRun, ifRevision: ifRevision))
             return .cliRequest(.variantRename)
         default:
-            await send(.variantDelete(variant: selector, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
+            await send(
+                .variantDelete(variant: selector, workspace: workspace, isDryRun: isDryRun, ifRevision: ifRevision))
             return .cliRequest(.variantDelete)
         }
     }
@@ -575,9 +597,9 @@ final class RandomEngineRun {
     /// `koko seat` with a bundle id of a tracked app or one no window has
     /// and a zone number that may run past the layout, or `koko unseat`,
     /// each with a variant selector that may be absent or name no variant,
-    /// on a random display selector.
+    /// on a random workspace selector.
     private func seatOrUnseat(_ state: WorkspaceState) async -> Input {
-        let display = randomDisplaySelector(state)
+        let workspace = randomWorkspaceSelector(state)
         let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
         let variants: [String?] = [nil, "1", "2", "3", "Variant 1", "stacked"]
         let variant = variants.randomElement(using: &rng) ?? nil
@@ -586,11 +608,12 @@ final class RandomEngineRun {
         if chance(50) {
             await send(
                 .seat(
-                    app: app, zone: number(in: 1...4), variant: variant, display: display, isDryRun: isDryRun,
+                    app: app, zone: number(in: 1...4), variant: variant, workspace: workspace, isDryRun: isDryRun,
                     ifRevision: ifRevision))
             return .cliRequest(.seat)
         }
-        await send(.unseat(app: app, variant: variant, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
+        await send(
+            .unseat(app: app, variant: variant, workspace: workspace, isDryRun: isDryRun, ifRevision: ifRevision))
         return .cliRequest(.unseat)
     }
 

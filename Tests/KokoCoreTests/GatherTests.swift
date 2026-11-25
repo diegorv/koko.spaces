@@ -196,7 +196,7 @@ struct GatherTests {
     {
         var state = try desk(seats: [:])
 
-        #expect(state.handle(.seatApp(spotify, zone: 1, variant: 0, on: main)) == [])
+        #expect(state.handle(.seatApp(spotify, zone: 1, variant: 0, in: state.shownID(on: main))) == [])
         #expect(members(of: workspace2, in: state) == [member(2)])
         _ = state.handle(.chooseVariant(0, on: main))
         #expect(members(of: workspace2, in: state) == [member(2)])
@@ -309,8 +309,8 @@ struct GatherTests {
     /// "Variant 1", which seats Spotify: the panel, ⌃⌥⌘L, `koko variant`, and
     /// the panel's and the CLI's delete of the active variant.
     static let variantChanges: [Event] = [
-        .chooseVariant(0, on: Fixtures.mainDisplay.id), .cycleVariant, .applyVariant(0, on: Fixtures.mainDisplay.id),
-        .deleteVariant(1, on: Fixtures.mainDisplay.id), .removeVariant(1, on: Fixtures.mainDisplay.id),
+        .chooseVariant(0, on: Fixtures.mainDisplay.id), .cycleVariant, .applyVariant(0, to: WorkspaceID(rawValue: 1)),
+        .deleteVariant(1, on: Fixtures.mainDisplay.id), .removeVariant(1, in: WorkspaceID(rawValue: 1)),
     ]
 
     @Test(arguments: variantChanges)

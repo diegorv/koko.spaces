@@ -73,10 +73,10 @@ package enum Event: Equatable, Sendable {
     case toggleBuildMode
     /// Copy `template` into the active workspace's zone layout for `display`.
     case chooseTemplate(Template, on: DisplayID)
-    /// `koko template`: copy `template` into the zone layout of the
-    /// workspace shown on `display`, as `chooseTemplate` does, with no build
-    /// mode needed and none entered.
-    case applyTemplate(Template, on: DisplayID)
+    /// `koko template`: copy `template` into the zone layout of
+    /// `workspace`, shown on any display or hidden, as `chooseTemplate`
+    /// does, with no build mode needed and none entered.
+    case applyTemplate(Template, to: WorkspaceID)
     /// The build-mode panel's Accordion row: mark `zone` of the layout on the
     /// build display `on` accordion in that direction, or unmark it with nil.
     case setAccordion(AccordionDirection?, zone: ZoneID, on: DisplayID)
@@ -115,10 +115,10 @@ package enum Event: Equatable, Sendable {
     /// The build-mode panel's variant row: arrange the workspace on the
     /// build display `display` by its variant at that index.
     case chooseVariant(Int, on: DisplayID)
-    /// `koko variant`: arrange the workspace shown on `display` by its
-    /// variant at that index, from 0, as `chooseVariant` does, with no build
-    /// mode needed and none entered.
-    case applyVariant(Int, on: DisplayID)
+    /// `koko variant`: arrange the workspace, shown on any display or
+    /// hidden, by its variant at that index, from 0, as `chooseVariant`
+    /// does, with no build mode needed and none entered.
+    case applyVariant(Int, to: WorkspaceID)
     /// `koko variant --gather` and the build panel's Gather: the workspace
     /// shown on `display` takes, for each app its active variant seats and
     /// it has no window of, one parked window of that app from a hidden
@@ -131,24 +131,25 @@ package enum Event: Equatable, Sendable {
     case renameVariant(Int, to: String, on: DisplayID)
     /// A variant's Delete…, for the workspace on the build display.
     case deleteVariant(Int, on: DisplayID)
-    /// `koko variant-add`: `addVariant`'s unguarded twin, for the workspace
-    /// shown on `display`, with no build mode needed and none entered.
-    case createVariant(named: String, on: DisplayID)
+    /// `koko variant-add`: `addVariant`'s unguarded twin, for the
+    /// workspace, shown on any display or hidden, with no build mode needed
+    /// and none entered.
+    case createVariant(named: String, in: WorkspaceID)
     /// `koko variant-rename`: `renameVariant`'s unguarded twin, for the
-    /// workspace shown on `display`; the index is from 0.
-    case nameVariant(Int, to: String, on: DisplayID)
+    /// workspace, shown or hidden; the index is from 0.
+    case nameVariant(Int, to: String, in: WorkspaceID)
     /// `koko variant-delete`: `deleteVariant`'s unguarded twin, for the
-    /// workspace shown on `display`; the index is from 0.
-    case removeVariant(Int, on: DisplayID)
+    /// workspace, shown or hidden; the index is from 0.
+    case removeVariant(Int, in: WorkspaceID)
     /// `koko seat`: seat the app in zone `zone`, its 1-based number in
-    /// layout order, of the variant at `variant`, from 0, of the workspace
-    /// shown on `display`, in the arrangement of the current display
+    /// layout order, of the variant at `variant`, from 0, of the workspace,
+    /// shown or hidden, in the arrangement of the current display
     /// configuration, as a snap seats it. No window moves.
-    case seatApp(BundleID, zone: Int, variant: Int, on: DisplayID)
+    case seatApp(BundleID, zone: Int, variant: Int, in: WorkspaceID)
     /// `koko unseat`: take the app out of every zone of the variant at
-    /// `variant`, from 0, of the workspace shown on `display`, in the
+    /// `variant`, from 0, of the workspace, shown or hidden, in the
     /// arrangement of the current display configuration. No window moves.
-    case unseatApp(BundleID, variant: Int, on: DisplayID)
+    case unseatApp(BundleID, variant: Int, in: WorkspaceID)
     /// Give a workspace a new name; its number never changes.
     case rename(WorkspaceID, to: String)
     /// ⌃⌥⌘0: show every window, parked ones back at their last shown frame,

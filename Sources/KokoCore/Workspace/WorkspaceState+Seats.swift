@@ -12,14 +12,14 @@ extension WorkspaceState {
     }
 
     /// The `seatApp` event's rule (`koko seat`): seats `app` in zone
-    /// `number`, from 1 in layout order, of the variant at `variant` of the
-    /// workspace shown on `display`, as a snap seats it, in that variant's
-    /// arrangement of the current display configuration only; the variant
-    /// need not be active. No window moves and nothing is focused. A
-    /// display that shows no workspace, an index with no variant, a variant
+    /// `number`, from 1 in layout order, of the variant at `variant` of
+    /// workspace `id`, shown or hidden, as a snap seats it, in that
+    /// variant's arrangement of the current display configuration only; the
+    /// variant need not be active. No window moves and nothing is focused. A
+    /// workspace that does not exist, an index with no variant, a variant
     /// with no layout here or a number past its zones changes nothing.
-    mutating func seat(_ app: BundleID, inZone number: Int, ofVariant variant: Int, on display: DisplayID) -> [Effect] {
-        guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[display] }),
+    mutating func seat(_ app: BundleID, inZone number: Int, ofVariant variant: Int, in id: WorkspaceID) -> [Effect] {
+        guard let index = workspaces.firstIndex(where: { $0.id == id }),
             let zones = variantZones(ofWorkspaceAt: index, variant: variant), zones.indices.contains(number - 1)
         else { return [] }
         workspaces[index].variants[variant].arrangements[currentConfiguration]?.seat(app, in: zones[number - 1].id)
@@ -27,11 +27,11 @@ extension WorkspaceState {
     }
 
     /// The `unseatApp` event's rule (`koko unseat`): takes `app` out of
-    /// every zone of the variant at `variant` of the workspace shown on
-    /// `display`, in its arrangement of the current display configuration
+    /// every zone of the variant at `variant` of workspace `id`, shown or
+    /// hidden, in its arrangement of the current display configuration
     /// only. No window moves. Anything that names nothing changes nothing.
-    mutating func unseat(_ app: BundleID, ofVariant variant: Int, on display: DisplayID) -> [Effect] {
-        guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[display] }),
+    mutating func unseat(_ app: BundleID, ofVariant variant: Int, in id: WorkspaceID) -> [Effect] {
+        guard let index = workspaces.firstIndex(where: { $0.id == id }),
             workspaces[index].variants.indices.contains(variant)
         else { return [] }
         workspaces[index].variants[variant].arrangements[currentConfiguration]?.unseat(app)

@@ -168,20 +168,20 @@ struct CommandRequestTests {
     @Test(arguments: [
         (CommandRequest.templates, #"{"command":"templates","protocol":1}"#),
         (
-            .template(name: "Thirds", display: "main", isDryRun: true, ifRevision: "68444:13"),
-            #"{"command":"template","display":"main","dryRun":true,"ifRevision":"68444:13","name":"Thirds","protocol":1}"#
+            .template(name: "Thirds", workspace: "Mail", isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"template","dryRun":true,"ifRevision":"68444:13","name":"Thirds","protocol":1,"workspace":"Mail"}"#
         ),
         (
-            .variant(variant: "2", display: nil, isDryRun: false, ifRevision: nil),
-            #"{"command":"variant","dryRun":false,"protocol":1,"variant":"2"}"#
+            .variant(variant: "2", workspace: "3", isDryRun: false, ifRevision: nil),
+            #"{"command":"variant","dryRun":false,"protocol":1,"variant":"2","workspace":"3"}"#
         ),
         (
-            .variant(variant: "2", display: "main", gathers: true, isDryRun: false, ifRevision: nil),
-            #"{"command":"variant","display":"main","dryRun":false,"gather":true,"protocol":1,"variant":"2"}"#
+            .variant(variant: "2", workspace: "id:9", gathers: true, isDryRun: false, ifRevision: nil),
+            #"{"command":"variant","dryRun":false,"gather":true,"protocol":1,"variant":"2","workspace":"id:9"}"#
         ),
         (
-            .save(name: "Reading", overwrite: true, display: "2", isDryRun: false, ifRevision: nil),
-            #"{"command":"save","display":"2","dryRun":false,"name":"Reading","overwrite":true,"protocol":1}"#
+            .save(name: "Reading", overwrite: true, workspace: "2", isDryRun: false, ifRevision: nil),
+            #"{"command":"save","dryRun":false,"name":"Reading","overwrite":true,"protocol":1,"workspace":"2"}"#
         ),
     ])
     func `templates, template, variant and save encode as one sorted line`(
@@ -223,16 +223,16 @@ struct CommandRequestTests {
 
     @Test(arguments: [
         (
-            CommandRequest.variantAdd(name: " wide ", display: "main", isDryRun: false, ifRevision: nil),
-            #"{"command":"variant-add","display":"main","dryRun":false,"name":" wide ","protocol":1}"#
+            CommandRequest.variantAdd(name: " wide ", workspace: "Mail", isDryRun: false, ifRevision: nil),
+            #"{"command":"variant-add","dryRun":false,"name":" wide ","protocol":1,"workspace":"Mail"}"#
         ),
         (
-            .variantRename(variant: "2", name: "tall", display: nil, isDryRun: true, ifRevision: "68444:13"),
-            #"{"command":"variant-rename","dryRun":true,"ifRevision":"68444:13","name":"tall","protocol":1,"variant":"2"}"#
+            .variantRename(variant: "2", name: "tall", workspace: "3", isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"variant-rename","dryRun":true,"ifRevision":"68444:13","name":"tall","protocol":1,"variant":"2","workspace":"3"}"#
         ),
         (
-            .variantDelete(variant: "stacked", display: "2", isDryRun: false, ifRevision: nil),
-            #"{"command":"variant-delete","display":"2","dryRun":false,"protocol":1,"variant":"stacked"}"#
+            .variantDelete(variant: "stacked", workspace: "2", isDryRun: false, ifRevision: nil),
+            #"{"command":"variant-delete","dryRun":false,"protocol":1,"variant":"stacked","workspace":"2"}"#
         ),
     ])
     func `variant-add, variant-rename and variant-delete encode as one sorted line`(
@@ -247,17 +247,17 @@ struct CommandRequestTests {
     @Test(arguments: [
         (
             CommandRequest.seat(
-                app: "com.tinyspeck.slackmacgap", zone: 2, variant: "Comms", display: "main", isDryRun: false,
+                app: "com.tinyspeck.slackmacgap", zone: 2, variant: "Comms", workspace: "Mail", isDryRun: false,
                 ifRevision: nil),
-            #"{"bundleId":"com.tinyspeck.slackmacgap","command":"seat","display":"main","dryRun":false,"protocol":1,"variant":"Comms","zone":2}"#
+            #"{"bundleId":"com.tinyspeck.slackmacgap","command":"seat","dryRun":false,"protocol":1,"variant":"Comms","workspace":"Mail","zone":2}"#
         ),
         (
-            .seat(app: "com.a", zone: 1, variant: nil, display: nil, isDryRun: true, ifRevision: "68444:13"),
-            #"{"bundleId":"com.a","command":"seat","dryRun":true,"ifRevision":"68444:13","protocol":1,"zone":1}"#
+            .seat(app: "com.a", zone: 1, variant: nil, workspace: "3", isDryRun: true, ifRevision: "68444:13"),
+            #"{"bundleId":"com.a","command":"seat","dryRun":true,"ifRevision":"68444:13","protocol":1,"workspace":"3","zone":1}"#
         ),
         (
-            .unseat(app: "com.a", variant: "2", display: "2", isDryRun: false, ifRevision: nil),
-            #"{"bundleId":"com.a","command":"unseat","display":"2","dryRun":false,"protocol":1,"variant":"2"}"#
+            .unseat(app: "com.a", variant: "2", workspace: "id:9", isDryRun: false, ifRevision: nil),
+            #"{"bundleId":"com.a","command":"unseat","dryRun":false,"protocol":1,"variant":"2","workspace":"id:9"}"#
         ),
     ])
     func `seat and unseat encode as one sorted line`(request: CommandRequest, expected: String) throws {
@@ -265,6 +265,20 @@ struct CommandRequestTests {
 
         #expect(String(decoding: line, as: UTF8.self) == expected)
         #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
+    @Test(arguments: [
+        #"{"command":"template","dryRun":false,"name":"Thirds","protocol":1}"#,
+        #"{"command":"variant","display":"main","dryRun":false,"protocol":1,"variant":"2"}"#,
+        #"{"command":"save","dryRun":false,"name":"Reading","overwrite":false,"protocol":1}"#,
+        #"{"command":"variant-add","dryRun":false,"name":"wide","protocol":1}"#,
+        #"{"command":"variant-rename","dryRun":false,"name":"tall","protocol":1,"variant":"2"}"#,
+        #"{"command":"variant-delete","dryRun":false,"protocol":1,"variant":"2"}"#,
+        #"{"bundleId":"com.a","command":"seat","dryRun":false,"protocol":1,"zone":1}"#,
+        #"{"bundleId":"com.a","command":"unseat","dryRun":false,"protocol":1}"#,
+    ])
+    func `a workspace-scoped request without a workspace does not decode`(line: String) {
+        #expect(CommandRequest.decode(line: Data(line.utf8)) == .invalid)
     }
 
     @Test(arguments: [

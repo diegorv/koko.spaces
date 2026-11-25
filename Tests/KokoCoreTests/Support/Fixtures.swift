@@ -110,6 +110,14 @@ enum Fixtures {
     }
 }
 
+extension WorkspaceState {
+    /// The workspace `display` shows, for the events that name a workspace;
+    /// an id no workspace has when it shows none.
+    func shownID(on display: DisplayID) -> WorkspaceID {
+        desk.shown[display] ?? WorkspaceID(rawValue: -1)
+    }
+}
+
 /// SW-23: every core test checks the invariants after every step.
 func expectInvariantsHold(_ state: WorkspaceState, sourceLocation: SourceLocation = #_sourceLocation) {
     #expect(state.invariantViolations() == [], sourceLocation: sourceLocation)

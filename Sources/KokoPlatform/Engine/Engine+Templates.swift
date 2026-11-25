@@ -6,19 +6,19 @@ extension Engine {
     var templates: [Template] { BuiltInTemplates.all + settings.templates }
 
     /// `koko save`: after the trust, ready and if-revision checks, on the
-    /// loop, saves the zones and accordion marks of the workspace shown on
-    /// the display as a template, or with `overwrite` replaces those of
+    /// loop, saves the zones and accordion marks of the workspace, shown or
+    /// hidden, as a template, or with `overwrite` replaces those of
     /// your template of that name, through the save path of Save as
     /// template… and Overwrite, with no prompt and no build mode. A dry run
     /// checks and saves nothing. No window moves and the revision stays, but
     /// the reply says changed, since the settings were (or would be) written.
     func saveTemplateReply(
-        app: String, name: String, overwrite: Bool, display: String?, isDryRun: Bool, ifRevision: String?
+        app: String, name: String, overwrite: Bool, workspace: String, isDryRun: Bool, ifRevision: String?
     ) async -> CommandReply {
         await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
             let save: CommandResolver.Save
             switch CommandResolver.resolveSave(
-                name: name, overwrite: overwrite, display: display, settings: self.settings, in: state)
+                name: name, overwrite: overwrite, workspace: workspace, settings: self.settings, in: state)
             {
             case .success(let resolved): save = resolved
             case .failure(let failure): return .failure(failure)

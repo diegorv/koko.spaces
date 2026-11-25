@@ -82,6 +82,9 @@ struct RandomEvents {
     /// Draws whether a variant change is followed by a gather, apart from
     /// the other generators, so that it takes no draw from them.
     private var gathersAfterVariants: SplitMix64
+    /// Draws whether a workspace-scoped CLI event names a hidden workspace,
+    /// apart from the other generators, so that it takes no draw from them.
+    private var hiddenTargets: SplitMix64
     /// The number to send the front window to next, after focusing it.
     private var pendingSend: Int?
     /// The display to gather on next, after a variant change there
@@ -165,6 +168,7 @@ struct RandomEvents {
         reorders = SplitMix64(seed: seed ^ 0x2545_F491_4F6C_DD1D)
         seatsAfterDrops = SplitMix64(seed: seed ^ 0x9E37_79B9_7F4A_7C15)
         gathersAfterVariants = SplitMix64(seed: seed ^ 0x94D0_49BB_1331_11EB)
+        hiddenTargets = SplitMix64(seed: seed ^ 0xBF58_476D_1CE4_E5B9)
         setup = Int.random(in: 0..<Self.setups.count, using: &generator)
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
     }
@@ -448,9 +452,10 @@ struct RandomEvents {
         guard Bool.random(using: &gathersAfterVariants) else { return event }
         switch event {
         case .cycleVariant: pendingGather = state.targetDisplay
-        case .chooseVariant(_, let display), .applyVariant(_, let display), .deleteVariant(_, let display),
-            .removeVariant(_, let display):
+        case .chooseVariant(_, let display), .deleteVariant(_, let display):
             pendingGather = display
+        case .applyVariant(_, let workspace), .removeVariant(_, let workspace):
+            pendingGather = state.desk.shown.first { $0.value == workspace }?.key
         default: break
         }
         return event
@@ -476,43 +481,60 @@ struct RandomEvents {
         }
     }
 
-    /// Now and then `koko template` with a built-in on a connected display,
-    /// or `koko variant` with an index in `0...count`, so one index has no
-    /// variant, from any view, so most draws come outside build mode. Drawn
-    /// from `escapes`, like `templateWhileBuilding`.
+    /// The workspace a workspace-scoped CLI event names: the one `display`
+    /// shows (an id no workspace has when it shows none), or now and then,
+    /// drawn from `hiddenTargets` alone so the other draws stay as they
+    /// are, a hidden one.
+    private mutating func target(shownOn display: DisplayID, in state: WorkspaceState) -> WorkspaceID {
+        let hidden = state.workspaces.filter { !state.desk.shown.values.contains($0.id) }
+        guard Double.random(in: 0..<1, using: &hiddenTargets) < 0.3,
+            let workspace = hidden.randomElement(using: &hiddenTargets)
+        else { return state.shownID(on: display) }
+        return workspace.id
+    }
+
+    /// Now and then `koko template` with a built-in, or `koko variant` with
+    /// an index in `0...count`, so one index has no variant, for the
+    /// workspace a connected display shows or a hidden one (`target`), from
+    /// any view, so most draws come outside build mode. Drawn from
+    /// `escapes`, like `templateWhileBuilding`.
     private mutating func cliApply(_ state: WorkspaceState) -> Event? {
         let roll = Double.random(in: 0..<1, using: &escapes)
         guard roll < 0.02, let display = state.displays.randomElement(using: &escapes)?.id else { return nil }
+        let workspace = target(shownOn: display, in: state)
         guard roll < 0.01 else {
-            let count = state.shownWorkspace(on: display)?.variants.count ?? 1
-            return .applyVariant(Int.random(in: 0...count, using: &escapes), on: display)
+            let count = state.workspaces.first { $0.id == workspace }?.variants.count ?? 1
+            return .applyVariant(Int.random(in: 0...count, using: &escapes), to: workspace)
         }
         return .applyTemplate(
-            BuiltInTemplates.all[Int.random(in: BuiltInTemplates.all.indices, using: &escapes)], on: display)
+            BuiltInTemplates.all[Int.random(in: BuiltInTemplates.all.indices, using: &escapes)], to: workspace)
     }
 
     /// Now and then `koko variant-add`, `variant-rename` or `variant-delete`
-    /// on a random connected display, sometimes the build display, from any
-    /// view, so most draws come outside build mode: an add with a name from
-    /// `variantNames` (taken, blank or new), or a rename or a delete
-    /// at an index in `0...count`, so one index has no variant. Drawn from
+    /// for the workspace a random connected display shows, sometimes the
+    /// build display, or a hidden one (`target`), from any view, so most
+    /// draws come outside build mode: an add with a name from
+    /// `variantNames` (taken, blank or new), or a rename or a delete at an
+    /// index in `0...count`, so one index has no variant. Drawn from
     /// `escapes`, like `templateWhileBuilding`.
     private mutating func cliVariantEdit(_ state: WorkspaceState) -> Event? {
         guard Double.random(in: 0..<1, using: &escapes) < 0.025,
             let display = state.displays.randomElement(using: &escapes)?.id
         else { return nil }
-        let count = state.shownWorkspace(on: display)?.variants.count ?? 1
+        let workspace = target(shownOn: display, in: state)
+        let count = state.workspaces.first { $0.id == workspace }?.variants.count ?? 1
         let names = Self.variantNames
         let name = names[Int.random(in: names.indices, using: &escapes)]
         switch Int.random(in: 0..<3, using: &escapes) {
-        case 0: return .createVariant(named: name, on: display)
-        case 1: return .nameVariant(Int.random(in: 0...count, using: &escapes), to: name, on: display)
-        default: return .removeVariant(Int.random(in: 0...count, using: &escapes), on: display)
+        case 0: return .createVariant(named: name, in: workspace)
+        case 1: return .nameVariant(Int.random(in: 0...count, using: &escapes), to: name, in: workspace)
+        default: return .removeVariant(Int.random(in: 0...count, using: &escapes), in: workspace)
         }
     }
 
-    /// Now and then `koko seat` or `koko unseat`, from any view, on a
-    /// connected display, sometimes a gone one, for a variant index in
+    /// Now and then `koko seat` or `koko unseat`, from any view, for the
+    /// workspace a connected display shows, sometimes a gone display's (no
+    /// workspace), or a hidden one (`target`), for a variant index in
     /// `0...count`, so one index has no variant. A seat names mostly an app
     /// of the workspace's members or of the simulated desk, sometimes
     /// `app.closed`, which no window has, and a zone in `1...k+1`, so one
@@ -524,7 +546,8 @@ struct RandomEvents {
             Double.random(in: 0..<1, using: &escapes) < 0.9
             ? state.displays.randomElement(using: &escapes)?.id ?? DisplayID(uuid: "GONE", index: 0)
             : DisplayID(uuid: "GONE", index: 0)
-        let workspace = state.shownWorkspace(on: display)
+        let named = target(shownOn: display, in: state)
+        let workspace = state.workspaces.first { $0.id == named }
         let count = workspace?.variants.count ?? 1
         let variant = Int.random(in: 0...count, using: &escapes)
         let arrangement =
@@ -545,7 +568,7 @@ struct RandomEvents {
             let app =
                 Double.random(in: 0..<1, using: &escapes) < 0.8
                 ? seated.randomElement(using: &escapes) ?? closed : closed
-            return .unseatApp(app, variant: unseated, on: display)
+            return .unseatApp(app, variant: unseated, in: named)
         }
         let members = (workspace?.members.values.map(\.app) ?? []).sorted { $0.rawValue < $1.rawValue }
         let roll = Double.random(in: 0..<1, using: &escapes)
@@ -554,7 +577,7 @@ struct RandomEvents {
             ? members.randomElement(using: &escapes) ?? closed
             : roll < 0.85 ? BundleID(rawValue: "app.\(Int.random(in: 0..<4, using: &escapes))") : closed
         let zones = arrangement?.zoneLayout?.zones.count ?? 0
-        return .seatApp(app, zone: Int.random(in: 1...zones + 1, using: &escapes), variant: variant, on: display)
+        return .seatApp(app, zone: Int.random(in: 1...zones + 1, using: &escapes), variant: variant, in: named)
     }
 
     /// When the workspace on the build display (else the target display)

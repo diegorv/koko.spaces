@@ -13,6 +13,8 @@ struct VariantTests {
     private let notes = LiveBinding(pid: 603, processStart: 6_030, windowID: 51)
     private var macBook: Display { TwoDisplayDesk.macBook }
     private var external: Display { TwoDisplayDesk.external }
+    /// The workspace the MacBook shows after the first launch on arrangement A.
+    private static let onMacBook = WorkspaceID(rawValue: 1)
 
     private func key(_ rawValue: Int) -> WindowKey { WindowKey(rawValue: rawValue) }
     private func member(_ rawValue: Int) -> MemberID { MemberID(rawValue: rawValue) }
@@ -679,7 +681,7 @@ struct VariantTests {
         let thirds = try appendThirds(to: &state, seats: [0: "com.anthropic.claudefordesktop"])
         #expect(state.desk.view == .normal)
 
-        let effects = run(&state, [.applyVariant(1, on: macBook.id)])
+        let effects = run(&state, [.applyVariant(1, to: state.shownID(on: macBook.id))])
 
         #expect(try workspace(state).activeVariant == 1)
         #expect(try placement(state, 2) == .zone(id: thirds[0].id, display: macBook.id))
@@ -696,7 +698,7 @@ struct VariantTests {
         #expect(applied.desk.buildDisplay == macBook.id)
         var chosen = applied
 
-        let appliedEffects = run(&applied, [.applyVariant(1, on: macBook.id)])
+        let appliedEffects = run(&applied, [.applyVariant(1, to: applied.shownID(on: macBook.id))])
         let chosenEffects = run(&chosen, [.chooseVariant(1, on: macBook.id)])
 
         #expect(applied == chosen)
@@ -708,13 +710,13 @@ struct VariantTests {
         var showingAll = try deskWithStacked()
         run(&showingAll, [.showAll])
         let shown = showingAll
-        #expect(run(&showingAll, [.applyVariant(0, on: macBook.id)]) == [])
+        #expect(run(&showingAll, [.applyVariant(0, to: showingAll.shownID(on: macBook.id))]) == [])
         #expect(showingAll == shown)
 
         var state = try deskWithStacked()
         let before = state
-        #expect(run(&state, [.applyVariant(2, on: macBook.id)]) == [])
-        #expect(run(&state, [.applyVariant(-1, on: macBook.id)]) == [])
+        #expect(run(&state, [.applyVariant(2, to: state.shownID(on: macBook.id))]) == [])
+        #expect(run(&state, [.applyVariant(-1, to: state.shownID(on: macBook.id))]) == [])
         #expect(state == before)
     }
 
@@ -723,13 +725,13 @@ struct VariantTests {
     @Test(arguments: [
         (
             Event.addVariant(named: "wide", on: TwoDisplayDesk.macBook.id),
-            Event.createVariant(named: "wide", on: TwoDisplayDesk.macBook.id)
+            Event.createVariant(named: "wide", in: Self.onMacBook)
         ),
         (
             Event.renameVariant(0, to: "side by side", on: TwoDisplayDesk.macBook.id),
-            Event.nameVariant(0, to: "side by side", on: TwoDisplayDesk.macBook.id)
+            Event.nameVariant(0, to: "side by side", in: Self.onMacBook)
         ),
-        (Event.deleteVariant(1, on: TwoDisplayDesk.macBook.id), Event.removeVariant(1, on: TwoDisplayDesk.macBook.id)),
+        (Event.deleteVariant(1, on: TwoDisplayDesk.macBook.id), Event.removeVariant(1, in: Self.onMacBook)),
     ])
     func `each variant twin in build mode on that display gives the same state and effects as the panel's event`(
         panel: Event, twin: Event
@@ -752,7 +754,7 @@ struct VariantTests {
         let before = state
         #expect(try workspace(state).arrangements[state.currentConfiguration]?.seats.isEmpty == false)
 
-        let effects = run(&state, [.createVariant(named: " wide ", on: macBook.id)])
+        let effects = run(&state, [.createVariant(named: " wide ", in: state.shownID(on: macBook.id))])
 
         #expect(effects == [])
         let workspace = try workspace(state)
@@ -769,9 +771,9 @@ struct VariantTests {
         var state = try deskWithStacked()
         let before = state
 
-        #expect(run(&state, [.nameVariant(0, to: " side by side ", on: macBook.id)]) == [])
+        #expect(run(&state, [.nameVariant(0, to: " side by side ", in: state.shownID(on: macBook.id))]) == [])
         #expect(try workspace(state).variants.map(\.name) == ["side by side", "stacked"])
-        #expect(run(&state, [.nameVariant(1, to: "STACKED", on: macBook.id)]) == [])
+        #expect(run(&state, [.nameVariant(1, to: "STACKED", in: state.shownID(on: macBook.id))]) == [])
 
         #expect(try workspace(state).variants.map(\.name) == ["side by side", "STACKED"])
         #expect(try workspace(state).activeVariant == 1)
@@ -785,7 +787,7 @@ struct VariantTests {
         var state = try deskWithStacked()
         #expect(state.desk.view == .normal)
 
-        let effects = run(&state, [.removeVariant(1, on: macBook.id)])
+        let effects = run(&state, [.removeVariant(1, in: state.shownID(on: macBook.id))])
 
         #expect(try workspace(state).variants.map(\.name) == ["Variant 1"])
         #expect(try workspace(state).activeVariant == 0)
@@ -802,10 +804,10 @@ struct VariantTests {
         throws
     {
         var state = try deskWithStacked()
-        run(&state, [.createVariant(named: "third", on: macBook.id)])
+        run(&state, [.createVariant(named: "third", in: state.shownID(on: macBook.id))])
         let before = state
 
-        let effects = run(&state, [.removeVariant(0, on: macBook.id)])
+        let effects = run(&state, [.removeVariant(0, in: state.shownID(on: macBook.id))])
 
         #expect(effects == [])
         #expect(try workspace(state).variants.map(\.name) == ["stacked", "third"])
@@ -828,18 +830,20 @@ struct VariantTests {
         let event: Event
         switch refusal {
         case .tenthVariant:
-            for number in 3...9 { run(&state, [.createVariant(named: "Variant \(number)", on: macBook.id)]) }
+            for number in 3...9 {
+                run(&state, [.createVariant(named: "Variant \(number)", in: state.shownID(on: macBook.id))])
+            }
             #expect(try workspace(state).variants.count == Workspace.maximumVariants)
-            event = .createVariant(named: "ten", on: macBook.id)
-        case .blankName: event = .createVariant(named: " \n", on: macBook.id)
-        case .takenName: event = .createVariant(named: " STACKED ", on: macBook.id)
-        case .renameToAnothersName: event = .nameVariant(0, to: "Stacked", on: macBook.id)
-        case .blankRename: event = .nameVariant(0, to: "  ", on: macBook.id)
+            event = .createVariant(named: "ten", in: state.shownID(on: macBook.id))
+        case .blankName: event = .createVariant(named: " \n", in: state.shownID(on: macBook.id))
+        case .takenName: event = .createVariant(named: " STACKED ", in: state.shownID(on: macBook.id))
+        case .renameToAnothersName: event = .nameVariant(0, to: "Stacked", in: state.shownID(on: macBook.id))
+        case .blankRename: event = .nameVariant(0, to: "  ", in: state.shownID(on: macBook.id))
         case .lastVariant:
             state = desk()
-            event = .removeVariant(0, on: macBook.id)
-        case .renameWithNoVariant: event = .nameVariant(2, to: "two", on: macBook.id)
-        case .deleteWithNoVariant: event = .removeVariant(2, on: macBook.id)
+            event = .removeVariant(0, in: state.shownID(on: macBook.id))
+        case .renameWithNoVariant: event = .nameVariant(2, to: "two", in: state.shownID(on: macBook.id))
+        case .deleteWithNoVariant: event = .removeVariant(2, in: state.shownID(on: macBook.id))
         }
         let before = state
 
@@ -854,25 +858,26 @@ struct VariantTests {
         run(&state, [.showAll])
         let shown = state
 
-        #expect(run(&state, [.removeVariant(1, on: macBook.id)]) == [])
+        #expect(run(&state, [.removeVariant(1, in: state.shownID(on: macBook.id))]) == [])
         #expect(state == shown)
 
-        #expect(run(&state, [.removeVariant(0, on: macBook.id)]) == [])
+        #expect(run(&state, [.removeVariant(0, in: state.shownID(on: macBook.id))]) == [])
         #expect(try workspace(state).variants.map(\.name) == ["stacked"])
         #expect(try workspace(state).activeVariant == 0)
         #expect(state.windows == shown.windows)
         #expect(state.desk.view == .showingAll)
     }
 
-    @Test func `the twins on fixture A change only the workspace the display named shows`() throws {
+    @Test func `the twins on fixture A change only the workspace named`() throws {
         var state = desk()
         #expect(state.targetDisplay == macBook.id)
         let macBookWorkspace = try workspace(state)
+        let onExternal = state.shownID(on: external.id)
         var effects: [Effect] = []
 
         for event: Event in [
-            .createVariant(named: "second", on: external.id), .nameVariant(0, to: "first", on: external.id),
-            .removeVariant(1, on: external.id),
+            .createVariant(named: "second", in: onExternal), .nameVariant(0, to: "first", in: onExternal),
+            .removeVariant(1, in: onExternal),
         ] {
             effects += run(&state, [event])
         }
@@ -892,13 +897,13 @@ struct VariantTests {
         #expect(isCurrent(state))
 
         var deleted = state
-        run(&deleted, [.removeVariant(0, on: macBook.id)])
+        run(&deleted, [.removeVariant(0, in: deleted.shownID(on: macBook.id))])
         var renamed = state
-        run(&renamed, [.nameVariant(1, to: "Stacked", on: macBook.id)])
+        run(&renamed, [.nameVariant(1, to: "Stacked", in: renamed.shownID(on: macBook.id))])
         var elsewhere = state
         run(&elsewhere, [.createWorkspace(name: "Mail", display: macBook.id)])
         var added = state
-        run(&added, [.createVariant(named: "third", on: macBook.id)])
+        run(&added, [.createVariant(named: "third", in: added.shownID(on: macBook.id))])
 
         #expect(!isCurrent(deleted))
         #expect(!isCurrent(renamed))

@@ -315,7 +315,7 @@ struct BuildModeTests {
         let thirds = try template("Thirds")
         let configuration = state.currentConfiguration
 
-        let effects = state.handle(.applyTemplate(thirds, on: main))
+        let effects = state.handle(.applyTemplate(thirds, to: state.shownID(on: main)))
 
         expectInvariantsHold(state)
         #expect(effects == [.restore(window: key(1), binding: terminal11, frame: rightThird)])
@@ -335,7 +335,7 @@ struct BuildModeTests {
         var chosen = applied
         let thirds = try template("Thirds")
 
-        let appliedEffects = applied.handle(.applyTemplate(thirds, on: main))
+        let appliedEffects = applied.handle(.applyTemplate(thirds, to: applied.shownID(on: main)))
         let chosenEffects = chosen.handle(.chooseTemplate(thirds, on: main))
 
         expectInvariantsHold(applied)
@@ -344,7 +344,7 @@ struct BuildModeTests {
         #expect(!appliedEffects.isEmpty)
     }
 
-    @Test func `applyTemplate on fixture A changes only the display named`() throws {
+    @Test func `applyTemplate on fixture A changes only the workspace named`() throws {
         let notesFrame = Frame(x: -142, y: -950, width: 960, height: 630)
         var state = Fixtures.launchedState(
             displays: Fixtures.arrangementA,
@@ -364,7 +364,7 @@ struct BuildModeTests {
                 if case .zone = $0 { true } else { false }
             } == true)
 
-        let effects = state.handle(.applyTemplate(try template("Thirds"), on: Fixtures.macBookID))
+        let effects = state.handle(.applyTemplate(try template("Thirds"), to: state.shownID(on: Fixtures.macBookID)))
 
         expectInvariantsHold(state)
         #expect(state.shownWorkspace(on: Fixtures.externalID) == external)
@@ -386,7 +386,7 @@ struct BuildModeTests {
         #expect(state.desk.view == .showingAll)
         let before = state
 
-        #expect(state.handle(.applyTemplate(try template("Thirds"), on: main)) == [])
+        #expect(state.handle(.applyTemplate(try template("Thirds"), to: state.shownID(on: main))) == [])
         expectInvariantsHold(state)
         #expect(state == before)
     }

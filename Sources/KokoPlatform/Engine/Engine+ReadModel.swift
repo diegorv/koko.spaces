@@ -92,37 +92,38 @@ extension Engine {
                     return resolution
                 },
                 resolver: { state in CommandResolver.resolveNew(name: name, display: display, in: state) })
-        case .template(let name, let display, let isDryRun, let ifRevision):
+        case .template(let name, let workspace, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveTemplate(name: name, display: display, templates: self.templates, in: state)
+                CommandResolver.resolveTemplate(name: name, workspace: workspace, templates: self.templates, in: state)
             }
-        case .variant(let variant, let display, let gathers, let isDryRun, let ifRevision):
+        case .variant(let variant, let workspace, let gathers, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveVariant(variant, display: display, gathers: gathers, in: state)
+                CommandResolver.resolveVariant(variant, workspace: workspace, gathers: gathers, in: state)
             }
-        case .variantAdd(let name, let display, let isDryRun, let ifRevision):
+        case .variantAdd(let name, let workspace, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveVariantAdd(name: name, display: display, in: state)
+                CommandResolver.resolveVariantAdd(name: name, workspace: workspace, in: state)
             }
-        case .variantRename(let variant, let name, let display, let isDryRun, let ifRevision):
+        case .variantRename(let variant, let name, let workspace, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveVariantRename(variant, to: name, display: display, in: state)
+                CommandResolver.resolveVariantRename(variant, to: name, workspace: workspace, in: state)
             }
-        case .variantDelete(let variant, let display, let isDryRun, let ifRevision):
+        case .variantDelete(let variant, let workspace, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveVariantDelete(variant, display: display, in: state)
+                CommandResolver.resolveVariantDelete(variant, workspace: workspace, in: state)
             }
-        case .seat(let bundleID, let zone, let variant, let display, let isDryRun, let ifRevision):
+        case .seat(let bundleID, let zone, let variant, let workspace, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveSeat(app: bundleID, zone: zone, variant: variant, display: display, in: state)
+                CommandResolver.resolveSeat(
+                    app: bundleID, zone: zone, variant: variant, workspace: workspace, in: state)
             }
-        case .unseat(let bundleID, let variant, let display, let isDryRun, let ifRevision):
+        case .unseat(let bundleID, let variant, let workspace, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveUnseat(app: bundleID, variant: variant, display: display, in: state)
+                CommandResolver.resolveUnseat(app: bundleID, variant: variant, workspace: workspace, in: state)
             }
-        case .save(let name, let overwrite, let display, let isDryRun, let ifRevision):
+        case .save(let name, let overwrite, let workspace, let isDryRun, let ifRevision):
             return await saveTemplateReply(
-                app: app, name: name, overwrite: overwrite, display: display, isDryRun: isDryRun,
+                app: app, name: name, overwrite: overwrite, workspace: workspace, isDryRun: isDryRun,
                 ifRevision: ifRevision)
         case .ruleSet(let bundleID, let workspace, let isDryRun, let ifRevision):
             return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { state, rules, displays in

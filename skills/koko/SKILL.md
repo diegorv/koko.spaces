@@ -37,13 +37,13 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko zone <n> --window <key> [--seat]`: put a window in zone n of its workspace, which a display must show; `--seat` also seats its app in that zone of the active variant.
 - `koko focus <key>`: raise a shown window and give it the keyboard, on its own display.
 - `koko focus-display <display>`: give the keyboard to a display's front window. No window moves and nothing ends, show all and build mode included.
-- `koko template <name> --display <display>`, `koko variant <name|n> [--gather] --display <display>`: apply a template, or make a variant active, on the workspace a display shows. Neither gathers; `--gather` also takes, for each app the variant seats with no window there, one parked window from a hidden workspace.
-- `koko variant-add <name> --display <display>`, `koko variant-rename <name|n> <new-name> --display <display>`, `koko variant-delete <name|n> --yes --display <display>`: add, rename or delete a variant of the workspace a display shows.
-- `koko seat <bundle-id> <n> [--variant <name|n>] --display <display>`, `koko unseat <bundle-id> [--variant <name|n>] --display <display>`: seat an app in zone n of a variant (the active one by default) of the workspace a display shows, or remove its seat there. No window moves.
+- `koko template <name> --workspace <workspace>`, `koko variant <name|n> [--gather] --workspace <workspace>`: apply a template, or make a variant active, on a workspace, shown or hidden. Neither gathers; `--gather` also takes, for each app the variant seats with no window there, one parked window from a hidden workspace, and is refused for a hidden workspace.
+- `koko variant-add <name> --workspace <workspace>`, `koko variant-rename <name|n> <new-name> --workspace <workspace>`, `koko variant-delete <name|n> --yes --workspace <workspace>`: add, rename or delete a variant of a workspace.
+- `koko seat <bundle-id> <n> [--variant <name|n>] --workspace <workspace>`, `koko unseat <bundle-id> [--variant <name|n>] --workspace <workspace>`: seat an app in zone n of a variant (the active one by default, which `acted.variant` names) of a workspace, or remove its seat there. No window moves.
 - `koko new [--name <name>] --display <display>`: create a workspace and show it; the reply's `workspace` has its `id` and `number`.
 - `koko rename <workspace> <name>`; `koko delete <workspace> --yes --display <display>`.
 - `koko renumber <workspace> <n>`: give a workspace number n (1-9); the workspace that held n takes the old number. Rules, preferred displays and variants follow the workspace; no window moves. Read `koko state` again before using a number selector.
-- `koko save <name> [--overwrite] --display <display>`: store the shown zones as a template.
+- `koko save <name> [--overwrite] --workspace <workspace>`: store a workspace's zones as a template.
 - `koko show-all`: bring every window on screen; a `switch` ends it.
 - `koko templates`: the templates and their zones.
 - `koko rules`: the app rules (`appRules`, each an app's bundle id and a workspace number) and the preferred displays (`preferredDisplays`, each a workspace number and a display key).
@@ -53,10 +53,11 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 ## Rules
 
 - After `template` or `variant`, read `koko state` again before the next `zone`: both mint new zone ids. Zone numbers stay the selector.
-- To make a new arrangement, run `koko variant-add <name> --display '<key>'`: a copy of the active variant becomes the active one and nothing moves. Then shape it with `koko template` or `koko zone --window`.
+- To make a new arrangement, run `koko variant-add <name> --workspace <workspace>`: a copy of the active variant becomes the active one and nothing moves. Then shape it with `koko template` or `koko zone --window`.
 - A workspace or variant name of digits only (`3`, `12`) is a usage error (exit 2) on `rename`, `new --name`, `variant-add` and `variant-rename`, also with `--dry-run`. A name with anything else in it, such as `3a` or `Room 3`, is fine.
 - After deleting a variant, read `koko state` again: the numbers of the variants after it shift down by one, and deleting the active variant changes the zone ids.
-- `--display` is required on every command that takes it: `switch`, `move-workspace`, `swap`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`. Without it the command is a usage error (exit 2), also with `--dry-run`. Pass the display key from `koko state`; `--display focused` names the display a hotkey acts on, which a click or an activation can change between your read and your command, and `--if-rev` does not guard it. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
+- `--display` is required on every command that takes it: `switch`, `move-workspace`, `swap`, `delete`, `new`. Without it the command is a usage error (exit 2), also with `--dry-run`. Pass the display key from `koko state`; `--display focused` names the display a hotkey acts on, which a click or an activation can change between your read and your command, and `--if-rev` does not guard it. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
+- Name the workspace: `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat` and `unseat` require `--workspace <workspace>` (a number, a name or `id:<n>`, as for `switch`) and take no `--display`; a missing `--workspace`, or a `--display`, is a usage error (exit 2), also with `--dry-run`. The workspace may be hidden: its arrangement changes and no window moves until it is shown. The reply's `display` is the display that shows it, `null` when it is hidden.
 - Name the window: `koko send <workspace> --window <key>` and `koko zone <n> --window <key>`. `--window` is required; there is no implicit window, and a missing one is a usage error (exit 2), also with `--dry-run`. `--window front` is the window koko last saw focused on the focused display, as a hotkey uses: it can be your own terminal, is never "the window you mean" and moves the keyboard as the hotkey does, so name a key. With a key the keyboard focus stays where it is.
 - Run `koko focus <key>` last, once `koko state` shows the arrangement you meant, because it takes the keyboard from your terminal. Its reply is `changed: false` and `focusOnly: true`; that is success. `koko state` cannot show whether the window came forward (verify gap).
 - To put a workspace on a display, run `koko move-workspace <workspace> --display '<key>'`. The workspace that display showed is hidden, never moved to the other display. When another display showed the workspace, the reply's `messages` say what that display now shows ("<display> now shows <workspace>", " (new)" when koko created it, and then the reply's `workspace` names it); the dry run says it too. When it is hidden, the display switches to it. The keyboard goes to that display. `koko switch` cannot do this: it refuses a workspace another display shows.
@@ -73,7 +74,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - A rule affects only the app's new windows; it moves no open window. To move the open ones, run `koko send <workspace> --window <key>` for each window in `koko state` whose `bundleId` matches.
 - The bundle id of an open app is `windows[].bundleId` in `koko state`; of a closed app, the output of `osascript -e 'id of app "Name"'`. It is matched exactly, case included, and koko does not check it: a typo gives a rule or a seat that no window ever takes.
 - An app rule picks the workspace a new window of the app joins; a seat picks the zone inside a workspace's variant. The rule wins: a ruled app's new window goes to the rule's workspace (see `koko rules`) and takes its seat there when that workspace seats it.
-- To give an app that is not open a zone, seat it: `koko seat <bundle-id> <n> --variant <m> --display '<key>' --if-rev <revision> --json`. Its next window goes to the seat. No variant change gathers: to pull a parked window of it out of a hidden workspace, apply the variant with `--gather` (`koko variant <m> --gather --display '<key>' --if-rev <revision> --json`); the reply's `messages` list each window gathered. Seating opens nothing: tell the owner to open the app when its window is needed now.
+- To give an app that is not open a zone, seat it: `koko seat <bundle-id> <n> --variant <m> --workspace <workspace> --if-rev <revision> --json`. Its next window goes to the seat. No variant change gathers: to pull a parked window of it out of a hidden workspace into a shown one, apply the variant with `--gather` (`koko variant <m> --gather --workspace <workspace> --if-rev <revision> --json`); the reply's `messages` list each window gathered. Seating opens nothing: tell the owner to open the app when its window is needed now.
 - `seat` moves no open window. For an open window on a shown workspace, use `koko zone <n> --window <key> --seat`, which places it and records the seat in the active variant (`acted.variant` names it).
 - `koko send <workspace> --window <key>` into a workspace that seats the window's app puts the window in that seat's zone, not at its old frame. The reply's `messages` then include "<bundle-id> went to zone <n> (seat) of <workspace name>", after the "moved to <display>" line when the window changes display. No such line means no seat placed it.
 - Seats change only when asked. `koko zone` without `--seat`, a zone hotkey and a drop outside build mode only place the window; a send, a crossing to another display and a drop outside build mode never change or remove a seat, `koko seat`'s included. Remove one with `koko unseat`.
@@ -144,9 +145,11 @@ Two displays; the owner wants workspace 2 on the second display in Halves, Safar
 3. Apply the template, then read the state again, because the zone ids changed.
 
    ```sh
-   koko template Halves --display '<second display key>' --if-rev 68444:14 --json
+   koko template Halves --workspace 2 --if-rev 68444:14 --json
    koko state
    ```
+
+   The reply's `display` is the second display's key, the display that shows workspace 2.
 
 4. Send the two windows that are not yet in workspace 2.
 

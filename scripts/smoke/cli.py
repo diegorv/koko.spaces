@@ -154,9 +154,10 @@ try:
     tmpl = next(t for t in json.loads(subprocess.run([CLI, "templates"], capture_output=True, text=True,
                                                      check=True).stdout) if t["name"] == "60 / 40")
     old_ids = {z["id"] for z in (workspace(desk(), new_id) or {}).get("zones", [])}
-    r = ok_reply(*koko("template", "60 / 40", "--display", "main", "--json"), "template '60 / 40'")
-    kk.check(r.get("display") == MAIN and "Zone ids changed; read koko state again." in r.get("messages", []),
-             f"template '60 / 40' acts on the main display and says the zone ids changed: {r}")
+    r = ok_reply(*koko("template", "60 / 40", "--workspace", selector, "--json"), "template '60 / 40'")
+    kk.check(r.get("display") == MAIN and (r.get("acted", {}).get("workspace") or {}).get("id") == new_id
+             and "Zone ids changed; read koko state again." in r.get("messages", []),
+             f"template '60 / 40' acts on workspace {new_id}, shown on the main display, and says the zone ids changed: {r}")
     def shape(zs):
         return [tuple(round(z[k], 6) for k in ("x", "y", "width", "height")) for z in zs]
     zones = (workspace(desk(), new_id) or {}).get("zones", [])

@@ -238,6 +238,28 @@ struct KokoCommandTests {
         #expect(!KokoCommand.help.contains("digits only is reached by its number"))
     }
 
+    @Test func `help says the workspace-scoped commands need --workspace, shown or hidden, and take no --display`() {
+        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
+        let usages = [
+            "koko template <name> --workspace <workspace>", "koko variant <name|n> [--gather] --workspace <workspace>",
+            "koko save <name> [--overwrite] --workspace <workspace>", "koko variant-add <name> --workspace <workspace>",
+            "koko variant-rename <name|n> <new-name> --workspace <workspace>",
+            "koko variant-delete <name|n> --yes --workspace <workspace>",
+            "koko seat <bundle-id> <n> [--variant <name|n>] --workspace <workspace>",
+            "koko unseat <bundle-id> [--variant <name|n>] --workspace <workspace>",
+        ]
+
+        for usage in usages {
+            #expect(KokoCommand.help.contains(usage + " [--dry-run] [--if-rev <revision>] [--json]"))
+        }
+        #expect(prose.contains("--workspace is required, even with --dry-run"))
+        #expect(prose.contains("shown on any display or hidden. They take no --display."))
+        #expect(prose.contains("The reply's display is the display that shows the workspace, null when it is hidden."))
+        #expect(prose.contains("--gather of a hidden workspace is refused"))
+        #expect(prose.contains("the one --workspace named (template, variant, save,"))
+        #expect(!prose.contains("the workspace a display shows"))
+    }
+
     @Test func `help says the reply's acted names the workspace, window and variant, and a send's move`() {
         let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
 
@@ -293,7 +315,7 @@ struct KokoCommandTests {
         #expect(outcome.output.contains("koko templates\n"))
         #expect(
             outcome.output.contains(
-                "koko save <name> [--overwrite] --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
+                "koko save <name> [--overwrite] --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(outcome.output.contains("with no build mode"))
         #expect(outcome.output.contains("Zone ids change: read koko state again."))
         #expect(!didAsk)
@@ -759,14 +781,6 @@ struct KokoCommandTests {
         "koko switch <workspace> --display <display> [--dry-run]",
         "koko delete <workspace> --yes --display <display> [--dry-run]",
         "koko new [--name <name>] --display <display> [--dry-run]",
-        "koko template <name> --display <display> [--dry-run]",
-        "koko variant <name|n> [--gather] --display <display> [--dry-run]",
-        "koko save <name> [--overwrite] --display <display> [--dry-run]",
-        "koko variant-add <name> --display <display> [--dry-run]",
-        "koko variant-rename <name|n> <new-name> --display <display> [--dry-run]",
-        "koko variant-delete <name|n> --yes --display <display> [--dry-run]",
-        "koko seat <bundle-id> <n> [--variant <name|n>] --display <display> [--dry-run]",
-        "koko unseat <bundle-id> [--variant <name|n>] --display <display> [--dry-run]",
     ])
     func `help shows --display as required on each display-scoped usage line`(usage: String) {
         #expect(KokoCommand.help.contains(usage))

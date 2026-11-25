@@ -134,7 +134,7 @@ struct SeatsTests {
         throws
     {
         var state = desk()
-        _ = state.handle(.seatApp(notes, zone: 2, variant: 0, on: main))
+        _ = state.handle(.seatApp(notes, zone: 2, variant: 0, in: state.shownID(on: main)))
         let right = try zones(state)[1]
         var pressed = state
         var byKey = state
@@ -232,7 +232,7 @@ struct SeatsTests {
         var state = Fixtures.launchedState(apps: [
             chromeApp([Fixtures.window(61, chromeFrame), Fixtures.window(62, otherFrame)])
         ])
-        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, on: main))
+        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, in: state.shownID(on: main)))
         let right = try zones(state)[1]
         put(&state, window: 61, inZone: 1)
 
@@ -407,7 +407,7 @@ struct SeatsTests {
         let macBook = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
         let aw = try #require(state.desk.shown[TwoDisplayDesk.external.id])
         _ = state.handle(.putWindowInZone(key(1), zone: 1, seats: true))
-        _ = state.handle(.seatApp(notes, zone: 2, variant: 0, on: TwoDisplayDesk.external.id))
+        _ = state.handle(.seatApp(notes, zone: 2, variant: 0, in: state.shownID(on: TwoDisplayDesk.external.id)))
         let terminalSeat = try #require(arrangement(state, of: macBook)?.seats)
         let notesSeat = try #require(arrangement(state, of: aw)?.seats)
         #expect(!terminalSeat.isEmpty && !notesSeat.isEmpty)
@@ -1195,7 +1195,7 @@ struct SeatsTests {
         expectInvariantsHold(state)
         let before = state
 
-        let effects = state.handle(.seatApp(notes, zone: 2, variant: 0, on: main))
+        let effects = state.handle(.seatApp(notes, zone: 2, variant: 0, in: state.shownID(on: main)))
 
         #expect(effects == [])
         expectInvariantsHold(state)
@@ -1216,17 +1216,17 @@ struct SeatsTests {
         var state = desk()
         let (left, right) = (try zones(state)[0], try zones(state)[1])
 
-        _ = state.handle(.seatApp(chrome, zone: 1, variant: 0, on: main))
-        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, on: main))
+        _ = state.handle(.seatApp(chrome, zone: 1, variant: 0, in: state.shownID(on: main)))
+        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, in: state.shownID(on: main)))
         #expect(arrangement(state)?.seats == [right: [chrome]])
         #expect(arrangement(state)?.seats[left] == nil)
 
-        _ = state.handle(.seatApp(notes, zone: 2, variant: 0, on: main))
-        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, on: main))
+        _ = state.handle(.seatApp(notes, zone: 2, variant: 0, in: state.shownID(on: main)))
+        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, in: state.shownID(on: main)))
         #expect(arrangement(state)?.seats == [right: [notes, chrome]])
 
         let before = state
-        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, on: main))
+        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, in: state.shownID(on: main)))
         #expect(state == before)
         expectInvariantsHold(state)
     }
@@ -1236,7 +1236,7 @@ struct SeatsTests {
         var seated = pressed
 
         put(&pressed, window: 61, inZone: 1, seats: true)
-        _ = seated.handle(.seatApp(chrome, zone: 1, variant: 0, on: main))
+        _ = seated.handle(.seatApp(chrome, zone: 1, variant: 0, in: seated.shownID(on: main)))
 
         #expect(arrangement(seated)?.seats == arrangement(pressed)?.seats)
         #expect(arrangement(seated)?.seats.isEmpty == false)
@@ -1246,33 +1246,33 @@ struct SeatsTests {
     @Test func `unseating an app removes its seat in that variant only`() throws {
         var state = deskWithB()
         let left = try zones(state)[0]
-        _ = state.handle(.seatApp(chrome, zone: 1, variant: 0, on: main))
-        _ = state.handle(.seatApp(chrome, zone: 1, variant: 1, on: main))
+        _ = state.handle(.seatApp(chrome, zone: 1, variant: 0, in: state.shownID(on: main)))
+        _ = state.handle(.seatApp(chrome, zone: 1, variant: 1, in: state.shownID(on: main)))
         let configuration = state.currentConfiguration
 
-        #expect(state.handle(.unseatApp(chrome, variant: 0, on: main)) == [])
+        #expect(state.handle(.unseatApp(chrome, variant: 0, in: state.shownID(on: main))) == [])
 
         #expect(state.workspaces[0].variants[0].arrangements[configuration]?.seats == [:])
         #expect(state.workspaces[0].variants[1].arrangements[configuration]?.seats == [left: [chrome]])
         let before = state
-        #expect(state.handle(.unseatApp(chrome, variant: 0, on: main)) == [])
-        #expect(state.handle(.unseatApp(notes, variant: 1, on: main)) == [])
+        #expect(state.handle(.unseatApp(chrome, variant: 0, in: state.shownID(on: main))) == [])
+        #expect(state.handle(.unseatApp(notes, variant: 1, in: state.shownID(on: main))) == [])
         #expect(state == before)
         expectInvariantsHold(state)
     }
 
     @Test(arguments: [
-        "a display that is not connected", "a variant index with no variant",
+        "a workspace that does not exist", "a variant index with no variant",
         "a variant with no arrangement in the current configuration", "a variant with an arrangement and no layout",
         "zone 3 on Halves",
     ])
     func `a seat event that names nothing changes nothing`(row: String) {
         var state = desk()
-        var display = main
+        var workspace = state.shownID(on: main)
         var variant = 0
         var zone = 1
         switch row {
-        case "a display that is not connected": display = Fixtures.arrangementA[1].id
+        case "a workspace that does not exist": workspace = WorkspaceID(rawValue: 99)
         case "a variant index with no variant": variant = 1
         case "a variant with no arrangement in the current configuration":
             state.workspaces[0].variants[0].arrangements[state.currentConfiguration] = nil
@@ -1282,7 +1282,7 @@ struct SeatsTests {
         }
         let before = state
 
-        let effects = state.handle(.seatApp(notes, zone: zone, variant: variant, on: display))
+        let effects = state.handle(.seatApp(notes, zone: zone, variant: variant, in: workspace))
 
         #expect(effects == [])
         #expect(state == before)
@@ -1307,7 +1307,7 @@ struct SeatsTests {
         let before = state
         let aw = try #require(state.desk.shown[external])
 
-        let effects = state.handle(.seatApp(notes, zone: 1, variant: 0, on: external))
+        let effects = state.handle(.seatApp(notes, zone: 1, variant: 0, in: state.shownID(on: external)))
 
         #expect(effects == [])
         let zone = try zones(state, of: aw)[0]
@@ -1319,7 +1319,7 @@ struct SeatsTests {
     }
 
     @Test
-    func `on fixture A a seat event through the AW2724HF seats the AW's workspace and leaves the MacBook's alone`()
+    func `on fixture A a seat event for the AW2724HF's workspace seats it and leaves the MacBook's alone`()
         throws
     {
         var state = TwoDisplayDesk.launched()
@@ -1328,7 +1328,8 @@ struct SeatsTests {
         let aw = try #require(state.desk.shown[TwoDisplayDesk.external.id])
         let macBook = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
 
-        let effects = state.handle(.seatApp(chrome, zone: 2, variant: 0, on: TwoDisplayDesk.external.id))
+        let effects = state.handle(
+            .seatApp(chrome, zone: 2, variant: 0, in: state.shownID(on: TwoDisplayDesk.external.id)))
 
         #expect(effects == [])
         let right = try zones(state, of: aw)[1]
@@ -1342,7 +1343,7 @@ struct SeatsTests {
 
     @Test func `an app seated by the seat event while closed opens its next window in that seat`() throws {
         var state = desk()
-        #expect(state.handle(.seatApp(notes, zone: 2, variant: 0, on: main)) == [])
+        #expect(state.handle(.seatApp(notes, zone: 2, variant: 0, in: state.shownID(on: main))) == [])
         let right = try zones(state)[1]
 
         let effects = observe(

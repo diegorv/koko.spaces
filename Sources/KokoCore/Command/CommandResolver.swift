@@ -2,7 +2,9 @@ import Foundation
 
 /// What a resolved command hands back for its reply, beside its events.
 package struct CommandResolution: Equatable, Sendable {
-    /// The display the command acted on; nil for a command with none.
+    /// The display the command acted on, or for a workspace-scoped command
+    /// the display that shows its workspace; nil for a command with none
+    /// and for a hidden workspace.
     package var display: DisplayID?
     /// True when the command only moves the focus: to a window (`focus`),
     /// or to a display (`focus-display`); `display` is then the window's
@@ -478,17 +480,18 @@ package enum CommandResolver {
     /// `variant-delete` of the active variant: each mints new zone ids.
     package static let zoneIDsChanged = "Zone ids changed; read koko state again."
 
-    /// `koko template`: the display, then show all, then the workspace it
-    /// shows, then `name` once trimmed against `templates` (the built-ins,
-    /// then the owner's, as the build panel lists them), without case.
-    /// Build mode on any display does not refuse it.
+    /// `koko template`: the workspace, shown or hidden, then show all when
+    /// a display shows it, then `name` once trimmed against `templates` (the
+    /// built-ins, then the owner's, as the build panel lists them), without
+    /// case. Build mode on any display does not refuse it. `display` is the
+    /// display that shows the workspace, nil when it is hidden.
     package static func resolveTemplate(
-        name: String, display displaySelector: String?, templates: [Template], in state: WorkspaceState
+        name: String, workspace workspaceSelector: String, templates: [Template], in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
-        let display: DisplayID
+        let display: DisplayID?
         let workspace: Workspace
-        switch applyTarget(displaySelector, in: state) {
-        case .success(let resolved): (display, workspace) = resolved
+        switch workspaceTarget(workspaceSelector, in: state) {
+        case .success(let resolved): (workspace, display) = resolved
         case .failure(let failure): return .failure(failure)
         }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -499,23 +502,25 @@ package enum CommandResolver {
         }
         return .success(
             Resolved(
-                events: [.applyTemplate(template, on: display)], messages: [zoneIDsChanged],
+                events: [.applyTemplate(template, to: workspace.id)], messages: [zoneIDsChanged],
                 resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted(workspace))))
     }
 
     /// `koko variant`: checked as `template` is, then the selector: digits
     /// only is a 1-based variant number, anything else a variant name
     /// without case. `no_such_variant` lists the numbers, then the names.
-    /// With `gathers` (`--gather`) the variant is followed by `gather`, and
-    /// each window that gather takes, read from the state once the variant
-    /// is applied, adds a line after the zone ids one.
+    /// With `gathers` (`--gather`) the variant is followed by `gather` on
+    /// the display that shows the workspace, and each window that gather
+    /// takes, read from the state once the variant is applied, adds a line
+    /// after the zone ids one; a hidden workspace is refused, since a
+    /// gather moves windows into a shown one.
     package static func resolveVariant(
-        _ selector: String, display displaySelector: String?, gathers: Bool = false, in state: WorkspaceState
+        _ selector: String, workspace workspaceSelector: String, gathers: Bool = false, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
-        let display: DisplayID
+        let display: DisplayID?
         let workspace: Workspace
-        switch applyTarget(displaySelector, in: state) {
-        case .success(let resolved): (display, workspace) = resolved
+        switch workspaceTarget(workspaceSelector, in: state) {
+        case .success(let resolved): (workspace, display) = resolved
         case .failure(let failure): return .failure(failure)
         }
         let index: Int
@@ -523,12 +528,16 @@ package enum CommandResolver {
         case .success(let resolved): index = resolved
         case .failure(let failure): return .failure(failure)
         }
-        var events: [Event] = [.applyVariant(index, on: display)]
+        var events: [Event] = [.applyVariant(index, to: workspace.id)]
         var messages = [zoneIDsChanged]
         if gathers {
+            guard let display else {
+                return .failure(
+                    refused("\(workspace.name) is not shown; --gather brings windows into a shown workspace"))
+            }
             events.append(.gather(on: display))
             var applied = state
-            _ = applied.handle(.applyVariant(index, on: display))
+            _ = applied.handle(.applyVariant(index, to: workspace.id))
             messages += applied.gatherable(on: display).map { window in
                 let source = state.workspaces.first { $0.id == window.source }?.name ?? ""
                 return "gathered window \(window.window.rawValue) (\(window.app.rawValue)) from \(source)"
@@ -541,17 +550,16 @@ package enum CommandResolver {
                     display: display, isFocusOnly: false, acted: acted(workspace, variant: index))))
     }
 
-    /// `koko variant-add`: the display and the workspace it shows, as
-    /// `variant` checks them but with show all allowed, then the variant
-    /// limit, then `name` by the workspace's name rule. Build mode on any
-    /// display does not refuse it.
+    /// `koko variant-add`: the workspace, as `variant` checks it but with
+    /// show all allowed, then the variant limit, then `name` by the
+    /// workspace's name rule. Build mode on any display does not refuse it.
     package static func resolveVariantAdd(
-        name: String, display displaySelector: String?, in state: WorkspaceState
+        name: String, workspace workspaceSelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
-        let display: DisplayID
+        let display: DisplayID?
         let workspace: Workspace
-        switch applyTarget(displaySelector, in: state, refusesShowAll: false) {
-        case .success(let resolved): (display, workspace) = resolved
+        switch workspaceTarget(workspaceSelector, in: state, refusesShowAll: false) {
+        case .success(let resolved): (workspace, display) = resolved
         case .failure(let failure): return .failure(failure)
         }
         guard workspace.variants.count < Workspace.maximumVariants else {
@@ -562,7 +570,7 @@ package enum CommandResolver {
         }
         return .success(
             Resolved(
-                events: [.createVariant(named: name, on: display)],
+                events: [.createVariant(named: name, in: workspace.id)],
                 resolution: CommandResolution(
                     display: display, isFocusOnly: false,
                     acted: CommandReply.Acted(
@@ -576,12 +584,12 @@ package enum CommandResolver {
     /// by `variant`'s selector, then `name`; the variant may keep its own
     /// name in another case.
     package static func resolveVariantRename(
-        _ selector: String, to name: String, display displaySelector: String?, in state: WorkspaceState
+        _ selector: String, to name: String, workspace workspaceSelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
-        let display: DisplayID
+        let display: DisplayID?
         let workspace: Workspace
-        switch applyTarget(displaySelector, in: state, refusesShowAll: false) {
-        case .success(let resolved): (display, workspace) = resolved
+        switch workspaceTarget(workspaceSelector, in: state, refusesShowAll: false) {
+        case .success(let resolved): (workspace, display) = resolved
         case .failure(let failure): return .failure(failure)
         }
         let index: Int
@@ -594,22 +602,22 @@ package enum CommandResolver {
         }
         return .success(
             Resolved(
-                events: [.nameVariant(index, to: name, on: display)],
+                events: [.nameVariant(index, to: name, in: workspace.id)],
                 resolution: CommandResolution(
                     display: display, isFocusOnly: false, acted: acted(workspace, variant: index))))
     }
 
     /// `koko variant-delete`: checked as `variant-rename`, then the last
     /// variant, then show all, which refuses only a delete of the active
-    /// variant, since only that arranges the windows. Deleting the active
-    /// variant says the zone ids changed.
+    /// variant of a workspace a display shows, since only that arranges the
+    /// windows. Deleting the active variant says the zone ids changed.
     package static func resolveVariantDelete(
-        _ selector: String, display displaySelector: String?, in state: WorkspaceState
+        _ selector: String, workspace workspaceSelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
-        let display: DisplayID
+        let display: DisplayID?
         let workspace: Workspace
-        switch applyTarget(displaySelector, in: state, refusesShowAll: false) {
-        case .success(let resolved): (display, workspace) = resolved
+        switch workspaceTarget(workspaceSelector, in: state, refusesShowAll: false) {
+        case .success(let resolved): (workspace, display) = resolved
         case .failure(let failure): return .failure(failure)
         }
         let index: Int
@@ -619,30 +627,31 @@ package enum CommandResolver {
         }
         guard workspace.variants.count > 1 else { return .failure(refused("a workspace keeps one variant")) }
         let isActive = index == workspace.activeVariant
-        guard !isActive || state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
+        guard !isActive || display == nil || state.desk.view != .showingAll else {
+            return .failure(refused("show all is on"))
+        }
         return .success(
             Resolved(
-                events: [.removeVariant(index, on: display)], messages: isActive ? [zoneIDsChanged] : [],
+                events: [.removeVariant(index, in: workspace.id)], messages: isActive ? [zoneIDsChanged] : [],
                 resolution: CommandResolution(
                     display: display, isFocusOnly: false, acted: acted(workspace, variant: index))))
     }
 
-    /// `koko seat`: the display and the workspace it shows, as
-    /// `variant-add` checks them, with no busy state refusing it, since
-    /// nothing moves; then the variant, by `variantSelector` or the active
-    /// one; then zone `number` among that variant's zones for the current
-    /// display configuration, which need not be the ones on screen. With a
-    /// tracked window of `app` in the workspace, the reply says it stays
-    /// where it is.
+    /// `koko seat`: the workspace, as `variant-add` checks it, with no busy
+    /// state refusing it, since nothing moves; then the variant, by
+    /// `variantSelector` or the active one; then zone `number` among that
+    /// variant's zones for the current display configuration, which need
+    /// not be the ones on screen. With a tracked window of `app` in the
+    /// workspace, the reply says it stays where it is.
     package static func resolveSeat(
-        app: String, zone number: Int, variant variantSelector: String?, display displaySelector: String?,
+        app: String, zone number: Int, variant variantSelector: String?, workspace workspaceSelector: String,
         in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
-        let display: DisplayID
+        let display: DisplayID?
         let workspace: Workspace
         let variant: Int
-        switch seatTarget(variantSelector, display: displaySelector, in: state) {
-        case .success(let resolved): (display, workspace, variant) = resolved
+        switch seatTarget(variantSelector, workspace: workspaceSelector, in: state) {
+        case .success(let resolved): (workspace, display, variant) = resolved
         case .failure(let failure): return .failure(failure)
         }
         let name = workspace.variants[variant].name
@@ -663,7 +672,7 @@ package enum CommandResolver {
             : "applying variant \(name) puts it in this seat only when that variant has no place for it yet."
         return .success(
             Resolved(
-                events: [.seatApp(bundleID, zone: number, variant: variant, on: display)],
+                events: [.seatApp(bundleID, zone: number, variant: variant, in: workspace.id)],
                 messages: isOpen ? ["A window of \(app) is open and stays where it is; \(advice)"] : [],
                 resolution: CommandResolution(
                     display: display, isFocusOnly: false, acted: acted(workspace, variant: variant))))
@@ -671,37 +680,37 @@ package enum CommandResolver {
 
     /// `koko unseat`: checked as `seat`, with no zone. It adds no line.
     package static func resolveUnseat(
-        app: String, variant variantSelector: String?, display displaySelector: String?, in state: WorkspaceState
+        app: String, variant variantSelector: String?, workspace workspaceSelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
-        let display: DisplayID
+        let display: DisplayID?
         let workspace: Workspace
         let variant: Int
-        switch seatTarget(variantSelector, display: displaySelector, in: state) {
-        case .success(let resolved): (display, workspace, variant) = resolved
+        switch seatTarget(variantSelector, workspace: workspaceSelector, in: state) {
+        case .success(let resolved): (workspace, display, variant) = resolved
         case .failure(let failure): return .failure(failure)
         }
         guard !isBlank(app) else { return .failure(refused("unseat needs a bundle id")) }
         return .success(
             Resolved(
-                events: [.unseatApp(BundleID(rawValue: app), variant: variant, on: display)],
+                events: [.unseatApp(BundleID(rawValue: app), variant: variant, in: workspace.id)],
                 resolution: CommandResolution(
                     display: display, isFocusOnly: false, acted: acted(workspace, variant: variant))))
     }
 
-    /// The display, the workspace it shows and the variant index a `seat`
-    /// or `unseat` acts on: show all does not refuse it, and no selector
-    /// means the active variant.
+    /// The workspace, the display that shows it (nil when hidden) and the
+    /// variant index a `seat` or `unseat` acts on: show all does not refuse
+    /// it, and no selector means the active variant.
     private static func seatTarget(
-        _ variantSelector: String?, display displaySelector: String?, in state: WorkspaceState
-    ) -> Result<(display: DisplayID, workspace: Workspace, variant: Int), CommandReply.Failure> {
-        let display: DisplayID
+        _ variantSelector: String?, workspace workspaceSelector: String, in state: WorkspaceState
+    ) -> Result<(workspace: Workspace, display: DisplayID?, variant: Int), CommandReply.Failure> {
+        let display: DisplayID?
         let workspace: Workspace
-        switch applyTarget(displaySelector, in: state, refusesShowAll: false) {
-        case .success(let resolved): (display, workspace) = resolved
+        switch workspaceTarget(workspaceSelector, in: state, refusesShowAll: false) {
+        case .success(let resolved): (workspace, display) = resolved
         case .failure(let failure): return .failure(failure)
         }
-        guard let variantSelector else { return .success((display, workspace, workspace.activeVariant)) }
-        return variantIndex(variantSelector, in: workspace).map { (display, workspace, $0) }
+        guard let variantSelector else { return .success((workspace, display, workspace.activeVariant)) }
+        return variantIndex(variantSelector, in: workspace).map { (workspace, display, $0) }
     }
 
     /// The index of the variant `selector` names in `workspace`: digits
@@ -738,8 +747,9 @@ package enum CommandResolver {
 
     /// What `koko save` writes, once `resolveSave` let it through.
     package struct Save: Equatable, Sendable {
-        package var display: DisplayID
-        /// The workspace the display shows, whose zones are saved.
+        /// The display that shows the workspace; nil when it is hidden.
+        package var display: DisplayID?
+        /// The workspace whose zones are saved.
         package var workspace: CommandReply.Workspace
         /// The name as typed; the settings trim it.
         package var name: String
@@ -750,29 +760,30 @@ package enum CommandResolver {
         package var overwrites: Bool
     }
 
-    /// `koko save`: the display, the name, the zones of the workspace it
-    /// shows, then the name against `settings`' templates. A name a
-    /// template has, ignoring case, is refused, unless `overwrite` names one
-    /// of the owner's; a built-in is never overwritten. `--overwrite` with a
-    /// new name saves a new template. Show all does not refuse it: it moves
-    /// nothing.
+    /// `koko save`: the workspace, shown or hidden, the name, the zones of
+    /// its active variant for the current display configuration, then the
+    /// name against `settings`' templates. A name a template has, ignoring
+    /// case, is refused, unless `overwrite` names one of the owner's; a
+    /// built-in is never overwritten. `--overwrite` with a new name saves a
+    /// new template. Show all does not refuse it: it moves nothing.
     package static func resolveSave(
-        name: String, overwrite: Bool, display displaySelector: String?, settings: UserSettings,
+        name: String, overwrite: Bool, workspace workspaceSelector: String, settings: UserSettings,
         in state: WorkspaceState
     ) -> Result<Save, CommandReply.Failure> {
-        let display: DisplayID
-        switch self.display(displaySelector, in: state) {
-        case .success(let resolved): display = resolved
+        let display: DisplayID?
+        let target: Workspace
+        switch workspaceTarget(workspaceSelector, in: state, refusesShowAll: false) {
+        case .success(let resolved): (target, display) = resolved
         case .failure(let failure): return .failure(failure)
         }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .failure(refused("save needs a name")) }
-        guard let zones = state.activeZones(on: display), !zones.isEmpty,
-            let workspace = state.shownWorkspace(on: display).map(CommandReply.Workspace.init)
-        else {
+        guard let layout = target.arrangements[state.currentConfiguration]?.zoneLayout?.zones, !layout.isEmpty else {
             return .failure(refused("no zones to save"))
         }
-        let accordions = state.activeAccordions(on: display)
+        let workspace = CommandReply.Workspace(target)
+        let zones = layout.map(\.rect)
+        let accordions = TemplateAccordion.marks(of: layout)
         guard settings.refusal(forTemplateName: name) == .taken else {
             return .success(
                 Save(
@@ -878,22 +889,24 @@ package enum CommandResolver {
             resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: isChanged))
     }
 
-    /// The display a `template`, a `variant` or a variant edit acts on and
-    /// the workspace it shows: a display that shows no workspace is
-    /// refused, and so is show all when `refusesShowAll`.
-    private static func applyTarget(
-        _ displaySelector: String?, in state: WorkspaceState, refusesShowAll: Bool = true
-    ) -> Result<(display: DisplayID, workspace: Workspace), CommandReply.Failure> {
-        let display: DisplayID
-        switch self.display(displaySelector, in: state) {
-        case .success(let resolved): display = resolved
+    /// The workspace a workspace-scoped command (`template`, `variant`,
+    /// `save`, a variant edit, `seat`, `unseat`) acts on, by `selector` as
+    /// `switch` reads it, shown or hidden, and the display that shows it,
+    /// nil when none does. Show all refuses it when `refusesShowAll` and a
+    /// display shows it, since only then would windows move.
+    private static func workspaceTarget(
+        _ selector: String, in state: WorkspaceState, refusesShowAll: Bool = true
+    ) -> Result<(workspace: Workspace, display: DisplayID?), CommandReply.Failure> {
+        let workspace: Workspace
+        switch self.workspace(selector, in: state) {
+        case .success(let resolved): workspace = resolved
         case .failure(let failure): return .failure(failure)
         }
-        guard !refusesShowAll || state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
-        guard let workspace = state.shownWorkspace(on: display) else {
-            return .failure(refused("that display shows no workspace"))
+        let display = state.desk.shown.first { $0.value == workspace.id }?.key
+        guard !refusesShowAll || display == nil || state.desk.view != .showingAll else {
+            return .failure(refused("show all is on"))
         }
-        return .success((display, workspace))
+        return .success((workspace, display))
     }
 
     private static func refused(_ message: String) -> CommandReply.Failure {

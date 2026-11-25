@@ -47,15 +47,16 @@ package enum CommandRequest: Equatable, Sendable {
     /// zones; a read, like `state`.
     case templates
     /// `koko template`: `name` as typed, matched without case once trimmed.
-    /// `display` nil means the focused display.
-    case template(name: String, display: String?, isDryRun: Bool, ifRevision: String?)
+    /// `workspace` a selector as typed, as for `switch`, shown or hidden;
+    /// so for every workspace-scoped command below.
+    case template(name: String, workspace: String, isDryRun: Bool, ifRevision: String?)
     /// `koko variant`: `variant` a 1-based number or a name, as typed.
-    /// `display` nil means the focused display. `gathers` (`--gather`) also
-    /// gathers seated apps' windows from hidden workspaces.
-    case variant(variant: String, display: String?, gathers: Bool = false, isDryRun: Bool, ifRevision: String?)
+    /// `gathers` (`--gather`) also gathers seated apps' windows from hidden
+    /// workspaces.
+    case variant(variant: String, workspace: String, gathers: Bool = false, isDryRun: Bool, ifRevision: String?)
     /// `koko save`: `name` as typed; the settings trim it. `overwrite`
     /// replaces the zones of the owner's template of that name.
-    case save(name: String, overwrite: Bool, display: String?, isDryRun: Bool, ifRevision: String?)
+    case save(name: String, overwrite: Bool, workspace: String, isDryRun: Bool, ifRevision: String?)
     /// `koko rules`: the app rules and preferred displays of the settings;
     /// a read, like `state`.
     case rules
@@ -67,22 +68,20 @@ package enum CommandRequest: Equatable, Sendable {
     /// `koko prefer`: `workspace` and `display` selectors as typed;
     /// `display` nil is `--clear`, never the focused display.
     case prefer(workspace: String, display: String?, isDryRun: Bool, ifRevision: String?)
-    /// `koko variant-add`: `name` as typed; the core trims it. `display`
-    /// nil means the focused display.
-    case variantAdd(name: String, display: String?, isDryRun: Bool, ifRevision: String?)
+    /// `koko variant-add`: `name` as typed; the core trims it.
+    case variantAdd(name: String, workspace: String, isDryRun: Bool, ifRevision: String?)
     /// `koko variant-rename`: `variant` a 1-based number or a name, and
-    /// `name` the new name, both as typed. `display` nil means the focused
-    /// display.
-    case variantRename(variant: String, name: String, display: String?, isDryRun: Bool, ifRevision: String?)
+    /// `name` the new name, both as typed.
+    case variantRename(variant: String, name: String, workspace: String, isDryRun: Bool, ifRevision: String?)
     /// `koko variant-delete`: `variant` a 1-based number or a name, as
     /// typed. `--yes` does not travel, as for `delete`.
-    case variantDelete(variant: String, display: String?, isDryRun: Bool, ifRevision: String?)
+    case variantDelete(variant: String, workspace: String, isDryRun: Bool, ifRevision: String?)
     /// `koko seat`: `app` a bundle id, matched exactly; `zone` a 1-based
     /// zone number; `variant` a 1-based number or a name, as typed, nil for
-    /// the active variant. `display` nil means the focused display.
-    case seat(app: String, zone: Int, variant: String?, display: String?, isDryRun: Bool, ifRevision: String?)
+    /// the active variant.
+    case seat(app: String, zone: Int, variant: String?, workspace: String, isDryRun: Bool, ifRevision: String?)
     /// `koko unseat`: as `seat`, with no zone.
-    case unseat(app: String, variant: String?, display: String?, isDryRun: Bool, ifRevision: String?)
+    case unseat(app: String, variant: String?, workspace: String, isDryRun: Bool, ifRevision: String?)
 
     /// What the server makes of one request line.
     package enum Decoded: Equatable, Sendable {
@@ -217,13 +216,13 @@ extension CommandRequest: Codable {
         case .template:
             self = .template(
                 name: try container.decode(String.self, forKey: .name),
-                display: try container.decodeIfPresent(String.self, forKey: .display),
+                workspace: try container.decode(String.self, forKey: .workspace),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .variant:
             self = .variant(
                 variant: try container.decode(String.self, forKey: .variant),
-                display: try container.decodeIfPresent(String.self, forKey: .display),
+                workspace: try container.decode(String.self, forKey: .workspace),
                 gathers: try container.decodeIfPresent(Bool.self, forKey: .gather) ?? false,
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
@@ -231,7 +230,7 @@ extension CommandRequest: Codable {
             self = .save(
                 name: try container.decode(String.self, forKey: .name),
                 overwrite: try container.decode(Bool.self, forKey: .overwrite),
-                display: try container.decodeIfPresent(String.self, forKey: .display),
+                workspace: try container.decode(String.self, forKey: .workspace),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .rules: self = .rules
@@ -255,20 +254,20 @@ extension CommandRequest: Codable {
         case .variantAdd:
             self = .variantAdd(
                 name: try container.decode(String.self, forKey: .name),
-                display: try container.decodeIfPresent(String.self, forKey: .display),
+                workspace: try container.decode(String.self, forKey: .workspace),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .variantRename:
             self = .variantRename(
                 variant: try container.decode(String.self, forKey: .variant),
                 name: try container.decode(String.self, forKey: .name),
-                display: try container.decodeIfPresent(String.self, forKey: .display),
+                workspace: try container.decode(String.self, forKey: .workspace),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .variantDelete:
             self = .variantDelete(
                 variant: try container.decode(String.self, forKey: .variant),
-                display: try container.decodeIfPresent(String.self, forKey: .display),
+                workspace: try container.decode(String.self, forKey: .workspace),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .seat:
@@ -276,14 +275,14 @@ extension CommandRequest: Codable {
                 app: try container.decode(String.self, forKey: .bundleId),
                 zone: try container.decode(Int.self, forKey: .zone),
                 variant: try container.decodeIfPresent(String.self, forKey: .variant),
-                display: try container.decodeIfPresent(String.self, forKey: .display),
+                workspace: try container.decode(String.self, forKey: .workspace),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .unseat:
             self = .unseat(
                 app: try container.decode(String.self, forKey: .bundleId),
                 variant: try container.decodeIfPresent(String.self, forKey: .variant),
-                display: try container.decodeIfPresent(String.self, forKey: .display),
+                workspace: try container.decode(String.self, forKey: .workspace),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         }
@@ -365,25 +364,25 @@ extension CommandRequest: Codable {
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .templates: try container.encode(Command.templates, forKey: .command)
-        case .template(let name, let display, let isDryRun, let ifRevision):
+        case .template(let name, let workspace, let isDryRun, let ifRevision):
             try container.encode(Command.template, forKey: .command)
             try container.encode(name, forKey: .name)
-            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(workspace, forKey: .workspace)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .variant(let variant, let display, let gathers, let isDryRun, let ifRevision):
+        case .variant(let variant, let workspace, let gathers, let isDryRun, let ifRevision):
             try container.encode(Command.variant, forKey: .command)
             try container.encode(variant, forKey: .variant)
-            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(workspace, forKey: .workspace)
             // Only when set, so a line without `--gather` stays as it was.
             if gathers { try container.encode(true, forKey: .gather) }
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .save(let name, let overwrite, let display, let isDryRun, let ifRevision):
+        case .save(let name, let overwrite, let workspace, let isDryRun, let ifRevision):
             try container.encode(Command.save, forKey: .command)
             try container.encode(name, forKey: .name)
             try container.encode(overwrite, forKey: .overwrite)
-            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(workspace, forKey: .workspace)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .rules: try container.encode(Command.rules, forKey: .command)
@@ -404,38 +403,38 @@ extension CommandRequest: Codable {
             try container.encodeIfPresent(display, forKey: .display)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .variantAdd(let name, let display, let isDryRun, let ifRevision):
+        case .variantAdd(let name, let workspace, let isDryRun, let ifRevision):
             try container.encode(Command.variantAdd, forKey: .command)
             try container.encode(name, forKey: .name)
-            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(workspace, forKey: .workspace)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .variantRename(let variant, let name, let display, let isDryRun, let ifRevision):
+        case .variantRename(let variant, let name, let workspace, let isDryRun, let ifRevision):
             try container.encode(Command.variantRename, forKey: .command)
             try container.encode(variant, forKey: .variant)
             try container.encode(name, forKey: .name)
-            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(workspace, forKey: .workspace)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .variantDelete(let variant, let display, let isDryRun, let ifRevision):
+        case .variantDelete(let variant, let workspace, let isDryRun, let ifRevision):
             try container.encode(Command.variantDelete, forKey: .command)
             try container.encode(variant, forKey: .variant)
-            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(workspace, forKey: .workspace)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .seat(let app, let zone, let variant, let display, let isDryRun, let ifRevision):
+        case .seat(let app, let zone, let variant, let workspace, let isDryRun, let ifRevision):
             try container.encode(Command.seat, forKey: .command)
             try container.encode(app, forKey: .bundleId)
             try container.encode(zone, forKey: .zone)
             try container.encodeIfPresent(variant, forKey: .variant)
-            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(workspace, forKey: .workspace)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .unseat(let app, let variant, let display, let isDryRun, let ifRevision):
+        case .unseat(let app, let variant, let workspace, let isDryRun, let ifRevision):
             try container.encode(Command.unseat, forKey: .command)
             try container.encode(app, forKey: .bundleId)
             try container.encodeIfPresent(variant, forKey: .variant)
-            try container.encodeIfPresent(display, forKey: .display)
+            try container.encode(workspace, forKey: .workspace)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         }

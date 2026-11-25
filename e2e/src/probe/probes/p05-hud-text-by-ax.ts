@@ -1,6 +1,5 @@
 // P05: whether AX can read koko's HUD text ("No zone 5", "Doesn't fit"), and how to tell the HUD from the
 // overlay at layer 1000; when it cannot, the spec's fallback (a screenshot and the `announce on` line) applies.
-import type { DisplaySel } from "../../drivers/koko";
 import type { KhTexts } from "../../drivers/kh-types";
 import { shownWorkspace } from "../../oracles/state";
 import { catalog } from "../../drivers/app-catalog";
@@ -69,7 +68,9 @@ export const p05: Probe = {
     if (aw?.d === undefined) return noAnswer("no answer: no AW2724HF that koko and kh agree on");
     const kokoPid = (await ctx.koko.ping()).pid;
     const facts: Record<string, unknown> = {};
-    await ctx.koko.template("Halves", aw.k.id as DisplaySel);
+    const awShown = shownWorkspace(await ctx.koko.state(), aw.k.id);
+    if (awShown === undefined) return noAnswer("no answer: the AW2724HF shows no workspace");
+    await ctx.koko.template("Halves", `id:${awShown.id}`);
     const sink = await sinkOn(ctx, aw.d, "koko-e2e-probe-p05");
     try {
       await ctx.kh.focus(sink.cg);
@@ -87,7 +88,8 @@ export const p05: Probe = {
     } else {
       const gh = await ctx.apps.launch("github-desktop", "probe-p05");
       try {
-        await ctx.koko.template("Halves", "main");
+        const mainShown = shownWorkspace(await ctx.koko.state(), main.k.id);
+        if (mainShown !== undefined) await ctx.koko.template("Halves", `id:${mainShown.id}`);
         const key = await keyOf(ctx, gh.windows[0]?.cg ?? -1);
         const n = shownWorkspace(await ctx.koko.state(), main.k.id)?.number;
         if (key === null || n === undefined || n === null) facts.doesNotFit = "no answer: koko did not track GitHub Desktop's window, or the MacBook shows no numbered workspace";

@@ -106,8 +106,8 @@ extension WorkspaceState {
             return setBuildMode(desk.view != .building)
         case .chooseTemplate(let template, let display):
             return chooseTemplate(template, on: display)
-        case .applyTemplate(let template, let display):
-            return applyTemplate(template, on: display)
+        case .applyTemplate(let template, let workspace):
+            return applyTemplate(template, to: workspace)
         case .setAccordion(let direction, let zone, let display):
             return setAccordion(direction, zone: zone, on: display)
         case .setAccordionPadding(let points):
@@ -130,8 +130,8 @@ extension WorkspaceState {
             return swapShownWorkspaces(from: source, to: destination)
         case .chooseVariant(let index, let display):
             return chooseVariant(index, on: display)
-        case .applyVariant(let index, let display):
-            return applyVariant(index, on: display)
+        case .applyVariant(let index, let workspace):
+            return applyVariant(index, to: workspace)
         case .gather(let display):
             return gather(on: display)
         case .addVariant(let name, let display):
@@ -140,16 +140,16 @@ extension WorkspaceState {
             return renameVariant(index, to: name, on: display)
         case .deleteVariant(let index, let display):
             return deleteVariant(index, on: display)
-        case .createVariant(let name, let display):
-            return createVariant(named: name, on: display)
-        case .nameVariant(let index, let name, let display):
-            return nameVariant(index, to: name, on: display)
-        case .removeVariant(let index, let display):
-            return removeVariant(index, on: display)
-        case .seatApp(let app, let zone, let variant, let display):
-            return seat(app, inZone: zone, ofVariant: variant, on: display)
-        case .unseatApp(let app, let variant, let display):
-            return unseat(app, ofVariant: variant, on: display)
+        case .createVariant(let name, let workspace):
+            return createVariant(named: name, in: workspace)
+        case .nameVariant(let index, let name, let workspace):
+            return nameVariant(index, to: name, in: workspace)
+        case .removeVariant(let index, let workspace):
+            return removeVariant(index, in: workspace)
+        case .seatApp(let app, let zone, let variant, let workspace):
+            return seat(app, inZone: zone, ofVariant: variant, in: workspace)
+        case .unseatApp(let app, let variant, let workspace):
+            return unseat(app, ofVariant: variant, in: workspace)
         case .rename(let workspace, let name):
             return rename(workspace, to: name)
         case .showAll:

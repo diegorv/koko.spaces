@@ -78,9 +78,9 @@ describe("drivers/koko", () => {
       [k.switchTo(2, m), ["switch", "2", "--display", "main"]],
       [k.switchTo("id:9", aw, { ifRev: "68444:13", dryRun: true }), ["switch", "--if-rev", "68444:13", "--dry-run", "id:9", "--display", aw]],
       [k.newWorkspace("Mail", m), ["new", "--name", "Mail", "--display", "main"]],
-      [k.template("Halves", m), ["template", "Halves", "--display", "main"]],
-      [k.variant(2, m), ["variant", "2", "--display", "main"]],
-      [k.save("Mine", m, { overwrite: true }), ["save", "Mine", "--overwrite", "--display", "main"]],
+      [k.template("Halves", 2), ["template", "Halves", "--workspace", "2"]],
+      [k.variant(2, "id:9"), ["variant", "2", "--workspace", "id:9"]],
+      [k.save("Mine", "Dev", { overwrite: true }), ["save", "Mine", "--overwrite", "--workspace", "Dev"]],
       [k.zone(2, 7), ["zone", "2", "--window", "7"]],
       [k.send("Dev", 7), ["send", "Dev", "--window", "7"]],
       [k.focus(7), ["focus", "7"]],
@@ -88,11 +88,11 @@ describe("drivers/koko", () => {
       [k.rename(1, "Code"), ["rename", "1", "Code"]],
       [k.showAll(), ["show-all"]],
       [k.deleteWorkspace(3, m), ["delete", "3", "--yes", "--display", "main"]],
-      [k.variantAdd("Wide", m), ["variant-add", "Wide", "--display", "main"]],
-      [k.variantRename(2, "Narrow", m), ["variant-rename", "2", "Narrow", "--display", "main"]],
-      [k.variantDelete("Narrow", m), ["variant-delete", "Narrow", "--yes", "--display", "main"]],
-      [k.seat("com.google.Chrome", 2, m, { variant: "Wide" }), ["seat", "com.google.Chrome", "2", "--variant", "Wide", "--display", "main"]],
-      [k.unseat("com.google.Chrome", m), ["unseat", "com.google.Chrome", "--display", "main"]],
+      [k.variantAdd("Wide", 1), ["variant-add", "Wide", "--workspace", "1"]],
+      [k.variantRename(2, "Narrow", 1), ["variant-rename", "2", "Narrow", "--workspace", "1"]],
+      [k.variantDelete("Narrow", 1), ["variant-delete", "Narrow", "--yes", "--workspace", "1"]],
+      [k.seat("com.google.Chrome", 2, 3, { variant: "Wide" }), ["seat", "com.google.Chrome", "2", "--variant", "Wide", "--workspace", "3"]],
+      [k.unseat("com.google.Chrome", "id:9"), ["unseat", "com.google.Chrome", "--workspace", "id:9"]],
       [k.ruleSet("com.tinyspeck.slackmacgap", 3), ["rule-set", "com.tinyspeck.slackmacgap", "3"]],
       [k.ruleRemove("com.tinyspeck.slackmacgap"), ["rule-remove", "com.tinyspeck.slackmacgap"]],
       [k.prefer(4, aw), ["prefer", "4", aw]],
@@ -220,13 +220,26 @@ describe("drivers/koko", () => {
 
   test("a display-scoped command without --display, or with focused or a reading-order number, is a harness bug", async () => {
     const h = setup(() => ok);
-    for (const cmd of ["switch", "delete", "new", "template", "variant", "save", "variant-add", "variant-rename", "variant-delete", "seat", "unseat", "move-workspace", "swap"]) {
+    for (const cmd of ["switch", "delete", "new", "move-workspace", "swap"]) {
       expect(await thrown(h.koko.mutate([cmd, "2"]))).toBeInstanceOf(HarnessBug);
       for (const bad of ["focused", "1", "2"]) expect(await thrown(h.koko.mutate([cmd, "2", "--display", bad]))).toBeInstanceOf(HarnessBug);
     }
     expect(h.calls).toEqual([]);
     await h.koko.mutate(["switch", "2", "--display", "main"]);
     await h.koko.mutate(["switch", "2", "--display", "37D8832A-2D66-02CA-B9F7-8F30A301B230#0"]);
+    expect(h.calls).toHaveLength(2);
+  });
+
+  test("a workspace-scoped command without --workspace, or with --display, is a harness bug", async () => {
+    const h = setup(() => ok);
+    for (const cmd of ["template", "variant", "save", "variant-add", "variant-rename", "variant-delete", "seat", "unseat"]) {
+      expect(await thrown(h.koko.mutate([cmd, "2"]))).toBeInstanceOf(HarnessBug);
+      expect(await thrown(h.koko.mutate([cmd, "2", "--display", "main"]))).toBeInstanceOf(HarnessBug);
+      expect(await thrown(h.koko.mutate([cmd, "2", "--workspace", "1", "--display", "main"]))).toBeInstanceOf(HarnessBug);
+    }
+    expect(h.calls).toEqual([]);
+    await h.koko.mutate(["template", "Halves", "--workspace", "id:9"]);
+    await h.koko.mutate(["save", "--workspace", "2", "--", "--display"]);
     expect(h.calls).toHaveLength(2);
   });
 

@@ -32,7 +32,9 @@ export const p14: Probe = {
       const [k1, k2] = [await keyOf(ctx, w1.cg), await keyOf(ctx, w2.cg)];
       if (k1 === null || k2 === null) return noAnswer("no answer: koko did not track the two probe windows");
       const place = async () => {
-        await ctx.koko.template("Halves", display);
+        const shown = shownWorkspace(await ctx.koko.state(), display);
+        if (shown === undefined) throw new Error("the AW2724HF shows no workspace");
+        await ctx.koko.template("Halves", `id:${shown.id}`);
         await ctx.koko.zone(1, k1);
         await ctx.koko.zone(2, k2);
       };

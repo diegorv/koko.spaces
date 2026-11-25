@@ -130,7 +130,9 @@ type Command = keyof typeof contractCommands;
 const hardRequirements: Command[] = ["ping", "state", "switch", "new", "send", "zone"];
 /** Present only with `--window` (cli-evolution Issue 09). */
 const windowed = new Set<string>(["send", "zone"]);
-const displayScoped = new Set(["switch", "delete", "new", "template", "variant", "save", "variant-add", "variant-rename", "variant-delete", "seat", "unseat", "move-workspace", "swap"]);
+const displayScoped = new Set(["switch", "delete", "new", "move-workspace", "swap"]);
+/** They name a workspace, shown or hidden, and take no `--display` (explicit-cli Issue 07). */
+const workspaceScoped = new Set(["template", "variant", "save", "variant-add", "variant-rename", "variant-delete", "seat", "unseat"]);
 const displayKey = /^[^#\s]+#\d+$/;
 
 // The client's own deadline is 5 s; proc's is a little later, so the client always speaks first.
@@ -253,6 +255,14 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
     }
   }
 
+  function checkWorkspace(args: string[]): void {
+    const [cmd] = args;
+    if (cmd === undefined || !workspaceScoped.has(cmd)) return;
+    const flags = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
+    if (flags.includes("--display")) throw new HarnessBug(`koko ${args.join(" ")} has --display: a workspace-scoped command takes --workspace instead`);
+    if (!flags.includes("--workspace")) throw new HarnessBug(`koko ${args.join(" ")} has no --workspace: koko refuses it`);
+  }
+
   function checkDisplay(args: string[]): void {
     const [cmd] = args;
     if (cmd === undefined || !displayScoped.has(cmd)) return;
@@ -265,6 +275,7 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
   /** `--json` (and `--if-rev`, `--dry-run`) go right after the command name, ahead of any `--`. */
   async function mutate(args: string[], o: MutateOpts = {}): Promise<KokoResult> {
     checkDisplay(args);
+    checkWorkspace(args);
     const withFlags = (rev: string | undefined) => [
       args[0] ?? "",
       "--json",
@@ -318,14 +329,15 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
 
   const sel = (ws: WsSel): string => String(ws);
   const on = (display: DisplaySel): string[] => ["--display", display];
+  const of = (ws: WsSel): string[] => ["--workspace", sel(ws)];
 
   return {
     mutate,
     switchTo: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["switch", sel(ws), ...on(display)], o),
     newWorkspace: (name: string, display: DisplaySel, o?: MutateOpts) => mutate(["new", "--name", name, ...on(display)], o),
-    template: (name: string, display: DisplaySel, o?: MutateOpts) => mutate(["template", name, ...on(display)], o),
-    variant: (v: string | number, display: DisplaySel, o?: MutateOpts) => mutate(["variant", String(v), ...on(display)], o),
-    save: (name: string, display: DisplaySel, o: MutateOpts & { overwrite?: boolean } = {}) => mutate(["save", name, ...(o.overwrite === true ? ["--overwrite"] : []), ...on(display)], o),
+    template: (name: string, ws: WsSel, o?: MutateOpts) => mutate(["template", name, ...of(ws)], o),
+    variant: (v: string | number, ws: WsSel, o?: MutateOpts) => mutate(["variant", String(v), ...of(ws)], o),
+    save: (name: string, ws: WsSel, o: MutateOpts & { overwrite?: boolean } = {}) => mutate(["save", name, ...(o.overwrite === true ? ["--overwrite"] : []), ...of(ws)], o),
     zone: (n: number, windowKey: number, o?: MutateOpts) => mutate(["zone", String(n), "--window", String(windowKey)], o),
     send: (ws: WsSel, windowKey: number, o?: MutateOpts) => mutate(["send", sel(ws), "--window", String(windowKey)], o),
     focus: (windowKey: number, o?: MutateOpts) => mutate(["focus", String(windowKey)], o),
@@ -334,13 +346,13 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
     rename: (ws: WsSel, name: string, o?: MutateOpts) => mutate(["rename", sel(ws), name], o),
     showAll: (o?: MutateOpts) => mutate(["show-all"], o),
     deleteWorkspace: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["delete", sel(ws), "--yes", ...on(display)], o),
-    variantAdd: (name: string, display: DisplaySel, o?: MutateOpts) => mutate(["variant-add", name, ...on(display)], o),
-    variantRename: (v: string | number, name: string, display: DisplaySel, o?: MutateOpts) => mutate(["variant-rename", String(v), name, ...on(display)], o),
-    variantDelete: (v: string | number, display: DisplaySel, o?: MutateOpts) => mutate(["variant-delete", String(v), "--yes", ...on(display)], o),
-    seat: (bundleId: string, zone: number, display: DisplaySel, o: MutateOpts & { variant?: string | number } = {}) =>
-      mutate(["seat", bundleId, String(zone), ...(o.variant === undefined ? [] : ["--variant", String(o.variant)]), ...on(display)], o),
-    unseat: (bundleId: string, display: DisplaySel, o: MutateOpts & { variant?: string | number } = {}) =>
-      mutate(["unseat", bundleId, ...(o.variant === undefined ? [] : ["--variant", String(o.variant)]), ...on(display)], o),
+    variantAdd: (name: string, ws: WsSel, o?: MutateOpts) => mutate(["variant-add", name, ...of(ws)], o),
+    variantRename: (v: string | number, name: string, ws: WsSel, o?: MutateOpts) => mutate(["variant-rename", String(v), name, ...of(ws)], o),
+    variantDelete: (v: string | number, ws: WsSel, o?: MutateOpts) => mutate(["variant-delete", String(v), "--yes", ...of(ws)], o),
+    seat: (bundleId: string, zone: number, ws: WsSel, o: MutateOpts & { variant?: string | number } = {}) =>
+      mutate(["seat", bundleId, String(zone), ...(o.variant === undefined ? [] : ["--variant", String(o.variant)]), ...of(ws)], o),
+    unseat: (bundleId: string, ws: WsSel, o: MutateOpts & { variant?: string | number } = {}) =>
+      mutate(["unseat", bundleId, ...(o.variant === undefined ? [] : ["--variant", String(o.variant)]), ...of(ws)], o),
     ruleSet: (bundleId: string, ws: WsSel, o?: MutateOpts) => mutate(["rule-set", bundleId, sel(ws)], o),
     ruleRemove: (bundleId: string, o?: MutateOpts) => mutate(["rule-remove", bundleId], o),
     /** `null` clears the preference. */

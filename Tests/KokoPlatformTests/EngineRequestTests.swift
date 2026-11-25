@@ -953,7 +953,7 @@ struct EngineRequestTests {
         let engine = try await swapEngine()
         defer { engine.finish() }
         engine.send(
-            .seatApp(BundleID(rawValue: "com.apple.Terminal"), zone: 2, variant: 0, on: OwnerDisplays.externalID))
+            .seatApp(BundleID(rawValue: "com.apple.Terminal"), zone: 2, variant: 0, in: WorkspaceID(rawValue: 2)))
         let found = await engine.read { state, _ in state.windows.values.first { $0.binding == terminal11 }?.key }
         let key = try #require(found ?? nil)
         await engine.waitForEffects()
@@ -1609,7 +1609,7 @@ struct EngineRequestTests {
 
         let replying = Task {
             let reply = await engine.reply(
-                to: .template(name: "thirds", display: nil, isDryRun: false, ifRevision: nil), app: app)
+                to: .template(name: "thirds", workspace: "1", isDryRun: false, ifRevision: nil), app: app)
             log.record(.replied)
             return reply
         }
@@ -1635,6 +1635,49 @@ struct EngineRequestTests {
         #expect(!hud.announcements.contains(zoneIDsChanged))
     }
 
+    @Test(
+        .timeLimit(.minutes(1)),
+        arguments: [(1, OwnerDisplays.macBookID), (2, OwnerDisplays.externalID), (3, nil)] as [(Int, DisplayID?)])
+    func
+        `koko template and save reply the workspace named and the display that shows it, none when hidden, dry run included`(
+            number: Int, display: DisplayID?
+        ) async throws
+    {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        let template = { (isDryRun: Bool) in
+            CommandRequest.template(name: "Thirds", workspace: "\(number)", isDryRun: isDryRun, ifRevision: nil)
+        }
+        let acted = on(workspace: number)
+
+        let dryRun = await engine.reply(to: template(true), app: app)
+
+        #expect(
+            dryRun
+                == mutated(
+                    changed: true, revision: "68444:3", display: display, isDryRun: true, messages: [zoneIDsChanged],
+                    acted: acted))
+
+        let reply = await engine.reply(to: template(false), app: app)
+        await engine.waitForEffects()
+
+        let (state, revision) = try #require(await engine.read { ($0, $1) })
+        #expect(
+            reply
+                == mutated(
+                    changed: true, revision: revision, display: display, messages: [zoneIDsChanged], acted: acted))
+        let named = try #require(state.workspaces.first { $0.id == WorkspaceID(rawValue: number) })
+        #expect(named.arrangements[state.currentConfiguration]?.zoneLayout?.zones.map(\.rect) == thirds)
+        #expect(
+            state.desk.shown == [
+                OwnerDisplays.macBookID: WorkspaceID(rawValue: 1), OwnerDisplays.externalID: WorkspaceID(rawValue: 2),
+            ])
+
+        let save = await engine.reply(to: saving("Mine", isDryRun: true, workspace: "\(number)"), app: app)
+
+        #expect(save == mutated(changed: true, revision: revision, display: display, isDryRun: true, acted: acted))
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func
         `koko variant gathers nothing, and with --gather it takes a seated app's parked window from a hidden workspace and lists it, dry run included`()
@@ -1650,14 +1693,14 @@ struct EngineRequestTests {
         }
         let keys = try #require(found)
         for key in keys { engine.send(.sendWindow(key, to: WorkspaceID(rawValue: 2))) }
-        engine.send(.seatApp(terminal, zone: 1, variant: 0, on: laptop.id))
+        engine.send(.seatApp(terminal, zone: 1, variant: 0, in: WorkspaceID(rawValue: 1)))
         let seated = try #require(await engine.read { ($0, $1) })
         await engine.waitForEffects()
         #expect(seated.0.workspaces.first?.members.isEmpty == true)
         #expect(seated.0.workspaces.last?.members.count == 2)
         let acted = on(workspace: 1, variant: CommandReply.Variant(number: 1, name: "Variant 1"))
         let variant = { (gathers: Bool, isDryRun: Bool) in
-            CommandRequest.variant(variant: "1", display: "main", gathers: gathers, isDryRun: isDryRun, ifRevision: nil)
+            CommandRequest.variant(variant: "1", workspace: "1", gathers: gathers, isDryRun: isDryRun, ifRevision: nil)
         }
 
         let alone = await engine.reply(to: variant(false, false), app: app)
@@ -1723,9 +1766,9 @@ struct EngineRequestTests {
     }
 
     private func saving(
-        _ name: String, overwrite: Bool = false, isDryRun: Bool = false, display: DisplayID = OwnerDisplays.externalID
+        _ name: String, overwrite: Bool = false, isDryRun: Bool = false, workspace: String = "2"
     ) -> CommandRequest {
-        .save(name: name, overwrite: overwrite, display: display.key, isDryRun: isDryRun, ifRevision: nil)
+        .save(name: name, overwrite: overwrite, workspace: workspace, isDryRun: isDryRun, ifRevision: nil)
     }
 
     private func refusedReply(_ message: String, revision: String) -> CommandReply {
@@ -1787,8 +1830,8 @@ struct EngineRequestTests {
         let revision = try #require(await engine.read { $1 })
         #expect(engine.state.activeZones(on: OwnerDisplays.externalID) == nil)
 
-        let halves = await engine.reply(to: saving("Halves", display: OwnerDisplays.macBookID), app: app)
-        let other = await engine.reply(to: saving("READING", display: OwnerDisplays.macBookID), app: app)
+        let halves = await engine.reply(to: saving("Halves", workspace: "1"), app: app)
+        let other = await engine.reply(to: saving("READING", workspace: "1"), app: app)
         let bare = await engine.reply(to: saving("Wide"), app: app)
         await engine.settingsWriting?.value
 
@@ -1981,7 +2024,7 @@ struct EngineRequestTests {
                 preferredDisplays: [1: OwnerDisplays.macBookID, 2: OwnerDisplays.externalID]),
             saved: saved)
         defer { engine.finish() }
-        engine.send(.createVariant(named: "stacked", on: OwnerDisplays.macBookID))
+        engine.send(.createVariant(named: "stacked", in: WorkspaceID(rawValue: 1)))
         let before = try #require(await engine.read { state, _ in state })
         #expect(before.shownWorkspace(on: OwnerDisplays.macBookID)?.number == 1)
         #expect(before.shownWorkspace(on: OwnerDisplays.externalID)?.number == 2)
@@ -2131,7 +2174,7 @@ struct EngineRequestTests {
                 appRules: [AppRule(app: chrome, workspace: 1), AppRule(app: spotify, workspace: 2)],
                 preferredDisplays: [1: OwnerDisplays.macBookID, 2: OwnerDisplays.externalID]),
             saved: saved)
-        engine.send(.createVariant(named: "stacked", on: OwnerDisplays.macBookID))
+        engine.send(.createVariant(named: "stacked", in: WorkspaceID(rawValue: 1)))
         _ = await engine.read { _, _ in 0 }
         await engine.settingsWriting?.value
         #expect(engine.settings.variants[1]?.map(\.name) == ["Variant 1", "stacked"])
@@ -2234,7 +2277,8 @@ struct EngineRequestTests {
         defer { engine.finish() }
         for _ in 3...9 { engine.send(.createWorkspace(name: nil, display: OwnerDisplays.externalID)) }
         engine.send(.createWorkspace(name: "Scratch", display: OwnerDisplays.externalID))
-        engine.send(.createVariant(named: "scratchy", on: OwnerDisplays.externalID))
+        let scratch = try #require(await engine.read { state, _ in state.desk.shown[OwnerDisplays.externalID] } ?? nil)
+        engine.send(.createVariant(named: "scratchy", in: scratch))
         let before = try #require(await engine.read { state, _ in state })
         #expect(before.workspaces.last?.number == nil)
         await engine.settingsWriting?.value
@@ -2388,7 +2432,7 @@ struct EngineRequestTests {
     }
 
     private func adding(_ name: String, isDryRun: Bool = false) -> CommandRequest {
-        .variantAdd(name: name, display: nil, isDryRun: isDryRun, ifRevision: nil)
+        .variantAdd(name: name, workspace: "1", isDryRun: isDryRun, ifRevision: nil)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -2447,14 +2491,14 @@ struct EngineRequestTests {
         engine.send(.putFrontWindowInZone(2))
         _ = await engine.reply(to: adding("stacked"), app: app)
         _ = await engine.reply(
-            to: .template(name: "Full", display: nil, isDryRun: false, ifRevision: nil), app: app)
+            to: .template(name: "Full", workspace: "1", isDryRun: false, ifRevision: nil), app: app)
         await engine.waitForEffects()
         #expect(engine.state.workspaces.first?.activeVariant == 1)
         #expect(engine.state.activeZones(on: laptop.id) == [ZoneRect(0, 0, 1, 1)])
         let (revision, calls) = (try #require(await engine.read { $1 }), windowSystem.calls.count)
 
         let reply = await engine.reply(
-            to: .variantDelete(variant: "stacked", display: nil, isDryRun: false, ifRevision: revision), app: app)
+            to: .variantDelete(variant: "stacked", workspace: "1", isDryRun: false, ifRevision: revision), app: app)
         await engine.waitForEffects()
 
         #expect(revision == "68444:4")
@@ -2489,10 +2533,10 @@ struct EngineRequestTests {
         let slack = BundleID(rawValue: "com.tinyspeck.slackmacgap")
         let seat = { (isDryRun: Bool) in
             CommandRequest.seat(
-                app: slack.rawValue, zone: 2, variant: "1", display: nil, isDryRun: isDryRun, ifRevision: nil)
+                app: slack.rawValue, zone: 2, variant: "1", workspace: "1", isDryRun: isDryRun, ifRevision: nil)
         }
         let unseat = CommandRequest.unseat(
-            app: slack.rawValue, variant: "1", display: nil, isDryRun: false, ifRevision: nil)
+            app: slack.rawValue, variant: "1", workspace: "1", isDryRun: false, ifRevision: nil)
         let (state, writes, calls) = (engine.state, file.writeCount, windowSystem.calls.count)
         let revision = try #require(await engine.read { $1 })
         #expect(revision == "68444:2")
@@ -2548,10 +2592,10 @@ struct EngineRequestTests {
         defer { engine.finish() }
 
         let same = await engine.reply(
-            to: .variantRename(variant: "1", name: "Variant 1", display: nil, isDryRun: false, ifRevision: nil),
+            to: .variantRename(variant: "1", name: "Variant 1", workspace: "1", isDryRun: false, ifRevision: nil),
             app: app)
         let renamed = await engine.reply(
-            to: .variantRename(variant: "1", name: " side by side ", display: nil, isDryRun: false, ifRevision: nil),
+            to: .variantRename(variant: "1", name: " side by side ", workspace: "1", isDryRun: false, ifRevision: nil),
             app: app)
 
         let first = on(workspace: 1, variant: CommandReply.Variant(number: 1, name: "Variant 1"))

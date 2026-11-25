@@ -28,14 +28,14 @@ package enum KokoCommand {
                koko show-all [--dry-run] [--if-rev <revision>] [--json]
                koko new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko templates
-               koko template <name> --display <display> [--dry-run] [--if-rev <revision>] [--json]
-               koko variant <name|n> [--gather] --display <display> [--dry-run] [--if-rev <revision>] [--json]
-               koko save <name> [--overwrite] --display <display> [--dry-run] [--if-rev <revision>] [--json]
-               koko variant-add <name> --display <display> [--dry-run] [--if-rev <revision>] [--json]
-               koko variant-rename <name|n> <new-name> --display <display> [--dry-run] [--if-rev <revision>] [--json]
-               koko variant-delete <name|n> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]
-               koko seat <bundle-id> <n> [--variant <name|n>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
-               koko unseat <bundle-id> [--variant <name|n>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko template <name> --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
+               koko variant <name|n> [--gather] --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
+               koko save <name> [--overwrite] --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
+               koko variant-add <name> --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
+               koko variant-rename <name|n> <new-name> --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
+               koko variant-delete <name|n> --yes --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
+               koko seat <bundle-id> <n> [--variant <name|n>] --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
+               koko unseat <bundle-id> [--variant <name|n>] --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
                koko rules
                koko rule-set <bundle-id> <workspace> [--dry-run] [--if-rev <revision>] [--json]
                koko rule-remove <bundle-id> [--dry-run] [--if-rev <revision>] [--json]
@@ -157,24 +157,31 @@ package enum KokoCommand {
 
         koko templates prints the templates as a JSON array, the built-in ones
         first, then yours, each with its name and zones. koko template applies a
-        template (its name in any case) to the workspace a display shows, and koko
-        variant makes a variant of that workspace, by its number from 1 or its
-        name, the active one; both arrange the windows as the build-mode panel
-        does, with no build mode, and are refused during show all. Neither
-        gathers: with --gather, koko variant then gathers, for each app the variant
-        seats and the workspace has no window of, one parked window of it from a
-        hidden workspace (never from the one another display shows) into its
-        seat, and the reply's messages list each one as gathered window <key>
-        (<app>) from <workspace>. Zone ids change: read koko state again. koko
-        save saves the zones of the workspace a display shows as a template of
-        yours; a name a template has is refused, unless --overwrite names one of
-        yours (a built-in one never is). It moves no window, and the reply says
-        changed. For all three, --display is required; focused names the display
-        a hotkey acts on. All three take --dry-run, --if-rev and --json as koko
-        switch does.
+        template (its name in any case) to a workspace, and koko variant makes a
+        variant of a workspace, by its number from 1 or its name, the active one.
+        For a workspace a display shows, both arrange its windows there as the
+        build-mode panel does, with no build mode, and are refused during show
+        all; for a hidden workspace, its windows take the new zones the next time
+        it is shown, and no window moves. Neither gathers: with --gather, koko
+        variant then gathers, for each app the variant seats and the workspace has
+        no window of, one parked window of it from a hidden workspace (never from
+        the one another display shows) into its seat, and the reply's messages
+        list each one as gathered window <key> (<app>) from <workspace>; --gather
+        of a hidden workspace is refused. Zone ids change: read koko state again.
+        koko save saves the zones of a workspace, for the current displays, as a
+        template of yours; a name a template has is refused, unless --overwrite
+        names one of yours (a built-in one never is). It moves no window, and the
+        reply says changed.
 
-        koko variant-add adds a copy of the active variant of the workspace a
-        display shows, with its zones and seats, last under the name given; it
+        These three and the variant and seat commands below act on a workspace:
+        --workspace is required, even with --dry-run, and is chosen as for koko
+        switch (a number 1-9, id:<n> or a name), shown on any display or hidden.
+        They take no --display. The reply's display is the display that shows the
+        workspace, null when it is hidden. All take --dry-run, --if-rev and --json
+        as koko switch does.
+
+        koko variant-add adds a copy of the active variant of the workspace, with
+        its zones and seats, last under the name given; it
         becomes the active one and no window moves. koko variant-rename gives a
         variant, by its number from 1 or its name, a new name; it keeps its place.
         A blank name, or one of digits only (2, 12), is a usage error; one another
@@ -184,21 +191,16 @@ package enum KokoCommand {
         one left and gathers nothing (zone ids change: read koko state again),
         and the numbers after a deleted variant go down by one. None needs build
         mode.
-        For all three, --display is required; focused names the display a hotkey
-        acts on. All three take --dry-run, --if-rev and --json as koko template
-        does.
 
         koko seat seats an app, by its bundle id (matched exactly, as
         windows[].bundleId prints it; koko does not check it), in zone n of a
-        variant of the workspace a display shows: the active variant, or the one
-        --variant names by its number from 1 or its name. n is
+        variant of the workspace: the active variant, or the one --variant names
+        by its number from 1 or its name; acted.variant names it. n is
         the zone's number in that variant, as variants[].zones[].number prints it.
         The app's next window goes there, and koko variant --gather gathers a
         parked window of it. Nothing opens, no window moves and nothing is focused;
         show all and build mode do not refuse it. koko unseat removes the app's
-        seat in that variant. For both, --display is required; focused names the
-        display a hotkey acts on. Both take --dry-run, --if-rev and --json as koko
-        template does.
+        seat in that variant.
 
         koko rules prints the app rules and the preferred displays as JSON: appRules
         in the Settings window's order, each a bundle id and a workspace number, and
@@ -215,7 +217,7 @@ package enum KokoCommand {
         Every mutation's reply has acted: what it acted on, as koko read the desk
         for it, --dry-run included. acted.workspace {id, name, number} is the
         workspace named (switch, move-workspace, swap, rename, renumber, delete), the one
-        created (new), the one the display shows (template, variant, save, variant-add, variant-rename, variant-delete, seat, unseat),
+        created (new), the one --workspace named (template, variant, save, variant-add, variant-rename, variant-delete, seat, unseat),
         a send's target or the window's own for zone. acted.window {app, key} is
         the window send, zone and focus acted on, --window front included, with its
         bundle id. acted.variant {name, number} is the variant the variant
