@@ -6,7 +6,7 @@ import { FakeClock } from "../core/clock";
 import type { Proc, RunResult } from "../core/proc";
 import { runScenarios } from "../dsl/runner";
 import { nothing, scenario } from "../dsl/scenario";
-import { actedLine, engineErrorLine, errorLine, exitTable, mutationLine, pingLine } from "../fixtures/koko-replies";
+import { actedLine, endedLine, engineErrorLine, errorLine, exitTable, mutationLine, pingLine } from "../fixtures/koko-replies";
 import { fileArrangementA, liveArrangementA } from "../fixtures/koko-state";
 import { ContractDrift } from "../oracles/state";
 import { FakeMac } from "../safety/fake-mac";
@@ -122,6 +122,14 @@ describe("drivers/koko", () => {
     });
     const drifted = actedLine.text.replace('"key":57', '"key":"57"');
     const e = await thrown(setup(() => ({ exit: 0, stdout: `${drifted}\n` })).koko.send("id:10", 57));
+    expect(e).toBeInstanceOf(ContractDrift);
+  });
+
+  test("a reply's ended is read as the modes it names, in order, and an unknown one is contract drift", async () => {
+    const r = await setup(() => ({ exit: 0, stdout: `${endedLine.text}\n` })).koko.switchTo(1, "main");
+    expect(r.reply.ended).toEqual(["showAll", "buildMode", "namePrompt"]);
+    const drifted = endedLine.text.replace('"namePrompt"', '"renamePrompt"');
+    const e = await thrown(setup(() => ({ exit: 0, stdout: `${drifted}\n` })).koko.switchTo(1, "main"));
     expect(e).toBeInstanceOf(ContractDrift);
   });
 

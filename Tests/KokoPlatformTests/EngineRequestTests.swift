@@ -1043,8 +1043,9 @@ struct EngineRequestTests {
                 .init(
                     changed: false, revision: revision, isDryRun: isDryRun, isFocusOnly: true,
                     display: laptop.id.key, messages: [], workspace: nil,
-                    acted: CommandReply.Acted(window: CommandReply.Window(key: key.rawValue, app: "com.apple.Terminal"))
-                )))
+                    acted: CommandReply.Acted(
+                        window: CommandReply.Window(key: key.rawValue, app: "com.apple.Terminal")),
+                    ended: [])))
     }
 
     /// A launched Engine with window 12 focused, and window 11's key.
@@ -1453,14 +1454,14 @@ struct EngineRequestTests {
     /// The reply of a command that changed the desk, or would have.
     private func mutated(
         changed: Bool, revision: String, display: DisplayID?, isDryRun: Bool = false, messages: [String] = [],
-        acted: CommandReply.Acted = CommandReply.Acted()
+        acted: CommandReply.Acted = CommandReply.Acted(), ended: [String] = []
     ) -> CommandReply {
         CommandReply(
             app: app,
             outcome: .mutation(
                 .init(
                     changed: changed, revision: revision, isDryRun: isDryRun, isFocusOnly: false,
-                    display: display?.key, messages: messages, workspace: nil, acted: acted)))
+                    display: display?.key, messages: messages, workspace: nil, acted: acted, ended: ended)))
     }
 
     /// The window system's restores and parks, without the focus calls.
@@ -1567,13 +1568,14 @@ struct EngineRequestTests {
         let dryOff = await engine.reply(to: .showAll(off: true, isDryRun: true, ifRevision: nil), app: app)
         await engine.waitForEffects()
 
-        #expect(dryOff == mutated(changed: true, revision: "68444:3", display: nil, isDryRun: true))
+        #expect(
+            dryOff == mutated(changed: true, revision: "68444:3", display: nil, isDryRun: true, ended: ["showAll"]))
         #expect(windowSystem.calls.count == afterFirst)
 
         let off = await engine.reply(to: .showAll(off: true, isDryRun: false, ifRevision: nil), app: app)
         await engine.waitForEffects()
 
-        #expect(off == mutated(changed: true, revision: "68444:4", display: nil))
+        #expect(off == mutated(changed: true, revision: "68444:4", display: nil, ended: ["showAll"]))
         #expect(await engine.readModel()?.showingAll == false)
         let parked = moves(windowSystem.calls[afterFirst...]).map { call -> LiveBinding? in
             if case .park(let binding, _) = call { binding } else { nil }
@@ -2681,5 +2683,109 @@ struct EngineRequestTests {
         #expect(same == mutated(changed: false, revision: "68444:1", display: laptop.id, acted: first))
         #expect(renamed == mutated(changed: true, revision: "68444:2", display: laptop.id, acted: first))
         #expect(engine.state.workspaces.first?.variants.map(\.name) == ["side by side"])
+    }
+
+    // MARK: ended
+
+    /// The `.mutation` of `reply`, or nil after recording that it is not one.
+    private func outcome(of reply: CommandReply) -> CommandReply.Mutation? {
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return nil
+        }
+        return mutation
+    }
+
+    /// Arrangement A, ⌃⌥⌘N's name prompt open on the MacBook, the build
+    /// display: a switch there ends build mode and the prompt.
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func `a switch on the build display with the name prompt open says build mode and the prompt ended, dry run too`(
+        isDryRun: Bool
+    ) async throws {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        engine.send(.newWorkspace)
+        let state = try #require(await engine.read { state, _ in state })
+        await engine.waitForEffects()
+        #expect(state.desk.buildDisplay == OwnerDisplays.macBookID)
+        #expect(state.namePrompt != nil)
+
+        let reply = await engine.reply(to: switching("1", display: "main", isDryRun: isDryRun), app: app)
+
+        let mutation = try #require(outcome(of: reply))
+        #expect(mutation.ended == ["buildMode", "namePrompt"])
+        #expect(mutation.changed)
+        #expect(!mutation.isFocusOnly)
+        #expect(engine.state.namePrompt == (isDryRun ? state.namePrompt : nil))
+    }
+
+    /// Arrangement A, building on the MacBook, which shows workspace 1: a
+    /// switch to 1 there ends build mode and nothing the revision key holds
+    /// moves, so only the ended mode makes the reply say changed.
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func `a re-assert switch that ends build mode alone keeps the revision and says changed, dry run too`(
+        isDryRun: Bool
+    ) async throws {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        engine.send(.setBuildMode(true))
+        let revision = try #require(await engine.read { $1 })
+        await engine.waitForEffects()
+        #expect(engine.state.desk.buildDisplay == OwnerDisplays.macBookID)
+
+        let reply = await engine.reply(to: switching("1", display: "main", isDryRun: isDryRun), app: app)
+
+        let mutation = try #require(outcome(of: reply))
+        #expect(mutation.revision == revision)
+        #expect(mutation.ended == ["buildMode"])
+        #expect(mutation.changed)
+        #expect(!mutation.isFocusOnly)
+    }
+
+    /// Arrangement A, building on the MacBook with Save as template… or
+    /// New variant… open: a switch there ends build mode and the prompt.
+    @Test(.timeLimit(.minutes(1)), arguments: ["template", "variant"], [false, true])
+    func `a switch on the build display with a template or variant prompt open says that prompt ended, dry run too`(
+        kind: String, isDryRun: Bool
+    ) async throws {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        engine.send(.setBuildMode(true))
+        _ = await engine.read { _, _ in 0 }
+        await engine.waitForEffects()
+        #expect(engine.state.desk.buildDisplay == OwnerDisplays.macBookID)
+        let isOpen = { kind == "template" ? engine.isNamingTemplate : engine.isNamingVariant }
+        if kind == "template" { engine.openSaveTemplate() } else { engine.openNewVariant() }
+        #expect(isOpen())
+
+        let reply = await engine.reply(to: switching("3", display: "main", isDryRun: isDryRun), app: app)
+
+        let mutation = try #require(outcome(of: reply))
+        #expect(mutation.ended == ["buildMode", kind == "template" ? "templatePrompt" : "variantPrompt"])
+        #expect(mutation.changed)
+        #expect(isOpen() == isDryRun)
+    }
+
+    /// A variant's rename prompt names its variant by index, so a variant
+    /// added meanwhile closes it; build mode stays.
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func `a variant added while a variant's rename prompt is open says that prompt ended, dry run too`(
+        isDryRun: Bool
+    ) async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.setBuildMode(true))
+        _ = await engine.read { _, _ in 0 }
+        await engine.waitForEffects()
+        engine.openRenameVariant(0)
+        #expect(engine.renamingVariant == 0)
+
+        let reply = await engine.reply(to: adding("B", isDryRun: isDryRun), app: app)
+
+        let mutation = try #require(outcome(of: reply))
+        #expect(mutation.ended == ["variantPrompt"])
+        #expect(mutation.changed)
+        #expect(engine.state.desk.view == .building)
+        #expect(engine.renamingVariant == (isDryRun ? 0 : nil))
     }
 }

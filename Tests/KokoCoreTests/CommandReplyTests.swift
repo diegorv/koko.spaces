@@ -50,7 +50,7 @@ struct CommandReplyTests {
 
         #expect(
             text(line)
-                == #"{"acted":{},"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":false,"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":null}"#
+                == #"{"acted":{},"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":false,"ended":[],"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":null}"#
         )
         #expect(try CommandReply.decode(line: line) == reply)
     }
@@ -72,7 +72,25 @@ struct CommandReplyTests {
 
         #expect(
             text(line)
-                == #"{"acted":{"variant":{"name":"Wide","number":2},"window":{"app":"com.apple.Terminal","key":57},"workspace":{"id":10,"name":"Spare","number":null}},"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":true,"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":{"id":10,"name":"Spare","number":null}}"#
+                == #"{"acted":{"variant":{"name":"Wide","number":2},"window":{"app":"com.apple.Terminal","key":57},"workspace":{"id":10,"name":"Spare","number":null}},"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":true,"ended":[],"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":{"id":10,"name":"Spare","number":null}}"#
+        )
+        #expect(try CommandReply.decode(line: line) == reply)
+    }
+
+    @Test func `ended lists the modes in the order the reply gives them, not sorted`() throws {
+        let reply = CommandReply(
+            app: "0.4.0 (57)",
+            outcome: .mutation(
+                .init(
+                    changed: true, revision: "68444:13", isDryRun: false, isFocusOnly: false,
+                    display: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0", messages: [], workspace: nil,
+                    acted: CommandReply.Acted(), ended: ["showAll", "buildMode", "namePrompt"])))
+
+        let line = try reply.line()
+
+        #expect(
+            text(line)
+                == #"{"acted":{},"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":false,"ended":["showAll","buildMode","namePrompt"],"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":null}"#
         )
         #expect(try CommandReply.decode(line: line) == reply)
     }

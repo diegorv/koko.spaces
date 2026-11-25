@@ -19,27 +19,56 @@ extension Engine {
             >
     ) async -> CommandReply {
         let mutation = EngineMutation<CommandResolution>(ifRevision: ifRevision, isDryRun: isDryRun) { state in
+            // Read before the events run: the core state does not hold these prompts.
+            let prompts = OpenPrompts(
+                isTemplate: self.isNamingTemplate || self.renamingTemplate != nil,
+                isNewVariant: self.isNamingVariant, isVariantRename: self.renamingVariant != nil)
             switch resolver(state) {
             case .success(let resolved):
-                .success(
+                return .success(
                     EngineResolution(
                         events: resolved.events, messages: resolved.messages, payload: resolved.resolution,
-                        refine: refine))
+                        refine: { resolution, before, after in
+                            var resolution = refine?(resolution, before, after) ?? resolution
+                            resolution.ended = Self.ended(before: before, after: after, prompts: prompts)
+                            return resolution
+                        }))
             case .failure(let failure):
-                .failure(.refused(code: failure.code, message: failure.message, choices: failure.choices))
+                return .failure(.refused(code: failure.code, message: failure.message, choices: failure.choices))
             }
         }
         let reply = await perform(mutation)
         switch reply.result {
         case .success(let outcome):
+            let ended = outcome.payload.ended
+            let changed = outcome.changed || outcome.payload.wroteSettings || !ended.isEmpty
             let mutation = CommandReply.Mutation(
-                changed: outcome.changed || outcome.payload.wroteSettings, revision: reply.revision, isDryRun: isDryRun,
-                isFocusOnly: outcome.payload.isFocusOnly, display: outcome.payload.display?.key,
-                messages: outcome.messages, workspace: outcome.payload.workspace, acted: outcome.payload.acted)
+                changed: changed, revision: reply.revision, isDryRun: isDryRun,
+                isFocusOnly: outcome.payload.isFocusOnly && !changed, display: outcome.payload.display?.key,
+                messages: outcome.messages, workspace: outcome.payload.workspace, acted: outcome.payload.acted,
+                ended: ended)
             return CommandReply(app: app, outcome: .mutation(mutation))
         case .failure(let refusal):
             return CommandReply(app: app, outcome: .failure(Self.failure(for: refusal), revision: reply.revision))
         }
+    }
+
+    /// The reply's `ended` for events that took the state from `before` to
+    /// `after` (for a dry run, the copy), `prompts` as they were before
+    /// them. The template and variant prompts end as `process` closes them:
+    /// with build mode, and a variant's rename also when the variant names
+    /// of the build display's workspace change.
+    private static func ended(before: WorkspaceState, after: WorkspaceState, prompts: OpenPrompts) -> [String] {
+        var ended: [String] = []
+        if before.desk.view == .showingAll, after.desk.view != .showingAll { ended.append("showAll") }
+        let isBuildModeOver = before.desk.view == .building && after.desk.view != .building
+        if isBuildModeOver { ended.append("buildMode") }
+        if before.namePrompt != nil, after.namePrompt == nil { ended.append("namePrompt") }
+        if prompts.isTemplate, isBuildModeOver { ended.append("templatePrompt") }
+        let isRenameOver =
+            prompts.isVariantRename && (isBuildModeOver || buildVariantNames(before) != buildVariantNames(after))
+        if (prompts.isNewVariant && isBuildModeOver) || isRenameOver { ended.append("variantPrompt") }
+        return ended
     }
 
     private static func failure(for refusal: EngineRefusal) -> CommandReply.Failure {
@@ -58,4 +87,14 @@ extension Engine {
             CommandReply.Failure(code: code, message: message, choices: choices)
         }
     }
+}
+
+/// The Engine's build-mode prompts open when a command was resolved.
+private struct OpenPrompts: Sendable {
+    /// Save as template… or a template's Rename….
+    let isTemplate: Bool
+    /// New variant….
+    let isNewVariant: Bool
+    /// A variant's Rename….
+    let isVariantRename: Bool
 }

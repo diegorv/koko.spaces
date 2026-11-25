@@ -18,6 +18,9 @@ package struct CommandResolution: Equatable, Sendable {
     package var wroteSettings: Bool
     /// The reply's `acted`: what the command acted on, as the resolver read it.
     package var acted: CommandReply.Acted
+    /// The reply's `ended`. The resolver leaves it empty: the Engine fills
+    /// it from the state before and after the events.
+    package var ended: [String] = []
 
     package init(
         display: DisplayID?, isFocusOnly: Bool, workspace: CommandReply.Workspace? = nil, wroteSettings: Bool = false,

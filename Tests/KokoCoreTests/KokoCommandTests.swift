@@ -284,6 +284,18 @@ struct KokoCommandTests {
         #expect(prose.contains("the reply's messages say which display"))
     }
 
+    @Test func `help says the reply's ended lists the modes the command ended, and what changed and focusOnly mean`() {
+        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
+
+        #expect(
+            prose.contains(
+                "Every mutation's reply has ended: the modes and prompts the command ended, in this order, from showAll, buildMode, namePrompt, templatePrompt and variantPrompt, [] when none"
+            ))
+        #expect(
+            prose.contains("changed is true when the revision moved, the settings were written or ended is not empty"))
+        #expect(prose.contains("focusOnly is true only when the command moved the focus and nothing else changed"))
+    }
+
     @Test(arguments: [["rename", "--help"], ["delete", "3", "-h"], ["show-all", "--help"]])
     func `rename, delete and show-all --help print the help, with the --yes rule and the way out of show all`(
         arguments: [String]

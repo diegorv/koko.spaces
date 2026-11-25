@@ -45,6 +45,8 @@ export type KokoError = { code: ErrorCode; message: string; choices: string[] };
 export type ReplyWorkspace = { id: number; number: number | null; name: string };
 /** What a mutation acted on (explicit-cli Issue 06): each key only when the command has one. */
 export type Acted = { workspace?: ReplyWorkspace; window?: { key: number; app: string }; variant?: { number: number; name: string } };
+/** A mode or prompt a mutation ended (modes-and-show-all Issue 04), in the order the reply lists them. */
+export type Ended = "showAll" | "buildMode" | "namePrompt" | "templatePrompt" | "variantPrompt";
 export type Reply = {
   ok: boolean;
   app?: string;
@@ -57,6 +59,7 @@ export type Reply = {
   messages?: string[];
   workspace?: ReplyWorkspace | null;
   acted?: Acted;
+  ended?: Ended[];
   error?: KokoError;
 };
 export type KokoResult = { argv: string[]; exit: ExitCode; reply: Reply; ms: number; notes: string[] };
@@ -158,6 +161,7 @@ const replyRead: Read<Reply> = obj({
   messages: optional(arr(str)),
   workspace: optional(nullable(workspaceRead)),
   acted: optional(actedRead),
+  ended: optional(arr(oneOf("showAll", "buildMode", "namePrompt", "templatePrompt", "variantPrompt"))),
   error: optional(errorRead),
 });
 const pingRead = obj({ app: str, ok: bool, pid: num, protocol: num, ready: bool, revision: str, trust: oneOf("trusted", "untrusted", "revoked") });

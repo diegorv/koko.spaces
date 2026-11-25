@@ -1,6 +1,6 @@
 # 04: Replies say which modes ended
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 03
 
@@ -8,7 +8,11 @@
 
 Multi-display: modes are per desk; Engine tests on fixture A. Not hand-checked on two monitors.
 
-- [ ] `CommandReply` gains `ended: [String]` (sorted keys like the rest; CommandReplyTests round trip), filled from the state before and after the event in the Engine (as `refine` does), dry run included.
-- [ ] Tests: `koko show-all --off` → `ended: ["showAll"]`, `changed: true`; a switch on the build display → `["buildMode", "namePrompt"]` when the prompt was open; `koko focus` → `ended: []`, `focusOnly: true`, `changed: false` (EngineRequestTests).
-- [ ] Help (one paragraph), `docs/spec/cli.md` (reply section; drop the "Ending build mode alone keeps changed: false" rule), `skills/koko/SKILL.md` (read `ended`), e2e driver's reply reader (typed read) and one driver test.
-- [ ] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+- [x] `CommandReply` gains `ended: [String]` (sorted keys like the rest; CommandReplyTests round trip), filled from the state before and after the event in the Engine (as `refine` does), dry run included.
+- [x] Tests: `koko show-all --off` → `ended: ["showAll"]`, `changed: true`; a switch on the build display → `["buildMode", "namePrompt"]` when the prompt was open; `koko focus` → `ended: []`, `focusOnly: true`, `changed: false` (EngineRequestTests).
+- [x] Help (one paragraph), `docs/spec/cli.md` (reply section; drop the "Ending build mode alone keeps changed: false" rule), `skills/koko/SKILL.md` (read `ended`), e2e driver's reply reader (typed read) and one driver test.
+- [x] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+
+## Comments
+
+- 2026-11-25, branch `issue/04-replies-say-which-modes-ended`: docs(modes-and-show-all): Issue 04 discovery; feat: mutation replies list the modes and prompts the command ended; docs(cli): help says what a reply's ended lists; docs: the reply's ended in the CLI spec and the koko skill; test(e2e): the driver reads a reply's ended as typed modes; docs(modes-and-show-all): Issue 04 review; test: a switch that ends build mode alone says changed with the revision kept; docs(modes-and-show-all): Issue 04 re-review round 2. Deliver: Review round 1 (claude, .scratch/modes-and-show-all/work/04/review.md): APPROVED, with 1 minor finding. That finding is now fixed. Finding 1: no committed test failed if `|| !ended.isEmpty` was dropped from `changed` in Sources/KokoPlatform/Engine/Engine+Command.swift. I added the test EngineRequestTests."a re-assert switch that ends build mode alone keeps the revision and says changed, dry run too" to Tests/KokoPlatformTests/EngineRequestTests.swift and committed it as 7032a753. It uses arrangement A, turns build mode on (`setBuildMode(true)`) on the MacBook while it shows workspace 1, then runs `switch 1 --display main`, once for real and once as a dry run. It checks that the revision stays the same, `ended == ["buildMode"]`, `changed` is true and `isFocusOnly` is false. To prove it can fail, I removed the term temporarily: only this test failed, in both runs, on `mutation.changed`. With the term back, all 87 tests in the file pass. The fix is recorded under "## Resolution" in review.md. The review had no nits. `relay after-review` lists one code file (EngineRequestTests.swift), so this needs a re-review before delivery. I stopped before step 3: no deliver sync and no deliver merge ran, and the worktree and branch are kept. Not checked: multi-display behavior by hand. The Engine tests cover arrangement A only. Tests: The full suite passed at 7032a753 with exit=0. swift test: 435 tests in 44 suites, then 1266 tests in 85 suites, all passing. bun test: 306 pass, 1 skip (the kh selftest, because the kh binary is not built), 0 fail, out of 307. bun run typecheck (tsc --noEmit): exit 0. Log: /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/modes-and-show-all/04-deliver.log. Targeted checks: `swift build --build-tests && scripts/lint.sh` exit 0, and scripts/test-file.sh Tests/KokoPlatformTests/EngineRequestTests.swift exit 0 with 87 tests passing.. Reviews: round 1: APPROVED (.scratch/modes-and-show-all/work/04/review.md, by claude); round 2: APPROVED (.scratch/modes-and-show-all/work/04/review-2.md, by claude).

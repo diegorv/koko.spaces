@@ -398,10 +398,9 @@ package final class Engine {
         // The rename names its variant by index, and the panel stays
         // clickable while the prompt is open: a variant added, deleted or
         // renamed meanwhile could shift that index onto another variant.
-        func buildVariantNames(_ state: WorkspaceState) -> [String]? {
-            state.desk.buildDisplay.flatMap { state.shownWorkspace(on: $0) }?.variants.map(\.name)
+        if renamingVariant != nil, Self.buildVariantNames(before) != Self.buildVariantNames(state) {
+            renamingVariant = nil
         }
-        if renamingVariant != nil, buildVariantNames(before) != buildVariantNames(state) { renamingVariant = nil }
         writeVariantsIfChanged()
         // The settings keep the rules and preferred displays by number, so a
         // reorder or a renumber renumbers the settings' own lists, not the core's
@@ -432,6 +431,12 @@ package final class Engine {
             effectDispatcher.dispatch(effects)
         }
         return effects
+    }
+
+    /// The variant names of the workspace the build display shows; nil
+    /// with no build display. A variant's rename prompt closes when they change.
+    static func buildVariantNames(_ state: WorkspaceState) -> [String]? {
+        state.desk.buildDisplay.flatMap { state.shownWorkspace(on: $0) }?.variants.map(\.name)
     }
 
     /// Answers a mutation between events, in this order: trust, then ready,

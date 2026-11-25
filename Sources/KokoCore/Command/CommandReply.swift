@@ -5,8 +5,8 @@ import Foundation
 /// error share only `app`, `ok` and `protocol`, and `revision` when the
 /// Engine answered: neither writes the other's keys. Only a mutation's
 /// reply writes `null`, for `display` and `workspace`, so every mutation
-/// reply has the same keys; `acted` is always there, its own keys only
-/// when they apply.
+/// reply has the same keys; `acted` and `ended` are always there, `acted`'s
+/// own keys only when they apply.
 package struct CommandReply: Equatable, Sendable {
     /// The app's version and build, as `AppVersion.wireText` gives them.
     package let app: String
@@ -54,13 +54,14 @@ package struct CommandReply: Equatable, Sendable {
 
     /// The success reply of `switch` and every later command that may change the desk.
     package struct Mutation: Equatable, Sendable {
-        /// Whether the revision moved; for a dry run, whether it would.
+        /// Whether the revision moved, the settings were written or a mode
+        /// ended; for a dry run, whether it would.
         package let changed: Bool
         /// The revision once the command was handled.
         package let revision: String
         package let isDryRun: Bool
-        /// True when the command only moved the focus to the display that
-        /// already shows the workspace, as the hotkey does.
+        /// True when the command only moved the focus (`focus`,
+        /// `focus-display`) and nothing else changed.
         package let isFocusOnly: Bool
         /// The key of the display the command acted on; nil for a command with none.
         package let display: String?
@@ -70,10 +71,14 @@ package struct CommandReply: Equatable, Sendable {
         package let workspace: Workspace?
         /// What the command acted on, or for a dry run would act on.
         package let acted: Acted
+        /// The modes and prompts the command ended, or for a dry run would
+        /// end, in this order: `showAll`, `buildMode`, `namePrompt`,
+        /// `templatePrompt`, `variantPrompt`; empty when none.
+        package let ended: [String]
 
         package init(
             changed: Bool, revision: String, isDryRun: Bool, isFocusOnly: Bool, display: String?, messages: [String],
-            workspace: Workspace?, acted: Acted
+            workspace: Workspace?, acted: Acted, ended: [String] = []
         ) {
             self.changed = changed
             self.revision = revision
@@ -83,6 +88,7 @@ package struct CommandReply: Equatable, Sendable {
             self.messages = messages
             self.workspace = workspace
             self.acted = acted
+            self.ended = ended
         }
     }
 
@@ -288,8 +294,8 @@ package struct CommandReply: Equatable, Sendable {
 
 extension CommandReply: Codable {
     private enum CodingKeys: String, CodingKey {
-        case acted, app, changed, display, error, messages, ok, pid, ready, revision, rules, state, templates, trust,
-            workspace
+        case acted, app, changed, display, ended, error, messages, ok, pid, ready, revision, rules, state, templates,
+            trust, workspace
         case isDryRun = "dryRun"
         case isFocusOnly = "focusOnly"
         case protocolVersion = "protocol"
@@ -352,7 +358,8 @@ extension CommandReply: Codable {
                         display: try container.decodeIfPresent(String.self, forKey: .display),
                         messages: try container.decode([String].self, forKey: .messages),
                         workspace: try container.decodeIfPresent(Workspace.self, forKey: .workspace),
-                        acted: try container.decode(Acted.self, forKey: .acted)))
+                        acted: try container.decode(Acted.self, forKey: .acted),
+                        ended: try container.decode([String].self, forKey: .ended)))
             } else if let templates = try container.decodeIfPresent([TemplateEntry].self, forKey: .templates) {
                 outcome = .templates(templates)
             } else if let rules = try container.decodeIfPresent(RulesListing.self, forKey: .rules) {
@@ -411,6 +418,7 @@ extension CommandReply: Codable {
             try container.encode(mutation.messages, forKey: .messages)
             try container.encode(mutation.workspace, forKey: .workspace)
             try container.encode(mutation.acted, forKey: .acted)
+            try container.encode(mutation.ended, forKey: .ended)
         case .failure(let failure, let revision):
             try container.encode(false, forKey: .ok)
             try container.encode(failure, forKey: .error)

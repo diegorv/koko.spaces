@@ -247,6 +247,13 @@ package enum KokoCommand {
         another display shows moves the window there, and the reply's messages say
         which display.
 
+        Every mutation's reply has ended: the modes and prompts the command ended,
+        in this order, from showAll, buildMode, namePrompt, templatePrompt and
+        variantPrompt, [] when none; with --dry-run, the ones it would end. changed
+        is true when the revision moved, the settings were written or ended is not
+        empty. focusOnly is true only when the command moved the focus and nothing
+        else changed: koko focus and koko focus-display.
+
         Exit status: 0 done or printed, 1 no state file or one that cannot be read,
         2 usage, 3 no such workspace, display, zone, template or variant, or an
         ambiguous name, 4 koko is not trusted, not ready, refused or shutting down,

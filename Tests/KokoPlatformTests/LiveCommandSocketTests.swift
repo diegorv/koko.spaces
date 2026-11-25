@@ -294,7 +294,7 @@ struct LiveCommandSocketTests {
         #expect(
             away.output
                 == #"{"acted":{"workspace":{"id":3,"name":"Workspace 3","number":3}},"app":"0.4.0 (57)","changed":true,"#
-                + #""display":"\#(macBook)","dryRun":false,"focusOnly":false,"#
+                + #""display":"\#(macBook)","dryRun":false,"ended":[],"focusOnly":false,"#
                 + #""messages":[],"ok":true,"protocol":1,"revision":"68444:4","workspace":null}"# + "\n")
         #expect((away.error, away.status) == ("", 0))
         #expect((back.output, back.error, back.status) == ("", "", 0))
