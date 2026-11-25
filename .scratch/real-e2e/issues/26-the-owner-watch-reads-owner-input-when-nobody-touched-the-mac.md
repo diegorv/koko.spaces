@@ -39,7 +39,7 @@ Then run `E2E_LIVE=1 bun run e2e:probe` again on the owner's Mac (Issue 07, Part
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Comments
 
