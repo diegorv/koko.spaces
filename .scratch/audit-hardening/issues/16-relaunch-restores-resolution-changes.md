@@ -2,7 +2,7 @@
 
 **What to build:** When a connected display changes resolution while Koko is stopped, relaunch places shown windows at their mapped free placements or new zone frames rather than merely recording moves it never executes.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

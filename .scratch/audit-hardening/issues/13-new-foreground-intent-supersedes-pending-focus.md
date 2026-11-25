@@ -2,7 +2,7 @@
 
 **What to build:** A qualified newer foreground choice keeps the keyboard instead of being overridden by an older focus effect still waiting to execute.
 
-**Blocked by:** 12 — Decide which foreground intents supersede pending focus.
+**Blocked by:** 12
 
 **Status:** ready-for-agent
 

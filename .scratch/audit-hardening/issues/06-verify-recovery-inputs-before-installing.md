@@ -2,7 +2,7 @@
 
 **What to build:** Recovery validates its backup payloads before replacing files or importing defaults, and does not launch Koko against state it knows was restored incorrectly.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

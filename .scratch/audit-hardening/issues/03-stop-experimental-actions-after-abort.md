@@ -2,7 +2,7 @@
 
 **What to build:** Once owner activity or a termination signal aborts a run, no later experimental action in the current step can reach an external driver. Required release and explicitly scoped recovery remain available.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

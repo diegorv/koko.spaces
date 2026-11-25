@@ -2,7 +2,7 @@
 
 **What to build:** Reorder, renumber and delete cannot enqueue an old rule snapshot that overrides a later accepted rule/preferred-display change. The next new window follows the rule shown in Settings and saved on disk.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

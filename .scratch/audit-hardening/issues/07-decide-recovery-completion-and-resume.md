@@ -2,7 +2,7 @@
 
 **What to build:** An approved recovery contract that keeps unfinished owner-state restoration retryable without replaying completed work over subsequent owner changes.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** needs-info
 

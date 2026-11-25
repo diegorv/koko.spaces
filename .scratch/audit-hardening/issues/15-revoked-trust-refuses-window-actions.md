@@ -2,7 +2,7 @@
 
 **What to build:** Window-moving user actions cannot change the desk's membership or visibility after Accessibility is revoked, including actions from a still-open build panel, an existing confirmation or the event queue.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

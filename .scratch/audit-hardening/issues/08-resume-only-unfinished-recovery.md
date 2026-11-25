@@ -2,7 +2,7 @@
 
 **What to build:** Recovery can be retried after partial failure or interruption without overwriting work already restored or later changes made by the owner.
 
-**Blocked by:** 07 — Decide when recovery is complete and how it resumes.
+**Blocked by:** 07
 
 **Status:** ready-for-agent
 

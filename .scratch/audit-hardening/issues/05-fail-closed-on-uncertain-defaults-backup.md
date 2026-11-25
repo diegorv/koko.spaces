@@ -2,7 +2,7 @@
 
 **What to build:** Failure to capture or inspect defaults is reported as uncertainty, never as proof that the owner's defaults domain was absent. A run does not start destructive setup without a trustworthy backup.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

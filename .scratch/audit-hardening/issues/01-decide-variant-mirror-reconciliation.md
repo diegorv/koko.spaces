@@ -2,7 +2,7 @@
 
 **What to build:** An approved recovery contract that distinguishes an outdated settings mirror from an intentional offline edit without silently discarding successfully persisted arrangements.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** needs-info
 

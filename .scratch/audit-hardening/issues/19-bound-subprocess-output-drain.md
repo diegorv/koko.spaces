@@ -2,7 +2,7 @@
 
 **What to build:** A process call finishes within its documented total bound even when a descendant keeps stdout or stderr open after the direct child exits or times out.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

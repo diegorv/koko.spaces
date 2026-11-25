@@ -2,7 +2,7 @@
 
 **What to build:** Variant changes survive failed or interrupted settings mirroring, including relaunch, without losing placements or arrangements and without breaking intentional offline edits.
 
-**Blocked by:** 01 — Decide how variant mirrors reconcile after an interrupted write.
+**Blocked by:** 01
 
 **Status:** ready-for-agent
 

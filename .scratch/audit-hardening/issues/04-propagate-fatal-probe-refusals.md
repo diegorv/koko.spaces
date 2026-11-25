@@ -2,7 +2,7 @@
 
 **What to build:** A fatal input refusal escapes probe-local measurement handling, aborts the run with its original reason and prevents later experiments from being reported as successful.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

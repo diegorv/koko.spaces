@@ -2,7 +2,7 @@
 
 **What to build:** Gathering multiple seated apps into an accordion zone places every affected window using the final stack, not an intermediate stack that existed partway through gathering.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

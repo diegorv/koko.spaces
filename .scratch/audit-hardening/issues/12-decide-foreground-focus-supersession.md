@@ -2,7 +2,7 @@
 
 **What to build:** A precise event contract identifying when a newer foreground choice invalidates older queued focus without confusing observations, background notifications or Koko's own effects with user intent.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** needs-info
 

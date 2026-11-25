@@ -2,7 +2,7 @@
 
 **What to build:** An older move still waiting in an app's effect queue cannot undo a later accepted free placement for that window.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

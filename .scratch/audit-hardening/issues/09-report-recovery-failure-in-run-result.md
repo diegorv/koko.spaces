@@ -2,7 +2,7 @@
 
 **What to build:** A test run cannot announce overall success when essential owner-state recovery failed, even when every scenario passed.
 
-**Blocked by:** 07 — Decide when recovery is complete and how it resumes.
+**Blocked by:** 07
 
 **Status:** ready-for-agent
 
