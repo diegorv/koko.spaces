@@ -29,7 +29,8 @@ package enum Invariant: Equatable, Sendable, CaseIterable {
     case buildDisplayWhileBuilding
     /// 11. Every workspace has 1 to 9 variants and `activeVariant` names one of them. Variant names are
     ///     trimmed, not blank and unique ignoring case. No variant, in any configuration, places a member
-    ///     the workspace does not have.
+    ///     the workspace does not have; what it remembers of a member that crossed out
+    ///     (`Arrangement.remembered`) is not a placement.
     case variantsWellFormed
     /// 12. In every arrangement of every workspace (every variant, every configuration), each key of
     ///     `seats` is a zone of that arrangement's layout, no list is empty, and an app appears at most

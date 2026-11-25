@@ -52,12 +52,49 @@ package struct Workspace: Codable, Equatable, Identifiable, Sendable {
         self.lastFocused = lastFocused
     }
 
-    /// Clears `member`'s placements in every variant and every display
-    /// configuration, for a member that leaves the workspace.
+    /// Clears `member`'s placements, and what the workspace remembers of
+    /// it, in every variant and every display configuration, for a member
+    /// that leaves the workspace other than by a crossing, or is closed.
     package mutating func forgetPlacements(of member: MemberID) {
         for variant in variants.indices {
             for configuration in variants[variant].arrangements.keys {
                 variants[variant].arrangements[configuration]?.placements[member] = nil
+                variants[variant].arrangements[configuration]?.remembered[member] = nil
+            }
+        }
+    }
+
+    /// For a member that leaves by a crossing: its placement in the active
+    /// variant for `configuration` goes, and every other one, in every
+    /// variant and configuration, is remembered for its return (`recall`).
+    package mutating func remember(_ member: MemberID, except configuration: DisplayConfigurationID) {
+        for variant in variants.indices {
+            for key in variants[variant].arrangements.keys {
+                let placement = variants[variant].arrangements[key]?.placements.removeValue(forKey: member)
+                let isActive = variant == activeVariant && key == configuration
+                variants[variant].arrangements[key]?.remembered[member] = isActive ? nil : placement
+            }
+        }
+    }
+
+    /// For a member that comes back: every placement `remember` kept for it
+    /// is its placement again, except one in a zone its arrangement's
+    /// layout no longer has (its zones were removed while it was away; a
+    /// zone edit remaps it, `Arrangement.replaceZones`), which is dropped,
+    /// so that variant places it as one it does not place yet.
+    package mutating func recall(_ member: MemberID) {
+        for variant in variants.indices {
+            for key in variants[variant].arrangements.keys {
+                guard let arrangement = variants[variant].arrangements[key],
+                    let placement = arrangement.remembered[member]
+                else { continue }
+                variants[variant].arrangements[key]?.remembered[member] = nil
+                if case .zone(let zone, _) = placement,
+                    arrangement.zoneLayout?.zones.contains(where: { $0.id == zone }) != true
+                {
+                    continue
+                }
+                variants[variant].arrangements[key]?.placements[member] = placement
             }
         }
     }

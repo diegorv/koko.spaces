@@ -405,13 +405,17 @@ struct VariantTests {
             ])
     }
 
-    @Test func `a window that leaves the workspace is forgotten by every variant`() throws {
+    /// A crossing keeps the others (crossings-and-rules owner decision 2).
+    @Test func `a window sent or closed is forgotten by every variant, one dragged away only by the active one`() throws
+    {
         var state = try deskWithStacked()
         let terminal = [Fixtures.window(61, Frame(x: 200, y: 200, width: 400, height: 300))]
         run(&state, [.observed(observation(state, terminal: terminal)), .cycleVariant, .cycleVariant])
         func placesAnywhere(_ rawValue: Int) throws -> Bool {
             try workspace(state).variants.contains { variant in
-                variant.arrangements.values.contains { $0.placements[member(rawValue)] != nil }
+                variant.arrangements.values.contains {
+                    $0.placements[member(rawValue)] != nil || $0.remembered[member(rawValue)] != nil
+                }
             }
         }
         #expect(
@@ -448,7 +452,13 @@ struct VariantTests {
                 .pointer(.up(location: cursor, frame: dropped)),
             ])
         #expect(try workspace(state, on: external).members[member(4)] != nil)
-        #expect(try !placesAnywhere(4))
+        let left = try workspace(state)
+        #expect(left.variants.allSatisfy { $0.arrangements.values.allSatisfy { $0.placements[member(4)] == nil } })
+        #expect(
+            left.variants.indices.allSatisfy { index in
+                let remembered = left.variants[index].arrangements[state.currentConfiguration]?.remembered
+                return (remembered?[member(4)] != nil) == (index != left.activeVariant)
+            })
     }
 
     // MARK: ⌃⌥⌘L

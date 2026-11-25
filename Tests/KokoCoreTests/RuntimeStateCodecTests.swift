@@ -359,6 +359,24 @@ struct RuntimeStateCodecTests {
         }
     }
 
+    @Test func `a remembered placement round-trips, and an arrangement written without one remembers nothing`() throws {
+        var remembering = state
+        remembering.workspaces[0].arrangements[DisplayConfigurationID(displays: [main.id])]?
+            .remembered[MemberID(rawValue: 9)] = .zone(id: ZoneID(rawValue: 1), display: main.id)
+        #expect(try RuntimeStateCodec.decode(RuntimeStateCodec.encode(remembering)) == remembering)
+
+        var root = try object(RuntimeStateCodec.encode(state))
+        var workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        var variants = try #require(workspaces[0]["variants"] as? [[String: Any]])
+        var arrangements = try #require(variants[0]["arrangements"] as? [String: [String: Any]])
+        for key in arrangements.keys { arrangements[key]?["remembered"] = nil }
+        variants[0]["arrangements"] = arrangements
+        workspaces[0]["variants"] = variants
+        root["workspaces"] = workspaces
+
+        #expect(try RuntimeStateCodec.decode(data(root)) == state)
+    }
+
     @Test func `seats are written as zone id to bundle ids, an empty object when nothing is seated`() throws {
         let root = try object(RuntimeStateCodec.encode(state))
         let workspaces = try #require(root["workspaces"] as? [[String: Any]])

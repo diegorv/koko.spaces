@@ -1082,6 +1082,330 @@ struct CrossingDisplaysTests {
         #expect(state.windows[moving]?.display == other)
     }
 
+    // MARK: The other placements
+
+    /// Owner decision 2 of the crossings-and-rules spec (2026-11-25): a
+    /// crossing changes only the active placement; the workspace left keeps
+    /// the window's placements in its other variants and configurations.
+    /// Core-tested on fixture A only, not checked on two monitors.
+    private var fixtureA: OwnerDesk { Self.arrangements[0] }
+
+    private func titleBar(of frame: Frame) -> CGPoint { CGPoint(x: frame.x + 100, y: frame.y + 10) }
+
+    /// Adds a second variant, "halves", to the workspace at `index`, placing
+    /// `member` in its right half on the MacBook, and returns that zone.
+    private func addHalves(to state: inout WorkspaceState, workspace index: Int, placing member: MemberID) -> Zone {
+        let halves = ZoneLayout(
+            rects: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)], accordions: [], ids: &state.nextIDs)
+        let right = halves.zones[1]
+        state.workspaces[index].variants.append(
+            Variant(
+                name: "halves",
+                arrangements: [
+                    state.currentConfiguration: Arrangement(
+                        zoneLayout: halves, placements: [member: .zone(id: right.id, display: macBook)])
+                ]))
+        expectInvariantsHold(state)
+        return right
+    }
+
+    /// Terminal ⇧-dropped from the MacBook onto the AW2724HF; returns the dropped frame.
+    private func dragTerminalToTheExternal(_ state: inout WorkspaceState) -> Frame {
+        let start = fixtureA.onTheMacBook
+        return dragAndDrop(
+            &state, 11, pid: 501, at: start, by: titleBar(of: start), to: titleBar(of: fixtureA.movedToTheExternal),
+            shift: true
+        ).frame
+    }
+
+    /// Whether any arrangement of the workspace at `index`, in any variant
+    /// and configuration, places or remembers `member`.
+    private func knows(_ state: WorkspaceState, workspace index: Int, _ member: MemberID) -> Bool {
+        state.workspaces[index].variants.contains { variant in
+            variant.arrangements.values.contains { $0.placements[member] != nil || $0.remembered[member] != nil }
+        }
+    }
+
+    @Test(arguments: ["a drag", "a send"])
+    func `a window dragged to the AW2724HF and brought back by drag or send goes to its zone in the other variant`(
+        back: String
+    ) throws {
+        var state = desk(fixtureA)
+        let moving = try key(state, terminalBinding)
+        let memberID = try #require(member(state, of: moving))
+        let home = try index(state, of: owner(state, of: moving))
+        let right = addHalves(to: &state, workspace: home, placing: memberID)
+
+        let away = dragTerminalToTheExternal(&state)
+        #expect(owner(state, of: moving) == state.desk.shown[external])
+        #expect(
+            state.workspaces[home].variants[1].arrangements[state.currentConfiguration]?.placements[memberID] == nil)
+        #expect(state.workspaces[home].arrangements[state.currentConfiguration]?.remembered[memberID] == nil)
+        if back == "a drag" {
+            _ = dragAndDrop(
+                &state, 11, pid: 501, at: away, by: titleBar(of: away), to: titleBar(of: fixtureA.onTheMacBook),
+                shift: true)
+        } else {
+            _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+            _ = state.handle(.sendFrontWindow(toNumber: try #require(state.workspaces[home].number)))
+            expectInvariantsHold(state)
+        }
+        #expect(owner(state, of: moving) == state.workspaces[home].id)
+
+        let effects = state.handle(.applyVariant(1, to: state.workspaces[home].id))
+
+        expectInvariantsHold(state)
+        let shown = try #require(fixtureA.displays.first { $0.id == macBook })
+        let zoneFrame = Frame(ZoneGeometry.frame(for: right.rect.fraction, in: shown.visibleFrame.rect))
+        #expect(placement(state, of: moving) == .zone(id: right.id, display: macBook))
+        #expect(effects == [.restore(window: moving, binding: terminalBinding, frame: zoneFrame)])
+        #expect(
+            state.workspaces.allSatisfy { workspace in
+                workspace.variants.allSatisfy { $0.arrangements.values.allSatisfy { $0.remembered.isEmpty } }
+            })
+    }
+
+    @Test
+    func `a window dragged away and back keeps its zone for the MacBook alone, used once the AW2724HF is unplugged`()
+        throws
+    {
+        var state = desk(fixtureA)
+        let moving = try key(state, terminalBinding)
+        let memberID = try #require(member(state, of: moving))
+        let home = try index(state, of: owner(state, of: moving))
+        var alone = try #require(state.workspaces[home].arrangements[state.currentConfiguration])
+        let right = try #require(alone.zoneLayout?.zones.last)
+        alone.placements = [memberID: .zone(id: right.id, display: macBook)]
+        state.workspaces[home].arrangements[laptopAlone] = alone
+        expectInvariantsHold(state)
+
+        let away = dragTerminalToTheExternal(&state)
+        let back = dragAndDrop(
+            &state, 11, pid: 501, at: away, by: titleBar(of: away), to: titleBar(of: fixtureA.onTheMacBook),
+            shift: true
+        ).frame
+        #expect(owner(state, of: moving) == state.workspaces[home].id)
+        #expect(
+            state.workspaces[home].arrangements[laptopAlone]?.placements[memberID]
+                == .zone(id: right.id, display: macBook))
+
+        let shown = try #require(fixtureA.displays.first { $0.id == macBook })
+        _ = state.handle(
+            .observed(Fixtures.observation(displays: [shown], apps: [terminal(back), notes(fixtureA.onTheExternal)])))
+
+        expectInvariantsHold(state)
+        #expect(state.currentConfiguration == laptopAlone)
+        #expect(placement(state, of: moving) == .zone(id: right.id, display: macBook))
+    }
+
+    @Test func `a window dragged away and then closed is forgotten by the workspace it left`() throws {
+        var state = desk(fixtureA)
+        let moving = try key(state, terminalBinding)
+        let memberID = try #require(member(state, of: moving))
+        let home = try index(state, of: owner(state, of: moving))
+        addHalves(to: &state, workspace: home, placing: memberID)
+        _ = dragTerminalToTheExternal(&state)
+        #expect(knows(state, workspace: home, memberID))
+
+        let closed = Fixtures.app(pid: 501, bundleID: "com.apple.Terminal", windows: [])
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(displays: fixtureA.displays, apps: [closed, notes(fixtureA.onTheExternal)])))
+
+        expectInvariantsHold(state)
+        #expect(state.windows[moving] == nil)
+        #expect(state.workspaces.indices.allSatisfy { !knows(state, workspace: $0, memberID) })
+    }
+
+    /// What a workspace remembers follows a display change as its placements
+    /// do: here the AW2724HF moves to the MacBook's right while Notes is away.
+    @Test func `a free place remembered while the AW2724HF moves follows it, and Notes sent back goes there`() throws {
+        var state = desk(fixtureA)
+        let moving = try key(state, notesBinding)
+        let memberID = try #require(member(state, of: moving))
+        let home = try index(state, of: owner(state, of: moving))
+        let start = fixtureA.onTheExternal
+        state.workspaces[home].variants.append(
+            Variant(
+                name: "free",
+                arrangements: [
+                    state.currentConfiguration: Arrangement(
+                        zoneLayout: nil, placements: [memberID: .free(frame: start, display: external)])
+                ]))
+        expectInvariantsHold(state)
+        let away = dragAndDrop(
+            &state, 21, pid: 502, at: start, by: titleBar(of: start), to: titleBar(of: fixtureA.movedToTheMacBook),
+            shift: true
+        ).frame
+        let right = Display(
+            id: external, frame: Frame(x: 1470, y: 0, width: 1920, height: 1080),
+            visibleFrame: Frame(x: 1470, y: 30, width: 1920, height: 1050), isMain: false)
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    displays: [fixtureA.displays[0], right], apps: [terminal(fixtureA.onTheMacBook), notes(away)])))
+        expectInvariantsHold(state)
+
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+        _ = state.handle(.sendFrontWindow(toNumber: try #require(state.workspaces[home].number)))
+        expectInvariantsHold(state)
+        #expect(owner(state, of: moving) == state.workspaces[home].id)
+        _ = state.handle(.applyVariant(1, to: state.workspaces[home].id))
+
+        expectInvariantsHold(state)
+        let followed = Frame(x: start.x + 1_712, y: start.y + 1_080, width: start.width, height: start.height)
+        #expect(placement(state, of: moving) == .free(frame: followed, display: external))
+    }
+
+    @Test func `a window sent to the AW2724HF's workspace is forgotten by every variant of the workspace it left`()
+        throws
+    {
+        var state = desk(fixtureA)
+        let moving = try key(state, terminalBinding)
+        let memberID = try #require(member(state, of: moving))
+        let home = try index(state, of: owner(state, of: moving))
+        addHalves(to: &state, workspace: home, placing: memberID)
+        let there = try index(state, of: state.desk.shown[external])
+
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        _ = state.handle(.sendFrontWindow(toNumber: try #require(state.workspaces[there].number)))
+
+        expectInvariantsHold(state)
+        #expect(owner(state, of: moving) == state.workspaces[there].id)
+        #expect(!knows(state, workspace: home, memberID))
+    }
+
+    /// Whether no arrangement remembers anything and every zone placement
+    /// names a zone of its arrangement's layout.
+    private func nothingRememberedNorDangling(_ state: WorkspaceState) -> Bool {
+        state.workspaces.allSatisfy { workspace in
+            workspace.variants.allSatisfy { variant in
+                variant.arrangements.values.allSatisfy { arrangement in
+                    arrangement.remembered.isEmpty
+                        && arrangement.placements.values.allSatisfy { placement in
+                            guard case .zone(let id, _) = placement else { return true }
+                            return arrangement.zoneLayout?.zones.contains { $0.id == id } == true
+                        }
+                }
+            }
+        }
+    }
+
+    /// Terminal back in `home`, which then goes to its "halves" variant:
+    /// Terminal is placed in `right`.
+    private func expectTerminalInTheRightHalf(
+        _ state: inout WorkspaceState, home: WorkspaceID, _ moving: WindowKey, right: Zone
+    ) throws {
+        #expect(owner(state, of: moving) == home)
+        _ = state.handle(.applyVariant(1, to: home))
+        expectInvariantsHold(state)
+        #expect(placement(state, of: moving) == .zone(id: right.id, display: macBook))
+        #expect(nothingRememberedNorDangling(state))
+    }
+
+    /// The zone edit is read back at a relaunch (`adoptVariantDefinitions`),
+    /// while Terminal is a member of the AW2724HF's workspace.
+    @Test(arguments: [true, false])
+    func `a zone place remembered across a settings.json zone edit follows the overlap rule, or goes with the zones`(
+        keepsZones: Bool
+    ) throws {
+        var state = desk(fixtureA)
+        let moving = try key(state, terminalBinding)
+        let memberID = try #require(member(state, of: moving))
+        let home = try index(state, of: owner(state, of: moving))
+        addHalves(to: &state, workspace: home, placing: memberID)
+        let away = dragTerminalToTheExternal(&state)
+        var definitions = state.variantDefinitions
+        let number = try #require(state.workspaces[home].number)
+        definitions[number]?[1].zones = keepsZones ? [ZoneRect(0, 0, 0.4, 1), ZoneRect(0.4, 0, 0.6, 1)] : []
+        let saved = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
+
+        var relaunched = WorkspaceState()
+        _ = relaunched.handle(
+            .launched(
+                persisted: saved,
+                observation: Fixtures.observation(
+                    displays: fixtureA.displays, apps: [terminal(away), notes(fixtureA.onTheExternal)]),
+                bootSession: Fixtures.bootSession, variants: definitions))
+        expectInvariantsHold(relaunched)
+        #expect(owner(relaunched, of: moving) == relaunched.desk.shown[external])
+        _ = dragAndDrop(
+            &relaunched, 11, pid: 501, at: away, by: titleBar(of: away), to: titleBar(of: fixtureA.onTheMacBook),
+            shift: true)
+        let homeID = relaunched.workspaces[home].id
+
+        if keepsZones {
+            let edited = try #require(
+                relaunched.workspaces[home].variants[1].arrangements[relaunched.currentConfiguration]?.zoneLayout)
+            try expectTerminalInTheRightHalf(&relaunched, home: homeID, moving, right: edited.zones[1])
+        } else {
+            #expect(owner(relaunched, of: moving) == homeID)
+            _ = relaunched.handle(.applyVariant(1, to: homeID))
+            expectInvariantsHold(relaunched)
+            let placed = try #require(placement(relaunched, of: moving))
+            guard case .free = placed else {
+                Issue.record("expected a free placement, got \(placed)")
+                return
+            }
+            #expect(nothingRememberedNorDangling(relaunched))
+        }
+    }
+
+    @Test
+    func
+        `a window dragged away comes back by a delete of the workspace it joined and goes to its zone in the other variant`()
+        throws
+    {
+        var state = desk(fixtureA)
+        let moving = try key(state, terminalBinding)
+        let memberID = try #require(member(state, of: moving))
+        let home = try index(state, of: owner(state, of: moving))
+        let homeID = state.workspaces[home].id
+        let right = addHalves(to: &state, workspace: home, placing: memberID)
+        _ = dragTerminalToTheExternal(&state)
+        let joined = try #require(state.desk.shown[external])
+        _ = state.handle(.focusDisplay(external))
+        _ = state.handle(.newWorkspace)
+        let created = try #require(state.desk.shown[external])
+        for step: Event in [.rename(created, to: "Mail"), .setBuildMode(false)] {
+            _ = state.handle(step)
+            expectInvariantsHold(state)
+        }
+        #expect(state.deleteDestination(of: joined, on: macBook) == homeID)
+
+        _ = state.handle(.delete(joined, display: macBook))
+
+        expectInvariantsHold(state)
+        try expectTerminalInTheRightHalf(&state, home: homeID, moving, right: right)
+    }
+
+    @Test
+    func
+        `a window dragged away and into a new workspace comes back by Cancel and goes to its zone in the other variant`()
+        throws
+    {
+        var state = desk(fixtureA)
+        let moving = try key(state, terminalBinding)
+        let memberID = try #require(member(state, of: moving))
+        let home = try index(state, of: owner(state, of: moving))
+        let homeID = state.workspaces[home].id
+        let right = addHalves(to: &state, workspace: home, placing: memberID)
+        let away = dragTerminalToTheExternal(&state)
+        _ = state.handle(.focusDisplay(macBook))
+        _ = state.handle(.newWorkspace)
+        let created = try #require(state.desk.shown[macBook])
+        expectInvariantsHold(state)
+        _ = dragAndDrop(
+            &state, 11, pid: 501, at: away, by: titleBar(of: away), to: titleBar(of: fixtureA.onTheMacBook),
+            shift: true)
+        #expect(owner(state, of: moving) == created)
+
+        _ = state.handle(.cancelNewWorkspace)
+
+        expectInvariantsHold(state)
+        try expectTerminalInTheRightHalf(&state, home: homeID, moving, right: right)
+    }
+
     // MARK: At a relaunch
 
     @Test(arguments: arrangements)

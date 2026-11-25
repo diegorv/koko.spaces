@@ -33,21 +33,31 @@ extension WorkspaceState {
 
     /// Moves the member `id` from the workspace at `source` to the one at
     /// `target`, keeping its member id: its placements in `source` go, in
-    /// every variant and configuration, `source` no longer remembers it as
-    /// its most recently focused member, and it is placed at `placement` in
-    /// `target`'s current configuration, in its active variant (the others
-    /// place it when they are activated). Its window takes `display` as its
-    /// display: the destination of a crossing, the window's own display for
-    /// a send, the restoring display for a bring-in. No seat changes, in
-    /// either workspace.
+    /// every variant and configuration, or, `keepingOtherPlacements` (a
+    /// crossing, crossings-and-rules owner decision 2), only the active
+    /// variant's for the current configuration goes and `source` remembers
+    /// the others (`Workspace.remember`). `source` no longer remembers it as
+    /// its most recently focused member. In `target` it gets back what
+    /// `target` remembers of it (`Workspace.recall`), and it is placed at
+    /// `placement` in `target`'s current configuration, in its active
+    /// variant (the others place it when they are activated). Its window
+    /// takes `display` as its display: the destination of a crossing, the
+    /// window's own display for a send, the restoring display for a
+    /// bring-in. No seat changes, in either workspace.
     mutating func moveMember(
-        _ id: MemberID, from source: Int, to target: Int, placement: Placement, display: DisplayID
+        _ id: MemberID, from source: Int, to target: Int, placement: Placement, display: DisplayID,
+        keepingOtherPlacements: Bool = false
     ) {
         guard let member = workspaces[source].members[id] else { return }
         workspaces[source].members[id] = nil
-        workspaces[source].forgetPlacements(of: id)
+        if keepingOtherPlacements {
+            workspaces[source].remember(id, except: currentConfiguration)
+        } else {
+            workspaces[source].forgetPlacements(of: id)
+        }
         if workspaces[source].lastFocused == id { workspaces[source].lastFocused = nil }
         workspaces[target].members[id] = member
+        workspaces[target].recall(id)
         workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayout: nil, placements: [:])]
             .placements[id] = placement
         member.window.map { windows[$0]?.display = display }
@@ -56,7 +66,8 @@ extension WorkspaceState {
     /// A shown window now at `frame`, centred on `display`, which is not
     /// its own: it is shown there, out of any park position, and its member
     /// moves to the workspace shown on `display` with a free placement at
-    /// `frame` (ADR-0010). During show all a member of a workspace no
+    /// `frame` (ADR-0010); the workspace it left keeps its placements in its
+    /// other variants and configurations (`moveMember`). During show all a member of a workspace no
     /// display shows keeps its workspace, as does a member of the workspace
     /// `display` already shows: it only takes `display` and the free
     /// placement. A crossing never seats a window and changes no seat.
@@ -78,7 +89,9 @@ extension WorkspaceState {
                 .placements[member] = placement
             windows[key]?.display = display.id
         } else {
-            moveMember(member, from: source, to: target, placement: placement, display: display.id)
+            moveMember(
+                member, from: source, to: target, placement: placement, display: display.id,
+                keepingOtherPlacements: true)
         }
         if focusedWindow == key {
             markFocused(key)
@@ -92,15 +105,16 @@ extension WorkspaceState {
     }
 
     /// Stops tracking the window: it leaves every workspace, with its
-    /// placements in every variant, and is no longer anyone's most recently
-    /// focused member nor in the focus history.
+    /// placements in every variant, no workspace it crossed out of
+    /// remembers it, and it is no longer anyone's most recently focused
+    /// member nor in the focus history.
     /// MVP 01 always forgets a closed window (`ClosedAppPolicy` is not read yet).
     mutating func forgetWindow(_ key: WindowKey) {
         windows[key] = nil
         for index in workspaces.indices {
             for member in workspaces[index].members.values where member.window == key {
                 workspaces[index].members[member.id] = nil
-                workspaces[index].forgetPlacements(of: member.id)
+                for other in workspaces.indices { workspaces[other].forgetPlacements(of: member.id) }
                 if workspaces[index].lastFocused == member.id { workspaces[index].lastFocused = nil }
                 focusHistory.removeAll { $0 == member.id }
             }

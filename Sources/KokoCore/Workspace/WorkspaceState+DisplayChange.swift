@@ -106,9 +106,9 @@ extension WorkspaceState {
         /// so every zone placement keeps its zone and every seat its app;
         /// one that names a gone display names the main display instead.
         /// Free frames follow their display, a gone display's landing on the
-        /// main display.
+        /// main display. What it remembers is seeded the same way.
         func seeded(from last: Arrangement) -> Arrangement {
-            let placements = last.placements.mapValues { placement -> Placement in
+            func seed(_ placement: Placement) -> Placement {
                 switch placement {
                 case .zone(let id, let display):
                     return .zone(id: id, display: connected.contains(display) ? display : main.id)
@@ -117,7 +117,9 @@ extension WorkspaceState {
                     return .free(frame: moved.frame, display: moved.display)
                 }
             }
-            return Arrangement(zoneLayout: last.zoneLayout, placements: placements, seats: last.seats)
+            return Arrangement(
+                zoneLayout: last.zoneLayout, placements: last.placements.mapValues(seed), seats: last.seats,
+                remembered: last.remembered.mapValues(seed))
         }
 
         for key in windows.keys {
@@ -136,20 +138,25 @@ extension WorkspaceState {
         }) {
             let arrangements = workspaces[index].variants[variant].arrangements
             var arrangement: Arrangement
+            // What an arrangement remembers follows the displays as its placements do.
             if configuration == outgoing, let current = arrangements[configuration] {
                 arrangement = current
-                arrangement.placements = current.placements.mapValues { placement in
+                func follow(_ placement: Placement) -> Placement {
                     guard case .free(let frame, _) = placement else { return placement }
                     let moved = fromOldDisplays(frame)
                     return .free(frame: moved.frame, display: moved.display)
                 }
+                arrangement.placements = current.placements.mapValues(follow)
+                arrangement.remembered = current.remembered.mapValues(follow)
             } else if let stored = arrangements[configuration] {
                 arrangement = stored
-                arrangement.placements = stored.placements.mapValues { placement in
+                func keep(_ placement: Placement) -> Placement {
                     guard case .free(let frame, let display) = placement else { return placement }
                     let own = displays.first { $0.id == display } ?? main
                     return .free(frame: Self.frame(frame, keptOn: own), display: own.id)
                 }
+                arrangement.placements = stored.placements.mapValues(keep)
+                arrangement.remembered = stored.remembered.mapValues(keep)
             } else if let last = arrangements[outgoing] {
                 arrangement = seeded(from: last)
             } else {

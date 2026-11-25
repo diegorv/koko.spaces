@@ -28,7 +28,8 @@ extension WorkspaceState {
 
     /// The `delete` rule (the spec's "Core rules"), from `display`, the
     /// delete's display: the workspace's members join its delete
-    /// destination, keeping their member ids, with free placements at their
+    /// destination, keeping their member ids and getting back what it
+    /// remembers of them (`Workspace.recall`), with free placements at their
     /// last shown frames (their frames, when shown) on their own displays,
     /// and the workspace is removed.
     ///
@@ -61,6 +62,7 @@ extension WorkspaceState {
                 case .parked(let lastShown): lastShown
                 }
             workspaces[target].members[member.id] = member
+            workspaces[target].recall(member.id)
             workspaces[target].arrangements[currentConfiguration, default: empty].placements[member.id] =
                 .free(frame: frame, display: window.display)
         }

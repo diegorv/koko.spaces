@@ -295,6 +295,18 @@ struct InvariantTests {
         #expect(state.invariantViolations().map(\.invariant) == [.variantsWellFormed])
     }
 
+    /// Kept apart from the placements, a member that left by a crossing is
+    /// no placement: invariant 11 stays strict for current members.
+    @Test func `a variant that remembers a member the workspace no longer has breaks no invariant`() {
+        var state = stateWithOneWindow
+        var stacked = Variant(name: "stacked", arrangements: state.workspaces[0].arrangements)
+        stacked.arrangements[state.currentConfiguration]?.remembered[MemberID(rawValue: 7)] =
+            .free(frame: frame, display: Fixtures.mainDisplay.id)
+        state.workspaces[0].variants.append(stacked)
+
+        #expect(state.invariantViolations() == [])
+    }
+
     /// The three ways a seat breaks invariant 12, in a second variant's
     /// arrangement for another configuration, so every arrangement is checked.
     enum BadSeats: CaseIterable {

@@ -162,7 +162,8 @@ extension WorkspaceState {
     /// switch there; when no `previous` is hidden (a display change gave it
     /// to another display), to the lowest-numbered hidden workspace instead.
     /// A window that joined the new workspace meanwhile becomes a member of
-    /// that workspace with a free placement at its frame on the build
+    /// that workspace, getting back what it remembers of the window
+    /// (`Workspace.recall`), with a free placement at its frame on the build
     /// display, so it stays shown (UX-20). The other displays keep their
     /// workspaces. `previous` is then nil on the build display: the
     /// workspace before it is not remembered. With no prompt open, or no
@@ -182,6 +183,7 @@ extension WorkspaceState {
                 case .parked(let lastShown): lastShown
                 }
             workspaces[target].members[member.id] = member
+            workspaces[target].recall(member.id)
             workspaces[target].arrangements[currentConfiguration, default: empty].placements[member.id] =
                 .free(frame: frame, display: build)
         }
