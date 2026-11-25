@@ -10,7 +10,7 @@ Evidence, live run 1 (2026-11-24, report `~/Library/Application Support/koko-spa
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Comments
 
