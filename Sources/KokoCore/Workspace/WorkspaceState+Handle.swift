@@ -90,6 +90,8 @@ extension WorkspaceState {
             return putWindowInZone(key, zone: number)
         case .focusWindow(let key):
             return focusWindow(key)
+        case .focusDisplay(let display):
+            return connected(display).map { focusDisplay($0) } ?? []
         case .newWorkspace:
             return newWorkspace()
         case .createWorkspace(let name, let display):

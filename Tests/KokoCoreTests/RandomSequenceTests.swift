@@ -43,6 +43,7 @@ struct RandomSequenceTests {
     /// (`koko variant-add`, `variant-rename`, `variant-delete`), no app was
     /// seated or unseated by `seatApp` or `unseatApp` (`koko seat`,
     /// `koko unseat`), no window was focused by key (`koko focus`), no
+    /// display was focused by `focusDisplay` (`koko focus-display`), no
     /// workspace moved to another display by ⌃⌥⌘⇧→ or ⌃⌥⌘⇧← or by
     /// `moveWorkspaceToDisplay` (`koko move-workspace`), no two displays
     /// swapped their workspaces by `swapShownWorkspaces` (`koko swap`), no
@@ -117,6 +118,7 @@ struct RandomSequenceTests {
         var seatChanges = 0
         var unseatChanges = 0
         var windowFocuses = 0
+        var displayFocuses = 0
         var variantApplies = 0
         var spreads = 0
         var accordionRelayouts = 0
@@ -308,6 +310,24 @@ struct RandomSequenceTests {
                     Issue.record("seed \(seed), step \(step), \(event): focusWindow changed the state")
                 }
                 if effects.count == 1, case .focus = effects[0] { windowFocuses += 1 }
+            case .focusDisplay(let display):
+                var others = state
+                others.focusedDisplay = before.focusedDisplay
+                others.desktopClickDisplay = before.desktopClickDisplay
+                others.focusHistory = before.focusHistory
+                for index in others.workspaces.indices where before.workspaces.indices.contains(index) {
+                    others.workspaces[index].lastFocused = before.workspaces[index].lastFocused
+                }
+                let movesAWindow = effects.contains {
+                    switch $0 {
+                    case .park, .restore, .announce: true
+                    case .focus, .activateKoko: false
+                    }
+                }
+                if others != before || movesAWindow {
+                    Issue.record("seed \(seed), step \(step), \(event): focusDisplay changed more than the focus")
+                }
+                if before.focusedDisplay != display, state.focusedDisplay == display { displayFocuses += 1 }
             case .moveShownWorkspace:
                 if before.desk.shown.keys.contains(where: { source in
                     before.desk.shown.keys.contains {
@@ -388,6 +408,7 @@ struct RandomSequenceTests {
         #expect(seatChanges > 0, "seed \(seed)")
         #expect(unseatChanges > 0, "seed \(seed)")
         #expect(windowFocuses > 0, "seed \(seed)")
+        #expect(displayFocuses > 0, "seed \(seed)")
         #expect(spreads > 0, "seed \(seed)")
         #expect(accordionRelayouts > 0, "seed \(seed)")
         #expect(seatedJoins > 0, "seed \(seed)")
@@ -544,7 +565,8 @@ struct RandomSequenceTests {
                     outcomes[.comebackRestore, default: 0] += 1
                 }
             case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
-                .sendFrontWindow, .sendWindow, .putWindowInZone, .focusWindow, .newWorkspace, .createWorkspace,
+                .sendFrontWindow, .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace,
+                .createWorkspace,
                 .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .cycleVariant,
                 .chooseVariant,
                 .applyVariant, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant,

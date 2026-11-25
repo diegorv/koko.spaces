@@ -37,7 +37,7 @@ final class RandomEngineRun {
     /// The `koko` commands the CLI input sends.
     enum CLICommand: Hashable {
         case `switch`, new, template, variant, save, sendWindow, zoneWindow, focus, ruleSet, ruleRemove, prefer
-        case variantAdd, variantRename, variantDelete, seat, unseat, moveWorkspace, swap
+        case variantAdd, variantRename, variantDelete, seat, unseat, moveWorkspace, swap, focusDisplay
     }
 
     private enum Kind: CaseIterable {
@@ -99,6 +99,9 @@ final class RandomEngineRun {
     /// `rng`, so that adding that draw barely changes which other inputs a
     /// seed draws.
     private var displayDraws: SplitMix64
+    /// Draws `koko focus-display` apart from `rng`, so that it takes no
+    /// draw from it.
+    private var focusDisplayDraws: SplitMix64
     private let scheduler = FakeScheduler()
     private let trustSource: FakeTrustSource
     private let displayProvider = FakeDisplayProvider(displays: [laptop])
@@ -146,6 +149,7 @@ final class RandomEngineRun {
         self.seed = seed
         rng = SplitMix64(seed: seed)
         displayDraws = SplitMix64(seed: ~seed)
+        focusDisplayDraws = SplitMix64(seed: seed ^ 0x8CB9_2BA7_2F3D_8DD7)
         // Even seeds launch already trusted, odd ones wait for a grant.
         trustSource = FakeTrustSource(initial: seed % 2 == 0)
         windowSystem = FakeWindowSystem(apps: [
@@ -436,11 +440,12 @@ final class RandomEngineRun {
     /// `koko zone --window` or `koko focus` (`byWindowKey`), or `koko rule-set`,
     /// `rule-remove` or `prefer` (`changeRules`), or `koko move-workspace`
     /// or `koko swap` with a random workspace and a display selector that is
-    /// never nil;
+    /// never nil, or `koko focus-display` (`focusDisplay`);
     /// each now and then a dry run, with an if-revision that is missing,
     /// current or stale.
     private func sendCommand() async -> Input {
         let state = engine.state
+        if let input = await focusDisplay(state) { return input }
         if chance(30) { return await applyOrSave(state) }
         if chance(15) { return await editVariant(state) }
         if chance(25) { return await byWindowKey(state) }
@@ -474,6 +479,24 @@ final class RandomEngineRun {
             ifRevision: randomIfRevision())
         await send(request)
         return .cliRequest(.switch)
+    }
+
+    /// Now and then `koko focus-display` with any display selector, some
+    /// naming no connected display, now and then a dry run, with an
+    /// if-revision that is missing, current or stale. Drawn from
+    /// `focusDisplayDraws` alone.
+    private func focusDisplay(_ state: WorkspaceState) async -> Input? {
+        guard focusDisplayDraws.next() % 100 < 6 else { return nil }
+        let display = displaySelectors(state).randomElement(using: &focusDisplayDraws) ?? "main"
+        let isDryRun = focusDisplayDraws.next() % 100 < 25
+        let ifRevision: String? =
+            switch focusDisplayDraws.next() % 4 {
+            case 0: engine.revision
+            case 1: "0:0"
+            default: nil
+            }
+        await send(.focusDisplay(display: display, isDryRun: isDryRun, ifRevision: ifRevision))
+        return .cliRequest(.focusDisplay)
     }
 
     /// `koko template` with a built-in name in any case or one that does

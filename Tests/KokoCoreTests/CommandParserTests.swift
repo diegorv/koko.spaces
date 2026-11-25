@@ -728,6 +728,47 @@ struct CommandParserTests {
         expectUsage(arguments, problem: problem)
     }
 
+    private static func focusingDisplay(
+        _ display: String, isDryRun: Bool = false, ifRevision: String? = nil, json: Bool = false
+    ) -> CommandParser.Parsed {
+        .socket(.focusDisplay(display: display, isDryRun: isDryRun, ifRevision: ifRevision), json: json)
+    }
+
+    @Test(arguments: [
+        (["focus-display", "focused"], focusingDisplay("focused")),
+        (["focus-display", "main", "--json"], focusingDisplay("main", json: true)),
+        (
+            ["focus-display", "2", "--dry-run", "--if-rev", "68444:13"],
+            focusingDisplay("2", isDryRun: true, ifRevision: "68444:13")
+        ),
+        (["focus-display", "--json", displayKey], focusingDisplay(displayKey, json: true)),
+        (
+            ["focus-display", displayKey, "--if-rev", "68444:13", "--dry-run", "--json"],
+            focusingDisplay(displayKey, isDryRun: true, ifRevision: "68444:13", json: true)
+        ),
+        (["focus-display", "--help"], .help),
+        (["focus-display", "main", "-h"], .help),
+    ])
+    func `focus-display takes one display selector and the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["focus-display"], "focus-display needs a display"),
+        (["focus-display", "--dry-run"], "focus-display needs a display"),
+        (["focus-display", "main", "2"], "focus-display takes one display: main 2"),
+        (["focus-display", "--display", "main"], "unknown option for focus-display: --display"),
+        (["focus-display", "main", "--yes"], "unknown option for focus-display: --yes"),
+        (["focus-display", "main", "--if-rev"], "--if-rev needs a value"),
+    ])
+    func `focus-display without a display, with a second one or with --display is a usage error`(
+        arguments: [String], problem: String
+    ) {
+        expectUsage(arguments, problem: problem)
+    }
+
     private static let displayKey = "37D8832A-2D66-02CA-B9F7-8F30A301B230#0"
 
     private static func moving(

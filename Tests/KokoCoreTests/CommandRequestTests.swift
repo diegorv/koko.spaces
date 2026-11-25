@@ -59,6 +59,25 @@ struct CommandRequestTests {
 
     @Test(arguments: [
         (
+            CommandRequest.focusDisplay(display: "main", isDryRun: false, ifRevision: nil),
+            #"{"command":"focus-display","display":"main","dryRun":false,"protocol":1}"#
+        ),
+        (
+            .focusDisplay(display: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0", isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"focus-display","display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":true,"ifRevision":"68444:13","protocol":1}"#
+        ),
+    ])
+    func `focus-display encodes its display and flags as one sorted line with the switch keys`(
+        request: CommandRequest, expected: String
+    ) throws {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
+
+    @Test(arguments: [
+        (
             CommandRequest.send(workspace: "3", isDryRun: false, ifRevision: nil),
             #"{"command":"send","dryRun":false,"protocol":1,"workspace":"3"}"#
         ),

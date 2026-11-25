@@ -69,7 +69,8 @@ package enum EventLogLine {
     }
 
     /// The event's case name, with its workspace number and display key for
-    /// a switch or a send, and both display keys for a move or a swap;
+    /// a switch or a send, the display key for a focus of a display, and
+    /// both display keys for a move or a swap;
     /// nothing a user typed (names) or a scan read.
     private static func kind(_ event: Event) -> String {
         switch event {
@@ -92,6 +93,7 @@ package enum EventLogLine {
         case .sendWindow(let key, let workspace): "sendWindow \(key.rawValue) to \(workspace.rawValue)"
         case .putWindowInZone(let key, let zone): "putWindowInZone \(key.rawValue) zone \(zone)"
         case .focusWindow(let key): "focusWindow \(key.rawValue)"
+        case .focusDisplay(let display): "focusDisplay \(display.key)"
         case .newWorkspace: "newWorkspace"
         case .createWorkspace: "createWorkspace"
         case .cancelNewWorkspace: "cancelNewWorkspace"
@@ -130,7 +132,8 @@ package enum EventLogLine {
         switch event {
         case .switchTo, .switchToNumber, .switchToPrevious: true
         case .launched, .observed, .parkLanded, .activated, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
-            .sendWindow, .putWindowInZone, .focusWindow, .newWorkspace, .createWorkspace, .cancelNewWorkspace,
+            .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace, .createWorkspace,
+            .cancelNewWorkspace,
             .setBuildMode,
             .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion, .setAccordionPadding, .appRulesChanged,
             .cycleVariant, .moveShownWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces, .chooseVariant,

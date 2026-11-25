@@ -39,6 +39,7 @@ package enum CommandParser {
         case "send": return parseSend(Array(arguments.dropFirst()))
         case "zone": return parseZone(Array(arguments.dropFirst()))
         case "focus": return parseFocus(Array(arguments.dropFirst()))
+        case "focus-display": return parseFocusDisplay(Array(arguments.dropFirst()))
         case "rename": return parseRename(Array(arguments.dropFirst()))
         case "delete": return parseDelete(Array(arguments.dropFirst()))
         case "show-all": return parseShowAll(Array(arguments.dropFirst()))
@@ -210,6 +211,26 @@ package enum CommandParser {
             return .usage(problem: "focus needs a window key of 1 or more: \(operand)")
         }
         let request = CommandRequest.focus(window: key, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `focus-display <display> [--dry-run] [--if-rev <revision>] [--json]`,
+    /// the display any selector `--display` takes, given as the operand, so
+    /// it is never the focused display by default.
+    private static func parseFocusDisplay(_ arguments: [String]) -> Parsed {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "focus-display", valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "focus-display needs a display")
+        case 1: break
+        default: return .usage(problem: "focus-display takes one display: \(flags.operands.joined(separator: " "))")
+        }
+        let request = CommandRequest.focusDisplay(
+            display: flags.operands[0], isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 

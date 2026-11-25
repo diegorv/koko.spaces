@@ -119,6 +119,7 @@ export const contractCommands = {
   focus: "14",
   "move-workspace": "15",
   swap: "workspace-move-swap Issue 01",
+  "focus-display": "explicit-cli Issue 03",
 } as const;
 type Command = keyof typeof contractCommands;
 const hardRequirements: Command[] = ["ping", "state", "switch", "new", "send", "zone"];
@@ -316,6 +317,8 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
     zone: (n: number, windowKey: number, o?: MutateOpts) => mutate(["zone", String(n), "--window", String(windowKey)], o),
     send: (ws: WsSel, windowKey: number, o?: MutateOpts) => mutate(["send", sel(ws), "--window", String(windowKey)], o),
     focus: (windowKey: number, o?: MutateOpts) => mutate(["focus", String(windowKey)], o),
+    /** The display is the operand, not `--display`. */
+    focusDisplay: (display: DisplaySel, o?: MutateOpts) => mutate(["focus-display", display], o),
     rename: (ws: WsSel, name: string, o?: MutateOpts) => mutate(["rename", sel(ws), name], o),
     showAll: (o?: MutateOpts) => mutate(["show-all"], o),
     deleteWorkspace: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["delete", sel(ws), "--yes", ...on(display)], o),

@@ -59,6 +59,20 @@ extension WorkspaceState {
         desk.shown.first { $0.key != display && $0.value == workspace }?.key
     }
 
+    /// The `focusDisplay` rule (`koko focus-display`): `display` becomes
+    /// the focused display and its front member is focused, as
+    /// `focusEffect(on:)` picks it, or koko is activated when it shows no
+    /// window. It is a switch's focus-only move without the switch: no mode
+    /// ends, no window is parked or restored, and no `shown` or `previous`
+    /// changes. As after a switch, a click on the bare desktop before it no
+    /// longer counts (`desktopClickDisplay`), so koko's own activation does
+    /// not pull the focus back. The caller checks that `display` is connected.
+    mutating func focusDisplay(_ display: DisplayID) -> [Effect] {
+        focusedDisplay = display
+        desktopClickDisplay = nil
+        return focusEffect(on: display)
+    }
+
     /// The `switchToPrevious` rule: a switch of `display` to its `previous`.
     /// The switch makes the workspace it left the new `previous`, so a
     /// second press comes back; only one step is remembered. With no

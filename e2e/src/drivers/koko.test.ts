@@ -84,6 +84,7 @@ describe("drivers/koko", () => {
       [k.zone(2, 7), ["zone", "2", "--window", "7"]],
       [k.send("Dev", 7), ["send", "Dev", "--window", "7"]],
       [k.focus(7), ["focus", "7"]],
+      [k.focusDisplay(aw), ["focus-display", aw]],
       [k.rename(1, "Code"), ["rename", "1", "Code"]],
       [k.showAll(), ["show-all"]],
       [k.deleteWorkspace(3, m), ["delete", "3", "--yes", "--display", "main"]],

@@ -4,9 +4,9 @@ import Foundation
 package struct CommandResolution: Equatable, Sendable {
     /// The display the command acted on; nil for a command with none.
     package var display: DisplayID?
-    /// True when the command only moves the focus: to the display that
-    /// already shows the workspace (`switch`), or to a window (`focus`);
-    /// `display` is then that display, or the window's.
+    /// True when the command only moves the focus: to a window (`focus`),
+    /// or to a display (`focus-display`); `display` is then the window's
+    /// display, or that display. `switch` never sets it.
     package var isFocusOnly: Bool
     /// The workspace a command created; nil for every other command.
     package var workspace: CommandReply.Workspace?
@@ -47,8 +47,11 @@ package enum CommandResolver {
 
     /// `koko switch`: the display first, then the workspace. A numbered
     /// workspace becomes `switchToNumber`, any other `switchTo`, both on the
-    /// resolved display. A workspace another display shows gets the
-    /// hotkey's focus-only move, reported with that display.
+    /// resolved display. A workspace another display shows is refused, naming
+    /// the commands that do each thing the hotkey's focus-only move could
+    /// have meant: `move-workspace` or `swap` to bring it here,
+    /// `focus-display` to go there. The hotkey keeps that move: the reducer
+    /// still makes it, so only the CLI refuses here.
     package static func resolveSwitch(
         workspace workspaceSelector: String, display displaySelector: String?, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
@@ -62,16 +65,26 @@ package enum CommandResolver {
         case .success(let resolved): workspace = resolved
         case .failure(let failure): return .failure(failure)
         }
+        if let other = state.display(otherThan: display, showing: workspace.id) {
+            return .failure(
+                refused(
+                    "\(workspace.name) is shown on \(displayName(other, in: state)); use koko move-workspace or koko swap to bring it to \(displayName(display, in: state)), or koko focus-display '\(other.key)' to go there"
+                ))
+        }
         let event: Event =
             if let number = workspace.number {
                 .switchToNumber(number, display: display)
             } else {
                 .switchTo(workspace.id, display: display)
             }
-        let other = state.display(otherThan: display, showing: workspace.id)
         return .success(
-            Resolved(
-                events: [event], resolution: CommandResolution(display: other ?? display, isFocusOnly: other != nil)))
+            Resolved(events: [event], resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// The name macOS gives `display` (`Display.name`), else its key, as a
+    /// move's announce names it.
+    private static func displayName(_ display: DisplayID, in state: WorkspaceState) -> String {
+        state.displays.first { $0.id == display }?.name ?? display.key
     }
 
     /// `koko move-workspace`: the display first, then the workspace, then
@@ -253,6 +266,18 @@ package enum CommandResolver {
                 events: [.focusWindow(windowKey)],
                 resolution: CommandResolution(display: window.display, isFocusOnly: true)
             ))
+    }
+
+    /// `koko focus-display`: the display, by any display selector, then
+    /// `focusDisplay` there. No view or busy state refuses it: the rule ends
+    /// no mode. `display` is that display.
+    package static func resolveFocusDisplay(
+        display displaySelector: String, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        display(displaySelector, in: state).map { display in
+            Resolved(
+                events: [.focusDisplay(display)], resolution: CommandResolution(display: display, isFocusOnly: true))
+        }
     }
 
     /// The index of the workspace the window `key` belongs to, when it is

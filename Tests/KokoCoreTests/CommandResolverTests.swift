@@ -142,17 +142,30 @@ struct CommandResolverTests {
         #expect(result == resolved([.switchToNumber(3, display: macBook)], display: macBook))
     }
 
-    @Test func `a workspace the other display shows resolves with focusOnly and that display`() throws {
+    /// A display with no name is named by its key, as a move's announce names it.
+    @Test(arguments: [false, true])
+    func `a workspace the other display shows is refused, naming move-workspace, swap and focus-display`(
+        isNamed: Bool
+    ) {
         var state = desk()
-        let before = state
+        let (macBookName, externalName) =
+            isNamed ? ("Built-in Retina Display", "AW2724HF") : (macBook.key, external.key)
+        if isNamed {
+            for index in state.displays.indices {
+                state.displays[index].name = state.displays[index].id == macBook ? macBookName : externalName
+            }
+        }
 
-        let result = CommandResolver.resolveSwitch(workspace: "2", display: nil, in: state)
-        for event in try result.get().events { _ = state.handle(event) }
+        let result = CommandResolver.resolveSwitch(workspace: "2", display: "main", in: state)
 
-        #expect(result == resolved([.switchToNumber(2, display: macBook)], display: external, isFocusOnly: true))
-        expectInvariantsHold(state)
-        #expect(state.desk.shown == before.desk.shown)
-        #expect(state.focusedDisplay == external)
+        #expect(
+            result
+                == .failure(
+                    CommandReply.Failure(
+                        code: .refused,
+                        message:
+                            "Workspace 2 is shown on \(externalName); use koko move-workspace or koko swap to bring it to \(macBookName), or koko focus-display '\(external.key)' to go there",
+                        choices: [])))
     }
 
     // MARK: move-workspace
@@ -624,6 +637,47 @@ struct CommandResolverTests {
         expectInvariantsHold(state)
 
         #expect(CommandResolver.resolveFocus(window: 2, in: state) == focusResolved(notesKey, on: external))
+    }
+
+    // MARK: focus-display
+
+    @Test(arguments: [
+        ("focused", Fixtures.macBookID), ("main", Fixtures.macBookID), ("1", Fixtures.macBookID),
+        ("2", Fixtures.externalID), (Fixtures.externalID.key, Fixtures.externalID),
+    ])
+    func `focus-display resolves each kind of selector to focusDisplay with that display and focusOnly`(
+        selector: String, display: DisplayID
+    ) {
+        let result = CommandResolver.resolveFocusDisplay(display: selector, in: desk())
+
+        #expect(result == resolved([.focusDisplay(display)], display: display, isFocusOnly: true))
+    }
+
+    @Test func `focus-display during show all and in build mode resolves as in the normal view`() {
+        var showingAll = desk()
+        _ = showingAll.handle(.showAll)
+        var building = desk()
+        _ = building.handle(.setBuildMode(true))
+
+        for state in [showingAll, building] {
+            expectInvariantsHold(state)
+            #expect(
+                CommandResolver.resolveFocusDisplay(display: "2", in: state)
+                    == resolved([.focusDisplay(external)], display: external, isFocusOnly: true))
+        }
+    }
+
+    @Test(arguments: ["3", "GONE#0", "not-a-key"])
+    func `focus-display of a display that is not connected gives no such display with the connected keys`(
+        selector: String
+    ) {
+        let result = CommandResolver.resolveFocusDisplay(display: selector, in: desk())
+
+        #expect(
+            result
+                == .failure(
+                    CommandReply.Failure(
+                        code: .noSuchDisplay, message: "No display \(selector)", choices: connectedKeys)))
     }
 
     // MARK: rename, delete and show-all

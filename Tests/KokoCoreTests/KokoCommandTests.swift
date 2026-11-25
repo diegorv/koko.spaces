@@ -495,6 +495,8 @@ struct KokoCommandTests {
         (["seat", "com.a", "0"], "", 2), (["unseat"], "", 2),
         (["move-workspace", "2"], "", 2), (["move-workspace", "--help"], KokoCommand.help, 0),
         (["swap", "2"], "", 2), (["swap", "--help"], KokoCommand.help, 0),
+        (["focus-display"], "", 2), (["focus-display", "--help"], KokoCommand.help, 0),
+        (["focus-display", "main", "-h"], KokoCommand.help, 0),
     ]
 
     /// What a usage error prints on standard output with `--json` among the arguments.
@@ -627,6 +629,41 @@ struct KokoCommandTests {
             answer: .reply(Self.switched))
 
         #expect(asked == [.switch(workspace: "Mail", display: "main", isDryRun: true, ifRevision: "68444:13")])
+    }
+
+    @Test func `help says a switch to a workspace another display shows is refused and names the commands to use`() {
+        #expect(
+            KokoCommand.help.contains(
+                """
+                display shows is refused: koko move-workspace or koko swap brings it to this
+                display, and koko focus-display goes to the display that shows it, as the
+                hotkey does.
+                """))
+        #expect(!KokoCommand.help.contains("gets the focus there"))
+    }
+
+    @Test func `help shows koko focus-display, its display operand and what it leaves alone`() {
+        #expect(
+            KokoCommand.help.contains(
+                "koko focus-display <display> [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(
+            KokoCommand.help.contains(
+                """
+                koko focus-display moves the keyboard to a display: its front window is
+                focused, as after a switch to the workspace it shows, or koko itself when it
+                shows no window. The display is a selector as for --display, given as the
+                operand. No window moves and nothing ends, show all and build mode
+                included. It moves the keyboard away from your terminal, so run it last.
+                The reply says changed false and focusOnly true, with the display: that is
+                success. It takes --dry-run, --if-rev and --json as koko switch does.
+                """))
+    }
+
+    @Test func `focus-display asks koko with its display and flags`() {
+        let (_, asked) = run(
+            ["focus-display", "2", "--dry-run", "--if-rev", "68444:13", "--json"], answer: .reply(Self.switched))
+
+        #expect(asked == [.focusDisplay(display: "2", isDryRun: true, ifRevision: "68444:13")])
     }
 
     @Test func `help names koko swap, its required display and move-workspace for a hidden workspace`() {

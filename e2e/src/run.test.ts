@@ -99,10 +99,10 @@ describe("run", () => {
       ["git rev-parse --short=7 HEAD", "/repo"],
       ["git status --porcelain --untracked-files=no", "/repo"],
     ]);
-    // Every spawn is the session's own (git, preflight with koko's ping, state, 25 help probes and dry run,
+    // Every spawn is the session's own (git, preflight with koko's ping, state, 26 help probes and dry run,
     // the app list and ps reads of the Chrome and skipped-quit checks, the lock, caffeinate, the events log,
     // kh's release-all in the teardown); the scenario adds none.
-    expect(h.spawned()).toBe(42);
+    expect(h.spawned()).toBe(43);
 
     const dir = runDir(h.mac);
     expect(h.out).toEqual([join(dir, "report.md")]);
@@ -115,9 +115,9 @@ describe("run", () => {
     expect(md).toContain("| harness-00 | The harness writes its report and touches nothing | PASS | 3/0/0 |");
     expect(md).toContain("1. Read the harness clock twice (none: the owner wants each step's reason in the report before trusting any scenario), PASS");
     expect(md).toContain("✔ harness00.c1 clock-moves-forward: the second reading is not earlier than the first");
-    expect(md).toMatch(/✔ harness00\.c2 nothing-spawned: the step spawned no process: 41 spawned/);
+    expect(md).toMatch(/✔ harness00\.c2 nothing-spawned: the step spawned no process: 42 spawned/);
     expect(md).toContain(`ℹ harness00.c3 run-folder: ${dir}`);
-    expect(md).toMatch(/✔ never\.no-process: no process is spawned and no key, click or drag is posted: 41 spawned/);
+    expect(md).toMatch(/✔ never\.no-process: no process is spawned and no key, click or drag is posted: 42 spawned/);
     expect(md).toContain("## Works as built, maybe not as you expect\n\nNone in this run.");
     expect(md).toContain("- Owner windows not re-homed: none");
     expect(md).toContain("## Probe facts\n\nNone in this run.");

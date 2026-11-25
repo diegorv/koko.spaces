@@ -21,6 +21,7 @@ package enum KokoCommand {
                koko send <workspace> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]
                koko zone <n> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]
                koko focus <window-key> [--dry-run] [--if-rev <revision>] [--json]
+               koko focus-display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
                koko delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko show-all [--dry-run] [--if-rev <revision>] [--json]
@@ -66,10 +67,12 @@ package enum KokoCommand {
         case). --display is required; focused names the display a hotkey acts on.
         The display is focused, main, 1-n in reading order, or a key as koko state
         prints it; quote a key, since # starts a comment in zsh. A workspace another
-        display shows gets the focus there and no window moves (focusOnly). --dry-run
-        says whether the desk would change and moves nothing. --if-rev refuses the
-        switch when the desk's revision is no longer the one given. Success prints
-        nothing; --json prints the reply, or the error, as one line of JSON.
+        display shows is refused: koko move-workspace or koko swap brings it to this
+        display, and koko focus-display goes to the display that shows it, as the
+        hotkey does. --dry-run says whether the desk would change and moves nothing.
+        --if-rev refuses the switch when the desk's revision is no longer the one
+        given. Success prints nothing; --json prints the reply, or the error, as one
+        line of JSON.
 
         koko move-workspace puts a workspace on a display; --display is required,
         even with --dry-run, and focused is accepted. The workspace that display
@@ -109,6 +112,14 @@ package enum KokoCommand {
         changed false and focusOnly true: that is success. koko state cannot show
         whether the window came forward. It takes --dry-run, --if-rev and --json
         as koko switch does.
+
+        koko focus-display moves the keyboard to a display: its front window is
+        focused, as after a switch to the workspace it shows, or koko itself when it
+        shows no window. The display is a selector as for --display, given as the
+        operand. No window moves and nothing ends, show all and build mode
+        included. It moves the keyboard away from your terminal, so run it last.
+        The reply says changed false and focusOnly true, with the display: that is
+        success. It takes --dry-run, --if-rev and --json as koko switch does.
 
         koko rename gives a workspace a new name; quote a name with spaces, and put
         -- before a name that starts with -. A blank name is a usage error. Two

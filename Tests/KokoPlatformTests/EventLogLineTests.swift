@@ -67,6 +67,13 @@ struct EventLogLineTests {
         )
     }
 
+    @Test func `a focus of a display gives its key, and no shown when shown stays`() {
+        let line = EventLogLine.processed(
+            .focusDisplay(above), index: 11, queued: 0, shownBefore: [laptop: one, above: two],
+            shownAfter: [laptop: one, above: two], displaysChanged: false, effects: 1)
+        #expect(line == "#11 focusDisplay 9C1F04B2#0 queued 0 effects 1")
+    }
+
     @Test func `an observation with a display change says so, and gives no shown when shown stays`() {
         let observation = Observation(displays: [])
         let line = EventLogLine.processed(

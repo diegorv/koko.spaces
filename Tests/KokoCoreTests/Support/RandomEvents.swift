@@ -14,7 +14,8 @@ import KokoCore
 /// them without it (`koko new`), presses the
 /// switch, send and show-all hotkeys, sends a window or puts it in a zone
 /// by its key (`koko send --window`, `koko zone --window`), focuses a window
-/// by its key (`koko focus`), swaps two displays' workspaces from any view
+/// by its key (`koko focus`), focuses a display (`koko focus-display`),
+/// swaps two displays' workspaces from any view
 /// (`koko move-workspace`), enters and leaves build mode, picks
 /// templates, marks zones accordion, adds, chooses, deletes and cycles
 /// variants, applies a template or a variant from any view (`koko template`,
@@ -62,6 +63,9 @@ struct RandomEvents {
     /// window crosses to which other display, apart from `generator`, for
     /// the same reason.
     private var escapes: SplitMix64
+    /// Draws `koko focus-display` apart from the other generators, so that
+    /// it takes no draw from them.
+    private var displayFocuses: SplitMix64
     /// The number to send the front window to next, after focusing it.
     private var pendingSend: Int?
     /// CoreGraphics window ids and pids are handed out once, as macOS does.
@@ -135,6 +139,7 @@ struct RandomEvents {
         generator = SplitMix64(seed: seed)
         hotkeys = SplitMix64(seed: ~seed)
         escapes = SplitMix64(seed: seed ^ 0xD1B5_4A32_D192_ED03)
+        displayFocuses = SplitMix64(seed: seed ^ 0x8CB9_2BA7_2F3D_8DD7)
         setup = Int.random(in: 0..<Self.setups.count, using: &generator)
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
     }
@@ -188,11 +193,12 @@ struct RandomEvents {
     /// workspace deleted from the menu or the
     /// build-mode panel, `koko new` (`createdWorkspace`), or a window sent,
     /// put in a zone or focused by its key (`windowSend`, `windowZonePut`,
-    /// `windowFocus`).
+    /// `windowFocus`), or a display focused (`displayFocus`).
     /// A send mostly comes right after the user focuses a shown member of the
     /// target display's workspace, so that there is a front window to send,
     /// and now and then goes to a workspace another display shows.
     private mutating func hotkeyPress(_ state: WorkspaceState) -> Event? {
+        if let focus = displayFocus(state) { return focus }
         if let prompt = promptAnswer(state) { return prompt }
         if let template = templateWhileBuilding(state) { return template }
         if let variant = variantEvent(state) { return variant }
@@ -265,6 +271,16 @@ struct RandomEvents {
             return .focusWindow(WindowKey(rawValue: 9_999))
         }
         return .focusWindow(key)
+    }
+
+    /// Now and then `koko focus-display`, from any view: mostly a connected
+    /// display, now and then one that is gone. Drawn from `displayFocuses`.
+    private mutating func displayFocus(_ state: WorkspaceState) -> Event? {
+        guard Double.random(in: 0..<1, using: &displayFocuses) < 0.006 else { return nil }
+        guard Double.random(in: 0..<1, using: &displayFocuses) < 0.9,
+            let display = state.displays.randomElement(using: &displayFocuses)?.id
+        else { return .focusDisplay(DisplayID(uuid: "GONE", index: 0)) }
+        return .focusDisplay(display)
     }
 
     /// `koko new`, named, unnamed or with a blank name, on a display that

@@ -50,6 +50,11 @@ package enum Event: Equatable, Sendable {
     /// changes no state: the `activated` event that macOS's report of the
     /// focus causes does the focus bookkeeping, as after a click.
     case focusWindow(WindowKey)
+    /// `koko focus-display`: that display becomes the focused display and
+    /// its front window is focused, or koko is activated when it shows none.
+    /// No mode ends and no window moves. A display that is not connected
+    /// changes nothing.
+    case focusDisplay(DisplayID)
     /// Create the next numbered, empty workspace and start building it.
     case newWorkspace
     /// `koko new`: create a workspace as `newWorkspace` mints one, named

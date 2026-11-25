@@ -46,7 +46,7 @@ struct EngineRandomSequenceTests {
     /// observation trigger, an activation, a menu switch, a CLI `switch`,
     /// `new`, `template`, `variant`, `save`, `send --window`,
     /// `zone --window` (and one that changed the desk), `rule-set`,
-    /// `rule-remove` and `prefer`, a pointer drag, a
+    /// `rule-remove`, `prefer` and `focus-display`, a pointer drag, a
     /// hung or failing call, a title-only change, a clock advance past the
     /// title-write debounce, a window joining on another display than the
     /// main one or a parked window seen there keeping its workspace would
@@ -102,6 +102,7 @@ struct EngineRandomSequenceTests {
             ("koko unseat", { $0 == .cliRequest(.unseat) }),
             ("koko move-workspace", { $0 == .cliRequest(.moveWorkspace) }),
             ("koko swap", { $0 == .cliRequest(.swap) }),
+            ("koko focus-display", { $0 == .cliRequest(.focusDisplay) }),
             ("pointer drag", { $0 == .pointerDrag }),
             ("title-only change", { $0 == .titleChanged }),
             ("clock advance past the debounce", { $0 == .clockAdvanced(isPastTitleWriteDelay: true) }),

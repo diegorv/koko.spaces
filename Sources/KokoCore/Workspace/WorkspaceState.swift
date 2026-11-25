@@ -44,8 +44,9 @@ package struct WorkspaceState: Equatable, Sendable {
     /// in front after one that named no tracked window in front
     /// (`desktopClickSawNoTrackedFront`) ends it: that window was focused
     /// after the click (⌘Tab), so a dialog or koko's own activation keeps its
-    /// display. A mouse-down on a window, a switch, `newWorkspace`,
-    /// `cancelNewWorkspace`, a relaunch and that display going away end it
+    /// display. A mouse-down on a window, a switch, a focus-display,
+    /// `newWorkspace`, `cancelNewWorkspace`, a relaunch and that display
+    /// going away end it
     /// too. Transient, never part of the runtime state.
     package var desktopClickDisplay: DisplayID?
     /// Whether a settled observation since the bare-desktop click of

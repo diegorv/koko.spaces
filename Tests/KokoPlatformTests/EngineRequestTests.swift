@@ -586,42 +586,54 @@ struct EngineRequestTests {
         #expect(CommandTransportResult.reply(reply).exitStatus == 0)
     }
 
-    @Test func `a switch to a workspace the other display shows answers focusOnly and moves no window`() async throws {
-        let engine = try await arrangementAWithAHiddenWorkspace()
-        defer { engine.finish() }
-        let (calls, shown) = (windowSystem.calls.count, engine.state.desk.shown)
-
-        let reply = await engine.reply(to: switching("2"), app: app)
-        await engine.waitForEffects()
-
-        #expect(
-            reply
-                == switched(changed: false, revision: "68444:3", display: OwnerDisplays.externalID, isFocusOnly: true))
-        #expect(engine.state.focusedDisplay == OwnerDisplays.externalID)
-        #expect(engine.state.desk.shown == shown)
-        let moves = windowSystem.calls[calls...].filter {
-            switch $0 {
-            case .restore, .park: true
-            case .focus, .activateKoko: false
-            }
-        }
-        #expect(moves.isEmpty)
+    /// The refusal of a switch of the MacBook to Workspace 2, which the
+    /// AW2724HF shows; arrangement A's displays have no names, so their keys
+    /// name them.
+    private func shownOnTheAW(revision: String) -> CommandReply {
+        let (macBook, external) = (OwnerDisplays.macBookID.key, OwnerDisplays.externalID.key)
+        return CommandReply(
+            app: app,
+            outcome: .failure(
+                .init(
+                    code: .refused,
+                    message:
+                        "Workspace 2 is shown on \(external); use koko move-workspace or koko swap to bring it to \(macBook), or koko focus-display '\(external)' to go there",
+                    choices: []),
+                revision: revision))
     }
 
-    /// Show all is in the read model, so ending it moves the revision.
-    @Test func `a focus-only switch that ends show all says changed`() async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func `a switch to a workspace the other display shows is refused and handles nothing`(isDryRun: Bool)
+        async throws
+    {
+        let engine = try await arrangementAWithAHiddenWorkspace()
+        defer { engine.finish() }
+        let (writes, calls, state) = (file.writeCount, windowSystem.calls, engine.state)
+
+        let reply = await engine.reply(to: switching("2", display: "main", isDryRun: isDryRun), app: app)
+        await engine.waitForEffects()
+
+        #expect(reply == shownOnTheAW(revision: "68444:3"))
+        #expect(engine.state == state)
+        #expect(engine.state.focusedDisplay == OwnerDisplays.macBookID)
+        #expect(windowSystem.calls == calls)
+        #expect(file.writeCount == writes)
+        #expect(CommandTransportResult.reply(reply).exitStatus == 4)
+    }
+
+    /// The hotkey's focus-only move would end show all; the refused CLI
+    /// switch sends no event, so show all stays on.
+    @Test func `a refused switch to a workspace the other display shows leaves show all on`() async throws {
         let engine = try await arrangementAWithAHiddenWorkspace()
         defer { engine.finish() }
         engine.send(.showAll)
         let revision = try #require(await engine.read { $1 })
 
-        let reply = await engine.reply(to: switching("2"), app: app)
+        let reply = await engine.reply(to: switching("2", display: "main"), app: app)
 
         #expect(revision == "68444:4")
-        #expect(
-            reply
-                == switched(changed: true, revision: "68444:5", display: OwnerDisplays.externalID, isFocusOnly: true))
-        #expect(engine.state.desk.view == .normal)
+        #expect(reply == shownOnTheAW(revision: revision))
+        #expect(engine.state.desk.view == .showingAll)
     }
 
     @Test func `a dry-run switch moves no window and keeps the revision`() async throws {
@@ -1149,6 +1161,96 @@ struct EngineRequestTests {
         #expect(windowSystem.calls == calls)
         #expect(engine.state == state)
         #expect(CommandTransportResult.reply(reply).exitStatus == 4)
+    }
+
+    // MARK: koko focus-display
+
+    /// The reply `koko focus-display` gives for the AW2724HF.
+    private func focusedTheAW(revision: String, isDryRun: Bool = false) -> CommandReply {
+        CommandReply(
+            app: app,
+            outcome: .mutation(
+                .init(
+                    changed: false, revision: revision, isDryRun: isDryRun, isFocusOnly: true,
+                    display: OwnerDisplays.externalID.key, messages: [], workspace: nil)))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko focus-display focuses that display's front window, moves none and replies focusOnly with it`()
+        async throws
+    {
+        let engine = try await swapEngine()
+        defer { engine.finish() }
+        let before = try #require(await engine.read { $1 })
+        let (shown, calls) = (engine.state.desk.shown, windowSystem.calls.count)
+
+        let reply = await engine.reply(
+            to: .focusDisplay(display: OwnerDisplays.externalID.key, isDryRun: false, ifRevision: before), app: app)
+        await engine.waitForEffects()
+
+        #expect(reply == focusedTheAW(revision: before))
+        #expect(Array(windowSystem.calls[calls...]) == [.focus(textEdit21)])
+        #expect(engine.state.focusedDisplay == OwnerDisplays.externalID)
+        #expect(engine.state.desk.shown == shown)
+        #expect(CommandTransportResult.reply(reply).exitStatus == 0)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a dry-run koko focus-display calls nothing and replies as the real run would`() async throws {
+        let engine = try await swapEngine()
+        defer { engine.finish() }
+        let before = try #require(await engine.read { $1 })
+        let (calls, state) = (windowSystem.calls, engine.state)
+
+        let reply = await engine.reply(to: .focusDisplay(display: "2", isDryRun: true, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(reply == focusedTheAW(revision: before, isDryRun: true))
+        #expect(windowSystem.calls == calls)
+        #expect(engine.state == state)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko focus-display during show all keeps show all and moves no window`() async throws {
+        let engine = try await swapEngine()
+        defer { engine.finish() }
+        engine.send(.showAll)
+        let before = try #require(await engine.read { $1 })
+        await engine.waitForEffects()
+        let calls = windowSystem.calls.count
+
+        let reply = await engine.reply(to: .focusDisplay(display: "2", isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(reply == focusedTheAW(revision: before))
+        #expect(engine.state.desk.view == .showingAll)
+        #expect(Array(windowSystem.calls[calls...]) == [.focus(textEdit21)])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko focus-display of a display that is not connected is no such display with the choices`()
+        async throws
+    {
+        let engine = try await swapEngine()
+        defer { engine.finish() }
+        let before = try #require(await engine.read { $1 })
+        let (calls, state) = (windowSystem.calls, engine.state)
+
+        let reply = await engine.reply(to: .focusDisplay(display: "GONE#0", isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(
+            reply
+                == CommandReply(
+                    app: app,
+                    outcome: .failure(
+                        .init(
+                            code: .noSuchDisplay, message: "No display GONE#0",
+                            choices: [OwnerDisplays.macBookID.key, OwnerDisplays.externalID.key]),
+                        revision: before)))
+        #expect(windowSystem.calls == calls)
+        #expect(engine.state == state)
+        #expect(CommandTransportResult.reply(reply).exitStatus == 3)
     }
 
     // MARK: koko rename, delete and show-all
