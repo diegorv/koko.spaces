@@ -17,6 +17,7 @@ package enum KokoCommand {
                koko ping
                koko switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
                koko move-workspace <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko swap <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
                koko zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
                koko focus <window-key> [--dry-run] [--if-rev <revision>] [--json]
@@ -71,13 +72,20 @@ package enum KokoCommand {
         the reply, or the error, as one line of JSON.
 
         koko move-workspace puts a workspace on a display; --display is required,
-        even with --dry-run, and focused is accepted. When another display shows
-        the workspace, the two displays swap their workspaces, as ⌃⌥⌘→ does; when
-        no display shows it, the display switches to it, as koko switch does. Both
-        move the keyboard to that display's front window. When the display already
-        shows it, nothing changes and the reply says changed false. The reply's
-        display is the display named, and focusOnly is false. It takes --dry-run,
-        --if-rev and --json as koko switch does.
+        even with --dry-run, and focused is accepted. The workspace that display
+        showed is hidden. When another display showed the workspace, that display
+        then shows the lowest-numbered hidden workspace that prefers it (koko
+        prefer), else an empty one, else a new one, and the reply's messages say
+        which. When no display shows it, the display switches to it, as koko switch
+        does. Both move the keyboard to that display's front window. When the
+        display already shows it, nothing changes and the reply says changed false.
+        The reply's display is the display named, and focusOnly is false. It takes
+        --dry-run, --if-rev and --json as koko switch does.
+
+        koko swap puts a workspace on a display and the workspace that display
+        showed on the display it left; --display is required. A workspace no display
+        shows is refused: use koko move-workspace. It takes --dry-run, --if-rev and
+        --json as koko switch does.
 
         koko send moves the front window of the focused display to a workspace, as
         ⌃⌥⌘⇧ and a digit does; the workspace is chosen as for koko switch and must

@@ -56,6 +56,17 @@ struct EventLogLineTests {
         )
     }
 
+    @Test func `a move gives the display it moves from and the one it moves to`() {
+        let line = EventLogLine.processed(
+            .moveWorkspaceToDisplay(from: laptop, to: above), index: 6, queued: 0,
+            shownBefore: [laptop: one, above: two], shownAfter: [laptop: three, above: one],
+            displaysChanged: false, effects: 4)
+        #expect(
+            line
+                == "#6 moveWorkspaceToDisplay from 37D8832A#0 to 9C1F04B2#0 queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:3 9C1F04B2#0:1] effects 4"
+        )
+    }
+
     @Test func `an observation with a display change says so, and gives no shown when shown stays`() {
         let observation = Observation(displays: [])
         let line = EventLogLine.processed(

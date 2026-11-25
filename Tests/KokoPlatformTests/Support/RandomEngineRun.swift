@@ -37,7 +37,7 @@ final class RandomEngineRun {
     /// The `koko` commands the CLI input sends.
     enum CLICommand: Hashable {
         case `switch`, new, template, variant, save, sendWindow, zoneWindow, focus, ruleSet, ruleRemove, prefer
-        case variantAdd, variantRename, variantDelete, seat, unseat, moveWorkspace
+        case variantAdd, variantRename, variantDelete, seat, unseat, moveWorkspace, swap
     }
 
     private enum Kind: CaseIterable {
@@ -435,7 +435,8 @@ final class RandomEngineRun {
     /// or `koko unseat` (`seatOrUnseat`), or `koko send --window`,
     /// `koko zone --window` or `koko focus` (`byWindowKey`), or `koko rule-set`,
     /// `rule-remove` or `prefer` (`changeRules`), or `koko move-workspace`
-    /// with a random workspace and a display selector that is never nil;
+    /// or `koko swap` with a random workspace and a display selector that is
+    /// never nil;
     /// each now and then a dry run, with an if-revision that is missing,
     /// current or stale.
     private func sendCommand() async -> Input {
@@ -458,11 +459,14 @@ final class RandomEngineRun {
         }
         let workspace = chance(85) ? workspaces.randomElement(using: &rng) ?? "1" : "\(number(in: 1...9))"
         if chance(20) {
-            let request = CommandRequest.moveWorkspace(
-                workspace: workspace, display: displaySelectors(state).randomElement(using: &rng) ?? "main",
-                isDryRun: chance(25),
-                ifRevision: randomIfRevision())
-            await send(request)
+            let display = displaySelectors(state).randomElement(using: &rng) ?? "main"
+            let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
+            if chance(50) {
+                await send(.swap(workspace: workspace, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
+                return .cliRequest(.swap)
+            }
+            await send(
+                .moveWorkspace(workspace: workspace, display: display, isDryRun: isDryRun, ifRevision: ifRevision))
             return .cliRequest(.moveWorkspace)
         }
         let request = CommandRequest.switch(

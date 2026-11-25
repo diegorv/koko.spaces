@@ -97,6 +97,7 @@ describe("drivers/koko", () => {
       [k.prefer(4, aw), ["prefer", "4", aw]],
       [k.prefer(4, null), ["prefer", "4", "--clear"]],
       [k.moveWorkspace(2, aw), ["move-workspace", "2", "--display", aw]],
+      [k.swap(3, m), ["swap", "3", "--display", "main"]],
     ];
     const results = await Promise.all(runs.map(([p]) => p));
     // --json right after the command name, so the flags stay ahead of any `--`.
@@ -205,7 +206,7 @@ describe("drivers/koko", () => {
 
   test("a display-scoped command without --display, or with focused or a reading-order number, is a harness bug", async () => {
     const h = setup(() => ok);
-    for (const cmd of ["switch", "delete", "new", "template", "variant", "save", "variant-add", "variant-rename", "variant-delete", "seat", "unseat", "move-workspace"]) {
+    for (const cmd of ["switch", "delete", "new", "template", "variant", "save", "variant-add", "variant-rename", "variant-delete", "seat", "unseat", "move-workspace", "swap"]) {
       expect(await thrown(h.koko.mutate([cmd, "2"]))).toBeInstanceOf(HarnessBug);
       for (const bad of ["focused", "1", "2"]) expect(await thrown(h.koko.mutate([cmd, "2", "--display", bad]))).toBeInstanceOf(HarnessBug);
     }
@@ -304,6 +305,8 @@ describe("drivers/koko", () => {
     const soft = setup(answer(["seat"]));
     const [, , caps] = kokoPreflight(soft.koko);
     expect(await caps?.run()).toEqual({ ok: true, fact: "koko lacks `koko seat` (cli-evolution Issue 13); the scenarios that need it SKIP" });
+    const noSwap = setup(answer(["swap"]));
+    expect(await kokoPreflight(noSwap.koko)[2]?.run()).toEqual({ ok: true, fact: "koko lacks `koko swap` (workspace-move-swap Issue 01); the scenarios that need it SKIP" });
     const needsSeat = scenario({
       id: "presets-02",
       title: "Seats",

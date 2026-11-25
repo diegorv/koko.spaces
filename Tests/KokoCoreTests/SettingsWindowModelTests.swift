@@ -98,8 +98,8 @@ struct SettingsWindowModelTests {
                 .init(row: .back, shortcut: "⌃`", isUnavailable: false),
                 .init(row: .cycle, shortcut: "⌃⌥⌘C", isUnavailable: false),
                 .init(row: .cycleVariant, shortcut: "⌃⌥⌘L", isUnavailable: false),
-                .init(row: .moveToNextDisplay, shortcut: "⌃⌥⌘→", isUnavailable: false),
-                .init(row: .moveToPreviousDisplay, shortcut: "⌃⌥⌘←", isUnavailable: false),
+                .init(row: .moveToNextDisplay, shortcut: "⌃⌥⌘⇧→", isUnavailable: false),
+                .init(row: .moveToPreviousDisplay, shortcut: "⌃⌥⌘⇧←", isUnavailable: false),
             ])
     }
 

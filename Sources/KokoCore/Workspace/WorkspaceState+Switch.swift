@@ -53,8 +53,8 @@ extension WorkspaceState {
     }
 
     /// The display other than `display` that shows `workspace`, nil when
-    /// none does: a switch there only moves the focus, and
-    /// `koko move-workspace` swaps with it.
+    /// none does: a switch there only moves the focus, `koko move-workspace`
+    /// moves the workspace from it, and `koko swap` swaps with it.
     func display(otherThan display: DisplayID, showing workspace: WorkspaceID) -> DisplayID? {
         desk.shown.first { $0.key != display && $0.value == workspace }?.key
     }

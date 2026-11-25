@@ -373,14 +373,14 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Steps:**
 
 1. Read its frame: `osascript -e 'tell application "System Events" to get {position, size} of window 1 of process "<T3 Code's process name>"'`.
-2. Click T3 Code's window, so the AW2724HF is the focused display.
-3. Press ⌃⌥⌘→.
+2. Note the workspace T3 Code is in (n) from `koko state`.
+3. Run `koko swap <n> --display '<MacBook key>'`.
 4. Read the frame.
-5. Press ⌃⌥⌘←.
+5. Run `koko swap <n> --display '<AW2724HF key>'`.
 6. Read the frame.
 7. Repeat steps 3 to 6 twice more.
 
-**Expected:** as built, from [A free window keeps the frame another app gives it](spec/zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it): when the first frame seen after a restore differs from the frame koko asked for (T3 Code, restored 1712 pt wide on the AW2724HF, widens itself to 1920 pt), its free placement takes that frame. So if T3 Code widens itself to 1920 after a restore, koko keeps 1920 through the round trips. The answer stays koko's own when the restore was mapped onto another display, so the leg on the MacBook, after ⌃⌥⌘→, does not count.
+**Expected:** as built, from [A free window keeps the frame another app gives it](spec/zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it): when the first frame seen after a restore differs from the frame koko asked for (T3 Code, restored 1712 pt wide on the AW2724HF, widens itself to 1920 pt), its free placement takes that frame. So if T3 Code widens itself to 1920 after a restore, koko keeps 1920 through the round trips. The answer stays koko's own when the restore was mapped onto another display, so the leg on the MacBook, after the first swap, does not count. (Before ADR-0014 these steps pressed ⌃⌥⌘→ and ⌃⌥⌘←, which swapped; ⌃⌥⌘⇧→ now moves and hides instead.)
 
 **Record:** each frame read, and whether T3 Code widened itself at all, in the Comments of daily-workflow-gaps Issue 16.
 

@@ -92,7 +92,7 @@ export class KokoDown extends Error {
   }
 }
 
-/** Every Contract command with the cli-evolution Issue that adds it (D1 §8, R2 C9). */
+/** Every Contract command with the Issue that adds it: a number is a cli-evolution Issue (D1 §8, R2 C9). */
 export const contractCommands = {
   ping: "01",
   state: "03",
@@ -118,12 +118,13 @@ export const contractCommands = {
   unseat: "13",
   focus: "14",
   "move-workspace": "15",
+  swap: "workspace-move-swap Issue 01",
 } as const;
 type Command = keyof typeof contractCommands;
 const hardRequirements: Command[] = ["ping", "state", "switch", "new", "send", "zone"];
 /** Present only with `--window` (cli-evolution Issue 09). */
 const windowed = new Set<string>(["send", "zone"]);
-const displayScoped = new Set(["switch", "delete", "new", "template", "variant", "save", "variant-add", "variant-rename", "variant-delete", "seat", "unseat", "move-workspace"]);
+const displayScoped = new Set(["switch", "delete", "new", "template", "variant", "save", "variant-add", "variant-rename", "variant-delete", "seat", "unseat", "move-workspace", "swap"]);
 const displayKey = /^[^#\s]+#\d+$/;
 
 // The client's own deadline is 5 s; proc's is a little later, so the client always speaks first.
@@ -153,7 +154,8 @@ export type Koko = ReturnType<typeof createKoko>;
 /** `koko seat` (cli-evolution Issue 13). */
 function named(cmd: string): string {
   const issue = (contractCommands as Record<string, string>)[cmd];
-  return `\`koko ${cmd}\`${issue === undefined ? "" : ` (cli-evolution Issue ${issue})`}`;
+  if (issue === undefined) return `\`koko ${cmd}\``;
+  return `\`koko ${cmd}\` (${/^\d/.test(issue) ? `cli-evolution Issue ${issue}` : issue})`;
 }
 
 export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "kokoCli" | "kokoApp"> }) {
@@ -329,6 +331,7 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
     /** `null` clears the preference. */
     prefer: (ws: WsSel, display: DisplaySel | null, o?: MutateOpts) => mutate(["prefer", sel(ws), display ?? "--clear"], o),
     moveWorkspace: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["move-workspace", sel(ws), ...on(display)], o),
+    swap: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["swap", sel(ws), ...on(display)], o),
 
     ping,
     state,

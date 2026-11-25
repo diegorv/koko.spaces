@@ -26,9 +26,20 @@ struct HotkeySettingsTests {
                 HotkeyBinding(keys: KeyCombination("B", modifiers: hyper), event: .switchToPrevious),
                 HotkeyBinding(keys: KeyCombination("C", modifiers: hyper), event: .cycleZone),
                 HotkeyBinding(keys: KeyCombination("L", modifiers: hyper), event: .cycleVariant),
-                HotkeyBinding(keys: KeyCombination("→", modifiers: hyper), event: .moveShownWorkspace(.next)),
-                HotkeyBinding(keys: KeyCombination("←", modifiers: hyper), event: .moveShownWorkspace(.previous)),
+                HotkeyBinding(
+                    keys: KeyCombination("→", modifiers: hyper.union(.shift)), event: .moveShownWorkspace(.next)),
+                HotkeyBinding(
+                    keys: KeyCombination("←", modifiers: hyper.union(.shift)), event: .moveShownWorkspace(.previous)),
             ])
+        #expect(HotkeySettings().problem == nil)
+    }
+
+    @Test func `nothing is bound to ⌃⌥⌘→ or ⌃⌥⌘← by default, and ⌃⌥⌘⇧→ and ⌃⌥⌘⇧← do not collide with the sends`() {
+        let keys = HotkeySettings().bindings.map(\.keys)
+
+        #expect(!keys.contains(KeyCombination("→", modifiers: Self.hyper)))
+        #expect(!keys.contains(KeyCombination("←", modifiers: Self.hyper)))
+        #expect(keys.filter { $0.modifiers == Self.hyper.union(.shift) }.map(\.key) == Array("123456789→←"))
         #expect(HotkeySettings().problem == nil)
     }
 

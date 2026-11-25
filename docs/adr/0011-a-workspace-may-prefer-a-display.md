@@ -1,6 +1,6 @@
 # 11. A workspace may prefer a display
 
-Status: accepted, 2026-11-22. Amends [ADR-0010](0010-a-workspace-per-display.md).
+Status: accepted, 2026-11-22. Amends [ADR-0010](0010-a-workspace-per-display.md). Amended by [ADR-0014](0014-move-hides-swap-is-explicit.md).
 
 ## Context
 

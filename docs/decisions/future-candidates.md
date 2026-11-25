@@ -87,7 +87,7 @@ The rankings place the rest differently; see [Where the rankings differ](#where-
 
 ### After MVP 03 (owner-requested)
 
-- **Move this workspace to the other monitor** (AeroSpace's move-workspace-to-monitor). The owner asked for it on 2026-11-21 (answer 9 in [`mvp-03-scope.md`](mvp-03-scope.md)). Built after MVP 03 by daily-workflow-gaps Issue 02, as the owner answered it on 2026-11-22: ⌃⌥⌘→ and ⌃⌥⌘← swap the focused display's workspace with the next or previous display's, and the keyboard goes with it (see [Displays](../spec/displays.md#moving-the-shown-workspace-to-the-next-display)). Summon, force assignment and next/prev monitor focus stay candidates (below); a workspace's preferred display (daily-workflow-gaps Issue 03) is a separate feature.
+- **Move this workspace to the other monitor** (AeroSpace's move-workspace-to-monitor). The owner asked for it on 2026-11-21 (answer 9 in [`mvp-03-scope.md`](mvp-03-scope.md)). Built after MVP 03 by daily-workflow-gaps Issue 02 as a swap (owner answers 2026-11-22), then made a move by workspace-move-swap Issue 01 (ADR-0014, owner decisions 2026-11-24): ⌃⌥⌘⇧→ and ⌃⌥⌘⇧← move the focused display's workspace to the next or previous display and hide the one shown there, and the keyboard goes with it; `koko swap` is the explicit swap (see [Displays](../spec/displays.md#moving-the-shown-workspace-to-the-next-display)). Summon, force assignment and next/prev monitor focus stay candidates (below); a workspace's preferred display (daily-workflow-gaps Issue 03) is a separate feature.
 
 ## Where the rankings differ
 
@@ -134,7 +134,7 @@ What happens if each is never built.
 **Several displays (MVP 03)**
 
 - A per-display bar inset: closed. One global `barTopInset` already applies to every display (`Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:28-30`), and the bar shows on both of the owner's displays.
-- AeroSpace's summon-workspace and next/prev monitor: nobody requested them (answer 9, 2026-11-21). A hidden workspace already shows on the display you are working on when you switch to it. Workspace-to-monitor force assignment came back as a preferred display, read only when a ruled app's window opens (daily-workflow-gaps Issue 03, [ADR-0011](../adr/0011-a-workspace-may-prefer-a-display.md)).
+- AeroSpace's summon-workspace and next/prev monitor: nobody requested them (answer 9, 2026-11-21). A hidden workspace already shows on the display you are working on when you switch to it. Workspace-to-monitor force assignment came back as a preferred display, read only when a ruled app's window opens (daily-workflow-gaps Issue 03, [ADR-0011](../adr/0011-a-workspace-may-prefer-a-display.md)) and when a workspace move fills the display it left ([ADR-0014](../adr/0014-move-hides-swap-is-explicit.md)).
 - Placements of a removed display: mapped onto the main display, as today.
 - Drawing every display's zones at once in build mode: zones show on one display at a time.
 - The "Arrange" HUD for a new display setup, settle steps, placeholder displays: a new setup is seeded silently, and ⌃⌥⌘M enters build mode. When a dock sends several display changes in a row, the limit of 3 re-parks per window per minute can leave parked windows visible; take a docking log before building anything.

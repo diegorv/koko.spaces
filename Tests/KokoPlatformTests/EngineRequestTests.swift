@@ -919,7 +919,7 @@ struct EngineRequestTests {
         #expect(CommandTransportResult.reply(reply).exitStatus == 4)
     }
 
-    // MARK: koko move-workspace
+    // MARK: koko move-workspace and koko swap
 
     private let textEdit21 = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
 
@@ -927,10 +927,22 @@ struct EngineRequestTests {
         .moveWorkspace(workspace: workspace, display: display, isDryRun: isDryRun, ifRevision: nil)
     }
 
-    /// Arrangement A launched as `EngineHotkeyTests`' ⌃⌥⌘→ case builds it:
-    /// Terminal's window 11 on the MacBook, active, so the MacBook is the
-    /// focused display, and TextEdit's window 21 on the AW2724HF; the launch
-    /// shows Workspace 1 on the MacBook and Workspace 2 on the AW2724HF.
+    private func swapping(_ workspace: String, to display: String, isDryRun: Bool = false) -> CommandRequest {
+        .swap(workspace: workspace, display: display, isDryRun: isDryRun, ifRevision: nil)
+    }
+
+    /// Arrangement A with the names macOS gives the two displays.
+    private static let namedA = OwnerDisplays.arrangementA.map { display in
+        var display = display
+        display.name = display.isMain ? "Built-in Retina Display" : "AW2724HF"
+        return display
+    }
+
+    /// Arrangement A, named, launched as `EngineHotkeyTests`' ⌃⌥⌘⇧→ case
+    /// builds it: Terminal's window 11 on the MacBook, active, so the
+    /// MacBook is the focused display, and TextEdit's window 21 on the
+    /// AW2724HF; the launch shows Workspace 1 on the MacBook and Workspace 2
+    /// on the AW2724HF.
     private func swapEngine() async throws -> Engine {
         windowSystem.apps = [
             ObservedApp(
@@ -948,7 +960,7 @@ struct EngineRequestTests {
                         frame: Frame(x: -100, y: -900, width: 800, height: 500))
                 ])),
         ]
-        let engine = await launchedEngine(displays: OwnerDisplays.arrangementA)
+        let engine = await launchedEngine(displays: Self.namedA)
         engine.send(.activated(pid: 501, focusedWindow: 11))
         let state = try #require(await engine.read { state, _ in state })
         await engine.waitForEffects()
@@ -961,20 +973,93 @@ struct EngineRequestTests {
         return engine
     }
 
+    /// The reply of the move of Workspace 2 to the MacBook: the AW2724HF
+    /// then shows Workspace 3, minted.
+    private func movedTwoToTheMacBook(revision: String, isDryRun: Bool = false) -> CommandReply {
+        CommandReply(
+            app: app,
+            outcome: .mutation(
+                .init(
+                    changed: true, revision: revision, isDryRun: isDryRun, isFocusOnly: false,
+                    display: OwnerDisplays.macBookID.key, messages: ["AW2724HF now shows Workspace 3 (new)"],
+                    workspace: CommandReply.Workspace(id: 3, number: 3, name: "Workspace 3"))))
+    }
+
     @Test(.timeLimit(.minutes(1)))
-    func `koko move-workspace swaps the two displays' workspaces after the write and replies with the destination`()
+    func
+        `koko move-workspace of a workspace the AW shows puts it on the MacBook, hides the MacBook's, mints one for the AW and says so after the write`()
         async throws
     {
         let engine = try await swapEngine()
         defer { engine.finish() }
         let before = try #require(await engine.read { $1 })
         let count = try #require(before.split(separator: ":").last.flatMap { Int($0) })
-        let (macBook, external) = (OwnerDisplays.arrangementA[0], OwnerDisplays.arrangementA[1])
+        let macBook = Self.namedA[0]
         file.holdsWrites = true
         let (writes, start, calls) = (file.writeCount, log.calls.count, windowSystem.calls.count)
 
         let replying = Task {
             let reply = await engine.reply(to: movingWorkspace("2", to: "main"), app: app)
+            log.record(.replied)
+            return reply
+        }
+        await yield { file.writeCount > writes }
+        await yield { log.calls.contains(.replied) }
+        #expect(!log.calls.contains(.replied))
+        file.release()
+        let reply = await replying.value
+        await engine.waitForEffects()
+
+        #expect(reply == movedTwoToTheMacBook(revision: "68444:\(count + 1)"))
+        #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
+        #expect(
+            engine.state.desk.shown == [
+                macBook.id: WorkspaceID(rawValue: 2), OwnerDisplays.externalID: WorkspaceID(rawValue: 3),
+            ])
+        #expect(engine.state.desk.previous[macBook.id] == WorkspaceID(rawValue: 1))
+        #expect(macBook.frame.rect.contains(try #require(windowSystem.frame(of: 21)).center))
+        #expect(
+            windowSystem.calls[calls...].contains {
+                if case .park(let binding, _) = $0 { binding == terminal11 } else { false }
+            })
+        #expect(
+            windowSystem.calls[calls...].filter { if case .focus = $0 { true } else { false } } == [.focus(textEdit21)])
+        #expect(CommandTransportResult.reply(reply).exitStatus == 0)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a dry-run move-workspace replies as the move would, with its message and new workspace, and moves nothing`()
+        async throws
+    {
+        let engine = try await swapEngine()
+        defer { engine.finish() }
+        let before = try #require(await engine.read { $1 })
+        let (writes, calls, state) = (file.writeCount, windowSystem.calls, engine.state)
+
+        let reply = await engine.reply(to: movingWorkspace("2", to: "main", isDryRun: true), app: app)
+        await engine.waitForEffects()
+
+        #expect(reply == movedTwoToTheMacBook(revision: before, isDryRun: true))
+        #expect(file.writeCount == writes)
+        #expect(windowSystem.calls == calls)
+        #expect(engine.state == state)
+        #expect(await engine.read { $1 } == before)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko swap swaps the two displays' workspaces after the write and replies with the destination`()
+        async throws
+    {
+        let engine = try await swapEngine()
+        defer { engine.finish() }
+        let before = try #require(await engine.read { $1 })
+        let count = try #require(before.split(separator: ":").last.flatMap { Int($0) })
+        let (macBook, external) = (Self.namedA[0], Self.namedA[1])
+        file.holdsWrites = true
+        let (writes, start, calls) = (file.writeCount, log.calls.count, windowSystem.calls.count)
+
+        let replying = Task {
+            let reply = await engine.reply(to: swapping("2", to: "main"), app: app)
             log.record(.replied)
             return reply
         }
@@ -1007,13 +1092,13 @@ struct EngineRequestTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `a dry-run move-workspace replies changed true and moves nothing`() async throws {
+    func `a dry-run swap replies changed true and moves nothing`() async throws {
         let engine = try await swapEngine()
         defer { engine.finish() }
         let before = try #require(await engine.read { $1 })
         let (writes, calls, state) = (file.writeCount, windowSystem.calls, engine.state)
 
-        let reply = await engine.reply(to: movingWorkspace("2", to: "main", isDryRun: true), app: app)
+        let reply = await engine.reply(to: swapping("2", to: "main", isDryRun: true), app: app)
         await engine.waitForEffects()
 
         #expect(reply == mutated(changed: true, revision: before, display: OwnerDisplays.macBookID, isDryRun: true))
@@ -1021,6 +1106,49 @@ struct EngineRequestTests {
         #expect(windowSystem.calls == calls)
         #expect(engine.state == state)
         #expect(await engine.read { $1 } == before)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func `koko swap of the workspace the display already shows replies changed false`(isDryRun: Bool) async throws {
+        let engine = try await swapEngine()
+        defer { engine.finish() }
+        let before = try #require(await engine.read { $1 })
+        let calls = windowSystem.calls
+
+        let reply = await engine.reply(to: swapping("1", to: "main", isDryRun: isDryRun), app: app)
+        await engine.waitForEffects()
+
+        #expect(
+            reply == mutated(changed: false, revision: before, display: OwnerDisplays.macBookID, isDryRun: isDryRun))
+        #expect(windowSystem.calls == calls)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func `koko swap of a hidden workspace is refused and names move-workspace`(isDryRun: Bool) async throws {
+        let engine = try await swapEngine()
+        defer { engine.finish() }
+        engine.send(.createWorkspace(name: "Mail", display: OwnerDisplays.macBookID))
+        engine.send(.switchTo(WorkspaceID(rawValue: 1), display: OwnerDisplays.macBookID))
+        let before = try #require(await engine.read { $1 })
+        await engine.waitForEffects()
+        let (calls, state) = (windowSystem.calls, engine.state)
+
+        let reply = await engine.reply(to: swapping("3", to: "2", isDryRun: isDryRun), app: app)
+        await engine.waitForEffects()
+
+        #expect(
+            reply
+                == CommandReply(
+                    app: app,
+                    outcome: .failure(
+                        .init(
+                            code: .refused,
+                            message: "workspace Mail is not shown on any display; use koko move-workspace",
+                            choices: []),
+                        revision: before)))
+        #expect(windowSystem.calls == calls)
+        #expect(engine.state == state)
+        #expect(CommandTransportResult.reply(reply).exitStatus == 4)
     }
 
     // MARK: koko rename, delete and show-all

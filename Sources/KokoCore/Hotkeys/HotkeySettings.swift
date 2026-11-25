@@ -37,14 +37,14 @@ package struct HotkeySettings: Equatable, Sendable {
     package var cycle: KeyCombination
     /// Cycles the variants of the target display's workspace.
     package var cycleVariant: KeyCombination
-    /// Swaps the target display's workspace with the next display's.
+    /// Moves the target display's workspace to the next display.
     package var moveWorkspaceToNextDisplay: KeyCombination
-    /// Swaps the target display's workspace with the previous display's.
+    /// Moves the target display's workspace to the previous display.
     package var moveWorkspaceToPreviousDisplay: KeyCombination
 
     /// Today's hotkeys by default: ⌃⌥⌘1–9 switch, ⌃⌥⌘⇧1–9 send, ⌃⌥⌘F1–F9
     /// zone, ⌃⌥⌘N new workspace, ⌃⌥⌘M build mode, ⌃⌥⌘0 show all, ⌃⌥⌘B
-    /// back, ⌃⌥⌘C cycle, ⌃⌥⌘L cycle variants, ⌃⌥⌘→ and ⌃⌥⌘← move the
+    /// back, ⌃⌥⌘C cycle, ⌃⌥⌘L cycle variants, ⌃⌥⌘⇧→ and ⌃⌥⌘⇧← move the
     /// workspace to the next and previous display.
     package init(
         switchModifiers: KeyCombination.Modifiers = hyper,
@@ -56,8 +56,8 @@ package struct HotkeySettings: Equatable, Sendable {
         back: KeyCombination = KeyCombination("B", modifiers: hyper),
         cycle: KeyCombination = KeyCombination("C", modifiers: hyper),
         cycleVariant: KeyCombination = KeyCombination("L", modifiers: hyper),
-        moveWorkspaceToNextDisplay: KeyCombination = KeyCombination("→", modifiers: hyper),
-        moveWorkspaceToPreviousDisplay: KeyCombination = KeyCombination("←", modifiers: hyper)
+        moveWorkspaceToNextDisplay: KeyCombination = KeyCombination("→", modifiers: hyper.union(.shift)),
+        moveWorkspaceToPreviousDisplay: KeyCombination = KeyCombination("←", modifiers: hyper.union(.shift))
     ) {
         self.switchModifiers = switchModifiers
         self.sendModifiers = sendModifiers

@@ -1,6 +1,6 @@
 # 10. A workspace per display
 
-Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md).
+Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md) and [ADR-0014](0014-move-hides-swap-is-explicit.md).
 
 ## Context
 

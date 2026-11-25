@@ -2,20 +2,20 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `koko move-workspace` of a workspace shown on another display runs `moveWorkspaceToDisplay`: the destination's old workspace is hidden and never fills the display left; that display gets its preferred hidden workspace, else an empty hidden one that prefers no other display, else a minted one (rule steps 1-6 below), each pinned by a core test.
-- [ ] The guard refuses the same display twice and a `from` or `to` showing no workspace, with no change and no effects (parameterized test incl. lid closed).
-- [ ] After a move, `previous[to]` is the hidden workspace and `previous[from]` is unchanged; ⌃⌥⌘B on the destination brings the hidden workspace back (test), and the move-there-and-back test passes as written.
-- [ ] A move announces "<display name> now shows <workspace name>", with " (new)" when minted; the CLI reply's `messages` carry it in a real run and a dry run, and `workspace` is `added` when one was minted (Engine tests).
-- [ ] `koko swap <workspace> --display <display>` exists (parser, request encoding, resolver, Engine, help): shown elsewhere swaps, already there is `changed: false`, hidden is `refused` with the exact message, with and without `--dry-run`.
-- [ ] ⌃⌥⌘⇧→/⌃⌥⌘⇧← are the defaults of `moveWorkspaceToNextDisplay`/`...Previous` and run the move; nothing is bound to ⌃⌥⌘→/⌃⌥⌘←; a settings file without the two keys decodes to the ⇧ defaults.
-- [ ] The `koko move-workspace` and `koko swap` help paragraphs match the text in this Issue, and `KokoCommandTests` checks the help names `koko swap`.
-- [ ] The frame round-trip tests use `.swapShownWorkspaces`, the hotkey-result tests are rewritten for the move, and each changed test is listed in Comments with why.
-- [ ] Random sequences: a `displayMove` generator drawn from `escapes`, a `displayMoves` guard counter that fires, `.moveWorkspaceToDisplay` in the exhaustive switches, `CLICommand.swap` in the Engine run; seeds unchanged.
-- [ ] `EventLogLine` prints `moveWorkspaceToDisplay from <key> to <key>` (test).
-- [ ] Docs updated as listed under Docs: ADR-0014 (amending ADR-0010 and ADR-0011, headers marked), GLOSSARY, cli.md, README.md, displays.md, send-and-hotkeys.md, switching-and-show-all.md, future-candidates.md, skills/koko/SKILL.md, the comments named under The CLI, smoke displays.py and smoke.sh, the e2e driver.
-- [ ] `swift test` and the e2e `bun test` and `bun run typecheck` pass.
+- [x] `koko move-workspace` of a workspace shown on another display runs `moveWorkspaceToDisplay`: the destination's old workspace is hidden and never fills the display left; that display gets its preferred hidden workspace, else an empty hidden one that prefers no other display, else a minted one (rule steps 1-6 below), each pinned by a core test.
+- [x] The guard refuses the same display twice and a `from` or `to` showing no workspace, with no change and no effects (parameterized test incl. lid closed).
+- [x] After a move, `previous[to]` is the hidden workspace and `previous[from]` is unchanged; ⌃⌥⌘B on the destination brings the hidden workspace back (test), and the move-there-and-back test passes as written.
+- [x] A move announces "<display name> now shows <workspace name>", with " (new)" when minted; the CLI reply's `messages` carry it in a real run and a dry run, and `workspace` is `added` when one was minted (Engine tests).
+- [x] `koko swap <workspace> --display <display>` exists (parser, request encoding, resolver, Engine, help): shown elsewhere swaps, already there is `changed: false`, hidden is `refused` with the exact message, with and without `--dry-run`.
+- [x] ⌃⌥⌘⇧→/⌃⌥⌘⇧← are the defaults of `moveWorkspaceToNextDisplay`/`...Previous` and run the move; nothing is bound to ⌃⌥⌘→/⌃⌥⌘←; a settings file without the two keys decodes to the ⇧ defaults.
+- [x] The `koko move-workspace` and `koko swap` help paragraphs match the text in this Issue, and `KokoCommandTests` checks the help names `koko swap`.
+- [x] The frame round-trip tests use `.swapShownWorkspaces`, the hotkey-result tests are rewritten for the move, and each changed test is listed in Comments with why.
+- [x] Random sequences: a `displayMove` generator drawn from `escapes`, a `displayMoves` guard counter that fires, `.moveWorkspaceToDisplay` in the exhaustive switches, `CLICommand.swap` in the Engine run; seeds unchanged.
+- [x] `EventLogLine` prints `moveWorkspaceToDisplay from <key> to <key>` (test).
+- [x] Docs updated as listed under Docs: ADR-0014 (amending ADR-0010 and ADR-0011, headers marked), GLOSSARY, cli.md, README.md, displays.md, send-and-hotkeys.md, switching-and-show-all.md, future-candidates.md, skills/koko/SKILL.md, the comments named under The CLI, smoke displays.py and smoke.sh, the e2e driver.
+- [x] `swift test` and the e2e `bun test` and `bun run typecheck` pass.
 
 **What to build:** See `../spec.md` (owner decisions 2026-11-24). Issue 02 was merged into this one. Line numbers are from main at 776ef15; find code by the names given.
 
@@ -124,3 +124,23 @@ Random sequences:
 Not done yet.
 
 ## Comments
+
+### Build (2026-11-24): tests changed and why
+
+Frame round trips, switched to `.swapShownWorkspaces(from:to:)` because they test frame mapping across displays, which only a swap still exercises (a move hides the destination's workspace, so there is no round trip):
+- `MoveWorkspaceTests`: "swapping the MacBook with the AW maps each free frame…" (was "⌃⌥⌘→ from the MacBook swaps…"), "a second swap puts each workspace back…" (was "a second move…", parameterized by direction; the swap back is from the AW to the MacBook, which both directions sent), "a zoned workspace lands in the halves…", "in fixture B with the bar, … after a swap there and back, three times" (was "after ⌃⌥⌘→ and ⌃⌥⌘←"), "a free window the user resizes on the MacBook after a swap…" (was "after ⌃⌥⌘→").
+- `OtherAppMovesTests`: "a frame macOS answers koko's swap with does not become the placement, so the swap back puts the window back", "a free window another app moved comes back at its new frame after a swap there and back", "a window whose app widens it after the swap back puts it on the AW2724HF comes back at that width" (were named after ⌃⌥⌘→ and ⌃⌥⌘←).
+- `ZoneSizeReportTests`: "on fixture A, a zoned workspace swapped onto the MacBook shows…" (was "moved to").
+
+Rewritten for the move, since their point is the hotkey's result:
+- `MoveWorkspaceTests`: "with focus on the AW, ⌃⌥⌘⇧→ moves the AW's workspace to the MacBook and announces the AW by its key when it has no name" (:147), "in fixture B, ⌃⌥⌘⇧→ from the AW moves its workspace to the MacBook and hides the MacBook's" (:161), "from show all a move ends it and parks the hidden workspaces' windows" (:374), "a move sets the destination's previous and leaves the source's previous and returning alone" (:408), "with three displays, ⌃⌥⌘⇧→ moves … and ⌃⌥⌘⇧← to the right display…", "moving an empty workspace to the AW activates koko…" (was the AW's empty workspace to the MacBook), "moving 1 to the MacBook with the name prompt open there…" (was "a move in build mode with the name prompt open…"), "a member minimized at the move…" (the minted workspace is left out of the members comparison by reading them after the move), and "⌃⌥⌘⇧→ and ⌃⌥⌘⇧← give the same state and effects as a move…" (was the swap against the hotkey).
+- `EngineHotkeyTests`: "on arrangement A, ⌃⌥⌘⇧→ writes the moved desk before the restores…" (was the swap; the focus is checked as the last focus call, since TextEdit's park runs in its own lane), and `everyHotkey` holds ⌃⌥⌘⇧→/⌃⌥⌘⇧←.
+- `EngineRequestTests`: "koko move-workspace swaps…" became "koko swap swaps…" with its expectations unchanged, and the dry run likewise; the move tests are new.
+- `CommandResolverTests`: the move-workspace rows expect `.moveWorkspaceToDisplay`; the unknown-selector test checks `resolveSwap` too.
+- Default-hotkey strings moved to ⌃⌥⌘⇧: `HotkeySettingsTests`, `HotkeyBindingTests`, `HotkeyRowTests` (the duplicate messages), `SettingsWindowModelTests`, `SettingsCodecTests`.
+- `RandomSequenceTests`: `workspaceMoves` (the hotkey) counts by the move predicate, since the hotkey no longer swaps.
+- e2e `run.test.ts`: one more help probe (`koko swap --help`), so 42 spawns and "41 spawned".
+
+Defaults taken: display names come from `Display.name` (`NSScreen.localizedName`, not saved); with no name the announce uses the display's key. `docs/manual-checks.md`'s T3 Code round trip now uses `koko swap`, since ⌃⌥⌘⇧→ no longer comes back.
+
+2026-11-24, branch `issue/01-move-hides-swap-is-explicit`: delivered. Move hides the destination's workspace (`moveWorkspaceToDisplay`), `koko swap` is the explicit swap, ⌃⌥⌘⇧→/⌃⌥⌘⇧← move; docs and ADR-0014. Review round 1 APPROVED (fixes: `EventLogLine.kind` comment names the move, `swap` added to the SKILL.md `--display` list; smoke announce left to the hand check). Review round 2 APPROVED, no findings. Full suite at a595cc4 exit=0: swift test 1149 tests in 80 suites passed; e2e bun test 303 pass, 1 skip, 0 fail; bun run typecheck passed.

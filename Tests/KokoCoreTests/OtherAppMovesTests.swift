@@ -292,11 +292,12 @@ struct OtherAppMovesTests {
                 ]))
     }
 
-    @Test func `a frame macOS answers koko's ⌃⌥⌘→ with does not become the placement, so ⌃⌥⌘← puts the window back`()
+    @Test
+    func `a frame macOS answers koko's swap with does not become the placement, so the swap back puts the window back`()
         throws
     {
         var state = twoDisplays()
-        let there = state.handle(.moveShownWorkspace(.next))
+        let there = state.handle(.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID))
         let terminalThere = try #require(restored(there, key(1)))
         let notesThere = try #require(restored(there, key(2)))
         let answered = Frame(
@@ -305,47 +306,50 @@ struct OtherAppMovesTests {
         _ = state.handle(onTwoDisplays(terminal: answered, notes: notesThere))
         _ = state.handle(onTwoDisplays(terminal: answered, notes: notesThere))
         expectInvariantsHold(state)
-        let back = state.handle(.moveShownWorkspace(.previous))
+        let back = state.handle(.swapShownWorkspaces(from: Fixtures.externalID, to: Fixtures.macBookID))
 
         expectInvariantsHold(state)
         #expect(restored(back, key(1)) == TwoDisplayDesk.terminalFrame)
     }
 
-    @Test func `a free window another app moved comes back at its new frame after ⌃⌥⌘→ and ⌃⌥⌘←`() throws {
+    @Test func `a free window another app moved comes back at its new frame after a swap there and back`() throws {
         var state = twoDisplays()
         let moved = Frame(x: 100, y: 120, width: 700, height: 500)
 
         _ = state.handle(onTwoDisplays(terminal: moved, notes: TwoDisplayDesk.notesFrame))
         expectInvariantsHold(state)
-        let there = state.handle(.moveShownWorkspace(.next))
+        let there = state.handle(.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID))
         let terminalThere = try #require(restored(there, key(1)))
         let notesThere = try #require(restored(there, key(2)))
         _ = state.handle(onTwoDisplays(terminal: terminalThere, notes: notesThere))
-        let back = state.handle(.moveShownWorkspace(.previous))
+        let back = state.handle(.swapShownWorkspaces(from: Fixtures.externalID, to: Fixtures.macBookID))
 
         expectInvariantsHold(state)
         #expect(restored(back, key(1)) == moved)
     }
 
-    @Test func `a window whose app widens it after ⌃⌥⌘← puts it back on the AW2724HF comes back at that width`() throws
+    @Test func `a window whose app widens it after the swap back puts it on the AW2724HF comes back at that width`()
+        throws
     {
         var state = twoDisplays()
-        let there = state.handle(.moveShownWorkspace(.next))
+        let there = state.handle(.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID))
         _ = state.handle(
             onTwoDisplays(terminal: try #require(restored(there, key(1))), notes: try #require(restored(there, key(2))))
         )
-        #expect(restored(state.handle(.moveShownWorkspace(.previous)), key(2)) == TwoDisplayDesk.notesFrame)
+        #expect(
+            restored(state.handle(.swapShownWorkspaces(from: Fixtures.externalID, to: Fixtures.macBookID)), key(2))
+                == TwoDisplayDesk.notesFrame)
         let widened = Frame(x: -142, y: -950, width: 1200, height: 630)
 
         _ = state.handle(onTwoDisplays(terminal: TwoDisplayDesk.terminalFrame, notes: widened))
         _ = state.handle(onTwoDisplays(terminal: TwoDisplayDesk.terminalFrame, notes: widened))
         expectInvariantsHold(state)
-        let thereAgain = state.handle(.moveShownWorkspace(.next))
+        let thereAgain = state.handle(.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID))
         _ = state.handle(
             onTwoDisplays(
                 terminal: try #require(restored(thereAgain, key(1))), notes: try #require(restored(thereAgain, key(2))))
         )
-        let back = state.handle(.moveShownWorkspace(.previous))
+        let back = state.handle(.swapShownWorkspaces(from: Fixtures.externalID, to: Fixtures.macBookID))
 
         expectInvariantsHold(state)
         #expect(restored(back, key(2)) == widened)

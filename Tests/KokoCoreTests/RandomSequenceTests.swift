@@ -42,9 +42,10 @@ struct RandomSequenceTests {
     /// variant, none gained, renamed or lost a variant by the CLI's twins
     /// (`koko variant-add`, `variant-rename`, `variant-delete`), no app was
     /// seated or unseated by `seatApp` or `unseatApp` (`koko seat`,
-    /// `koko unseat`), no window was focused by key (`koko focus`), no two
-    /// displays swapped their workspaces by `swapShownWorkspaces`
-    /// (`koko move-workspace`), no
+    /// `koko unseat`), no window was focused by key (`koko focus`), no
+    /// workspace moved to another display by ⌃⌥⌘⇧→ or ⌃⌥⌘⇧← or by
+    /// `moveWorkspaceToDisplay` (`koko move-workspace`), no two displays
+    /// swapped their workspaces by `swapShownWorkspaces` (`koko swap`), no
     /// accordion stack was laid out, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, never
     /// entered on a display other than the main one, no
@@ -137,6 +138,7 @@ struct RandomSequenceTests {
         var seatsOnTheOtherDisplay = 0
         var workspaceMoves = 0
         var displaySwaps = 0
+        var displayMoves = 0
         var zoneSizeReports = 0
         // Six times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, and a template that
@@ -307,7 +309,17 @@ struct RandomSequenceTests {
                 }
                 if effects.count == 1, case .focus = effects[0] { windowFocuses += 1 }
             case .moveShownWorkspace:
-                if Self.twoDisplaysSwapped(before: before, after: state) { workspaceMoves += 1 }
+                if before.desk.shown.keys.contains(where: { source in
+                    before.desk.shown.keys.contains {
+                        Self.workspaceMoved(from: source, to: $0, before: before, after: state)
+                    }
+                }) {
+                    workspaceMoves += 1
+                }
+            case .moveWorkspaceToDisplay(let source, let destination):
+                if Self.workspaceMoved(from: source, to: destination, before: before, after: state) {
+                    displayMoves += 1
+                }
             case .swapShownWorkspaces:
                 if Self.twoDisplaysSwapped(before: before, after: state) { displaySwaps += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
@@ -396,6 +408,7 @@ struct RandomSequenceTests {
         #expect(seatsOnTheOtherDisplay > 0, "seed \(seed)")
         #expect(workspaceMoves > 0, "seed \(seed)")
         #expect(displaySwaps > 0, "seed \(seed)")
+        #expect(displayMoves > 0, "seed \(seed)")
         #expect(zoneSizeReports > 0, "seed \(seed)")
     }
 
@@ -538,7 +551,7 @@ struct RandomSequenceTests {
                 .removeVariant, .seatApp, .unseatApp,
                 .rename, .showAll, .delete, .pointer, .quit,
                 .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace,
-                .swapShownWorkspaces:
+                .moveWorkspaceToDisplay, .swapShownWorkspaces:
                 break
             }
         }
@@ -592,8 +605,20 @@ struct RandomSequenceTests {
         }
     }
 
+    /// True when `destination` shows in `after` the workspace `source`
+    /// showed in `before`, and `source` then shows one that was hidden in
+    /// `before` or is new: a workspace move, never a swap.
+    private static func workspaceMoved(
+        from source: DisplayID, to destination: DisplayID, before: WorkspaceState, after: WorkspaceState
+    ) -> Bool {
+        guard source != destination, let moved = before.desk.shown[source], after.desk.shown[destination] == moved,
+            let filler = after.desk.shown[source]
+        else { return false }
+        return !before.desk.shown.values.contains(filler)
+    }
+
     /// True when two displays' `desk.shown` entries in `before` are swapped
-    /// in `after`: a workspace move.
+    /// in `after`: a workspace swap.
     private static func twoDisplaysSwapped(before: WorkspaceState, after: WorkspaceState) -> Bool {
         before.desk.shown.contains { display, workspace in
             before.desk.shown.contains { other, otherWorkspace in

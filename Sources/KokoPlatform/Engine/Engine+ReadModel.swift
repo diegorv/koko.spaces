@@ -27,8 +27,20 @@ extension Engine {
                 CommandResolver.resolveSwitch(workspace: workspace, display: display, in: state)
             }
         case .moveWorkspace(let workspace, let display, let isDryRun, let ifRevision):
+            // A move from another display may mint the workspace that display then shows.
+            return await commandReply(
+                app: app, ifRevision: ifRevision, isDryRun: isDryRun,
+                refine: { resolution, before, after in
+                    var resolution = resolution
+                    resolution.workspace = .added(before: before, after: after)
+                    return resolution
+                },
+                resolver: { state in
+                    CommandResolver.resolveMoveWorkspace(workspace: workspace, display: display, in: state)
+                })
+        case .swap(let workspace, let display, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveMoveWorkspace(workspace: workspace, display: display, in: state)
+                CommandResolver.resolveSwap(workspace: workspace, display: display, in: state)
             }
         case .send(let workspace, let window, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in

@@ -180,3 +180,4 @@ Found while detailing this Issue on 2026-11-23. None changes the scope of N5. Ea
 - Fix round after review 1: the `kind(_:)` doc comment names both display keys; the log line reads `swapShownWorkspaces from <key> to <key>` with an `EventLogLineTests` case; `displaySelectors(_:)` is shared by `randomDisplaySelector` and the `move-workspace` request.
 - Tests: full suite passed at f573b82 (395 tests in 44 suites, 1129 tests in 80 suites, exit=0); typecheck and lint pass.
 - Reviews: round 1 APPROVED, round 2 APPROVED (no findings).
+- 2026-11-24: replaced by `docs/adr/0014-move-hides-swap-is-explicit.md` and `.scratch/workspace-move-swap/` Issue 01: a move to another display now hides the workspace shown there instead of swapping, ⌃⌥⌘⇧→/⌃⌥⌘⇧← are the move's hotkeys, and the swap is the explicit `koko swap`.

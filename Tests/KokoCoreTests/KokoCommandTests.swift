@@ -482,6 +482,7 @@ struct KokoCommandTests {
         (["seat", "--help"], KokoCommand.help, 0), (["unseat", "-h"], KokoCommand.help, 0),
         (["seat", "com.a", "0"], "", 2), (["unseat"], "", 2),
         (["move-workspace", "2"], "", 2), (["move-workspace", "--help"], KokoCommand.help, 0),
+        (["swap", "2"], "", 2), (["swap", "--help"], KokoCommand.help, 0),
     ]
 
     /// What a usage error prints on standard output with `--json` among the arguments.
@@ -609,6 +610,38 @@ struct KokoCommandTests {
             answer: .reply(Self.switched))
 
         #expect(asked == [.switch(workspace: "Mail", display: "main", isDryRun: true, ifRevision: "68444:13")])
+    }
+
+    @Test func `help names koko swap, its required display and move-workspace for a hidden workspace`() {
+        #expect(KokoCommand.help.contains("koko swap"))
+        #expect(
+            KokoCommand.help.contains(
+                "koko swap <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(
+            KokoCommand.help.contains(
+                """
+                koko swap puts a workspace on a display and the workspace that display
+                showed on the display it left; --display is required. A workspace no display
+                shows is refused: use koko move-workspace. It takes --dry-run, --if-rev and
+                --json as koko switch does.
+                """))
+    }
+
+    @Test func `help says a move hides the workspace the display showed and fills the display it left`() {
+        #expect(
+            KokoCommand.help.contains(
+                """
+                koko move-workspace puts a workspace on a display; --display is required,
+                even with --dry-run, and focused is accepted. The workspace that display
+                showed is hidden. When another display showed the workspace, that display
+                then shows the lowest-numbered hidden workspace that prefers it (koko
+                prefer), else an empty one, else a new one, and the reply's messages say
+                which. When no display shows it, the display switches to it, as koko switch
+                does. Both move the keyboard to that display's front window. When the
+                display already shows it, nothing changes and the reply says changed false.
+                The reply's display is the display named, and focusOnly is false. It takes
+                --dry-run, --if-rev and --json as koko switch does.
+                """))
     }
 
     @Test func `help names ping, what 69 means and --version`() {

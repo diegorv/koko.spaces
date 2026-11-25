@@ -176,11 +176,11 @@ struct CommandResolverTests {
 
     @Test(arguments: [
         (
-            false, "2", "main", [Event.swapShownWorkspaces(from: Fixtures.externalID, to: Fixtures.macBookID)],
+            false, "2", "main", [Event.moveWorkspaceToDisplay(from: Fixtures.externalID, to: Fixtures.macBookID)],
             Fixtures.macBookID
         ),
         (
-            false, "1", "2", [.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID)],
+            false, "1", "2", [.moveWorkspaceToDisplay(from: Fixtures.macBookID, to: Fixtures.externalID)],
             Fixtures.externalID
         ),
         (
@@ -190,12 +190,12 @@ struct CommandResolverTests {
         (false, "id:4", "main", [.switchTo(unnumbered, display: Fixtures.macBookID)], Fixtures.macBookID),
         (false, "2", "2", [], Fixtures.externalID),
         (
-            true, "1", "focused", [.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID)],
+            true, "1", "focused", [.moveWorkspaceToDisplay(from: Fixtures.macBookID, to: Fixtures.externalID)],
             Fixtures.externalID
         ),
         (true, "2", "focused", [], Fixtures.externalID),
     ])
-    func `move-workspace swaps, switches or does nothing by where the workspace is shown`(
+    func `move-workspace moves, switches or does nothing by where the workspace is shown`(
         focusOnAW: Bool, workspace: String, display: String, events: [Event], destination: DisplayID
     ) throws {
         let state = try moveDesk(focusOnAW: focusOnAW)
@@ -248,7 +248,7 @@ struct CommandResolverTests {
             CommandReply.Failure(code: .ambiguous, message: "2 workspaces are named mail", choices: ["id:2", "id:3"])
         ),
     ])
-    func `move-workspace refuses an unknown workspace or display with Issue 04's codes and choices`(
+    func `move-workspace and swap refuse an unknown workspace or display with Issue 04's codes and choices`(
         workspace: String, display: String, failure: CommandReply.Failure
     ) {
         var state = desk()
@@ -257,8 +257,55 @@ struct CommandResolverTests {
         expectInvariantsHold(state)
 
         let result = CommandResolver.resolveMoveWorkspace(workspace: workspace, display: display, in: state)
+        let swap = CommandResolver.resolveSwap(workspace: workspace, display: display, in: state)
 
         #expect(result == .failure(failure))
+        #expect(swap == .failure(failure))
+    }
+
+    // MARK: swap
+
+    @Test(arguments: [
+        (
+            false, "2", "main", [Event.swapShownWorkspaces(from: Fixtures.externalID, to: Fixtures.macBookID)],
+            Fixtures.macBookID
+        ),
+        (
+            false, "1", "2", [.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID)],
+            Fixtures.externalID
+        ),
+        (false, "2", "2", [], Fixtures.externalID),
+        (
+            true, "1", "focused", [.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID)],
+            Fixtures.externalID
+        ),
+        (true, "2", "focused", [], Fixtures.externalID),
+    ])
+    func
+        `swap exchanges a workspace another display shows with the named display's, and does nothing when that display shows it`(
+            focusOnAW: Bool, workspace: String, display: String, events: [Event], destination: DisplayID
+        ) throws
+    {
+        let state = try moveDesk(focusOnAW: focusOnAW)
+
+        let result = CommandResolver.resolveSwap(workspace: workspace, display: display, in: state)
+
+        #expect(result == resolved(events, display: destination))
+    }
+
+    @Test(arguments: [("3", "Workspace 3"), ("id:4", "Workspace 4")])
+    func `swap refuses a workspace no display shows and names move-workspace`(workspace: String, name: String) throws {
+        let state = try moveDesk(focusOnAW: false)
+
+        let result = CommandResolver.resolveSwap(workspace: workspace, display: "main", in: state)
+
+        #expect(
+            result
+                == .failure(
+                    CommandReply.Failure(
+                        code: .refused,
+                        message: "workspace \(name) is not shown on any display; use koko move-workspace",
+                        choices: [])))
     }
 
     // MARK: send and zone

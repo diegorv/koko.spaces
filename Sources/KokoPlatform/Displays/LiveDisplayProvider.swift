@@ -19,7 +19,8 @@ package struct LiveDisplayProvider: DisplayProvider {
             let visible = Frame(CoordinateFlip.flip(screen.visibleFrame, mainDisplayHeight: main.frame.height))
             let cut = visible.insetTop(by: topInset)
             return Display(
-                id: id, frame: frame, visibleFrame: cut, isMain: screen == main, barTopInset: cut.y - visible.y)
+                id: id, frame: frame, visibleFrame: cut, isMain: screen == main, barTopInset: cut.y - visible.y,
+                name: screen.localizedName)
         }
     }
 

@@ -26,6 +26,7 @@ package enum CommandParser {
         switch arguments.first {
         case "switch": return parseSwitch(Array(arguments.dropFirst()))
         case "move-workspace": return parseMoveWorkspace(Array(arguments.dropFirst()))
+        case "swap": return parseSwap(Array(arguments.dropFirst()))
         case "send": return parseSend(Array(arguments.dropFirst()))
         case "zone": return parseZone(Array(arguments.dropFirst()))
         case "focus": return parseFocus(Array(arguments.dropFirst()))
@@ -100,6 +101,27 @@ package enum CommandParser {
             return .usage(problem: "move-workspace needs --display")
         }
         let request = CommandRequest.moveWorkspace(
+            workspace: flags.operands[0], display: display, isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `swap <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]`,
+    /// the flags in any order, `--display` required as for `move-workspace`.
+    private static func parseSwap(_ arguments: [String]) -> Parsed {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "swap", valueFlags: ["--display", "--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "swap needs a workspace")
+        case 1: break
+        default: return .usage(problem: "swap takes one workspace: \(flags.operands.joined(separator: " "))")
+        }
+        guard let display = flags.values["--display"] else { return .usage(problem: "swap needs --display") }
+        let request = CommandRequest.swap(
             workspace: flags.operands[0], display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)

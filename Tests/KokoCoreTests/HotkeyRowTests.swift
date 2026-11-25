@@ -71,12 +71,12 @@ struct HotkeyRowTests {
             "⌃⌥⌘M is already used by Arrange workspace (build mode)."
         ),
         (
-            .showAll, KeyCombination("→", modifiers: hyper),
-            "⌃⌥⌘→ is already used by Move workspace to next display."
+            .showAll, KeyCombination("→", modifiers: hyper.union(.shift)),
+            "⌃⌥⌘⇧→ is already used by Move workspace to next display."
         ),
         (
-            .moveToNextDisplay, KeyCombination("←", modifiers: hyper),
-            "⌃⌥⌘← is already used by Move workspace to previous display."
+            .moveToNextDisplay, KeyCombination("←", modifiers: hyper.union(.shift)),
+            "⌃⌥⌘⇧← is already used by Move workspace to previous display."
         ),
         (.showAll, KeyCombination("3", modifiers: hyper), "⌃⌥⌘3 is already used by Switch to workspace."),
         (

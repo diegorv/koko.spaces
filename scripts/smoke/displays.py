@@ -23,11 +23,12 @@ click and back after (kk.aside_bare_point), and the label says so. The click
 needs "Click wallpaper to reveal desktop" set to "Only in Stage Manager";
 with "Always" it slides every window aside, so the check exits 2.
 
-In both, ⌃⌥⌘→ with a tracked window of the MacBook in front swaps the two
-displays' workspaces (daily-workflow-gaps Issue 02): the window keeps the
-keyboard and shows on the second display, and the second display's old
-windows show on the MacBook; ⌃⌥⌘← swaps them back, every window within 2
-points of its frame before.
+In both, ⌃⌥⌘⇧→ with a tracked window of the MacBook in front moves its
+workspace to the second display (ADR-0014): the window keeps the keyboard
+and shows on the second display, the second display's old workspace is
+hidden, and the MacBook shows a hidden or new workspace, which the HUD names
+(read by eye); ⌃⌥⌘B on the second display brings the hidden workspace back,
+every window within 2 points of its frame before.
 
 In both, ⌃⌥⌘⇧ and the number of the workspace the second display shows,
 pressed with a window of the MacBook in front (Chrome in A, VS Code in B),
@@ -178,41 +179,50 @@ def centred_on(window_id, screen, p):
 
 
 def move_the_shown_workspace(label, macbook, other):
-    """With a tracked window of `macbook`'s workspace focused, ⌃⌥⌘→ swaps the
-    workspaces `macbook` and `other` show: the window keeps the keyboard and
-    shows on `other`, and `other`'s old windows show on `macbook`. ⌃⌥⌘←
-    swaps them back, each window within 2 points of its frame before."""
+    """With a tracked window of `macbook`'s workspace focused, ⌃⌥⌘⇧→ moves
+    that workspace to `other`: the window keeps the keyboard and shows on
+    `other`, the workspace `other` showed is hidden, and `macbook` shows a
+    workspace that was hidden or is new, which the HUD names. ⌃⌥⌘B on
+    `other` then brings the hidden workspace back, each of its windows
+    within 2 points of its frame before."""
     before = kk.state()["desk"]["shown"]
     mine, theirs = before.get(macbook["key"]), before.get(other["key"])
     p = kk.probe()
     tracked = kk.tracked_window_ids()
-    frames = {i: f for screen in (macbook, other) for i, f in frames_on(screen, p).items() if i in tracked}
-    on_other = [i for i in frames if centred_on(i, other, p)]
-    front = next((i for i in sorted(frames) if centred_on(i, macbook, p)), None)
+    theirs_frames = {i: f for i, f in frames_on(other, p).items() if i in tracked}
+    front = next((i for i in sorted(frames_on(macbook, p)) if i in tracked and centred_on(i, macbook, p)), None)
     kk.check(mine is not None and theirs is not None and front is not None,
              f"{label}: a workspace on each display ({mine}, {theirs}) and a tracked window on {macbook['name']}")
     if mine is None or theirs is None or front is None or not kk.focus(front):
         return
     app = kk.focused().get("app")
-    kk.key(124)
-    swapped = kk.wait(lambda: kk.state()["desk"]["shown"] == {**before, macbook["key"]: theirs, other["key"]: mine})
+    kk.key(124, kk.SHIFT_MODS)
+
+    def moved_desk():
+        shown = kk.state()["desk"]["shown"]
+        return shown.get(other["key"]) == mine and shown.get(macbook["key"]) not in before.values()
+    moved = kk.wait(moved_desk)
     kk.sleep(1)
-    kk.check(swapped, f"{label}: ⌃⌥⌘→ swapped the workspaces of {macbook['name']} and {other['name']}")
+    kk.check(moved, f"{label}: ⌃⌥⌘⇧→ moved workspace {mine} to {other['name']} and hid {theirs}")
+    s = kk.state()
+    filler = s["desk"]["shown"].get(macbook["key"])
+    name = next((w["name"] for w in s["workspaces"] if w["id"] == filler), filler)
+    print(f"  look: the HUD read \"{macbook['name']} now shows {name}\" (with \" (new)\" if it was created)")
     now = kk.focused()
     kk.check(now.get("app") == app and now.get("window") == front,
              f"{label}: {app}'s window {front} keeps the keyboard ({now})")
     p = kk.probe()
     kk.check(centred_on(front, other, p), f"{label}: {app}'s window {front} shows on {other['name']}")
-    stray = [i for i in on_other if not centred_on(i, macbook, p)]
-    kk.check(not stray, f"{label}: {other['name']}'s old windows show on {macbook['name']} {stray or ''}")
-    kk.key(123)
-    back = kk.wait(lambda: kk.state()["desk"]["shown"] == before)
+    stray = [i for i in theirs_frames if centred_on(i, other, p) or centred_on(i, macbook, p)]
+    kk.check(not stray, f"{label}: {other['name']}'s old windows are parked {stray or ''}")
+    kk.key(11)
+    back = kk.wait(lambda: kk.state()["desk"]["shown"].get(other["key"]) == theirs)
     kk.sleep(1)
-    kk.check(back, f"{label}: ⌃⌥⌘← swapped them back")
+    kk.check(back, f"{label}: ⌃⌥⌘B on {other['name']} brought workspace {theirs} back")
     p = kk.probe()
-    off = [i for i, f in frames.items()
+    off = [i for i, f in theirs_frames.items()
            if (now_frame := kk.frame(i, p)) is None or any(abs(a - b) > 2 for a, b in zip(now_frame, f))]
-    kk.check(not off, f"{label}: every window is back within 2 points of its frame {off or ''}")
+    kk.check(not off, f"{label}: each of its windows is back within 2 points of its frame {off or ''}")
 
 
 def send_to_the_other_display(label, app, macbook, other):

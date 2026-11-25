@@ -69,8 +69,8 @@ struct EngineHotkeyTests {
                 Hotkey(keyCode: nKeyCode, modifiers: hyper), Hotkey(keyCode: mKeyCode, modifiers: hyper),
                 Hotkey(keyCode: zeroKeyCode, modifiers: hyper), Hotkey(keyCode: bKeyCode, modifiers: hyper),
                 Hotkey(keyCode: cKeyCode, modifiers: hyper), Hotkey(keyCode: lKeyCode, modifiers: hyper),
-                Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper),
-                Hotkey(keyCode: leftArrowKeyCode, modifiers: hyper),
+                Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper.union(.shift)),
+                Hotkey(keyCode: leftArrowKeyCode, modifiers: hyper.union(.shift)),
             ])
     }
 
@@ -227,7 +227,7 @@ struct EngineHotkeyTests {
 
     @Test
     func
-        `on arrangement A, ⌃⌥⌘→ writes the swapped desk before the restores, moves each window to the other display and keeps the keyboard with the moved one`()
+        `on arrangement A, ⌃⌥⌘⇧→ writes the moved desk before the restores, moves the window to the other display with the keyboard, parks the hidden workspace's and announces what the MacBook shows`()
         async throws
     {
         let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
@@ -263,23 +263,40 @@ struct EngineHotkeyTests {
         let terminal11 = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
 
         engine.send(.activated(pid: 501, focusedWindow: 11))
-        registry.press(Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper))
+        registry.press(Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper.union(.shift)))
         engine.finish()
         await engine.run()
         await engine.writing?.value
         await engine.snapshotWriting?.value
 
-        // The launch shows Workspace 1 on the main display and Workspace 2 on the AW.
-        let swapped = [macBook.id: WorkspaceID(rawValue: 2), external.id: WorkspaceID(rawValue: 1)]
-        #expect(engine.state.desk.shown == swapped)
-        #expect(shownAtFirstRestore == swapped)
+        // The launch shows Workspace 1 on the main display and Workspace 2
+        // on the AW; no empty workspace is hidden, so the MacBook gets a new 3.
+        let moved = [macBook.id: WorkspaceID(rawValue: 3), external.id: WorkspaceID(rawValue: 1)]
+        #expect(engine.state.desk.shown == moved)
+        #expect(shownAtFirstRestore == moved)
         #expect(external.frame.rect.contains(try #require(windowSystem.frame(of: 11)).center))
-        #expect(macBook.frame.rect.contains(try #require(windowSystem.frame(of: 21)).center))
-        #expect(windowSystem.calls.last == .focus(terminal11))
+        let textEdit21 = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+        #expect(
+            windowSystem.calls.contains { if case .park(let binding, _) = $0 { binding == textEdit21 } else { false } })
+        // Each app's calls run in its own lane, so TextEdit's park may land
+        // after Terminal's focus.
+        #expect(windowSystem.calls.last { if case .focus = $0 { true } else { false } } == .focus(terminal11))
+        #expect(hud.announcements.last == "\(macBook.id.key) now shows Workspace 3 (new)")
         let displays = try #require(snapshotFile.written.last?.displays)
         #expect(
             Dictionary(uniqueKeysWithValues: displays.map { ($0.id, $0.active) })
-                == [macBook.id.key: 2, external.id.key: 1])
+                == [macBook.id.key: 3, external.id.key: 1])
+    }
+
+    @Test func `⌃⌥⌘→ is not a hotkey by default`() async {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+
+        #expect(!registry.registered.contains(Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper)))
+        #expect(!registry.registered.contains(Hotkey(keyCode: leftArrowKeyCode, modifiers: hyper)))
+        engine.finish()
+        await engine.run()
     }
 
     @Test func `⌃⌥⌘F3 with Halves shows No zone 3`() async {

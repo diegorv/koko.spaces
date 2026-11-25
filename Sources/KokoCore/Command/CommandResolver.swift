@@ -79,8 +79,9 @@ package enum CommandResolver {
     /// show all, build mode and the name prompt stay and no focus moves. On
     /// no display: `switchTo` there, a numbered workspace too, as
     /// `koko switch` does to a hidden workspace. On another display:
-    /// `swapShownWorkspaces` from that display to this one. `display` is the
-    /// named display in every case.
+    /// `moveWorkspaceToDisplay` from that display to this one, whose
+    /// announce of what that display then shows becomes a line of the
+    /// reply's `messages`. `display` is the named display in every case.
     package static func resolveMoveWorkspace(
         workspace workspaceSelector: String, display displaySelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
@@ -98,10 +99,41 @@ package enum CommandResolver {
             if state.desk.shown[display] == workspace.id {
                 []
             } else if let source = state.display(otherThan: display, showing: workspace.id) {
-                [.swapShownWorkspaces(from: source, to: display)]
+                [.moveWorkspaceToDisplay(from: source, to: display)]
             } else {
                 [.switchTo(workspace.id, display: display)]
             }
+        return .success(Resolved(events: events, resolution: CommandResolution(display: display, isFocusOnly: false)))
+    }
+
+    /// `koko swap`: the display first, then the workspace, then where the
+    /// workspace is shown, as `move-workspace` resolves them. On that
+    /// display already: no events. On another display:
+    /// `swapShownWorkspaces` from that display to this one. On no display:
+    /// refused, since there is nothing to swap with; `move-workspace` shows
+    /// it. `display` is the named display.
+    package static func resolveSwap(
+        workspace workspaceSelector: String, display displaySelector: String, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let display: DisplayID
+        let workspace: Workspace
+        switch self.display(displaySelector, in: state) {
+        case .success(let resolved): display = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        switch self.workspace(workspaceSelector, in: state) {
+        case .success(let resolved): workspace = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        let events: [Event]
+        if state.desk.shown[display] == workspace.id {
+            events = []
+        } else if let source = state.display(otherThan: display, showing: workspace.id) {
+            events = [.swapShownWorkspaces(from: source, to: display)]
+        } else {
+            return .failure(
+                refused("workspace \(workspace.name) is not shown on any display; use koko move-workspace"))
+        }
         return .success(Resolved(events: events, resolution: CommandResolution(display: display, isFocusOnly: false)))
     }
 

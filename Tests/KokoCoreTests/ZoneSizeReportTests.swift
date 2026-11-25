@@ -343,7 +343,7 @@ struct ZoneSizeReportTests {
 
     @Test
     func
-        `on fixture A, a zoned workspace moved to the MacBook shows the window that does not fit its half there, and nothing back on the AW2724HF`()
+        `on fixture A, a zoned workspace swapped onto the MacBook shows the window that does not fit its half there, and nothing back on the AW2724HF`()
         throws
     {
         let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
@@ -376,7 +376,7 @@ struct ZoneSizeReportTests {
         #expect(announcements(state.handle(observed(terminal11At: terminalFrame, gitHub41At: awRightHalf))) == [])
         expectInvariantsHold(state)
 
-        let there = state.handle(.moveShownWorkspace(.next))
+        let there = state.handle(.swapShownWorkspaces(from: Fixtures.externalID, to: Fixtures.macBookID))
         expectInvariantsHold(state)
         #expect(restored(there, gitHubKey) == macBookRightHalf)
         let terminalOnTheAW = try #require(restored(there, key(1)))
@@ -388,7 +388,7 @@ struct ZoneSizeReportTests {
         #expect(answer.last == .announce("GitHub Desktop doesn't fit its zone: 960 × 857 pt in 735 × 857"))
         #expect(announcements(answer).count == 1)
 
-        let back = state.handle(.moveShownWorkspace(.previous))
+        let back = state.handle(.swapShownWorkspaces(from: Fixtures.macBookID, to: Fixtures.externalID))
         expectInvariantsHold(state)
         #expect(restored(back, gitHubKey) == awRightHalf)
         let terminalBack = try #require(restored(back, key(1)))

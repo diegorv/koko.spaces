@@ -773,4 +773,65 @@ struct CommandParserTests {
     ) {
         expectUsage(arguments, problem: problem)
     }
+
+    // MARK: swap
+
+    private static func swapping(
+        _ workspace: String, to display: String, isDryRun: Bool = false, ifRevision: String? = nil,
+        json: Bool = false
+    ) -> CommandParser.Parsed {
+        .socket(.swap(workspace: workspace, display: display, isDryRun: isDryRun, ifRevision: ifRevision), json: json)
+    }
+
+    @Test(arguments: [
+        (["swap", "3", "--display", "main"], swapping("3", to: "main")),
+        (
+            ["swap", "Mail", "--display", "focused", "--dry-run", "--json"],
+            swapping("Mail", to: "focused", isDryRun: true, json: true)
+        ),
+        (
+            ["swap", "id:9", "--if-rev", "68444:13", "--display", displayKey],
+            swapping("id:9", to: displayKey, ifRevision: "68444:13")
+        ),
+        (["swap", "--help"], .help),
+        (["swap", "2", "-h"], .help),
+    ])
+    func `swap takes a workspace, a required display and the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test func `swap --help prints the help with its line and never asks the app`() {
+        var didAsk = false
+
+        let outcome = KokoCommand.run(
+            arguments: ["swap", "--help"], stateFilePath: "/nowhere/state.json", readStateFile: { nil },
+            appName: { _ in nil }, version: AppVersion(shortVersion: "0.4.0", build: "57"),
+            ask: { _ in
+                didAsk = true
+                return .notRunning
+            })
+
+        #expect(outcome.status == 0)
+        #expect(outcome.output == KokoCommand.help)
+        #expect(
+            outcome.output.contains(
+                "koko swap <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(!didAsk)
+    }
+
+    @Test(arguments: [
+        (["swap", "2"], "swap needs --display"),
+        (["swap", "2", "--dry-run"], "swap needs --display"),
+        (["swap", "--display", "main"], "swap needs a workspace"),
+        (["swap", "2", "3", "--display", "main"], "swap takes one workspace: 2 3"),
+        (["swap", "2", "--display"], "--display needs a value"),
+        (["swap", "2", "--display", "main", "--yes"], "unknown option for swap: --yes"),
+    ])
+    func `swap without --display, without a workspace or with a flag it does not take is a usage error`(
+        arguments: [String], problem: String
+    ) {
+        expectUsage(arguments, problem: problem)
+    }
 }

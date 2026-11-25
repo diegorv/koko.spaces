@@ -11,17 +11,24 @@ package struct Display: Codable, Equatable, Sendable {
     /// to make `visibleFrame`; 0 with no inset. Not saved: every
     /// observation brings it, and a relaunch may bring another value.
     package var barTopInset: Double = 0
+    /// The name macOS gives the display (`NSScreen.localizedName`), for the
+    /// HUD and the CLI's messages; nil when it was not read. Not saved:
+    /// every observation brings it.
+    package var name: String?
 
     private enum CodingKeys: String, CodingKey {
         case id, frame, visibleFrame, isMain
     }
 
-    package init(id: DisplayID, frame: Frame, visibleFrame: Frame, isMain: Bool, barTopInset: Double = 0) {
+    package init(
+        id: DisplayID, frame: Frame, visibleFrame: Frame, isMain: Bool, barTopInset: Double = 0, name: String? = nil
+    ) {
         self.id = id
         self.frame = frame
         self.visibleFrame = visibleFrame
         self.isMain = isMain
         self.barTopInset = barTopInset
+        self.name = name
     }
 
     /// `frame` kept off the bar's band on this display (MVP 03 Issue 24):

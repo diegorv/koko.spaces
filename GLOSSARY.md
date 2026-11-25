@@ -135,7 +135,7 @@ The workspace a display that is gone gets back when it is plugged in again.
 _Avoid_: saved workspace, lost workspace
 
 **Preferred display**:
-The display a hidden workspace is shown on when a ruled app's new window opens for it, when that display is connected. Nothing else reads it: switches, ⌘Tab and display changes ignore it.
+The display a hidden workspace is shown on when a ruled app's new window opens for it, when that display is connected. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014). Nothing else reads it: switches, ⌘Tab and display changes ignore it, and it never moves a shown workspace.
 _Avoid_: home display, force assignment, assigned monitor
 
 ## Switching
@@ -145,8 +145,12 @@ Showing a workspace on one display: its members come back to their placements th
 _Avoid_: launch, load, restore (for the whole operation), apply
 
 **Workspace move**:
-⌃⌥⌘→ or ⌃⌥⌘←: the focused display and the next (previous) display swap their shown workspaces; the keyboard goes with the moved one. Not a send, which moves one window's membership.
+`koko move-workspace` of a workspace another display shows, or ⌃⌥⌘⇧→/⌃⌥⌘⇧← for the focused display's: the workspace goes to the display, the workspace that display showed is hidden (⌃⌥⌘B there brings it back), and the display it left shows a hidden workspace that prefers it, else an empty one, else a new one; the keyboard goes with the moved one. Never a swap (ADR-0014). Not a send, which moves one window's membership.
 _Avoid_: move-workspace-to-monitor, summon
+
+**Workspace swap**:
+`koko swap`: the named workspace, shown on another display, goes to the named display, and the workspace that display showed goes to the display it left. Explicit only: no hotkey, and a move never ends as one (ADR-0014).
+_Avoid_: exchange, flip
 
 **Park / parked**:
 Moving a window so that only a one-point sliver stays inside a corner of its display, which keeps it out of sight without minimizing or hiding it (AeroSpace's technique). A parked window remembers its last shown frame. "Unpark" means putting it back.
@@ -293,7 +297,7 @@ A part of the shell that exists only while koko is trusted (AX observers, the mo
 _Avoid_: daemon, worker (a worker is the per-app AX thread)
 
 **Bindings table**:
-The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: three families, switch, send and zone (the switch and send families a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧; the zone family one pressed with F1–F9, by default ⌃⌥⌘, kept as `zoneModifiers`) and the single bindings (new workspace, build mode, show all, back, cycle, cycle variants, move workspace to the next and previous display; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘L, ⌃⌥⌘→, ⌃⌥⌘←). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
+The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: three families, switch, send and zone (the switch and send families a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧; the zone family one pressed with F1–F9, by default ⌃⌥⌘, kept as `zoneModifiers`) and the single bindings (new workspace, build mode, show all, back, cycle, cycle variants, move workspace to the next and previous display; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘L, ⌃⌥⌘⇧→, ⌃⌥⌘⇧←; ⌃⌥⌘→ and ⌃⌥⌘← are bound to nothing). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
 _Avoid_: keymap, shortcuts config
 
 **Engine**:

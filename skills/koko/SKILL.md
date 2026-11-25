@@ -31,7 +31,8 @@ Words: a **workspace** is a numbered, named group of windows; each **display** s
 Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>` and `--json`.
 
 - `koko switch <workspace> [--display <display>]`: show a workspace on a display.
-- `koko move-workspace <workspace> --display <display>`: put a workspace on a display; when another display shows it, the two displays swap.
+- `koko move-workspace <workspace> --display <display>`: put a workspace on a display; the workspace that display showed is hidden. When another display showed it, that display then shows a hidden workspace that prefers it, else an empty one, else a new one.
+- `koko swap <workspace> --display <display>`: exchange two displays' workspaces: the workspace, shown on another display, goes to the display, and the one that display showed goes where it was. A hidden workspace is refused.
 - `koko send <workspace> --window <key>`: move a window to a workspace.
 - `koko zone <n> --window <key>`: put a window in zone n of its workspace, which a display must show.
 - `koko focus <key>`: raise a shown window and give it the keyboard, on its own display.
@@ -45,17 +46,19 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko templates`: the templates and their zones.
 - `koko rules`: the app rules (`appRules`, each an app's bundle id and a workspace number) and the preferred displays (`preferredDisplays`, each a workspace number and a display key).
 - `koko rule-set <bundle-id> <workspace>`, `koko rule-remove <bundle-id>`: make the app's new windows join a workspace, or stop.
-- `koko prefer <workspace> <display>`, `koko prefer <workspace> --clear`: set or clear the display a workspace opens on when a ruled app's new window needs it.
+- `koko prefer <workspace> <display>`, `koko prefer <workspace> --clear`: set or clear the display a workspace opens on when a ruled app's new window needs it, and that a move away from that display fills with it.
 
 ## Rules
 
 - After `template` or `variant`, read `koko state` again before the next `zone`: both mint new zone ids. Zone numbers stay the selector.
 - To make a new arrangement, run `koko variant-add <name>`: a copy of the active variant becomes the active one and nothing moves. Then shape it with `koko template` or `koko zone --window`.
 - After deleting a variant, read `koko state` again: the numbers of the variants after it shift down by one, and deleting the active variant changes the zone ids.
-- On two displays, pass `--display` to every command that takes it: `switch`, `move-workspace`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`. `move-workspace` always requires it. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
+- On two displays, pass `--display` to every command that takes it: `switch`, `move-workspace`, `swap`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`. `move-workspace` and `swap` always require it, and take both the workspace and the display. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
 - Name the window: `koko send <workspace> --window <key>` and `koko zone <n> --window <key>`. Without `--window` they act on the window koko last saw focused on the focused display, which can be your own terminal and is never "the window you mean". With `--window` the keyboard focus stays where it is.
 - Run `koko focus <key>` last, once `koko state` shows the arrangement you meant, because it takes the keyboard from your terminal. Its reply is `changed: false` and `focusOnly: true`; that is success. `koko state` cannot show whether the window came forward (verify gap).
-- To put a workspace on a display, run `koko move-workspace <workspace> --display '<key>'`. When another display shows it, the two displays swap; when it is hidden, the display switches to it. The keyboard goes to that display. `koko switch` to a workspace another display shows only moves focus (`focusOnly: true`).
+- To put a workspace on a display, run `koko move-workspace <workspace> --display '<key>'`. The workspace that display showed is hidden, never moved to the other display. When another display showed the workspace, the reply's `messages` say what that display now shows ("<display> now shows <workspace>", " (new)" when koko created it, and then the reply's `workspace` names it); the dry run says it too. When it is hidden, the display switches to it. The keyboard goes to that display. `koko switch` to a workspace another display shows only moves focus (`focusOnly: true`).
+- What a move puts on the display it left depends on the preferred displays, which `--if-rev` does not guard (they are in `koko rules`, not in the revision): read the reply's `messages`.
+- To exchange two displays' workspaces, run `koko swap <workspace> --display '<key>'`; it never creates or hides a workspace.
 - A `switch` reply with `focusOnly: true` means another display already shows that workspace: the focus moved there, no window moved, and the reply's `display` is that display.
 - No command opens an app. Arrange only windows that are already open (`koko state` lists them), and tell the owner which app to open when one is missing.
 - `koko delete` and `koko variant-delete` need `--yes`, which stands for the confirmation. No command needs the owner's go-ahead first.
@@ -130,7 +133,7 @@ Two displays; the owner wants workspace 2 on the second display in Halves, Safar
    koko switch 2 --display '<second display key>' --if-rev 68444:13 --json
    ```
 
-   A reply with `focusOnly: true` means the main display already showed workspace 2: only the focus moved, nothing changed, and `display` names the main display. Use that display's key for the rest, or switch the main display to another workspace first.
+   A reply with `focusOnly: true` means the main display already showed workspace 2: only the focus moved, nothing changed, and `display` names the main display. Then put it on the second display with `koko move-workspace 2 --display '<second display key>' --if-rev 68444:13 --json`: the second display's workspace is hidden, and the reply's `messages` say what the main display now shows. Use the new revision from here on.
 
 3. Apply the template, then read the state again, because the zone ids changed.
 

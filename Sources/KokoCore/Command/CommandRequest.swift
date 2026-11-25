@@ -13,6 +13,9 @@ package enum CommandRequest: Equatable, Sendable {
     /// `koko move-workspace`: the selectors as typed, as for `switch`;
     /// `display` is required, so it is never the focused display by default.
     case moveWorkspace(workspace: String, display: String, isDryRun: Bool, ifRevision: String?)
+    /// `koko swap`: the selectors as typed, as for `move-workspace`, with
+    /// `display` required too.
+    case swap(workspace: String, display: String, isDryRun: Bool, ifRevision: String?)
     /// `koko send`: the front window of the focused display to `workspace`,
     /// a selector as typed; with `window`, a window key's raw value, that
     /// window instead (`--window`).
@@ -115,7 +118,7 @@ extension CommandRequest: Codable {
 
     private enum Command: String, Codable {
         case ping, state, `switch`, send, zone, focus, rename, delete, new, templates, template, variant, save, rules,
-            prefer
+            prefer, swap
         case seat, unseat
         case showAll = "show-all"
         case moveWorkspace = "move-workspace"
@@ -139,6 +142,12 @@ extension CommandRequest: Codable {
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .moveWorkspace:
             self = .moveWorkspace(
+                workspace: try container.decode(String.self, forKey: .workspace),
+                display: try container.decode(String.self, forKey: .display),
+                isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+                ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .swap:
+            self = .swap(
                 workspace: try container.decode(String.self, forKey: .workspace),
                 display: try container.decode(String.self, forKey: .display),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
@@ -270,6 +279,12 @@ extension CommandRequest: Codable {
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .moveWorkspace(let workspace, let display, let isDryRun, let ifRevision):
             try container.encode(Command.moveWorkspace, forKey: .command)
+            try container.encode(workspace, forKey: .workspace)
+            try container.encode(display, forKey: .display)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .swap(let workspace, let display, let isDryRun, let ifRevision):
+            try container.encode(Command.swap, forKey: .command)
             try container.encode(workspace, forKey: .workspace)
             try container.encode(display, forKey: .display)
             try container.encode(isDryRun, forKey: .isDryRun)
