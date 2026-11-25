@@ -1599,6 +1599,66 @@ struct EngineRequestTests {
         #expect(!hud.announcements.contains(zoneIDsChanged))
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func
+        `koko variant gathers nothing, and with --gather it takes a seated app's parked window from a hidden workspace and lists it, dry run included`()
+        async throws
+    {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        let terminal = BundleID(rawValue: "com.apple.Terminal")
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        let found = await engine.read { state, _ in
+            [terminal11, terminal12].compactMap { binding in state.windows.values.first { $0.binding == binding }?.key }
+        }
+        let keys = try #require(found)
+        for key in keys { engine.send(.sendWindow(key, to: WorkspaceID(rawValue: 2))) }
+        engine.send(.seatApp(terminal, zone: 1, variant: 0, on: laptop.id))
+        let seated = try #require(await engine.read { ($0, $1) })
+        await engine.waitForEffects()
+        #expect(seated.0.workspaces.first?.members.isEmpty == true)
+        #expect(seated.0.workspaces.last?.members.count == 2)
+        let acted = on(workspace: 1, variant: CommandReply.Variant(number: 1, name: "Variant 1"))
+        let variant = { (gathers: Bool, isDryRun: Bool) in
+            CommandRequest.variant(variant: "1", display: "main", gathers: gathers, isDryRun: isDryRun, ifRevision: nil)
+        }
+
+        let alone = await engine.reply(to: variant(false, false), app: app)
+
+        #expect(
+            alone
+                == mutated(
+                    changed: false, revision: seated.1, display: laptop.id, messages: [zoneIDsChanged], acted: acted))
+        #expect(engine.state == seated.0)
+
+        let gathered = "gathered window \(keys[0].rawValue) (com.apple.Terminal) from Workspace 2"
+        let dryRun = await engine.reply(to: variant(true, true), app: app)
+
+        #expect(
+            dryRun
+                == mutated(
+                    changed: true, revision: seated.1, display: laptop.id, isDryRun: true,
+                    messages: [zoneIDsChanged, gathered], acted: acted))
+        #expect(engine.state == seated.0)
+        let calls = windowSystem.calls.count
+
+        let reply = await engine.reply(to: variant(true, false), app: app)
+        await engine.waitForEffects()
+
+        let revision = try #require(await engine.read { $1 })
+        #expect(revision != seated.1)
+        #expect(
+            reply
+                == mutated(
+                    changed: true, revision: revision, display: laptop.id, messages: [zoneIDsChanged, gathered],
+                    acted: acted))
+        #expect(
+            moves(windowSystem.calls[calls...]) == [.restore(terminal11, Frame(x: 0, y: 33, width: 756, height: 949))])
+        #expect(engine.state.workspaces.first?.members.values.map(\.window) == [keys[0]])
+        #expect(!hud.announcements.contains(gathered))
+    }
+
     /// The settings each save was handed, and the fields it was to write, in order.
     @MainActor
     private final class SavedSettings {

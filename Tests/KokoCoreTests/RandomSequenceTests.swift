@@ -297,10 +297,17 @@ struct RandomSequenceTests {
                 let active = { (state: WorkspaceState) in state.workspaces.map { [$0.id.rawValue, $0.activeVariant] } }
                 if active(state) != active(before) { variantChanges += 1 }
                 if Self.spreadAWindow(before: before, after: state) { spreads += 1 }
-                if Self.windowsThatChangedWorkspace(before: before, after: state) > 0 { gathers += 1 }
+                #expect(
+                    Self.windowsThatChangedWorkspace(before: before, after: state) == 0,
+                    "seed \(seed), step \(step): \(event) gathered")
             case .applyVariant:
                 let active = { (state: WorkspaceState) in state.workspaces.map { [$0.id.rawValue, $0.activeVariant] } }
                 if active(state) != active(before) { variantApplies += 1 }
+                #expect(
+                    Self.windowsThatChangedWorkspace(before: before, after: state) == 0,
+                    "seed \(seed), step \(step): \(event) gathered")
+            case .gather:
+                if Self.windowsThatChangedWorkspace(before: before, after: state) > 0 { gathers += 1 }
             case .createVariant, .nameVariant, .removeVariant:
                 let total = { (state: WorkspaceState) in state.workspaces.reduce(0) { $0 + $1.variants.count } }
                 let names = { (state: WorkspaceState) in state.workspaces.map { $0.variants.map(\.name) } }
@@ -309,6 +316,9 @@ struct RandomSequenceTests {
                     cliVariantRenames += 1
                 }
                 if case .removeVariant = event, total(state) < total(before) { cliVariantDeletes += 1 }
+                #expect(
+                    Self.windowsThatChangedWorkspace(before: before, after: state) == 0,
+                    "seed \(seed), step \(step): \(event) gathered")
             case .seatApp, .unseatApp:
                 var others = state
                 others.workspaces = before.workspaces
@@ -611,7 +621,7 @@ struct RandomSequenceTests {
                 .createWorkspace,
                 .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .cycleVariant,
                 .chooseVariant,
-                .applyVariant, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant,
+                .applyVariant, .gather, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant,
                 .removeVariant, .seatApp, .unseatApp,
                 .rename, .showAll, .delete, .pointer, .quit,
                 .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace,

@@ -132,6 +132,8 @@ extension WorkspaceState {
             return chooseVariant(index, on: display)
         case .applyVariant(let index, let display):
             return applyVariant(index, on: display)
+        case .gather(let display):
+            return gather(on: display)
         case .addVariant(let name, let display):
             return addVariant(named: name, on: display)
         case .renameVariant(let index, let name, let display):

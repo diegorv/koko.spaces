@@ -29,7 +29,7 @@ package enum KokoCommand {
                koko new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko templates
                koko template <name> --display <display> [--dry-run] [--if-rev <revision>] [--json]
-               koko variant <name|n> --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko variant <name|n> [--gather] --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko save <name> [--overwrite] --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko variant-add <name> --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko variant-rename <name|n> <new-name> --display <display> [--dry-run] [--if-rev <revision>] [--json]
@@ -160,13 +160,18 @@ package enum KokoCommand {
         template (its name in any case) to the workspace a display shows, and koko
         variant makes a variant of that workspace, by its number from 1 or its
         name, the active one; both arrange the windows as the build-mode panel
-        does, with no build mode, and are refused during show all.
-        Zone ids change: read koko state again. koko save saves the zones of the
-        workspace a display shows as a template of yours; a name a template has is
-        refused, unless --overwrite names one of yours (a built-in one never is).
-        It moves no window, and the reply says changed. For all three, --display is
-        required; focused names the display a hotkey acts on. All three take
-        --dry-run, --if-rev and --json as koko switch does.
+        does, with no build mode, and are refused during show all. Neither
+        gathers: with --gather, koko variant then gathers, for each app the variant
+        seats and the workspace has no window of, one parked window of it from a
+        hidden workspace (never from the one another display shows) into its
+        seat, and the reply's messages list each one as gathered window <key>
+        (<app>) from <workspace>. Zone ids change: read koko state again. koko
+        save saves the zones of the workspace a display shows as a template of
+        yours; a name a template has is refused, unless --overwrite names one of
+        yours (a built-in one never is). It moves no window, and the reply says
+        changed. For all three, --display is required; focused names the display
+        a hotkey acts on. All three take --dry-run, --if-rev and --json as koko
+        switch does.
 
         koko variant-add adds a copy of the active variant of the workspace a
         display shows, with its zones and seats, last under the name given; it
@@ -176,8 +181,9 @@ package enum KokoCommand {
         variant of the workspace has (any case) is refused. koko variant-delete
         deletes a variant; without --yes it is a usage error unless it is a
         --dry-run. Deleting the active variant arranges the windows by the first
-        one left (zone ids change: read koko state again), and the numbers after a
-        deleted variant go down by one. None needs build mode.
+        one left and gathers nothing (zone ids change: read koko state again),
+        and the numbers after a deleted variant go down by one. None needs build
+        mode.
         For all three, --display is required; focused names the display a hotkey
         acts on. All three take --dry-run, --if-rev and --json as koko template
         does.
@@ -187,7 +193,7 @@ package enum KokoCommand {
         variant of the workspace a display shows: the active variant, or the one
         --variant names by its number from 1 or its name. n is
         the zone's number in that variant, as variants[].zones[].number prints it.
-        The app's next window goes there, and applying the variant gathers a
+        The app's next window goes there, and koko variant --gather gathers a
         parked window of it. Nothing opens, no window moves and nothing is focused;
         show all and build mode do not refuse it. koko unseat removes the app's
         seat in that variant. For both, --display is required; focused names the

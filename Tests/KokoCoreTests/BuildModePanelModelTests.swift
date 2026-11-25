@@ -30,6 +30,12 @@ struct BuildModePanelModelTests {
         #expect(BuildModePanelModel.seatsLine == "Snapping a window here seats its app; ⇧-drop removes the seat.")
     }
 
+    @Test func `the gather line counts the windows of seated apps in hidden workspaces`() throws {
+        #expect(BuildModePanelModel.gatherLine(1) == "1 window of a seated app is in a hidden workspace")
+        #expect(BuildModePanelModel.gatherLine(3) == "3 windows of seated apps are in hidden workspaces")
+        #expect(try #require(BuildModePanelModel(building())).gatherable == 0)
+    }
+
     @Test func `your templates follow the seven built-in ones, and the one the layout equals is marked`() throws {
         var state = building()
         let wide = Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])

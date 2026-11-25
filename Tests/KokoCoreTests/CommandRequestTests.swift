@@ -176,6 +176,10 @@ struct CommandRequestTests {
             #"{"command":"variant","dryRun":false,"protocol":1,"variant":"2"}"#
         ),
         (
+            .variant(variant: "2", display: "main", gathers: true, isDryRun: false, ifRevision: nil),
+            #"{"command":"variant","display":"main","dryRun":false,"gather":true,"protocol":1,"variant":"2"}"#
+        ),
+        (
             .save(name: "Reading", overwrite: true, display: "2", isDryRun: false, ifRevision: nil),
             #"{"command":"save","display":"2","dryRun":false,"name":"Reading","overwrite":true,"protocol":1}"#
         ),

@@ -3,7 +3,8 @@ import KokoCore
 import Testing
 
 /// A variant change and seats: each window the new variant does not
-/// remember goes to its app's seat, and the workspace gathers a seated app's
+/// remember goes to its app's seat, and only an explicit gather
+/// (`koko variant --gather`, the panel's Gather) takes a seated app's
 /// window from a hidden workspace.
 struct GatherTests {
     private let chromeFrame = Frame(x: 40, y: 60, width: 800, height: 500)
@@ -148,19 +149,25 @@ struct GatherTests {
         #expect(effects.contains(.restore(window: key(4), binding: binding(601, 63), frame: rightHalf)))
     }
 
-    @Test func `a variant change gathers a seated app's parked window from a hidden workspace into its zone`() throws {
+    @Test
+    func
+        `a variant change alone gathers nothing; the gather then takes a seated app's parked window from a hidden workspace into its zone`()
+        throws
+    {
         var state = try desk(seats: [0: [spotify]])
         #expect(members(of: workspace2, in: state) == [member(2)])
 
-        let effects = state.handle(.chooseVariant(0, on: main))
+        let chosen = state.handle(.chooseVariant(0, on: main))
+
+        expectInvariantsHold(state)
+        #expect(chosen == [.restore(window: key(1), binding: binding(601, 61), frame: chromeFrame)])
+        #expect(members(of: workspace2, in: state) == [member(2)])
+
+        let effects = state.handle(.gather(on: main))
 
         expectInvariantsHold(state)
         let left = try zones(state)[0]
-        #expect(
-            effects == [
-                .restore(window: key(1), binding: binding(601, 61), frame: chromeFrame),
-                .restore(window: key(2), binding: binding(801, 81), frame: leftHalf),
-            ])
+        #expect(effects == [.restore(window: key(2), binding: binding(801, 81), frame: leftHalf)])
         #expect(members(of: workspace1, in: state) == [member(1), member(2)])
         #expect(members(of: workspace2, in: state) == [])
         #expect(arrangement(state, of: workspace1)?.placements[member(2)] == .zone(id: left, display: main))
@@ -172,8 +179,9 @@ struct GatherTests {
         let zones2 = try #require(arrangement(state, of: workspace2)?.zoneLayout).zones.map(\.id)
         state.workspaces[1].arrangements[state.currentConfiguration]?.seats = [zones2[1]: [spotify]]
         expectInvariantsHold(state)
-
         _ = state.handle(.chooseVariant(0, on: main))
+
+        _ = state.handle(.gather(on: main))
 
         expectInvariantsHold(state)
         #expect(members(of: workspace1, in: state) == [member(1), member(2)])
@@ -183,23 +191,21 @@ struct GatherTests {
 
     @Test
     func
-        `a seat event on an inactive variant, then applying it, gathers the app's parked window from a hidden workspace`()
+        `a seat event on an inactive variant, then applying it and gathering, takes the app's parked window from a hidden workspace`()
         throws
     {
         var state = try desk(seats: [:])
 
         #expect(state.handle(.seatApp(spotify, zone: 1, variant: 0, on: main)) == [])
         #expect(members(of: workspace2, in: state) == [member(2)])
+        _ = state.handle(.chooseVariant(0, on: main))
+        #expect(members(of: workspace2, in: state) == [member(2)])
 
-        let effects = state.handle(.chooseVariant(0, on: main))
+        let effects = state.handle(.gather(on: main))
 
         expectInvariantsHold(state)
         let left = try zones(state)[0]
-        #expect(
-            effects == [
-                .restore(window: key(1), binding: binding(601, 61), frame: chromeFrame),
-                .restore(window: key(2), binding: binding(801, 81), frame: leftHalf),
-            ])
+        #expect(effects == [.restore(window: key(2), binding: binding(801, 81), frame: leftHalf)])
         #expect(members(of: workspace1, in: state) == [member(1), member(2)])
         #expect(members(of: workspace2, in: state) == [])
         #expect(arrangement(state, of: workspace1)?.placements[member(2)] == .zone(id: left, display: main))
@@ -220,10 +226,12 @@ struct GatherTests {
         let zone = try #require(state.workspaces[index].arrangements[state.currentConfiguration]?.zoneLayout).zones[0]
         state.workspaces[index].arrangements[state.currentConfiguration]?.seats = [zone.id: [spotify]]
         expectInvariantsHold(state)
+        _ = state.handle(.chooseVariant(1, on: external))
 
-        let effects = state.handle(.chooseVariant(1, on: external))
+        let effects = state.handle(.gather(on: external))
 
         expectInvariantsHold(state)
+        #expect(effects == [])
         #expect(!names(effects, key(3)))
         #expect(members(of: macBookWorkspace, in: state).contains(member(3)))
         #expect(state.windows[key(3)]?.visibility == .shown(frame: spotifyFrame))
@@ -261,8 +269,9 @@ struct GatherTests {
             zones[0]: [spotify], zones[1]: [chrome],
         ]
         expectInvariantsHold(state)
+        _ = state.handle(.chooseVariant(0, on: main))
 
-        let effects = state.handle(.chooseVariant(0, on: main))
+        let effects = state.handle(.gather(on: main))
 
         expectInvariantsHold(state)
         #expect(members(of: workspace1, in: state) == [member(1), member(4)])
@@ -273,20 +282,77 @@ struct GatherTests {
         #expect(!names(effects, key(5)))
     }
 
-    @Test func `re-applying the current variant changes no state the second time and gathers nothing`() throws {
+    @Test
+    func
+        `re-applying the current variant after a gather changes no state and gathers nothing, and a second gather finds nothing`()
+        throws
+    {
         var state = try desk(seats: [0: [spotify]])
         _ = state.handle(.chooseVariant(0, on: main))
-        let applied = state
+        _ = state.handle(.gather(on: main))
+        let gathered = state
 
         let effects = state.handle(.chooseVariant(0, on: main))
 
         expectInvariantsHold(state)
-        #expect(state == applied)
+        #expect(state == gathered)
         #expect(
             effects == [
                 .restore(window: key(1), binding: binding(601, 61), frame: chromeFrame),
                 .restore(window: key(2), binding: binding(801, 81), frame: leftHalf),
             ])
+        #expect(state.handle(.gather(on: main)) == [])
+        #expect(state == gathered)
+    }
+
+    /// Every way a variant becomes active outside a relaunch, from "B" to
+    /// "Variant 1", which seats Spotify: the panel, ⌃⌥⌘L, `koko variant`, and
+    /// the panel's and the CLI's delete of the active variant.
+    static let variantChanges: [Event] = [
+        .chooseVariant(0, on: Fixtures.mainDisplay.id), .cycleVariant, .applyVariant(0, on: Fixtures.mainDisplay.id),
+        .deleteVariant(1, on: Fixtures.mainDisplay.id), .removeVariant(1, on: Fixtures.mainDisplay.id),
+    ]
+
+    @Test(arguments: variantChanges)
+    func `no variant change gathers: a seated app's parked window stays in its hidden workspace`(event: Event) throws {
+        var state = try desk(seats: [0: [spotify]])
+
+        let effects = state.handle(event)
+
+        expectInvariantsHold(state)
+        #expect(state.workspaces[0].activeVariant == 0)
+        #expect(state.workspaces[0].arrangements[state.currentConfiguration]?.seats[try zones(state)[0]] == [spotify])
+        #expect(members(of: workspace1, in: state) == [member(1)])
+        #expect(members(of: workspace2, in: state) == [member(2)])
+        #expect(!names(effects, key(2)))
+    }
+
+    @Test func `a gather during show all or on a display that shows no workspace changes nothing`() throws {
+        var state = try desk(seats: [0: [spotify]])
+        _ = state.handle(.chooseVariant(0, on: main))
+        _ = state.handle(.setBuildMode(false))
+        let before = state
+
+        #expect(state.handle(.gather(on: DisplayID(uuid: "00000000-0000-0000-0000-000000000000", index: 0))) == [])
+        #expect(state == before)
+        _ = state.handle(.showAll)
+        let showingAll = state
+        #expect(state.handle(.gather(on: main)) == [])
+        #expect(state == showingAll)
+    }
+
+    @Test func `the build panel counts the windows a gather would take, and none once they are gathered`() throws {
+        var state = try desk(seats: [0: [spotify]])
+        #expect(try #require(BuildModePanelModel(state)).gatherable == 0)
+
+        _ = state.handle(.chooseVariant(0, on: main))
+
+        #expect(try #require(BuildModePanelModel(state)).gatherable == 1)
+        #expect(members(of: workspace2, in: state) == [member(2)])
+
+        _ = state.handle(.gather(on: main))
+
+        #expect(try #require(BuildModePanelModel(state)).gatherable == 0)
     }
 
     @Test func `a relaunch that returns a workspace to its first variant seats its windows but gathers nothing`()

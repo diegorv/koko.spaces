@@ -397,6 +397,17 @@ struct CommandParserTests {
             ["variant", "--display", "2", "stacked", "--json"],
             .socket(.variant(variant: "stacked", display: "2", isDryRun: false, ifRevision: nil), json: true)
         ),
+        (
+            ["variant", "2", "--gather", "--display", "main"],
+            .socket(
+                .variant(variant: "2", display: "main", gathers: true, isDryRun: false, ifRevision: nil), json: false)
+        ),
+        (
+            ["variant", "--gather", "--dry-run", "--display", "focused", "Code"],
+            .socket(
+                .variant(variant: "Code", display: "focused", gathers: true, isDryRun: true, ifRevision: nil),
+                json: false)
+        ),
         (["templates"], .socket(.templates, json: false)),
         (["template", "--help"], .help),
         (["variant", "2", "-h"], .help),
@@ -405,6 +416,8 @@ struct CommandParserTests {
         (["template", "Halves", "Thirds"], .usage(problem: "template takes one name: Halves Thirds")),
         (["template", "Thirds", "--bogus"], .usage(problem: "unknown option for template: --bogus")),
         (["template", "Thirds", "--yes"], .usage(problem: "unknown option for template: --yes")),
+        (["template", "Thirds", "--gather"], .usage(problem: "unknown option for template: --gather")),
+        (["variant-delete", "1", "--yes", "--gather"], .usage(problem: "unknown option for variant-delete: --gather")),
         (["variant"], .usage(problem: "variant needs a name or a number")),
         (["variant", "1", "2"], .usage(problem: "variant takes one name or number: 1 2")),
         (["variant", "1", "--overwrite"], .usage(problem: "unknown option for variant: --overwrite")),

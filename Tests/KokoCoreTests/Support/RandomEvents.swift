@@ -20,7 +20,8 @@ import KokoCore
 /// (`koko move-workspace`), enters and leaves build mode, picks
 /// templates, marks zones accordion, adds, chooses, deletes and cycles
 /// variants, applies a template or a variant from any view (`koko template`,
-/// `koko variant`), adds, renames and deletes variants from any view
+/// `koko variant`), gathers after half the variant changes and with the panel's
+/// Gather, adds, renames and deletes variants from any view
 /// (`koko variant-add`, `variant-rename`, `variant-delete`), seats and
 /// unseats apps in any variant with no window (`koko seat`, `koko unseat`),
 /// renames and
@@ -78,8 +79,14 @@ struct RandomEvents {
     /// followed by `koko zone --seat` for it, apart from the other
     /// generators, so that it takes no draw from them.
     private var seatsAfterDrops: SplitMix64
+    /// Draws whether a variant change is followed by a gather, apart from
+    /// the other generators, so that it takes no draw from them.
+    private var gathersAfterVariants: SplitMix64
     /// The number to send the front window to next, after focusing it.
     private var pendingSend: Int?
+    /// The display to gather on next, after a variant change there
+    /// (`gatherAfter`).
+    private var pendingGather: DisplayID?
     /// The window just dropped, to seat in its zone next (`seatAfterDrop`).
     private var dropped: Sighting?
     /// CoreGraphics window ids and pids are handed out once, as macOS does.
@@ -157,6 +164,7 @@ struct RandomEvents {
         goneDisplays = SplitMix64(seed: seed ^ 0x5851_F42D_4C95_7F2D)
         reorders = SplitMix64(seed: seed ^ 0x2545_F491_4F6C_DD1D)
         seatsAfterDrops = SplitMix64(seed: seed ^ 0x9E37_79B9_7F4A_7C15)
+        gathersAfterVariants = SplitMix64(seed: seed ^ 0x94D0_49BB_1331_11EB)
         setup = Int.random(in: 0..<Self.setups.count, using: &generator)
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
     }
@@ -172,6 +180,10 @@ struct RandomEvents {
         if let number = pendingSend {
             pendingSend = nil
             return .sendFrontWindow(toNumber: number)
+        }
+        if let display = pendingGather {
+            pendingGather = nil
+            return .gather(on: display)
         }
         if let seat = seatAfterDrop(state) { return seat }
         if hasLaunched, !hasQuit, let press = hotkeyPress(state) { return press }
@@ -223,9 +235,9 @@ struct RandomEvents {
         if let focus = displayFocus(state) { return focus }
         if let prompt = promptAnswer(state) { return prompt }
         if let template = templateWhileBuilding(state) { return template }
-        if let variant = variantEvent(state) { return variant }
-        if let apply = cliApply(state) { return apply }
-        if let edit = cliVariantEdit(state) { return edit }
+        if let variant = variantEvent(state) { return gatherAfter(variant, in: state) }
+        if let apply = cliApply(state) { return gatherAfter(apply, in: state) }
+        if let edit = cliVariantEdit(state) { return gatherAfter(edit, in: state) }
         if let seat = seatEvent(state) { return seat }
         if let move = workspaceMove() { return move }
         if let swap = displaySwap(state) { return swap }
@@ -427,6 +439,23 @@ struct RandomEvents {
         return .swapShownWorkspaces(from: source, to: destination ?? source)
     }
 
+    /// A variant change does not gather, so after half of them the user
+    /// asks for one (`koko variant --gather`, the panel's Gather), on the
+    /// display it acted on; the other half leave seated apps' windows in
+    /// hidden workspaces for the events that follow. Drawn from
+    /// `gathersAfterVariants`.
+    private mutating func gatherAfter(_ event: Event, in state: WorkspaceState) -> Event {
+        guard Bool.random(using: &gathersAfterVariants) else { return event }
+        switch event {
+        case .cycleVariant: pendingGather = state.targetDisplay
+        case .chooseVariant(_, let display), .applyVariant(_, let display), .deleteVariant(_, let display),
+            .removeVariant(_, let display):
+            pendingGather = display
+        default: break
+        }
+        return event
+    }
+
     /// Now and then ⌃⌥⌘L, and while building with the panel up a variant
     /// from its row: a new one (sometimes with a blank or taken name),
     /// another one chosen (sometimes one that does not exist) or one
@@ -530,9 +559,9 @@ struct RandomEvents {
 
     /// When the workspace on the build display (else the target display)
     /// seats an app it has no window of and a hidden workspace has a parked
-    /// window of that app, now and then ⌃⌥⌘M and then its active variant
-    /// chosen again in the panel, which gathers that window: the variant
-    /// draws alone seldom meet that desk. Drawn from `escapes`, like
+    /// window of that app, now and then ⌃⌥⌘M and then the panel's Gather,
+    /// which gathers that window: no variant change gathers, and the CLI's
+    /// `--gather` alone seldom meets that desk. Drawn from `escapes`, like
     /// `templateWhileBuilding`, and only then, so that it barely changes
     /// which other events a seed draws.
     private mutating func gatherWhileBuilding(_ state: WorkspaceState) -> Event? {
@@ -552,7 +581,7 @@ struct RandomEvents {
         }
         guard gatherable, Double.random(in: 0..<1, using: &escapes) < 0.5 else { return nil }
         guard let build = state.desk.buildDisplay else { return .setBuildMode(true) }
-        return .chooseVariant(workspace.activeVariant, on: build)
+        return .gather(on: build)
     }
 
     /// While building with the panel up, now and then an Accordion row: a

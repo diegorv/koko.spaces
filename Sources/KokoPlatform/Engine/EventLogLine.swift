@@ -120,6 +120,7 @@ package enum EventLogLine {
             "swapShownWorkspaces from \(source.key) to \(destination.key)"
         case .chooseVariant: "chooseVariant"
         case .applyVariant: "applyVariant"
+        case .gather: "gather"
         case .addVariant: "addVariant"
         case .renameVariant: "renameVariant"
         case .deleteVariant: "deleteVariant"
@@ -156,7 +157,7 @@ package enum EventLogLine {
             .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion, .setAccordionPadding, .appRulesChanged,
             .cycleVariant, .moveShownWorkspace, .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay,
             .swapShownWorkspaces, .chooseVariant,
-            .applyVariant, .addVariant,
+            .applyVariant, .gather, .addVariant,
             .renameVariant,
             .deleteVariant, .createVariant, .nameVariant, .removeVariant, .seatApp, .unseatApp, .rename, .showAll,
             .delete, .pointer, .quit:

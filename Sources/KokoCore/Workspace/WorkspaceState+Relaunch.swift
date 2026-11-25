@@ -93,7 +93,7 @@ extension WorkspaceState {
         for index in workspaces.indices {
             let id = workspaces[index].id
             guard workspaces[index].activeVariant != 0 || adopted.keys.contains(id) else { continue }
-            activations += activateVariant(0, ofWorkspaceAt: index, outgoing: adopted[id] ?? nil, gathers: false)
+            activations += activateVariant(0, ofWorkspaceAt: index, outgoing: adopted[id] ?? nil)
         }
         let moves = activations + rescue(observation) + reassertEveryDisplay()
         // After the moves, which put their windows below the bar already;

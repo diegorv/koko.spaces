@@ -134,42 +134,70 @@ extension WorkspaceState {
         return snap(key, member: member.id, ofWorkspaceAt: index, to: target, on: display.id, seatsApp: false)
     }
 
-    /// The gather of a variant change into the workspace at `index`, shown on
-    /// `display`: for each app its arrangement in use seats, in layout and
-    /// seat order, that has no member in this workspace, one window of that
-    /// app is taken from a hidden workspace (shown on no display; a gone
-    /// display's `returning` one counts): parked, not left alone, the lowest
-    /// window key. Never from the workspace another display shows. It moves
-    /// here with its member id (`moveMember`), placed in the seat's zone on
-    /// `display`, and is snapped there. Nothing is focused. Returns the
-    /// gathered windows' restores.
-    mutating func gatherSeatedApps(intoWorkspaceAt index: Int, on display: Display) -> [Effect] {
-        guard let arrangement = workspaces[index].arrangements[currentConfiguration],
-            let layout = arrangement.zoneLayout
+    /// One window a gather takes (`gatherable(on:)`).
+    struct GatheredWindow: Equatable {
+        let window: WindowKey
+        let app: BundleID
+        /// The hidden workspace it is taken from.
+        let source: WorkspaceID
+        let member: MemberID
+        /// The seat's zone it goes to.
+        let zone: ZoneID
+    }
+
+    /// What a gather into the workspace shown on `display` would take: for
+    /// each app its arrangement in use seats, in layout and seat order, that
+    /// has no member in this workspace, one window of that app from a hidden
+    /// workspace (shown on no display; a gone display's `returning` one
+    /// counts): parked, not left alone, the lowest window key. Never from the
+    /// workspace another display shows. Empty during show all, for a display
+    /// that shows no workspace, and for a zone the display does not lay out.
+    func gatherable(on display: DisplayID) -> [GatheredWindow] {
+        guard desk.view != .showingAll, let workspace = shownWorkspace(on: display),
+            let arrangement = workspace.arrangements[currentConfiguration], let layout = arrangement.zoneLayout
         else { return [] }
-        let present = Set(workspaces[index].members.values.map(\.app))
-        let targets = zones(on: display.id)
-        var restores: [Effect] = []
-        for zone in layout.zones {
-            guard let target = targets.first(where: { $0.id == zone.id }) else { continue }
+        let present = Set(workspace.members.values.map(\.app))
+        let targets = Set(zones(on: display).map(\.id))
+        var gathered: [GatheredWindow] = []
+        for zone in layout.zones where targets.contains(zone.id) {
             for app in arrangement.seats[zone.id] ?? [] where !present.contains(app) {
-                let candidates = workspaces.indices.filter { isHidden(workspaces[$0].id) }.flatMap { source in
-                    workspaces[source].members.values.compactMap { member -> (WindowKey, Int, MemberID)? in
+                let candidates = workspaces.filter { isHidden($0.id) }.flatMap { source in
+                    source.members.values.compactMap { member -> GatheredWindow? in
                         guard member.app == app, let key = member.window, let window = windows[key],
-                            !window.isLeftAlone, case .parked = window.visibility
+                            !window.isLeftAlone, case .parked = window.visibility,
+                            !gathered.contains(where: { $0.window == key })
                         else { return nil }
-                        return (key, source, member.id)
+                        return GatheredWindow(
+                            window: key, app: app, source: source.id, member: member.id, zone: zone.id)
                     }
                 }
-                guard let (key, source, member) = candidates.min(by: { $0.0.rawValue < $1.0.rawValue }) else {
-                    continue
-                }
-                moveMember(
-                    member, from: source, to: index, placement: .zone(id: zone.id, display: display.id),
-                    display: display.id)
-                restores += snap(
-                    key, member: member, ofWorkspaceAt: index, to: target, on: display.id, seatsApp: false)
+                if let next = candidates.min(by: { $0.window.rawValue < $1.window.rawValue }) { gathered.append(next) }
             }
+        }
+        return gathered
+    }
+
+    /// The `gather` rule (`koko variant --gather`, the build panel's
+    /// Gather): each window `gatherable(on:)` lists moves into the workspace
+    /// shown on `display` with its member id (`moveMember`), placed in its
+    /// seat's zone on `display`, and is snapped there. Seats are not touched
+    /// and nothing is focused. Returns the gathered windows' restores.
+    mutating func gather(on display: DisplayID) -> [Effect] {
+        let gathered = gatherable(on: display)
+        guard !gathered.isEmpty, let index = workspaces.firstIndex(where: { $0.id == desk.shown[display] }) else {
+            return []
+        }
+        let targets = zones(on: display)
+        var restores: [Effect] = []
+        for window in gathered {
+            guard let source = workspaces.firstIndex(where: { $0.id == window.source }),
+                let target = targets.first(where: { $0.id == window.zone })
+            else { continue }
+            moveMember(
+                window.member, from: source, to: index, placement: .zone(id: window.zone, display: display),
+                display: display)
+            restores += snap(
+                window.window, member: window.member, ofWorkspaceAt: index, to: target, on: display, seatsApp: false)
         }
         return restores
     }

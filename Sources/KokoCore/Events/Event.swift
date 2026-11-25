@@ -119,6 +119,11 @@ package enum Event: Equatable, Sendable {
     /// variant at that index, from 0, as `chooseVariant` does, with no build
     /// mode needed and none entered.
     case applyVariant(Int, on: DisplayID)
+    /// `koko variant --gather` and the build panel's Gather: the workspace
+    /// shown on `display` takes, for each app its active variant seats and
+    /// it has no window of, one parked window of that app from a hidden
+    /// workspace. No variant change gathers by itself.
+    case gather(on: DisplayID)
     /// "New variant…": a copy of the active variant of the workspace on the
     /// build display, under `named`, which becomes the active one.
     case addVariant(named: String, on: DisplayID)

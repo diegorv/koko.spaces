@@ -506,8 +506,11 @@ package enum CommandResolver {
     /// `koko variant`: checked as `template` is, then the selector: digits
     /// only is a 1-based variant number, anything else a variant name
     /// without case. `no_such_variant` lists the numbers, then the names.
+    /// With `gathers` (`--gather`) the variant is followed by `gather`, and
+    /// each window that gather takes, read from the state once the variant
+    /// is applied, adds a line after the zone ids one.
     package static func resolveVariant(
-        _ selector: String, display displaySelector: String?, in state: WorkspaceState
+        _ selector: String, display displaySelector: String?, gathers: Bool = false, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         let display: DisplayID
         let workspace: Workspace
@@ -520,9 +523,20 @@ package enum CommandResolver {
         case .success(let resolved): index = resolved
         case .failure(let failure): return .failure(failure)
         }
+        var events: [Event] = [.applyVariant(index, on: display)]
+        var messages = [zoneIDsChanged]
+        if gathers {
+            events.append(.gather(on: display))
+            var applied = state
+            _ = applied.handle(.applyVariant(index, on: display))
+            messages += applied.gatherable(on: display).map { window in
+                let source = state.workspaces.first { $0.id == window.source }?.name ?? ""
+                return "gathered window \(window.window.rawValue) (\(window.app.rawValue)) from \(source)"
+            }
+        }
         return .success(
             Resolved(
-                events: [.applyVariant(index, on: display)], messages: [zoneIDsChanged],
+                events: events, messages: messages,
                 resolution: CommandResolution(
                     display: display, isFocusOnly: false, acted: acted(workspace, variant: index))))
     }

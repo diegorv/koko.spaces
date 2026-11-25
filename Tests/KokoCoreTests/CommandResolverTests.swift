@@ -1042,6 +1042,48 @@ struct CommandResolverTests {
         }
     }
 
+    @Test
+    func
+        `variant --gather adds the gather after the variant and a line per window it would take from a hidden workspace`()
+        throws
+    {
+        let notes = BundleID(rawValue: "com.apple.Notes")
+        var state = Fixtures.launchedState(
+            displays: Fixtures.arrangementA,
+            apps: [
+                Fixtures.app(pid: 501, windows: [Fixtures.window(11, TwoDisplayDesk.terminalFrame)]),
+                Fixtures.app(
+                    pid: 502, bundleID: notes.rawValue,
+                    windows: [Fixtures.window(21, Frame(x: 100, y: 100, width: 600, height: 400))]),
+            ])
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.switchTo(workspace1))
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+        _ = state.handle(.sendFrontWindow(toNumber: 3))
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace1 })
+        state.workspaces[index].variants.append(
+            Variant(name: "stacked", arrangements: state.workspaces[index].variants[0].arrangements))
+        _ = state.handle(.seatApp(notes, zone: 1, variant: 1, on: macBook))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        #expect(state.workspaces.first { $0.id == workspace3 }?.members.values.map(\.app) == [notes])
+        let acted = on(workspace1, in: state, variant: 1)
+
+        #expect(
+            CommandResolver.resolveVariant("stacked", display: "main", gathers: true, in: state)
+                == resolved(
+                    [.applyVariant(1, on: macBook), .gather(on: macBook)], display: macBook,
+                    messages: zoneIDsChanged + ["gathered window 2 (com.apple.Notes) from Workspace 3"], acted: acted))
+        #expect(
+            CommandResolver.resolveVariant("stacked", display: "main", in: state)
+                == applied(.applyVariant(1, on: macBook), display: macBook, acted: acted))
+        #expect(
+            CommandResolver.resolveVariant("1", display: "main", gathers: true, in: state)
+                == resolved(
+                    [.applyVariant(0, on: macBook), .gather(on: macBook)], display: macBook,
+                    messages: zoneIDsChanged, acted: on(workspace1, in: state, variant: 0)))
+    }
+
     @Test func `template or variant during show all or on a display that shows nothing is refused`() throws {
         var showingAll = try twoVariants()
         _ = showingAll.handle(.showAll)

@@ -96,9 +96,9 @@ extension Engine {
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveTemplate(name: name, display: display, templates: self.templates, in: state)
             }
-        case .variant(let variant, let display, let isDryRun, let ifRevision):
+        case .variant(let variant, let display, let gathers, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-                CommandResolver.resolveVariant(variant, display: display, in: state)
+                CommandResolver.resolveVariant(variant, display: display, gathers: gathers, in: state)
             }
         case .variantAdd(let name, let display, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in

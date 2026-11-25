@@ -19,7 +19,7 @@ extension WorkspaceState {
     ///    (`ZoneLayout.zone(overlappingMost:)`); with every zone taken, to the
     ///    zone that overlaps it most. A zone is taken when a member is placed
     ///    in it (by steps 1 and 2, or earlier in this step, on any display) or
-    ///    it seats an app: the gather in step 5 would fill it. A free
+    ///    it seats an app: an explicit gather (`gather(on:)`) would fill it. A free
     ///    placement stays as it is. With no zones in the incoming variant, or
     ///    no placement to map, it gets a free placement at its window's
     ///    current frame (shown, else last shown) on its window's display. No
@@ -30,14 +30,13 @@ extension WorkspaceState {
     ///    frame; a left-alone member gets its placement and is not moved. A
     ///    hidden workspace gets no effect: its next switch restores its
     ///    windows at the new placements.
-    /// 5. With `gathers` (all but a relaunch's), the workspace shown on a
-    ///    display gathers each app the variant seats and it has no window of
-    ///    from a hidden workspace (`gatherSeatedApps`), after those restores.
-    /// 6. Focus, `lastFocused` and every other display stay as they are.
+    /// 5. Focus, `lastFocused` and every other display stay as they are, and
+    ///    nothing is gathered: a seated app's window in a hidden workspace
+    ///    stays there until an explicit `gather(on:)`.
     ///
     /// An index the workspace has no variant at changes nothing.
     mutating func activateVariant(
-        _ index: Int, ofWorkspaceAt workspace: Int, outgoing: Arrangement? = nil, gathers: Bool = true
+        _ index: Int, ofWorkspaceAt workspace: Int, outgoing: Arrangement? = nil
     ) -> [Effect] {
         guard workspaces[workspace].variants.indices.contains(index) else { return [] }
         let configuration = currentConfiguration
@@ -99,8 +98,7 @@ extension WorkspaceState {
             windows[key]?.visibility = .shown(frame: frame)
             restores.append(.restore(window: key, binding: window.binding, frame: frame))
         }
-        guard gathers else { return restores }
-        return restores + gatherSeatedApps(intoWorkspaceAt: workspace, on: display)
+        return restores
     }
 
     /// The zone of `layout` not in `taken` that overlaps `rect` most, by

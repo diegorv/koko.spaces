@@ -220,6 +220,17 @@ struct KokoCommandTests {
         #expect(prose.contains("seat, unseat and zone --seat changed"))
     }
 
+    @Test func `help says no variant change gathers and koko variant --gather lists each window it gathers`() {
+        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
+
+        #expect(prose.contains("Neither gathers"))
+        #expect(prose.contains("with --gather, koko variant then gathers"))
+        #expect(prose.contains("gathered window <key> (<app>) from <workspace>"))
+        #expect(prose.contains("arranges the windows by the first one left and gathers nothing"))
+        #expect(prose.contains("koko variant --gather gathers a parked window of it"))
+        #expect(!prose.contains("applying the variant gathers"))
+    }
+
     @Test func `help says a workspace or variant name of digits only is a usage error`() {
         #expect(KokoCommand.help.contains("A blank name, or one of digits only\n(3, 12), is a usage error."))
         #expect(KokoCommand.help.contains("a blank --name, or one of digits only, is a usage error"))
@@ -749,7 +760,7 @@ struct KokoCommandTests {
         "koko delete <workspace> --yes --display <display> [--dry-run]",
         "koko new [--name <name>] --display <display> [--dry-run]",
         "koko template <name> --display <display> [--dry-run]",
-        "koko variant <name|n> --display <display> [--dry-run]",
+        "koko variant <name|n> [--gather] --display <display> [--dry-run]",
         "koko save <name> [--overwrite] --display <display> [--dry-run]",
         "koko variant-add <name> --display <display> [--dry-run]",
         "koko variant-rename <name|n> <new-name> --display <display> [--dry-run]",

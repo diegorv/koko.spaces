@@ -50,8 +50,9 @@ package enum CommandRequest: Equatable, Sendable {
     /// `display` nil means the focused display.
     case template(name: String, display: String?, isDryRun: Bool, ifRevision: String?)
     /// `koko variant`: `variant` a 1-based number or a name, as typed.
-    /// `display` nil means the focused display.
-    case variant(variant: String, display: String?, isDryRun: Bool, ifRevision: String?)
+    /// `display` nil means the focused display. `gathers` (`--gather`) also
+    /// gathers seated apps' windows from hidden workspaces.
+    case variant(variant: String, display: String?, gathers: Bool = false, isDryRun: Bool, ifRevision: String?)
     /// `koko save`: `name` as typed; the settings trim it. `overwrite`
     /// replaces the zones of the owner's template of that name.
     case save(name: String, overwrite: Bool, display: String?, isDryRun: Bool, ifRevision: String?)
@@ -118,7 +119,8 @@ package enum CommandRequest: Equatable, Sendable {
 
 extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
-        case bundleId, command, display, ifRevision, name, number, overwrite, seat, variant, window, workspace, zone
+        case bundleId, command, display, gather, ifRevision, name, number, overwrite, seat, variant, window, workspace,
+            zone
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
@@ -222,6 +224,7 @@ extension CommandRequest: Codable {
             self = .variant(
                 variant: try container.decode(String.self, forKey: .variant),
                 display: try container.decodeIfPresent(String.self, forKey: .display),
+                gathers: try container.decodeIfPresent(Bool.self, forKey: .gather) ?? false,
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .save:
@@ -368,10 +371,12 @@ extension CommandRequest: Codable {
             try container.encodeIfPresent(display, forKey: .display)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .variant(let variant, let display, let isDryRun, let ifRevision):
+        case .variant(let variant, let display, let gathers, let isDryRun, let ifRevision):
             try container.encode(Command.variant, forKey: .command)
             try container.encode(variant, forKey: .variant)
             try container.encodeIfPresent(display, forKey: .display)
+            // Only when set, so a line without `--gather` stays as it was.
+            if gathers { try container.encode(true, forKey: .gather) }
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .save(let name, let overwrite, let display, let isDryRun, let ifRevision):

@@ -22,6 +22,14 @@ package struct BuildModePanelModel: Equatable, Sendable {
     /// outside it a snap only places the window.
     package static let seatsLine = "Snapping a window here seats its app; ⇧-drop removes the seat."
 
+    /// The line next to the Gather button, for `count` windows a gather
+    /// would take.
+    package static func gatherLine(_ count: Int) -> String {
+        count == 1
+            ? "1 window of a seated app is in a hidden workspace"
+            : "\(count) windows of seated apps are in hidden workspaces"
+    }
+
     /// The workspace being built, which the name field renames.
     package let workspace: WorkspaceID
     package let name: String
@@ -52,6 +60,11 @@ package struct BuildModePanelModel: Equatable, Sendable {
     /// The zones of the layout `display` shows, in layout order, for the
     /// Accordion section.
     package let zones: [ZoneRow]
+    /// How many windows the Gather button would take into the workspace
+    /// `display` shows (`WorkspaceState.gatherable(on:)`); the panel shows
+    /// the line and the button only above 0. Choosing a variant gathers
+    /// nothing by itself.
+    package let gatherable: Int
 
     /// `userTemplates` are your own, from the settings, listed after the
     /// built-in ones. The panel shows the workspace on the build display.
@@ -76,6 +89,7 @@ package struct BuildModePanelModel: Equatable, Sendable {
         zones = (workspace.arrangements[state.currentConfiguration]?.zoneLayout?.zones ?? []).enumerated().map {
             ZoneRow(id: $0.element.id, number: $0.offset + 1, accordion: $0.element.accordion)
         }
+        gatherable = state.gatherable(on: build).count
     }
 
     /// True when the template at `index` in `templates` is one of yours,
