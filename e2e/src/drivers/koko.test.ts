@@ -87,6 +87,7 @@ describe("drivers/koko", () => {
       [k.focusDisplay(aw), ["focus-display", aw]],
       [k.rename(1, "Code"), ["rename", "1", "Code"]],
       [k.showAll(), ["show-all"]],
+      [k.showAll({ off: true }), ["show-all", "--off"]],
       [k.deleteWorkspace(3, m), ["delete", "3", "--yes", "--display", "main"]],
       [k.variantAdd("Wide", 1), ["variant-add", "Wide", "--workspace", "1"]],
       [k.variantRename(2, "Narrow", 1), ["variant-rename", "2", "Narrow", "--workspace", "1"]],

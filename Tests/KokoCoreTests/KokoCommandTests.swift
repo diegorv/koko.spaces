@@ -283,9 +283,10 @@ struct KokoCommandTests {
         #expect(
             outcome.output.contains(
                 "koko delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(outcome.output.contains("koko show-all [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(outcome.output.contains("koko show-all [--off] [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(outcome.output.contains("Without --yes, delete is a usage error unless it is a --dry-run."))
-        #expect(outcome.output.contains("To leave show all, use koko switch."))
+        #expect(outcome.output.contains("To leave show all, use koko show-all --off:"))
+        #expect(!outcome.output.contains("use koko switch"))
         #expect(!didAsk)
         #expect(!didRead)
     }

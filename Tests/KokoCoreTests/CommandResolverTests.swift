@@ -388,6 +388,8 @@ struct CommandResolverTests {
         .failure(CommandReply.Failure(code: .refused, message: message, choices: []))
     }
 
+    private let showAllIsOn = "show all is on; run koko show-all --off first"
+
     @Test func `send 3 resolves to sendFrontWindow and zone 2 to putFrontWindowInZone`() {
         let state = frontDesk()
 
@@ -486,19 +488,64 @@ struct CommandResolverTests {
                 == .failure(CommandReply.Failure(code: .noSuchZone, message: "No zone \(number)", choices: ["1", "2"])))
     }
 
-    @Test func `zone during show all is refused, send during show all is not`() {
+    @Test func `zone and send during show all are refused`() {
         var state = frontDesk()
         _ = state.handle(.showAll)
         expectInvariantsHold(state)
         #expect(state.desk.view == .showingAll)
 
-        #expect(CommandResolver.resolveZone(1, in: state) == refused("show all is on"))
-        #expect(CommandResolver.resolveZone(9, in: state) == refused("show all is on"))
-        #expect(
-            CommandResolver.resolveSend(workspace: "3", in: state)
-                == resolved(
-                    [.sendFrontWindow(toNumber: 3)], display: external,
-                    acted: on(workspace3, in: state, window: notesWindow)))
+        #expect(CommandResolver.resolveZone(1, in: state) == refused(showAllIsOn))
+        #expect(CommandResolver.resolveZone(9, in: state) == refused(showAllIsOn))
+        #expect(CommandResolver.resolveSend(workspace: "3", in: state) == refused(showAllIsOn))
+    }
+
+    /// A CLI command that would move windows, each valid on `moveDesk()`.
+    enum MoveCommand: CaseIterable, Sendable {
+        case `switch`, moveWorkspace, swap, send, sendWindow, new, delete, template, variant, variantDeleteActive,
+            zone, zoneWindow
+    }
+
+    /// `frontDesk()` with a second variant on Workspace 2, the AW2724HF's.
+    private func moveDesk() throws -> WorkspaceState {
+        var state = frontDesk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        state.workspaces[index].variants.append(
+            Variant(name: "stacked", arrangements: state.workspaces[index].variants[0].arrangements))
+        expectInvariantsHold(state)
+        return state
+    }
+
+    private func resolve(
+        _ command: MoveCommand, in state: WorkspaceState
+    ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+        switch command {
+        case .switch: CommandResolver.resolveSwitch(workspace: "3", display: nil, in: state)
+        case .moveWorkspace: CommandResolver.resolveMoveWorkspace(workspace: "3", display: "main", in: state)
+        case .swap: CommandResolver.resolveSwap(workspace: "2", display: "main", in: state)
+        case .send: CommandResolver.resolveSend(workspace: "3", in: state)
+        case .sendWindow: CommandResolver.resolveSend(window: 1, workspace: "3", in: state)
+        case .new: CommandResolver.resolveNew(name: "Mail", display: nil, in: state)
+        case .delete: CommandResolver.resolveDelete(workspace: "3", display: nil, in: state)
+        case .template:
+            CommandResolver.resolveTemplate(name: "Halves", workspace: "2", templates: templates, in: state)
+        case .variant: CommandResolver.resolveVariant("2", workspace: "2", in: state)
+        case .variantDeleteActive: CommandResolver.resolveVariantDelete("1", workspace: "2", in: state)
+        case .zone: CommandResolver.resolveZone(1, in: state)
+        case .zoneWindow: CommandResolver.resolveZone(1, window: 1, in: state)
+        }
+    }
+
+    @Test(arguments: MoveCommand.allCases)
+    func `a command that would move windows resolves in the normal view and is refused during show all`(
+        _ command: MoveCommand
+    ) throws {
+        var state = try moveDesk()
+        #expect((try? resolve(command, in: state).get()) != nil)
+
+        _ = state.handle(.showAll)
+        expectInvariantsHold(state)
+
+        #expect(resolve(command, in: state) == refused(showAllIsOn))
     }
 
     @Test(arguments: ["id:10", "spare"])
@@ -604,7 +651,7 @@ struct CommandResolverTests {
 
         _ = state.handle(.showAll)
         expectInvariantsHold(state)
-        #expect(CommandResolver.resolveZone(1, window: 1, in: state) == refused("show all is on"))
+        #expect(CommandResolver.resolveZone(1, window: 1, in: state) == refused(showAllIsOn))
     }
 
     @Test
@@ -634,12 +681,7 @@ struct CommandResolverTests {
 
         _ = state.handle(.showAll)
         expectInvariantsHold(state)
-        #expect(
-            CommandResolver.resolveSend(window: 1, workspace: "id:10", in: state)
-                == resolved([.sendWindow(terminal, to: spare)], endingOn: macBook, acted: toSpare))
-        #expect(
-            CommandResolver.resolveSend(window: 1, workspace: "2", in: state)
-                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external, acted: toTwo))
+        #expect(CommandResolver.resolveSend(window: 1, workspace: "id:10", in: state) == refused(showAllIsOn))
     }
 
     @Test func `send with a key to the window's own workspace answers changed false`() {
@@ -830,8 +872,15 @@ struct CommandResolverTests {
                 == refused("renumber needs a number from 1 to 9: 10"))
     }
 
-    @Test func `show-all resolves to showAll with no display`() {
-        #expect(CommandResolver.resolveShowAll() == displayless([.showAll]))
+    @Test func `show-all and show-all --off send showAll only when it changes the view`() {
+        let normal = desk()
+        var showingAll = desk()
+        _ = showingAll.handle(.showAll)
+
+        #expect(CommandResolver.resolveShowAll(off: false, in: normal) == displayless([.showAll]))
+        #expect(CommandResolver.resolveShowAll(off: true, in: normal) == displayless([]))
+        #expect(CommandResolver.resolveShowAll(off: false, in: showingAll) == displayless([]))
+        #expect(CommandResolver.resolveShowAll(off: true, in: showingAll) == displayless([.showAll]))
     }
 
     /// Arrangement A with Workspace 3 "Mail" made on the AW2724HF, which
@@ -1090,7 +1139,7 @@ struct CommandResolverTests {
     {
         var showingAll = try twoVariants()
         _ = showingAll.handle(.showAll)
-        let showAllOn = CommandReply.Failure(code: .refused, message: "show all is on", choices: [])
+        let showAllOn = CommandReply.Failure(code: .refused, message: showAllIsOn, choices: [])
 
         for selector in ["1", "2"] {
             #expect(
@@ -1559,7 +1608,7 @@ struct CommandResolverTests {
         _ = showingAll.handle(.showAll)
         #expect(showingAll.desk.view == .showingAll)
 
-        #expect(CommandResolver.resolveVariantDelete("2", workspace: "1", in: showingAll) == refusal("show all is on"))
+        #expect(CommandResolver.resolveVariantDelete("2", workspace: "1", in: showingAll) == refusal(showAllIsOn))
         #expect(
             CommandResolver.resolveVariantDelete("1", workspace: "1", in: showingAll)
                 == edited(
@@ -1896,7 +1945,7 @@ struct CommandResolverTests {
     @Test func `show-all, focus-display and the rule commands name nothing`() throws {
         let state = desk()
 
-        #expect(try acted(CommandResolver.resolveShowAll()) == CommandReply.Acted())
+        #expect(try acted(CommandResolver.resolveShowAll(off: false, in: state)) == CommandReply.Acted())
         #expect(try acted(CommandResolver.resolveFocusDisplay(display: "main", in: state)) == CommandReply.Acted())
         #expect(
             try acted(

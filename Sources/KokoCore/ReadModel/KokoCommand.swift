@@ -25,7 +25,7 @@ package enum KokoCommand {
                koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
                koko renumber <workspace> <n> [--dry-run] [--if-rev <revision>] [--json]
                koko delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]
-               koko show-all [--dry-run] [--if-rev <revision>] [--json]
+               koko show-all [--off] [--dry-run] [--if-rev <revision>] [--json]
                koko new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko templates
                koko template <name> --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]
@@ -93,7 +93,7 @@ package enum KokoCommand {
 
         koko send moves a window to a workspace, as ⌃⌥⌘⇧ and a digit does; the
         workspace is chosen as for koko switch. koko zone puts a window in zone n, as
-        ⌃⌥⌘ and F-n does, and is refused during show all. --window is required.
+        ⌃⌥⌘ and F-n does. --window is required.
         With --window <key> (windows[].key in koko state) they act on that window,
         shown or parked, and move no keyboard focus: send takes any workspace, id:<n>
         included, and zone uses the layout of the window's own workspace, which a
@@ -134,9 +134,20 @@ package enum KokoCommand {
         hotkey acts on. --yes stands for the confirmation koko's menu asks for.
         Without --yes, delete is a usage error unless it is a --dry-run. koko refuses
         a delete that would leave a display with no workspace. koko show-all brings
-        every window on screen, as the menu's Show all does.
-        To leave show all, use koko switch. All three take --dry-run, --if-rev and
-        --json as koko switch does; only delete takes --display.
+        every window on screen, as the menu's Show all does; run again during show
+        all, it replies changed false. To leave show all, use koko show-all --off:
+        every display is put back and the keyboard goes to the focused display's
+        front window; outside show all it replies changed false. All three take
+        --dry-run, --if-rev and --json as koko switch does; only delete takes
+        --display.
+
+        During show all, switch, move-workspace, swap, send, zone, new and
+        delete are refused, as are template, variant and a variant-delete of the
+        active variant for a workspace a display shows: they would move windows.
+        The error says show all is on; run koko show-all --off first. focus,
+        focus-display, rename, renumber, save, the rule commands, seat, unseat
+        and the other variant commands go ahead. ⌃⌥⌘0 toggles show all, and the
+        hotkeys and menu rows that switch still end it.
 
         koko renumber gives a workspace number n, 1-9, as ⌃⌥⌘→ and ⌃⌥⌘← do one step
         at a time. The workspace that held n takes the old number, or none when the
@@ -161,13 +172,14 @@ package enum KokoCommand {
         variant of a workspace, by its number from 1 or its name, the active one.
         For a workspace a display shows, both arrange its windows there as the
         build-mode panel does, with no build mode, and are refused during show
-        all; for a hidden workspace, its windows take the new zones the next time
-        it is shown, and no window moves. Neither gathers: with --gather, koko
-        variant then gathers, for each app the variant seats and the workspace has
-        no window of, one parked window of it from a hidden workspace (never from
-        the one another display shows) into its seat, and the reply's messages
-        list each one as gathered window <key> (<app>) from <workspace>; --gather
-        of a hidden workspace is refused. Zone ids change: read koko state again.
+        all (see koko show-all); for a hidden workspace, its windows take the new
+        zones the next time it is shown, and no window moves. Neither gathers:
+        with --gather, koko variant then gathers, for each app the variant seats
+        and the workspace has no window of, one parked window of it from a hidden
+        workspace (never from the one another display shows) into its seat, and
+        the reply's messages list each one as gathered window <key> (<app>) from
+        <workspace>; --gather of a hidden workspace is refused.
+        Zone ids change: read koko state again.
         koko save saves the zones of a workspace, for the current displays, as a
         template of yours; a name a template has is refused, unless --overwrite
         names one of yours (a built-in one never is). It moves no window, and the

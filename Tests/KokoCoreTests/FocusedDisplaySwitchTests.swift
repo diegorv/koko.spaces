@@ -225,10 +225,38 @@ struct FocusedDisplaySwitchTests {
 
         expectInvariantsHold(desk.state)
         #expect(reassert.contains { names($0, terminal12) } && reassert.contains { names($0, mail31) })
-        #expect(effects == reassert + [.focus(window: key(11), binding: terminal11)])
+        #expect(reassert.last == .announce("Show all ended"))
+        #expect(
+            effects == reassert.dropLast() + [
+                .focus(window: key(11), binding: terminal11), .announce("Show all ended"),
+            ])
         #expect(desk.state.desk == expected.desk)
         #expect(desk.state.desk.view == .normal)
         #expect(desk.state.focusedDisplay == macBook)
+    }
+
+    @Test func `with the AW2724HF focused, show all again parks the hidden windows and focuses its front window`() {
+        var desk = desk()
+        focus(&desk, external)
+        desk.handle(.showAll)
+        let shown = desk.state.desk.shown
+
+        let effects = desk.handle(.showAll)
+
+        expectInvariantsHold(desk.state)
+        #expect(
+            effects == [
+                .park(
+                    window: key(12), binding: terminal12,
+                    position: parkPoint(on: macBookDisplay, app: "com.apple.Terminal", width: 600)),
+                .park(
+                    window: key(31), binding: mail31,
+                    position: parkPoint(on: macBookDisplay, app: "com.apple.mail", width: 600)),
+                .focus(window: key(13), binding: terminal13),
+            ])
+        #expect(desk.state.desk.view == .normal)
+        #expect(desk.state.desk.shown == shown)
+        #expect(desk.state.focusedDisplay == external)
     }
 
     @Test func `⌃⌥⌘B on the AW2724HF toggles its previous workspace and leaves the MacBook alone`() {

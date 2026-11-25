@@ -38,8 +38,8 @@ package enum CommandRequest: Equatable, Sendable {
     /// `koko delete`: `display` nil means the focused display. `--yes` does
     /// not travel: the client refuses a delete without it.
     case delete(workspace: String, display: String?, isDryRun: Bool, ifRevision: String?)
-    /// `koko show-all`.
-    case showAll(isDryRun: Bool, ifRevision: String?)
+    /// `koko show-all`; `off` (`--off`) ends show all instead.
+    case showAll(off: Bool = false, isDryRun: Bool, ifRevision: String?)
     /// `koko new`: `name` as typed, nil for "Workspace n"; the core trims
     /// it. `display` nil means the focused display.
     case new(name: String?, display: String?, isDryRun: Bool, ifRevision: String?)
@@ -118,8 +118,8 @@ package enum CommandRequest: Equatable, Sendable {
 
 extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
-        case bundleId, command, display, gather, ifRevision, name, number, overwrite, seat, variant, window, workspace,
-            zone
+        case bundleId, command, display, gather, ifRevision, name, number, off, overwrite, seat, variant, window,
+            workspace, zone
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
@@ -204,6 +204,7 @@ extension CommandRequest: Codable {
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .showAll:
             self = .showAll(
+                off: try container.decodeIfPresent(Bool.self, forKey: .off) ?? false,
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .new:
@@ -353,8 +354,9 @@ extension CommandRequest: Codable {
             try container.encodeIfPresent(display, forKey: .display)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .showAll(let isDryRun, let ifRevision):
+        case .showAll(let off, let isDryRun, let ifRevision):
             try container.encode(Command.showAll, forKey: .command)
+            if off { try container.encode(true, forKey: .off) }
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .new(let name, let display, let isDryRun, let ifRevision):

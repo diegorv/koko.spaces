@@ -16,9 +16,9 @@ Evidence: `Sources/KokoSpaces/StatusMenuLabel.swift:14-15`, `Sources/KokoCore/St
 
 `core` · `tested`
 
-While show all is on, the label reads "All windows" instead of the workspaces, and every shown workspace keeps its checkmark in the menu. Any switch, or entering build mode, ends show all and the name comes back. See [Switching and show all](switching-and-show-all.md).
+While show all is on, the label reads "All windows" instead of the workspaces, and every shown workspace keeps its checkmark in the menu. ⌃⌥⌘0 again, the Show All Windows row again or `koko show-all --off` ends show all (with no HUD), and so do a switch from the menu or a hotkey and entering build mode, which show "Show all ended" in the HUD; the name comes back. See [Switching and show all](switching-and-show-all.md).
 
-Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:109`, `:188`, `StatusMenuModelTests` "during show all the label reads "All windows" and the active workspace keeps its checkmark"
+Evidence: `Sources/KokoCore/StatusMenu/StatusMenuModel.swift:109`, `:188`, `StatusMenuModelTests` "during show all the label reads "All windows" and the active workspace keeps its checkmark", `EngineMenuTests` "choosing Show All Windows during show all ends it, as ⌃⌥⌘0 does, and parks the hidden windows again"
 
 ### Without the Accessibility permission the glyph turns into a warning
 
@@ -65,7 +65,7 @@ Item titles are in title case, the macOS convention. Below the workspaces, after
 Then, after a separator, the items that act on the desk:
 
 - **Arrange This Workspace** (⌃⌥⌘M): enters build mode for the main display's workspace (the focused display's from MVP 03 Issue 14). Unlike the hotkey, the menu item only enters build mode; chosen while already building, it stays in build mode. Settings names its hotkey row "Arrange workspace (build mode)". See [Build mode and templates](build-mode-and-templates.md).
-- **Show All Windows** (⌃⌥⌘0). See [Switching and show all](switching-and-show-all.md).
+- **Show All Windows** (⌃⌥⌘0); chosen during show all, it ends show all, as ⌃⌥⌘0 does. See [Switching and show all](switching-and-show-all.md).
 
 Then, after a separator, one row counting the hotkeys that failed to register, if any (below); then, after a separator, **Settings…** (⌘,), which opens the Settings window (below), and after another separator Debug and "Quit koko.spaces". The shortcuts drawn beside New Workspace, Arrange This Workspace and Show All Windows are the current hotkeys, not fixed texts. Back (⌃⌥⌘B), cycle (⌃⌥⌘C) and the workspace moves to the next and previous display (⌃⌥⌘⇧→, ⌃⌥⌘⇧←) have no menu item.
 

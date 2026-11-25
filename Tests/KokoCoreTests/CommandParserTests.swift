@@ -287,8 +287,13 @@ struct CommandParserTests {
             ["show-all", "--dry-run", "--json", "--if-rev", "1:2"],
             .socket(.showAll(isDryRun: true, ifRevision: "1:2"), json: true)
         ),
+        (["show-all", "--off"], .socket(.showAll(off: true, isDryRun: false, ifRevision: nil), json: false)),
+        (
+            ["show-all", "--json", "--off", "--dry-run"],
+            .socket(.showAll(off: true, isDryRun: true, ifRevision: nil), json: true)
+        ),
     ])
-    func `rename sends the name as typed and show-all takes only the mutation flags`(
+    func `rename sends the name as typed and show-all takes --off and the mutation flags`(
         arguments: [String], expected: CommandParser.Parsed
     ) {
         #expect(CommandParser.parse(arguments) == expected)
@@ -305,6 +310,7 @@ struct CommandParserTests {
         (["show-all", "--yes"], "unknown option for show-all: --yes"),
         (["show-all", "--display", "main"], "unknown option for show-all: --display"),
         (["show-all", "2"], "show-all takes no arguments: 2"),
+        (["switch", "2", "--off"], "unknown option for switch: --off"),
     ])
     func `delete without --yes is a usage error, with --dry-run it is not`(arguments: [String], problem: String) {
         expectUsage(arguments, problem: problem)

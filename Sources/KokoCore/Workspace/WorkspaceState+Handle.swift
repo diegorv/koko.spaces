@@ -23,7 +23,10 @@ extension WorkspaceState {
         }
         let before = accordionLayouts()
         let barMovedBefore = windows.mapValues(\.barMovedFrom)
-        let effects = relayoutAccordions(since: before, effects: apply(event))
+        let wasShowingAll = desk.view == .showingAll
+        var applied = apply(event)
+        if wasShowingAll, desk.view != .showingAll, announcesShowAllEnded(event) { applied.append(Self.showAllEnded) }
+        let effects = relayoutAccordions(since: before, effects: applied)
         // A move below the bar in this event changed the value; keep that one.
         for case .restore(let key, _, _) in effects where windows[key]?.barMovedFrom == barMovedBefore[key] ?? nil {
             windows[key]?.barMovedFrom = nil
@@ -153,7 +156,7 @@ extension WorkspaceState {
         case .rename(let workspace, let name):
             return rename(workspace, to: name)
         case .showAll:
-            return showAll()
+            return desk.view == .showingAll ? endShowAll() : showAll()
         case .delete(let workspace, let display):
             let connected = display.flatMap { id in displays.contains { $0.id == id } ? id : nil }
             return (connected ?? targetDisplay).map { delete(workspace, on: $0) } ?? []
@@ -161,6 +164,17 @@ extension WorkspaceState {
             return track(pointer)
         case .quit:
             return quit()
+        }
+    }
+
+    /// Whether `event`, when it took the desk out of show all, says so in
+    /// the HUD: every hotkey, menu row and URL that ends it as a by-product
+    /// does (the CLI refuses those during show all). The toggle itself, a
+    /// launch and a display change end it on their own terms, silently.
+    private func announcesShowAllEnded(_ event: Event) -> Bool {
+        switch event {
+        case .showAll, .launched, .observed: false
+        default: true
         }
     }
 

@@ -57,10 +57,13 @@ package enum CommandResolver {
     /// the commands that do each thing the hotkey's focus-only move could
     /// have meant: `move-workspace` or `swap` to bring it here,
     /// `focus-display` to go there. The hotkey keeps that move: the reducer
-    /// still makes it, so only the CLI refuses here.
+    /// still makes it, so only the CLI refuses here. Show all refuses it
+    /// first (`showAllIsOn`), as it refuses every command that would move
+    /// windows.
     package static func resolveSwitch(
         workspace workspaceSelector: String, display displaySelector: String?, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
+        if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let display: DisplayID
         let workspace: Workspace
         switch self.display(displaySelector, in: state) {
@@ -95,9 +98,10 @@ package enum CommandResolver {
         state.displays.first { $0.id == display }?.name ?? display.key
     }
 
-    /// `koko move-workspace`: the display first, then the workspace, then
-    /// where the workspace is shown. On that display already: no events, so
-    /// show all, build mode and the name prompt stay and no focus moves. On
+    /// `koko move-workspace`: show all first (`showAllIsOn`), then the
+    /// display, then the workspace, then where the workspace is shown. On
+    /// that display already: no events, so build mode and the name prompt
+    /// stay and no focus moves. On
     /// no display: `switchTo` there, a numbered workspace too, as
     /// `koko switch` does to a hidden workspace. On another display:
     /// `moveWorkspaceToDisplay` from that display to this one, whose
@@ -106,6 +110,7 @@ package enum CommandResolver {
     package static func resolveMoveWorkspace(
         workspace workspaceSelector: String, display displaySelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
+        if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let display: DisplayID
         let workspace: Workspace
         switch self.display(displaySelector, in: state) {
@@ -130,7 +135,7 @@ package enum CommandResolver {
                 resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted(workspace))))
     }
 
-    /// `koko swap`: the display first, then the workspace, then where the
+    /// `koko swap`: show all, the display, the workspace, then where the
     /// workspace is shown, as `move-workspace` resolves them. On that
     /// display already: no events. On another display:
     /// `swapShownWorkspaces` from that display to this one. On no display:
@@ -139,6 +144,7 @@ package enum CommandResolver {
     package static func resolveSwap(
         workspace workspaceSelector: String, display displaySelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
+        if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let display: DisplayID
         let workspace: Workspace
         switch self.display(displaySelector, in: state) {
@@ -164,16 +170,17 @@ package enum CommandResolver {
                 resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted(workspace))))
     }
 
-    /// `koko send`: the workspace first, so a typo is named even with no
-    /// front window, which the hotkey stays silent on; then its number, then
-    /// the front window of the target display (`frontWindow(on:)`, the
-    /// rule's own guard). A send to the front window's own workspace
-    /// resolves to no events. During show all a send goes through, as the
-    /// hotkey's does. `display` is the target display, also when the window
+    /// `koko send`: show all first (`showAllIsOn`; the hotkey's send goes
+    /// through), then the workspace, so a typo is named even with no front
+    /// window, which the hotkey stays silent on; then its number, then the
+    /// front window of the target display (`frontWindow(on:)`, the rule's
+    /// own guard). A send to the front window's own workspace resolves to
+    /// no events. `display` is the target display, also when the window
     /// lands on another one, which the rule itself announces.
     package static func resolveSend(
         workspace workspaceSelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
+        if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let workspace: Workspace
         switch self.workspace(workspaceSelector, in: state) {
         case .success(let resolved): workspace = resolved
@@ -201,7 +208,7 @@ package enum CommandResolver {
     package static func resolveZone(
         _ number: Int, seats: Bool = false, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
-        guard state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
+        if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         guard let display = state.targetDisplay, state.zone(number, on: display) != nil else {
             return .failure(noSuchZone(number, on: state.targetDisplay, in: state))
         }
@@ -220,8 +227,9 @@ package enum CommandResolver {
                         variant: seats || state.seatsOnSnap(on: display) ? workspace.activeVariant : nil))))
     }
 
-    /// `koko send --window`: the window `key` first (`no_such_window` lists
-    /// every tracked key, ascending; a window left alone is refused), then
+    /// `koko send --window`: show all first, as for `send`, then the window
+    /// `key` (`no_such_window` lists every tracked key, ascending; a window
+    /// left alone is refused), then
     /// the workspace, by any selector, so an unnumbered workspace is reached
     /// by `id:`. A send to the window's own workspace resolves to no events.
     /// `display` is the display that shows the window afterwards
@@ -230,6 +238,7 @@ package enum CommandResolver {
     package static func resolveSend(
         window key: Int, workspace workspaceSelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
+        if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let source: Int
         let member: Member
         switch window(key, in: state) {
@@ -271,7 +280,7 @@ package enum CommandResolver {
         case .success(let resolved): member = resolved.member
         case .failure(let failure): return .failure(failure)
         }
-        guard state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
+        if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let windowKey = WindowKey(rawValue: key)
         guard let target = state.zoneTarget(of: windowKey) else {
             return .failure(refused("window \(key) is not shown; switch to its workspace first"))
@@ -408,7 +417,8 @@ package enum CommandResolver {
                 resolution: CommandResolution(display: nil, isFocusOnly: false, acted: acted(workspace))))
     }
 
-    /// `koko delete`: the display first, then the workspace, then the
+    /// `koko delete`: show all first (`showAllIsOn`), then the display,
+    /// then the workspace, then the
     /// delete confirmation's model for that display, which is nil exactly
     /// when `deleteDestination` is: no more workspaces than displays, or the
     /// workspace the name prompt's Cancel returns to. Its `detail`, the
@@ -417,6 +427,7 @@ package enum CommandResolver {
     package static func resolveDelete(
         workspace workspaceSelector: String, display displaySelector: String?, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
+        if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let display: DisplayID
         let workspace: Workspace
         switch self.display(displaySelector, in: state) {
@@ -436,13 +447,19 @@ package enum CommandResolver {
                 resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted(workspace))))
     }
 
-    /// `koko show-all`: always the `showAll` event, with no display. A second
-    /// show all changes nothing, so it answers `changed: false`.
-    package static func resolveShowAll() -> Result<Resolved, CommandReply.Failure> {
-        .success(Resolved(events: [.showAll], resolution: CommandResolution(display: nil, isFocusOnly: false)))
+    /// `koko show-all`, and with `off` (`--off`) its end: the `showAll`
+    /// event, which toggles, only when it changes the view; otherwise no
+    /// events, so the reply is `changed: false`. No display.
+    package static func resolveShowAll(off: Bool, in state: WorkspaceState) -> Result<Resolved, CommandReply.Failure> {
+        let isShowingAll = state.desk.view == .showingAll
+        return .success(
+            Resolved(
+                events: off == isShowingAll ? [.showAll] : [],
+                resolution: CommandResolution(display: nil, isFocusOnly: false)))
     }
 
-    /// `koko new`: the display, then `createWorkspace` on it with the name
+    /// `koko new`: show all first (`showAllIsOn`), then the display, then
+    /// `createWorkspace` on it with the name
     /// as typed, for the core to trim; a nil or blank name gives
     /// "Workspace n". The core lets names repeat. The reply's `workspace`
     /// is not known until the events ran: the Engine fills it in with
@@ -450,6 +467,7 @@ package enum CommandResolver {
     package static func resolveNew(
         name: String?, display displaySelector: String?, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
+        if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let display: DisplayID
         switch self.display(displaySelector, in: state) {
         case .success(let resolved): display = resolved
@@ -612,9 +630,7 @@ package enum CommandResolver {
         }
         guard workspace.variants.count > 1 else { return .failure(refused("a workspace keeps one variant")) }
         let isActive = index == workspace.activeVariant
-        guard !isActive || display == nil || state.desk.view != .showingAll else {
-            return .failure(refused("show all is on"))
-        }
+        if isActive, display != nil, let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         return .success(
             Resolved(
                 events: [.removeVariant(index, in: workspace.id)], messages: isActive ? [zoneIDsChanged] : [],
@@ -888,15 +904,24 @@ package enum CommandResolver {
         case .failure(let failure): return .failure(failure)
         }
         let display = state.desk.shown.first { $0.value == workspace.id }?.key
-        guard !refusesShowAll || display == nil || state.desk.view != .showingAll else {
-            return .failure(refused("show all is on"))
-        }
+        if refusesShowAll, display != nil, let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         return .success((workspace, display))
     }
 
     private static func refused(_ message: String) -> CommandReply.Failure {
         CommandReply.Failure(code: .refused, message: message, choices: [])
     }
+
+    /// The refusal of a command that would move windows during show all
+    /// (`switch`, `move-workspace`, `swap`, `new`, `delete`, `send`,
+    /// `zone`, and `template`, `variant` or an active `variant-delete` on a
+    /// shown workspace), naming the way out; nil outside show all. Hotkeys
+    /// still end show all; only the CLI asks for it to end first.
+    private static func showAllRefusal(in state: WorkspaceState) -> CommandReply.Failure? {
+        state.desk.view == .showingAll ? refused(showAllIsOn) : nil
+    }
+
+    private static let showAllIsOn = "show all is on; run koko show-all --off first"
 
     /// `focused` (and nil) is the target display, `main` the main display,
     /// `1`...`n` counts `displaysInReadingOrder`, and anything else is a

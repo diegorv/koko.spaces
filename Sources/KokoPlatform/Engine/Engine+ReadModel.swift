@@ -78,9 +78,9 @@ extension Engine {
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveDelete(workspace: workspace, display: display, in: state)
             }
-        case .showAll(let isDryRun, let ifRevision):
-            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { _ in
-                CommandResolver.resolveShowAll()
+        case .showAll(let off, let isDryRun, let ifRevision):
+            return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+                CommandResolver.resolveShowAll(off: off, in: state)
             }
         case .new(let name, let display, let isDryRun, let ifRevision):
             return await commandReply(

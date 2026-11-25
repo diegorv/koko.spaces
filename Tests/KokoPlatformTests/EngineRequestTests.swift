@@ -638,19 +638,68 @@ struct EngineRequestTests {
         #expect(CommandTransportResult.reply(reply).exitStatus == 4)
     }
 
-    /// The hotkey's focus-only move would end show all; the refused CLI
-    /// switch sends no event, so show all stays on.
-    @Test func `a refused switch to a workspace the other display shows leaves show all on`() async throws {
+    /// A CLI command that would move windows, as sent during show all.
+    enum MoveRequest: CaseIterable, Sendable {
+        case `switch`, moveWorkspace, swap, send, sendWindow, new, delete, template, variant, variantDeleteActive,
+            zone, zoneWindow
+
+        func request(isDryRun: Bool) -> CommandRequest {
+            switch self {
+            case .switch: .switch(workspace: "3", display: nil, isDryRun: isDryRun, ifRevision: nil)
+            case .moveWorkspace: .moveWorkspace(workspace: "3", display: "main", isDryRun: isDryRun, ifRevision: nil)
+            case .swap: .swap(workspace: "2", display: "main", isDryRun: isDryRun, ifRevision: nil)
+            case .send: .send(workspace: "3", isDryRun: isDryRun, ifRevision: nil)
+            case .sendWindow: .send(workspace: "3", window: 1, isDryRun: isDryRun, ifRevision: nil)
+            case .new: .new(name: "Mail", display: nil, isDryRun: isDryRun, ifRevision: nil)
+            case .delete: .delete(workspace: "3", display: nil, isDryRun: isDryRun, ifRevision: nil)
+            case .template: .template(name: "Halves", workspace: "1", isDryRun: isDryRun, ifRevision: nil)
+            case .variant: .variant(variant: "1", workspace: "1", isDryRun: isDryRun, ifRevision: nil)
+            case .variantDeleteActive:
+                .variantDelete(variant: "wide", workspace: "1", isDryRun: isDryRun, ifRevision: nil)
+            case .zone: .zone(number: 1, isDryRun: isDryRun, ifRevision: nil)
+            case .zoneWindow: .zone(number: 1, window: 1, isDryRun: isDryRun, ifRevision: nil)
+            }
+        }
+    }
+
+    /// The hotkeys still end show all; the CLI refuses instead and sends no
+    /// event, so show all stays on and no window moves.
+    @Test(.timeLimit(.minutes(1)), arguments: MoveRequest.allCases, [false, true])
+    func `a command that would move windows during show all is refused, names the way out and sends no event`(
+        _ command: MoveRequest, isDryRun: Bool
+    ) async throws {
         let engine = try await arrangementAWithAHiddenWorkspace()
         defer { engine.finish() }
+        // Only a workspace with a second variant can delete its active one;
+        // variant-add makes the new variant, "wide", the active one.
+        let hasSecondVariant = command == .variantDeleteActive
+        if hasSecondVariant {
+            _ = await engine.reply(
+                to: .variantAdd(name: "wide", workspace: "1", isDryRun: false, ifRevision: nil), app: app)
+        }
         engine.send(.showAll)
         let revision = try #require(await engine.read { $1 })
+        await engine.waitForEffects()
+        let (writes, calls, state) = (file.writeCount, windowSystem.calls, engine.state)
 
-        let reply = await engine.reply(to: switching("2", display: "main"), app: app)
+        let reply = await engine.reply(to: command.request(isDryRun: isDryRun), app: app)
+        await engine.waitForEffects()
 
-        #expect(revision == "68444:4")
-        #expect(reply == shownOnTheAW(revision: revision))
+        #expect(revision == (hasSecondVariant ? "68444:5" : "68444:4"))
+        let workspace1 = engine.state.workspaces.first { $0.id == WorkspaceID(rawValue: 1) }
+        #expect(workspace1?.variants.count == (hasSecondVariant ? 2 : 1))
+        #expect(
+            reply
+                == CommandReply(
+                    app: app,
+                    outcome: .failure(
+                        .init(code: .refused, message: "show all is on; run koko show-all --off first", choices: []),
+                        revision: revision)))
+        #expect(engine.state == state)
         #expect(engine.state.desk.view == .showingAll)
+        #expect(windowSystem.calls == calls)
+        #expect(file.writeCount == writes)
+        #expect(CommandTransportResult.reply(reply).exitStatus == 4)
     }
 
     @Test func `a dry-run switch moves no window and keeps the revision`() async throws {
@@ -1481,7 +1530,11 @@ struct EngineRequestTests {
         }
     }
 
-    @Test func `koko show-all restores every parked window and a second show-all changes nothing`() async throws {
+    @Test
+    func
+        `koko show-all restores every parked window, a second show-all changes nothing, and --off ends it once`()
+        async throws
+    {
         let engine = await launchedEngine()
         defer { engine.finish() }
         engine.send(.newWorkspace)
@@ -1509,6 +1562,29 @@ struct EngineRequestTests {
 
         #expect(second == mutated(changed: false, revision: "68444:3", display: nil))
         #expect(windowSystem.calls.count == afterFirst)
+
+        let dryOff = await engine.reply(to: .showAll(off: true, isDryRun: true, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(dryOff == mutated(changed: true, revision: "68444:3", display: nil, isDryRun: true))
+        #expect(windowSystem.calls.count == afterFirst)
+
+        let off = await engine.reply(to: .showAll(off: true, isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(off == mutated(changed: true, revision: "68444:4", display: nil))
+        #expect(await engine.readModel()?.showingAll == false)
+        let parked = moves(windowSystem.calls[afterFirst...]).map { call -> LiveBinding? in
+            if case .park(let binding, _) = call { binding } else { nil }
+        }
+        #expect(parked == [terminal11, terminal12])
+
+        let afterOff = windowSystem.calls.count
+        let again = await engine.reply(to: .showAll(off: true, isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        #expect(again == mutated(changed: false, revision: "68444:4", display: nil))
+        #expect(windowSystem.calls.count == afterOff)
     }
 
     @Test func `koko rename to the name it has answers changed false`() async throws {

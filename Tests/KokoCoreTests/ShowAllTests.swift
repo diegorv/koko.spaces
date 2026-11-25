@@ -70,19 +70,77 @@ struct ShowAllTests {
         #expect(state.windows[key(2)]?.visibility == .shown(frame: notesFrame))
     }
 
-    @Test func `show all restores a parked window that is left alone too, and a second show all changes nothing`() {
+    @Test func `show all restores a parked window that is left alone too, and a second show all ends it`() {
         var state = twoWorkspaces()
         _ = state.handle(observed(notesMinimized: true))
         expectInvariantsHold(state)
         #expect(state.windows[key(2)]?.isLeftAlone == true)
 
         let effects = state.handle(.showAll)
+        expectInvariantsHold(state)
         let again = state.handle(.showAll)
 
         expectInvariantsHold(state)
         #expect(effects == [.restore(window: key(2), binding: notes21, frame: notesFrame)])
-        #expect(again == [])
-        #expect(state.desk.view == .showingAll)
+        #expect(again == [.focus(window: key(1), binding: terminal11)])
+        #expect(state.desk.view == .normal)
+    }
+
+    @Test
+    func
+        `show all again ends it, parks the other workspaces' windows and focuses the front window, not one it just parked`()
+    {
+        var state = twoWorkspaces()
+        _ = state.handle(.showAll)
+        _ = state.handle(.activated(pid: 502, focusedWindow: 21))
+        expectInvariantsHold(state)
+        let workspaces = state.workspaces.map(\.members)
+
+        let effects = state.handle(.showAll)
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .park(window: key(2), binding: notes21, position: parkPoint),
+                .focus(window: key(1), binding: terminal11),
+            ])
+        #expect(
+            state.desk
+                == Desk(shown: [main: workspace1], previous: [main: workspace2], view: .normal))
+        #expect(state.workspaces.map(\.members) == workspaces)
+        #expect(state.windows[key(2)]?.visibility == .parked(lastShown: notesFrame))
+    }
+
+    @Test func `a switch hotkey during show all ends it and says so in the HUD`() {
+        var state = twoWorkspaces()
+        _ = state.handle(.showAll)
+
+        let effects = state.handle(.switchToNumber(2, display: nil))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .park(window: key(1), binding: terminal11, position: parkPoint),
+                .focus(window: key(2), binding: notes21),
+                .announce("Show all ended"),
+            ])
+        #expect(state.desk.view == .normal)
+    }
+
+    @Test func `new workspace during show all ends it and says so in the HUD`() {
+        var state = twoWorkspaces()
+        _ = state.handle(.showAll)
+
+        let effects = state.handle(.newWorkspace)
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .park(window: key(1), binding: terminal11, position: parkPoint),
+                .park(window: key(2), binding: notes21, position: parkPoint),
+                .announce("Show all ended"),
+            ])
+        #expect(state.desk.view == .building)
     }
 
     @Test func `a switch after show all parks again according to the target`() {
@@ -100,13 +158,17 @@ struct ShowAllTests {
             otherEffects == [
                 .park(window: key(1), binding: terminal11, position: parkPoint),
                 .focus(window: key(2), binding: notes21),
+                .announce("Show all ended"),
             ])
         #expect(
             toOther.desk
                 == Desk(
                     shown: [Fixtures.mainDisplay.id: workspace2], previous: [Fixtures.mainDisplay.id: workspace1],
                     view: .normal))
-        #expect(activeEffects == [.park(window: key(2), binding: notes21, position: parkPoint)])
+        #expect(
+            activeEffects == [
+                .park(window: key(2), binding: notes21, position: parkPoint), .announce("Show all ended"),
+            ])
         #expect(toActive.desk.view == .normal)
         #expect(toActive.desk.shown[main] == workspace1)
     }
@@ -119,7 +181,8 @@ struct ShowAllTests {
         let effects = state.handle(.setBuildMode(true))
 
         expectInvariantsHold(state)
-        #expect(effects == [.park(window: key(2), binding: notes21, position: parkPoint)])
+        #expect(
+            effects == [.park(window: key(2), binding: notes21, position: parkPoint), .announce("Show all ended")])
         #expect(state.desk.view == .building)
     }
 
@@ -206,7 +269,10 @@ struct ShowAllTests {
         let switchEffects = state.handle(.switchTo(workspace1))
 
         expectInvariantsHold(state)
-        #expect(switchEffects == [.park(window: key(2), binding: notes21, position: parkPoint)])
+        #expect(
+            switchEffects == [
+                .park(window: key(2), binding: notes21, position: parkPoint), .announce("Show all ended"),
+            ])
         #expect(state.windows[key(3)]?.visibility == .shown(frame: safariFrame))
     }
 
@@ -236,6 +302,7 @@ struct ShowAllTests {
             switchEffects == [
                 .park(window: key(1), binding: terminal11, position: parkPoint),
                 .park(window: key(2), binding: notes21, position: parkPoint),
+                .announce("Show all ended"),
             ])
     }
 

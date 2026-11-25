@@ -83,6 +83,30 @@ struct EngineMenuTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func `choosing Show All Windows during show all ends it, as ⌃⌥⌘0 does, and parks the hidden windows again`()
+        async
+    {
+        let engine = await launchedEngine()
+        let loop = Task { await engine.run() }
+        engine.choose(.newWorkspace)
+        engine.choose(.showAll)
+        await waitUntil { engine.state.desk.view == .showingAll }
+        await waitUntil { windowSystem.calls.contains(.restore(terminal12, vimFrame)) }
+        let callsBefore = windowSystem.calls.count
+
+        engine.choose(.showAll)
+        engine.finish()
+        await loop.value
+
+        #expect(engine.state.desk.view == .normal)
+        // Workspace 2 has no window, so the keyboard goes to koko itself.
+        #expect(
+            Array(windowSystem.calls.dropFirst(callsBefore)) == [
+                .park(terminal11, parkPoint), .park(terminal12, parkPoint), .activateKoko,
+            ])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func
         `choosing a workspace row sends its switch, and each app's effects reach the window system as restores, parks, focus`()
         async throws

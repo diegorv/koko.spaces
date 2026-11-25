@@ -171,7 +171,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:22-30`, `Sourc
 
 `corner case` · `tested`
 
-Entering build mode while show all is on ends show all: the windows of other workspaces are parked again and the desk shows the active workspace in build mode.
+Entering build mode while show all is on ends show all: the windows of other workspaces are parked again, the desk shows the active workspace in build mode, and the HUD shows "Show all ended".
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:27-29`, `ShowAllTests.entering build mode ends show all and parks the other workspaces' windows`, `BuildModeTests.entering build mode during show all parks every window of other workspaces again`.
 

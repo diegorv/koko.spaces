@@ -137,6 +137,10 @@ struct CommandRequestTests {
             #"{"command":"delete","dryRun":false,"protocol":1,"workspace":"id:9"}"#
         ),
         (.showAll(isDryRun: false, ifRevision: nil), #"{"command":"show-all","dryRun":false,"protocol":1}"#),
+        (
+            .showAll(off: true, isDryRun: false, ifRevision: nil),
+            #"{"command":"show-all","dryRun":false,"off":true,"protocol":1}"#
+        ),
     ])
     func `rename, delete and show-all encode their arguments and flags as one sorted line`(
         request: CommandRequest, expected: String

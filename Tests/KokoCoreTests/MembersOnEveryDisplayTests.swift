@@ -394,7 +394,7 @@ struct MembersOnEveryDisplayTests {
         let effects = state.handle(.switchTo(workspace1))
 
         expectInvariantsHold(state)
-        #expect(effects == [])
+        #expect(effects == [.announce("Show all ended")])
         #expect(state.windows[notesKey]?.display == macBook)
     }
 

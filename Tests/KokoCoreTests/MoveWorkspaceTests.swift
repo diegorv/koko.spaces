@@ -348,7 +348,8 @@ struct MoveWorkspaceTests {
         #expect(state.windows[key(3)]?.visibility == .parked(lastShown: mailFrame))
         #expect(state.windows[key(2)]?.visibility == notesBefore.map { .parked(lastShown: $0) })
         #expect(effects.contains { if case .park(let window, _, _) = $0 { window == key(3) } else { false } })
-        #expect(effects.dropLast().last == .focus(window: key(1), binding: terminal11))
+        #expect(effects.dropLast(2).last == .focus(window: key(1), binding: terminal11))
+        #expect(effects.last == .announce("Show all ended"))
     }
 
     @Test

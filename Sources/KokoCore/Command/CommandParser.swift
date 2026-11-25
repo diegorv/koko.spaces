@@ -318,18 +318,20 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
-    /// `show-all [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `show-all [--off] [--dry-run] [--if-rev <revision>] [--json]`.
     private static func parseShowAll(_ arguments: [String]) -> Parsed {
         if arguments.contains("--help") || arguments.contains("-h") { return .help }
         let flags: MutationFlags
-        switch MutationFlags.read(arguments, command: "show-all", valueFlags: ["--if-rev"]) {
+        switch MutationFlags.read(arguments, command: "show-all", valueFlags: ["--if-rev"], acceptsOff: true) {
         case .success(let read): flags = read
         case .failure(let problem): return .usage(problem: problem.text)
         }
         guard flags.operands.isEmpty else {
             return .usage(problem: "show-all takes no arguments: \(flags.operands.joined(separator: " "))")
         }
-        return .socket(.showAll(isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"]), json: flags.json)
+        return .socket(
+            .showAll(off: flags.isOff, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"]), json: flags.json
+        )
     }
 
     /// `new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
@@ -736,6 +738,8 @@ package enum CommandParser {
         var isSeating = false
         /// `--gather`, which only a command that `acceptsGather` reads.
         var isGathering = false
+        /// `--off`, which only a command that `acceptsOff` reads.
+        var isOff = false
         /// The value given to each flag that takes one; the last wins.
         var values: [String: String] = [:]
         /// The arguments that are not flags, in order.
@@ -747,7 +751,7 @@ package enum CommandParser {
         static func read(
             _ arguments: [String], command: String, valueFlags: Set<String>, acceptsYes: Bool = false,
             acceptsOverwrite: Bool = false, acceptsClear: Bool = false, acceptsSeat: Bool = false,
-            acceptsGather: Bool = false
+            acceptsGather: Bool = false, acceptsOff: Bool = false
         ) -> Result<Self, Problem> {
             var flags = MutationFlags()
             var remaining = arguments[...]
@@ -760,6 +764,7 @@ package enum CommandParser {
                 case "--clear" where acceptsClear: flags.isClearing = true
                 case "--seat" where acceptsSeat: flags.isSeating = true
                 case "--gather" where acceptsGather: flags.isGathering = true
+                case "--off" where acceptsOff: flags.isOff = true
                 case "--":
                     flags.operands.append(contentsOf: remaining)
                     return .success(flags)

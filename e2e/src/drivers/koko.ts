@@ -344,7 +344,8 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
     /** The display is the operand, not `--display`. */
     focusDisplay: (display: DisplaySel, o?: MutateOpts) => mutate(["focus-display", display], o),
     rename: (ws: WsSel, name: string, o?: MutateOpts) => mutate(["rename", sel(ws), name], o),
-    showAll: (o?: MutateOpts) => mutate(["show-all"], o),
+    /** `off` ends show all (`--off`); while show all is on, commands that would move windows are refused. */
+    showAll: (o: MutateOpts & { off?: boolean } = {}) => mutate(["show-all", ...(o.off === true ? ["--off"] : [])], o),
     deleteWorkspace: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["delete", sel(ws), "--yes", ...on(display)], o),
     variantAdd: (name: string, ws: WsSel, o?: MutateOpts) => mutate(["variant-add", name, ...of(ws)], o),
     variantRename: (v: string | number, name: string, ws: WsSel, o?: MutateOpts) => mutate(["variant-rename", String(v), name, ...of(ws)], o),

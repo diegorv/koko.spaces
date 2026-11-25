@@ -106,6 +106,7 @@ struct BuildModeTests {
             effects == [
                 .park(window: key(1), binding: terminal11, position: parkPoint),
                 .park(window: key(2), binding: terminal12, position: parkPoint),
+                .announce("Show all ended"),
             ])
         #expect(
             state.desk

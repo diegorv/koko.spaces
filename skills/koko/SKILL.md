@@ -20,7 +20,7 @@ Words: a **workspace** is a numbered, named group of windows; each **display** s
    - variant: `variants[].number`, chosen by its `zones` and their seated `apps`, not by name alone.
    - template: chosen by its `zones` in `koko templates`, not by name alone.
    - display: its key, `displays[].id`. Map the owner's name for a display ("the Dell") through `displays[].name`.
-   - `showingAll: true` means `zone` is refused until a `switch` ends show all.
+   - `showingAll: true` means every command that would move windows (`switch`, `move-workspace`, `swap`, `new`, `delete`, `send`, `zone`, and `template` or `variant` on a shown workspace) is refused with "show all is on; run koko show-all --off first". Run `koko show-all --off` first, not a `switch`.
 4. Check the plan: run each command with `--dry-run --json`. The reply's `changed` and `display` say what it would do, and `acted` names the workspace (`id`, `name`, `number`), window (`key`, `app`) and variant (`number`, `name`) it would act on, each only when the command has one. Check that `acted` names the target you meant; if not, change the command before acting.
 5. Act: run it with `--if-rev <revision> --json`, the revision just read. Check `acted` in the reply again. Each reply carries a new `revision`; pass that one to the next command.
 6. On `revision_conflict` (exit 5), go back to step 2: read `koko state` and plan again from the new state. Never resend the same command unchanged.
@@ -44,7 +44,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko rename <workspace> <name>`; `koko delete <workspace> --yes --display <display>`.
 - `koko renumber <workspace> <n>`: give a workspace number n (1-9); the workspace that held n takes the old number. Rules, preferred displays and variants follow the workspace; no window moves. Read `koko state` again before using a number selector.
 - `koko save <name> [--overwrite] --workspace <workspace>`: store a workspace's zones as a template.
-- `koko show-all`: bring every window on screen; a `switch` ends it.
+- `koko show-all`: bring every window on screen; `koko show-all --off` ends it. Each replies `changed: false` when the view is already that way.
 - `koko templates`: the templates and their zones.
 - `koko rules`: the app rules (`appRules`, each an app's bundle id and a workspace number) and the preferred displays (`preferredDisplays`, each a workspace number and a display key).
 - `koko rule-set <bundle-id> <workspace>`, `koko rule-remove <bundle-id>`: make the app's new windows join a workspace, or stop.

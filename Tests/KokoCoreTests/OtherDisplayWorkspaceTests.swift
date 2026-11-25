@@ -77,7 +77,8 @@ struct OtherDisplayWorkspaceTests {
         let effects = state.handle(.switchToNumber(2, display: nil))
 
         expectInvariantsHold(state)
-        #expect(effects == ownEffects + [.activateKoko])
+        let hud: [Effect] = mode == "show all" ? [.announce("Show all ended")] : []
+        #expect(effects == ownEffects.dropLast(hud.count) + [.activateKoko] + hud)
         #expect(state == expected)
         #expect(state.desk.view == .normal)
         #expect(state.namePrompt == nil)

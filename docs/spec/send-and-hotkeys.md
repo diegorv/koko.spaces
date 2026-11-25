@@ -17,7 +17,7 @@ The default hotkeys:
 | ⌃⌥⌘F1 … ⌃⌥⌘F9 | Put the front window in the zone with that number | this file, and [Zones](zones-drag-and-snap.md) |
 | ⌃⌥⌘N | Create a new workspace (name prompt, then build mode) | [Workspaces](workspaces.md) |
 | ⌃⌥⌘M | Enter build mode, or leave it while building | [Build mode](build-mode-and-templates.md) |
-| ⌃⌥⌘0 | Show all | [Switching](switching-and-show-all.md) |
+| ⌃⌥⌘0 | Show all; again to end it | [Switching](switching-and-show-all.md#how-show-all-ends) |
 | ⌃⌥⌘B | Switch the focused display back to its previous workspace; again to come back | [Switching](switching-and-show-all.md) |
 | ⌃⌥⌘C | Bring forward the next window stacked in the front window's zone | this file |
 | ⌃⌥⌘L | Arrange the focused display's workspace by its next variant, the first after the last | [Build mode](build-mode-and-templates.md), "Variants" |
@@ -93,7 +93,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `SendTe
 
 `core` · `tested`
 
-⌃⌥⌘ and a digit does exactly what choosing that workspace in the menu does (see [Switching](switching-and-show-all.md)). With no workspace behind the digit, the HUD shows "No workspace n" and nothing changes. The digit of the active workspace re-asserts the desk, and that also ends build mode, show all and an open name prompt (see [Switching](switching-and-show-all.md)). A workspace without a number (a tenth one) has no hotkey and is reached from the menu. The bar's workspace pills reach the same numbered switch through a URL (see [Bar bridge](bar-bridge.md)).
+⌃⌥⌘ and a digit does exactly what choosing that workspace in the menu does (see [Switching](switching-and-show-all.md)). With no workspace behind the digit, the HUD shows "No workspace n" and nothing changes. The digit of the active workspace re-asserts the desk, and that also ends build mode, show all and an open name prompt (see [Switching](switching-and-show-all.md)). A switch hotkey that ends show all shows "Show all ended" in the HUD; `koko switch` is refused during show all instead (see [How show all ends](switching-and-show-all.md#how-show-all-ends)). A workspace without a number (a tenth one) has no hotkey and is reached from the menu. The bar's workspace pills reach the same numbered switch through a URL (see [Bar bridge](bar-bridge.md)).
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:4-9`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:22-29`, `SendTests.switching to a number no workspace has announces it and changes nothing`, `SendTests.switching to a number does what switching to its workspace does`, `BuildModeTests.a switch to the active workspace while building ends build mode too`, `EngineHotkeyTests.a pressed hotkey becomes its event in the stream`
 
@@ -180,7 +180,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:34-40`, `Sources
 
 `corner case` · `tested`
 
-During show all the membership moves at once, but the window stays on screen and koko focuses nothing. When show all ends with a switch, it is parked unless the switch goes to the workspace it was sent to; the test ends show all with a switch to the workspace you were on, which parks it. A send to the workspace another display shows still restores the window onto that display at once, with that display as its own, so it stays there when show all ends. See [Show all](switching-and-show-all.md).
+During show all the membership moves at once, but the window stays on screen and koko focuses nothing. The send hotkey does not end show all. When show all ends (⌃⌥⌘0 again, `koko show-all --off`, or a switch), it is parked unless the workspace it was sent to is shown then; the test ends show all with a switch to the workspace you were on, which parks it. A send to the workspace another display shows still restores the window onto that display at once, with that display as its own, so it stays there when show all ends. See [Show all](switching-and-show-all.md).
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:53-58`, `ShowAllTests.sending the front window during show all moves its membership and parks it only when show all ends`, `SendTests."during show all a send to a hidden workspace moves only the membership, and one to the AW2724HF's workspace restores the window there to stay"`
 
