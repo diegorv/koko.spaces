@@ -72,23 +72,37 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["send", "3"],
+            ["send", "3", "--window", "front"],
             CommandParser.Parsed.socket(.send(workspace: "3", isDryRun: false, ifRevision: nil), json: false)
         ),
         (
-            ["send", "--json", "Mail", "--if-rev", "68444:13", "--dry-run"],
+            ["send", "--json", "Mail", "--if-rev", "68444:13", "--window", "front", "--dry-run"],
             .socket(.send(workspace: "Mail", isDryRun: true, ifRevision: "68444:13"), json: true)
         ),
-        (["zone", "2"], .socket(.zone(number: 2, isDryRun: false, ifRevision: nil), json: false)),
+        (["zone", "2", "--window", "front"], .socket(.zone(number: 2, isDryRun: false, ifRevision: nil), json: false)),
         (
-            ["zone", "--dry-run", "12", "--json", "--if-rev", "1:2"],
+            ["zone", "--window", "front", "--dry-run", "12", "--json", "--if-rev", "1:2"],
             .socket(.zone(number: 12, isDryRun: true, ifRevision: "1:2"), json: true)
         ),
     ])
-    func `send takes a workspace and zone a zone number, each with the mutation flags`(
+    func `send takes a workspace and zone a zone number, and --window front is the front-window request`(
         arguments: [String], expected: CommandParser.Parsed
     ) {
         #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["send", "3"], "send needs --window <key> or --window front"),
+        (["send", "3", "--dry-run"], "send needs --window <key> or --window front"),
+        (["send", "--json", "id:10", "--if-rev", "1:2"], "send needs --window <key> or --window front"),
+        (["zone", "2"], "zone needs --window <key> or --window front"),
+        (["zone", "--dry-run", "2"], "zone needs --window <key> or --window front"),
+        (["zone", "2", "--json", "--if-rev", "1:2"], "zone needs --window <key> or --window front"),
+    ])
+    func `send and zone without --window are a usage error, also with --dry-run`(
+        arguments: [String], problem: String
+    ) {
+        expectUsage(arguments, problem: problem)
     }
 
     @Test(arguments: [
@@ -165,6 +179,11 @@ struct CommandParserTests {
             (["send", "3", "--window", "0"], "send needs a window key of 1 or more: 0"),
             (["zone", "1", "--window", "07"], "zone needs a window key of 1 or more: 07"),
             (["zone", "1", "--window", "+7"], "zone needs a window key of 1 or more: +7"),
+            (["send", "3", "--window", "abc"], "send needs a window key of 1 or more: abc"),
+            (["zone", "1", "--window", "0"], "zone needs a window key of 1 or more: 0"),
+            (["send", "3", "--window", "-1"], "--window needs a value"),
+            (["send", "3", "--window", "Front"], "send needs a window key of 1 or more: Front"),
+            (["zone", "1", "--window", "FRONT"], "zone needs a window key of 1 or more: FRONT"),
             (
                 ["zone", "1", "--window", "99999999999999999999"],
                 "zone needs a window key of 1 or more: 99999999999999999999"

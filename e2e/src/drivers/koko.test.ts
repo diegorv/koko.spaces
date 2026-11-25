@@ -63,8 +63,8 @@ async function thrown(p: Promise<unknown>): Promise<Error> {
 }
 
 const help = [
-  "koko send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]",
-  "koko zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]",
+  "koko send <workspace> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]",
+  "koko zone <n> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]",
 ].join("\n");
 const oldHelp = ["koko send <workspace> [--dry-run] [--json]", "koko zone <n> [--dry-run] [--json]"].join("\n");
 

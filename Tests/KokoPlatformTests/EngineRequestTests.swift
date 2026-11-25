@@ -697,7 +697,7 @@ struct EngineRequestTests {
     // MARK: koko send and koko zone
 
     @Test(.timeLimit(.minutes(1)))
-    func `koko zone 1 snaps the front window and answers after the write`() async throws {
+    func `koko zone 1 --window front snaps the front window and answers after the write`() async throws {
         let engine = await launchedEngine()
         defer { engine.finish() }
         engine.send(.activated(pid: 501, focusedWindow: 11))
@@ -734,7 +734,7 @@ struct EngineRequestTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `koko send 2 sends the front window and answers after the write`() async throws {
+    func `koko send 2 --window front sends the front window and answers after the write`() async throws {
         let engine = await launchedEngine()
         defer { engine.finish() }
         engine.send(.newWorkspace)

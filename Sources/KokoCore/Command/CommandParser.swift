@@ -137,7 +137,7 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
-    /// `send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `send <workspace> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]`.
     private static func parseSend(_ arguments: [String]) -> Parsed {
         if let parsed = helpOrDisplay(arguments, command: "send") { return parsed }
         let flags: MutationFlags
@@ -161,7 +161,7 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
-    /// `zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]`,
+    /// `zone <n> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]`,
     /// `n` a whole number of 1 or more written as plain digits. There is no
     /// upper cap: only the app knows how many zones the layout has.
     private static func parseZone(_ arguments: [String]) -> Parsed {
@@ -584,10 +584,15 @@ package enum CommandParser {
             ? "a bundle id cannot be empty or contain spaces" : nil
     }
 
-    /// The `--window` value, a window key's raw value, or nil without the
-    /// flag; anything but a whole number of 1 or more is a usage error.
+    /// The `--window` value, a window key's raw value, or nil for `front`,
+    /// the front window of the focused display the hotkeys act on. The flag
+    /// is required, and anything but `front` or a whole number of 1 or more
+    /// is a usage error.
     private static func windowKey(_ flags: MutationFlags, command: String) -> Result<Int?, MutationFlags.Problem> {
-        guard let value = flags.values["--window"] else { return .success(nil) }
+        guard let value = flags.values["--window"] else {
+            return .failure(MutationFlags.Problem(text: "\(command) needs --window <key> or --window front"))
+        }
+        if value == "front" { return .success(nil) }
         guard let key = wholeNumber(value) else {
             return .failure(MutationFlags.Problem(text: "\(command) needs a window key of 1 or more: \(value)"))
         }

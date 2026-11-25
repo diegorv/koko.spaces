@@ -18,8 +18,8 @@ package enum KokoCommand {
                koko switch <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko move-workspace <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko swap <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
-               koko send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
-               koko zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
+               koko send <workspace> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]
+               koko zone <n> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]
                koko focus <window-key> [--dry-run] [--if-rev <revision>] [--json]
                koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
                koko delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]
@@ -87,17 +87,19 @@ package enum KokoCommand {
         shows is refused: use koko move-workspace. It takes --dry-run, --if-rev and
         --json as koko switch does.
 
-        koko send moves the front window of the focused display to a workspace, as
-        ⌃⌥⌘⇧ and a digit does; the workspace is chosen as for koko switch and must
-        have a number. koko zone puts that window in zone n of the focused display's
-        layout, as ⌃⌥⌘ and F-n does, and is refused during show all. The front window
-        is the window koko last saw focused there: from a terminal koko tracks, it is
-        the terminal's own window. Neither takes --display. Both take --dry-run,
-        --if-rev and --json as koko switch does, and are refused with no front window.
-        With --window <key> (windows[].key in koko state) they act on that window
-        instead, shown or parked, and move no keyboard focus: send then takes any
-        workspace, id:<n> included, and zone uses the layout of the window's own
-        workspace, which a display must show. Agents should prefer --window.
+        koko send moves a window to a workspace, as ⌃⌥⌘⇧ and a digit does; the
+        workspace is chosen as for koko switch. koko zone puts a window in zone n, as
+        ⌃⌥⌘ and F-n does, and is refused during show all. --window is required.
+        With --window <key> (windows[].key in koko state) they act on that window,
+        shown or parked, and move no keyboard focus: send takes any workspace, id:<n>
+        included, and zone uses the layout of the window's own workspace, which a
+        display must show. --window front names the front window of the focused
+        display, the one the hotkeys act on: the window koko last saw focused there,
+        which from a terminal koko tracks is the terminal's own window. send then
+        needs a workspace with a number, zone uses the focused display's layout, the
+        keyboard moves as after the hotkey, and both are refused with no front
+        window. Agents should name a key. Neither takes --display. Both take
+        --dry-run, --if-rev and --json as koko switch does.
 
         koko focus raises the window with that key (windows[].key in koko state)
         and activates its app, on the window's own display; it takes no --display.

@@ -191,11 +191,23 @@ struct KokoCommandTests {
         #expect(outcome.error == "")
         #expect(outcome.output == KokoCommand.help)
         #expect(
-            outcome.output.contains("koko send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]")
+            outcome.output.contains(
+                "koko send <workspace> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]")
         )
-        #expect(outcome.output.contains("koko zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(
+            outcome.output.contains("koko zone <n> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(!didAsk)
         #expect(!didRead)
+    }
+
+    @Test func `help says --window is required on send and zone and what front means, not what omitting it does`() {
+        #expect(KokoCommand.help.contains("--window is required."))
+        #expect(KokoCommand.help.contains("--window front names the front window of the focused"))
+        #expect(KokoCommand.help.contains("display, the one the hotkeys act on"))
+        #expect(KokoCommand.help.contains("which from a terminal koko tracks is the terminal's own window."))
+        #expect(!KokoCommand.help.contains("without --window"))
+        #expect(!KokoCommand.help.contains("Without --window"))
+        #expect(!KokoCommand.help.contains("[--window <key>]"))
     }
 
     @Test(arguments: [["rename", "--help"], ["delete", "3", "-h"], ["show-all", "--help"]])

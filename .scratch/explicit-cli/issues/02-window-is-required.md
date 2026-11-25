@@ -4,15 +4,15 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `koko send <ws>` and `koko zone <n>` without `--window` are usage errors (exit 2) `<command> needs --window <key> or --window front`, before any connection, also with `--dry-run` (CommandParserTests).
-- [ ] `--window front` gives exactly today's no-`--window` request (`window: nil`), so the resolver, Engine and hotkey paths are unchanged (CommandParserTests; CommandRequestTests if the encoding is touched).
-- [ ] `--window <key>` parses as today; `--window 0`, `--window -1`, `--window abc` stay usage errors with today's message, and `front` is accepted only lowercase.
-- [ ] Help: usage lines `koko send <workspace> --window <key|front> …` and `koko zone <n> --window <key|front> …`; the send/zone paragraph says the window is required and what `front` means, and no longer says what happens without it. `KokoCommandTests` updated.
-- [ ] Every caller passes it: `e2e/src` (driver already passes keys; check `windowed` and tests), `scripts/`, `docs/spec/*.md` examples, `skills/koko/SKILL.md` (it already says "Name the window"; make the rule match: no implicit window exists any more).
-- [ ] `docs/spec/cli.md` (`koko send`, `koko zone`, the command table) and `docs/spec/send-and-hotkeys.md` where it describes the CLI forms.
-- [ ] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+- [x] `koko send <ws>` and `koko zone <n>` without `--window` are usage errors (exit 2) `<command> needs --window <key> or --window front`, before any connection, also with `--dry-run` (CommandParserTests).
+- [x] `--window front` gives exactly today's no-`--window` request (`window: nil`), so the resolver, Engine and hotkey paths are unchanged (CommandParserTests; CommandRequestTests if the encoding is touched).
+- [x] `--window <key>` parses as today; `--window 0`, `--window -1`, `--window abc` stay usage errors with today's message, and `front` is accepted only lowercase.
+- [x] Help: usage lines `koko send <workspace> --window <key|front> …` and `koko zone <n> --window <key|front> …`; the send/zone paragraph says the window is required and what `front` means, and no longer says what happens without it. `KokoCommandTests` updated.
+- [x] Every caller passes it: `e2e/src` (driver already passes keys; check `windowed` and tests), `scripts/`, `docs/spec/*.md` examples, `skills/koko/SKILL.md` (it already says "Name the window"; make the rule match: no implicit window exists any more).
+- [x] `docs/spec/cli.md` (`koko send`, `koko zone`, the command table) and `docs/spec/send-and-hotkeys.md` where it describes the CLI forms.
+- [x] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
 
 ## Notes
 
@@ -20,3 +20,5 @@
 - Do not touch `helpOrDisplay`.
 
 ## Comments
+
+- 2026-11-24, branch issue/02-window-is-required: `koko send` and `koko zone` now need `--window <key>` or `--window front` (usage error, exit 2, otherwise); `front` gives the old front-window request. Help, CLI spec, skill and e2e help fixture updated. Review round 1: APPROVED with two nits, both fixed (engine test names use `--window front`, help assertion checks per-line phrases); round 2 re-review: APPROVED. Full suite at 8624b6a: exit 0 (Swift Testing 401 + 1156 passed, bun 303 pass / 1 skip / 0 fail, tsc ok).
