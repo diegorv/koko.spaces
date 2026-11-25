@@ -26,7 +26,15 @@ export const mutationLine: SwiftFixture = {
   file: replyTests,
   test: "a mutation reply encodes every key, null included, as one sorted line",
   literal: true,
-  text: '{"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":false,"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":null}',
+  text: '{"acted":{},"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":false,"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":null}',
+};
+
+/** Tests/KokoCoreTests/CommandReplyTests.swift, `acted names the workspace, window and variant with sorted keys, a missing number as null`. */
+export const actedLine: SwiftFixture = {
+  file: replyTests,
+  test: "acted names the workspace, window and variant with sorted keys, a missing number as null",
+  literal: true,
+  text: '{"acted":{"variant":{"name":"Wide","number":2},"window":{"app":"com.apple.Terminal","key":57},"workspace":{"id":10,"name":"Spare","number":null}},"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":true,"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":{"id":10,"name":"Spare","number":null}}',
 };
 
 /** Tests/KokoCoreTests/CommandReplyTests.swift, `an Engine's error reply carries the revision`. */
@@ -75,4 +83,4 @@ export function exitTable(): Record<string, number> {
   return { ...(JSON.parse(`{${specExits.text.replace(/,\s*$/, "")}}`) as Record<string, number>), ...clientExits };
 }
 
-export const replyFixtures = [pingLine, errorLine, mutationLine, engineErrorLine, ...Object.values(clientErrors), specExits];
+export const replyFixtures = [pingLine, errorLine, mutationLine, actedLine, engineErrorLine, ...Object.values(clientErrors), specExits];

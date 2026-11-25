@@ -21,8 +21,8 @@ Words: a **workspace** is a numbered, named group of windows; each **display** s
    - template: chosen by its `zones` in `koko templates`, not by name alone.
    - display: its key, `displays[].id`. Map the owner's name for a display ("the Dell") through `displays[].name`.
    - `showingAll: true` means `zone` is refused until a `switch` ends show all.
-4. Check the plan: run each command with `--dry-run --json`. The reply's `changed` and `display` say what it would do.
-5. Act: run it with `--if-rev <revision> --json`, the revision just read. Each reply carries a new `revision`; pass that one to the next command.
+4. Check the plan: run each command with `--dry-run --json`. The reply's `changed` and `display` say what it would do, and `acted` names the workspace (`id`, `name`, `number`), window (`key`, `app`) and variant (`number`, `name`) it would act on, each only when the command has one. Check that `acted` names the target you meant; if not, change the command before acting.
+5. Act: run it with `--if-rev <revision> --json`, the revision just read. Check `acted` in the reply again. Each reply carries a new `revision`; pass that one to the next command.
 6. On `revision_conflict` (exit 5), go back to step 2: read `koko state` and plan again from the new state. Never resend the same command unchanged.
 7. Verify: read `koko state` again and check each window's workspace, `placement` and `zone`.
 
@@ -136,6 +136,7 @@ Two displays; the owner wants workspace 2 on the second display in Halves, Safar
    koko switch 2 --display '<second display key>' --if-rev 68444:13 --json
    ```
 
+   The reply's `acted` is `{"workspace":{"id":<workspace 2's id>,"name":…,"number":2}}`: the workspace you meant.
    A `refused` reply (exit 4) whose `message` says workspace 2 is shown on the main display means nothing changed. Then put it on the second display with `koko move-workspace 2 --display '<second display key>' --if-rev 68444:13 --json`: the second display's workspace is hidden, and the reply's `messages` say what the main display now shows. Use the new revision from here on.
 
 3. Apply the template, then read the state again, because the zone ids changed.
@@ -151,6 +152,8 @@ Two displays; the owner wants workspace 2 on the second display in Halves, Safar
    koko send 2 --window 41 --if-rev 68444:15 --json
    koko send 2 --window 57 --if-rev 68444:16 --json
    ```
+
+   Each reply's `acted` names the window and workspace 2, for example `{"window":{"app":"com.apple.Safari","key":41},"workspace":{"id":<workspace 2's id>,"name":…,"number":2}}`. A window that was on the main display also gets a line in `messages`, "window 41 (com.apple.Safari) moved to <second display name>": workspace 2 is shown there, so the window moves to that display.
 
 5. Put them in zones 1 and 2.
 

@@ -520,14 +520,25 @@ struct EngineRequestTests {
     }
 
     private func switched(
-        changed: Bool, revision: String, display: DisplayID, isDryRun: Bool = false, isFocusOnly: Bool = false
+        changed: Bool, revision: String, display: DisplayID, isDryRun: Bool = false, isFocusOnly: Bool = false,
+        acted: CommandReply.Acted
     ) -> CommandReply {
         CommandReply(
             app: app,
             outcome: .mutation(
                 .init(
                     changed: changed, revision: revision, isDryRun: isDryRun, isFocusOnly: isFocusOnly,
-                    display: display.key, messages: [], workspace: nil)))
+                    display: display.key, messages: [], workspace: nil, acted: acted)))
+    }
+
+    /// The `acted` naming "Workspace `number`", whose id is its number, with
+    /// `window` and `variant` when given.
+    private func on(
+        workspace number: Int, window: CommandReply.Window? = nil, variant: CommandReply.Variant? = nil
+    ) -> CommandReply.Acted {
+        CommandReply.Acted(
+            workspace: CommandReply.Workspace(id: number, number: number, name: "Workspace \(number)"), window: window,
+            variant: variant)
     }
 
     /// Arrangement A launched: Workspace 1 on the MacBook with Terminal's
@@ -568,7 +579,10 @@ struct EngineRequestTests {
         file.release()
         let reply = await replying.value
 
-        #expect(reply == switched(changed: true, revision: "68444:4", display: OwnerDisplays.macBookID))
+        #expect(
+            reply
+                == switched(
+                    changed: true, revision: "68444:4", display: OwnerDisplays.macBookID, acted: on(workspace: 3)))
         #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
         #expect(engine.state.desk.shown[OwnerDisplays.macBookID] == WorkspaceID(rawValue: 3))
         #expect(CommandTransportResult.reply(reply).exitStatus == 0)
@@ -581,7 +595,10 @@ struct EngineRequestTests {
 
         let reply = await engine.reply(to: switching("1"), app: app)
 
-        #expect(reply == switched(changed: false, revision: "68444:3", display: OwnerDisplays.macBookID))
+        #expect(
+            reply
+                == switched(
+                    changed: false, revision: "68444:3", display: OwnerDisplays.macBookID, acted: on(workspace: 1)))
         #expect(engine.state.desk.shown == shown)
         #expect(CommandTransportResult.reply(reply).exitStatus == 0)
     }
@@ -645,7 +662,10 @@ struct EngineRequestTests {
         await engine.waitForEffects()
 
         #expect(
-            reply == switched(changed: true, revision: "68444:3", display: OwnerDisplays.macBookID, isDryRun: true))
+            reply
+                == switched(
+                    changed: true, revision: "68444:3", display: OwnerDisplays.macBookID, isDryRun: true,
+                    acted: on(workspace: 3)))
         #expect(file.writeCount == writes)
         #expect(windowSystem.calls == calls)
         #expect(engine.state == state)
@@ -849,16 +869,58 @@ struct EngineRequestTests {
             engine.state.workspaces.first { $0.id == WorkspaceID(rawValue: 2) }?.members.values.map(\.window) == [key])
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func `koko send to a workspace another display shows says the window moved there, dry run too`(isDryRun: Bool)
+        async throws
+    {
+        let engine = try await swapEngine()
+        defer { engine.finish() }
+        let found = await engine.read { state, _ in state.windows.values.first { $0.binding == terminal11 }?.key }
+        let key = try #require(found ?? nil)
+        let before = try #require(await engine.read { $1 })
+        let count = try #require(before.split(separator: ":").last.flatMap { Int($0) })
+        let calls = windowSystem.calls.count
+
+        let byKey = await engine.reply(
+            to: .send(workspace: "2", window: key.rawValue, isDryRun: isDryRun, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        let terminal = CommandReply.Window(key: key.rawValue, app: "com.apple.Terminal")
+        #expect(
+            byKey
+                == CommandReply(
+                    app: app,
+                    outcome: .mutation(
+                        .init(
+                            changed: true, revision: isDryRun ? before : "68444:\(count + 1)", isDryRun: isDryRun,
+                            isFocusOnly: false, display: OwnerDisplays.externalID.key,
+                            messages: ["window \(key.rawValue) (com.apple.Terminal) moved to AW2724HF"], workspace: nil,
+                            acted: on(workspace: 2, window: terminal)))))
+        #expect(windowSystem.calls.count == calls + (isDryRun ? 0 : 1))
+        guard isDryRun else { return }
+
+        let front = await engine.reply(to: .send(workspace: "2", isDryRun: true, ifRevision: nil), app: app)
+
+        guard case .mutation(let mutation) = front.outcome else {
+            Issue.record("not a mutation reply: \(front)")
+            return
+        }
+        #expect(mutation.messages == ["window \(key.rawValue) (com.apple.Terminal) moved to AW2724HF"])
+        #expect(mutation.acted == on(workspace: 2, window: terminal))
+    }
+
     // MARK: koko focus
 
     /// The reply `koko focus` gives for a window on the laptop.
-    private func focused(revision: String, isDryRun: Bool = false) -> CommandReply {
+    private func focused(_ key: WindowKey, revision: String, isDryRun: Bool = false) -> CommandReply {
         CommandReply(
             app: app,
             outcome: .mutation(
                 .init(
                     changed: false, revision: revision, isDryRun: isDryRun, isFocusOnly: true,
-                    display: laptop.id.key, messages: [], workspace: nil)))
+                    display: laptop.id.key, messages: [], workspace: nil,
+                    acted: CommandReply.Acted(window: CommandReply.Window(key: key.rawValue, app: "com.apple.Terminal"))
+                )))
     }
 
     /// A launched Engine with window 12 focused, and window 11's key.
@@ -881,7 +943,7 @@ struct EngineRequestTests {
         let reply = await engine.reply(to: .focus(window: key.rawValue, isDryRun: false, ifRevision: nil), app: app)
         await engine.waitForEffects()
 
-        #expect(reply == focused(revision: before))
+        #expect(reply == focused(key, revision: before))
         #expect(Array(windowSystem.calls[effects...]) == [.focus(terminal11)])
         #expect(file.writeCount == writes)
     }
@@ -896,7 +958,7 @@ struct EngineRequestTests {
         let reply = await engine.reply(to: .focus(window: key.rawValue, isDryRun: true, ifRevision: nil), app: app)
         await engine.waitForEffects()
 
-        #expect(reply == focused(revision: before, isDryRun: true))
+        #expect(reply == focused(key, revision: before, isDryRun: true))
         #expect(windowSystem.calls.count == effects)
     }
 
@@ -994,7 +1056,7 @@ struct EngineRequestTests {
                 .init(
                     changed: true, revision: revision, isDryRun: isDryRun, isFocusOnly: false,
                     display: OwnerDisplays.macBookID.key, messages: ["AW2724HF now shows Workspace 3 (new)"],
-                    workspace: CommandReply.Workspace(id: 3, number: 3, name: "Workspace 3"))))
+                    workspace: CommandReply.Workspace(id: 3, number: 3, name: "Workspace 3"), acted: on(workspace: 2))))
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -1082,7 +1144,9 @@ struct EngineRequestTests {
         let reply = await replying.value
         await engine.waitForEffects()
 
-        #expect(reply == mutated(changed: true, revision: "68444:\(count + 1)", display: macBook.id))
+        #expect(
+            reply
+                == mutated(changed: true, revision: "68444:\(count + 1)", display: macBook.id, acted: on(workspace: 2)))
         #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
         #expect(
             engine.state.desk.shown == [macBook.id: WorkspaceID(rawValue: 2), external.id: WorkspaceID(rawValue: 1)])
@@ -1113,7 +1177,11 @@ struct EngineRequestTests {
         let reply = await engine.reply(to: swapping("2", to: "main", isDryRun: true), app: app)
         await engine.waitForEffects()
 
-        #expect(reply == mutated(changed: true, revision: before, display: OwnerDisplays.macBookID, isDryRun: true))
+        #expect(
+            reply
+                == mutated(
+                    changed: true, revision: before, display: OwnerDisplays.macBookID, isDryRun: true,
+                    acted: on(workspace: 2)))
         #expect(file.writeCount == writes)
         #expect(windowSystem.calls == calls)
         #expect(engine.state == state)
@@ -1131,7 +1199,10 @@ struct EngineRequestTests {
         await engine.waitForEffects()
 
         #expect(
-            reply == mutated(changed: false, revision: before, display: OwnerDisplays.macBookID, isDryRun: isDryRun))
+            reply
+                == mutated(
+                    changed: false, revision: before, display: OwnerDisplays.macBookID, isDryRun: isDryRun,
+                    acted: on(workspace: 1)))
         #expect(windowSystem.calls == calls)
     }
 
@@ -1172,7 +1243,7 @@ struct EngineRequestTests {
             outcome: .mutation(
                 .init(
                     changed: false, revision: revision, isDryRun: isDryRun, isFocusOnly: true,
-                    display: OwnerDisplays.externalID.key, messages: [], workspace: nil)))
+                    display: OwnerDisplays.externalID.key, messages: [], workspace: nil, acted: CommandReply.Acted())))
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -1257,14 +1328,15 @@ struct EngineRequestTests {
 
     /// The reply of a command that changed the desk, or would have.
     private func mutated(
-        changed: Bool, revision: String, display: DisplayID?, isDryRun: Bool = false, messages: [String] = []
+        changed: Bool, revision: String, display: DisplayID?, isDryRun: Bool = false, messages: [String] = [],
+        acted: CommandReply.Acted = CommandReply.Acted()
     ) -> CommandReply {
         CommandReply(
             app: app,
             outcome: .mutation(
                 .init(
                     changed: changed, revision: revision, isDryRun: isDryRun, isFocusOnly: false,
-                    display: display?.key, messages: messages, workspace: nil)))
+                    display: display?.key, messages: messages, workspace: nil, acted: acted)))
     }
 
     /// The window system's restores and parks, without the focus calls.
@@ -1299,7 +1371,7 @@ struct EngineRequestTests {
             dryRun
                 == mutated(
                     changed: true, revision: "68444:3", display: OwnerDisplays.macBookID, isDryRun: true,
-                    messages: [model.detail]))
+                    messages: [model.detail], acted: on(workspace: 1)))
         #expect(engine.state == before)
         #expect(file.writeCount == dryWrites)
         #expect(windowSystem.calls == dryCalls)
@@ -1321,7 +1393,8 @@ struct EngineRequestTests {
         #expect(
             reply
                 == mutated(
-                    changed: true, revision: "68444:4", display: OwnerDisplays.macBookID, messages: [model.detail]))
+                    changed: true, revision: "68444:4", display: OwnerDisplays.macBookID, messages: [model.detail],
+                    acted: on(workspace: 1)))
         #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
         let state = engine.state
         #expect(!state.workspaces.contains { $0.id == workspace1 })
@@ -1373,8 +1446,9 @@ struct EngineRequestTests {
         let renamed = await engine.reply(
             to: .rename(workspace: "1", name: " Deep work ", isDryRun: false, ifRevision: nil), app: app)
 
-        #expect(same == mutated(changed: false, revision: "68444:1", display: nil))
-        #expect(renamed == mutated(changed: true, revision: "68444:2", display: nil))
+        // Both name the workspace as it was before the rename.
+        #expect(same == mutated(changed: false, revision: "68444:1", display: nil, acted: on(workspace: 1)))
+        #expect(renamed == mutated(changed: true, revision: "68444:2", display: nil, acted: on(workspace: 1)))
         #expect(engine.state.workspaces.first?.name == "Deep work")
     }
 
@@ -1391,7 +1465,7 @@ struct EngineRequestTests {
             outcome: .mutation(
                 .init(
                     changed: true, revision: revision, isDryRun: isDryRun, isFocusOnly: false, display: laptop.id.key,
-                    messages: [], workspace: workspace)))
+                    messages: [], workspace: workspace, acted: CommandReply.Acted(workspace: workspace))))
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -1473,7 +1547,11 @@ struct EngineRequestTests {
         let reply = await replying.value
         await engine.waitForEffects()
 
-        #expect(reply == mutated(changed: true, revision: "68444:3", display: laptop.id, messages: [zoneIDsChanged]))
+        #expect(
+            reply
+                == mutated(
+                    changed: true, revision: "68444:3", display: laptop.id, messages: [zoneIDsChanged],
+                    acted: on(workspace: 1)))
         #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
         #expect(
             moves(windowSystem.calls[calls...]) == [
@@ -1537,7 +1615,10 @@ struct EngineRequestTests {
         await engine.settingsWriting?.value
 
         #expect(
-            dryRun == mutated(changed: true, revision: revision, display: OwnerDisplays.externalID, isDryRun: true))
+            dryRun
+                == mutated(
+                    changed: true, revision: revision, display: OwnerDisplays.externalID, isDryRun: true,
+                    acted: on(workspace: 2)))
         #expect(engine.settings.templates == [])
         #expect(saved.fields == [])
 
@@ -1545,7 +1626,10 @@ struct EngineRequestTests {
         await engine.settingsWriting?.value
 
         let wide = Template(name: "Wide", zones: thirds)
-        #expect(reply == mutated(changed: true, revision: revision, display: OwnerDisplays.externalID))
+        #expect(
+            reply
+                == mutated(
+                    changed: true, revision: revision, display: OwnerDisplays.externalID, acted: on(workspace: 2)))
         #expect(engine.settings.templates == [wide])
         #expect(saved.fields == [[.templates]])
         #expect(saved.all.map(\.templates) == [[wide]])
@@ -1599,7 +1683,10 @@ struct EngineRequestTests {
         await engine.settingsWriting?.value
 
         let replaced = Template(name: "Reading", zones: thirds, accordions: mark)
-        #expect(overwritten == mutated(changed: true, revision: revision, display: OwnerDisplays.externalID))
+        #expect(
+            overwritten
+                == mutated(
+                    changed: true, revision: revision, display: OwnerDisplays.externalID, acted: on(workspace: 2)))
         #expect(engine.settings.templates == [notes, replaced])
         #expect(saved.fields == [[.templates]])
 
@@ -1614,7 +1701,10 @@ struct EngineRequestTests {
         let new = await engine.reply(to: saving("Wide", overwrite: true), app: app)
         await engine.settingsWriting?.value
 
-        #expect(new == mutated(changed: true, revision: revision, display: OwnerDisplays.externalID))
+        #expect(
+            new
+                == mutated(
+                    changed: true, revision: revision, display: OwnerDisplays.externalID, acted: on(workspace: 2)))
         #expect(
             engine.settings.templates == [notes, replaced, Template(name: "Wide", zones: thirds, accordions: mark)])
         #expect(saved.fields == [[.templates], [.templates]])
@@ -1859,7 +1949,8 @@ struct EngineRequestTests {
         await dryEngine.settingsWriting?.value
         await dryEngine.waitForEffects()
 
-        #expect(dryRun == mutated(changed: true, revision: "68444:1", display: laptop.id, isDryRun: true))
+        let wide = on(workspace: 1, variant: CommandReply.Variant(number: 2, name: "wide"))
+        #expect(dryRun == mutated(changed: true, revision: "68444:1", display: laptop.id, isDryRun: true, acted: wide))
         #expect(dryEngine.state == dryState)
         #expect(file.writeCount == dryWrites)
         #expect(saved.fields == [])
@@ -1885,7 +1976,7 @@ struct EngineRequestTests {
         await engine.settingsWriting?.value
         await engine.waitForEffects()
 
-        #expect(reply == mutated(changed: true, revision: "68444:2", display: laptop.id))
+        #expect(reply == mutated(changed: true, revision: "68444:2", display: laptop.id, acted: wide))
         #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
         #expect(engine.state.workspaces.first?.variants.map(\.name) == ["Variant 1", "wide"])
         #expect(saved.fields == [[.variants]])
@@ -1914,7 +2005,11 @@ struct EngineRequestTests {
         await engine.waitForEffects()
 
         #expect(revision == "68444:4")
-        #expect(reply == mutated(changed: true, revision: "68444:5", display: laptop.id, messages: [zoneIDsChanged]))
+        #expect(
+            reply
+                == mutated(
+                    changed: true, revision: "68444:5", display: laptop.id, messages: [zoneIDsChanged],
+                    acted: on(workspace: 1, variant: CommandReply.Variant(number: 2, name: "stacked"))))
         #expect(engine.state.workspaces.first?.variants.map(\.name) == ["Variant 1"])
         #expect(engine.state.activeZones(on: laptop.id) == [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)])
         #expect(
@@ -1953,7 +2048,8 @@ struct EngineRequestTests {
         await engine.settingsWriting?.value
         await engine.waitForEffects()
 
-        #expect(dryRun == mutated(changed: true, revision: revision, display: laptop.id, isDryRun: true))
+        let first = on(workspace: 1, variant: CommandReply.Variant(number: 1, name: "Variant 1"))
+        #expect(dryRun == mutated(changed: true, revision: revision, display: laptop.id, isDryRun: true, acted: first))
         #expect(engine.state == state)
         #expect(file.writeCount == writes)
         #expect(saved.fields == [])
@@ -1973,7 +2069,7 @@ struct EngineRequestTests {
         await engine.settingsWriting?.value
         await engine.waitForEffects()
 
-        #expect(reply == mutated(changed: true, revision: "68444:3", display: laptop.id))
+        #expect(reply == mutated(changed: true, revision: "68444:3", display: laptop.id, acted: first))
         #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
         #expect(saved.fields == [[.variants]])
         #expect(saved.all.last?.variants[1]?[0].seats == [VariantSeat(zone: 2, apps: [slack])])
@@ -1987,8 +2083,8 @@ struct EngineRequestTests {
         await engine.settingsWriting?.value
         await engine.waitForEffects()
 
-        #expect(unseated == mutated(changed: true, revision: "68444:4", display: laptop.id))
-        #expect(again == mutated(changed: false, revision: "68444:4", display: laptop.id))
+        #expect(unseated == mutated(changed: true, revision: "68444:4", display: laptop.id, acted: first))
+        #expect(again == mutated(changed: false, revision: "68444:4", display: laptop.id, acted: first))
         #expect(saved.fields == [[.variants], [.variants]])
         #expect(saved.all.last?.variants[1]?[0].seats == [])
         #expect(windowSystem.calls.count == calls)
@@ -2005,8 +2101,9 @@ struct EngineRequestTests {
             to: .variantRename(variant: "1", name: " side by side ", display: nil, isDryRun: false, ifRevision: nil),
             app: app)
 
-        #expect(same == mutated(changed: false, revision: "68444:1", display: laptop.id))
-        #expect(renamed == mutated(changed: true, revision: "68444:2", display: laptop.id))
+        let first = on(workspace: 1, variant: CommandReply.Variant(number: 1, name: "Variant 1"))
+        #expect(same == mutated(changed: false, revision: "68444:1", display: laptop.id, acted: first))
+        #expect(renamed == mutated(changed: true, revision: "68444:2", display: laptop.id, acted: first))
         #expect(engine.state.workspaces.first?.variants.map(\.name) == ["side by side"])
     }
 }

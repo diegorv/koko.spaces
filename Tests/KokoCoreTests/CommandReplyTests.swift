@@ -43,15 +43,44 @@ struct CommandReplyTests {
             outcome: .mutation(
                 .init(
                     changed: true, revision: "68444:13", isDryRun: false, isFocusOnly: false,
-                    display: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0", messages: [], workspace: nil)))
+                    display: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0", messages: [], workspace: nil,
+                    acted: CommandReply.Acted())))
 
         let line = try reply.line()
 
         #expect(
             text(line)
-                == #"{"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":false,"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":null}"#
+                == #"{"acted":{},"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":false,"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":null}"#
         )
         #expect(try CommandReply.decode(line: line) == reply)
+    }
+
+    @Test func `acted names the workspace, window and variant with sorted keys, a missing number as null`() throws {
+        let reply = CommandReply(
+            app: "0.4.0 (57)",
+            outcome: .mutation(
+                .init(
+                    changed: true, revision: "68444:13", isDryRun: true, isFocusOnly: false,
+                    display: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0", messages: [],
+                    workspace: CommandReply.Workspace(id: 10, number: nil, name: "Spare"),
+                    acted: CommandReply.Acted(
+                        workspace: CommandReply.Workspace(id: 10, number: nil, name: "Spare"),
+                        window: CommandReply.Window(key: 57, app: "com.apple.Terminal"),
+                        variant: CommandReply.Variant(number: 2, name: "Wide")))))
+
+        let line = try reply.line()
+
+        #expect(
+            text(line)
+                == #"{"acted":{"variant":{"name":"Wide","number":2},"window":{"app":"com.apple.Terminal","key":57},"workspace":{"id":10,"name":"Spare","number":null}},"app":"0.4.0 (57)","changed":true,"display":"37D8832A-2D66-02CA-B9F7-8F30A301B230#0","dryRun":true,"focusOnly":false,"messages":[],"ok":true,"protocol":1,"revision":"68444:13","workspace":{"id":10,"name":"Spare","number":null}}"#
+        )
+        #expect(try CommandReply.decode(line: line) == reply)
+    }
+
+    @Test func `acted with only a window has only that key`() throws {
+        let acted = CommandReply.Acted(window: CommandReply.Window(key: 3, app: "com.apple.Notes"))
+
+        #expect(text(try CommandProtocol.encode(acted)) == #"{"window":{"app":"com.apple.Notes","key":3}}"#)
     }
 
     @Test func `a templates reply encodes as one sorted line`() throws {

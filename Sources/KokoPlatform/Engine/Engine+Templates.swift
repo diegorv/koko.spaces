@@ -35,7 +35,9 @@ extension Engine {
             return .success(
                 CommandResolver.Resolved(
                     events: [],
-                    resolution: CommandResolution(display: save.display, isFocusOnly: false, wroteSettings: true)))
+                    resolution: CommandResolution(
+                        display: save.display, isFocusOnly: false, wroteSettings: true,
+                        acted: CommandReply.Acted(workspace: save.workspace))))
         }
     }
 

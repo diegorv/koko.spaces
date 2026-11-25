@@ -35,7 +35,7 @@ extension Engine {
             let mutation = CommandReply.Mutation(
                 changed: outcome.changed || outcome.payload.wroteSettings, revision: reply.revision, isDryRun: isDryRun,
                 isFocusOnly: outcome.payload.isFocusOnly, display: outcome.payload.display?.key,
-                messages: outcome.messages, workspace: outcome.payload.workspace)
+                messages: outcome.messages, workspace: outcome.payload.workspace, acted: outcome.payload.acted)
             return CommandReply(app: app, outcome: .mutation(mutation))
         case .failure(let refusal):
             return CommandReply(app: app, outcome: .failure(Self.failure(for: refusal), revision: reply.revision))

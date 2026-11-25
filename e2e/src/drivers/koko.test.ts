@@ -6,7 +6,7 @@ import { FakeClock } from "../core/clock";
 import type { Proc, RunResult } from "../core/proc";
 import { runScenarios } from "../dsl/runner";
 import { nothing, scenario } from "../dsl/scenario";
-import { engineErrorLine, errorLine, exitTable, mutationLine, pingLine } from "../fixtures/koko-replies";
+import { actedLine, engineErrorLine, errorLine, exitTable, mutationLine, pingLine } from "../fixtures/koko-replies";
 import { fileArrangementA, liveArrangementA } from "../fixtures/koko-state";
 import { ContractDrift } from "../oracles/state";
 import { FakeMac } from "../safety/fake-mac";
@@ -109,6 +109,18 @@ describe("drivers/koko", () => {
     expect(r.reply).toEqual(JSON.parse(mutationLine.text) as typeof r.reply);
     expect(r.notes).toEqual([]);
     expect(results).toHaveLength(runs.length);
+  });
+
+  test("a reply's acted is read with its workspace, window and variant, and a malformed one is contract drift", async () => {
+    const r = await setup(() => ({ exit: 0, stdout: `${actedLine.text}\n` })).koko.send("id:10", 57);
+    expect(r.reply.acted).toEqual({
+      variant: { name: "Wide", number: 2 },
+      window: { app: "com.apple.Terminal", key: 57 },
+      workspace: { id: 10, name: "Spare", number: null },
+    });
+    const drifted = actedLine.text.replace('"key":57', '"key":"57"');
+    const e = await thrown(setup(() => ({ exit: 0, stdout: `${drifted}\n` })).koko.send("id:10", 57));
+    expect(e).toBeInstanceOf(ContractDrift);
   });
 
   test("the CLI must be the installed app's binary", async () => {

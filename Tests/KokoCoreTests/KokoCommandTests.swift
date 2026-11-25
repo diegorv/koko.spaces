@@ -217,6 +217,17 @@ struct KokoCommandTests {
         #expect(!KokoCommand.help.contains("digits only is reached by its number"))
     }
 
+    @Test func `help says the reply's acted names the workspace, window and variant, and a send's move`() {
+        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
+
+        #expect(prose.contains("Every mutation's reply has acted:"))
+        #expect(prose.contains("acted.workspace {id, name, number}"))
+        #expect(prose.contains("acted.window {app, key}"))
+        #expect(prose.contains("acted.variant {name, number}"))
+        #expect(prose.contains("show-all, focus-display and the rule commands reply acted {}"))
+        #expect(prose.contains("the reply's messages say which display"))
+    }
+
     @Test(arguments: [["rename", "--help"], ["delete", "3", "-h"], ["show-all", "--help"]])
     func `rename, delete and show-all --help print the help, with the --yes rule and the way out of show all`(
         arguments: [String]
@@ -565,7 +576,8 @@ struct KokoCommandTests {
         outcome: .mutation(
             .init(
                 changed: true, revision: "68444:13", isDryRun: false, isFocusOnly: false,
-                display: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0", messages: [], workspace: nil)))
+                display: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0", messages: [], workspace: nil,
+                acted: CommandReply.Acted())))
     private static let noWorkspace = CommandReply(
         app: "0.4.0 (57)",
         outcome: .failure(

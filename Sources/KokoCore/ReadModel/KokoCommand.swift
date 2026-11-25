@@ -194,6 +194,19 @@ package enum KokoCommand {
         changed, and the revision stays. All three take --dry-run, --if-rev and
         --json as koko switch does.
 
+        Every mutation's reply has acted: what it acted on, as koko read the desk
+        for it, --dry-run included. acted.workspace {id, name, number} is the
+        workspace named (switch, move-workspace, swap, rename, delete), the one
+        created (new), the one the display shows (template, variant, save, variant-add, variant-rename, variant-delete, seat, unseat),
+        a send's target or the window's own for zone. acted.window {app, key} is
+        the window send, zone and focus acted on, --window front included, with its
+        bundle id. acted.variant {name, number} is the variant the variant
+        commands, seat and unseat changed; for variant-add, the new one. A key is
+        there only when it applies: show-all, focus-display and the rule commands
+        reply acted {}. Read acted to check the target. A send to a workspace
+        another display shows moves the window there, and the reply's messages say
+        which display.
+
         Exit status: 0 done or printed, 1 no state file or one that cannot be read,
         2 usage, 3 no such workspace, display, zone, template or variant, or an
         ambiguous name, 4 koko is not trusted, not ready, refused or shutting down,

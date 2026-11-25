@@ -84,6 +84,7 @@ extension Engine {
                 refine: { resolution, before, after in
                     var resolution = resolution
                     resolution.workspace = .added(before: before, after: after)
+                    resolution.acted.workspace = resolution.workspace
                     return resolution
                 },
                 resolver: { state in CommandResolver.resolveNew(name: name, display: display, in: state) })

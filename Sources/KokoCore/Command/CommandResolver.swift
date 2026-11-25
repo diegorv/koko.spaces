@@ -14,14 +14,18 @@ package struct CommandResolution: Equatable, Sendable {
     /// have: the reply's `changed` is then true, though a settings write
     /// never moves the revision.
     package var wroteSettings: Bool
+    /// The reply's `acted`: what the command acted on, as the resolver read it.
+    package var acted: CommandReply.Acted
 
     package init(
-        display: DisplayID?, isFocusOnly: Bool, workspace: CommandReply.Workspace? = nil, wroteSettings: Bool = false
+        display: DisplayID?, isFocusOnly: Bool, workspace: CommandReply.Workspace? = nil, wroteSettings: Bool = false,
+        acted: CommandReply.Acted = CommandReply.Acted()
     ) {
         self.display = display
         self.isFocusOnly = isFocusOnly
         self.workspace = workspace
         self.wroteSettings = wroteSettings
+        self.acted = acted
     }
 }
 
@@ -78,7 +82,9 @@ package enum CommandResolver {
                 .switchTo(workspace.id, display: display)
             }
         return .success(
-            Resolved(events: [event], resolution: CommandResolution(display: display, isFocusOnly: false)))
+            Resolved(
+                events: [event],
+                resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted(workspace))))
     }
 
     /// The name macOS gives `display` (`Display.name`), else its key, as a
@@ -116,7 +122,10 @@ package enum CommandResolver {
             } else {
                 [.switchTo(workspace.id, display: display)]
             }
-        return .success(Resolved(events: events, resolution: CommandResolution(display: display, isFocusOnly: false)))
+        return .success(
+            Resolved(
+                events: events,
+                resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted(workspace))))
     }
 
     /// `koko swap`: the display first, then the workspace, then where the
@@ -147,7 +156,10 @@ package enum CommandResolver {
             return .failure(
                 refused("workspace \(workspace.name) is not shown on any display; use koko move-workspace"))
         }
-        return .success(Resolved(events: events, resolution: CommandResolution(display: display, isFocusOnly: false)))
+        return .success(
+            Resolved(
+                events: events,
+                resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted(workspace))))
     }
 
     /// `koko send`: the workspace first, so a typo is named even with no
@@ -156,7 +168,7 @@ package enum CommandResolver {
     /// rule's own guard). A send to the front window's own workspace
     /// resolves to no events. During show all a send goes through, as the
     /// hotkey's does. `display` is the target display, also when the window
-    /// lands on another one.
+    /// lands on another one, which a line of the reply names (`movedLine`).
     package static func resolveSend(
         workspace workspaceSelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
@@ -169,9 +181,14 @@ package enum CommandResolver {
         guard let display = state.targetDisplay, let front = state.frontWindow(on: display) else {
             return .failure(refused("no front window"))
         }
-        let events: [Event] =
-            state.workspaces[front.workspace].id == workspace.id ? [] : [.sendFrontWindow(toNumber: number)]
-        return .success(Resolved(events: events, resolution: CommandResolution(display: display, isFocusOnly: false)))
+        let isOwnWorkspace = state.workspaces[front.workspace].id == workspace.id
+        let window = CommandReply.Window(key: front.window.key.rawValue, app: front.member.app.rawValue)
+        return .success(
+            Resolved(
+                events: isOwnWorkspace ? [] : [.sendFrontWindow(toNumber: number)],
+                messages: isOwnWorkspace ? [] : movedLine(window, to: workspace, in: state),
+                resolution: CommandResolution(
+                    display: display, isFocusOnly: false, acted: acted(workspace, window: window))))
     }
 
     /// `koko zone`: in the order of the `putFrontWindowInZone` rule, so the
@@ -183,13 +200,16 @@ package enum CommandResolver {
         guard let display = state.targetDisplay, state.zone(number, on: display) != nil else {
             return .failure(noSuchZone(number, on: state.targetDisplay, in: state))
         }
-        guard state.frontWindow(on: display) != nil else {
+        guard let front = state.frontWindow(on: display) else {
             return .failure(refused("no front window"))
         }
+        let window = CommandReply.Window(key: front.window.key.rawValue, app: front.member.app.rawValue)
         return .success(
             Resolved(
                 events: [.putFrontWindowInZone(number)],
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+                resolution: CommandResolution(
+                    display: display, isFocusOnly: false,
+                    acted: acted(state.workspaces[front.workspace], window: window))))
     }
 
     /// `koko send --window`: the window `key` first (`no_such_window` lists
@@ -197,13 +217,15 @@ package enum CommandResolver {
     /// the workspace, by any selector, so an unnumbered workspace is reached
     /// by `id:`. A send to the window's own workspace resolves to no events.
     /// `display` is the display that shows the window afterwards
-    /// (`displayAfterSend`), nil when it ends up parked.
+    /// (`displayAfterSend`), nil when it ends up parked; a display other
+    /// than the window's own is named in a line of the reply (`movedLine`).
     package static func resolveSend(
         window key: Int, workspace workspaceSelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         let source: Int
+        let member: Member
         switch window(key, in: state) {
-        case .success(let index): source = index
+        case .success(let resolved): (source, member) = resolved
         case .failure(let failure): return .failure(failure)
         }
         let workspace: Workspace
@@ -218,12 +240,15 @@ package enum CommandResolver {
                     code: .noSuchWorkspace, message: "No workspace \(workspaceSelector)",
                     choices: workspaceChoices(in: state)))
         }
-        let events: [Event] = target == source ? [] : [.sendWindow(windowKey, to: workspace.id)]
+        let isOwnWorkspace = target == source
+        let window = CommandReply.Window(key: key, app: member.app.rawValue)
         return .success(
             Resolved(
-                events: events,
+                events: isOwnWorkspace ? [] : [.sendWindow(windowKey, to: workspace.id)],
+                messages: isOwnWorkspace ? [] : movedLine(window, to: workspace, in: state),
                 resolution: CommandResolution(
-                    display: state.displayAfterSend(of: windowKey, toWorkspaceAt: target), isFocusOnly: false)))
+                    display: state.displayAfterSend(of: windowKey, toWorkspaceAt: target), isFocusOnly: false,
+                    acted: acted(workspace, window: window))))
     }
 
     /// `koko zone --window`: the window `key` as for `send --window`, then,
@@ -233,7 +258,11 @@ package enum CommandResolver {
     package static func resolveZone(
         _ number: Int, window key: Int, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
-        if case .failure(let failure) = window(key, in: state) { return .failure(failure) }
+        let member: Member
+        switch window(key, in: state) {
+        case .success(let resolved): member = resolved.member
+        case .failure(let failure): return .failure(failure)
+        }
         guard state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
         let windowKey = WindowKey(rawValue: key)
         guard let target = state.zoneTarget(of: windowKey) else {
@@ -245,7 +274,11 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: [.putWindowInZone(windowKey, zone: number)],
-                resolution: CommandResolution(display: target.display, isFocusOnly: false)))
+                resolution: CommandResolution(
+                    display: target.display, isFocusOnly: false,
+                    acted: acted(
+                        state.workspaces[target.workspace],
+                        window: CommandReply.Window(key: key, app: member.app.rawValue)))))
     }
 
     /// `koko focus`: the window `key` as for `send --window`, then whether
@@ -256,7 +289,11 @@ package enum CommandResolver {
     package static func resolveFocus(window key: Int, in state: WorkspaceState) -> Result<
         Resolved, CommandReply.Failure
     > {
-        if case .failure(let failure) = window(key, in: state) { return .failure(failure) }
+        let member: Member
+        switch window(key, in: state) {
+        case .success(let resolved): member = resolved.member
+        case .failure(let failure): return .failure(failure)
+        }
         let windowKey = WindowKey(rawValue: key)
         guard state.isShown(windowKey), let window = state.windows[windowKey] else {
             return .failure(refused("window \(key) is not shown; switch to its workspace first"))
@@ -264,7 +301,9 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: [.focusWindow(windowKey)],
-                resolution: CommandResolution(display: window.display, isFocusOnly: true)
+                resolution: CommandResolution(
+                    display: window.display, isFocusOnly: true,
+                    acted: CommandReply.Acted(window: CommandReply.Window(key: key, app: member.app.rawValue)))
             ))
     }
 
@@ -280,18 +319,44 @@ package enum CommandResolver {
         }
     }
 
-    /// The index of the workspace the window `key` belongs to, when it is
-    /// tracked and not left alone (`sendable(_:)`, the rules' own check).
-    private static func window(_ key: Int, in state: WorkspaceState) -> Result<Int, CommandReply.Failure> {
+    /// The index of the workspace the window `key` belongs to and its
+    /// member, when it is tracked and not left alone (`sendable(_:)`, the
+    /// rules' own check).
+    private static func window(
+        _ key: Int, in state: WorkspaceState
+    ) -> Result<(workspace: Int, member: Member), CommandReply.Failure> {
         let windowKey = WindowKey(rawValue: key)
         guard state.windows[windowKey] != nil else {
             let choices = state.windows.keys.map(\.rawValue).sorted().map(String.init)
             return .failure(CommandReply.Failure(code: .noSuchWindow, message: "No window \(key)", choices: choices))
         }
-        guard let (index, _) = state.sendable(windowKey) else {
+        guard let sendable = state.sendable(windowKey) else {
             return .failure(refused("window \(key) is left alone"))
         }
-        return .success(index)
+        return .success(sendable)
+    }
+
+    /// The line of a send whose window lands on a display other than its
+    /// own (`TrackedWindow.display`): the one that shows `workspace`. A send
+    /// to a hidden workspace, or to one the window's own display shows, has
+    /// none.
+    private static func movedLine(
+        _ window: CommandReply.Window, to workspace: Workspace, in state: WorkspaceState
+    ) -> [String] {
+        guard let own = state.windows[WindowKey(rawValue: window.key)]?.display,
+            let shownOn = state.desk.shown.first(where: { $0.value == workspace.id })?.key, shownOn != own
+        else { return [] }
+        return ["window \(window.key) (\(window.app)) moved to \(displayName(shownOn, in: state))"]
+    }
+
+    /// The reply's `acted` for `workspace`, as the state names it, with
+    /// `window` and `variant` when the command has them.
+    private static func acted(
+        _ workspace: Workspace, window: CommandReply.Window? = nil, variant: Int? = nil
+    ) -> CommandReply.Acted {
+        CommandReply.Acted(
+            workspace: CommandReply.Workspace(workspace), window: window,
+            variant: variant.map { CommandReply.Variant(number: $0 + 1, name: workspace.variants[$0].name) })
     }
 
     /// `no_such_zone` for zone `number` of the layout on `display`, with
@@ -322,7 +387,7 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: [.rename(workspace.id, to: name)],
-                resolution: CommandResolution(display: nil, isFocusOnly: false)))
+                resolution: CommandResolution(display: nil, isFocusOnly: false, acted: acted(workspace))))
     }
 
     /// `koko delete`: the display first, then the workspace, then the
@@ -350,7 +415,7 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: [.delete(workspace.id, display: display)], messages: [confirmation.detail],
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+                resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted(workspace))))
     }
 
     /// `koko show-all`: always the `showAll` event, with no display. A second
@@ -390,8 +455,9 @@ package enum CommandResolver {
         name: String, display displaySelector: String?, templates: [Template], in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         let display: DisplayID
+        let workspace: Workspace
         switch applyTarget(displaySelector, in: state) {
-        case .success(let resolved): display = resolved.display
+        case .success(let resolved): (display, workspace) = resolved
         case .failure(let failure): return .failure(failure)
         }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -403,7 +469,7 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: [.applyTemplate(template, on: display)], messages: [zoneIDsChanged],
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+                resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted(workspace))))
     }
 
     /// `koko variant`: checked as `template` is, then the selector: digits
@@ -426,7 +492,8 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: [.applyVariant(index, on: display)], messages: [zoneIDsChanged],
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+                resolution: CommandResolution(
+                    display: display, isFocusOnly: false, acted: acted(workspace, variant: index))))
     }
 
     /// `koko variant-add`: the display and the workspace it shows, as
@@ -451,7 +518,13 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: [.createVariant(named: name, on: display)],
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+                resolution: CommandResolution(
+                    display: display, isFocusOnly: false,
+                    acted: CommandReply.Acted(
+                        workspace: CommandReply.Workspace(workspace),
+                        variant: CommandReply.Variant(
+                            number: workspace.variants.count + 1,
+                            name: name.trimmingCharacters(in: .whitespacesAndNewlines))))))
     }
 
     /// `koko variant-rename`: checked as `variant-add`, then the variant
@@ -477,7 +550,8 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: [.nameVariant(index, to: name, on: display)],
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+                resolution: CommandResolution(
+                    display: display, isFocusOnly: false, acted: acted(workspace, variant: index))))
     }
 
     /// `koko variant-delete`: checked as `variant-rename`, then the last
@@ -504,7 +578,8 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: [.removeVariant(index, on: display)], messages: isActive ? [zoneIDsChanged] : [],
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+                resolution: CommandResolution(
+                    display: display, isFocusOnly: false, acted: acted(workspace, variant: index))))
     }
 
     /// `koko seat`: the display and the workspace it shows, as
@@ -545,7 +620,8 @@ package enum CommandResolver {
             Resolved(
                 events: [.seatApp(bundleID, zone: number, variant: variant, on: display)],
                 messages: isOpen ? ["A window of \(app) is open and stays where it is; \(advice)"] : [],
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+                resolution: CommandResolution(
+                    display: display, isFocusOnly: false, acted: acted(workspace, variant: variant))))
     }
 
     /// `koko unseat`: checked as `seat`, with no zone. It adds no line.
@@ -553,16 +629,18 @@ package enum CommandResolver {
         app: String, variant variantSelector: String?, display displaySelector: String?, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         let display: DisplayID
+        let workspace: Workspace
         let variant: Int
         switch seatTarget(variantSelector, display: displaySelector, in: state) {
-        case .success(let resolved): (display, _, variant) = resolved
+        case .success(let resolved): (display, workspace, variant) = resolved
         case .failure(let failure): return .failure(failure)
         }
         guard !isBlank(app) else { return .failure(refused("unseat needs a bundle id")) }
         return .success(
             Resolved(
                 events: [.unseatApp(BundleID(rawValue: app), variant: variant, on: display)],
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+                resolution: CommandResolution(
+                    display: display, isFocusOnly: false, acted: acted(workspace, variant: variant))))
     }
 
     /// The display, the workspace it shows and the variant index a `seat`
@@ -616,6 +694,8 @@ package enum CommandResolver {
     /// What `koko save` writes, once `resolveSave` let it through.
     package struct Save: Equatable, Sendable {
         package var display: DisplayID
+        /// The workspace the display shows, whose zones are saved.
+        package var workspace: CommandReply.Workspace
         /// The name as typed; the settings trim it.
         package var name: String
         package var zones: [ZoneRect]
@@ -642,19 +722,27 @@ package enum CommandResolver {
         }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .failure(refused("save needs a name")) }
-        guard let zones = state.activeZones(on: display), !zones.isEmpty else {
+        guard let zones = state.activeZones(on: display), !zones.isEmpty,
+            let workspace = state.shownWorkspace(on: display).map(CommandReply.Workspace.init)
+        else {
             return .failure(refused("no zones to save"))
         }
         let accordions = state.activeAccordions(on: display)
         guard settings.refusal(forTemplateName: name) == .taken else {
-            return .success(Save(display: display, name: name, zones: zones, accordions: accordions, overwrites: false))
+            return .success(
+                Save(
+                    display: display, workspace: workspace, name: name, zones: zones, accordions: accordions,
+                    overwrites: false))
         }
         guard overwrite else { return .failure(refused("template \(trimmed) exists")) }
         // Your templates never share a name with a built-in, so a taken name none of yours has is a built-in's.
         guard settings.indexOfTemplate(named: trimmed) != nil else {
             return .failure(refused("a built-in template cannot be overwritten"))
         }
-        return .success(Save(display: display, name: trimmed, zones: zones, accordions: accordions, overwrites: true))
+        return .success(
+            Save(
+                display: display, workspace: workspace, name: trimmed, zones: zones, accordions: accordions,
+                overwrites: true))
     }
 
     /// `koko rule-set`: the workspace, which must have a number, then `app`'s

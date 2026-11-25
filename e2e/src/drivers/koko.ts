@@ -42,6 +42,9 @@ const errorCodes = Object.keys(EXIT_OF) as ErrorCode[];
 const exitCodes: readonly number[] = [0, 1, 2, 3, 4, 5, 69];
 
 export type KokoError = { code: ErrorCode; message: string; choices: string[] };
+export type ReplyWorkspace = { id: number; number: number | null; name: string };
+/** What a mutation acted on (explicit-cli Issue 06): each key only when the command has one. */
+export type Acted = { workspace?: ReplyWorkspace; window?: { key: number; app: string }; variant?: { number: number; name: string } };
 export type Reply = {
   ok: boolean;
   app?: string;
@@ -52,7 +55,8 @@ export type Reply = {
   display?: string | null;
   focusOnly?: boolean;
   messages?: string[];
-  workspace?: { id: number; number: number | null; name: string } | null;
+  workspace?: ReplyWorkspace | null;
+  acted?: Acted;
   error?: KokoError;
 };
 export type KokoResult = { argv: string[]; exit: ExitCode; reply: Reply; ms: number; notes: string[] };
@@ -133,6 +137,12 @@ const timeoutMs = 7_000;
 const installFix = "install a build that has it";
 
 const errorRead: Read<KokoError> = obj({ code: oneOf(...errorCodes), message: str, choices: arr(str) });
+const workspaceRead: Read<ReplyWorkspace> = obj({ id: num, number: nullable(num), name: str });
+const actedRead: Read<Acted> = obj({
+  workspace: optional(workspaceRead),
+  window: optional(obj({ key: num, app: str })),
+  variant: optional(obj({ number: num, name: str })),
+});
 const replyRead: Read<Reply> = obj({
   ok: bool,
   app: optional(str),
@@ -143,7 +153,8 @@ const replyRead: Read<Reply> = obj({
   display: optional(nullable(str)),
   focusOnly: optional(bool),
   messages: optional(arr(str)),
-  workspace: optional(nullable(obj({ id: num, number: nullable(num), name: str }))),
+  workspace: optional(nullable(workspaceRead)),
+  acted: optional(actedRead),
   error: optional(errorRead),
 });
 const pingRead = obj({ app: str, ok: bool, pid: num, protocol: num, ready: bool, revision: str, trust: oneOf("trusted", "untrusted", "revoked") });

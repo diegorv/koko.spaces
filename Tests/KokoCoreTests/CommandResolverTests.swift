@@ -23,12 +23,35 @@ struct CommandResolverTests {
     }
 
     private func resolved(
-        _ events: [Event], display: DisplayID, isFocusOnly: Bool = false
+        _ events: [Event], display: DisplayID, isFocusOnly: Bool = false, messages: [String] = [],
+        acted: CommandReply.Acted = CommandReply.Acted()
     ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
         .success(
             CommandResolver.Resolved(
-                events: events, resolution: CommandResolution(display: display, isFocusOnly: isFocusOnly)))
+                events: events, messages: messages,
+                resolution: CommandResolution(display: display, isFocusOnly: isFocusOnly, acted: acted)))
     }
+
+    /// The `acted` naming workspace `id` as `state` has it, with `window`
+    /// and the variant at index `variant` when given.
+    private func on(
+        _ id: WorkspaceID, in state: WorkspaceState, window: CommandReply.Window? = nil, variant: Int? = nil
+    ) -> CommandReply.Acted {
+        let workspace = state.workspaces.first { $0.id == id }
+        return CommandReply.Acted(
+            workspace: workspace.map(CommandReply.Workspace.init), window: window,
+            variant: variant.flatMap { index in
+                workspace.map { CommandReply.Variant(number: index + 1, name: $0.variants[index].name) }
+            })
+    }
+
+    /// The `acted` naming the workspace `selector` resolves to in `state`.
+    private func on(_ selector: String, in state: WorkspaceState) throws -> CommandReply.Acted {
+        CommandReply.Acted(workspace: CommandReply.Workspace(try CommandResolver.workspace(selector, in: state).get()))
+    }
+
+    private let terminalWindow = CommandReply.Window(key: 1, app: "com.apple.Terminal")
+    private let notesWindow = CommandReply.Window(key: 2, app: "com.apple.Notes")
 
     private var connectedKeys: [String] { [macBook.key, external.key] }
 
@@ -40,7 +63,10 @@ struct CommandResolverTests {
 
         let result = CommandResolver.resolveSwitch(workspace: "2", display: nil, in: state)
 
-        #expect(result == resolved([.switchToNumber(2, display: external)], display: external))
+        #expect(
+            result
+                == resolved(
+                    [.switchToNumber(2, display: external)], display: external, acted: on(workspace2, in: state)))
         #expect((try? result.get())?.resolution.display?.key == external.key)
     }
 
@@ -51,7 +77,10 @@ struct CommandResolverTests {
     func `main, a reading-order ordinal and a key each name their display`(selector: String, display: DisplayID) {
         let result = CommandResolver.resolveSwitch(workspace: "3", display: selector, in: desk())
 
-        #expect(result == resolved([.switchToNumber(3, display: display)], display: display))
+        #expect(
+            result
+                == resolved([.switchToNumber(3, display: display)], display: display, acted: on(workspace3, in: desk()))
+        )
     }
 
     @Test func `an unknown number gives no such workspace with the selectors that exist`() throws {
@@ -115,7 +144,8 @@ struct CommandResolverTests {
         _ = state.handle(.rename(workspace2, to: "MAIL"))
         let two = CommandResolver.resolveSwitch(workspace: "mail", display: nil, in: state)
 
-        #expect(one == resolved([.switchToNumber(3, display: macBook)], display: macBook))
+        #expect(
+            one == resolved([.switchToNumber(3, display: macBook)], display: macBook, acted: on(workspace3, in: state)))
         #expect(
             two
                 == .failure(
@@ -133,13 +163,19 @@ struct CommandResolverTests {
 
         let result = CommandResolver.resolveSwitch(workspace: selector, display: "2", in: state)
 
-        #expect(result == resolved([.switchTo(workspace3, display: external)], display: external))
+        #expect(
+            result
+                == resolved(
+                    [.switchTo(workspace3, display: external)], display: external, acted: on(workspace3, in: state)))
     }
 
     @Test func `id selects a numbered workspace too, which resolves to its number`() {
         let result = CommandResolver.resolveSwitch(workspace: "id:3", display: nil, in: desk())
 
-        #expect(result == resolved([.switchToNumber(3, display: macBook)], display: macBook))
+        #expect(
+            result
+                == resolved([.switchToNumber(3, display: macBook)], display: macBook, acted: on(workspace3, in: desk()))
+        )
     }
 
     /// A display with no name is named by its key, as a move's announce names it.
@@ -215,7 +251,7 @@ struct CommandResolverTests {
 
         let result = CommandResolver.resolveMoveWorkspace(workspace: workspace, display: display, in: state)
 
-        #expect(result == resolved(events, display: destination))
+        #expect(result == resolved(events, display: destination, acted: try on(workspace, in: state)))
     }
 
     @Test func `with one display, move-workspace switches a hidden workspace there or does nothing`() {
@@ -229,8 +265,11 @@ struct CommandResolverTests {
         let shown = CommandResolver.resolveMoveWorkspace(workspace: "1", display: "main", in: state)
         let hidden = CommandResolver.resolveMoveWorkspace(workspace: "2", display: "main", in: state)
 
-        #expect(shown == resolved([], display: external))
-        #expect(hidden == resolved([.switchTo(workspace2, display: external)], display: external))
+        #expect(shown == resolved([], display: external, acted: on(workspace1, in: state)))
+        #expect(
+            hidden
+                == resolved(
+                    [.switchTo(workspace2, display: external)], display: external, acted: on(workspace2, in: state)))
     }
 
     @Test(arguments: [
@@ -303,7 +342,7 @@ struct CommandResolverTests {
 
         let result = CommandResolver.resolveSwap(workspace: workspace, display: display, in: state)
 
-        #expect(result == resolved(events, display: destination))
+        #expect(result == resolved(events, display: destination, acted: try on(workspace, in: state)))
     }
 
     @Test(arguments: [("3", "Workspace 3"), ("id:4", "Workspace 4")])
@@ -354,8 +393,14 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveSend(workspace: "3", in: state)
-                == resolved([.sendFrontWindow(toNumber: 3)], display: external))
-        #expect(CommandResolver.resolveZone(2, in: state) == resolved([.putFrontWindowInZone(2)], display: external))
+                == resolved(
+                    [.sendFrontWindow(toNumber: 3)], display: external,
+                    acted: on(workspace3, in: state, window: notesWindow)))
+        #expect(
+            CommandResolver.resolveZone(2, in: state)
+                == resolved(
+                    [.putFrontWindowInZone(2)], display: external, acted: on(workspace2, in: state, window: notesWindow)
+                ))
     }
 
     enum NoFrontWindow: CaseIterable {
@@ -409,7 +454,9 @@ struct CommandResolverTests {
         #expect(CommandResolver.resolveZone(9, in: state) == refused("show all is on"))
         #expect(
             CommandResolver.resolveSend(workspace: "3", in: state)
-                == resolved([.sendFrontWindow(toNumber: 3)], display: external))
+                == resolved(
+                    [.sendFrontWindow(toNumber: 3)], display: external,
+                    acted: on(workspace3, in: state, window: notesWindow)))
     }
 
     @Test(arguments: ["id:10", "spare"])
@@ -441,7 +488,7 @@ struct CommandResolverTests {
         let result = CommandResolver.resolveSend(workspace: "2", in: state)
         _ = sent.handle(.sendFrontWindow(toNumber: 2))
 
-        #expect(result == resolved([], display: external))
+        #expect(result == resolved([], display: external, acted: on(workspace2, in: state, window: notesWindow)))
         #expect(sent == state)
     }
 
@@ -450,11 +497,13 @@ struct CommandResolverTests {
     /// A resolution whose display may be nil, as `send --window` gives for
     /// a window that ends up parked.
     private func resolved(
-        _ events: [Event], endingOn display: DisplayID?
+        _ events: [Event], endingOn display: DisplayID?, messages: [String] = [],
+        acted: CommandReply.Acted = CommandReply.Acted()
     ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
         .success(
             CommandResolver.Resolved(
-                events: events, resolution: CommandResolution(display: display, isFocusOnly: false)))
+                events: events, messages: messages,
+                resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted)))
     }
 
     private let terminal = WindowKey(rawValue: 1)
@@ -500,7 +549,9 @@ struct CommandResolverTests {
         // The window's own display, not the focused one.
         #expect(
             CommandResolver.resolveZone(2, window: 1, in: state)
-                == resolved([.putWindowInZone(terminal, zone: 2)], endingOn: macBook))
+                == resolved(
+                    [.putWindowInZone(terminal, zone: 2)], endingOn: macBook,
+                    acted: on(workspace1, in: state, window: terminalWindow)))
         #expect(CommandResolver.resolveZone(3, window: 1, in: state) == noSuchZone(3, ["1", "2"]))
         #expect(CommandResolver.resolveZone(0, window: 1, in: state) == noSuchZone(0, ["1", "2"]))
         var noLayout = state
@@ -521,15 +572,18 @@ struct CommandResolverTests {
         #expect(state.workspaces.last?.id == spare)
         #expect(state.workspaces.last?.number == nil)
 
+        let toSpare = on(spare, in: state, window: terminalWindow)
+        let toTwo = on(workspace2, in: state, window: terminalWindow)
+        let moved = ["window 1 (com.apple.Terminal) moved to \(external.key)"]
         #expect(
             CommandResolver.resolveSend(window: 1, workspace: "id:10", in: state)
-                == resolved([.sendWindow(terminal, to: spare)], endingOn: nil))
+                == resolved([.sendWindow(terminal, to: spare)], endingOn: nil, acted: toSpare))
         #expect(
             CommandResolver.resolveSend(window: 1, workspace: "spare", in: state)
-                == resolved([.sendWindow(terminal, to: spare)], endingOn: nil))
+                == resolved([.sendWindow(terminal, to: spare)], endingOn: nil, acted: toSpare))
         #expect(
             CommandResolver.resolveSend(window: 1, workspace: "2", in: state)
-                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external))
+                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external, messages: moved, acted: toTwo))
         #expect(
             CommandResolver.resolveSend(window: 1, workspace: "Nope", in: state)
                 == .failure(
@@ -541,10 +595,10 @@ struct CommandResolverTests {
         expectInvariantsHold(state)
         #expect(
             CommandResolver.resolveSend(window: 1, workspace: "id:10", in: state)
-                == resolved([.sendWindow(terminal, to: spare)], endingOn: macBook))
+                == resolved([.sendWindow(terminal, to: spare)], endingOn: macBook, acted: toSpare))
         #expect(
             CommandResolver.resolveSend(window: 1, workspace: "2", in: state)
-                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external))
+                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external, messages: moved, acted: toTwo))
     }
 
     @Test func `send with a key to the window's own workspace answers changed false`() {
@@ -554,7 +608,7 @@ struct CommandResolverTests {
         let result = CommandResolver.resolveSend(window: 1, workspace: "1", in: state)
         _ = sent.handle(.sendWindow(terminal, to: workspace1))
 
-        #expect(result == resolved([], endingOn: macBook))
+        #expect(result == resolved([], endingOn: macBook, acted: on(workspace1, in: state, window: terminalWindow)))
         #expect(sent == state)
     }
 
@@ -574,9 +628,13 @@ struct CommandResolverTests {
     private func focusResolved(_ key: WindowKey, on display: DisplayID) -> Result<
         CommandResolver.Resolved, CommandReply.Failure
     > {
-        .success(
+        let app = key == notesKey ? "com.apple.Notes" : "com.apple.Terminal"
+        return .success(
             CommandResolver.Resolved(
-                events: [.focusWindow(key)], resolution: CommandResolution(display: display, isFocusOnly: true)))
+                events: [.focusWindow(key)],
+                resolution: CommandResolution(
+                    display: display, isFocusOnly: true,
+                    acted: CommandReply.Acted(window: CommandReply.Window(key: key.rawValue, app: app)))))
     }
 
     @Test func `focus resolves a shown window to focusWindow with its display and focusOnly`() throws {
@@ -683,16 +741,19 @@ struct CommandResolverTests {
     // MARK: rename, delete and show-all
 
     /// A resolution with no display, as `rename` and `show-all` give.
-    private func displayless(_ events: [Event]) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+    private func displayless(
+        _ events: [Event], acted: CommandReply.Acted = CommandReply.Acted()
+    ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
         .success(
-            CommandResolver.Resolved(events: events, resolution: CommandResolution(display: nil, isFocusOnly: false)))
+            CommandResolver.Resolved(
+                events: events, resolution: CommandResolution(display: nil, isFocusOnly: false, acted: acted)))
     }
 
     @Test(arguments: ["2", "id:2", "workspace 2"])
     func `rename resolves to rename with the workspace id`(selector: String) {
         #expect(
             CommandResolver.resolveRename(workspace: selector, name: " Mail ", in: desk())
-                == displayless([.rename(workspace2, to: " Mail ")]))
+                == displayless([.rename(workspace2, to: " Mail ")], acted: on(workspace2, in: desk())))
     }
 
     @Test func `rename of an unknown workspace or to a blank name is refused`() {
@@ -774,7 +835,8 @@ struct CommandResolverTests {
                 == .success(
                     CommandResolver.Resolved(
                         events: [.delete(workspace, display: display)], messages: [line],
-                        resolution: CommandResolution(display: display, isFocusOnly: false))))
+                        resolution: CommandResolution(
+                            display: display, isFocusOnly: false, acted: on(workspace, in: state)))))
         let model = try #require(DeleteConfirmationModel(state, deleting: workspace, on: display))
         #expect(model.detail == line)
     }
@@ -815,11 +877,13 @@ struct CommandResolverTests {
     private let reading = Template(name: "Reading", zones: [ZoneRect(0.2, 0, 0.6, 1)])
     private var templates: [Template] { BuiltInTemplates.all + [reading] }
 
-    private func applied(_ event: Event, display: DisplayID) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+    private func applied(
+        _ event: Event, display: DisplayID, acted: CommandReply.Acted
+    ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
         .success(
             CommandResolver.Resolved(
                 events: [event], messages: zoneIDsChanged,
-                resolution: CommandResolution(display: display, isFocusOnly: false)))
+                resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted)))
     }
 
     private func template(_ name: String) throws -> Template {
@@ -844,10 +908,10 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveTemplate(name: "thirds", display: nil, templates: templates, in: state)
-                == applied(.applyTemplate(thirds, on: macBook), display: macBook))
+                == applied(.applyTemplate(thirds, on: macBook), display: macBook, acted: on(workspace1, in: state)))
         #expect(
             CommandResolver.resolveTemplate(name: " READING ", display: nil, templates: templates, in: state)
-                == applied(.applyTemplate(reading, on: macBook), display: macBook))
+                == applied(.applyTemplate(reading, on: macBook), display: macBook, acted: on(workspace1, in: state)))
         #expect(
             CommandResolver.resolveTemplate(name: "Nope", display: nil, templates: templates, in: state)
                 == .failure(
@@ -871,7 +935,8 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveVariant("STRASSE", display: nil, in: state)
-                == applied(.applyVariant(1, on: macBook), display: macBook))
+                == applied(
+                    .applyVariant(1, on: macBook), display: macBook, acted: on(workspace1, in: state, variant: 1)))
     }
 
     @Test func `a variant is matched by number or name and an unknown one lists them`() throws {
@@ -880,7 +945,8 @@ struct CommandResolverTests {
         for selector in ["2", "STACKED"] {
             #expect(
                 CommandResolver.resolveVariant(selector, display: nil, in: state)
-                    == applied(.applyVariant(1, on: macBook), display: macBook))
+                    == applied(
+                        .applyVariant(1, on: macBook), display: macBook, acted: on(workspace1, in: state, variant: 1)))
         }
         for selector in ["5", "wide", "0", "99999999999999999999"] {
             #expect(
@@ -899,13 +965,14 @@ struct CommandResolverTests {
         #expect(state.desk.buildDisplay == external)
         let halves = try template("Halves")
 
-        for (selector, display) in [("main", macBook), (external.key, external)] {
+        for (selector, display, workspace) in [("main", macBook, workspace1), (external.key, external, workspace2)] {
             #expect(
                 CommandResolver.resolveTemplate(name: "Halves", display: selector, templates: templates, in: state)
-                    == applied(.applyTemplate(halves, on: display), display: display))
+                    == applied(.applyTemplate(halves, on: display), display: display, acted: on(workspace, in: state)))
             #expect(
                 CommandResolver.resolveVariant("1", display: selector, in: state)
-                    == applied(.applyVariant(0, on: display), display: display))
+                    == applied(
+                        .applyVariant(0, on: display), display: display, acted: on(workspace, in: state, variant: 0)))
         }
     }
 
@@ -1188,12 +1255,21 @@ struct CommandResolverTests {
     }
 
     private func edited(
-        _ event: Event, display: DisplayID, messages: [String] = []
+        _ event: Event, display: DisplayID, messages: [String] = [], acted: CommandReply.Acted
     ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
         .success(
             CommandResolver.Resolved(
-                events: [event], messages: messages, resolution: CommandResolution(display: display, isFocusOnly: false)
-            ))
+                events: [event], messages: messages,
+                resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted)))
+    }
+
+    /// The `acted` of a `variant-add` of `name` to workspace `id`: the new
+    /// variant, numbered after the last one.
+    private func added(_ name: String, to id: WorkspaceID, in state: WorkspaceState) -> CommandReply.Acted {
+        var acted = on(id, in: state)
+        let count = state.workspaces.first { $0.id == id }?.variants.count ?? 0
+        acted.variant = CommandReply.Variant(number: count + 1, name: name)
+        return acted
     }
 
     private func refusal(_ message: String) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
@@ -1232,15 +1308,21 @@ struct CommandResolverTests {
             (selector, display) = ("main", macBook)
         }
 
+        let workspace = display == macBook ? workspace1 : workspace2
         #expect(
             CommandResolver.resolveVariantAdd(name: "tall", display: selector, in: state)
-                == edited(.createVariant(named: "tall", on: display), display: display))
+                == edited(
+                    .createVariant(named: "tall", on: display), display: display,
+                    acted: added("tall", to: workspace, in: state)))
         #expect(
             CommandResolver.resolveVariantRename("1", to: "first", display: selector, in: state)
-                == edited(.nameVariant(0, to: "first", on: display), display: display))
+                == edited(
+                    .nameVariant(0, to: "first", on: display), display: display,
+                    acted: on(workspace, in: state, variant: 0)))
         #expect(
             CommandResolver.resolveVariantDelete("1", display: selector, in: state)
-                == edited(.removeVariant(0, on: display), display: display))
+                == edited(.removeVariant(0, on: display), display: display, acted: on(workspace, in: state, variant: 0))
+        )
     }
 
     @Test func `variant-add, variant-rename and variant-delete name a display that is not connected or shows nothing`()
@@ -1270,10 +1352,14 @@ struct CommandResolverTests {
         for selector in ["2", "STACKED"] {
             #expect(
                 CommandResolver.resolveVariantRename(selector, to: "tall", display: nil, in: state)
-                    == edited(.nameVariant(1, to: "tall", on: macBook), display: macBook))
+                    == edited(
+                        .nameVariant(1, to: "tall", on: macBook), display: macBook,
+                        acted: on(workspace1, in: state, variant: 1)))
             #expect(
                 CommandResolver.resolveVariantDelete(selector, display: nil, in: state)
-                    == edited(.removeVariant(1, on: macBook), display: macBook, messages: zoneIDsChanged))
+                    == edited(
+                        .removeVariant(1, on: macBook), display: macBook, messages: zoneIDsChanged,
+                        acted: on(workspace1, in: state, variant: 1)))
         }
         for selector in ["5", "0", "wide"] {
             let noSuchVariant: Result<CommandResolver.Resolved, CommandReply.Failure> = .failure(
@@ -1318,10 +1404,14 @@ struct CommandResolverTests {
                 == refusal("variant Stacked exists"))
         #expect(
             CommandResolver.resolveVariantRename("stacked", to: " STACKED ", display: nil, in: state)
-                == edited(.nameVariant(1, to: " STACKED ", on: macBook), display: macBook))
+                == edited(
+                    .nameVariant(1, to: " STACKED ", on: macBook), display: macBook,
+                    acted: on(workspace1, in: state, variant: 1)))
         #expect(
             CommandResolver.resolveVariantRename("2", to: "stacked", display: nil, in: state)
-                == edited(.nameVariant(1, to: "stacked", on: macBook), display: macBook))
+                == edited(
+                    .nameVariant(1, to: "stacked", on: macBook), display: macBook,
+                    acted: on(workspace1, in: state, variant: 1)))
     }
 
     @Test func `variant-delete refuses the last variant, and the active one during show all`() throws {
@@ -1336,13 +1426,19 @@ struct CommandResolverTests {
         #expect(CommandResolver.resolveVariantDelete("2", display: nil, in: showingAll) == refusal("show all is on"))
         #expect(
             CommandResolver.resolveVariantDelete("1", display: nil, in: showingAll)
-                == edited(.removeVariant(0, on: macBook), display: macBook))
+                == edited(
+                    .removeVariant(0, on: macBook), display: macBook, acted: on(workspace1, in: showingAll, variant: 0))
+        )
         #expect(
             CommandResolver.resolveVariantAdd(name: "wide", display: nil, in: showingAll)
-                == edited(.createVariant(named: "wide", on: macBook), display: macBook))
+                == edited(
+                    .createVariant(named: "wide", on: macBook), display: macBook,
+                    acted: added("wide", to: workspace1, in: showingAll)))
         #expect(
             CommandResolver.resolveVariantRename("2", to: "tall", display: nil, in: showingAll)
-                == edited(.nameVariant(1, to: "tall", on: macBook), display: macBook))
+                == edited(
+                    .nameVariant(1, to: "tall", on: macBook), display: macBook,
+                    acted: on(workspace1, in: showingAll, variant: 1)))
     }
 
     @Test func `variant-delete of the active variant says zone ids changed, and every other success says nothing`()
@@ -1378,12 +1474,12 @@ struct CommandResolverTests {
     }
 
     private func seated(
-        _ event: Event, display: DisplayID, messages: [String] = []
+        _ event: Event, display: DisplayID, messages: [String] = [], acted: CommandReply.Acted
     ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
         .success(
             CommandResolver.Resolved(
-                events: [event], messages: messages, resolution: CommandResolution(display: display, isFocusOnly: false)
-            ))
+                events: [event], messages: messages,
+                resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted)))
     }
 
     @Test func `seat resolves the display, the variant and the zone number to seatApp`() throws {
@@ -1391,16 +1487,24 @@ struct CommandResolverTests {
         let slack = BundleID(rawValue: slackID)
 
         let result = CommandResolver.resolveSeat(app: slackID, zone: 2, variant: nil, display: nil, in: state)
-        #expect(result == seated(.seatApp(slack, zone: 2, variant: 0, on: external), display: external))
+        #expect(
+            result
+                == seated(
+                    .seatApp(slack, zone: 2, variant: 0, on: external), display: external,
+                    acted: on(workspace2, in: state, variant: 0)))
         #expect((try? result.get())?.resolution.display?.key == external.key)
         for selector in ["2", "STACKED"] {
             #expect(
                 CommandResolver.resolveSeat(app: slackID, zone: 2, variant: selector, display: nil, in: state)
-                    == seated(.seatApp(slack, zone: 2, variant: 1, on: external), display: external))
+                    == seated(
+                        .seatApp(slack, zone: 2, variant: 1, on: external), display: external,
+                        acted: on(workspace2, in: state, variant: 1)))
         }
         #expect(
             CommandResolver.resolveSeat(app: slackID, zone: 1, variant: nil, display: "main", in: state)
-                == seated(.seatApp(slack, zone: 1, variant: 0, on: macBook), display: macBook))
+                == seated(
+                    .seatApp(slack, zone: 1, variant: 0, on: macBook), display: macBook,
+                    acted: on(workspace1, in: state, variant: 0)))
     }
 
     @Test func `seat checks the zone against the named variant's layout, not the active one`() throws {
@@ -1414,7 +1518,9 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveSeat(app: slackID, zone: 3, variant: "2", display: nil, in: state)
-                == seated(.seatApp(slack, zone: 3, variant: 1, on: external), display: external))
+                == seated(
+                    .seatApp(slack, zone: 3, variant: 1, on: external), display: external,
+                    acted: on(workspace2, in: state, variant: 1)))
         #expect(
             CommandResolver.resolveSeat(app: slackID, zone: 3, variant: nil, display: nil, in: state)
                 == .failure(
@@ -1522,13 +1628,14 @@ struct CommandResolverTests {
         }
         let slack = BundleID(rawValue: slackID)
 
-        for (selector, display) in [("main", macBook), (external.key, external)] {
+        for (selector, display, workspace) in [("main", macBook, workspace1), (external.key, external, workspace2)] {
+            let acted = on(workspace, in: state, variant: 0)
             #expect(
                 CommandResolver.resolveSeat(app: slackID, zone: 1, variant: "1", display: selector, in: state)
-                    == seated(.seatApp(slack, zone: 1, variant: 0, on: display), display: display))
+                    == seated(.seatApp(slack, zone: 1, variant: 0, on: display), display: display, acted: acted))
             #expect(
                 CommandResolver.resolveUnseat(app: slackID, variant: "1", display: selector, in: state)
-                    == seated(.unseatApp(slack, variant: 0, on: display), display: display))
+                    == seated(.unseatApp(slack, variant: 0, on: display), display: display, acted: acted))
         }
     }
 
@@ -1540,9 +1647,149 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveUnseat(app: slackID, variant: nil, display: nil, in: state)
-                == seated(.unseatApp(slack, variant: 0, on: external), display: external))
+                == seated(
+                    .unseatApp(slack, variant: 0, on: external), display: external,
+                    acted: on(workspace2, in: state, variant: 0)))
         #expect(
             CommandResolver.resolveUnseat(app: slackID, variant: "stacked", display: nil, in: state)
-                == seated(.unseatApp(slack, variant: 1, on: external), display: external))
+                == seated(
+                    .unseatApp(slack, variant: 1, on: external), display: external,
+                    acted: on(workspace2, in: state, variant: 1)))
+    }
+
+    // MARK: acted
+
+    private func acted(_ result: Result<CommandResolver.Resolved, CommandReply.Failure>) throws -> CommandReply.Acted {
+        try result.get().resolution.acted
+    }
+
+    private func workspace(_ id: Int, _ number: Int?, _ name: String) -> CommandReply.Workspace {
+        CommandReply.Workspace(id: id, number: number, name: name)
+    }
+
+    @Test func `switch, move-workspace, swap, rename and delete name the workspace they were given`() throws {
+        var state = desk()
+        let two = CommandReply.Acted(workspace: workspace(2, 2, "Workspace 2"))
+
+        #expect(
+            try acted(CommandResolver.resolveSwitch(workspace: "3", display: "main", in: state))
+                == CommandReply.Acted(workspace: workspace(3, 3, "Workspace 3")))
+        #expect(try acted(CommandResolver.resolveMoveWorkspace(workspace: "2", display: "main", in: state)) == two)
+        #expect(try acted(CommandResolver.resolveSwap(workspace: "2", display: "main", in: state)) == two)
+        // The name the workspace has when the command is resolved.
+        #expect(try acted(CommandResolver.resolveRename(workspace: "2", name: "Mail", in: state)) == two)
+        #expect(
+            try acted(CommandResolver.resolveDelete(workspace: "3", display: nil, in: mailOnTheExternal()))
+                == CommandReply.Acted(workspace: workspace(3, 3, "Mail")))
+
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace3 })
+        state.workspaces[index].number = nil
+        #expect(
+            try acted(CommandResolver.resolveSwitch(workspace: "id:3", display: "main", in: state))
+                == CommandReply.Acted(workspace: workspace(3, nil, "Workspace 3")))
+    }
+
+    @Test func `template, variant and the variant edits name the shown workspace and the variant they change`() throws {
+        let state = try twoVariants()
+        let one = workspace(1, 1, "Workspace 1")
+        let stacked = CommandReply.Acted(workspace: one, variant: CommandReply.Variant(number: 2, name: "stacked"))
+
+        #expect(
+            try acted(CommandResolver.resolveTemplate(name: "Halves", display: "main", templates: templates, in: state))
+                == CommandReply.Acted(workspace: one))
+        #expect(try acted(CommandResolver.resolveVariant("stacked", display: "main", in: state)) == stacked)
+        #expect(
+            try acted(CommandResolver.resolveVariantAdd(name: " tall ", display: "main", in: state))
+                == CommandReply.Acted(workspace: one, variant: CommandReply.Variant(number: 3, name: "tall")))
+        #expect(try acted(CommandResolver.resolveVariantRename("2", to: "tall", display: "main", in: state)) == stacked)
+        #expect(try acted(CommandResolver.resolveVariantDelete("STACKED", display: "main", in: state)) == stacked)
+    }
+
+    @Test func `seat and unseat name the shown workspace and the variant, the active one by default`() throws {
+        let state = try seatDesk()
+        let two = workspace(2, 2, "Workspace 2")
+        let sideBySide = CommandReply.Acted(
+            workspace: two, variant: CommandReply.Variant(number: 1, name: "side by side"))
+        let stacked = CommandReply.Acted(workspace: two, variant: CommandReply.Variant(number: 2, name: "stacked"))
+
+        #expect(
+            try acted(CommandResolver.resolveSeat(app: slackID, zone: 1, variant: nil, display: nil, in: state))
+                == sideBySide)
+        #expect(
+            try acted(CommandResolver.resolveSeat(app: slackID, zone: 1, variant: "2", display: nil, in: state))
+                == stacked)
+        #expect(
+            try acted(CommandResolver.resolveUnseat(app: slackID, variant: nil, display: nil, in: state)) == sideBySide)
+        #expect(
+            try acted(CommandResolver.resolveUnseat(app: slackID, variant: "stacked", display: nil, in: state))
+                == stacked)
+    }
+
+    @Test func `send, zone and focus name the window, send its target workspace and zone the window's own`() throws {
+        let state = frontDesk()
+
+        #expect(
+            try acted(CommandResolver.resolveSend(workspace: "3", in: state))
+                == CommandReply.Acted(workspace: workspace(3, 3, "Workspace 3"), window: notesWindow))
+        #expect(
+            try acted(CommandResolver.resolveZone(1, in: state))
+                == CommandReply.Acted(workspace: workspace(2, 2, "Workspace 2"), window: notesWindow))
+        #expect(
+            try acted(CommandResolver.resolveSend(window: 1, workspace: "3", in: state))
+                == CommandReply.Acted(workspace: workspace(3, 3, "Workspace 3"), window: terminalWindow))
+        #expect(
+            try acted(CommandResolver.resolveSend(window: 1, workspace: "1", in: state))
+                == CommandReply.Acted(workspace: workspace(1, 1, "Workspace 1"), window: terminalWindow))
+        #expect(
+            try acted(CommandResolver.resolveZone(2, window: 1, in: state))
+                == CommandReply.Acted(workspace: workspace(1, 1, "Workspace 1"), window: terminalWindow))
+        #expect(
+            try acted(CommandResolver.resolveFocus(window: 2, in: state)) == CommandReply.Acted(window: notesWindow))
+    }
+
+    @Test func `show-all, focus-display and the rule commands name nothing`() throws {
+        let state = desk()
+
+        #expect(try acted(CommandResolver.resolveShowAll()) == CommandReply.Acted())
+        #expect(try acted(CommandResolver.resolveFocusDisplay(display: "main", in: state)) == CommandReply.Acted())
+        #expect(
+            try acted(
+                CommandResolver.resolveRuleSet(
+                    app: slackID, workspace: "2", rules: [], preferredDisplays: [:], in: state))
+                == CommandReply.Acted())
+        #expect(
+            try acted(CommandResolver.resolveRuleRemove(app: slackID, rules: [], preferredDisplays: [:]))
+                == CommandReply.Acted())
+        #expect(
+            try acted(
+                CommandResolver.resolvePrefer(
+                    workspace: "2", display: "main", rules: [], preferredDisplays: [:], in: state))
+                == CommandReply.Acted())
+    }
+
+    @Test func `save names the workspace the display shows`() throws {
+        let state = frontDesk()
+
+        let save = try CommandResolver.resolveSave(
+            name: "Mine", overwrite: false, display: "main", settings: UserSettings(), in: state
+        ).get()
+
+        #expect(save.workspace == workspace(1, 1, "Workspace 1"))
+    }
+
+    @Test func `a send to a workspace shown on another display says the window moved there`() throws {
+        var state = frontDesk()
+        let index = try #require(state.displays.firstIndex { $0.id == external })
+        state.displays[index].name = "AW2724HF"
+
+        #expect(
+            try CommandResolver.resolveSend(window: 1, workspace: "2", in: state).get().messages
+                == ["window 1 (com.apple.Terminal) moved to AW2724HF"])
+        #expect(
+            try CommandResolver.resolveSend(workspace: "1", in: state).get().messages
+                == ["window 2 (com.apple.Notes) moved to \(macBook.key)"])
+        #expect(try CommandResolver.resolveSend(window: 1, workspace: "3", in: state).get().messages == [])
+        #expect(try CommandResolver.resolveSend(window: 1, workspace: "1", in: state).get().messages == [])
+        #expect(try CommandResolver.resolveSend(workspace: "3", in: state).get().messages == [])
     }
 }

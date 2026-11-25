@@ -5,7 +5,8 @@ import Foundation
 /// error share only `app`, `ok` and `protocol`, and `revision` when the
 /// Engine answered: neither writes the other's keys. Only a mutation's
 /// reply writes `null`, for `display` and `workspace`, so every mutation
-/// reply has the same keys.
+/// reply has the same keys; `acted` is always there, its own keys only
+/// when they apply.
 package struct CommandReply: Equatable, Sendable {
     /// The app's version and build, as `AppVersion.wireText` gives them.
     package let app: String
@@ -67,10 +68,12 @@ package struct CommandReply: Equatable, Sendable {
         package let messages: [String]
         /// The workspace a command created; nil for every other command.
         package let workspace: Workspace?
+        /// What the command acted on, or for a dry run would act on.
+        package let acted: Acted
 
         package init(
             changed: Bool, revision: String, isDryRun: Bool, isFocusOnly: Bool, display: String?, messages: [String],
-            workspace: Workspace?
+            workspace: Workspace?, acted: Acted
         ) {
             self.changed = changed
             self.revision = revision
@@ -79,17 +82,71 @@ package struct CommandReply: Equatable, Sendable {
             self.display = display
             self.messages = messages
             self.workspace = workspace
+            self.acted = acted
         }
     }
 
-    /// The reply's `workspace` object: `{"id", "name", "number"}`.
+    /// The reply's `workspace` object: `{"id", "name", "number"}`, `number`
+    /// written as `null` for a workspace with none.
     package struct Workspace: Equatable, Sendable, Codable {
         package let id: Int
         package let number: Int?
         package let name: String
 
+        private enum CodingKeys: String, CodingKey {
+            case id, number, name
+        }
+
         package init(id: Int, number: Int?, name: String) {
             self.id = id
+            self.number = number
+            self.name = name
+        }
+
+        package init(_ workspace: KokoCore.Workspace) {
+            self.init(id: workspace.id.rawValue, number: workspace.number, name: workspace.name)
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(id, forKey: .id)
+            try container.encode(number, forKey: .number)
+            try container.encode(name, forKey: .name)
+        }
+    }
+
+    /// The reply's `acted` object: the workspace, window and variant the
+    /// command acted on, each key present only when the command has one,
+    /// `{}` when it has none.
+    package struct Acted: Equatable, Sendable, Codable {
+        package var workspace: Workspace?
+        package var window: Window?
+        package var variant: Variant?
+
+        package init(workspace: Workspace? = nil, window: Window? = nil, variant: Variant? = nil) {
+            self.workspace = workspace
+            self.window = window
+            self.variant = variant
+        }
+    }
+
+    /// `acted.window`: `{"app", "key"}`, the window key and its app's bundle id.
+    package struct Window: Equatable, Sendable, Codable {
+        package let key: Int
+        package let app: String
+
+        package init(key: Int, app: String) {
+            self.key = key
+            self.app = app
+        }
+    }
+
+    /// `acted.variant`: `{"name", "number"}`, its 1-based number.
+    package struct Variant: Equatable, Sendable, Codable {
+        package let number: Int
+        package let name: String
+
+        package init(number: Int, name: String) {
             self.number = number
             self.name = name
         }
@@ -231,7 +288,8 @@ package struct CommandReply: Equatable, Sendable {
 
 extension CommandReply: Codable {
     private enum CodingKeys: String, CodingKey {
-        case app, changed, display, error, messages, ok, pid, ready, revision, rules, state, templates, trust, workspace
+        case acted, app, changed, display, error, messages, ok, pid, ready, revision, rules, state, templates, trust,
+            workspace
         case isDryRun = "dryRun"
         case isFocusOnly = "focusOnly"
         case protocolVersion = "protocol"
@@ -293,7 +351,8 @@ extension CommandReply: Codable {
                         isFocusOnly: try container.decode(Bool.self, forKey: .isFocusOnly),
                         display: try container.decodeIfPresent(String.self, forKey: .display),
                         messages: try container.decode([String].self, forKey: .messages),
-                        workspace: try container.decodeIfPresent(Workspace.self, forKey: .workspace)))
+                        workspace: try container.decodeIfPresent(Workspace.self, forKey: .workspace),
+                        acted: try container.decode(Acted.self, forKey: .acted)))
             } else if let templates = try container.decodeIfPresent([TemplateEntry].self, forKey: .templates) {
                 outcome = .templates(templates)
             } else if let rules = try container.decodeIfPresent(RulesListing.self, forKey: .rules) {
@@ -351,6 +410,7 @@ extension CommandReply: Codable {
             try container.encode(mutation.display, forKey: .display)
             try container.encode(mutation.messages, forKey: .messages)
             try container.encode(mutation.workspace, forKey: .workspace)
+            try container.encode(mutation.acted, forKey: .acted)
         case .failure(let failure, let revision):
             try container.encode(false, forKey: .ok)
             try container.encode(failure, forKey: .error)
