@@ -62,8 +62,10 @@ struct RandomSequenceTests {
     /// new window joined its app's rule's workspace and switched a display
     /// to it, or no zoned window was reported for not fitting its zone, or
     /// no variant change sent a window to an empty zone other than the one
-    /// that overlaps its old zone most,
-    /// would keep the invariants without testing them.
+    /// that overlaps its old zone most, or no switch or `koko new` named a
+    /// display that is gone,
+    /// would keep the invariants without testing them. Such an event must
+    /// change nothing.
     @Test(arguments: [1, 42, 20_261_117] as [UInt64])
     func
         `random events make windows join, leave, swap tabs, get focus, switch workspaces, by number too, get sent, escape, come back after a crash, a quit or a reboot, drop where they are dragged and follow a new template`(
@@ -142,6 +144,7 @@ struct RandomSequenceTests {
         var displaySwaps = 0
         var displayMoves = 0
         var zoneSizeReports = 0
+        var goneDisplayEvents = 0
         // Six times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, and a template that
         // moves a window needs a member in a zone, which a thousand events
@@ -346,6 +349,13 @@ struct RandomSequenceTests {
                 .setAccordion, .setAccordionPadding, .appRulesChanged:
                 break
             }
+            if let gone = Self.goneDisplay(namedBy: event, in: before) {
+                if !effects.isEmpty || state != before {
+                    Issue.record(
+                        "seed \(seed), step \(step), \(event): naming \(gone.key), which is gone, changed something")
+                }
+                goneDisplayEvents += 1
+            }
             if Self.relaysOutAnAccordionStack(effects, before: before, after: state) { accordionRelayouts += 1 }
             switch Self.switchLeftTheOtherDisplaysAlone(event: event, before: before, after: state, effects: effects) {
             case true?: switchesLeavingTheOtherDisplays += 1
@@ -410,6 +420,7 @@ struct RandomSequenceTests {
         #expect(windowFocuses > 0, "seed \(seed)")
         #expect(displayFocuses > 0, "seed \(seed)")
         #expect(spreads > 0, "seed \(seed)")
+        #expect(goneDisplayEvents > 0, "seed \(seed)")
         #expect(accordionRelayouts > 0, "seed \(seed)")
         #expect(seatedJoins > 0, "seed \(seed)")
         #expect(gathers > 0, "seed \(seed)")
@@ -591,6 +602,17 @@ struct RandomSequenceTests {
     /// The workspace shown on `state`'s main display, whichever display that is.
     private static func shownOnTheMainDisplay(_ state: WorkspaceState) -> WorkspaceID? {
         state.mainDisplay.flatMap { state.desk.shown[$0.id] }
+    }
+
+    /// The display a switch or `createWorkspace` names when it is not
+    /// connected in `state`, which then changes nothing; nil otherwise.
+    private static func goneDisplay(namedBy event: Event, in state: WorkspaceState) -> DisplayID? {
+        let named: DisplayID? =
+            switch event {
+            case .switchTo(_, let display), .switchToNumber(_, let display), .createWorkspace(_, let display): display
+            default: nil
+            }
+        return named.flatMap { id in state.displays.contains { $0.id == id } ? nil : id }
     }
 
     /// For a switch event, or a `createWorkspace`, which switches to the

@@ -256,24 +256,50 @@ struct FocusedDisplaySwitchTests {
         #expect(desk.state.windows[key(11)] == macBookWindow)
     }
 
-    @Test
-    func `a switch naming a display shows the workspace there, and one naming a display that is gone acts as none`() {
+    /// A switch event by number or by id, naming `display`.
+    enum SwitchForm: CaseIterable {
+        case number, workspace
+
+        func event(_ display: DisplayID?) -> Event {
+            switch self {
+            case .number: .switchToNumber(3, display: display)
+            case .workspace: .switchTo(WorkspaceID(rawValue: 3), display: display)
+            }
+        }
+    }
+
+    @Test(arguments: SwitchForm.allCases)
+    func
+        `a switch naming a display shows the workspace there, one naming none the focused display, and one naming a display that is gone changes nothing`(
+            form: SwitchForm
+        )
+    {
         var desk = desk()
         focus(&desk, external)
         var named = desk
         var gone = desk
         var none = desk
 
-        named.handle(.switchToNumber(3, display: macBook))
-        let goneEffects = gone.handle(.switchToNumber(3, display: DisplayID(uuid: "GONE", index: 0)))
-        let noneEffects = none.handle(.switchToNumber(3, display: nil))
+        named.handle(form.event(macBook))
+        let goneEffects = gone.handle(form.event(DisplayID(uuid: "GONE", index: 0)))
+        none.handle(form.event(nil))
 
         expectInvariantsHold(named.state)
-        expectInvariantsHold(gone.state)
+        expectInvariantsHold(none.state)
         #expect(named.state.desk.shown == [macBook: workspace3, external: workspace2])
-        #expect(goneEffects == noneEffects)
-        #expect(gone.state == none.state)
-        #expect(gone.state.desk.shown == [macBook: workspace1, external: workspace3])
+        #expect(none.state.desk.shown == [macBook: workspace1, external: workspace3])
+        #expect(goneEffects == [])
+        #expect(gone.state == desk.state)
+    }
+
+    @Test func `a switch to a number no workspace has, naming a display that is gone, announces nothing`() {
+        var desk = desk()
+        let before = desk.state
+
+        let effects = desk.handle(.switchToNumber(9, display: DisplayID(uuid: "GONE", index: 0)))
+
+        #expect(effects == [])
+        #expect(desk.state == before)
     }
 
     // MARK: Frames on another display

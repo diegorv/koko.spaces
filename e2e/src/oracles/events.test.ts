@@ -76,6 +76,9 @@ describe("oracles/events", () => {
       effects: 4,
     });
     expect(parseMessage(tested.swap.text)).toMatchObject({ kind: "swapShownWorkspaces", args: ["from", "9C1F04B2#0", "to", "37D8832A#0"], shownAfter: { "37D8832A#0": 2 } });
+    expect(parseMessage(tested.focusDisplay.text)).toEqual({ type: "processed", n: 11, kind: "focusDisplay", args: ["9C1F04B2#0"], queued: 0, effects: 1 });
+    expect(parseMessage(tested.switchToNumberGone.text)).toMatchObject({ kind: "switchToNumber", args: ["3", "display", "GONE#0", "not", "connected"], effects: 0 });
+    expect(parseMessage(tested.focusDisplayGone.text)).toMatchObject({ kind: "focusDisplay", args: ["GONE#0", "not", "connected"], effects: 0 });
     expect(parseMessage(tested.observedChanged.text)).toEqual({ type: "processed", n: 7, kind: "observed", args: [], queued: 2, displays: "changed", effects: 6 });
     expect(parseMessage(tested.observedSame.text)).toMatchObject({ displays: "same", effects: 0 });
     expect(parseMessage(tested.activated.text)).toMatchObject({ kind: "activated", shownBefore: { "9C1F04B2#0": 3 }, shownAfter: { "9C1F04B2#0": 2 } });

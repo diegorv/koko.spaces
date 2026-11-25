@@ -19,14 +19,14 @@ package enum Event: Equatable, Sendable {
     /// is the CoreGraphics id of the app's focused window, nil when it has none.
     case activated(pid: Int32, focusedWindow: UInt32?)
     /// A menu row, or `koko switch`: show a workspace on `display`; for the
-    /// one it shows, re-assert the desk. Nil, or a display that is not
-    /// connected, means the target display (`WorkspaceState.targetDisplay`);
-    /// the menu sends nil.
+    /// one it shows, re-assert the desk. Nil means the target display
+    /// (`WorkspaceState.targetDisplay`); the menu sends nil. A display that
+    /// is not connected changes nothing.
     case switchTo(WorkspaceID, display: DisplayID? = nil)
     /// ⌃⌥⌘ and a digit, or `koko://switch`: switch `display` to the
-    /// workspace with that number, or announce that there is none. Nil, or a
-    /// display that is not connected, means the target display; the hotkeys
-    /// send nil.
+    /// workspace with that number, or announce that there is none. Nil
+    /// means the target display; the hotkeys send nil. A display that is not
+    /// connected changes nothing and announces nothing.
     case switchToNumber(Int, display: DisplayID?)
     /// ⌃⌥⌘B: switch the target display to its `previous`, like `cd -`; with
     /// none, nothing changes.
@@ -60,8 +60,8 @@ package enum Event: Equatable, Sendable {
     /// `koko new`: create a workspace as `newWorkspace` mints one, named
     /// `name` once trimmed (nil or blank keeps "Workspace n"), and show it
     /// on `display` with the effects of a switch there, with no name prompt
-    /// and no build mode. Nil, or a display that is not connected, means the
-    /// target display.
+    /// and no build mode. Nil means the target display; a display that is
+    /// not connected changes nothing.
     case createWorkspace(name: String?, display: DisplayID?)
     /// Cancel or Esc at the name prompt: discard the new workspace and switch back.
     case cancelNewWorkspace
@@ -142,7 +142,8 @@ package enum Event: Equatable, Sendable {
     /// Delete a workspace, as the alert opened on `display` named it: its
     /// windows join the workspace shown there, or, for a workspace a display
     /// shows, the one that display switches to. Nil, or a display that is
-    /// not connected, means the target display.
+    /// not connected, means the target display: unlike a switch, a Delete
+    /// confirmed in an alert whose display was unplugged still deletes.
     case delete(WorkspaceID, display: DisplayID?)
     /// A mouse event from the listen-only tap, or a ⇧ change during a drag.
     case pointer(PointerEvent)

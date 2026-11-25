@@ -30,6 +30,23 @@ export const tested = {
     "a swap gives the display it moves from and the one it moves to",
     "#5 swapShownWorkspaces from 9C1F04B2#0 to 37D8832A#0 queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:2 9C1F04B2#0:1] effects 3",
   ),
+  // `a move gives the display it moves from and the one it moves to`
+  move: literal(
+    "a move gives the display it moves from and the one it moves to",
+    "#6 moveWorkspaceToDisplay from 37D8832A#0 to 9C1F04B2#0 queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:3 9C1F04B2#0:1] effects 4",
+  ),
+  // `a focus of a display gives its key, and no shown when shown stays`
+  focusDisplay: literal("a focus of a display gives its key, and no shown when shown stays", "#11 focusDisplay 9C1F04B2#0 queued 0 effects 1"),
+  // `a switch or a focus naming a display that is not connected says so after its key`
+  switchToNumberGone: literal(
+    "a switch or a focus naming a display that is not connected says so after its key",
+    "#13 switchToNumber 3 display GONE#0 not connected queued 1 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:1 9C1F04B2#0:2] effects 0",
+  ),
+  switchToGone: literal(
+    "a switch or a focus naming a display that is not connected says so after its key",
+    "#14 switchTo 3 display GONE#0 not connected queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:1 9C1F04B2#0:2] effects 0",
+  ),
+  focusDisplayGone: literal("a switch or a focus naming a display that is not connected says so after its key", "#15 focusDisplay GONE#0 not connected queued 0 effects 0"),
   // `an observation with a display change says so, and gives no shown when shown stays`
   observedChanged: literal("an observation with a display change says so, and gives no shown when shown stays", "#7 observed queued 2 displays changed effects 6"),
   // `an observation with the same displays says so`

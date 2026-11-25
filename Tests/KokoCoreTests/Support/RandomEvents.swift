@@ -66,6 +66,10 @@ struct RandomEvents {
     /// Draws `koko focus-display` apart from the other generators, so that
     /// it takes no draw from them.
     private var displayFocuses: SplitMix64
+    /// Draws a switch or `koko new` naming a display that is gone apart from
+    /// the other generators: it changes nothing, so the events around it
+    /// stay the ones the seed draws without it.
+    private var goneDisplays: SplitMix64
     /// The number to send the front window to next, after focusing it.
     private var pendingSend: Int?
     /// CoreGraphics window ids and pids are handed out once, as macOS does.
@@ -140,6 +144,7 @@ struct RandomEvents {
         hotkeys = SplitMix64(seed: ~seed)
         escapes = SplitMix64(seed: seed ^ 0xD1B5_4A32_D192_ED03)
         displayFocuses = SplitMix64(seed: seed ^ 0x8CB9_2BA7_2F3D_8DD7)
+        goneDisplays = SplitMix64(seed: seed ^ 0x5851_F42D_4C95_7F2D)
         setup = Int.random(in: 0..<Self.setups.count, using: &generator)
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
     }
@@ -185,8 +190,9 @@ struct RandomEvents {
     }
 
     /// Now and then a hotkey press: ⌃⌥⌘ and a digit, which may have no
-    /// workspace behind it, or the switch URL with a display now and then,
-    /// connected or gone (`switchDisplay`), ⌃⌥⌘⇧ and a digit, mostly another workspace's,
+    /// workspace behind it, or the switch URL with a connected display now
+    /// and then (`switchDisplay`), or a switch or `koko new` naming a display
+    /// that is gone (`goneDisplayEvent`), ⌃⌥⌘⇧ and a digit, mostly another workspace's,
     /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘ and an F-key (`zoneNumber`), ⌃⌥⌘⇧→ or ⌃⌥⌘⇧←
     /// (`workspaceMove`), `koko swap` (`displaySwap`), `koko move-workspace`'s
     /// move (`displayMove`), a
@@ -198,6 +204,8 @@ struct RandomEvents {
     /// target display's workspace, so that there is a front window to send,
     /// and now and then goes to a workspace another display shows.
     private mutating func hotkeyPress(_ state: WorkspaceState) -> Event? {
+        // First, so that the step it takes draws from no other generator.
+        if let gone = goneDisplayEvent(state) { return gone }
         if let focus = displayFocus(state) { return focus }
         if let prompt = promptAnswer(state) { return prompt }
         if let template = templateWhileBuilding(state) { return template }
@@ -283,8 +291,23 @@ struct RandomEvents {
         return .focusDisplay(display)
     }
 
+    /// Now and then a switch by id or number, or `koko new`, naming a
+    /// display that is gone, as a stale bar pill or link does. Drawn from
+    /// `goneDisplays`.
+    private mutating func goneDisplayEvent(_ state: WorkspaceState) -> Event? {
+        guard Double.random(in: 0..<1, using: &goneDisplays) < 0.004 else { return nil }
+        let gone = DisplayID(uuid: "GONE", index: 0)
+        switch Int.random(in: 0..<3, using: &goneDisplays) {
+        case 0:
+            guard let target = state.workspaces.randomElement(using: &goneDisplays) else { return nil }
+            return .switchTo(target.id, display: gone)
+        case 1: return .switchToNumber(Int.random(in: 1...9, using: &goneDisplays), display: gone)
+        default: return .createWorkspace(name: "Mail", display: gone)
+        }
+    }
+
     /// `koko new`, named, unnamed or with a blank name, on a display that
-    /// is connected, gone or nil (`switchDisplay`).
+    /// is connected or nil (`switchDisplay`).
     private mutating func createdWorkspace(_ state: WorkspaceState) -> Event {
         let names: [String?] = ["Mail", nil, "   "]
         return .createWorkspace(
@@ -558,12 +581,11 @@ struct RandomEvents {
     }
 
     /// The display a switch names: mostly none, as the hotkeys send it,
-    /// sometimes a connected display, sometimes one that is gone. Drawn from
-    /// `escapes`, so that it barely changes which other events a seed draws.
+    /// sometimes a connected display. Drawn from `escapes`, so that it
+    /// barely changes which other events a seed draws.
     private mutating func switchDisplay(_ state: WorkspaceState) -> DisplayID? {
         let roll = Double.random(in: 0..<1, using: &escapes)
-        if roll < 0.2 { return state.displays.randomElement(using: &escapes)?.id }
-        return roll < 0.3 ? DisplayID(uuid: "GONE", index: 0) : nil
+        return roll < 0.2 ? state.displays.randomElement(using: &escapes)?.id : nil
     }
 
     /// Mostly the number of a zone the target workspace's layout has, else 9.

@@ -224,6 +224,32 @@ struct EngineEveryDisplayTests {
             switching: .switchToNumber(number, display: SwitchURL.display(in: url)))
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: arrangements)
+    func `a switch URL naming a display that is gone changes nothing, and switches no focused display instead`(
+        arrangement: Arrangement
+    ) async throws {
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: arrangement.onMain),
+            Self.app(pid: 502, "com.apple.Notes", windowID: 21, frame: arrangement.onOther),
+        ])
+        let engine = try await withAHiddenWorkspace(arrangement, windowSystem)
+        let other = try #require(arrangement.displays.first { !$0.isMain })
+        let bareDesktop = CGPoint(x: other.frame.x + other.frame.width - 20, y: other.frame.y + 20)
+        await engine.process(.pointer(.down(location: bareDesktop, window: nil)))
+        #expect(engine.state.focusedDisplay == other.id)
+        let url = try #require(URL(string: "koko://switch?number=3&display=GONE%230"))
+        let number = try #require(SwitchURL.number(in: url))
+        let display = try #require(SwitchURL.display(in: url))
+        let before = engine.state
+        let callsBefore = windowSystem.calls.count
+
+        await engine.process(.switchToNumber(number, display: display))
+        await engine.waitForEffects()
+
+        #expect(engine.state == before)
+        #expect(windowSystem.calls.count == callsBefore)
+    }
+
     /// What has the focus before ⌘Tab to TextEdit, and what that app posts
     /// once TextEdit is in front. On the real Mac (2026-11-22, arrangement
     /// A) an activation from one app to another posts only NSWorkspace's

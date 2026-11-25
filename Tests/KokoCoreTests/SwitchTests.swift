@@ -424,11 +424,11 @@ struct SwitchTests {
     }
 
     /// Arrangement A: Workspace 1 on the MacBook, Workspace 2 on the
-    /// AW2724HF, and Workspace 3 hidden, with the focus on the MacBook.
+    /// AW2724HF, and Workspace 3 hidden, with the focus on the MacBook. A
+    /// display that is gone is in `FocusedDisplaySwitchTests`: it changes nothing.
     @Test(arguments: [
         (Fixtures.externalID as DisplayID?, Fixtures.externalID),
         (nil, Fixtures.macBookID),
-        (Fixtures.mainDisplay.id, Fixtures.macBookID),
     ])
     func `switchTo with a display switches that display, and nil switches the target display`(
         display: DisplayID?, switched: DisplayID

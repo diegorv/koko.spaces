@@ -73,9 +73,11 @@ extension WorkspaceState {
         case .activated(let pid, let focusedWindow):
             return activate(pid: pid, focusedWindow: focusedWindow)
         case .switchTo(let workspace, let display):
-            return (connected(display) ?? targetDisplay).map { switchTo(workspace, on: $0) } ?? []
+            return displayActedOn(naming: display).map { switchTo(workspace, on: $0) } ?? []
         case .switchToNumber(let number, let display):
-            return switchTo(number: number, on: connected(display) ?? targetDisplay)
+            // A display that is gone gets no "No workspace N" either.
+            if display != nil, connected(display) == nil { return [] }
+            return switchTo(number: number, on: display ?? targetDisplay)
         case .switchToPrevious:
             return targetDisplay.map { switchToPrevious(on: $0) } ?? []
         case .cycleZone:
@@ -95,7 +97,7 @@ extension WorkspaceState {
         case .newWorkspace:
             return newWorkspace()
         case .createWorkspace(let name, let display):
-            return (connected(display) ?? targetDisplay).map { createWorkspace(named: name, on: $0) } ?? []
+            return displayActedOn(naming: display).map { createWorkspace(named: name, on: $0) } ?? []
         case .cancelNewWorkspace:
             return cancelNewWorkspace()
         case .setBuildMode(let isOn):
@@ -160,6 +162,15 @@ extension WorkspaceState {
     /// is no display to write `shown` for.
     private func connected(_ display: DisplayID?) -> DisplayID? {
         display.flatMap { id in displays.contains { $0.id == id } ? id : nil }
+    }
+
+    /// The display a switch or `koko new` acts on: the one it names, or the
+    /// target display when it names none (a hotkey, a menu row, a URL
+    /// without `display=`). Nil for a named display that is not connected:
+    /// the event then changes nothing, never the focused display instead.
+    private func displayActedOn(naming display: DisplayID?) -> DisplayID? {
+        guard let display else { return targetDisplay }
+        return connected(display)
     }
 
     /// Workspace 1, shown on the main display in the normal view, with a

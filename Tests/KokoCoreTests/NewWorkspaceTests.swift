@@ -510,18 +510,27 @@ struct NewWorkspaceTests {
         #expect(state.focusedDisplay == macBook)
     }
 
-    @Test(arguments: [nil, DisplayID(uuid: "GONE", index: 0)] as [DisplayID?])
-    func `createWorkspace with no display, or one that is not connected, uses the target display`(display: DisplayID?) {
+    @Test func `createWorkspace with no display uses the target display`() {
         var state = TwoDisplayDesk.focusedOnTheExternal()
         let macBook = TwoDisplayDesk.macBook.id
         let external = TwoDisplayDesk.external.id
 
-        _ = state.handle(.createWorkspace(name: "Mail", display: display))
+        _ = state.handle(.createWorkspace(name: "Mail", display: nil))
 
         expectInvariantsHold(state)
         #expect(state.desk.shown == [macBook: WorkspaceID(rawValue: 1), external: WorkspaceID(rawValue: 3)])
         #expect(state.desk.previous == [external: WorkspaceID(rawValue: 2)])
         #expect(state.focusedDisplay == external)
+    }
+
+    @Test func `createWorkspace naming a display that is not connected changes nothing`() {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        let before = state
+
+        let effects = state.handle(.createWorkspace(name: "Mail", display: DisplayID(uuid: "GONE", index: 0)))
+
+        #expect(effects == [])
+        #expect(state == before)
     }
 
     enum ModeBeforeCreate: CaseIterable {
