@@ -71,6 +71,15 @@ struct EventLogLineTests {
                 == "#8 reorderWorkspace left queued 2 effects 1")
     }
 
+    @Test func `a renumber gives the workspace id and the number it takes`() {
+        let shown = [laptop: one, above: two]
+        #expect(
+            EventLogLine.processed(
+                .renumberWorkspace(WorkspaceID(rawValue: 4), to: 2), index: 9, queued: 0, shownBefore: shown,
+                shownAfter: shown, connected: both, displaysChanged: false, effects: 1)
+                == "#9 renumberWorkspace 4 to 2 queued 0 effects 1")
+    }
+
     @Test func `a move gives the display it moves from and the one it moves to`() {
         let line = EventLogLine.processed(
             .moveWorkspaceToDisplay(from: laptop, to: above), index: 6, queued: 0,

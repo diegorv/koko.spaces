@@ -906,6 +906,45 @@ struct CommandParserTests {
         expectUsage(arguments, problem: problem)
     }
 
+    // MARK: renumber
+
+    private static func renumbering(
+        _ workspace: String, to number: Int, isDryRun: Bool = false, ifRevision: String? = nil, json: Bool = false
+    ) -> CommandParser.Parsed {
+        .socket(.renumber(workspace: workspace, number: number, isDryRun: isDryRun, ifRevision: ifRevision), json: json)
+    }
+
+    @Test(arguments: [
+        (["renumber", "3", "1"], renumbering("3", to: 1)),
+        (["renumber", "Mail", "9", "--dry-run", "--json"], renumbering("Mail", to: 9, isDryRun: true, json: true)),
+        (["renumber", "id:10", "--if-rev", "68444:13", "4"], renumbering("id:10", to: 4, ifRevision: "68444:13")),
+        (["renumber", "--help"], .help),
+        (["renumber", "2", "-h"], .help),
+    ])
+    func `renumber takes a workspace, a number from 1 to 9 and the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["renumber"], "renumber needs a workspace"),
+        (["renumber", "2"], "renumber needs a number"),
+        (["renumber", "2", "3", "4"], "renumber takes a workspace and a number: 2 3 4"),
+        (["renumber", "2", "0"], "renumber needs a number from 1 to 9: 0"),
+        (["renumber", "2", "10"], "renumber needs a number from 1 to 9: 10"),
+        (["renumber", "2", "03"], "renumber needs a number from 1 to 9: 03"),
+        (["renumber", "2", "three"], "renumber needs a number from 1 to 9: three"),
+        (["renumber", "2", "2.5", "--dry-run"], "renumber needs a number from 1 to 9: 2.5"),
+        (["renumber", "2", "-1"], "unknown option for renumber: -1"),
+        (["renumber", "2", "3", "--display", "main"], "unknown option for renumber: --display"),
+    ])
+    func `renumber with a number that is not 1 to 9, a missing operand or a flag it does not take is a usage error`(
+        arguments: [String], problem: String
+    ) {
+        expectUsage(arguments, problem: problem)
+    }
+
     // MARK: --display is required
 
     /// Each display-scoped command with every other argument it needs, and

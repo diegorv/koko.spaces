@@ -94,6 +94,10 @@ package enum Event: Equatable, Sendable {
     /// up (or down), exchanging it with the workspace that held it, or just
     /// taking it when none did; nothing moves.
     case reorderWorkspace(ReorderDirection)
+    /// `koko renumber`: the workspace takes the number, 1-9, exchanging it
+    /// with the workspace that held it, or just taking it when none did; the
+    /// rule the reorder shares. Nothing moves.
+    case renumberWorkspace(WorkspaceID, to: Int)
     /// `koko move-workspace` of a workspace another display shows: `from`'s
     /// workspace goes to `to`, the one `to` showed is hidden, and `from`
     /// shows a hidden workspace that prefers it, else an empty one, else a

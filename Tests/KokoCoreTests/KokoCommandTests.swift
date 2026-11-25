@@ -513,6 +513,7 @@ struct KokoCommandTests {
         (["seat", "com.a", "0"], "", 2), (["unseat"], "", 2),
         (["move-workspace", "2"], "", 2), (["move-workspace", "--help"], KokoCommand.help, 0),
         (["swap", "2"], "", 2), (["swap", "--help"], KokoCommand.help, 0),
+        (["renumber", "2", "10"], "", 2), (["renumber", "--help"], KokoCommand.help, 0),
         (["focus-display"], "", 2), (["focus-display", "--help"], KokoCommand.help, 0),
         (["focus-display", "main", "-h"], KokoCommand.help, 0),
     ]
@@ -698,6 +699,22 @@ struct KokoCommandTests {
                 shows is refused: use koko move-workspace. It takes --dry-run, --if-rev and
                 --json as koko switch does.
                 """))
+    }
+
+    @Test func `help names koko renumber, its 1 to 9 number and the workspace that held it`() {
+        #expect(KokoCommand.help.contains("koko renumber <workspace> <n> [--dry-run] [--if-rev <revision>] [--json]"))
+        #expect(
+            KokoCommand.help.contains(
+                """
+                koko renumber gives a workspace number n, 1-9, as ⌃⌥⌘→ and ⌃⌥⌘← do one step
+                at a time. The workspace that held n takes the old number, or none when the
+                workspace had none; a name "Workspace <old>" becomes "Workspace n", and
+                the app rules, preferred displays and variants kept by number follow the
+                workspace. No window moves. The reply's messages say what changed; the
+                number it has already replies changed false. It takes no --display, and
+                --dry-run, --if-rev and --json as koko switch does.
+                """))
+        #expect(KokoCommand.help.contains("workspace named (switch, move-workspace, swap, rename, renumber, delete)"))
     }
 
     @Test func `help says a move hides the workspace the display showed and fills the display it left`() {

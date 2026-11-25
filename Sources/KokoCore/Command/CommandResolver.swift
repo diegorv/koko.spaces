@@ -390,6 +390,28 @@ package enum CommandResolver {
                 resolution: CommandResolution(display: nil, isFocusOnly: false, acted: acted(workspace))))
     }
 
+    /// `koko renumber`: the workspace by any selector, then
+    /// `renumberWorkspace` to `number`, or no events when it has that number
+    /// already. A number outside 1-9 the client let through (only a raw
+    /// socket request can carry one) is refused rather than dropped by the
+    /// rule. No display: the number belongs to the workspace.
+    package static func resolveRenumber(
+        workspace workspaceSelector: String, number: Int, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        let workspace: Workspace
+        switch self.workspace(workspaceSelector, in: state) {
+        case .success(let resolved): workspace = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard AppRule.numbers.contains(number) else {
+            return .failure(refused("renumber needs a number from 1 to 9: \(number)"))
+        }
+        return .success(
+            Resolved(
+                events: workspace.number == number ? [] : [.renumberWorkspace(workspace.id, to: number)],
+                resolution: CommandResolution(display: nil, isFocusOnly: false, acted: acted(workspace))))
+    }
+
     /// `koko delete`: the display first, then the workspace, then the
     /// delete confirmation's model for that display, which is nil exactly
     /// when `deleteDestination` is: no more workspaces than displays, or the

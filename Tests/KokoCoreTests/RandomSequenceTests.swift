@@ -347,7 +347,7 @@ struct RandomSequenceTests {
                 }
             case .swapShownWorkspaces:
                 if Self.twoDisplaysSwapped(before: before, after: state) { displaySwaps += 1 }
-            case .reorderWorkspace:
+            case .reorderWorkspace, .renumberWorkspace:
                 // Apart from numbers, names and order, the workspaces stay as they were.
                 let unnumbered = { (state: WorkspaceState) in
                     state.workspaces.sorted { $0.id.rawValue < $1.id.rawValue }.map { workspace in
@@ -607,7 +607,7 @@ struct RandomSequenceTests {
                 .removeVariant, .seatApp, .unseatApp,
                 .rename, .showAll, .delete, .pointer, .quit,
                 .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace,
-                .reorderWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces:
+                .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces:
                 break
             }
         }

@@ -123,6 +123,7 @@ export const contractCommands = {
   focus: "14",
   "move-workspace": "15",
   swap: "workspace-move-swap Issue 01",
+  renumber: "workspace-move-swap Issue 04",
   "focus-display": "explicit-cli Issue 03",
 } as const;
 type Command = keyof typeof contractCommands;
@@ -346,6 +347,8 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
     prefer: (ws: WsSel, display: DisplaySel | null, o?: MutateOpts) => mutate(["prefer", sel(ws), display ?? "--clear"], o),
     moveWorkspace: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["move-workspace", sel(ws), ...on(display)], o),
     swap: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["swap", sel(ws), ...on(display)], o),
+    /** The number belongs to the workspace, so there is no display. */
+    renumber: (ws: WsSel, n: number, o?: MutateOpts) => mutate(["renumber", sel(ws), String(n)], o),
 
     ping,
     state,

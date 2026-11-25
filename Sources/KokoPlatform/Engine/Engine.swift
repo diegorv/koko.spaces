@@ -403,9 +403,13 @@ package final class Engine {
         if renamingVariant != nil, buildVariantNames(before) != buildVariantNames(state) { renamingVariant = nil }
         writeVariantsIfChanged()
         // The settings keep the rules and preferred displays by number, so a
-        // reorder renumbers the settings' own lists, not the core's copy, which
-        // may be empty before the launch or behind a Settings-window change.
-        if case .reorderWorkspace = event { renumberRuleSettings(before: before) }
+        // reorder or a renumber renumbers the settings' own lists, not the core's
+        // copy, which may be empty before the launch or behind a Settings-window
+        // change.
+        switch event {
+        case .reorderWorkspace, .renumberWorkspace: renumberRuleSettings(before: before)
+        default: break
+        }
         didHandle?(event, effects)
         if case .quit = event {
             cancelTitleWrite()

@@ -99,6 +99,7 @@ describe("drivers/koko", () => {
       [k.prefer(4, null), ["prefer", "4", "--clear"]],
       [k.moveWorkspace(2, aw), ["move-workspace", "2", "--display", aw]],
       [k.swap(3, m), ["swap", "3", "--display", "main"]],
+      [k.renumber("id:9", 2), ["renumber", "id:9", "2"]],
     ];
     const results = await Promise.all(runs.map(([p]) => p));
     // --json right after the command name, so the flags stay ahead of any `--`.
@@ -320,6 +321,8 @@ describe("drivers/koko", () => {
     expect(await caps?.run()).toEqual({ ok: true, fact: "koko lacks `koko seat` (cli-evolution Issue 13); the scenarios that need it SKIP" });
     const noSwap = setup(answer(["swap"]));
     expect(await kokoPreflight(noSwap.koko)[2]?.run()).toEqual({ ok: true, fact: "koko lacks `koko swap` (workspace-move-swap Issue 01); the scenarios that need it SKIP" });
+    const noRenumber = setup(answer(["renumber"]));
+    expect(await kokoPreflight(noRenumber.koko)[2]?.run()).toEqual({ ok: true, fact: "koko lacks `koko renumber` (workspace-move-swap Issue 04); the scenarios that need it SKIP" });
     const needsSeat = scenario({
       id: "presets-02",
       title: "Seats",

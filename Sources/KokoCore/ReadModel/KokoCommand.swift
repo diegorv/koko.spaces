@@ -23,6 +23,7 @@ package enum KokoCommand {
                koko focus <window-key> [--dry-run] [--if-rev <revision>] [--json]
                koko focus-display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
+               koko renumber <workspace> <n> [--dry-run] [--if-rev <revision>] [--json]
                koko delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko show-all [--dry-run] [--if-rev <revision>] [--json]
                koko new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
@@ -134,6 +135,14 @@ package enum KokoCommand {
         To leave show all, use koko switch. All three take --dry-run, --if-rev and
         --json as koko switch does; only delete takes --display.
 
+        koko renumber gives a workspace number n, 1-9, as ⌃⌥⌘→ and ⌃⌥⌘← do one step
+        at a time. The workspace that held n takes the old number, or none when the
+        workspace had none; a name "Workspace <old>" becomes "Workspace n", and
+        the app rules, preferred displays and variants kept by number follow the
+        workspace. No window moves. The reply's messages say what changed; the
+        number it has already replies changed false. It takes no --display, and
+        --dry-run, --if-rev and --json as koko switch does.
+
         koko new creates a workspace and shows it at once on a display, as a switch
         to it would, with no name prompt and no build mode. --display is required;
         focused names the display a hotkey acts on. It takes the lowest free number
@@ -196,7 +205,7 @@ package enum KokoCommand {
 
         Every mutation's reply has acted: what it acted on, as koko read the desk
         for it, --dry-run included. acted.workspace {id, name, number} is the
-        workspace named (switch, move-workspace, swap, rename, delete), the one
+        workspace named (switch, move-workspace, swap, rename, renumber, delete), the one
         created (new), the one the display shows (template, variant, save, variant-add, variant-rename, variant-delete, seat, unseat),
         a send's target or the window's own for zone. acted.window {app, key} is
         the window send, zone and focus acted on, --window front included, with its

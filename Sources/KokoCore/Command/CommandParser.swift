@@ -41,6 +41,7 @@ package enum CommandParser {
         case "focus": return parseFocus(Array(arguments.dropFirst()))
         case "focus-display": return parseFocusDisplay(Array(arguments.dropFirst()))
         case "rename": return parseRename(Array(arguments.dropFirst()))
+        case "renumber": return parseRenumber(Array(arguments.dropFirst()))
         case "delete": return parseDelete(Array(arguments.dropFirst()))
         case "show-all": return parseShowAll(Array(arguments.dropFirst()))
         case "new": return parseNew(Array(arguments.dropFirst()))
@@ -260,6 +261,33 @@ package enum CommandParser {
         if let problem = digitsOnlyProblem(name, kind: "workspace") { return .usage(problem: problem) }
         let request = CommandRequest.rename(
             workspace: flags.operands[0], name: name, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `renumber <workspace> <n> [--dry-run] [--if-rev <revision>] [--json]`,
+    /// `n` a workspace number, 1 to 9 in plain digits. It takes no
+    /// `--display`: the number belongs to the workspace, not to a display.
+    private static func parseRenumber(_ arguments: [String]) -> Parsed {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "renumber", valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "renumber needs a workspace")
+        case 1: return .usage(problem: "renumber needs a number")
+        case 2: break
+        default:
+            return .usage(problem: "renumber takes a workspace and a number: \(flags.operands.joined(separator: " "))")
+        }
+        let operand = flags.operands[1]
+        guard let number = wholeNumber(operand), AppRule.numbers.contains(number) else {
+            return .usage(problem: "renumber needs a number from 1 to 9: \(operand)")
+        }
+        let request = CommandRequest.renumber(
+            workspace: flags.operands[0], number: number, isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 

@@ -1982,6 +1982,181 @@ struct EngineRequestTests {
         #expect(state.appRules == rules)
     }
 
+    // MARK: koko renumber
+
+    private func renumbering(_ workspace: String, to number: Int, isDryRun: Bool = false) -> CommandRequest {
+        .renumber(workspace: workspace, number: number, isDryRun: isDryRun, ifRevision: nil)
+    }
+
+    /// Arrangement A launched with Chrome ruled to 1 and Spotify to 2, 1
+    /// preferring the MacBook and 2 the AW2724HF, and Workspace 1 holding a
+    /// second variant, "stacked", so the two numbers' variants differ.
+    private func renumberingEngine(saved: SavedSettings) async throws -> Engine {
+        let spotify = BundleID(rawValue: "com.spotify.client")
+        let engine = await rulingEngine(
+            settings: UserSettings(
+                appRules: [AppRule(app: chrome, workspace: 1), AppRule(app: spotify, workspace: 2)],
+                preferredDisplays: [1: OwnerDisplays.macBookID, 2: OwnerDisplays.externalID]),
+            saved: saved)
+        engine.send(.createVariant(named: "stacked", on: OwnerDisplays.macBookID))
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+        #expect(engine.settings.variants[1]?.map(\.name) == ["Variant 1", "stacked"])
+        saved.all = []
+        saved.fields = []
+        return engine
+    }
+
+    @Test func `koko renumber exchanges the numbers and writes the rules, preferred displays and variants of both`()
+        async throws
+    {
+        let saved = SavedSettings()
+        let engine = try await renumberingEngine(saved: saved)
+        defer { engine.finish() }
+        let spotify = BundleID(rawValue: "com.spotify.client")
+        let variants = engine.settings.variants
+        let revision = try #require(await engine.read { $1 })
+
+        let reply = await engine.reply(to: renumbering("1", to: 2), app: app)
+        await engine.settingsWriting?.value
+
+        let after = try #require(await engine.read { $1 })
+        #expect(after != revision)
+        #expect(
+            reply
+                == mutated(
+                    changed: true, revision: after, display: nil,
+                    messages: ["Workspace 1 is now 2 · Workspace 2 is now 1"], acted: on(workspace: 1)))
+        #expect(engine.state.shownWorkspace(on: OwnerDisplays.macBookID)?.number == 2)
+        #expect(engine.state.shownWorkspace(on: OwnerDisplays.externalID)?.number == 1)
+        let written = try #require(saved.all.last)
+        #expect(written.appRules == [AppRule(app: chrome, workspace: 2), AppRule(app: spotify, workspace: 1)])
+        #expect(written.preferredDisplays == [2: OwnerDisplays.macBookID, 1: OwnerDisplays.externalID])
+        #expect(written.variants == [1: variants[2], 2: variants[1]])
+        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .preferredDisplays, .variants])
+        #expect(engine.settings == written)
+        #expect(engine.state.appRules == written.appRules)
+    }
+
+    @Test func `a dry-run renumber says what it would do and writes no settings`() async throws {
+        let saved = SavedSettings()
+        let engine = try await renumberingEngine(saved: saved)
+        defer { engine.finish() }
+        let settings = engine.settings
+        let numbers = engine.state.workspaces.map(\.number)
+        let revision = try #require(await engine.read { $1 })
+
+        let reply = await engine.reply(to: renumbering("1", to: 2, isDryRun: true), app: app)
+        await engine.settingsWriting?.value
+
+        #expect(
+            reply
+                == mutated(
+                    changed: true, revision: revision, display: nil, isDryRun: true,
+                    messages: ["Workspace 1 is now 2 · Workspace 2 is now 1"], acted: on(workspace: 1)))
+        #expect(engine.state.workspaces.map(\.number) == numbers)
+        #expect(saved.fields == [])
+        #expect(engine.settings == settings)
+    }
+
+    @Test(arguments: [false, true])
+    func `koko renumber to the number the workspace has replies changed false`(isDryRun: Bool) async throws {
+        let saved = SavedSettings()
+        let engine = try await renumberingEngine(saved: saved)
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+
+        let reply = await engine.reply(to: renumbering("2", to: 2, isDryRun: isDryRun), app: app)
+        await engine.settingsWriting?.value
+
+        #expect(
+            reply
+                == mutated(
+                    changed: false, revision: revision, display: nil, isDryRun: isDryRun, acted: on(workspace: 2)))
+        #expect(saved.fields == [])
+    }
+
+    @Test func `koko renumber of an unknown workspace names the workspaces there are`() async throws {
+        let saved = SavedSettings()
+        let engine = try await renumberingEngine(saved: saved)
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+
+        let reply = await engine.reply(to: renumbering("Mail", to: 3), app: app)
+
+        #expect(
+            reply
+                == CommandReply(
+                    app: app,
+                    outcome: .failure(
+                        .init(code: .noSuchWorkspace, message: "No workspace Mail", choices: ["1", "2"]),
+                        revision: revision)))
+    }
+
+    @Test func `an unnumbered workspace renumbered into a held number drops that number's rule and preference`()
+        async throws
+    {
+        let saved = SavedSettings()
+        let engine = try await renumberingEngine(saved: saved)
+        defer { engine.finish() }
+        for _ in 3...9 { engine.send(.createWorkspace(name: nil, display: OwnerDisplays.externalID)) }
+        engine.send(.createWorkspace(name: "Scratch", display: OwnerDisplays.externalID))
+        engine.send(.createVariant(named: "scratchy", on: OwnerDisplays.externalID))
+        let before = try #require(await engine.read { state, _ in state })
+        #expect(before.workspaces.last?.number == nil)
+        await engine.settingsWriting?.value
+        let variants = engine.settings.variants
+        saved.all = []
+        saved.fields = []
+
+        let reply = await engine.reply(to: renumbering("Scratch", to: 2), app: app)
+        await engine.settingsWriting?.value
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.messages == ["Scratch is now 2 · Workspace 2 now has no number"])
+        #expect(engine.state.workspaces.first { $0.name == "Scratch" }?.number == 2)
+        let written = try #require(saved.all.last)
+        #expect(written.appRules == [AppRule(app: chrome, workspace: 1)])
+        #expect(written.preferredDisplays == [1: OwnerDisplays.macBookID])
+        #expect(written.variants[2]?.map(\.name) == ["Variant 1", "scratchy"])
+        #expect(written.variants[1] == variants[1])
+    }
+
+    @Test func `an unnumbered workspace renumbered into a freed number drops the rule and preference left on it`()
+        async throws
+    {
+        let saved = SavedSettings()
+        let engine = try await renumberingEngine(saved: saved)
+        defer { engine.finish() }
+        let spotify = BundleID(rawValue: "com.spotify.client")
+        for _ in 3...9 { engine.send(.createWorkspace(name: nil, display: OwnerDisplays.externalID)) }
+        engine.send(.createWorkspace(name: "Scratch", display: OwnerDisplays.externalID))
+        _ = await engine.reply(to: .delete(workspace: "2", display: nil, isDryRun: false, ifRevision: nil), app: app)
+        await engine.settingsWriting?.value
+        #expect(engine.state.workspaces.contains { $0.number == 2 } == false)
+        #expect(engine.settings.appRules.contains(AppRule(app: spotify, workspace: 2)))
+        #expect(engine.settings.preferredDisplays[2] == OwnerDisplays.externalID)
+        saved.all = []
+        saved.fields = []
+
+        let reply = await engine.reply(to: renumbering("Scratch", to: 2), app: app)
+        await engine.settingsWriting?.value
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.messages == ["Scratch is now 2"])
+        #expect(engine.state.workspaces.first { $0.name == "Scratch" }?.number == 2)
+        let written = try #require(saved.all.last)
+        #expect(written.appRules == [AppRule(app: chrome, workspace: 1)])
+        #expect(written.preferredDisplays == [1: OwnerDisplays.macBookID])
+        #expect(engine.state.appRules == written.appRules)
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func `a rule set from the CLI sends the app's next new window to its workspace`() async throws {
         let engine = await launchedEngine(displays: OwnerDisplays.arrangementA)

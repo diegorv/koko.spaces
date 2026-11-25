@@ -110,23 +110,22 @@ extension Engine {
         writeSettings(fields)
     }
 
-    /// After a `reorderWorkspace`: the settings' app rules and preferred
-    /// displays exchange the workspace's old and new numbers, as the core's
-    /// copies do (a free number's entries included), and are written and
-    /// handed to the core. A reorder that renumbered nothing touches neither.
+    /// After a `reorderWorkspace` or a `renumberWorkspace`: the settings' app
+    /// rules and preferred displays follow the number change, as the core's
+    /// copies do (`AppRule.renumbered`), and are written and handed to the
+    /// core. Any workspace whose number changed names the change, since the
+    /// rule is the same from either side. One that renumbered nothing
+    /// touches neither.
     func renumberRuleSettings(before: WorkspaceState) {
-        let moved = before.workspaces.lazy.compactMap { workspace -> (old: Int, new: Int)? in
-            guard let old = workspace.number,
-                let new = self.state.workspaces.first(where: { $0.id == workspace.id })?.number, new != old
+        let moved = before.workspaces.lazy.compactMap { workspace -> (old: Int?, new: Int?)? in
+            guard let after = self.state.workspaces.first(where: { $0.id == workspace.id }),
+                after.number != workspace.number
             else { return nil }
-            return (old, new)
+            return (workspace.number, after.number)
         }.first
         guard let (old, new) = moved else { return }
-        let renumbered = { (number: Int) in number == old ? new : number == new ? old : number }
-        takeRuleSettings(
-            rules: settings.appRules.map { AppRule(app: $0.app, workspace: renumbered($0.workspace)) },
-            preferredDisplays: Dictionary(
-                uniqueKeysWithValues: settings.preferredDisplays.map { (renumbered($0.key), $0.value) }))
+        let renumbered = AppRule.renumbered(settings.appRules, settings.preferredDisplays, from: old, to: new)
+        takeRuleSettings(rules: renumbered.rules, preferredDisplays: renumbered.preferredDisplays)
         sendAppRules()
     }
 

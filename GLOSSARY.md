@@ -11,7 +11,7 @@ A named, numbered group of windows together with how they are arranged on each d
 _Avoid_: space, desktop, profile, preset, snapshot
 
 **Workspace number**:
-The digit (1 to 9) a workspace gets when it is created: the lowest number that is free at that moment. It never changes because of a rename, only by a reorder, and decides which ⌃⌥⌘ digit switches to it. A workspace created when 1 to 9 are all taken has no number and is reached from the menu.
+The digit (1 to 9) a workspace gets when it is created: the lowest number that is free at that moment. It never changes because of a rename, only by a reorder or `koko renumber`, and decides which ⌃⌥⌘ digit switches to it. A workspace created when 1 to 9 are all taken has no number and is reached from the menu, until `koko renumber` gives it one.
 _Avoid_: index, position, slot
 
 **Reorder**:

@@ -122,6 +122,8 @@ extension WorkspaceState {
             return moveShownWorkspace(direction)
         case .reorderWorkspace(let direction):
             return reorderWorkspace(direction)
+        case .renumberWorkspace(let workspace, let number):
+            return renumberWorkspace(workspace, to: number)
         case .moveWorkspaceToDisplay(let source, let destination):
             return moveWorkspaceToDisplay(from: source, to: destination)
         case .swapShownWorkspaces(let source, let destination):

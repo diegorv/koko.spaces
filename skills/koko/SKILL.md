@@ -42,6 +42,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko seat <bundle-id> <n> [--variant <name|n>] --display <display>`, `koko unseat <bundle-id> [--variant <name|n>] --display <display>`: seat an app in zone n of a variant (the active one by default) of the workspace a display shows, or remove its seat there. No window moves.
 - `koko new [--name <name>] --display <display>`: create a workspace and show it; the reply's `workspace` has its `id` and `number`.
 - `koko rename <workspace> <name>`; `koko delete <workspace> --yes --display <display>`.
+- `koko renumber <workspace> <n>`: give a workspace number n (1-9); the workspace that held n takes the old number. Rules, preferred displays and variants follow the workspace; no window moves. Read `koko state` again before using a number selector.
 - `koko save <name> [--overwrite] --display <display>`: store the shown zones as a template.
 - `koko show-all`: bring every window on screen; a `switch` ends it.
 - `koko templates`: the templates and their zones.

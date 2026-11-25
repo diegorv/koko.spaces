@@ -765,6 +765,30 @@ struct CommandResolverTests {
             CommandResolver.resolveRename(workspace: "2", name: " \n", in: desk()) == refused("rename needs a name"))
     }
 
+    @Test(arguments: ["2", "id:2", "workspace 2"])
+    func `renumber resolves to renumberWorkspace with the workspace id and names it`(selector: String) {
+        #expect(
+            CommandResolver.resolveRenumber(workspace: selector, number: 3, in: desk())
+                == displayless([.renumberWorkspace(workspace2, to: 3)], acted: on(workspace2, in: desk())))
+    }
+
+    @Test func `renumber to the number the workspace has resolves to no events`() {
+        #expect(
+            CommandResolver.resolveRenumber(workspace: "2", number: 2, in: desk())
+                == displayless([], acted: on(workspace2, in: desk())))
+    }
+
+    @Test func `renumber of an unknown workspace lists the choices, and a number outside 1 to 9 is refused`() {
+        #expect(
+            CommandResolver.resolveRenumber(workspace: "Mail", number: 1, in: desk())
+                == .failure(
+                    CommandReply.Failure(
+                        code: .noSuchWorkspace, message: "No workspace Mail", choices: ["1", "2", "3"])))
+        #expect(
+            CommandResolver.resolveRenumber(workspace: "2", number: 10, in: desk())
+                == refused("renumber needs a number from 1 to 9: 10"))
+    }
+
     @Test func `show-all resolves to showAll with no display`() {
         #expect(CommandResolver.resolveShowAll() == displayless([.showAll]))
     }

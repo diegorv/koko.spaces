@@ -30,6 +30,25 @@ package struct AppRule: Codable, Equatable, Sendable {
         return rules
     }
 
+    /// The rules and preferred displays after a workspace's number goes from
+    /// `old` to `new` (`renumberWorkspace`): the entries of each number move
+    /// to the other, so a free number's entries go to the old one, and an
+    /// entry whose number goes to nil (a workspace left with no number) is
+    /// dropped. The core's copies and the Engine's settings use this one
+    /// rule; it is the same with `old` and `new` exchanged.
+    package static func renumbered(
+        _ rules: [AppRule], _ preferredDisplays: [Int: DisplayID], from old: Int?, to new: Int?
+    ) -> (rules: [AppRule], preferredDisplays: [Int: DisplayID]) {
+        let exchanged = { (number: Int) -> Int? in number == old ? new : number == new ? old : number }
+        return (
+            rules.compactMap { rule in exchanged(rule.workspace).map { AppRule(app: rule.app, workspace: $0) } },
+            Dictionary(
+                uniqueKeysWithValues: preferredDisplays.compactMap { entry in
+                    exchanged(entry.key).map { ($0, entry.value) }
+                })
+        )
+    }
+
     /// Reads the `appRules` list: a missing key or one that is not a list
     /// gives none; an entry that does not decode, names a workspace outside
     /// `numbers` or no app is dropped, as is a second rule for an app already

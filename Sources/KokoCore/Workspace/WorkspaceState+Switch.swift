@@ -188,7 +188,7 @@ extension WorkspaceState {
 
     /// "Workspace n" for a numbered workspace; an unnumbered one takes the
     /// lowest "Workspace n" from 10 up that no workspace is named yet.
-    private func newWorkspaceName(number: Int?) -> String {
+    func newWorkspaceName(number: Int?) -> String {
         if let number { return "Workspace \(number)" }
         var next = 10
         while workspaces.contains(where: { $0.name == "Workspace \(next)" }) { next += 1 }
