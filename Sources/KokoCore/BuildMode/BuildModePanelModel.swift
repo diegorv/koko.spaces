@@ -22,6 +22,10 @@ package struct BuildModePanelModel: Equatable, Sendable {
     /// outside it a snap only places the window.
     package static let seatsLine = "Snapping a window here seats its app; ⇧-drop removes the seat."
 
+    /// The panel's one line on the bring-in (the `activated` rule's branch
+    /// 3): outside build mode the same gesture switches workspace.
+    package static let bringInLine = "⌘Tab or a Dock click on a window from another workspace brings it here."
+
     /// The line next to the Gather button, for `count` windows a gather
     /// would take.
     package static func gatherLine(_ count: Int) -> String {

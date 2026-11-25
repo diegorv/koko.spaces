@@ -198,7 +198,11 @@ struct ActivatedTests {
         let effects = state.handle(.activated(pid: 503, focusedWindow: 31))
 
         expectInvariantsHold(state)
-        #expect(effects == [.restore(window: key(2), binding: mail31, frame: mailFrame)])
+        #expect(
+            effects == [
+                .restore(window: key(2), binding: mail31, frame: mailFrame),
+                .announce("com.apple.mail brought into Workspace 2"),
+            ])
         #expect(
             state.desk
                 == Desk(
@@ -241,7 +245,11 @@ struct ActivatedTests {
             Issue.record("Terminal is not shown")
             return
         }
-        #expect(effects == [.restore(window: key(1), binding: TwoDisplayDesk.terminal11, frame: frame)])
+        #expect(
+            effects == [
+                .restore(window: key(1), binding: TwoDisplayDesk.terminal11, frame: frame),
+                .announce("com.apple.Terminal brought into Workspace 2"),
+            ])
         #expect(TwoDisplayDesk.external.visibleFrame.rect.contains(frame.rect))
         #expect(state.windows[key(1)]?.display == external)
         #expect(memberWindows(of: workspace2, in: state) == [key(1), key(2)])

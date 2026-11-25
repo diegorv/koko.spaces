@@ -30,6 +30,12 @@ struct BuildModePanelModelTests {
         #expect(BuildModePanelModel.seatsLine == "Snapping a window here seats its app; ⇧-drop removes the seat.")
     }
 
+    @Test func `the panel says that ⌘Tab or a Dock click on another workspace's window brings it here`() {
+        #expect(
+            BuildModePanelModel.bringInLine
+                == "⌘Tab or a Dock click on a window from another workspace brings it here.")
+    }
+
     @Test func `the gather line counts the windows of seated apps in hidden workspaces`() throws {
         #expect(BuildModePanelModel.gatherLine(1) == "1 window of a seated app is in a hidden workspace")
         #expect(BuildModePanelModel.gatherLine(3) == "3 windows of seated apps are in hidden workspaces")

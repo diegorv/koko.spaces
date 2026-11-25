@@ -7,7 +7,8 @@ extension WorkspaceState {
     ///    some display shows: that one is focused instead, and nothing moves
     ///    (`shownActiveMember`).
     /// 3. A parked window of a hidden workspace while building: it moves into
-    ///    the build display's workspace and is restored there (OQ-2).
+    ///    the build display's workspace and is restored there (OQ-2), and the
+    ///    HUD names it.
     /// 4. A parked window of another hidden workspace: the target display
     ///    (`targetDisplay`) switches to its workspace and focuses it, wherever
     ///    the window was last shown; a workspace has no home display
@@ -121,7 +122,8 @@ extension WorkspaceState {
     /// display, so a later observation keeps its membership. It keeps its
     /// member id, and becomes that workspace's most recently focused member.
     /// The app is already active with this window focused, so no focus is
-    /// returned.
+    /// returned. "<app> brought into <workspace name>" is announced, the app
+    /// named by its bundle id (the event carries no app name).
     private mutating func bringIntoActiveWorkspace(_ window: TrackedWindow, from source: Int, at frame: Frame)
         -> [Effect]
     {
@@ -143,6 +145,9 @@ extension WorkspaceState {
         markFocused(window.key)
         focusedWindow = window.key
         focusedDisplay = build.id
-        return [.restore(window: window.key, binding: window.binding, frame: restored)]
+        return [
+            .restore(window: window.key, binding: window.binding, frame: restored),
+            .announce("\(member.app.rawValue) brought into \(workspaces[target].name)"),
+        ]
     }
 }

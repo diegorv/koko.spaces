@@ -621,7 +621,7 @@ struct RandomSequenceTests {
                     outcomes[.activationSwitch, default: 0] += 1
                 } else if effects.count == 1, case .focus = effects[0] {
                     outcomes[.focusedShownWindowOfTheApp, default: 0] += 1
-                } else if effects.count == 1, case .restore = effects[0] {
+                } else if effects.count == 2, case .restore = effects[0], case .announce = effects[1] {
                     outcomes[.broughtIntoBuild, default: 0] += 1
                 }
             case .observed:

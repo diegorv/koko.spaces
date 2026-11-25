@@ -580,7 +580,11 @@ struct SeatsTests {
         let effects = state.handle(.activated(pid: 601, focusedWindow: 62))
 
         expectInvariantsHold(state)
-        #expect(effects == [.restore(window: key(2), binding: chrome(62), frame: leftHalf)])
+        #expect(
+            effects == [
+                .restore(window: key(2), binding: chrome(62), frame: leftHalf),
+                .announce("com.google.Chrome brought into Workspace 1"),
+            ])
         #expect(placement(state, 2) == .zone(id: left, display: main))
     }
 

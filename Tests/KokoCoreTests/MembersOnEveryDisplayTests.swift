@@ -296,7 +296,7 @@ struct MembersOnEveryDisplayTests {
             _ = state.handle(.setBuildMode(true))
             expectInvariantsHold(state)
             effects = state.handle(.activated(pid: 502, focusedWindow: 21))
-            #expect(effects == [restoredOnTheMacBook[0]])
+            #expect(effects == [restoredOnTheMacBook[0], .announce("com.apple.Notes brought into Workspace 1")])
             #expect(placement(state, of: notesKey) == .free(frame: notesOnTheMacBook, display: macBook))
             #expect(state.windows[notesKey]?.visibility == .shown(frame: notesOnTheMacBook))
         }

@@ -4,12 +4,13 @@ import SwiftUI
 
 /// The build-mode panel's content, drawn from the build-mode panel model:
 /// the workspace number and name, the row of its variants with "New
-/// variant…", the line on seats, the Gather line while seated apps have
-/// windows in hidden workspaces, the template picker for the build display, "Delete
-/// workspace…", "Save as template…" and Done. Each variant has a context
-/// menu to rename or delete it, and each of your templates one to rename it
-/// or overwrite it with the zones being built. Every control sends its event
-/// at once; there is nothing to save.
+/// variant…", the lines on seats and on bringing a window in, the Gather
+/// line while seated apps have windows in hidden workspaces, the template
+/// picker for the build display, "Delete workspace…", "Save as template…"
+/// and Done. Each variant has a context menu to rename or delete it, and
+/// each of your templates one to rename it or overwrite it with the zones
+/// being built. Every control sends its event at once; there is nothing to
+/// save.
 struct BuildModePanelView: View {
     /// Tiles per row: the built-in templates fill the first row, and yours
     /// wrap onto the rows below, so a long list still fits.
@@ -46,6 +47,7 @@ struct BuildModePanelView: View {
             }
             variantRow(model)
             Text(BuildModePanelModel.seatsLine).font(.caption).foregroundStyle(.secondary)
+            Text(BuildModePanelModel.bringInLine).font(.caption).foregroundStyle(.secondary)
             if model.gatherable > 0 {
                 HStack {
                     Text(BuildModePanelModel.gatherLine(model.gatherable)).font(.caption)

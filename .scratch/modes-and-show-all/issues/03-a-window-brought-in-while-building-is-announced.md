@@ -1,6 +1,6 @@
 # 03: A window brought in while building is announced
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 02
 
@@ -8,7 +8,11 @@
 
 Multi-display: the window can come from a workspace hidden or shown on the other display (the bring-in rule decides; unchanged); core test on fixture A. Not hand-checked on two monitors.
 
-- [ ] Core: the bring-in returns `.announce("<app> brought into <workspace name>")` (core test); no announce outside build mode.
-- [ ] Build panel: one line "⌘Tab or a Dock click on a window from another workspace brings it here."
-- [ ] Docs: `docs/spec/build-mode-and-templates.md` (Bringing a window from another workspace).
-- [ ] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+- [x] Core: the bring-in returns `.announce("<app> brought into <workspace name>")` (core test); no announce outside build mode.
+- [x] Build panel: one line "⌘Tab or a Dock click on a window from another workspace brings it here."
+- [x] Docs: `docs/spec/build-mode-and-templates.md` (Bringing a window from another workspace).
+- [x] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+
+## Comments
+
+- 2026-11-25, branch `issue/03-a-window-brought-in-while-building-is-announced`: a window brought in while building now returns `.announce("<app> brought into <workspace name>")` (none outside build mode); the build panel has the line "⌘Tab or a Dock click on a window from another workspace brings it here."; `docs/spec/build-mode-and-templates.md` describes both, and after review says only a hidden workspace's window is brought in, with its multi-display status in the "Multiple displays" section. Review round 1: APPROVED (two minor doc findings, both fixed). Full suite at 3ac99f8a: swift test 431 + 1264 tests passed, bun test 305 pass / 1 skip / 0 fail, typecheck passed (exit=0).
