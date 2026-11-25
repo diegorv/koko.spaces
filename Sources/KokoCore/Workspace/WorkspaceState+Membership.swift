@@ -38,9 +38,8 @@ extension WorkspaceState {
     /// `target`'s current configuration, in its active variant (the others
     /// place it when they are activated). Its window takes `display` as its
     /// display: the destination of a crossing, the window's own display for
-    /// a send, the restoring display for a bring-in. The app's seat in
-    /// `source` follows (`reseat`): it goes when this was the app's last
-    /// window in a zone there.
+    /// a send, the restoring display for a bring-in. No seat changes, in
+    /// either workspace.
     mutating func moveMember(
         _ id: MemberID, from source: Int, to target: Int, placement: Placement, display: DisplayID
     ) {
@@ -48,7 +47,6 @@ extension WorkspaceState {
         workspaces[source].members[id] = nil
         workspaces[source].forgetPlacements(of: id)
         if workspaces[source].lastFocused == id { workspaces[source].lastFocused = nil }
-        reseat(member.app, ofWorkspaceAt: source)
         workspaces[target].members[id] = member
         workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayout: nil, placements: [:])]
             .placements[id] = placement
@@ -61,8 +59,7 @@ extension WorkspaceState {
     /// `frame` (ADR-0010). During show all a member of a workspace no
     /// display shows keeps its workspace, as does a member of the workspace
     /// `display` already shows: it only takes `display` and the free
-    /// placement, and its app's seat there follows (`reseat`). A crossing
-    /// never seats a window.
+    /// placement. A crossing never seats a window and changes no seat.
     /// The focused window keeps the keyboard where it lands: it becomes the
     /// most recently focused member of the workspace it is now a member of
     /// and `display` the focused display, since no activation follows a
@@ -79,7 +76,6 @@ extension WorkspaceState {
             let configuration = currentConfiguration
             workspaces[source].arrangements[configuration, default: Arrangement(zoneLayout: nil, placements: [:])]
                 .placements[member] = placement
-            if let app = workspaces[source].members[member]?.app { reseat(app, ofWorkspaceAt: source) }
             windows[key]?.display = display.id
         } else {
             moveMember(member, from: source, to: target, placement: placement, display: display.id)

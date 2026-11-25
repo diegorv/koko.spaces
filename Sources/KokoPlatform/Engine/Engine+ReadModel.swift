@@ -50,12 +50,12 @@ extension Engine {
                     CommandResolver.resolveSend(workspace: workspace, in: state)
                 }
             }
-        case .zone(let number, let window, let isDryRun, let ifRevision):
+        case .zone(let number, let window, let seats, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 if let window {
-                    CommandResolver.resolveZone(number, window: window, in: state)
+                    CommandResolver.resolveZone(number, window: window, seats: seats, in: state)
                 } else {
-                    CommandResolver.resolveZone(number, in: state)
+                    CommandResolver.resolveZone(number, seats: seats, in: state)
                 }
             }
         case .focus(let window, let isDryRun, let ifRevision):

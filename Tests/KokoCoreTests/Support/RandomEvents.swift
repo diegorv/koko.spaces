@@ -13,7 +13,8 @@ import KokoCore
 /// creates new ones and confirms or cancels their name prompt, or creates
 /// them without it (`koko new`), presses the
 /// switch, send and show-all hotkeys and ⌃⌥⌘→ and ⌃⌥⌘← (reorder), sends a window or puts it in a zone
-/// by its key (`koko send --window`, `koko zone --window`), focuses a window
+/// by its key (`koko send --window`, `koko zone --window`, with `--seat` now
+/// and then and after half the drops that snap a window), focuses a window
 /// by its key (`koko focus`), focuses a display (`koko focus-display`),
 /// swaps two displays' workspaces from any view
 /// (`koko move-workspace`), enters and leaves build mode, picks
@@ -73,8 +74,14 @@ struct RandomEvents {
     /// Draws ⌃⌥⌘→ and ⌃⌥⌘← apart from the other generators, so that it
     /// takes no draw from them.
     private var reorders: SplitMix64
+    /// Draws whether a drop that snapped a window outside build mode is
+    /// followed by `koko zone --seat` for it, apart from the other
+    /// generators, so that it takes no draw from them.
+    private var seatsAfterDrops: SplitMix64
     /// The number to send the front window to next, after focusing it.
     private var pendingSend: Int?
+    /// The window just dropped, to seat in its zone next (`seatAfterDrop`).
+    private var dropped: Sighting?
     /// CoreGraphics window ids and pids are handed out once, as macOS does.
     private var nextWindowID: UInt32 = 1
     private var nextPID: Int32 = 500
@@ -149,6 +156,7 @@ struct RandomEvents {
         displayFocuses = SplitMix64(seed: seed ^ 0x8CB9_2BA7_2F3D_8DD7)
         goneDisplays = SplitMix64(seed: seed ^ 0x5851_F42D_4C95_7F2D)
         reorders = SplitMix64(seed: seed ^ 0x2545_F491_4F6C_DD1D)
+        seatsAfterDrops = SplitMix64(seed: seed ^ 0x9E37_79B9_7F4A_7C15)
         setup = Int.random(in: 0..<Self.setups.count, using: &generator)
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
     }
@@ -165,6 +173,7 @@ struct RandomEvents {
             pendingSend = nil
             return .sendFrontWindow(toNumber: number)
         }
+        if let seat = seatAfterDrop(state) { return seat }
         if hasLaunched, !hasQuit, let press = hotkeyPress(state) { return press }
         changeTheDesk()
         let roll = Double.random(in: 0..<1, using: &generator)
@@ -266,14 +275,18 @@ struct RandomEvents {
     }
 
     /// `koko zone --window`: a random tracked window, and mostly the number
-    /// of a zone its own workspace's layout has, else 9.
+    /// of a zone its own workspace's layout has, else 9. An even window key
+    /// adds `--seat`, chosen without a draw from `hotkeys`.
     private mutating func windowZonePut(_ state: WorkspaceState) -> Event? {
         guard let key = state.windows.keys.sorted(by: { $0.rawValue < $1.rawValue }).randomElement(using: &hotkeys)
         else { return nil }
         let owner = state.workspaces.first { $0.members.values.contains { $0.window == key } }
         let count = owner?.arrangements[state.currentConfiguration]?.zoneLayout?.zones.count ?? 0
-        guard count > 0, Double.random(in: 0..<1, using: &hotkeys) < 0.8 else { return .putWindowInZone(key, zone: 9) }
-        return .putWindowInZone(key, zone: Int.random(in: 1...count, using: &hotkeys))
+        let seats = key.rawValue.isMultiple(of: 2)
+        guard count > 0, Double.random(in: 0..<1, using: &hotkeys) < 0.8 else {
+            return .putWindowInZone(key, zone: 9, seats: seats)
+        }
+        return .putWindowInZone(key, zone: Int.random(in: 1...count, using: &hotkeys), seats: seats)
     }
 
     /// `koko focus`: a random tracked window, shown, parked or left alone,
@@ -284,6 +297,28 @@ struct RandomEvents {
             return .focusWindow(WindowKey(rawValue: 9_999))
         }
         return .focusWindow(key)
+    }
+
+    /// Seats come only when asked: half the time a drop that snapped a
+    /// window into a zone outside build mode is followed by
+    /// `koko zone <n> --window <key> --seat` for that zone, so the random
+    /// desk still meets seated apps' new windows, gathers and seats on the
+    /// other display. Drawn from `seatsAfterDrops`.
+    private mutating func seatAfterDrop(_ state: WorkspaceState) -> Event? {
+        guard let sighting = dropped else { return nil }
+        dropped = nil
+        guard state.desk.view == .normal,
+            let window = state.windows.values.first(where: {
+                $0.binding.pid == sighting.pid && $0.binding.windowID == sighting.windowID
+            }),
+            let owner = state.workspaces.first(where: { $0.members.values.contains { $0.window == window.key } }),
+            let member = owner.members.values.first(where: { $0.window == window.key }),
+            let arrangement = owner.arrangements[state.currentConfiguration],
+            case .zone(let zone, _)? = arrangement.placements[member.id],
+            let index = arrangement.zoneLayout?.zones.firstIndex(where: { $0.id == zone }),
+            Bool.random(using: &seatsAfterDrops)
+        else { return nil }
+        return .putWindowInZone(window.key, zone: index + 1, seats: true)
     }
 
     /// Now and then `koko focus-display`, from any view: mostly a connected
@@ -398,8 +433,8 @@ struct RandomEvents {
     /// deleted. Drawn from `escapes`, like `templateWhileBuilding`.
     private mutating func variantEvent(_ state: WorkspaceState) -> Event? {
         let roll = Double.random(in: 0..<1, using: &escapes)
-        if roll < 0.02 { return .cycleVariant }
-        guard roll < 0.05, let build = state.desk.buildDisplay, state.namePrompt == nil else { return nil }
+        if roll < 0.04 { return .cycleVariant }
+        guard roll < 0.07, let build = state.desk.buildDisplay, state.namePrompt == nil else { return nil }
         let count = state.shownWorkspace(on: build)?.variants.count ?? 1
         switch Int.random(in: 0..<3, using: &escapes) {
         case 0:
@@ -468,11 +503,20 @@ struct RandomEvents {
             .arrangements[state.currentConfiguration]
         let closed = BundleID(rawValue: "app.closed")
         if Bool.random(using: &escapes) {
-            let seated = (arrangement?.seats.values.flatMap { $0 } ?? []).sorted { $0.rawValue < $1.rawValue }
+            // A variant that seats nothing gives way to the active one, so
+            // that unseats keep up with the seats `--seat` adds.
+            let seatsOf = { (arrangement: Arrangement?) in
+                (arrangement?.seats.values.flatMap { $0 } ?? []).sorted { $0.rawValue < $1.rawValue }
+            }
+            var (seated, unseated) = (seatsOf(arrangement), variant)
+            if seated.isEmpty, let workspace {
+                seated = seatsOf(workspace.arrangements[state.currentConfiguration])
+                unseated = workspace.activeVariant
+            }
             let app =
                 Double.random(in: 0..<1, using: &escapes) < 0.8
                 ? seated.randomElement(using: &escapes) ?? closed : closed
-            return .unseatApp(app, variant: variant, on: display)
+            return .unseatApp(app, variant: unseated, on: display)
         }
         let members = (workspace?.members.values.map(\.app) ?? []).sorted { $0.rawValue < $1.rawValue }
         let roll = Double.random(in: 0..<1, using: &escapes)
@@ -693,17 +737,19 @@ struct RandomEvents {
             variants: variantAddedByHand(state))
     }
 
-    /// Half the time, the variants copy of `state` with a Thirds variant
+    /// Nine times in ten, the variants copy of `state` with a Thirds variant
     /// with no seats added by hand to one numbered workspace with room for
     /// it, under one of three names (a name it already has keeps that
     /// variant's memory); otherwise none, which changes no variant. A
     /// variant with no placements is what a variant change spreads windows
-    /// over. Drawn from `escapes`, like
-    /// `templateWhileBuilding`.
+    /// over; with seats set only when asked, few windows sit in zones, so
+    /// this comes often enough for a variant change to spread one. Drawn
+    /// from `escapes`, like `templateWhileBuilding`.
     private mutating func variantAddedByHand(_ state: WorkspaceState) -> [Int: [VariantDefinition]] {
         var definitions = state.variantDefinitions
         let numbers = definitions.filter { $0.value.count < Workspace.maximumVariants }.keys.sorted()
-        guard Bool.random(using: &escapes), let number = numbers.randomElement(using: &escapes) else { return [:] }
+        guard Double.random(in: 0..<1, using: &escapes) < 0.9, let number = numbers.randomElement(using: &escapes)
+        else { return [:] }
         let name = "by hand \(Int.random(in: 1...3, using: &escapes))"
         guard definitions[number]?.contains(where: { $0.name == name }) == false else { return definitions }
         let thirds = [ZoneRect(0, 0, 1.0 / 3, 1), ZoneRect(1.0 / 3, 0, 1.0 / 3, 1), ZoneRect(2.0 / 3, 0, 1.0 / 3, 1)]
@@ -792,6 +838,7 @@ struct RandomEvents {
         }
         if roll < 0.35 {
             endDrag()
+            dropped = Sighting(pid: drag.pid, windowID: drag.windowID)
             return .pointer(.up(location: drag.cursor, frame: drag.frame))
         }
         if roll < 0.85 {

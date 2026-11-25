@@ -356,13 +356,13 @@ struct AppRulesTests {
     // MARK: Seats
 
     /// `desk()` with Chrome seated in zone 1 of Workspace 2's Halves: a
-    /// Chrome window snapped there while the AW2724HF showed Workspace 2,
-    /// then closed. Returns that zone.
+    /// Chrome window put there with `koko zone --seat` while the AW2724HF
+    /// showed Workspace 2, then closed. Returns that zone.
     private func deskSeatingChrome(withWorkspace4: Bool = false) throws -> (WorkspaceState, ZoneID) {
         var state = Fixtures.launchedState(displays: Fixtures.arrangementA, apps: [terminal])
         _ = observe(&state, [terminal, chromeApp([Fixtures.window(30, chromeOnTheExternal)])])
         _ = state.handle(.activated(pid: 601, focusedWindow: 30))
-        _ = state.handle(.putFrontWindowInZone(1))
+        _ = state.handle(.putFrontWindowInZone(1, seats: true))
         _ = observe(&state, [terminal])
         let configuration = state.currentConfiguration
         let arrangement = try #require(

@@ -48,14 +48,14 @@ extension WorkspaceState {
         return workspaces[index].variants[variant].arrangements[currentConfiguration]?.zoneLayout?.zones ?? []
     }
 
-    /// After a window of `app` takes a free placement in the workspace at
-    /// `index`, or leaves it while it stays open: when another member of
-    /// `app` there sits in a zone of the arrangement in use, the app's seat
-    /// becomes that member's zone (the lowest member id's), keeping its place
-    /// in the list when it is seated there already; otherwise the app is
-    /// unseated. An app the arrangement does not seat stays unseated: only a
-    /// snap creates a seat. A closed window or a quit app does not come here:
-    /// a seat outlives its window.
+    /// After a window of `app` takes a free placement by a drop in build mode
+    /// on the build display, in the workspace at `index`: when another member
+    /// of `app` there sits in a zone of the arrangement in use, the app's
+    /// seat becomes that member's zone (the lowest member id's), keeping its
+    /// place in the list when it is seated there already; otherwise the app
+    /// is unseated. An app the arrangement does not seat stays unseated. A
+    /// send, a crossing, a bring-in, a gather, a closed window or a quit app
+    /// never comes here: those keep every seat.
     mutating func reseat(_ app: BundleID, ofWorkspaceAt index: Int) {
         let configuration = currentConfiguration
         guard var arrangement = workspaces[index].arrangements[configuration],
@@ -131,7 +131,7 @@ extension WorkspaceState {
                 id: zone, display: display.id)
             return []
         }
-        return snap(key, member: member.id, ofWorkspaceAt: index, to: target, on: display.id, recordsSeat: false)
+        return snap(key, member: member.id, ofWorkspaceAt: index, to: target, on: display.id, seatsApp: false)
     }
 
     /// The gather of a variant change into the workspace at `index`, shown on
@@ -168,7 +168,7 @@ extension WorkspaceState {
                     member, from: source, to: index, placement: .zone(id: zone.id, display: display.id),
                     display: display.id)
                 restores += snap(
-                    key, member: member, ofWorkspaceAt: index, to: target, on: display.id, recordsSeat: false)
+                    key, member: member, ofWorkspaceAt: index, to: target, on: display.id, seatsApp: false)
             }
         }
         return restores

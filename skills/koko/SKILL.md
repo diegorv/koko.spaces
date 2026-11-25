@@ -34,7 +34,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko move-workspace <workspace> --display <display>`: put a workspace on a display; the workspace that display showed is hidden. When another display showed it, that display then shows a hidden workspace that prefers it, else an empty one, else a new one.
 - `koko swap <workspace> --display <display>`: exchange two displays' workspaces: the workspace, shown on another display, goes to the display, and the one that display showed goes where it was. A hidden workspace is refused.
 - `koko send <workspace> --window <key>`: move a window to a workspace.
-- `koko zone <n> --window <key>`: put a window in zone n of its workspace, which a display must show.
+- `koko zone <n> --window <key> [--seat]`: put a window in zone n of its workspace, which a display must show; `--seat` also seats its app in that zone of the active variant.
 - `koko focus <key>`: raise a shown window and give it the keyboard, on its own display.
 - `koko focus-display <display>`: give the keyboard to a display's front window. No window moves and nothing ends, show all and build mode included.
 - `koko template <name> --display <display>`, `koko variant <name|n> --display <display>`: apply a template, or make a variant active, on the workspace a display shows.
@@ -74,8 +74,8 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - The bundle id of an open app is `windows[].bundleId` in `koko state`; of a closed app, the output of `osascript -e 'id of app "Name"'`. It is matched exactly, case included, and koko does not check it: a typo gives a rule or a seat that no window ever takes.
 - An app rule picks the workspace a new window of the app joins; a seat picks the zone inside a workspace's variant. The rule wins: a ruled app's new window goes to the rule's workspace (see `koko rules`) and takes its seat there when that workspace seats it.
 - To give an app that is not open a zone, seat it: `koko seat <bundle-id> <n> --variant <m> --display '<key>' --if-rev <revision> --json`. Its next window goes to the seat, and applying that variant gathers a parked window of it from a hidden workspace. Seating opens nothing: tell the owner to open the app when its window is needed now.
-- `seat` moves no open window. For an open window on a shown workspace, use `koko zone <n> --window <key>`, which also records the seat in the active variant.
-- On the active variant, a seat lasts as a snapped one does: a later free drop, send or crossing of a window of that app in the same workspace moves the seat or drops it.
+- `seat` moves no open window. For an open window on a shown workspace, use `koko zone <n> --window <key> --seat`, which places it and records the seat in the active variant (`acted.variant` names it).
+- Seats change only when asked. `koko zone` without `--seat`, a zone hotkey and a drop outside build mode only place the window; a send, a crossing to another display and a drop outside build mode never change or remove a seat, `koko seat`'s included. Remove one with `koko unseat`.
 - Verify a seat with `koko state`: the app is in that variant's `variants[].zones[].apps`.
 - Pass `prefer` the display key, not an ordinal: `1` names another display once the main display changes.
 - A rule command answers `changed: true` without moving the revision: rules are not in `koko state`.

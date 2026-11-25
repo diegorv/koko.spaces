@@ -50,17 +50,17 @@ struct VariantTests {
 
     /// The 2026-11-22 desk on arrangement A: the MacBook's workspace,
     /// numbered 3 like the owner's, with KokoBrain in the left half and
-    /// Claude in the right half of "Variant 1" (Halves), put there by
-    /// Issue 06's zone hotkeys; Notes alone, free, in Workspace 2 on the
-    /// AW2724HF. Claude has the focus.
+    /// Claude in the right half of "Variant 1" (Halves), put and seated
+    /// there with `koko zone --seat`; Notes alone, free, in Workspace 2 on
+    /// the AW2724HF. Claude has the focus.
     private func desk() -> WorkspaceState {
         var state = Fixtures.launchedState(displays: Fixtures.arrangementA, apps: Self.apps())
         state.workspaces[0].number = 3
         state.workspaces[0].name = "Workspace 3"
         _ = state.handle(.activated(pid: 601, focusedWindow: 31))
-        _ = state.handle(.putFrontWindowInZone(1))
+        _ = state.handle(.putFrontWindowInZone(1, seats: true))
         _ = state.handle(.activated(pid: 602, focusedWindow: 41))
-        _ = state.handle(.putFrontWindowInZone(2))
+        _ = state.handle(.putFrontWindowInZone(2, seats: true))
         expectInvariantsHold(state)
         return state
     }

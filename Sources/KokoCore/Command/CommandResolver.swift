@@ -194,8 +194,12 @@ package enum CommandResolver {
     /// `koko zone`: in the order of the `putFrontWindowInZone` rule, so the
     /// CLI and the hotkey refuse the same case first: show all, then zone
     /// `number` in the layout of the target display's workspace, then the
-    /// front window. `no_such_zone` lists the zone numbers there.
-    package static func resolveZone(_ number: Int, in state: WorkspaceState) -> Result<Resolved, CommandReply.Failure> {
+    /// front window. `no_such_zone` lists the zone numbers there. With
+    /// `seats` (`--seat`), or while building on that display, the snap also
+    /// seats the app, and `acted.variant` names the active variant it seats in.
+    package static func resolveZone(
+        _ number: Int, seats: Bool = false, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
         guard state.desk.view != .showingAll else { return .failure(refused("show all is on")) }
         guard let display = state.targetDisplay, state.zone(number, on: display) != nil else {
             return .failure(noSuchZone(number, on: state.targetDisplay, in: state))
@@ -204,12 +208,15 @@ package enum CommandResolver {
             return .failure(refused("no front window"))
         }
         let window = CommandReply.Window(key: front.window.key.rawValue, app: front.member.app.rawValue)
+        let workspace = state.workspaces[front.workspace]
         return .success(
             Resolved(
-                events: [.putFrontWindowInZone(number)],
+                events: [.putFrontWindowInZone(number, seats: seats)],
                 resolution: CommandResolution(
                     display: display, isFocusOnly: false,
-                    acted: acted(state.workspaces[front.workspace], window: window))))
+                    acted: acted(
+                        workspace, window: window,
+                        variant: seats || state.seatsOnSnap(on: display) ? workspace.activeVariant : nil))))
     }
 
     /// `koko send --window`: the window `key` first (`no_such_window` lists
@@ -255,8 +262,9 @@ package enum CommandResolver {
     /// in the order of the `putWindowInZone` rule, show all, a workspace no
     /// display shows (the agent switches to it first), and zone `number` in
     /// the layout on the display that shows it. `display` is that display.
+    /// `seats` as for the front window.
     package static func resolveZone(
-        _ number: Int, window key: Int, in state: WorkspaceState
+        _ number: Int, window key: Int, seats: Bool = false, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         let member: Member
         switch window(key, in: state) {
@@ -271,14 +279,15 @@ package enum CommandResolver {
         guard state.zone(number, on: target.display) != nil else {
             return .failure(noSuchZone(number, on: target.display, in: state))
         }
+        let workspace = state.workspaces[target.workspace]
         return .success(
             Resolved(
-                events: [.putWindowInZone(windowKey, zone: number)],
+                events: [.putWindowInZone(windowKey, zone: number, seats: seats)],
                 resolution: CommandResolution(
                     display: target.display, isFocusOnly: false,
                     acted: acted(
-                        state.workspaces[target.workspace],
-                        window: CommandReply.Window(key: key, app: member.app.rawValue)))))
+                        workspace, window: CommandReply.Window(key: key, app: member.app.rawValue),
+                        variant: seats || state.seatsOnSnap(on: target.display) ? workspace.activeVariant : nil))))
     }
 
     /// `koko focus`: the window `key` as for `send --window`, then whether

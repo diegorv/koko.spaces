@@ -38,8 +38,8 @@ struct VariantDefinitionsTests {
     private func desk() throws -> WorkspaceState {
         var state = Fixtures.launchedState(apps: apps)
         for event: Event in [
-            .activated(pid: 501, focusedWindow: 11), .putFrontWindowInZone(1),
-            .activated(pid: 501, focusedWindow: 12), .putFrontWindowInZone(2), .setBuildMode(true),
+            .activated(pid: 501, focusedWindow: 11), .putFrontWindowInZone(1, seats: true),
+            .activated(pid: 501, focusedWindow: 12), .putFrontWindowInZone(2, seats: true), .setBuildMode(true),
             .renameVariant(0, to: "side by side", on: main), .addVariant(named: "stacked", on: main),
             .chooseTemplate(try template("Full"), on: main), .setBuildMode(false),
         ] {

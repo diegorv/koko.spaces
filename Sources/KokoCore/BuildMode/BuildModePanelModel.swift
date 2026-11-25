@@ -18,6 +18,10 @@ package struct BuildModePanelModel: Equatable, Sendable {
         }
     }
 
+    /// The panel's one line on seats: build mode is the seat editor, and
+    /// outside it a snap only places the window.
+    package static let seatsLine = "Snapping a window here seats its app; ⇧-drop removes the seat."
+
     /// The workspace being built, which the name field renames.
     package let workspace: WorkspaceID
     package let name: String

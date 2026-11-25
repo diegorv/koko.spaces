@@ -61,10 +61,15 @@ struct SeatsTests {
         arrangement(state, of: workspace)?.placements[member(rawValue)]
     }
 
-    /// Focuses window `windowID` of `pid`, then puts it in zone `number` with ⌃⌥⌘F-n.
-    private func put(_ state: inout WorkspaceState, pid: Int32 = 601, window windowID: UInt32, inZone number: Int) {
+    /// Focuses window `windowID` of `pid`, then puts it in zone `number` with
+    /// ⌃⌥⌘F-n, or with `koko zone n --window front --seat` when `seats` is
+    /// set, which also seats its app there.
+    private func put(
+        _ state: inout WorkspaceState, pid: Int32 = 601, window windowID: UInt32, inZone number: Int,
+        seats: Bool = false
+    ) {
         _ = state.handle(.activated(pid: pid, focusedWindow: windowID))
-        _ = state.handle(.putFrontWindowInZone(number))
+        _ = state.handle(.putFrontWindowInZone(number, seats: seats))
         expectInvariantsHold(state)
     }
 
@@ -125,15 +130,44 @@ struct SeatsTests {
 
     @Test
     func
-        `dropping a window on a zone seats its app there, and the app's next window opening on that display is restored to the zone`()
+        `outside build mode a drop on a zone, ⌃⌥⌘F1 and koko zone only place the window: the seats stay as they were`()
         throws
     {
         var state = desk()
+        _ = state.handle(.seatApp(notes, zone: 2, variant: 0, on: main))
+        let right = try zones(state)[1]
+        var pressed = state
+        var byKey = state
+
+        _ = drag(&state, window: 61, at: chromeFrame, to: CGPoint(x: 300, y: 300))
+        put(&pressed, window: 61, inZone: 1)
+        _ = byKey.handle(.putWindowInZone(key(1), zone: 1))
+
+        let left = try zones(state)[0]
+        for snapped in [state, pressed, byKey] {
+            expectInvariantsHold(snapped)
+            #expect(placement(snapped, 1) == .zone(id: left, display: main))
+            #expect(arrangement(snapped)?.seats == [right: [notes]])
+        }
+        let effects = observe(
+            &state, [chromeApp([Fixtures.window(61, leftHalf), Fixtures.window(62, otherFrame)])])
+        #expect(placement(state, 2) == .free(frame: otherFrame, display: main))
+        #expect(effects == [])
+    }
+
+    @Test
+    func
+        `in build mode a drop on a zone of the build display seats its app there, and the app's next window opening on that display is restored to the zone`()
+        throws
+    {
+        var state = desk()
+        _ = state.handle(.setBuildMode(true))
 
         _ = drag(&state, window: 61, at: chromeFrame, to: CGPoint(x: 300, y: 300))
 
         let left = try zones(state)[0]
         #expect(arrangement(state)?.seats == [left: [chrome]])
+        _ = state.handle(.setBuildMode(false))
         let effects = observe(
             &state, [chromeApp([Fixtures.window(61, leftHalf), Fixtures.window(62, otherFrame)])])
         #expect(placement(state, 2) == .zone(id: left, display: main))
@@ -141,8 +175,9 @@ struct SeatsTests {
         #expect(state.windows[key(2)]?.visibility == .shown(frame: leftHalf))
     }
 
-    @Test func `⌃⌥⌘F1 seats the front window's app in zone 1`() throws {
+    @Test func `in build mode ⌃⌥⌘F1 seats the front window's app in zone 1, as a drop does`() throws {
         var pressed = desk()
+        _ = pressed.handle(.setBuildMode(true))
         var dropped = pressed
 
         put(&pressed, window: 61, inZone: 1)
@@ -152,12 +187,40 @@ struct SeatsTests {
         #expect(pressed.workspaces.map(\.arrangements) == dropped.workspaces.map(\.arrangements))
     }
 
-    @Test func `an app seated by putWindowInZone opens its next window in that seat`() throws {
-        var state = desk()
+    @Test
+    func
+        `on fixture A a snap in build mode on the display that is not the build display seats nothing, and one on the build display seats`()
+        throws
+    {
+        var state = TwoDisplayDesk.launched()
+        TwoDisplayDesk.focus(TwoDisplayDesk.external.id, in: &state)
+        _ = state.handle(.setBuildMode(true))
+        let macBook = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
+        let aw = try #require(state.desk.shown[TwoDisplayDesk.external.id])
+
         _ = state.handle(.putWindowInZone(key(1), zone: 1))
+        _ = state.handle(.putWindowInZone(key(2), zone: 2))
+
+        expectInvariantsHold(state)
+        let macBookLeft = try zones(state, of: macBook)[0]
+        #expect(placement(state, 1, in: macBook) == .zone(id: macBookLeft, display: TwoDisplayDesk.macBook.id))
+        #expect(arrangement(state, of: macBook)?.seats == [:])
+        #expect(arrangement(state, of: aw)?.seats == [try zones(state, of: aw)[1]: [notes]])
+    }
+
+    @Test
+    func
+        `koko zone --seat places and seats outside build mode, by key and in front, and the app's next window opens in that seat`()
+        throws
+    {
+        var state = desk()
+        var pressed = state
+        _ = state.handle(.putWindowInZone(key(1), zone: 1, seats: true))
+        put(&pressed, window: 61, inZone: 1, seats: true)
         expectInvariantsHold(state)
         let left = try zones(state)[0]
         #expect(arrangement(state)?.seats == [left: [chrome]])
+        #expect(pressed.workspaces.map(\.arrangements) == state.workspaces.map(\.arrangements))
 
         let effects = observe(&state, [chromeApp([Fixtures.window(61, leftHalf), Fixtures.window(62, otherFrame)])])
 
@@ -165,9 +228,25 @@ struct SeatsTests {
         #expect(effects == [.restore(window: key(2), binding: chrome(62), frame: leftHalf)])
     }
 
+    @Test func `outside build mode a shift-drop and an outer-edge resize keep a koko seat seat`() throws {
+        var state = Fixtures.launchedState(apps: [
+            chromeApp([Fixtures.window(61, chromeFrame), Fixtures.window(62, otherFrame)])
+        ])
+        _ = state.handle(.seatApp(chrome, zone: 2, variant: 0, on: main))
+        let right = try zones(state)[1]
+        put(&state, window: 61, inZone: 1)
+
+        _ = drag(&state, window: 61, at: leftHalf, to: CGPoint(x: 500, y: 400), shift: true)
+        #expect(arrangement(state)?.seats == [right: [chrome]])
+        put(&state, window: 61, inZone: 1)
+        _ = resize(&state, window: 61, from: leftHalf, to: Frame(x: 100, y: 33, width: 656, height: 949))
+        #expect(placement(state, 1).map { if case .free = $0 { true } else { false } } == true)
+        #expect(arrangement(state)?.seats == [right: [chrome]])
+    }
+
     @Test func `a seat outlives its window: after the app quits, its next window opens in the zone`() throws {
         var state = desk()
-        put(&state, window: 61, inZone: 1)
+        put(&state, window: 61, inZone: 1, seats: true)
         let left = try zones(state)[0]
 
         _ = observe(&state, [])
@@ -191,7 +270,7 @@ struct SeatsTests {
     {
         let documentFrame = Frame(x: 146, y: 71, width: 586, height: 488)
         var state = desk()
-        put(&state, window: 61, inZone: 1)
+        put(&state, window: 61, inZone: 1, seats: true)
         let left = try zones(state)[0]
         _ = observe(&state, [])
         let panel = observe(&state, [chromeApp([Fixtures.window(71, otherFrame)], pid: 602)])
@@ -208,7 +287,7 @@ struct SeatsTests {
 
     @Test
     func
-        `two apps snapped to one zone are both seated there in the order they were snapped, and a new window of either stacks there`()
+        `two apps snapped to one zone in build mode are both seated there in the order they were snapped, and a new window of either stacks there`()
         throws
     {
         let vsCodeApp = { (windows: [WindowCandidate]) in
@@ -220,8 +299,10 @@ struct SeatsTests {
         var state = Fixtures.launchedState(apps: [
             vsCodeApp([Fixtures.window(71, chromeFrame)]), gitHubApp([Fixtures.window(72, otherFrame)]),
         ])
+        _ = state.handle(.setBuildMode(true))
         put(&state, pid: 701, window: 71, inZone: 2)
         put(&state, pid: 702, window: 72, inZone: 2)
+        _ = state.handle(.setBuildMode(false))
         let right = try zones(state)[1]
         #expect(arrangement(state)?.seats == [right: [vsCode, gitHub]])
 
@@ -246,12 +327,13 @@ struct SeatsTests {
 
     @Test
     func
-        `snapping the app's window to another zone moves its seat; a shift-drop or an outer-edge resize removes it unless another window of the app is in a zone`()
+        `in build mode, snapping the app's window to another zone moves its seat; a shift-drop or an outer-edge resize removes it unless another window of the app is in a zone`()
         throws
     {
         var state = Fixtures.launchedState(apps: [
             chromeApp([Fixtures.window(61, chromeFrame), Fixtures.window(62, otherFrame)])
         ])
+        _ = state.handle(.setBuildMode(true))
         let (left, right) = (try zones(state)[0], try zones(state)[1])
         put(&state, window: 61, inZone: 1)
         #expect(arrangement(state)?.seats == [left: [chrome]])
@@ -273,11 +355,14 @@ struct SeatsTests {
         #expect(arrangement(state)?.seats == [:])
     }
 
-    @Test func `a shift-drop of an app with no seat seats nothing, even with another of its windows in a zone`() throws
+    @Test
+    func `in build mode a shift-drop of an app with no seat seats nothing, even with another of its windows in a zone`()
+        throws
     {
         var state = Fixtures.launchedState(apps: [
             chromeApp([Fixtures.window(61, chromeFrame), Fixtures.window(62, otherFrame)])
         ])
+        _ = state.handle(.setBuildMode(true))
         put(&state, window: 61, inZone: 1)
         put(&state, window: 62, inZone: 2)
         // A hand edit of settings.json that removed Chrome's seat.
@@ -292,25 +377,65 @@ struct SeatsTests {
 
     // MARK: Sending
 
-    @Test
-    func
-        `sending a seated app's last zoned window away removes its seat in the source and keeps it in the variant's other arrangements`()
-        throws
-    {
+    @Test(arguments: ["⌃⌥⌘⇧2", "koko send --window"])
+    func `sending a seated app's last zoned window away keeps the seats of both workspaces`(by row: String) throws {
         var state = desk()
         addWorkspace2(&state)
-        put(&state, window: 61, inZone: 1)
+        put(&state, window: 61, inZone: 1, seats: true)
         let left = try zones(state)[0]
-        let elsewhere = DisplayConfigurationID(rawValue: "elsewhere")
-        state.workspaces[0].arrangements[elsewhere] = Arrangement(
-            zoneLayout: arrangement(state)?.zoneLayout, placements: [:], seats: [left: [chrome]])
+        let right2 = try zones(state, of: workspace2)[1]
+        state.workspaces[1].arrangements[state.currentConfiguration]?.seats = [right2: [notes]]
         expectInvariantsHold(state)
 
-        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        if row == "⌃⌥⌘⇧2" {
+            _ = state.handle(.sendFrontWindow(toNumber: 2))
+        } else {
+            _ = state.handle(.sendWindow(key(1), to: workspace2))
+        }
 
         expectInvariantsHold(state)
-        #expect(arrangement(state, of: workspace1)?.seats == [:])
-        #expect(state.workspaces[0].arrangements[elsewhere]?.seats == [left: [chrome]])
+        #expect(state.workspaces[1].members[member(1)] != nil)
+        #expect(arrangement(state, of: workspace1)?.seats == [left: [chrome]])
+        #expect(arrangement(state, of: workspace2)?.seats == [right2: [notes]])
+    }
+
+    @Test(arguments: ["an observation", "a ⇧-drop"])
+    func `on fixture A a seated app's window crossing to the other display keeps the seats of both workspaces`(
+        by row: String
+    ) throws {
+        var state = TwoDisplayDesk.launched()
+        let macBook = try #require(state.desk.shown[TwoDisplayDesk.macBook.id])
+        let aw = try #require(state.desk.shown[TwoDisplayDesk.external.id])
+        _ = state.handle(.putWindowInZone(key(1), zone: 1, seats: true))
+        _ = state.handle(.seatApp(notes, zone: 2, variant: 0, on: TwoDisplayDesk.external.id))
+        let terminalSeat = try #require(arrangement(state, of: macBook)?.seats)
+        let notesSeat = try #require(arrangement(state, of: aw)?.seats)
+        #expect(!terminalSeat.isEmpty && !notesSeat.isEmpty)
+        expectInvariantsHold(state)
+
+        if row == "an observation" {
+            _ = observeOnA(
+                &state,
+                [
+                    terminalApp([Fixtures.window(11, onTheExternal)]),
+                    notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+                ])
+        } else {
+            let titleBar = CGPoint(x: macBookLeft.x + 100, y: macBookLeft.y + 10)
+            let dropped = Frame(
+                x: onTheExternal.x, y: onTheExternal.y, width: macBookLeft.width, height: macBookLeft.height)
+            let cursor = CGPoint(x: dropped.x + 100, y: dropped.y + 10)
+            let listed = Fixtures.listed(11, pid: 501, bounds: macBookLeft)
+            _ = state.handle(.pointer(.down(location: titleBar, window: listed)))
+            _ = state.handle(.pointer(.dragged(location: cursor, frame: dropped)))
+            _ = state.handle(.pointer(.shiftChanged(isShiftDown: true)))
+            _ = state.handle(.pointer(.up(location: cursor, frame: dropped)))
+        }
+
+        expectInvariantsHold(state)
+        #expect(state.workspaces.first { $0.id == aw }?.members[member(1)] != nil)
+        #expect(arrangement(state, of: macBook)?.seats == terminalSeat)
+        #expect(arrangement(state, of: aw)?.seats == notesSeat)
     }
 
     @Test
@@ -341,7 +466,7 @@ struct SeatsTests {
 
     @Test func `a window of an app no zone seats joins as today, free where it opened, and nothing moves`() {
         var state = desk()
-        put(&state, window: 61, inZone: 1)
+        put(&state, window: 61, inZone: 1, seats: true)
 
         let effects = observe(
             &state, [chromeApp([Fixtures.window(61, leftHalf)]), notesApp([Fixtures.window(21, notesFrame)])])
@@ -355,7 +480,7 @@ struct SeatsTests {
     /// which a minimized window would be like.
     @Test func `a new window of a seated app that opens minimized gets the zone and no effect`() throws {
         var state = desk()
-        put(&state, window: 61, inZone: 1)
+        put(&state, window: 61, inZone: 1, seats: true)
         let minimized = observe(
             &state,
             [chromeApp([Fixtures.window(61, leftHalf), Fixtures.window(62, otherFrame, isMinimized: true)])])
@@ -382,7 +507,7 @@ struct SeatsTests {
         throws
     {
         var persisted = desk()
-        put(&persisted, window: 61, inZone: 1)
+        put(&persisted, window: 61, inZone: 1, seats: true)
         let left = try zones(persisted)[0]
         var relaunched = WorkspaceState()
 
@@ -419,7 +544,7 @@ struct SeatsTests {
 
     @Test func `a window rescued while koko runs is restored to its app's seat, not centred`() throws {
         var state = desk()
-        put(&state, window: 61, inZone: 1)
+        put(&state, window: 61, inZone: 1, seats: true)
 
         let effects = observe(
             &state,
@@ -439,7 +564,7 @@ struct SeatsTests {
             chromeApp([Fixtures.window(61, chromeFrame), Fixtures.window(62, otherFrame)])
         ])
         addWorkspace2(&state)
-        put(&state, window: 61, inZone: 1)
+        put(&state, window: 61, inZone: 1, seats: true)
         _ = state.handle(.activated(pid: 601, focusedWindow: 62))
         _ = state.handle(.sendFrontWindow(toNumber: 2))
         let parked = Frame(x: parkPoint.x, y: parkPoint.y, width: otherFrame.width, height: otherFrame.height)
@@ -455,6 +580,30 @@ struct SeatsTests {
         #expect(placement(state, 2) == .zone(id: left, display: main))
     }
 
+    @Test func `a ⌘Tab bring-in keeps the seats of both workspaces, the one it leaves too`() throws {
+        var state = Fixtures.launchedState(apps: [
+            chromeApp([Fixtures.window(61, chromeFrame)]), notesApp([Fixtures.window(21, notesFrame)]),
+        ])
+        addWorkspace2(&state)
+        put(&state, pid: 502, window: 21, inZone: 2, seats: true)
+        _ = state.handle(.activated(pid: 601, focusedWindow: 61))
+        _ = state.handle(.sendFrontWindow(toNumber: 2))
+        let parked = Frame(x: parkPoint.x, y: parkPoint.y, width: chromeFrame.width, height: chromeFrame.height)
+        _ = observe(&state, [chromeApp([Fixtures.window(61, parked)]), notesApp([Fixtures.window(21, rightHalf)])])
+        let right = try zones(state)[1]
+        let left2 = try zones(state, of: workspace2)[0]
+        state.workspaces[1].arrangements[state.currentConfiguration]?.seats = [left2: [chrome]]
+        _ = state.handle(.setBuildMode(true))
+        expectInvariantsHold(state)
+
+        _ = state.handle(.activated(pid: 601, focusedWindow: 61))
+
+        expectInvariantsHold(state)
+        #expect(state.workspaces[0].members[member(1)] != nil)
+        #expect(arrangement(state, of: workspace1)?.seats == [right: [notes]])
+        #expect(arrangement(state, of: workspace2)?.seats == [left2: [chrome]])
+    }
+
     @Test
     func
         `choosing a template moves each seat to the new zone that overlaps its old one most, and a divider move keeps the seats`()
@@ -462,8 +611,8 @@ struct SeatsTests {
     {
         let template = { (name: String) in try #require(BuiltInTemplates.all.first { $0.name == name }) }
         var state = desk(others: [notesApp([Fixtures.window(21, notesFrame)])])
-        put(&state, window: 61, inZone: 1)
-        put(&state, pid: 502, window: 21, inZone: 2)
+        put(&state, window: 61, inZone: 1, seats: true)
+        put(&state, pid: 502, window: 21, inZone: 2, seats: true)
         let (left, right) = (try zones(state)[0], try zones(state)[1])
 
         _ = resize(&state, window: 61, from: leftHalf, to: Frame(x: 0, y: 33, width: 937, height: 949))
@@ -495,7 +644,7 @@ struct SeatsTests {
         var state = Fixtures.launchedState(apps: [
             terminal([Fixtures.window(11, chromeFrame)]), mail([Fixtures.window(31, mailFrame)]),
         ])
-        put(&state, pid: 501, window: 11, inZone: 1)
+        put(&state, pid: 501, window: 11, inZone: 1, seats: true)
         let minimized = Fixtures.window(31, mailFrame, isMinimized: true)
         _ = observe(&state, [terminal([Fixtures.window(11, leftHalf)]), mail([minimized])])
         _ = state.handle(.newWorkspace)
@@ -536,8 +685,8 @@ struct SeatsTests {
         `on fixture A a new window opening on the AW2724HF seats in the AW's workspace inside the AW's visible frame, and one opening on the MacBook seats in the MacBook's`()
     {
         var state = TwoDisplayDesk.launched()
-        put(&state, pid: 501, window: 11, inZone: 1)
-        put(&state, pid: 502, window: 21, inZone: 2)
+        put(&state, pid: 501, window: 11, inZone: 1, seats: true)
+        put(&state, pid: 502, window: 21, inZone: 2, seats: true)
         let macBookLeft = Frame(x: 0, y: 33, width: 735, height: 857)
         let externalRight = Frame(x: 718, y: -1_050, width: 960, height: 1_050)
 
@@ -597,7 +746,7 @@ struct SeatsTests {
     {
         var state = desk(others: [notesApp([Fixtures.window(21, notesFrame)])])
         let alone = state.currentConfiguration
-        put(&state, window: 61, inZone: 1)
+        put(&state, window: 61, inZone: 1, seats: true)
         let (left, right) = (try zones(state)[0], try zones(state)[1])
         let displays = [Fixtures.mainDisplay, Fixtures.sideDisplay]
         let apps = [chromeApp([Fixtures.window(61, leftHalf)]), notesApp([Fixtures.window(21, notesFrame)])]
@@ -606,7 +755,7 @@ struct SeatsTests {
         _ = observe(&state, apps, displays: displays)
         let withSide = state.currentConfiguration
         #expect(arrangement(state)?.seats == [left: [chrome]])
-        put(&state, pid: 502, window: 21, inZone: 2)
+        put(&state, pid: 502, window: 21, inZone: 2, seats: true)
         #expect(arrangement(state)?.seats == [left: [chrome], right: [notes]])
 
         _ = observe(&state, apps)
@@ -651,11 +800,11 @@ struct SeatsTests {
     private func deskSeatingAway(onTheMacBook: Bool) -> WorkspaceState {
         var state = TwoDisplayDesk.launched()
         if onTheMacBook {
-            put(&state, pid: 501, window: 11, inZone: 1)
+            put(&state, pid: 501, window: 11, inZone: 1, seats: true)
             _ = observeOnA(&state, [terminalApp([]), notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)])])
             TwoDisplayDesk.focus(TwoDisplayDesk.external.id, in: &state)
         } else {
-            put(&state, pid: 502, window: 21, inZone: 2)
+            put(&state, pid: 502, window: 21, inZone: 2, seats: true)
             _ = observeOnA(&state, [terminalApp([Fixtures.window(11, TwoDisplayDesk.terminalFrame)]), notesApp([])])
             TwoDisplayDesk.focus(TwoDisplayDesk.macBook.id, in: &state)
         }
@@ -731,7 +880,7 @@ struct SeatsTests {
         throws
     {
         var state = TwoDisplayDesk.launched()
-        put(&state, pid: 501, window: 11, inZone: 1)
+        put(&state, pid: 501, window: 11, inZone: 1, seats: true)
         TwoDisplayDesk.focus(TwoDisplayDesk.external.id, in: &state)
         let aw = state.desk.shown[TwoDisplayDesk.external.id]
 
@@ -1036,11 +1185,11 @@ struct SeatsTests {
         expectInvariantsHold(state)
     }
 
-    @Test func `the seat event on the active variant gives the same seats as ⌃⌥⌘F1`() {
+    @Test func `the seat event on the active variant gives the same seats as koko zone --seat`() {
         var pressed = desk()
         var seated = pressed
 
-        put(&pressed, window: 61, inZone: 1)
+        put(&pressed, window: 61, inZone: 1, seats: true)
         _ = seated.handle(.seatApp(chrome, zone: 1, variant: 0, on: main))
 
         #expect(arrangement(seated)?.seats == arrangement(pressed)?.seats)

@@ -116,7 +116,7 @@ struct EngineObservingTests {
         let file = FakeRuntimeStateFile()
         let engine = await launchedEngine(runtimeStateFile: file)
         engine.send(.activated(pid: 501, focusedWindow: 11))
-        engine.send(.putFrontWindowInZone(1))
+        engine.send(.putFrontWindowInZone(1, seats: true))
         let leftHalf = Frame(x: 0, y: 33, width: 756, height: 949)
         var terminal = Self.app(pid: 501, "com.apple.Terminal", windowID: 11)
         terminal.answer = .answered([

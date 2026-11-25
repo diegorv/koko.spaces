@@ -167,6 +167,14 @@ struct CommandParserTests {
                 ["zone", "--window", "7", "--json", "1"],
                 .socket(.zone(number: 1, window: 7, isDryRun: false, ifRevision: nil), json: true)
             ),
+            (
+                ["zone", "2", "--window", "7", "--seat"],
+                .socket(.zone(number: 2, window: 7, seats: true, isDryRun: false, ifRevision: nil), json: false)
+            ),
+            (
+                ["zone", "--seat", "--window", "front", "--dry-run", "1"],
+                .socket(.zone(number: 1, seats: true, isDryRun: true, ifRevision: nil), json: false)
+            ),
         ]
         for (arguments, expected) in parsed {
             #expect(CommandParser.parse(arguments) == expected, "\(arguments)")
@@ -184,6 +192,8 @@ struct CommandParserTests {
             (["send", "3", "--window", "-1"], "--window needs a value"),
             (["send", "3", "--window", "Front"], "send needs a window key of 1 or more: Front"),
             (["zone", "1", "--window", "FRONT"], "zone needs a window key of 1 or more: FRONT"),
+            (["send", "3", "--window", "7", "--seat"], "unknown option for send: --seat"),
+            (["zone", "1", "--seat"], "zone needs --window <key> or --window front"),
             (
                 ["zone", "1", "--window", "99999999999999999999"],
                 "zone needs a window key of 1 or more: 99999999999999999999"

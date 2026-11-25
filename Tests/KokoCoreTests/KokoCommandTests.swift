@@ -195,7 +195,8 @@ struct KokoCommandTests {
                 "koko send <workspace> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]")
         )
         #expect(
-            outcome.output.contains("koko zone <n> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]"))
+            outcome.output.contains(
+                "koko zone <n> --window <key|front> [--seat] [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(!didAsk)
         #expect(!didRead)
     }
@@ -208,6 +209,15 @@ struct KokoCommandTests {
         #expect(!KokoCommand.help.contains("without --window"))
         #expect(!KokoCommand.help.contains("Without --window"))
         #expect(!KokoCommand.help.contains("[--window <key>]"))
+    }
+
+    @Test func `help says koko zone only places the window outside build mode and --seat also seats its app`() {
+        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
+
+        #expect(prose.contains("Outside build mode koko zone only places the window, as the hotkey does"))
+        #expect(prose.contains("with --seat it also seats the window's app in that zone of the active variant"))
+        #expect(prose.contains("A send never changes a seat."))
+        #expect(prose.contains("seat, unseat and zone --seat changed"))
     }
 
     @Test func `help says a workspace or variant name of digits only is a usage error`() {

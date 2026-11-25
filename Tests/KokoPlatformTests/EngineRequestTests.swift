@@ -834,10 +834,47 @@ struct EngineRequestTests {
         #expect(mutation.changed)
         #expect(mutation.display == laptop.id.key)
         #expect(!mutation.isDryRun && !mutation.isFocusOnly)
+        #expect(mutation.messages == [])
+        #expect(mutation.acted.variant == nil)
+        #expect(engine.state.workspaces.first?.arrangements[engine.state.currentConfiguration]?.seats == [:])
         #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
         #expect(Array(windowSystem.calls[effects...]) == [.restore(terminal12, rightHalf)])
         #expect(windowSystem.frame(of: 12) == rightHalf)
         #expect(engine.state.focusedWindow == engine.state.windows.values.first { $0.binding == terminal11 }?.key)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko zone with a window key and --seat places the window, seats its app and names the variant`()
+        async throws
+    {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        let found = await engine.read { state, _ in state.windows.values.first { $0.binding == terminal12 }?.key }
+        let key = try #require(found ?? nil)
+        await engine.waitForEffects()
+        let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+        let effects = windowSystem.calls.count
+
+        let reply = await engine.reply(
+            to: .zone(number: 2, window: key.rawValue, seats: true, isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(mutation.messages == [])
+        #expect(
+            mutation.acted
+                == on(
+                    workspace: 1, window: CommandReply.Window(key: key.rawValue, app: "com.apple.Terminal"),
+                    variant: CommandReply.Variant(number: 1, name: "Variant 1")))
+        #expect(Array(windowSystem.calls[effects...]) == [.restore(terminal12, rightHalf)])
+        let arrangement = try #require(engine.state.workspaces.first?.arrangements[engine.state.currentConfiguration])
+        let zone = try #require(arrangement.zoneLayout?.zones[1].id)
+        #expect(arrangement.seats == [zone: [BundleID(rawValue: "com.apple.Terminal")]])
     }
 
     @Test(.timeLimit(.minutes(1)))

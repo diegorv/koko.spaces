@@ -59,9 +59,11 @@ extension WorkspaceState {
     /// (`cross`), when that frame is centred there too; otherwise it changes
     /// nothing. A move with ⇧ or outside every zone, or any other resize,
     /// records a free placement at the dropped frame on the window's own
-    /// display (`TrackedWindow.display`) in the workspace it is a member of,
-    /// and the app's seat there follows (`reseat`). A snap seats the app in
-    /// its zone; a divider move keeps every seat.
+    /// display (`TrackedWindow.display`) in the workspace it is a member of.
+    /// Only in build mode on the build display (`seatsOnSnap`) does a snap
+    /// seat the app in its zone and a free placement make the app's seat
+    /// there follow (`reseat`); elsewhere a drop changes no seat. A divider
+    /// move keeps every seat.
     /// A click that never moved changes nothing. A free frame dropped over
     /// the bar is moved below it on the display it lands on
     /// (`Display.keptBelowBar`), recorded there and restored there.
@@ -92,7 +94,9 @@ extension WorkspaceState {
                 cross(grab.window, to: target, at: zone.frame)
             }
             guard let owner = owner(of: grab.window) else { return [] }
-            return snap(grab.window, member: member, ofWorkspaceAt: owner, to: zone, on: target.id)
+            return snap(
+                grab.window, member: member, ofWorkspaceAt: owner, to: zone, on: target.id,
+                seatsApp: seatsOnSnap(on: target.id))
         }
         if case .moving = drag, let destination = underCursor, destination.id != own.id {
             guard destination.frame.rect.contains(grab.frame.center) else { return [] }
@@ -108,7 +112,9 @@ extension WorkspaceState {
         guard own.frame.rect.contains(grab.frame.center) else { return [] }
         let placed = own.keptBelowBar(grab.frame)
         workspaces[workspace].arrangements[configuration]?.placements[member] = .free(frame: placed, display: own.id)
-        if let app = workspaces[workspace].members[member]?.app { reseat(app, ofWorkspaceAt: workspace) }
+        if seatsOnSnap(on: own.id), let app = workspaces[workspace].members[member]?.app {
+            reseat(app, ofWorkspaceAt: workspace)
+        }
         windows[grab.window]?.visibility = .shown(frame: placed)
         return placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)]
     }

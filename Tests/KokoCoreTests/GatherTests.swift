@@ -114,7 +114,7 @@ struct GatherTests {
         let (left, right) = (try zones(state)[0], try zones(state)[1])
         for (pid, window, zone): (Int32, UInt32, Int) in [(601, 61, 1), (502, 21, 2)] {
             _ = state.handle(.activated(pid: pid, focusedWindow: window))
-            _ = state.handle(.putFrontWindowInZone(zone))
+            _ = state.handle(.putFrontWindowInZone(zone, seats: true))
         }
         _ = state.handle(.setBuildMode(true))
         _ = state.handle(.addVariant(named: "B", on: main))
@@ -165,6 +165,20 @@ struct GatherTests {
         #expect(members(of: workspace2, in: state) == [])
         #expect(arrangement(state, of: workspace1)?.placements[member(2)] == .zone(id: left, display: main))
         #expect(state.windows[key(2)]?.visibility == .shown(frame: leftHalf))
+    }
+
+    @Test func `a gather keeps the seats of both workspaces, the hidden one it takes the window from too`() throws {
+        var state = try desk(seats: [0: [spotify]])
+        let zones2 = try #require(arrangement(state, of: workspace2)?.zoneLayout).zones.map(\.id)
+        state.workspaces[1].arrangements[state.currentConfiguration]?.seats = [zones2[1]: [spotify]]
+        expectInvariantsHold(state)
+
+        _ = state.handle(.chooseVariant(0, on: main))
+
+        expectInvariantsHold(state)
+        #expect(members(of: workspace1, in: state) == [member(1), member(2)])
+        #expect(arrangement(state, of: workspace1)?.seats == [try zones(state)[0]: [spotify]])
+        #expect(arrangement(state, of: workspace2)?.seats == [zones2[1]: [spotify]])
     }
 
     @Test

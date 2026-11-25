@@ -163,13 +163,13 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
-    /// `zone <n> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]`,
+    /// `zone <n> --window <key|front> [--seat] [--dry-run] [--if-rev <revision>] [--json]`,
     /// `n` a whole number of 1 or more written as plain digits. There is no
     /// upper cap: only the app knows how many zones the layout has.
     private static func parseZone(_ arguments: [String]) -> Parsed {
         if let parsed = helpOrDisplay(arguments, command: "zone") { return parsed }
         let flags: MutationFlags
-        switch MutationFlags.read(arguments, command: "zone", valueFlags: ["--window", "--if-rev"]) {
+        switch MutationFlags.read(arguments, command: "zone", valueFlags: ["--window", "--if-rev"], acceptsSeat: true) {
         case .success(let read): flags = read
         case .failure(let problem): return .usage(problem: problem.text)
         }
@@ -188,7 +188,8 @@ package enum CommandParser {
         case .failure(let problem): return .usage(problem: problem.text)
         }
         let request = CommandRequest.zone(
-            number: number, window: window, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+            number: number, window: window, seats: flags.isSeating, isDryRun: flags.isDryRun,
+            ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 
@@ -695,6 +696,8 @@ package enum CommandParser {
         var isOverwrite = false
         /// `--clear`, which only a command that `acceptsClear` reads.
         var isClearing = false
+        /// `--seat`, which only a command that `acceptsSeat` reads.
+        var isSeating = false
         /// The value given to each flag that takes one; the last wins.
         var values: [String: String] = [:]
         /// The arguments that are not flags, in order.
@@ -705,7 +708,7 @@ package enum CommandParser {
         /// `--` is an operand.
         static func read(
             _ arguments: [String], command: String, valueFlags: Set<String>, acceptsYes: Bool = false,
-            acceptsOverwrite: Bool = false, acceptsClear: Bool = false
+            acceptsOverwrite: Bool = false, acceptsClear: Bool = false, acceptsSeat: Bool = false
         ) -> Result<Self, Problem> {
             var flags = MutationFlags()
             var remaining = arguments[...]
@@ -716,6 +719,7 @@ package enum CommandParser {
                 case "--yes" where acceptsYes: flags.isConfirmed = true
                 case "--overwrite" where acceptsOverwrite: flags.isOverwrite = true
                 case "--clear" where acceptsClear: flags.isClearing = true
+                case "--seat" where acceptsSeat: flags.isSeating = true
                 case "--":
                     flags.operands.append(contentsOf: remaining)
                     return .success(flags)

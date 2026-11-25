@@ -230,10 +230,12 @@ struct RandomSequenceTests {
                     numberSwitches += 1
                 }
             case .sendFrontWindow:
+                Self.expectSeatsUntouched(by: event, before: before, after: state, seed: seed, step: step)
                 if effects.contains(where: { if case .park = $0 { true } else { false } }) { sends += 1 }
                 // Only a send to a workspace another display shows restores the window.
                 if effects.contains(where: { if case .restore = $0 { true } else { false } }) { crossDisplaySends += 1 }
             case .sendWindow(let key, _):
+                Self.expectSeatsUntouched(by: event, before: before, after: state, seed: seed, step: step)
                 if Self.windowsThatChangedWorkspace(before: before, after: state) > 0 { windowSends += 1 }
                 Self.expectFocusUntouched(by: key, effects: effects, before: before, after: state, seed: seed)
             case .newWorkspace:
@@ -278,9 +280,15 @@ struct RandomSequenceTests {
                 {
                     refusedLastDeletes += 1
                 }
-            case .putFrontWindowInZone:
+            case .putFrontWindowInZone(_, let seats):
+                if !seats, before.desk.view != .building {
+                    Self.expectSeatsUntouched(by: event, before: before, after: state, seed: seed, step: step)
+                }
                 if state.workspaces.map(\.arrangements) != before.workspaces.map(\.arrangements) { zonePuts += 1 }
-            case .putWindowInZone(let key, _):
+            case .putWindowInZone(let key, _, let seats):
+                if !seats, before.desk.view != .building {
+                    Self.expectSeatsUntouched(by: event, before: before, after: state, seed: seed, step: step)
+                }
                 if state.workspaces.map(\.arrangements) != before.workspaces.map(\.arrangements) {
                     windowZonePuts += 1
                 }
@@ -804,6 +812,19 @@ struct RandomSequenceTests {
                 else { return false }
                 return landed != overlapping.id
             }
+        }
+    }
+
+    /// Seats change only when asked: a send, and a snap without `--seat`
+    /// outside build mode, keep every seat of every variant and configuration.
+    private static func expectSeatsUntouched(
+        by event: Event, before: WorkspaceState, after: WorkspaceState, seed: UInt64, step: Int
+    ) {
+        let seats = { (state: WorkspaceState) in
+            state.workspaces.map { $0.variants.map { $0.arrangements.mapValues(\.seats) } }
+        }
+        if seats(after) != seats(before) {
+            Issue.record("seed \(seed), step \(step), \(event): the seats changed")
         }
     }
 

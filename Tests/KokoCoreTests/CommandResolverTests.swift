@@ -403,6 +403,48 @@ struct CommandResolverTests {
                 ))
     }
 
+    @Test func `zone --seat sends the snap with seating and names the active variant it seats`() throws {
+        var state = frontDesk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        state.workspaces[index].variants.append(state.workspaces[index].variants[0])
+        state.workspaces[index].variants[1].name = "B"
+        state.workspaces[index].activeVariant = 1
+        expectInvariantsHold(state)
+
+        #expect(
+            CommandResolver.resolveZone(2, seats: true, in: state)
+                == resolved(
+                    [.putFrontWindowInZone(2, seats: true)], display: external,
+                    acted: on(workspace2, in: state, window: notesWindow, variant: 1)))
+        #expect(
+            CommandResolver.resolveZone(1, window: 2, seats: true, in: state)
+                == resolved(
+                    [.putWindowInZone(WindowKey(rawValue: 2), zone: 1, seats: true)], display: external,
+                    acted: on(workspace2, in: state, window: notesWindow, variant: 1)))
+    }
+
+    @Test func `a plain zone while building on the build display names the active variant it seats`() throws {
+        var state = frontDesk()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        state.workspaces[index].variants.append(state.workspaces[index].variants[0])
+        state.workspaces[index].variants[1].name = "B"
+        state.workspaces[index].activeVariant = 1
+        _ = state.handle(.setBuildMode(true))
+        expectInvariantsHold(state)
+        #expect(state.desk.buildDisplay == external)
+
+        #expect(
+            CommandResolver.resolveZone(2, in: state)
+                == resolved(
+                    [.putFrontWindowInZone(2)], display: external,
+                    acted: on(workspace2, in: state, window: notesWindow, variant: 1)))
+        #expect(
+            CommandResolver.resolveZone(1, window: 2, in: state)
+                == resolved(
+                    [.putWindowInZone(WindowKey(rawValue: 2), zone: 1, seats: false)], display: external,
+                    acted: on(workspace2, in: state, window: notesWindow, variant: 1)))
+    }
+
     enum NoFrontWindow: CaseIterable {
         case noMostRecentlyFocusedMember, leftAlone
     }

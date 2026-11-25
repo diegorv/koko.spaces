@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The build-mode panel's content, drawn from the build-mode panel model:
 /// the workspace number and name, the row of its variants with "New
-/// variant…", the template picker for the build display, "Delete
+/// variant…", the line on seats, the template picker for the build display, "Delete
 /// workspace…", "Save as template…" and Done. Each variant has a context
 /// menu to rename or delete it, and each of your templates one to rename it
 /// or overwrite it with the zones being built. Every control sends its event
@@ -44,6 +44,7 @@ struct BuildModePanelView: View {
                     .onSubmit { commitName(model) }
             }
             variantRow(model)
+            Text(BuildModePanelModel.seatsLine).font(.caption).foregroundStyle(.secondary)
             if model.templates.count > Self.columns.count * Self.visibleRows {
                 ScrollView { templateGrid(model) }
                     .frame(height: CGFloat(Self.visibleRows) * Self.rowHeight)

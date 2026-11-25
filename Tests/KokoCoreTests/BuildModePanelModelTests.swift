@@ -26,6 +26,10 @@ struct BuildModePanelModelTests {
         #expect(model.current == 1)
     }
 
+    @Test func `the panel says that a snap here seats the app and a shift-drop removes the seat`() {
+        #expect(BuildModePanelModel.seatsLine == "Snapping a window here seats its app; ⇧-drop removes the seat.")
+    }
+
     @Test func `your templates follow the seven built-in ones, and the one the layout equals is marked`() throws {
         var state = building()
         let wide = Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])

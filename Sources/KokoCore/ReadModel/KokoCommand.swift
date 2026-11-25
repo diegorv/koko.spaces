@@ -19,7 +19,7 @@ package enum KokoCommand {
                koko move-workspace <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko swap <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko send <workspace> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]
-               koko zone <n> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]
+               koko zone <n> --window <key|front> [--seat] [--dry-run] [--if-rev <revision>] [--json]
                koko focus <window-key> [--dry-run] [--if-rev <revision>] [--json]
                koko focus-display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
@@ -103,7 +103,10 @@ package enum KokoCommand {
         needs a workspace with a number, zone uses the focused display's layout, the
         keyboard moves as after the hotkey, and both are refused with no front
         window. Agents should name a key. Neither takes --display. Both take
-        --dry-run, --if-rev and --json as koko switch does.
+        --dry-run, --if-rev and --json as koko switch does. Outside build mode
+        koko zone only places the window, as the hotkey does, and no seat changes;
+        with --seat it also seats the window's app in that zone of the active
+        variant. A send never changes a seat.
 
         koko focus raises the window with that key (windows[].key in koko state)
         and activates its app, on the window's own display; it takes no --display.
@@ -210,7 +213,7 @@ package enum KokoCommand {
         a send's target or the window's own for zone. acted.window {app, key} is
         the window send, zone and focus acted on, --window front included, with its
         bundle id. acted.variant {name, number} is the variant the variant
-        commands, seat and unseat changed; for variant-add, the new one. A key is
+        commands, seat, unseat and zone --seat changed; for variant-add, the new one. A key is
         there only when it applies: show-all, focus-display and the rule commands
         reply acted {}. Read acted to check the target. A send to a workspace
         another display shows moves the window there, and the reply's messages say

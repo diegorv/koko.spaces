@@ -8,28 +8,42 @@ extension WorkspaceState {
     /// focused member of that workspace, as for a send and ⌃⌥⌘C; when it is
     /// not a shown window that is not left alone, nothing changes. Otherwise
     /// it is snapped to the zone, joining any windows stacked there, and
-    /// focused, so it comes in front of them.
-    mutating func putFrontWindowInZone(_ number: Int) -> [Effect] {
+    /// focused, so it comes in front of them. Its app is seated there only
+    /// with `seats` or while building on that display (`seatsOnSnap`).
+    mutating func putFrontWindowInZone(_ number: Int, seats: Bool = false) -> [Effect] {
         guard let display = targetDisplay, desk.view != .showingAll else { return [] }
         guard let zone = zone(number, on: display) else { return [Self.noZone(number)] }
         guard let front = frontWindow(on: display) else { return [] }
         let (index, member) = (front.workspace, front.member.id)
-        let restore = snap(front.window.key, member: member, ofWorkspaceAt: index, to: zone, on: display)
+        let restore = snap(
+            front.window.key, member: member, ofWorkspaceAt: index, to: zone, on: display,
+            seatsApp: seats || seatsOnSnap(on: display))
         return restore + focusShownMember(ofWorkspaceAt: index, preferring: [member])
     }
 
     /// The `putWindowInZone` rule, from `koko zone --window`: the window
     /// `key` is snapped to zone n of its own workspace's layout on the
-    /// display that shows that workspace (`zoneTarget(of:)`), and its app is
-    /// seated there, as ⌃⌥⌘F-n does (OQ-12). Nothing is focused, so a window
+    /// display that shows that workspace (`zoneTarget(of:)`), as ⌃⌥⌘F-n
+    /// does (OQ-12); its app is seated there with `seats` (`--seat`) or
+    /// while building on that display. Nothing is focused, so a window
     /// joining a stack is not raised. During show all, for a window that is
     /// not tracked or is left alone, and for one whose workspace no display
     /// shows, nothing changes. A layout with fewer than n zones is announced,
     /// as for the hotkey.
-    mutating func putWindowInZone(_ key: WindowKey, zone number: Int) -> [Effect] {
+    mutating func putWindowInZone(_ key: WindowKey, zone number: Int, seats: Bool = false) -> [Effect] {
         guard let target = zoneTarget(of: key) else { return [] }
         guard let zone = zone(number, on: target.display) else { return [Self.noZone(number)] }
-        return snap(key, member: target.member, ofWorkspaceAt: target.workspace, to: zone, on: target.display)
+        return snap(
+            key, member: target.member, ofWorkspaceAt: target.workspace, to: zone, on: target.display,
+            seatsApp: seats || seatsOnSnap(on: target.display))
+    }
+
+    /// Whether a snap or a free drop on `display` edits seats: only while
+    /// building with `display` as the build display, since build mode is
+    /// the seat editor (`.scratch/explicit-seats/spec.md`, owner decisions).
+    /// Anywhere else a snap only places the window.
+    func seatsOnSnap(on display: DisplayID) -> Bool {
+        desk.view == .building && desk.buildDisplay == display
     }
 
     /// Where `putWindowInZone` snaps the window `key`: its workspace's
@@ -63,16 +77,15 @@ extension WorkspaceState {
     /// configuration becomes that zone, naming `display`, and it is shown and
     /// restored at its `zoneFrame` there, which in an accordion zone is its
     /// place in the stack it joins. A drop on a zone and ⌃⌥⌘F-n both snap
-    /// here, and `recordsSeat` seats the member's app in the zone
-    /// (`seatApp`); a window that goes to its app's seat already keeps the
-    /// seat as it is.
+    /// here, and `seatsApp` seats the member's app in the zone (`seatApp`);
+    /// a window that goes to its app's seat already keeps the seat as it is.
     mutating func snap(
         _ key: WindowKey, member: MemberID, ofWorkspaceAt index: Int, to zone: (id: ZoneID, frame: Frame),
-        on display: DisplayID, recordsSeat: Bool = true
+        on display: DisplayID, seatsApp: Bool
     ) -> [Effect] {
         guard let binding = windows[key]?.binding else { return [] }
         workspaces[index].arrangements[currentConfiguration]?.placements[member] = .zone(id: zone.id, display: display)
-        if recordsSeat, let app = workspaces[index].members[member]?.app {
+        if seatsApp, let app = workspaces[index].members[member]?.app {
             seatApp(app, in: zone.id, ofWorkspaceAt: index)
         }
         let frame =

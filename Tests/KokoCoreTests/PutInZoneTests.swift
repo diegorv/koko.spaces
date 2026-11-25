@@ -353,13 +353,16 @@ struct PutInZoneTests {
 
     // MARK: putWindowInZone
 
-    @Test func `putWindowInZone snaps a window that is not in front, seats its app and focuses nothing`() throws {
+    @Test(arguments: [false, true])
+    func `putWindowInZone snaps a window that is not in front, seats its app only with seats, and focuses nothing`(
+        seats: Bool
+    ) throws {
         var state = desk(front: 11)
         let before = state
         var pressed = desk(front: 12)
-        _ = pressed.handle(.putFrontWindowInZone(2))
+        _ = pressed.handle(.putFrontWindowInZone(2, seats: seats))
 
-        let effects = state.handle(.putWindowInZone(key(2), zone: 2))
+        let effects = state.handle(.putWindowInZone(key(2), zone: 2, seats: seats))
 
         expectInvariantsHold(state)
         let zone = try zones(state)[1].id
@@ -367,9 +370,8 @@ struct PutInZoneTests {
         #expect(placement(state, 2) == .zone(id: zone, display: main))
         #expect(state.workspaces.map(\.arrangements) == pressed.workspaces.map(\.arrangements))
         #expect(
-            state.shownWorkspace(on: main)?.arrangements[state.currentConfiguration]?.seats == [
-                zone: [BundleID(rawValue: "com.apple.Terminal")]
-            ])
+            state.shownWorkspace(on: main)?.arrangements[state.currentConfiguration]?.seats
+                == (seats ? [zone: [BundleID(rawValue: "com.apple.Terminal")]] : [:]))
         #expect(state.windows[key(2)]?.visibility == .shown(frame: rightHalf))
         #expect(state.shownWorkspace(on: main)?.lastFocused == member(1))
         #expect(state.focusHistory == before.focusHistory)

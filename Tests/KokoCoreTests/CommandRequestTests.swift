@@ -106,6 +106,10 @@ struct CommandRequestTests {
             #"{"command":"zone","dryRun":false,"protocol":1,"window":12,"zone":1}"#
         ),
         (
+            .zone(number: 1, window: 12, seats: true, isDryRun: false, ifRevision: nil),
+            #"{"command":"zone","dryRun":false,"protocol":1,"seat":true,"window":12,"zone":1}"#
+        ),
+        (
             .focus(window: 12, isDryRun: true, ifRevision: "68444:13"),
             #"{"command":"focus","dryRun":true,"ifRevision":"68444:13","protocol":1,"window":12}"#
         ),

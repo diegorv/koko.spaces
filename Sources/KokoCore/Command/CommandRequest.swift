@@ -22,7 +22,8 @@ package enum CommandRequest: Equatable, Sendable {
     case send(workspace: String, window: Int? = nil, isDryRun: Bool, ifRevision: String?)
     /// `koko zone`: the front window of the focused display to zone
     /// `number`; with `window`, that window, in its own workspace's layout.
-    case zone(number: Int, window: Int? = nil, isDryRun: Bool, ifRevision: String?)
+    /// `seats` (`--seat`) also seats its app there.
+    case zone(number: Int, window: Int? = nil, seats: Bool = false, isDryRun: Bool, ifRevision: String?)
     /// `koko focus`: raise the window with that key's raw value and give
     /// it the keyboard.
     case focus(window: Int, isDryRun: Bool, ifRevision: String?)
@@ -117,7 +118,7 @@ package enum CommandRequest: Equatable, Sendable {
 
 extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
-        case bundleId, command, display, ifRevision, name, number, overwrite, variant, window, workspace, zone
+        case bundleId, command, display, ifRevision, name, number, overwrite, seat, variant, window, workspace, zone
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
@@ -169,6 +170,7 @@ extension CommandRequest: Codable {
             self = .zone(
                 number: try container.decode(Int.self, forKey: .zone),
                 window: try container.decodeIfPresent(Int.self, forKey: .window),
+                seats: try container.decodeIfPresent(Bool.self, forKey: .seat) ?? false,
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .focus:
@@ -313,10 +315,12 @@ extension CommandRequest: Codable {
             try container.encodeIfPresent(window, forKey: .window)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .zone(let number, let window, let isDryRun, let ifRevision):
+        case .zone(let number, let window, let seats, let isDryRun, let ifRevision):
             try container.encode(Command.zone, forKey: .command)
             try container.encode(number, forKey: .zone)
             try container.encodeIfPresent(window, forKey: .window)
+            // Only when set, so a line without `--seat` stays as it was.
+            if seats { try container.encode(true, forKey: .seat) }
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .focus(let window, let isDryRun, let ifRevision):

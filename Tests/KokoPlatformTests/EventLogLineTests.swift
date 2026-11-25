@@ -149,6 +149,31 @@ struct EventLogLineTests {
                 == "#15 focusDisplay GONE#0 not connected queued 0 effects 0")
     }
 
+    @Test func `a zone snap says seat only when it asks to seat the app`() {
+        let shown = [laptop: one]
+        let window = WindowKey(rawValue: 3)
+        #expect(
+            EventLogLine.processed(
+                .putFrontWindowInZone(2, seats: false), index: 16, queued: 0, shownBefore: shown,
+                shownAfter: shown, connected: both, displaysChanged: false, effects: 1)
+                == "#16 putFrontWindowInZone 2 queued 0 effects 1")
+        #expect(
+            EventLogLine.processed(
+                .putFrontWindowInZone(2, seats: true), index: 17, queued: 0, shownBefore: shown,
+                shownAfter: shown, connected: both, displaysChanged: false, effects: 1)
+                == "#17 putFrontWindowInZone 2 seat queued 0 effects 1")
+        #expect(
+            EventLogLine.processed(
+                .putWindowInZone(window, zone: 2, seats: false), index: 18, queued: 0, shownBefore: shown,
+                shownAfter: shown, connected: both, displaysChanged: false, effects: 1)
+                == "#18 putWindowInZone 3 zone 2 queued 0 effects 1")
+        #expect(
+            EventLogLine.processed(
+                .putWindowInZone(window, zone: 2, seats: true), index: 19, queued: 0, shownBefore: shown,
+                shownAfter: shown, connected: both, displaysChanged: false, effects: 1)
+                == "#19 putWindowInZone 3 zone 2 seat queued 0 effects 1")
+    }
+
     @Test func `a URL switch gives its number and the display it names`() {
         #expect(EventLogLine.url(.switchToNumber(9, display: above)) == "url switchToNumber 9 display 9C1F04B2#0")
         #expect(EventLogLine.url(.switchToNumber(2, display: nil)) == "url switchToNumber 2")

@@ -93,10 +93,11 @@ package enum EventLogLine {
             if let display { "switchToNumber \(number) display \(display.key)" } else { "switchToNumber \(number)" }
         case .switchToPrevious: "switchToPrevious"
         case .cycleZone: "cycleZone"
-        case .putFrontWindowInZone(let zone): "putFrontWindowInZone \(zone)"
+        case .putFrontWindowInZone(let zone, let seats): "putFrontWindowInZone \(zone)\(seats ? " seat" : "")"
         case .sendFrontWindow(let number): "sendFrontWindow \(number)"
         case .sendWindow(let key, let workspace): "sendWindow \(key.rawValue) to \(workspace.rawValue)"
-        case .putWindowInZone(let key, let zone): "putWindowInZone \(key.rawValue) zone \(zone)"
+        case .putWindowInZone(let key, let zone, let seats):
+            "putWindowInZone \(key.rawValue) zone \(zone)\(seats ? " seat" : "")"
         case .focusWindow(let key): "focusWindow \(key.rawValue)"
         case .focusDisplay(let display): "focusDisplay \(display.key)"
         case .newWorkspace: "newWorkspace"

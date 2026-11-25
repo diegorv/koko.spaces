@@ -288,7 +288,7 @@ struct BelowTheBarTests {
             displays: Self.barred,
             apps: [textEdit([Fixtures.window(61, Frame(x: 100, y: 200, width: 800, height: 500))], pid: 601)])
         _ = state.handle(.activated(pid: 601, focusedWindow: 61))
-        _ = state.handle(.putFrontWindowInZone(2))
+        _ = state.handle(.putFrontWindowInZone(2, seats: true))
         expectInvariantsHold(state)
         let zone = try #require(state.workspaces[0].arrangements[state.currentConfiguration]?.zoneLayout).zones[1]
         let zoneFrame = Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: Self.macBook.visibleFrame.rect))

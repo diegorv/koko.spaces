@@ -33,8 +33,10 @@ package enum Event: Equatable, Sendable {
     case switchToPrevious
     /// ⌃⌥⌘C: focus the next window stacked in the front window's zone.
     case cycleZone
-    /// ⌃⌥⌘ and F1–F9: put the front window in zone n of the target display's workspace.
-    case putFrontWindowInZone(Int)
+    /// ⌃⌥⌘ and F1–F9: put the front window in zone n of the target display's
+    /// workspace. `seats` (`koko zone --window front --seat`) also seats its
+    /// app there; the hotkey never sets it.
+    case putFrontWindowInZone(Int, seats: Bool = false)
     /// ⌃⌥⌘⇧ and a digit: move the front window to the workspace with that number.
     case sendFrontWindow(toNumber: Int)
     /// `koko send --window`: move the window with that key to the workspace,
@@ -43,8 +45,8 @@ package enum Event: Equatable, Sendable {
     case sendWindow(WindowKey, to: WorkspaceID)
     /// `koko zone --window`: put the window with that key in zone n of its
     /// own workspace, on the display that shows it. It comes from the CLI
-    /// and focuses nothing.
-    case putWindowInZone(WindowKey, zone: Int)
+    /// and focuses nothing. `seats` (`--seat`) also seats its app there.
+    case putWindowInZone(WindowKey, zone: Int, seats: Bool = false)
     /// `koko focus`: raise the window with that key and activate its app,
     /// when it is tracked, not left alone and shown; otherwise nothing. It
     /// changes no state: the `activated` event that macOS's report of the
