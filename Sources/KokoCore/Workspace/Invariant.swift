@@ -3,7 +3,9 @@
 package enum Invariant: Equatable, Sendable, CaseIterable {
     /// 1. Every value of `desk.shown`, `desk.previous` and `desk.returning` names an existing workspace.
     ///    After launch `desk.shown` has exactly one key per connected display, when there is a main
-    ///    display, and no key otherwise. No `desk.returning` key is a connected display.
+    ///    display, and no key otherwise. No `desk.returning` key is a connected display. Every
+    ///    `desk.held` key is a connected display that shows that workspace, a gone display's
+    ///    `returning` one.
     case deskRefersToExistingWorkspaces
     /// 2. Every tracked window is a member of exactly one workspace, and every member points at a tracked window.
     case everyWindowInExactlyOneWorkspace

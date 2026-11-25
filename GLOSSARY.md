@@ -123,7 +123,7 @@ The set of displays connected at one moment, for example "MacBook alone" or "Mac
 _Avoid_: display profile, monitor setup, desk
 
 **Desk**:
-The workspace each connected display shows, the previous one per display, and the workspace each gone display gets back (returning); plus the desk-wide view (normal, build mode or show all). It is keyed by display id, never by "main" (ADR-0010).
+The workspace each connected display shows, the previous one per display, the workspace each gone display gets back (returning) and the returning workspace a connected display holds for it (held); plus the desk-wide view (normal, build mode or show all). It is keyed by display id, never by "main" (ADR-0010).
 _Avoid_: screen, mode
 
 **Shown workspace**:
@@ -135,11 +135,11 @@ The display hotkeys and menu actions act on: the display of the last activated t
 _Avoid_: active display, current monitor
 
 **Returning workspace**:
-The workspace a display that is gone gets back when it is plugged in again.
+The workspace a display that is gone gets back when it is plugged in again: when no display shows it then, or when the display showing it holds it (it took that workspace by itself at the unplug, and nothing switched or moved a workspace on it since). One the owner switched or moved onto another display stays there (ADR-0010).
 _Avoid_: saved workspace, lost workspace
 
 **Preferred display**:
-The display a hidden workspace is shown on when a switch rule's new window opens for it, when that display is connected; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014). Nothing else reads it: switches, ⌘Tab and display changes ignore it, and it never moves a shown workspace.
+The display a hidden workspace is shown on when a switch rule's new window opens for it, when that display is connected; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014), and so does a replug, for a display whose returning workspace stays on another display (ADR-0010). Nothing else reads it: switches, ⌘Tab and other display changes ignore it, and it never moves a shown workspace.
 _Avoid_: home display, force assignment, assigned monitor
 
 **Crossing**:

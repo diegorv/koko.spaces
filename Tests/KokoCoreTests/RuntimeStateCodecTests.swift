@@ -480,6 +480,21 @@ struct RuntimeStateCodecTests {
             decoded.desk == Desk(shown: [main.id: WorkspaceID(rawValue: 1)], view: .building, buildDisplay: main.id))
     }
 
+    @Test func `the held workspaces round-trip keyed by display id and a desk without them decodes none`() throws {
+        var state = state
+        state.desk.held = [main.id: WorkspaceID(rawValue: 1)]
+        let data = try RuntimeStateCodec.encode(state)
+        var root = try object(data)
+        var desk = try #require(root["desk"] as? [String: Any])
+
+        #expect(try RuntimeStateCodec.decode(data) == state)
+        #expect(desk["held"] as? [String: Int] == ["\(main.id.uuid)#0": 1])
+
+        desk["held"] = nil
+        root["desk"] = desk
+        #expect(try RuntimeStateCodec.decode(self.data(root)).desk.held == [:])
+    }
+
     @Test func `the build display round-trips as a display id and a desk without one decodes with none`() throws {
         let encoded = try RuntimeStateCodec.encode(state)
         var root = try object(encoded)

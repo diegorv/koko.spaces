@@ -96,7 +96,7 @@ struct DisplayAssignmentTests {
 
     @Test(arguments: [true, false])
     func
-        `the rule gives a display its returning workspace from the display showing it, which then shows its previous one`(
+        `the rule gives a display its returning workspace from the display holding it since the unplug, which then shows its previous one`(
             hasPrevious: Bool
         )
     {
@@ -105,6 +105,7 @@ struct DisplayAssignmentTests {
         let seven = addWorkspace(&state, number: 7, name: "Workspace 7")
         if hasPrevious { state.desk.previous[macBook] = seven }
         state.desk.returning[external] = workspace1
+        state.desk.held[macBook] = workspace1
 
         state.assignWorkspacesToDisplays()
 
@@ -112,6 +113,48 @@ struct DisplayAssignmentTests {
         #expect(state.desk.shown == [external: workspace1, macBook: hasPrevious ? seven : five])
         #expect(state.desk.previous[macBook] == workspace1)
         #expect(state.desk.returning == [:])
+        #expect(state.desk.held == [:])
+    }
+
+    /// The display showing the returning workspace does not hold it: the
+    /// owner switched or moved it there. It stays, and the display coming
+    /// back is filled as a workspace move fills the display it left.
+    @Test(arguments: ["prefers it", "empty", "none"])
+    func
+        `the rule leaves a returning workspace the owner put on another display there, and fills the display coming back as a move fills its source`(
+            hidden: String
+        ) throws
+    {
+        var state = withoutTheExternalEntry()
+        let two = addWorkspace(&state, number: 2, name: "Workspace 2", withMember: true)
+        state.desk.previous[macBook] = two
+        let prefersTheMacBook = addWorkspace(&state, number: 3, name: "Workspace 3")
+        let five = addWorkspace(&state, number: 5, name: "Workspace 5")
+        state.preferredDisplays = [3: macBook]
+        switch hidden {
+        case "prefers it":
+            // Lower than Workspace 5 and empty: the preference wins over it.
+            addWorkspace(&state, number: 4, name: "Workspace 4")
+            state.preferredDisplays[5] = external
+        case "empty": break
+        default: state.workspaces.removeAll { $0.id == five }
+        }
+        state.desk.returning[external] = workspace1
+
+        state.assignWorkspacesToDisplays()
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[macBook] == workspace1)
+        let filler = try #require(state.desk.shown[external])
+        if hidden == "none" {
+            #expect(![workspace1, prefersTheMacBook].contains(filler))
+            #expect(state.workspaces.first { $0.id == filler }?.number == 4)
+        } else {
+            #expect(filler == five)
+        }
+        #expect(state.desk.previous[macBook] == two)
+        #expect(state.desk.returning == [:])
+        #expect(state.desk.held == [:])
     }
 
     @Test(arguments: ["none", "deleted"])

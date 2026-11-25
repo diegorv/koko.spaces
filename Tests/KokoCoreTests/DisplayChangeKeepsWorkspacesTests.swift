@@ -220,6 +220,217 @@ struct DisplayChangeKeepsWorkspacesTests {
         #expect(memberships(state) == before)
     }
 
+    /// `event`, whose effects `world` then carries out.
+    private func act(_ state: inout WorkspaceState, _ event: Event, _ world: inout World) {
+        world.apply(state.handle(event))
+        expectInvariantsHold(state)
+    }
+
+    /// A switch away and back counts as the owner's: the MacBook no longer
+    /// holds the AW2724HF's workspace for it.
+    @Test
+    func
+        `after the MacBook took the AW2724HF's workspace and was switched away and back, the replug leaves it on the MacBook and the AW2724HF shows the empty hidden one`()
+        throws
+    {
+        var world = world([21, 31])
+        var state = launch(Fixtures.arrangementA, world)
+        let (notes, mail) = (try key(state, 21), try key(state, 31))
+        let before = memberships(state)
+        world.frames[21] = notesMovedOntoTheMacBook
+        world.frames[31] = mailMovedOntoTheMacBook
+        _ = observe(&state, macBookAlone, &world)
+        #expect(state.desk.shown == [macBook: workspace2])
+        #expect(state.desk.held == [macBook: workspace2])
+
+        act(&state, .switchTo(workspace1, display: macBook), &world)
+        #expect(state.desk.held == [:])
+        act(&state, .switchTo(workspace2, display: macBook), &world)
+        let replug = observe(&state, Fixtures.arrangementA, &world)
+
+        #expect(state.desk.shown == [macBook: workspace2, external: workspace1])
+        #expect(state.desk.returning == [:])
+        #expect(state.desk.held == [:])
+        #expect(memberships(state) == before)
+        // Arrangement A places them on the AW2724HF: they are mapped onto the MacBook that shows them.
+        let visible = Fixtures.arrangementA[0].visibleFrame.rect
+        for key in [notes, mail] {
+            #expect(restores(of: key, in: replug).allSatisfy { visible.contains($0.rect) }, "\(key)")
+            #expect(parks(of: key, in: replug) == [], "\(key)")
+            #expect(state.windows[key]?.display == macBook)
+        }
+    }
+
+    /// The MacBook keeps Workspace 1 with Terminal at the unplug, so the
+    /// AW2724HF's Workspace 2 hides; the owner then switches the MacBook to
+    /// it. The AW2724HF gets back a hidden workspace that prefers it,
+    /// Workspace 1 with Terminal, else a new empty one.
+    @Test(arguments: [false, true])
+    func
+        `a replug leaves the AW2724HF's workspace on the MacBook the owner switched to it, and the AW2724HF shows a hidden workspace that prefers it, else a new one`(
+            prefersTheAW: Bool
+        ) throws
+    {
+        var world = world([11, 21, 31])
+        var state = launch(Fixtures.arrangementA, world)
+        if prefersTheAW { state.preferredDisplays[1] = external }
+        let terminal = try key(state, 11)
+        let before = memberships(state)
+        world.frames[21] = notesMovedOntoTheMacBook
+        world.frames[31] = mailMovedOntoTheMacBook
+        _ = observe(&state, macBookAlone, &world)
+        #expect(state.desk.shown == [macBook: workspace1])
+        #expect(state.desk.held == [:])
+        act(&state, .switchTo(workspace2, display: macBook), &world)
+
+        let replug = observe(&state, Fixtures.arrangementA, &world)
+
+        #expect(state.desk.shown[macBook] == workspace2)
+        let shownOnTheAW = try #require(state.desk.shown[external])
+        #expect(state.desk.returning == [:])
+        #expect(memberships(state) == before)
+        if prefersTheAW {
+            #expect(shownOnTheAW == workspace1)
+            #expect(restores(of: terminal, in: replug).count == 1)
+            #expect(state.windows[terminal]?.display == external)
+        } else {
+            #expect(state.workspaces[try index(state, of: shownOnTheAW)].number == 3)
+            #expect(state.workspaces[try index(state, of: shownOnTheAW)].members.isEmpty)
+            #expect(restores(of: terminal, in: replug) == [])
+        }
+    }
+
+    /// A third display to the MacBook's right, with Mail on it.
+    private let rightDisplay = Display(
+        id: DisplayID(uuid: "5E7A9C1B-2D4F-4A6E-9B8C-1F3D5E7A9C2B", index: 0),
+        frame: Frame(x: 1470, y: 0, width: 1920, height: 1080),
+        visibleFrame: Frame(x: 1470, y: 0, width: 1920, height: 1080), isMain: false)
+
+    /// With three displays, the empty MacBook takes the right display's
+    /// workspace at the unplug. Left alone, the replug takes it back; moved
+    /// by the owner to the AW2724HF, it stays there and the right display
+    /// gets a new workspace (the only hidden one left has Notes).
+    @Test(arguments: [false, true])
+    func
+        `with three displays, a replug takes back the workspace the MacBook took at the unplug, unless the owner moved it to the AW2724HF`(
+            moved: Bool
+        ) throws
+    {
+        let three = Fixtures.arrangementA + [rightDisplay]
+        var world = World(frames: [21: notesFrame, 31: Frame(x: 1600, y: 100, width: 600, height: 400)])
+        var state = launch(three, world)
+        let workspace3 = WorkspaceID(rawValue: 3)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2, rightDisplay.id: workspace3])
+        let mail = try key(state, 31)
+        let before = memberships(state)
+        world.frames[31] = mailMovedOntoTheMacBook
+        _ = observe(&state, Fixtures.arrangementA, &world)
+        #expect(state.desk.shown == [macBook: workspace3, external: workspace2])
+        #expect(state.desk.held == [macBook: workspace3])
+        if moved {
+            act(&state, .moveWorkspaceToDisplay(from: macBook, to: external), &world)
+            #expect(state.desk.shown == [macBook: workspace1, external: workspace3])
+            #expect(state.desk.held == [:])
+        }
+
+        _ = observe(&state, three, &world)
+
+        #expect(state.desk.returning == [:])
+        #expect(state.desk.held == [:])
+        #expect(memberships(state) == before)
+        if moved {
+            #expect(state.desk.shown[macBook] == workspace1)
+            #expect(state.desk.shown[external] == workspace3)
+            let right = try #require(state.desk.shown[rightDisplay.id])
+            #expect(state.workspaces[try index(state, of: right)].number == 4)
+            #expect(state.windows[mail]?.display == external)
+        } else {
+            #expect(state.desk.shown == [macBook: workspace1, external: workspace2, rightDisplay.id: workspace3])
+            #expect(state.windows[mail]?.display == rightDisplay.id)
+        }
+    }
+
+    /// ⌃⌥⌘N on the MacBook that took the right display's workspace shows a
+    /// new one there, so the MacBook no longer holds it; the replug takes
+    /// it back, as it is hidden.
+    @Test func `⌃⌥⌘N on the MacBook that took a gone display's workspace ends the hold, and the replug takes it back`()
+        throws
+    {
+        let three = Fixtures.arrangementA + [rightDisplay]
+        var world = World(frames: [21: notesFrame, 31: Frame(x: 1600, y: 100, width: 600, height: 400)])
+        var state = launch(three, world)
+        let workspace3 = WorkspaceID(rawValue: 3)
+        world.frames[31] = mailMovedOntoTheMacBook
+        _ = observe(&state, Fixtures.arrangementA, &world)
+        #expect(state.desk.held == [macBook: workspace3])
+
+        act(&state, .newWorkspace, &world)
+        let created = try #require(state.desk.shown[macBook])
+        #expect(created != workspace3)
+        #expect(state.desk.held == [:])
+
+        _ = observe(&state, three, &world)
+
+        #expect(state.desk.shown == [macBook: created, external: workspace2, rightDisplay.id: workspace3])
+        #expect(state.desk.held == [:])
+        #expect(state.desk.returning == [:])
+    }
+
+    /// A swap of the MacBook's and the AW2724HF's workspaces is the owner's:
+    /// the right display's workspace, which the MacBook took at the unplug,
+    /// stays on the AW2724HF at the replug, and the right display gets the
+    /// MacBook's empty Workspace 1, hidden since the unplug.
+    @Test
+    func `a swap after the MacBook took a gone display's workspace leaves it where the swap put it at the replug`()
+        throws
+    {
+        let three = Fixtures.arrangementA + [rightDisplay]
+        var world = World(frames: [21: notesFrame, 31: Frame(x: 1600, y: 100, width: 600, height: 400)])
+        var state = launch(three, world)
+        let workspace3 = WorkspaceID(rawValue: 3)
+        let mail = try key(state, 31)
+        world.frames[31] = mailMovedOntoTheMacBook
+        _ = observe(&state, Fixtures.arrangementA, &world)
+        #expect(state.desk.held == [macBook: workspace3])
+
+        act(&state, .swapShownWorkspaces(from: macBook, to: external), &world)
+        #expect(state.desk.shown == [macBook: workspace2, external: workspace3])
+        #expect(state.desk.held == [:])
+
+        _ = observe(&state, three, &world)
+
+        #expect(state.desk.shown[macBook] == workspace2)
+        #expect(state.desk.shown[external] == workspace3)
+        #expect(state.desk.shown[rightDisplay.id] == workspace1)
+        #expect(state.desk.held == [:])
+        #expect(state.windows[mail]?.display == external)
+    }
+
+    /// The AW2724HF leaves with an empty Workspace 2, which hides as its
+    /// returning workspace. A display plugged in meanwhile gets a new
+    /// workspace, not Workspace 2, so the AW2724HF's replug gets Workspace 2
+    /// back: no display shows it without the owner putting it there.
+    @Test
+    func `a display plugged in while the AW2724HF is gone gets a new workspace, not the AW2724HF's returning one`()
+        throws
+    {
+        var world = world([11])
+        var state = launch(Fixtures.arrangementA, world)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        _ = observe(&state, macBookAlone, &world)
+        #expect(state.desk.returning == [external: workspace2])
+
+        _ = observe(&state, macBookAlone + [rightDisplay], &world)
+        let right = try #require(state.desk.shown[rightDisplay.id])
+        #expect(right != workspace2)
+        #expect(state.desk.returning == [external: workspace2])
+
+        _ = observe(&state, Fixtures.arrangementA + [rightDisplay], &world)
+
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2, rightDisplay.id: right])
+        #expect(state.desk.returning == [:])
+    }
+
     /// The replug gives the AW2724HF its returning workspace back while
     /// Notes, a member of it, is held on the MacBook, which shows Workspace
     /// 1 again: until the button is up Notes is on a display that shows

@@ -3,7 +3,8 @@ import CoreGraphics
 extension WorkspaceState {
     /// The `switchTo` rule (the spec's "Core rules"): `target` becomes the
     /// workspace shown on `display` and the one it showed its
-    /// `previous`, in the normal view, and every connected display is
+    /// `previous`, in the normal view, `display` no longer holds a
+    /// workspace for a gone display (`Desk.held`), and every connected display is
     /// re-asserted (`reassertEveryDisplay`): its members come back to their
     /// placements, mapped into `display`, the windows of the workspace it
     /// hid are parked at `display`'s corner, and other displays' windows
@@ -49,6 +50,7 @@ extension WorkspaceState {
         guard target != active else { return (reassertEveryDisplay(), []) }
         desk.previous[display] = active
         desk.shown[display] = target
+        desk.held[display] = nil
         return (reassertEveryDisplay(), focusEffect(on: display))
     }
 
@@ -101,7 +103,8 @@ extension WorkspaceState {
     /// display (`targetDisplay`) shows it, becomes the focused display and
     /// the build display, every window of the workspace it hid is parked
     /// (and, from show all, those of every hidden workspace), the view
-    /// becomes building, and the name prompt opens for it. The other
+    /// becomes building, and the name prompt opens for it; the target
+    /// display holds nothing (`Desk.held`). The other
     /// displays keep their workspaces. While the prompt is open nothing
     /// changes, so a double press still cancels back to the workspace
     /// before it. While building on another display it is refused with
@@ -113,6 +116,7 @@ extension WorkspaceState {
         let workspace = mintWorkspace()
         desk.shown[display] = workspace
         desk.previous[display] = active
+        desk.held[display] = nil
         focusedDisplay = display
         desktopClickDisplay = nil
         desk.view = .building

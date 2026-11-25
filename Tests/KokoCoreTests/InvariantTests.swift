@@ -84,6 +84,43 @@ struct InvariantTests {
         #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
     }
 
+    /// The side display is gone with Workspace 2 as its returning one,
+    /// and the main display shows it.
+    private func mainShowingTheSideDisplaysWorkspace() -> WorkspaceState {
+        var state = stateWithOneWindow
+        state.workspaces.append(secondWorkspace(in: state, number: 2))
+        state.desk.previous[Fixtures.mainDisplay.id] = state.workspaces[0].id
+        state.desk.shown[Fixtures.mainDisplay.id] = WorkspaceID(rawValue: 2)
+        state.windows[key]?.visibility = .parked(lastShown: frame)
+        state.desk.returning[Fixtures.sideDisplay.id] = WorkspaceID(rawValue: 2)
+        return state
+    }
+
+    @Test func `a display holding the gone display's returning workspace it shows breaks no invariant`() {
+        var state = mainShowingTheSideDisplaysWorkspace()
+        state.desk.held[Fixtures.mainDisplay.id] = WorkspaceID(rawValue: 2)
+
+        #expect(state.invariantViolations() == [])
+    }
+
+    @Test(arguments: ["gone display", "not shown there", "not returning"])
+    func
+        `the checker reports a held workspace that a connected display does not show as a gone display's returning one`(
+            case: String
+        )
+    {
+        var state = mainShowingTheSideDisplaysWorkspace()
+        switch `case` {
+        case "gone display": state.desk.held[Fixtures.sideDisplay.id] = WorkspaceID(rawValue: 2)
+        case "not shown there": state.desk.held[Fixtures.mainDisplay.id] = state.workspaces[0].id
+        default:
+            state.desk.returning = [:]
+            state.desk.held[Fixtures.mainDisplay.id] = WorkspaceID(rawValue: 2)
+        }
+
+        #expect(state.invariantViolations().map(\.invariant) == [.deskRefersToExistingWorkspaces])
+    }
+
     @Test func `a build display on a connected display while building breaks no invariant`() {
         var state = Fixtures.launchedState(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
         state.desk.view = .building

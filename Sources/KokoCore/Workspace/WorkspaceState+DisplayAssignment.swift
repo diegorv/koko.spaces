@@ -2,26 +2,44 @@ extension WorkspaceState {
     /// Gives every connected display without a `shown` entry a workspace,
     /// in the order of `displays` (main first). First, each one gets its
     /// `returning` workspace back when that still exists, with or without
-    /// members, even when another display shows it: that display then shows
-    /// its `previous` workspace when it is hidden, and remembers the one
-    /// taken from it as its `previous`, as a switch does. Every display still
-    /// without one gets the lowest-numbered hidden workspace with no members,
-    /// else a new empty one, minted as ⌃⌥⌘N mints it. A display that shows a
-    /// workspace again loses its `returning` entry. With no main display
-    /// nothing changes: the desk waits for one (`adoptDisplays`).
+    /// members, when it is hidden or when the display showing it holds it
+    /// (`Desk.held`, the survivor that took it by itself at the unplug):
+    /// that display then shows its `previous` workspace when it is hidden,
+    /// and remembers the one taken from it as its `previous`, as a switch
+    /// does. A returning workspace another display shows without holding
+    /// it (the owner switched or moved it there) stays there, and the
+    /// display coming back is filled as a workspace move fills the display
+    /// it left (`fillerWorkspace(for:excluding:)`), else with a new empty
+    /// one. Every display still without one gets the lowest-numbered hidden
+    /// workspace with no members, else a new empty one, minted as ⌃⌥⌘N
+    /// mints it. Neither pick is a `returning` workspace: shown without the
+    /// owner putting it there or a hold, its display could not take it back.
+    /// A display that shows a workspace again loses its
+    /// `returning` entry. With no main display nothing changes: the desk
+    /// waits for one (`adoptDisplays`).
     package mutating func assignWorkspacesToDisplays() {
         guard mainDisplay != nil else { return }
         var takenFrom: [DisplayID: WorkspaceID] = [:]
+        var keptElsewhere: Set<DisplayID> = []
         for display in displays where desk.shown[display.id] == nil {
             guard let returning = desk.returning[display.id], workspaces.contains(where: { $0.id == returning })
             else { continue }
             if let other = desk.shown.first(where: { $0.value == returning })?.key {
+                guard desk.held[other] == returning else {
+                    keptElsewhere.insert(display.id)
+                    continue
+                }
+                desk.held[other] = nil
                 desk.shown[other] = nil
                 takenFrom[other] = returning
             }
             desk.shown[display.id] = returning
         }
         for display in displays where desk.shown[display.id] == nil {
+            if keptElsewhere.contains(display.id) {
+                desk.shown[display.id] = fillerWorkspace(for: display.id) ?? mintWorkspace()
+                continue
+            }
             if let taken = takenFrom[display.id] {
                 let previous = desk.previous[display.id]
                 desk.previous[display.id] = taken
@@ -30,9 +48,32 @@ extension WorkspaceState {
                     continue
                 }
             }
-            desk.shown[display.id] = lowestHiddenWorkspace(where: { $0.members.isEmpty }) ?? mintWorkspace()
+            desk.shown[display.id] =
+                lowestHiddenWorkspace(where: { $0.members.isEmpty && !isReturning($0.id) }) ?? mintWorkspace()
         }
         for display in desk.shown.keys { desk.returning[display] = nil }
+    }
+
+    /// The hidden workspace a display left without one by a workspace move
+    /// shows (ADR-0014), never `excluded`: the lowest-numbered one whose
+    /// preferred display (`preferredDisplays`) is `display`, else the
+    /// lowest-numbered empty one that prefers no other connected display.
+    /// Never a `returning` workspace, which its display gets back. Nil when
+    /// there is none, for the caller to mint one.
+    func fillerWorkspace(for display: DisplayID, excluding excluded: WorkspaceID? = nil) -> WorkspaceID? {
+        let connected = Set(displays.map(\.id))
+        let preferred = { (workspace: Workspace) in workspace.number.flatMap { preferredDisplays[$0] } }
+        return lowestHiddenWorkspace(where: { $0.id != excluded && !isReturning($0.id) && preferred($0) == display })
+            ?? lowestHiddenWorkspace(where: { workspace in
+                guard workspace.id != excluded, !isReturning(workspace.id), workspace.members.isEmpty
+                else { return false }
+                return preferred(workspace).map { $0 == display || !connected.contains($0) } ?? true
+            })
+    }
+
+    /// True when `workspace` is a display's `returning` one.
+    func isReturning(_ workspace: WorkspaceID) -> Bool {
+        desk.returning.values.contains(workspace)
     }
 
     /// True when no display shows `workspace`.

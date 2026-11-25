@@ -9,11 +9,12 @@ extension WorkspaceState {
     /// workspace it showed as its `returning` one. Each display still
     /// connected, in the new order (main first), keeps its workspace, except
     /// that one showing a workspace with no members takes the first of those
-    /// lost workspaces no display took yet, and remembers its own as its
-    /// `previous`, as a switch does. Every other lost workspace hides, and
+    /// lost workspaces no display took yet, holds it (`Desk.held`) and
+    /// remembers its own as its `previous`, as a switch does. A display that
+    /// is gone holds nothing. Every other lost workspace hides, and
     /// the desk re-assert parks its windows. A display that appears is
     /// filled afterwards by `assignWorkspacesToDisplays`, which gives it its
-    /// `returning` workspace back. A desk that shows nothing yet (a first
+    /// `returning` workspace back when it is hidden or held. A desk that shows nothing yet (a first
     /// launch with no main display) shows the first workspace on the new
     /// main display. When the build display is gone, or it now shows
     /// another workspace (a survivor's empty new workspace takes a lost
@@ -63,6 +64,7 @@ extension WorkspaceState {
         if desk.shown.isEmpty, let first = workspaces.first { desk.shown[main.id] = first.id }
         var lost: [WorkspaceID] = []
         for display in gone {
+            desk.held[display.id] = nil
             guard let workspace = desk.shown.removeValue(forKey: display.id) else { continue }
             desk.returning[display.id] = workspace
             lost.append(workspace)
@@ -72,6 +74,7 @@ extension WorkspaceState {
             else { continue }
             desk.previous[display.id] = own
             desk.shown[display.id] = lost.removeFirst()
+            desk.held[display.id] = desk.shown[display.id]
         }
         if let build = desk.buildDisplay, !connected.contains(build) || desk.shown[build] != builtBefore {
             endBuildMode()

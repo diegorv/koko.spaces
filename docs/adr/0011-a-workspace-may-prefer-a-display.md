@@ -1,6 +1,6 @@
 # 11. A workspace may prefer a display
 
-Status: accepted, 2026-11-22. Amends [ADR-0010](0010-a-workspace-per-display.md). Amended by [ADR-0014](0014-move-hides-swap-is-explicit.md) and by crossings-and-rules owner decision 4 (2026-11-25, below).
+Status: accepted, 2026-11-22. Amends [ADR-0010](0010-a-workspace-per-display.md). Amended by [ADR-0014](0014-move-hides-swap-is-explicit.md), by crossings-and-rules owner decision 4 (2026-11-25, below) and by ADR-0010's [2026-11-25 replug amendment](0010-a-workspace-per-display.md#amendment-2026-11-25-a-replug-takes-back-only-a-hidden-or-held-workspace) (a display coming back whose returning workspace stays elsewhere is filled as a move fills its source, reading the preference).
 
 ## Context
 
@@ -11,7 +11,7 @@ ADR-0010 says a workspace has no home display: it is shown wherever a switch put
 - Each numbered workspace may name a preferred display, kept in `settings.json` (`preferredDisplays`, from the workspace number to the display's `DisplayID.key`) and set in the Settings window.
 - It is read in one case only: a ruled app's new window opens for a workspace no display shows. The preferred display switches to it when it is connected; otherwise the focused display does. A workspace another display already shows stays there, and the window moves to it.
 - A preferred display that is not connected is ignored, and when it comes back nothing moves because of the preference: it gets its returning workspace, as ADR-0010 says.
-- Switches, ⌘Tab, comebacks and display changes keep ADR-0010's rules and never read it.
+- Switches, ⌘Tab, comebacks and display changes keep ADR-0010's rules and never read it, except a replug that fills a display whose returning workspace the owner put on another display (ADR-0010, amended 2026-11-25), which fills it as a workspace move fills the display it left.
 
 ## Consequences
 

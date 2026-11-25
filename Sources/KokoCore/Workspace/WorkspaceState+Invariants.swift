@@ -26,6 +26,11 @@ extension WorkspaceState {
         for display in desk.returning.keys where connected.contains(display) {
             report(.deskRefersToExistingWorkspaces, "returning on connected \(display.key)")
         }
+        let returning = Set(desk.returning.values)
+        for (display, workspace) in desk.held
+        where !connected.contains(display) || desk.shown[display] != workspace || !returning.contains(workspace) {
+            report(.deskRefersToExistingWorkspaces, "held \(workspace) on \(display.key) is no shown returning one")
+        }
 
         // 2
         var memberships: [WindowKey: Int] = [:]

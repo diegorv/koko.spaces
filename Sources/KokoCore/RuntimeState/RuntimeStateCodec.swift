@@ -50,8 +50,8 @@ package enum RuntimeStateCodec {
     /// Decodes a runtime state. A version older than the current one goes
     /// through every step after it first; a version below 1 or newer than
     /// the last step reaches is undecodable. Unknown fields are ignored, a
-    /// missing optional field decodes to nil, and a missing `desk.previous`
-    /// or `desk.returning` decodes to an empty map.
+    /// missing optional field decodes to nil, and a missing `desk.previous`,
+    /// `desk.returning` or `desk.held` decodes to an empty map.
     package static func decode(_ data: Data, migrations: [Migration] = migrations) throws -> WorkspaceState {
         struct Header: Decodable {
             let schemaVersion: Int

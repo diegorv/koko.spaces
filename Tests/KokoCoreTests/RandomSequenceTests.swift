@@ -150,12 +150,13 @@ struct RandomSequenceTests {
         var zoneSizeReports = 0
         var goneDisplayEvents = 0
         var switchesBesideTheBuildDisplay = 0
-        // Twelve times the other tests' length: crossings by a drop need a
+        // Twenty times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, a template that moves
-        // a window needs a member in a zone, and a new window seated on the
-        // other display needs both, which a thousand events do not reach for
-        // every seed.
-        for step in 1...12_000 {
+        // a window needs a member in a zone, a new window seated on the
+        // other display needs both, and a variant change that spreads a
+        // window needs a zoned member and a variant without its placement,
+        // which a thousand events do not reach for every seed.
+        for step in 1...20_000 {
             let event = try events.next(after: state)
             let before = state
             let effects = state.handle(event)

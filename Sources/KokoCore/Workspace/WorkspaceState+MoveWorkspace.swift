@@ -26,7 +26,10 @@ extension WorkspaceState {
     /// (`preferredDisplays`) is `source`; the lowest-numbered hidden empty
     /// workspace that prefers no other connected display; a new workspace,
     /// minted as ⌃⌥⌘N mints it, with no name prompt and no build mode.
-    /// `source`'s `previous` and every `returning` entry are not touched.
+    /// Neither hidden pick is a gone display's `returning` workspace.
+    /// `source`'s `previous` and every `returning` entry are not touched;
+    /// neither display holds a workspace after it (`Desk.held`), so a replug
+    /// leaves the moved workspace where the owner put it.
     ///
     /// `destination` becomes the focused display and the moved workspace's
     /// front member is focused there (`focusEffect(on:)`), so the keyboard
@@ -49,17 +52,11 @@ extension WorkspaceState {
         desktopClickDisplay = nil
         desk.shown[destination] = moved
         desk.previous[destination] = arriving
-        let connected = Set(displays.map(\.id))
-        let preferences = preferredDisplays
-        let preferred = { (workspace: Workspace) in workspace.number.flatMap { preferences[$0] } }
-        let kept =
-            lowestHiddenWorkspace(where: { $0.id != arriving && preferred($0) == source })
-            ?? lowestHiddenWorkspace(where: { workspace in
-                guard workspace.id != arriving, workspace.members.isEmpty else { return false }
-                return preferred(workspace).map { $0 == source || !connected.contains($0) } ?? true
-            })
+        let kept = fillerWorkspace(for: source, excluding: arriving)
         let filler = kept ?? mintWorkspace()
         desk.shown[source] = filler
+        desk.held[source] = nil
+        desk.held[destination] = nil
         focusedDisplay = destination
         let displayName = displays.first { $0.id == source }?.name ?? source.key
         let workspaceName = workspaces.first { $0.id == filler }?.name ?? ""
@@ -77,6 +74,7 @@ extension WorkspaceState {
     /// when `source` or `destination` is the build display (a new workspace
     /// keeps its default name), and forgets a bare-desktop click.
     /// `previous` and `returning` are not touched: no workspace was hidden.
+    /// Neither display holds a workspace after it (`Desk.held`).
     /// Placements are not rewritten: the re-assert of every display restores
     /// each member shown with another display as its own to its placement
     /// resolved on the display that now shows it, so a swap there and back
@@ -92,6 +90,8 @@ extension WorkspaceState {
         desktopClickDisplay = nil
         desk.shown[source] = arriving
         desk.shown[destination] = moved
+        desk.held[source] = nil
+        desk.held[destination] = nil
         focusedDisplay = destination
         return reassertEveryDisplay() + focusEffect(on: destination)
     }

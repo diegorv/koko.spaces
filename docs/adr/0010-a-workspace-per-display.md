@@ -1,6 +1,6 @@
 # 10. A workspace per display
 
-Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md), [ADR-0014](0014-move-hides-swap-is-explicit.md) and the 2026-11-25 owner decision on crossings ([below](#amendment-2026-11-25-only-a-drag-moves-a-window-to-another-displays-workspace)).
+Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md), [ADR-0014](0014-move-hides-swap-is-explicit.md) and the 2026-11-25 owner decisions on crossings ([below](#amendment-2026-11-25-only-a-drag-moves-a-window-to-another-displays-workspace)) and on replugs ([below](#amendment-2026-11-25-a-replug-takes-back-only-a-hidden-or-held-workspace)).
 
 ## Context
 
@@ -21,7 +21,7 @@ AeroSpace keeps one global pool of workspaces. Each monitor shows one, a workspa
 - A shown window belongs to the workspace shown on the display that holds it. Moving a window to another display by a drag or a send moves its membership; a move by another app or macOS is put back (amended 2026-11-25, below). It never takes the window out of koko. A parked window seen on a display is an escape and is re-parked.
 - A hidden window parks at the corner of the display it was last shown on (this amends ADR-0003's "main display"). If that display is gone, it parks on the main display.
 - A display that goes away leaves its workspace hidden, with its memberships kept, as its returning workspace. A survivor whose workspace has no members takes the lost display's workspace until the lost display comes back.
-- A display that appears gets its returning workspace back, even when another display shows it then; that display goes back to its previous workspace if it is hidden. A display left without a workspace this way, or one with no returning workspace (none, or deleted), gets the lowest-numbered empty hidden workspace, else a new empty one.
+- A display that appears gets its returning workspace back, even when another display shows it then; that display goes back to its previous workspace if it is hidden. A display left without a workspace this way, or one with no returning workspace (none, or deleted), gets the lowest-numbered empty hidden workspace, else a new empty one. (Amended 2026-11-25, below: only from a display that took it by itself at the unplug.)
 - A main-display change with the same displays switches nothing.
 - Show all stays global. Build mode works on one display at a time, fixed when build mode starts.
 - Arrangements stay per display configuration (UX-5). From the zones stage on, a workspace has one zone layout per configuration and carries it to whichever display shows it.
@@ -60,3 +60,13 @@ The owner answered the fourteen questions of `docs/decisions/mvp-03-scope.md` ("
 ## Amendment, 2026-11-25: only a drag moves a window to another display's workspace
 
 Owner decision 1 of `.scratch/crossings-and-rules/spec.md`. A shown window that another app or macOS moves onto another display (Rectangle, Raycast, the app itself, a script) no longer joins the workspace shown there: koko puts it back where its placement says on its own display (its zone, or its free frame), keeping its workspace, member and placements, and the HUD says "<app> moved back to <display>". Only the owner's own drag, and a send, move a window to another display's workspace. A display change (unplug, replug, lid) is not a crossing. During show all a hidden workspace's window moved to the other display still takes that display and keeps its workspace, and a window left alone (minimized, hidden, native fullscreen), which koko never moves, still joins the other display's workspace.
+
+## Amendment, 2026-11-25: a replug takes back only a hidden or held workspace
+
+Owner decision 6 of `.scratch/crossings-and-rules/spec.md`, narrowed the same day. The owner's reason: a command does what it says. A workspace the owner switched or moved onto a display stays there when its old display comes back, instead of being pulled away by the replug. Decision bullet 8 now reads:
+
+- A display that appears gets its returning workspace back when it is hidden, or when the display showing it took it by itself at the unplug (bullet 7's takeover) and nothing has switched that display since; that display goes back to its previous workspace if it is hidden, else gets one by the assignment rule. The desk marks that takeover (`held`, per display): a switch on that display that changes its workspace, ⌃⌥⌘N there, a workspace move or a swap from or onto it clears the mark. A switch away and back counts as the owner's.
+- A returning workspace shown on a display without the mark stays there. The display coming back is filled as a workspace move fills the display it left (ADR-0014): the lowest-numbered hidden workspace that prefers it, else the lowest-numbered empty hidden one that prefers no other connected display, else a new empty one.
+- A display with no returning workspace (none, or deleted), or one left without a workspace by a takeback, still gets the lowest-numbered empty hidden workspace, else a new empty one.
+
+Bullet 7 and the owner's 2026-11-21 answer ("until the lost display comes back") are unchanged: the flap and the lid close and open still end with each display on its own workspace. No `state.json` migration: a file without the mark reads as having none (owner: koko's files reset freely).
