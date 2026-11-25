@@ -1,6 +1,6 @@
 # The CLI names its targets
 
-**Status:** needs-triage
+**Status:** ready (defaults taken by Claude while the owner slept, 2026-11-24; to confirm)
 
 Origin: the 2026-11-24 audit of the CLI and hotkeys (`work/audit-findings.md`, from `.scratch/workspace-move-swap/work/`), after the owner's principle: a command does what it says, never an implicit side effect. Owner's order: second of the four audit features, after explicit-seats.
 
@@ -30,4 +30,30 @@ Already handled by workspace-move-swap Issue 01: the move's reply naming what th
 7. Every reply names what it acted on: display, workspace, window, variant? [Yes.]
 8. `send` to a workspace shown on another display moves the window there: keep, or require `--follow`? [Keep, and say it in the reply and HUD.]
 
-Once answered, this becomes Issues with tests first. Breaking for scripts and the koko skill; no compatibility (owner, 2026-11-22).
+Breaking for scripts and the koko skill; no compatibility (owner, 2026-11-22).
+
+## Defaults taken, 2026-11-24 (owner asleep; to confirm)
+
+The owner asked for "all the CLI Issues, in sequence" before going to sleep, with these questions unanswered. Claude took its own recommendations, except where noted, so the work could run overnight. Each is reversible; the owner reviews them in the morning.
+
+1. Yes: `--display` required on `switch`, `new`, `delete`, `template`, `variant`, `variant-add`, `variant-rename`, `variant-delete`, `save`, `seat`, `unseat` (as on `move-workspace` and `swap`); `--display focused` names the focused display explicitly.
+2. Yes: `--window` required on `send` and `zone`; `--window front` names the front window explicitly.
+3. **Deferred**, not taken: a `--workspace` selector for workspace-scoped commands changes what `template`, `variant*`, `save`, `seat` and `unseat` can reach (hidden workspaces) and overlaps explicit-seats. With 1 and 7, the display is named and the reply names the workspace, so the target is explicit; `--workspace` waits for the owner.
+4. Yes: `koko switch` to a workspace another display shows is refused with a hint; new `koko focus-display <display>`. The hotkey keeps the focus-only move.
+5. Yes: `koko://switch` (and every switch event) naming a display that is not connected does nothing.
+6. Yes: a workspace or variant name of digits only is refused by `rename`, `new --name`, `variant-add` and `variant-rename`.
+7. Yes: every mutation reply names what it acted on (workspace, window, variant).
+8. Yes: `send` to a workspace shown on another display keeps moving the window there; the reply's messages say so.
+
+## Issues
+
+| # | Issue | Blocked by |
+|---|---|---|
+| 01 | `--display` is required on every display-scoped command | none |
+| 02 | `--window` is required on `send` and `zone` | 01 |
+| 03 | `koko switch` refuses a workspace shown elsewhere; `koko focus-display` | 02 |
+| 04 | A switch naming a display that is not connected does nothing | 03 |
+| 05 | Names of digits only are refused | 04 |
+| 06 | Every reply names what it acted on | 05 |
+
+They run in this order, one at a time: each changes `CommandParser`, the help, `docs/spec/cli.md` and `skills/koko/SKILL.md`. They start after workspace-move-swap Issue 01 is merged (it adds `koko swap` and rewrites `move-workspace`).
