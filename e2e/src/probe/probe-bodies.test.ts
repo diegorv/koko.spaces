@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { FakeClock } from "../core/clock";
 import type { AxNode, ProbeContext } from "./kit";
-import { doesNotFitOnOwnerWindow } from "./probes/p05-hud-text-by-ax";
-import { statusItems } from "./probes/p06-status-item-per-display";
+import { parseMessage, type LogLine } from "../oracles/events";
+import { doesNotFitOnOwnerWindow, hudAnswer, watch } from "./probes/p05-hud-text-by-ax";
+import { p06, statusItems } from "./probes/p06-status-item-per-display";
 import { dividerDrag } from "./probes/p14-drag-pacing-near-divider";
 import type { KhDragPlan } from "../drivers/kh-types";
 
@@ -32,7 +33,65 @@ const menuBarExtras = (): AxNode => ({
   ],
 });
 
+const displays = [
+  { cgId: 1, uuid: "MB", main: true, name: "Built-in Retina Display", frame: { x: 0, y: 0, w: 1470, h: 956 }, visible: { x: 0, y: 33, w: 1470, h: 923 } },
+  { cgId: 2, uuid: "AW", main: false, name: "AW2724HF", frame: { x: -242, y: -1080, w: 1920, h: 1080 }, visible: { x: -242, y: -1055, w: 1920, h: 1055 } },
+];
+
+/**
+ * A P06 context whose agent-desktop returns `bar` for the menu-bar-extras snapshot and `menu` for the menu
+ * the press opened; every agent-desktop call and button press lands in `calls`.
+ */
+function p06Ctx(bar: AxNode, menu: AxNode, clickFails = false) {
+  const calls: string[] = [];
+  const proc = {
+    run: async (argv: string[]) => {
+      calls.push(argv.slice(0, 3).join(" "));
+      if (clickFails && argv[1] === "click") throw new Error("agent-desktop click failed");
+      const data = argv[1] !== "snapshot" ? {} : { tree: argv.includes("menu-bar-extras") ? bar : menu };
+      return { argv, exit: 0, stdout: JSON.stringify({ ok: true, data }), stderr: "", timedOut: false, signal: null };
+    },
+  };
+  const kh = {
+    displays: async () => displays,
+    controls: async () => [{ title: "Rename workspace", frame: null, fields: [{ value: "Workspace 1", selected: "", focused: true }], buttons: ["Rename", "Cancel"] }],
+    pressButton: async (_pid: number, title: string, button: string) => void calls.push(`press ${title} ${button}`),
+  };
+  const koko = { ping: async () => ({ pid: 19491 }) };
+  return { calls, ctx: { proc, kh, koko, clock: new FakeClock(0) } as unknown as ProbeContext };
+}
+
 describe("probe bodies", () => {
+  test("P06 presses the item the snapshot lists even off every display, and records its bounds and display as read", async () => {
+    // Probe run 1c (2026-11-25): the one item read at x -4190, on no display.
+    const bar = menuBarExtras();
+    const item = bar.children?.[0] as AxNode;
+    item.bounds = { x: -4190, y: 4.5, width: 64, height: 24 };
+    const opened = { role: "menu", children: [{ role: "menuitem", name: "Rename…", ref_id: "@m:e9" }] };
+    const { calls, ctx } = p06Ctx(bar, opened);
+    const a = await p06.run(ctx);
+    expect(a.facts.items).toEqual([{ item: 'menuitem "koko.spaces, 1 | 2" @s:e1', bounds: { x: -4190, y: 4.5, width: 64, height: 24 }, display: "none" }]);
+    expect(a.facts.renameReached).toBe(true);
+    expect(a.facts.hidden).toBeUndefined();
+    expect(calls).toContain("agent-desktop click @s:e1");
+    expect(calls).toContain("press Rename workspace Cancel");
+    expect(a.summary).toBe("1 koko status item(s): none; Rename… reached");
+
+    // The press opens no menu: the item is hidden, and the answer names Issue 08's way to "Rename…".
+    const hidden = p06Ctx(bar, { role: "menu", children: [] });
+    const h = await p06.run(hidden.ctx);
+    expect(h.facts.renameReached).toBe(false);
+    expect(h.facts.hidden).toBe('the item is off every display, likely hidden in the menu bar: Issue 08 reaches "Rename…" by `koko rename`');
+    expect(h.summary).toBe("1 koko status item(s): none; Rename… not reached; the item is off every display");
+
+    // The press itself fails: that is no answer, not a hidden item.
+    const broken = p06Ctx(bar, opened, true);
+    const b = await p06.run(broken.ctx);
+    expect(b.facts.rename).toBe("no answer: agent-desktop click failed");
+    expect(b.facts.hidden).toBeUndefined();
+    expect(b.summary).toBe("1 koko status item(s): none; Rename… not reached");
+  });
+
   test("P06 counts the root's own status items, not the rows of the menu under them", () => {
     expect(statusItems(menuBarExtras()).map((n) => n.name)).toEqual(["koko.spaces, 1 | 2"]);
     const two = menuBarExtras();
@@ -40,6 +99,42 @@ describe("probe bodies", () => {
     expect(statusItems(two)).toHaveLength(2);
     // An item without a size on screen is not one the owner can see.
     expect(statusItems({ role: "menu", children: [{ role: "menuitem", name: "x", bounds: { x: 0, y: 0, width: 0, height: 0 } }] })).toEqual([]);
+  });
+
+  test("P05's watch tells an act that never reached koko from one koko took and did not announce", async () => {
+    const clock = new FakeClock(1_000);
+    let lines: LogLine[] = [];
+    const ctx = {
+      clock,
+      kh: { texts: async () => (clock.advance(3_000), { windows: [], seen: [] }) },
+      events: { mark: () => clock.now(), slice: (from: number, to: number) => lines.filter((l) => l.at >= from && l.at < to) },
+    } as unknown as ProbeContext;
+    const press = async () => undefined;
+
+    // Probe run 1c: no HUD text and no events-log line at all after the press.
+    const none = await watch(ctx, 19491, /zone 5/i, press, /putFrontWindowInZone 5\b/);
+    expect(none).toEqual({ seenByAx: false, seen: [], toldFromOverlay: false, reachedKoko: false, logged: [], announced: [] });
+    expect(hudAnswer(none)).toBe("not read by AX: koko logged no line for it, so it never reached koko");
+
+    // `dt` ms after the mark the next watch takes, which is the clock's now.
+    const line = (dt: number, message: string): LogLine => ({ at: clock.now() + dt, message, raw: message, event: parseMessage(message) });
+    lines = [line(400, "hotkey putFrontWindowInZone 5"), line(401, "#14 putFrontWindowInZone 5 queued 1 effects 1"), line(402, "#15 observed queued 1 displays same effects 0")];
+    const quiet = await watch(ctx, 19491, /zone 5/i, press, /putFrontWindowInZone 5\b/);
+    expect(quiet).toMatchObject({ reachedKoko: true, logged: ["hotkey putFrontWindowInZone 5", "#14 putFrontWindowInZone 5 queued 1 effects 1"], announced: [] });
+    expect(hudAnswer(quiet)).toBe("not read by AX: koko took it and announced nothing");
+
+    lines = [line(400, "hotkey putFrontWindowInZone 5"), line(2_900, "announce on AW2724HF: <private>")];
+    const announced = await watch(ctx, 19491, /zone 5/i, press, /putFrontWindowInZone 5\b/);
+    expect(announced).toMatchObject({ reachedKoko: true, announced: ["announce on AW2724HF: <private>"] });
+    expect(hudAnswer(announced)).toBe("not read by AX; announced on AW2724HF (the screenshot fallback applies)");
+
+    // An announce line with no hotkey or processed line matching `kind`: koko announced, so it reached koko.
+    lines = [line(2_900, "announce on AW2724HF: <private>")];
+    const unmatched = await watch(ctx, 19491, /zone 5/i, press, /putFrontWindowInZone 5\b/);
+    expect(unmatched).toMatchObject({ reachedKoko: false, announced: ["announce on AW2724HF: <private>"] });
+    expect(hudAnswer(unmatched)).toBe("not read by AX; announced on AW2724HF (the screenshot fallback applies)");
+    expect(hudAnswer({ seenByAx: true })).toBe("read by AX");
+    expect(hudAnswer("not exercised: koko tracks no GitHub Desktop window")).toBe("not exercised: koko tracks no GitHub Desktop window");
   });
 
   test("P05's Doesn't fit moves the owner's GitHub Desktop by key only, watches the zone, and sends it back to its workspace and zone", async () => {

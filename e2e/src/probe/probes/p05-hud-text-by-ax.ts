@@ -3,10 +3,21 @@
 import type { KhTexts } from "../../drivers/kh-types";
 import { shownWorkspace } from "../../oracles/state";
 import { catalog } from "../../drivers/app-catalog";
+import { parseMessage } from "../../oracles/events";
 import { desk, errorText, keyOf, linesSince, noAnswer, sinkOn, suiteLaunchable, waitMs, type Probe, type ProbeContext } from "../kit";
 
-/** Watches koko's texts for 3 s while `act` runs 300 ms in, and what the events log announced. */
-async function watch(ctx: ProbeContext, kokoPid: number, want: RegExp, act: () => Promise<unknown>): Promise<Record<string, unknown>> {
+/**
+ * Watches koko's texts for 3 s while `act` runs 300 ms in, and what the events log says over the same time:
+ * koko's `hotkey` and processed lines for the act (`kind`), so an act that never reached koko is told from
+ * one koko took without announcing, and the `announce on` lines the screenshot fallback needs.
+ */
+export async function watch(
+  ctx: Pick<ProbeContext, "kh" | "events" | "clock">,
+  kokoPid: number,
+  want: RegExp,
+  act: () => Promise<unknown>,
+  kind: RegExp,
+): Promise<Record<string, unknown>> {
   const mark = ctx.events.mark();
   let actedAt = 0;
   const [texts] = await Promise.all([
@@ -18,13 +29,30 @@ async function watch(ctx: ProbeContext, kokoPid: number, want: RegExp, act: () =
     })(),
   ]);
   const seen = ((texts as KhTexts).seen ?? []).filter((s) => want.test(s.text));
-  const announced = linesSince(ctx, mark).filter((l) => l.event.type === "announce").map((l) => l.message);
+  const lines = linesSince(ctx, mark);
+  const logged = lines.filter((l) => (l.event.type === "hotkey" || l.event.type === "processed") && kind.test(l.message)).map((l) => l.message);
   return {
     seenByAx: seen.length > 0,
     seen: seen.map((s) => ({ text: s.text, delayMs: s.at - actedAt, layer: s.layer, frame: s.frame })),
     toldFromOverlay: seen.length > 0 && seen.every((s) => s.layer !== 1000),
-    announced,
+    reachedKoko: logged.length > 0,
+    logged,
+    announced: lines.filter((l) => l.event.type === "announce").map((l) => l.message),
   };
+}
+
+/** One HUD half of the summary: a watch's facts, or the reason it did not run. */
+export function hudAnswer(v: unknown): string {
+  if (typeof v === "string") return v;
+  const w = (v ?? {}) as { seenByAx?: boolean; reachedKoko?: boolean; announced?: string[] };
+  if (w.seenByAx === true) return "read by AX";
+  const screens = (w.announced ?? []).map((m) => {
+    const e = parseMessage(m);
+    return e.type === "announce" ? e.screen : m;
+  });
+  if (screens.length === 0 && w.reachedKoko === false) return "not read by AX: koko logged no line for it, so it never reached koko";
+  if (screens.length === 0) return "not read by AX: koko took it and announced nothing";
+  return `not read by AX; announced on ${screens.join(", ")} (the screenshot fallback applies)`;
 }
 
 /**
@@ -60,7 +88,7 @@ export const p05: Probe = {
   id: "P05",
   question: "HUD text by AX",
   records:
-    '"No zone 5": ⌃⌥⌘F5 on a focused `KokoE2EWindow` in a Halves workspace. "Doesn\'t fit": `koko send` GitHub Desktop to the MacBook\'s Halves workspace, then `koko zone 2 --window`. For each: whether `kh windows texts --pid <koko> --watch-ms 3000` saw the text, its delay, the HUD\'s frame and layer, and whether it can be told apart from the overlay at layer 1000',
+    '"No zone 5": ⌃⌥⌘F5 on a focused `KokoE2EWindow` in a Halves workspace. "Doesn\'t fit": `koko send` GitHub Desktop to the MacBook\'s Halves workspace, then `koko zone 2 --window`. For each: whether `kh windows texts --pid <koko> --watch-ms 3000` saw the text, its delay, the HUD\'s frame and layer, whether it can be told apart from the overlay at layer 1000, and koko\'s events-log lines for the act and its `announce on` lines',
   consumers: ["08–15"],
   touches: ["suite-windows", "koko-state", "owner-window-move"],
   async run(ctx) {
@@ -74,17 +102,18 @@ export const p05: Probe = {
     const sink = await sinkOn(ctx, aw.d, "koko-e2e-probe-p05");
     try {
       await ctx.kh.focus(sink.cg);
-      facts.noZone5 = await watch(ctx, kokoPid, /zone 5/i, () => ctx.kh.press("ctrl+alt+cmd+f5", { global: true }));
+      facts.noZone5 = await watch(ctx, kokoPid, /zone 5/i, () => ctx.kh.press("ctrl+alt+cmd+f5", { global: true }), /putFrontWindowInZone 5\b/);
     } catch (e) {
       facts.noZone5 = `no answer: ${errorText(e)}`;
     } finally {
       await ctx.apps.closeWindow(sink).catch(() => undefined);
     }
+    const zone2 = /putWindowInZone \d+ zone 2\b/;
     // GitHub Desktop is 960 pt at least, so zone 2 of the MacBook's Halves (735 pt) cannot hold it.
     if (main === undefined) {
       facts.doesNotFit = "no answer: no MacBook display that koko and kh agree on";
     } else if (suiteLaunchable(ctx, ["github-desktop"]).length === 0) {
-      facts.doesNotFit = await doesNotFitOnOwnerWindow(ctx, main.k.id, (act) => watch(ctx, kokoPid, /fit/i, act)).catch((e: unknown) => `no answer: ${errorText(e)}`);
+      facts.doesNotFit = await doesNotFitOnOwnerWindow(ctx, main.k.id, (act) => watch(ctx, kokoPid, /fit/i, act, zone2)).catch((e: unknown) => `no answer: ${errorText(e)}`);
     } else {
       const gh = await ctx.apps.launch("github-desktop", "probe-p05");
       try {
@@ -95,7 +124,7 @@ export const p05: Probe = {
         if (key === null || n === undefined || n === null) facts.doesNotFit = "no answer: koko did not track GitHub Desktop's window, or the MacBook shows no numbered workspace";
         else {
           await ctx.koko.send(n, key);
-          facts.doesNotFit = await watch(ctx, kokoPid, /fit/i, () => ctx.koko.zone(2, key));
+          facts.doesNotFit = await watch(ctx, kokoPid, /fit/i, () => ctx.koko.zone(2, key), zone2);
         }
       } catch (e) {
         facts.doesNotFit = `no answer: ${errorText(e)}`;
@@ -103,10 +132,9 @@ export const p05: Probe = {
         await ctx.apps.quitOwned(gh.app).catch(() => undefined);
       }
     }
-    const read = (v: unknown) => typeof v === "object" && v !== null && (v as { seenByAx?: boolean }).seenByAx === true;
     return {
       answered: typeof facts.noZone5 === "object",
-      summary: `"No zone 5" ${read(facts.noZone5) ? "read by AX" : "not read by AX"}; "Doesn't fit" ${read(facts.doesNotFit) ? "read by AX" : typeof facts.doesNotFit === "string" ? facts.doesNotFit : "not read by AX"}`,
+      summary: `"No zone 5" ${hudAnswer(facts.noZone5)}; "Doesn't fit" ${hudAnswer(facts.doesNotFit)}`,
       facts,
     };
   },

@@ -34,7 +34,8 @@ async function rename(ctx: ProbeContext, item: AxNode): Promise<Record<string, u
 export const p06: Probe = {
   id: "P06",
   question: "The status item on each display",
-  records: '`desktop.menu()`: how many koko status items the snapshot finds, and their bounds per display. Whether an AXPress on the MacBook\'s item reaches "Rename…" (opened, then cancelled by AX)',
+  records:
+    '`desktop.menu()`: how many koko status items the snapshot finds, and their bounds and display as read. Whether an AXPress on the MacBook\'s item, or else the first one listed, reaches "Rename…" (opened, then cancelled by AX); an item off every display that does not is recorded as hidden',
   consumers: ["08", "11"],
   touches: ["koko-state"],
   async run(ctx) {
@@ -48,9 +49,18 @@ export const p06: Probe = {
     });
     const facts: Record<string, unknown> = { count: items.length, items: placed };
     const main = displays.find((d) => d.main);
-    const onMain = items.find((_, i) => placed[i]?.display === main?.name);
-    if (onMain !== undefined) Object.assign(facts, await rename(ctx, onMain).catch((e: unknown) => ({ rename: `no answer: ${errorText(e)}` })));
-    else facts.rename = "not exercised: no status item on the MacBook's display";
-    return { answered: true, summary: `${items.length} koko status item(s): ${placed.map((p) => p.display).join(", ") || "none"}; Rename… ${facts.renameReached === true ? "reached" : "not reached"}`, facts };
+    // An AXPress needs no point on screen, so an item whose bounds fall on no display is pressed too
+    // (probe run 1c read the only item at x -4190).
+    const i = Math.max(0, placed.findIndex((p) => p.display === main?.name));
+    const target = items[i];
+    if (target !== undefined) Object.assign(facts, await rename(ctx, target).catch((e: unknown) => ({ rename: `no answer: ${errorText(e)}` })));
+    else facts.rename = "not exercised: the snapshot lists no status item";
+    const hidden = target !== undefined && facts.renameReached === false && placed[i]?.display === "none";
+    if (hidden) facts.hidden = 'the item is off every display, likely hidden in the menu bar: Issue 08 reaches "Rename…" by `koko rename`';
+    return {
+      answered: true,
+      summary: `${items.length} koko status item(s): ${placed.map((p) => p.display).join(", ") || "none"}; Rename… ${facts.renameReached === true ? "reached" : "not reached"}${hidden ? "; the item is off every display" : ""}`,
+      facts,
+    };
   },
 };
