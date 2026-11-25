@@ -1,8 +1,21 @@
 # 01: Move hides instead of swapping, koko swap is the explicit swap, ⌃⌥⌘⇧→/⌃⌥⌘⇧← move
 
+**Blocked by:** none
+
 **Status:** ready-for-agent
 
-**Blocked by:** none
+- [ ] `koko move-workspace` of a workspace shown on another display runs `moveWorkspaceToDisplay`: the destination's old workspace is hidden and never fills the display left; that display gets its preferred hidden workspace, else an empty hidden one that prefers no other display, else a minted one (rule steps 1-6 below), each pinned by a core test.
+- [ ] The guard refuses the same display twice and a `from` or `to` showing no workspace, with no change and no effects (parameterized test incl. lid closed).
+- [ ] After a move, `previous[to]` is the hidden workspace and `previous[from]` is unchanged; ⌃⌥⌘B on the destination brings the hidden workspace back (test), and the move-there-and-back test passes as written.
+- [ ] A move announces "<display name> now shows <workspace name>", with " (new)" when minted; the CLI reply's `messages` carry it in a real run and a dry run, and `workspace` is `added` when one was minted (Engine tests).
+- [ ] `koko swap <workspace> --display <display>` exists (parser, request encoding, resolver, Engine, help): shown elsewhere swaps, already there is `changed: false`, hidden is `refused` with the exact message, with and without `--dry-run`.
+- [ ] ⌃⌥⌘⇧→/⌃⌥⌘⇧← are the defaults of `moveWorkspaceToNextDisplay`/`...Previous` and run the move; nothing is bound to ⌃⌥⌘→/⌃⌥⌘←; a settings file without the two keys decodes to the ⇧ defaults.
+- [ ] The `koko move-workspace` and `koko swap` help paragraphs match the text in this Issue, and `KokoCommandTests` checks the help names `koko swap`.
+- [ ] The frame round-trip tests use `.swapShownWorkspaces`, the hotkey-result tests are rewritten for the move, and each changed test is listed in Comments with why.
+- [ ] Random sequences: a `displayMove` generator drawn from `escapes`, a `displayMoves` guard counter that fires, `.moveWorkspaceToDisplay` in the exhaustive switches, `CLICommand.swap` in the Engine run; seeds unchanged.
+- [ ] `EventLogLine` prints `moveWorkspaceToDisplay from <key> to <key>` (test).
+- [ ] Docs updated as listed under Docs: ADR-0014 (amending ADR-0010 and ADR-0011, headers marked), GLOSSARY, cli.md, README.md, displays.md, send-and-hotkeys.md, switching-and-show-all.md, future-candidates.md, skills/koko/SKILL.md, the comments named under The CLI, smoke displays.py and smoke.sh, the e2e driver.
+- [ ] `swift test` and the e2e `bun test` and `bun run typecheck` pass.
 
 **What to build:** See `../spec.md` (owner decisions 2026-11-24). Issue 02 was merged into this one. Line numbers are from main at 776ef15; find code by the names given.
 

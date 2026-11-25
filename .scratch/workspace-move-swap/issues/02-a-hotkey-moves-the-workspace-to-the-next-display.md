@@ -1,5 +1,7 @@
 # 02: ⌃⌥⌘⇧→ and ⌃⌥⌘⇧← move the focused workspace to the next/previous display
 
+**Blocked by:** none
+
 **Status:** resolved
 
 Merged into Issue 01 by the owner on 2026-11-24, so ⌃⌥⌘→/⌃⌥⌘← never keep swapping under a "move" name.
