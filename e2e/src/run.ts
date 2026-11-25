@@ -11,7 +11,7 @@ import type { Drivers } from "./drivers/wire";
 import type { Koko } from "./drivers/koko";
 import type { Events } from "./oracles/events";
 import type { RunReport, ScenarioResult } from "./report/model";
-import type { OwnerWatch } from "./safety/owner";
+import type { OwnerPollRecord, OwnerWatch } from "./safety/owner";
 import type { Paths } from "./safety/paths";
 import type { SessionProbe } from "./safety/preflight";
 import type { RunnerHooks } from "./safety/session";
@@ -149,9 +149,11 @@ export async function liveRun(o: {
   const harnessPid = deps.harnessPid ?? process.pid;
 
   // Records wait in memory until the run folder exists: the git reads and preflight come first.
-  const pending: ProcLogRecord[] = [];
+  const pending: string[] = [];
   let logFile: string | null = null;
-  const log = (r: ProcLogRecord) => (logFile === null ? pending.push(r) : appendFileSync(logFile, JSON.stringify(r) + "\n"));
+  const write = (line: string) => (logFile === null ? pending.push(line) : appendFileSync(logFile, line));
+  // Every record is logged when it ends, `ms` after it started; `at` is its start, to place a stray HID event.
+  const log = (r: ProcLogRecord | OwnerPollRecord) => write(JSON.stringify({ at: new Date(clock.now() - r.ms).toISOString(), ...r }) + "\n");
   const guard = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null as string[] | null };
   // Built after the session, which owns the restore file the registry writes to; read lazily per spawn.
   let drivers!: Drivers;
@@ -182,6 +184,7 @@ export async function liveRun(o: {
     clock: deps.watchClock ?? clock,
     startMs: startedAt,
     input: () => ({ inFlight: drivers?.kh.inFlight ?? 0, lastEnd: drivers?.kh.lastOwnInputEnd ?? null }),
+    log,
   });
   const kokoCli = createKoko({ proc, clock, paths });
   const events = createEvents({ proc, clock });
@@ -225,7 +228,7 @@ export async function liveRun(o: {
     onStarted() {
       runDir = makeRunDir(paths.runs, runId);
       logFile = join(runDir, "logs", "harness.ndjson");
-      for (const r of pending.splice(0)) log(r);
+      for (const line of pending.splice(0)) write(line);
       eventsUp = events.start();
       eventsUp.catch(() => undefined);
     },

@@ -156,6 +156,8 @@ export function makeProc(o: { guardContext: () => GuardContext; spawn?: Spawner;
       if (!inTime) await end(child);
       const ms = clock.now() - start;
       const timedOut = !inTime || ms >= ro.timeoutMs;
+      // Logged before the pipes drain, so the log's `now - ms` is the call's start (run.ts).
+      log({ argv, exit: child.exitCode, ms, timedOut });
       const result: RunResult = {
         argv,
         exit: child.exitCode,
@@ -165,7 +167,6 @@ export function makeProc(o: { guardContext: () => GuardContext; spawn?: Spawner;
         ms,
         timedOut,
       };
-      log({ argv, exit: result.exit, ms, timedOut });
       return result;
     },
 

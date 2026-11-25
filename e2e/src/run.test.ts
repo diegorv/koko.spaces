@@ -143,6 +143,36 @@ describe("run", () => {
     expect(existsSync(join(h.mac.paths.done, "20261124-101500-abc1234", "backup"))).toBe(false);
   });
 
+  test("every harness.ndjson line carries the wall-clock time of its start", async () => {
+    const h = setup();
+    expect(await main(["--only", "harness-00"], { E2E_LIVE: "1" }, h.deps)).toBe(0);
+    const lines = readFileSync(join(runDir(h.mac), "logs", "harness.ndjson"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { at: string; ms: number });
+    for (const l of lines) expect(l.at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+    // The first git read starts when the run does, and was logged before the run folder existed.
+    expect(lines[0]?.at).toBe(new Date(2026, 10, 24, 10, 15, 0).toISOString());
+  });
+
+  test("a poll that reads owner input once writes its numbers to harness.ndjson and does not stop the run", async () => {
+    const h = setup();
+    let reads = 0;
+    h.deps.sessionProbe = {
+      async read() {
+        const calm = await calmProbe.read();
+        // Preflight's read is calm; the watch's read takes 2 s and finds input 0.2 s old.
+        if (++reads === 1) return calm;
+        h.mac.clock.advance(2_000);
+        return { ...calm, hidIdleS: 0.2 };
+      },
+    };
+    expect(await main(["--only", "harness-00"], { E2E_LIVE: "1" }, h.deps)).toBe(0);
+    const lines = readFileSync(join(runDir(h.mac), "logs", "harness.ndjson"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
+    const owner = lines.filter((l) => l.watch === "owner input");
+    expect(owner).toHaveLength(1);
+    const [line] = owner as { at: string; hidIdleS: number; now: number; suiteEnd: number; inFlight: number; ms: number }[];
+    expect(line).toMatchObject({ hidIdleS: 0.2, suiteEnd: new Date(2026, 10, 24, 10, 15, 0).getTime(), inFlight: 0, ms: 2_000 });
+    expect(line?.at).toBe(new Date((line?.now ?? 0) - 2_000).toISOString());
+  });
+
   test("with E2E_LIVE=1 harness-01 backs up, starts koko fresh, passes and puts the owner's files back", async () => {
     const h = setup();
     expect(await main(["--only", "harness-01"], { E2E_LIVE: "1" }, h.deps)).toBe(0);

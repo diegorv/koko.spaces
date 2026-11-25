@@ -51,7 +51,7 @@ Decisions the implementer takes, stated so nobody re-asks:
 - Typed text goes to koko's prompts as pid-posted text or an AX value, and buttons are pressed through AX. Return and Esc are never posted through the HID tap.
 - A small suite-owned app, `KokoE2EWindow` (a 1×1-minimum AppKit window whose title the suite sets), is used only where a scenario checks a code path that must not depend on where macOS opens a real app's window, and as the key sink of the hotkeys-armed canary (a Chrome sink would leave a Chrome process that can take a Chrome seat). Story steps use real apps. TextEdit and Calculator are not used (owner request, 2026-11-22, research 09).
 - Synthesized ⌘Tab does not reach the app switcher (cli-evolution spec, Problem Statement). The suite activates the app with `NSRunningApplication.activate` and the report says "activated Chrome (⌘Tab stand-in)". A real ⌘Tab is a manual check.
-- On owner input mid-run (HID idle time shorter than the suite's own last input), on SIGINT or on SIGTERM: stop all input, release modifiers and the mouse button, restore the files and the macOS settings, relaunch koko, re-home, and leave the apps the suite launched running.
+- On owner input mid-run (HID idle time shorter than the suite's own last input, read on two consecutive polls, the second newer than the first; Issue 26), on SIGINT or on SIGTERM: stop all input, release modifiers and the mouse button, restore the files and the macOS settings, relaunch koko, re-home, and leave the apps the suite launched running.
 - Reports live in `~/Library/Application Support/koko-spaces-e2e/runs/<runId>/`, with `e2e/out/latest` as a symlink, so removing a worktree never loses one.
 - Run profiles, with 3 min of preflight and restore included: `quick` (about 10 min), `day` (about 32.5 min, the story), `full` (about 60.5 min, 63.5 with displays-02). Issue 18 re-times them.
 
@@ -123,7 +123,7 @@ The full design is `work/design/D1-harness.md` §4. With the review corrections 
 - **Baselines** are taken before koko is quit for the fresh start (afterwards every window has been unparked and the baseline would be wrong).
 - **Herdr guard, three layers:** `kh keys` refuses at post time when the focused AX element belongs to Herdr or T3 Code (global koko hotkeys are allowed: koko consumes them); `core/guard.ts` refuses any spawned argv that could quit, close or kill a protected app; a canary check after each koko relaunch proves the hotkeys are registered again before any ⌃⌥⌘ key is posted, so an unregistered hotkey never falls through to the front app.
 - **Typing:** only into koko's own prompts, after `kh` confirms the focused AX element is the prompt's text field.
-- **Owner input:** watched all run; see the abort rule above. The screen lock is checked before every posted event, not only at preflight.
+- **Owner input:** watched all run; see the abort rule above. One stray HID event about once a minute that nobody made must not stop a run, so a single reading does not abort; the accepted cost is that one quick click may not stop the run, while a hand on the Mac (a stream of events) does. The screen lock is checked before every posted event, not only at preflight.
 - **Run lock:** one run at a time (`pending/lock`); the live suite refuses to start without `E2E_LIVE=1`, so a relay build can never run it.
 - **Display arrangement and macOS settings** are entries in the restore file (decisions 9 and 10).
 

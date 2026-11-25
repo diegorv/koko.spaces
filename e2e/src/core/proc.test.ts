@@ -80,6 +80,34 @@ describe("proc", () => {
     expect(h.records).toEqual([{ argv: ["git", "status"], exit: 3, ms: 0, timedOut: false }]);
   });
 
+  test("run logs its record when the child exits, before the pipes finish draining", async () => {
+    const clock = new FakeClock(10_000);
+    const starts: number[] = [];
+    const proc = makeProc({
+      guardContext: () => ({ backupHeld: true }),
+      clock,
+      log: (r) => void starts.push(clock.now() - r.ms),
+      spawn: () => {
+        const { child } = fakeChild({ clock });
+        // The child exits at once, but its stdout takes 30 ms more to drain.
+        let out!: ReadableStreamDefaultController<Uint8Array>;
+        const stdout = new ReadableStream<Uint8Array>({ start: (c) => void (out = c) });
+        // Many microtask turns after the exit, well past proc's own reading of `ms` (no timers: static/no-sleep).
+        void (async () => {
+          for (let i = 0; i < 50; i++) await null;
+          clock.advance(30);
+          out.enqueue(new TextEncoder().encode("big\n"));
+          out.close();
+        })();
+        child.exitCode = 0;
+        return { ...child, stdout, stderr: new ReadableStream<Uint8Array>({ start: (c) => c.close() }), exited: Promise.resolve(0) };
+      },
+    });
+    const r = await proc.run(["git", "log"], { timeoutMs: 5_000 });
+    expect(r.stdout).toBe("big\n");
+    expect(starts).toEqual([10_000]);
+  });
+
   test("a run past its timeout is sent SIGTERM, then SIGKILL after one second, and reports timedOut", async () => {
     let clock!: FakeClock;
     let kills: { signal: Signal; at: number }[] = [];

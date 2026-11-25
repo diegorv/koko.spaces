@@ -1,6 +1,8 @@
 // The owner coming back mid-run (spec, implementer decisions; D1 §4; R3 S2-6). The suite's own input resets
 // the HID idle time too, so input is the owner's only when the Mac was idle for less time than the suite
-// has been quiet, and no suite input is in flight.
+// has been quiet, and no suite input is in flight. The run stops only when two polls in a row read owner
+// input, each newer than the poll before: a hand on the Mac makes a stream of events, while a live run sees
+// about one stray event a minute that nobody made (Issue 26). A single quick click may not stop the run.
 import type { Clock } from "../core/clock";
 import { until } from "../core/poll";
 import type { SessionProbe } from "./preflight";
@@ -20,6 +22,13 @@ const clockTime = (ms: number): string => {
   const d = new Date(ms);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
+const msTime = (ms: number): string => `${clockTime(ms)}.${String(new Date(ms).getMilliseconds()).padStart(3, "0")}`;
+
+/** One poll that read owner input, as logs/harness.ndjson gets it; `ms` is the session read's duration. */
+export type OwnerPollRecord = { watch: "owner input"; hidIdleS: number; now: number; suiteEnd: number; inFlight: number; ms: number };
+
+const numbers = (p: OwnerPollRecord): string =>
+  `hidIdleS ${p.hidIdleS}, now ${msTime(p.now)}, suiteEnd ${msTime(p.suiteEnd)}, inFlight ${p.inFlight}, read ${p.ms} ms`;
 
 export type OwnerWatch = {
   /** An input driver wraps every posted key, click or drag in it; the returned function ends it. */
@@ -32,7 +41,7 @@ export type OwnerWatch = {
   setPlace(place: string | null): void;
   readonly aborting: string | null;
   readonly inFlight: number;
-  /** Polls the probe every 500 ms until owner input is seen, the run aborts, or `signal` aborts. */
+  /** Polls the probe every 500 ms until two polls in a row read owner input, the run aborts, or `signal` aborts. */
   watch(onOwnerInput: (reason: string) => void, signal: AbortSignal): Promise<void>;
 };
 
@@ -45,6 +54,7 @@ export function createOwnerWatch(o: {
   clock: Clock;
   startMs: number;
   input?: () => { inFlight: number; lastEnd: number | null };
+  log?: (r: OwnerPollRecord) => void;
 }): OwnerWatch {
   const { session, clock } = o;
   // Preflight saw at least 60 s of idle at the start, so the run's start counts as the suite's last input.
@@ -52,19 +62,47 @@ export function createOwnerWatch(o: {
   let inFlight = 0;
   let aborting: string | null = null;
   let place: string | null = null;
+  // The latest moment the previous read's input can have happened, and the poll that may start a stream.
+  let previousLatest: number | null = null;
+  let first: OwnerPollRecord | null = null;
 
   const abort = (reason: string): void => void (aborting ??= reason);
 
   /** The reason to stop now, or null. */
   async function seen(): Promise<string | null> {
     if (session === null) return "no session probe";
-    const s = await session.read();
+    const before = clock.now();
+    let s;
+    try {
+      s = await session.read();
+    } catch (e) {
+      // A failed read is a poll too: the polls on either side of it are not in a row.
+      first = null;
+      throw e;
+    }
     if (s.locked) return "the screen locked";
     const now = clock.now();
     const kh = o.input?.();
     const suiteEnd = Math.max(lastEnd, kh?.lastEnd ?? lastEnd);
-    if (!isOwnerInput(s.hidIdleS, now, suiteEnd, inFlight + (kh?.inFlight ?? 0))) return null;
-    return `you used the Mac at ${clockTime(now - s.hidIdleS * 1000)}${place === null ? "" : ` during ${place}`}`;
+    const flying = inFlight + (kh?.inFlight ?? 0);
+    // kh reads the idle time somewhere inside the call, so the input happened between these two moments
+    // (whole ms, as the clock reads). Input is newer only when it is certainly later than the last read's.
+    const earliest = Math.round(before - s.hidIdleS * 1000);
+    const newer = previousLatest === null || earliest > previousLatest;
+    previousLatest = Math.round(now - s.hidIdleS * 1000);
+    if (!isOwnerInput(s.hidIdleS, now, suiteEnd, flying)) {
+      first = null;
+      return null;
+    }
+    const poll: OwnerPollRecord = { watch: "owner input", hidIdleS: s.hidIdleS, now, suiteEnd, inFlight: flying, ms: now - before };
+    o.log?.(poll);
+    if (!newer || first === null) {
+      // The same input read again is a quiet poll; new input starts a stream.
+      first = newer ? poll : null;
+      return null;
+    }
+    const at = clockTime(first.now - first.hidIdleS * 1000);
+    return `you used the Mac at ${at}${place === null ? "" : ` during ${place}`} (${numbers(first)}; then ${numbers(poll)})`;
   }
 
   return {
