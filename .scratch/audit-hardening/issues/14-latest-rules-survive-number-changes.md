@@ -2,6 +2,8 @@
 
 **What to build:** Reorder, renumber and delete cannot enqueue an old rule snapshot that overrides a later accepted rule/preferred-display change. The next new window follows the rule shown in Settings and saved on disk.
 
+**Files:** .scratch/audit-hardening/issues/14-latest-rules-survive-number-changes.md, Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoPlatform/Engine/Engine+Settings.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, Tests/KokoPlatformTests/EngineSettingsTests.swift, docs/spec/cli.md, docs/spec/windows-come-and-go.md, .scratch/archived/cli-evolution/issues/11-koko-rules-rule-set-rule-remove-and-prefer.md
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

@@ -2,6 +2,8 @@
 
 **What to build:** When a connected display changes resolution while Koko is stopped, relaunch places shown windows at their mapped free placements or new zone frames rather than merely recording moves it never executes.
 
+**Files:** .scratch/audit-hardening/issues/16-relaunch-restores-resolution-changes.md, Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift, Tests/KokoCoreTests/RelaunchTests.swift, Tests/KokoPlatformTests/EngineRelaunchResolutionTests.swift, docs/spec/displays.md, docs/spec/persistence-and-recovery.md
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

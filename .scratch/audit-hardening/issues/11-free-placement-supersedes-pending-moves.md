@@ -2,6 +2,8 @@
 
 **What to build:** An older move still waiting in an app's effect queue cannot undo a later accepted free placement for that window.
 
+**Files:** .scratch/audit-hardening/issues/11-free-placement-supersedes-pending-moves.md, Sources/KokoPlatform/Engine/EffectDispatcher.swift, Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoCore/Drag/WorkspaceState+Pointer.swift, Sources/KokoCore/Workspace/WorkspaceState+Handle.swift, Tests/KokoPlatformTests/EngineDispatchTests.swift, Tests/KokoPlatformTests/EnginePointerTests.swift, Tests/KokoCoreTests/DropTests.swift, Tests/KokoCoreTests/CrossingDisplaysTests.swift, Tests/KokoCoreTests/ZoneResizeTests.swift, docs/spec/zones-drag-and-snap.md, docs/spec/parking-and-rescue.md
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

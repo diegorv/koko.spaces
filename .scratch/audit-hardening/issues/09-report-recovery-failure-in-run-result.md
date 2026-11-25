@@ -2,6 +2,8 @@
 
 **What to build:** A test run cannot announce overall success when essential owner-state recovery failed, even when every scenario passed.
 
+**Files:** .scratch/audit-hardening/issues/09-report-recovery-failure-in-run-result.md, .scratch/real-e2e/spec.md, .scratch/real-e2e/work/design/D1-harness.md, e2e/src/safety/session.ts, e2e/src/safety/session.test.ts, e2e/src/report/model.ts, e2e/src/report/markdown.ts, e2e/src/report/report.test.ts, e2e/src/run.ts, e2e/src/run.test.ts, e2e/src/restore-cli.test.ts
+
 **Blocked by:** 07
 
 **Status:** ready-for-agent

@@ -2,6 +2,8 @@
 
 **What to build:** Recovery validates its backup payloads before replacing files or importing defaults, and does not launch Koko against state it knows was restored incorrectly.
 
+**Files:** .scratch/audit-hardening/issues/06-verify-recovery-inputs-before-installing.md, e2e/src/safety/restore.ts, e2e/src/safety/restore.test.ts, e2e/src/restore-cli.test.ts, e2e/src/safety/session.test.ts, e2e/src/safety/fake-mac.ts, .scratch/real-e2e/spec.md, .scratch/real-e2e/issues/02-backup-restore-and-preflight-protect-the-owners-state.md
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

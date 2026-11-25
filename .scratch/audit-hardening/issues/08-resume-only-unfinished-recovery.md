@@ -2,6 +2,8 @@
 
 **What to build:** Recovery can be retried after partial failure or interruption without overwriting work already restored or later changes made by the owner.
 
+**Files:** .scratch/audit-hardening/issues/08-resume-only-unfinished-recovery.md, e2e/src/safety/, e2e/src/restore-cli.ts, e2e/src/restore-cli.test.ts, e2e/src/run.ts, e2e/src/run.test.ts, .scratch/real-e2e/spec.md
+
 **Blocked by:** 07
 
 **Status:** ready-for-agent

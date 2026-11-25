@@ -2,6 +2,8 @@
 
 **What to build:** A qualified newer foreground choice keeps the keyboard instead of being overridden by an older focus effect still waiting to execute.
 
+**Files:** .scratch/audit-hardening/issues/13-new-foreground-intent-supersedes-pending-focus.md, Sources/KokoPlatform/Observing/LiveObservationTriggers.swift, Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift, Sources/KokoPlatform/Engine/Engine+Observing.swift, Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoPlatform/Engine/EffectDispatcher.swift, Sources/KokoCore/Events/Event.swift, Sources/KokoCore/Events/Observation.swift, Sources/KokoPlatform/WindowSystem/WindowSystem.swift, Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift, Tests/KokoPlatformTests/Support/FakeWindowSystem.swift, Tests/KokoPlatformTests/EngineObservingTests.swift, Tests/KokoPlatformTests/EngineDispatchTests.swift, docs/spec/focus-border.md, docs/spec/switching-and-show-all.md, docs/spec/parking-and-rescue.md
+
 **Blocked by:** 12
 
 **Status:** ready-for-agent

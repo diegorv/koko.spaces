@@ -2,6 +2,8 @@
 
 **What to build:** A process call finishes within its documented total bound even when a descendant keeps stdout or stderr open after the direct child exits or times out.
 
+**Files:** .scratch/audit-hardening/issues/19-bound-subprocess-output-drain.md, e2e/src/core/proc.ts, e2e/src/core/proc.test.ts, e2e/src/core/proc-drain.test.ts, e2e/test-support/proc-drain/fixture.ts
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

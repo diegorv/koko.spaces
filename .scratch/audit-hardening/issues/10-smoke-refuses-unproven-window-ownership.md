@@ -2,6 +2,8 @@
 
 **What to build:** Smoke manipulates and closes only terminal windows it can prove it created. When cold-start provenance cannot be established, it refuses instead of treating the sole restored window as test-owned.
 
+**Files:** .scratch/audit-hardening/issues/10-smoke-refuses-unproven-window-ownership.md, scripts/smoke/kk.py, scripts/smoke/setup.py, scripts/smoke/teardown.py, scripts/smoke.sh, scripts/smoke/tests/test_window_ownership.py
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

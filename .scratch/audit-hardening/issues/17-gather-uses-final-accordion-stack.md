@@ -2,6 +2,8 @@
 
 **What to build:** Gathering multiple seated apps into an accordion zone places every affected window using the final stack, not an intermediate stack that existed partway through gathering.
 
+**Files:** .scratch/audit-hardening/issues/17-gather-uses-final-accordion-stack.md, Sources/KokoCore/Workspace/WorkspaceState+Seats.swift, Tests/KokoCoreTests/GatherTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, docs/spec/build-mode-and-templates.md, docs/spec/zones-drag-and-snap.md
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

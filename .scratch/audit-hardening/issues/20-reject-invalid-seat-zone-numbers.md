@@ -2,6 +2,8 @@
 
 **What to build:** A raw seat request with an invalid zone number receives a controlled no-such-zone reply without terminating Koko, including during dry-run.
 
+**Files:** .scratch/audit-hardening/issues/20-reject-invalid-seat-zone-numbers.md, Sources/KokoCore/Command/CommandResolver.swift, Tests/KokoCoreTests/CommandResolverTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, docs/spec/cli.md
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

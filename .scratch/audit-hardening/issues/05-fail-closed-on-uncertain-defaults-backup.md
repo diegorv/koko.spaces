@@ -2,6 +2,8 @@
 
 **What to build:** Failure to capture or inspect defaults is reported as uncertainty, never as proof that the owner's defaults domain was absent. A run does not start destructive setup without a trustworthy backup.
 
+**Files:** .scratch/audit-hardening/issues/05-fail-closed-on-uncertain-defaults-backup.md, e2e/src/safety/backup.ts, e2e/src/safety/restore.ts, e2e/src/safety/fake-mac.ts, e2e/src/safety/backup.test.ts, e2e/src/safety/restore.test.ts, e2e/src/safety/session.test.ts, .scratch/real-e2e/issues/02-backup-restore-and-preflight-protect-the-owners-state.md, .scratch/real-e2e/spec.md
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

@@ -2,6 +2,8 @@
 
 **What to build:** A fatal input refusal escapes probe-local measurement handling, aborts the run with its original reason and prevents later experiments from being reported as successful.
 
+**Files:** .scratch/audit-hardening/issues/04-propagate-fatal-probe-refusals.md, e2e/src/probe/probes/p14-drag-pacing-near-divider.ts, e2e/src/probe/kit.ts, e2e/src/probe/run-probe.ts, e2e/src/probe/probe.test.ts, e2e/src/probe/probe-bodies.test.ts, e2e/src/drivers/kh.test.ts
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

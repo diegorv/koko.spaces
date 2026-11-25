@@ -2,6 +2,8 @@
 
 **What to build:** A precise event contract identifying when a newer foreground choice invalidates older queued focus without confusing observations, background notifications or Koko's own effects with user intent.
 
+**Files:** .scratch/audit-hardening/issues/12-decide-foreground-focus-supersession.md, docs/spec/switching-and-show-all.md, docs/spec/parking-and-rescue.md
+
 **Blocked by:** none
 
 **Status:** needs-info

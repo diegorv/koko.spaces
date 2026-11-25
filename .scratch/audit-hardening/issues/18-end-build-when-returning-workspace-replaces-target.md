@@ -2,6 +2,8 @@
 
 **What to build:** When returning-workspace assignment replaces the workspace on the build display, build mode ends instead of silently redirecting its panel and later edits to the replacement workspace.
 
+**Files:** .scratch/audit-hardening/issues/18-end-build-when-returning-workspace-replaces-target.md, Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift, Tests/KokoCoreTests/DisplayChangeKeepsWorkspacesTests.swift, Tests/KokoPlatformTests/EngineEveryDisplayTests.swift, docs/spec/build-mode-and-templates.md, docs/spec/displays.md
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

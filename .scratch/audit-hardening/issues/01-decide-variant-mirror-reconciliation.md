@@ -2,6 +2,8 @@
 
 **What to build:** An approved recovery contract that distinguishes an outdated settings mirror from an intentional offline edit without silently discarding successfully persisted arrangements.
 
+**Files:** .scratch/audit-hardening/issues/01-decide-variant-mirror-reconciliation.md, .scratch/audit-hardening/issues/02-preserve-arrangements-after-mirror-write-failure.md, docs/spec/persistence-and-recovery.md
+
 **Blocked by:** none
 
 **Status:** needs-info

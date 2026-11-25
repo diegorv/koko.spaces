@@ -2,6 +2,8 @@
 
 **What to build:** Once owner activity or a termination signal aborts a run, no later experimental action in the current step can reach an external driver. Required release and explicitly scoped recovery remain available.
 
+**Files:** .scratch/audit-hardening/issues/03-stop-experimental-actions-after-abort.md, e2e/src/run.ts, e2e/src/run.test.ts, e2e/src/safety/session.ts, e2e/src/safety/session.test.ts, e2e/src/safety/owner.ts, e2e/src/safety/owner.test.ts, e2e/src/core/proc.ts, e2e/src/core/proc.test.ts, e2e/src/core/guard.ts, e2e/src/core/guard.test.ts, e2e/src/drivers/wire.ts, e2e/src/drivers/wire.test.ts, e2e/src/drivers/kh.ts, e2e/src/drivers/kh.test.ts, e2e/src/drivers/apps.ts, e2e/src/drivers/apps.test.ts, e2e/src/drivers/desktop.ts, e2e/src/drivers/desktop.test.ts, e2e/src/drivers/koko.ts, e2e/src/drivers/koko.test.ts, e2e/src/safety/restore.ts, e2e/src/safety/restore.test.ts, e2e/src/restore-cli.ts, e2e/src/restore-cli.test.ts, e2e/src/probe/run-probe.ts, e2e/src/probe/probe.test.ts, .scratch/real-e2e/spec.md, .scratch/real-e2e/work/design/D1-harness.md
+
 **Blocked by:** none
 
 **Status:** ready-for-agent

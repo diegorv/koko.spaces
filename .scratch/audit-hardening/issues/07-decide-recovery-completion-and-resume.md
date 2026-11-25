@@ -2,6 +2,8 @@
 
 **What to build:** An approved recovery contract that keeps unfinished owner-state restoration retryable without replaying completed work over subsequent owner changes.
 
+**Files:** .scratch/audit-hardening/issues/07-decide-recovery-completion-and-resume.md, .scratch/real-e2e/spec.md
+
 **Blocked by:** none
 
 **Status:** needs-info
