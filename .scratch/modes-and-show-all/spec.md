@@ -22,4 +22,14 @@ Origin: the 2026-11-24 audit of the CLI and hotkeys (`work/audit-findings.md`, f
 4. Replies: `focusOnly` only when nothing else happened, `changed` true when a mode ended, and a list of what ended (`ended: ["showAll", "buildMode", "namePrompt"]`)? [Yes.]
 5. During show all, `send` without `--window`: refuse, or use the clicked window? [Use the window that has the keyboard; refuse when that is not a tracked window.]
 
-Once answered, this becomes Issues with tests first.
+## Owner decisions, 2026-11-25
+
+All answered with Claude's recommendation:
+
+1. Show all gets an explicit off: ⌃⌥⌘0 toggles it, and `koko show-all --off`. Commands that would move windows during show all are refused with a hint, as `zone` is today. (The survey said ⌃⌥⌘A by mistake; show all is ⌃⌥⌘0, `HotkeySettings.swift:55`.)
+2. Build mode ends only by ⌃⌥⌘M, Esc, Done or a switch on the build display itself; actions on another display leave it alone.
+3. ⌘Tab/Dock pulling a parked window into the workspace being built is kept; the panel says so and the HUD names the window.
+4. Replies: `changed: true` when a mode ended, an `ended` list (`["showAll", "buildMode", "namePrompt"]`), and `focusOnly` only when nothing else happened.
+5. The send hotkey during show all uses the window that has the keyboard; refused with a HUD when that window is not tracked. (The CLI already requires `--window`.)
+
+Next: write the Issues with tests first.

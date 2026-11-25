@@ -1,6 +1,6 @@
 # The CLI names its targets
 
-**Status:** ready (defaults taken by Claude while the owner slept, 2026-11-24; to confirm)
+**Status:** ready (defaults taken by Claude while the owner slept, 2026-11-24; confirmed by the owner, 2026-11-25)
 
 Origin: the 2026-11-24 audit of the CLI and hotkeys (`work/audit-findings.md`, from `.scratch/workspace-move-swap/work/`), after the owner's principle: a command does what it says, never an implicit side effect. Owner's order: second of the four audit features, after explicit-seats.
 
@@ -44,6 +44,12 @@ The owner asked for "all the CLI Issues, in sequence" before going to sleep, wit
 6. Yes: a workspace or variant name of digits only is refused by `rename`, `new --name`, `variant-add` and `variant-rename`.
 7. Yes: every mutation reply names what it acted on (workspace, window, variant).
 8. Yes: `send` to a workspace shown on another display keeps moving the window there; the reply's messages say so.
+
+## Owner decisions, 2026-11-25
+
+- Defaults 1, 2 and 4–8: confirmed as merged.
+- Default 3: yes. `template`, `variant*`, `save`, `seat` and `unseat` take `--workspace <ws>`, reaching hidden workspaces too; refused when a window would have to move and that workspace is not shown. `--variant` stays optional on `seat`/`unseat` (the active one by default; `acted` names it), per explicit-seats question 6. New Issue to write.
+- Default 8, HUD: yes. When a `send` (hotkey included) moves a window to a workspace on another display, the HUD says so too, as the reply's message does. New Issue to write.
 
 ## Issues
 

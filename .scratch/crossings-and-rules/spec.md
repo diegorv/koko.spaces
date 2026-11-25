@@ -23,4 +23,15 @@ Origin: the 2026-11-24 audit of the CLI and hotkeys (`work/audit-findings.md`, f
 5. `koko delete` requires `--into <workspace>` for its windows? [Yes; the menu's alert already names one.]
 6. Replug taking back a workspace the user moved: keep (ADR-0010) or only when that workspace is hidden? [Only when hidden.]
 
-Once answered, this becomes Issues with tests first.
+## Owner decisions, 2026-11-25
+
+All answered with Claude's recommendation:
+
+1. The owner's own drag across displays joins that display's workspace; a move by another app or macOS is put back, with a HUD line.
+2. A crossing keeps the window's placements in the other variants and configurations; only the active placement changes.
+3. Rules and preferred displays follow the workspace, not its number; `koko delete` removes them and the reply lists what it removed. (Reorder, move-swap Issue 03, also moves them with the workspace.)
+4. A ruled app's new window joins its workspace without switching a display or taking the keyboard, with a HUD line; a per-rule `--switch` keeps today's behavior for that rule.
+5. `koko delete` requires `--into <workspace>` for its windows.
+6. A replug takes back a workspace only when it is hidden; one the owner moved stays where it is. This changes ADR-0010: amend it.
+
+Next: write the Issues with tests first.

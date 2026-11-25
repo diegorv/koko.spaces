@@ -24,4 +24,15 @@ A seat is a durable rule ("this app's windows go to zone n of this variant"), bu
 5. `send` into a workspace that seats the app: put it in the seat zone, or where it was placed last in that workspace? [Seat zone is fine, but the reply and HUD say "zone n (seat)".]
 6. Variant and workspace targets in `seat`/`unseat`/`template`/`save`: required in the CLI? [Covered by explicit-cli; the reply names workspace, variant and configuration either way.]
 
-Once answered, this becomes Issues with tests first.
+## Owner decisions, 2026-11-25
+
+All answered with Claude's recommendation:
+
+1. A snap places only; it records no seat. Seats come from `koko seat`, the build panel, or an explicit `koko zone --seat`.
+2. A drop, send or crossing never changes or deletes a seat.
+3. Gather becomes explicit: `koko variant <n> --gather`; the build panel asks before gathering.
+4. A seated app's new window on a workspace shown on the other display goes there without taking the keyboard, with a HUD line.
+5. `send` into a workspace that seats the app puts it in the seat zone; the reply and HUD say "zone n (seat)".
+6. `--workspace` on `seat`/`unseat`/`template`/`save` (decided in explicit-cli, default 3); `--variant` optional, the active one by default, named in `acted`.
+
+Next: write the Issues with tests first.
