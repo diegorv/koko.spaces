@@ -14,7 +14,7 @@ What to decide and change (test first, in `kh`'s own selftest and `kh.test.ts`):
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Comments
 
