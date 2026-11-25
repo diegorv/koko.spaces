@@ -15,6 +15,8 @@ Either way, change only the acceptance text and, if the second, the drill's comp
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** resolved
 
 ## Comments
+
+- 2026-11-25, owner decision: the first option. `snapshot.json` may differ after the relaunch, as `state.json` may, with the restore's sha line as the evidence. Issue 07's step 4.5 is changed to say so; the drill's code is unchanged, and koko's behaviour is as designed.

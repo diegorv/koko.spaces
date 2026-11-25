@@ -121,7 +121,7 @@ Part B, the run (about 40 minutes):
    2. A new `E2E_LIVE=1 bun run e2e --only harness-00` must refuse with the pending-backup message.
    3. `bun run e2e:restore --dry-run`, then `bun run e2e:restore`.
    4. Its output must show every file's sha256 equal to the manifest before it relaunches koko.
-   5. `cmp` each restored file against its copy in `~/Library/Application Support/koko-spaces-e2e/done/<runId>/`. `settings.json` and `snapshot.json` must match. `state.json` matches unless koko wrote it after the relaunch; then the restore's sha line, printed before the relaunch, is the evidence, and Comments say so.
+   5. `cmp` each restored file against its copy in `~/Library/Application Support/koko-spaces-e2e/done/<runId>/`. `settings.json` must match. `state.json` and `snapshot.json` match unless koko wrote them after the relaunch (koko rewrites `snapshot.json`, with its pid, at every launch); then the restore's sha line, printed before the relaunch, is the evidence, and Comments say so.
    6. `defaults export dev.diegorv.koko-spaces -` must equal the backup's export.
 5. After the probe run, on a branch in its own worktree:
    - commit the regenerated `e2e/probed.md` and `e2e/src/drivers/app-catalog.probed.ts`;
@@ -152,7 +152,7 @@ Part B, the run (ticked by the session, with evidence in Comments):
 - [x] cli-evolution 01–15 merged, installed and past its Release gate; real-e2e 01–06 and Part A merged; `main` installed with `scripts/install.sh`; Chrome quit; the Mac left in arrangement A.
 - [x] `harness-00` passes. Report path in Comments.
 - [x] `harness-01` passes: the owner's files are back by sha256, koko is relaunched, the macOS settings are restored, and the leftovers are empty (no window left un-re-homed). Report path in Comments.
-- [ ] Crash drill passes as in Part B step 4, with the `cmp` and `defaults` results in Comments.
+- [x] Crash drill passes as in Part B step 4, with the `cmp` and `defaults` results in Comments.
 - [x] `bun run e2e:probe` ran to its end. Report path in Comments. The regenerated `probed.md` and `app-catalog.probed.ts` (and `KEY_MODIFIER_EVENTS` if changed) are merged.
 - [ ] Every probe P01–P15 and X1–X6 has an answer in `e2e/probed.md`, or the owner closed it on purpose (recorded in Comments).
 - [x] Every failure is filed `needs-triage` as a koko bug, a harness bug or drift, and linked in Comments.
@@ -187,3 +187,5 @@ Part B, the run (ticked by the session, with evidence in Comments):
   - Box 6, not ticked. No answer: P02 and P13 ([Issue 23](23-kh-reads-the-system-wide-focus-so-it-cannot-see-kokos-prompt-field.md)), P14 and X1 ([Issue 22](22-kh-mouse-drag-gives-up-on-a-window-that-follows-one-step-behind.md)). Misread or half done: P06, P05's "Doesn't fit" and X3 ([Issue 24](24-probe-bodies-p05-p06-and-x3-misread-the-desk.md)); X5's pointer count (no drag ran, Issue 22). P07 found 3 of 10 grab points; its two suite drags hit Issue 22. P15 answered "not exercised" (155 s run, 600 s screensaver), which the table accepts; live run 2 records it again.
   - Box 7: [21](21-the-crash-drill-expects-snapshot-json-byte-equal-after-koko-relaunched.md) (drift), [22](22-kh-mouse-drag-gives-up-on-a-window-that-follows-one-step-behind.md), [23](23-kh-reads-the-system-wide-focus-so-it-cannot-see-kokos-prompt-field.md) (drift), [24](24-probe-bodies-p05-p06-and-x3-misread-the-desk.md), [25](25-the-throwaway-chrome-profile-stays-after-a-run.md) (harness bugs), all `needs-triage`. No koko bug was found.
   - Box 8, not ticked: both probe runs left their throwaway Chrome profile in `$TMPDIR/koko-e2e-<runId>/chrome-profile/` while the report said "Other: none" ([Issue 25](25-the-throwaway-chrome-profile-stays-after-a-run.md)). Everything else held: files back by sha256, settings restored, windows re-homed, no suite app running (no Chrome, ChatGPT or `KokoE2EWindow` process).
+
+- 2026-11-25, owner decision on [Issue 21](21-the-crash-drill-expects-snapshot-json-byte-equal-after-koko-relaunched.md): `snapshot.json` is treated as `state.json` is. Step 4.5 now lets it differ when koko wrote it after the relaunch. Live run 1's drill (`20261124-150424-4c0bbbd`) meets the new text: the only difference is `"pid"`, the displaced copy equals the backup, and the restore printed "every sha256 matches" before the relaunch. The crash drill box is ticked.
