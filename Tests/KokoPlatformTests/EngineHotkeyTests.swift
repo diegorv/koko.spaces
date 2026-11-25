@@ -227,6 +227,43 @@ struct EngineHotkeyTests {
         #expect(windowSystem.calls.suffix(2) == [.restore(textEdit21, externalLeftHalf), .focus(textEdit21)])
     }
 
+    @Test func `on arrangement A, ⌃⌥⌘⇧2 from the MacBook sends the window to the AW2724HF and the HUD says so`() async {
+        let windowSystem = FakeWindowSystem(apps: [
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 11,
+                        frame: Frame(x: 40, y: 60, width: 800, height: 500))
+                ])),
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.TextEdit"), pid: 502, processStart: 5_020,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 21,
+                        frame: Frame(x: -100, y: -900, width: 800, height: 500))
+                ])),
+        ])
+        let named = OwnerDisplays.arrangementA.map { display in
+            var display = display
+            display.name = display.isMain ? "Built-in Retina Display" : "AW2724HF"
+            return display
+        }
+        let engine = makeEngine(windowSystem: windowSystem, displays: named)
+        trustSource.report(true)
+        await engine.launching?.value
+
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        registry.press(Hotkey(keyCode: digitKeyCodes[1], modifiers: hyper.union(.shift)))
+        engine.finish()
+        await engine.run()
+
+        #expect(engine.state.windows.values.first { $0.binding.windowID == 11 }?.display == OwnerDisplays.externalID)
+        #expect(hud.announcements == [Engine.grantTip, "com.apple.Terminal moved to AW2724HF"])
+    }
+
     @Test
     func
         `on arrangement A, ⌃⌥⌘⇧→ writes the moved desk before the restores, moves the window to the other display with the keyboard, parks the hidden workspace's and announces what the MacBook shows`()

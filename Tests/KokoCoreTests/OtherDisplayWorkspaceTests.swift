@@ -97,12 +97,13 @@ struct OtherDisplayWorkspaceTests {
         let effects = state.handle(.sendFrontWindow(toNumber: 2))
 
         expectInvariantsHold(state)
-        #expect(effects.count == 2)
+        #expect(effects.count == 3)
         guard case .restore(key, _, _)? = effects.first else {
             Issue.record("the send does not start with window 1's restore: \(effects)")
             return
         }
-        #expect(effects.last == .activateKoko)
+        #expect(
+            Array(effects.dropFirst()) == [.announce("com.apple.Terminal moved to \(external.key)"), .activateKoko])
         #expect(state.workspaces.first { $0.id == workspace2 }?.members.values.map(\.window) == [key])
         #expect(state.windows[key]?.display == external)
         #expect(state.desk == before.desk)

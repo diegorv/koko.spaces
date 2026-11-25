@@ -918,6 +918,8 @@ struct EngineRequestTests {
         let count = try #require(before.split(separator: ":").last.flatMap { Int($0) })
         let calls = windowSystem.calls.count
 
+        let moved = "com.apple.Terminal moved to AW2724HF"
+
         let byKey = await engine.reply(
             to: .send(workspace: "2", window: key.rawValue, isDryRun: isDryRun, ifRevision: nil), app: app)
         await engine.waitForEffects()
@@ -931,9 +933,10 @@ struct EngineRequestTests {
                         .init(
                             changed: true, revision: isDryRun ? before : "68444:\(count + 1)", isDryRun: isDryRun,
                             isFocusOnly: false, display: OwnerDisplays.externalID.key,
-                            messages: ["window \(key.rawValue) (com.apple.Terminal) moved to AW2724HF"], workspace: nil,
-                            acted: on(workspace: 2, window: terminal)))))
+                            messages: [moved], workspace: nil, acted: on(workspace: 2, window: terminal)))))
         #expect(windowSystem.calls.count == calls + (isDryRun ? 0 : 1))
+        // The rule's announce, which the HUD shows for a real run only.
+        #expect(hud.announcements.filter { $0 == moved }.count == (isDryRun ? 0 : 1))
         guard isDryRun else { return }
 
         let front = await engine.reply(to: .send(workspace: "2", isDryRun: true, ifRevision: nil), app: app)
@@ -942,7 +945,7 @@ struct EngineRequestTests {
             Issue.record("not a mutation reply: \(front)")
             return
         }
-        #expect(mutation.messages == ["window \(key.rawValue) (com.apple.Terminal) moved to AW2724HF"])
+        #expect(mutation.messages == [moved])
         #expect(mutation.acted == on(workspace: 2, window: terminal))
     }
 
@@ -958,8 +961,7 @@ struct EngineRequestTests {
         let key = try #require(found ?? nil)
         await engine.waitForEffects()
         let said = [
-            "window \(key.rawValue) (com.apple.Terminal) moved to AW2724HF",
-            "com.apple.Terminal went to zone 2 (seat) of Workspace 2",
+            "com.apple.Terminal moved to AW2724HF", "com.apple.Terminal went to zone 2 (seat) of Workspace 2",
         ]
 
         let byKey = await engine.reply(

@@ -616,7 +616,6 @@ struct CommandResolverTests {
 
         let toSpare = on(spare, in: state, window: terminalWindow)
         let toTwo = on(workspace2, in: state, window: terminalWindow)
-        let moved = ["window 1 (com.apple.Terminal) moved to \(external.key)"]
         #expect(
             CommandResolver.resolveSend(window: 1, workspace: "id:10", in: state)
                 == resolved([.sendWindow(terminal, to: spare)], endingOn: nil, acted: toSpare))
@@ -625,7 +624,7 @@ struct CommandResolverTests {
                 == resolved([.sendWindow(terminal, to: spare)], endingOn: nil, acted: toSpare))
         #expect(
             CommandResolver.resolveSend(window: 1, workspace: "2", in: state)
-                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external, messages: moved, acted: toTwo))
+                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external, acted: toTwo))
         #expect(
             CommandResolver.resolveSend(window: 1, workspace: "Nope", in: state)
                 == .failure(
@@ -640,7 +639,7 @@ struct CommandResolverTests {
                 == resolved([.sendWindow(terminal, to: spare)], endingOn: macBook, acted: toSpare))
         #expect(
             CommandResolver.resolveSend(window: 1, workspace: "2", in: state)
-                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external, messages: moved, acted: toTwo))
+                == resolved([.sendWindow(terminal, to: workspace2)], endingOn: external, acted: toTwo))
     }
 
     @Test func `send with a key to the window's own workspace answers changed false`() {
@@ -1941,19 +1940,28 @@ struct CommandResolverTests {
                 == .failure(CommandReply.Failure(code: .refused, message: "no zones to save", choices: [])))
     }
 
-    @Test func `a send to a workspace shown on another display says the window moved there`() throws {
+    @Test func `a send to a workspace shown on another display leaves the moved line to the send rule`() throws {
         var state = frontDesk()
         let index = try #require(state.displays.firstIndex { $0.id == external })
         state.displays[index].name = "AW2724HF"
+        func announces(_ resolved: CommandResolver.Resolved) -> [Effect] {
+            var sent = state
+            return resolved.events.flatMap { sent.handle($0) }.filter { if case .announce = $0 { true } else { false } }
+        }
 
-        #expect(
-            try CommandResolver.resolveSend(window: 1, workspace: "2", in: state).get().messages
-                == ["window 1 (com.apple.Terminal) moved to AW2724HF"])
-        #expect(
-            try CommandResolver.resolveSend(workspace: "1", in: state).get().messages
-                == ["window 2 (com.apple.Notes) moved to \(macBook.key)"])
-        #expect(try CommandResolver.resolveSend(window: 1, workspace: "3", in: state).get().messages == [])
-        #expect(try CommandResolver.resolveSend(window: 1, workspace: "1", in: state).get().messages == [])
-        #expect(try CommandResolver.resolveSend(workspace: "3", in: state).get().messages == [])
+        let byKey = try CommandResolver.resolveSend(window: 1, workspace: "2", in: state).get()
+        #expect(byKey.messages == [])
+        #expect(announces(byKey) == [.announce("com.apple.Terminal moved to AW2724HF")])
+        let front = try CommandResolver.resolveSend(workspace: "1", in: state).get()
+        #expect(front.messages == [])
+        #expect(announces(front) == [.announce("com.apple.Notes moved to \(macBook.key)")])
+        for resolved in [
+            try CommandResolver.resolveSend(window: 1, workspace: "3", in: state).get(),
+            try CommandResolver.resolveSend(window: 1, workspace: "1", in: state).get(),
+            try CommandResolver.resolveSend(workspace: "3", in: state).get(),
+        ] {
+            #expect(resolved.messages == [])
+            #expect(announces(resolved) == [])
+        }
     }
 }

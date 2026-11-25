@@ -158,7 +158,7 @@ Two displays; the owner wants workspace 2 on the second display in Halves, Safar
    koko send 2 --window 57 --if-rev 68444:16 --json
    ```
 
-   Each reply's `acted` names the window and workspace 2, for example `{"window":{"app":"com.apple.Safari","key":41},"workspace":{"id":<workspace 2's id>,"name":…,"number":2}}`. A window that was on the main display also gets a line in `messages`, "window 41 (com.apple.Safari) moved to <second display name>": workspace 2 is shown there, so the window moves to that display.
+   Each reply's `acted` names the window and workspace 2, for example `{"window":{"app":"com.apple.Safari","key":41},"workspace":{"id":<workspace 2's id>,"name":…,"number":2}}`. A window that was on the main display also gets a line in `messages`, "com.apple.Safari moved to <second display name>", which the HUD shows too: workspace 2 is shown there, so the window moves to that display.
 
 5. Put them in zones 1 and 2.
 

@@ -170,7 +170,7 @@ package enum CommandResolver {
     /// rule's own guard). A send to the front window's own workspace
     /// resolves to no events. During show all a send goes through, as the
     /// hotkey's does. `display` is the target display, also when the window
-    /// lands on another one, which a line of the reply names (`movedLine`).
+    /// lands on another one, which the rule itself announces.
     package static func resolveSend(
         workspace workspaceSelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
@@ -188,7 +188,6 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: isOwnWorkspace ? [] : [.sendFrontWindow(toNumber: number)],
-                messages: isOwnWorkspace ? [] : movedLine(window, to: workspace, in: state),
                 resolution: CommandResolution(
                     display: display, isFocusOnly: false, acted: acted(workspace, window: window))))
     }
@@ -226,8 +225,8 @@ package enum CommandResolver {
     /// the workspace, by any selector, so an unnumbered workspace is reached
     /// by `id:`. A send to the window's own workspace resolves to no events.
     /// `display` is the display that shows the window afterwards
-    /// (`displayAfterSend`), nil when it ends up parked; a display other
-    /// than the window's own is named in a line of the reply (`movedLine`).
+    /// (`displayAfterSend`), nil when it ends up parked; the rule itself
+    /// announces a display other than the window's own.
     package static func resolveSend(
         window key: Int, workspace workspaceSelector: String, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
@@ -254,7 +253,6 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: isOwnWorkspace ? [] : [.sendWindow(windowKey, to: workspace.id)],
-                messages: isOwnWorkspace ? [] : movedLine(window, to: workspace, in: state),
                 resolution: CommandResolution(
                     display: state.displayAfterSend(of: windowKey, toWorkspaceAt: target), isFocusOnly: false,
                     acted: acted(workspace, window: window))))
@@ -345,19 +343,6 @@ package enum CommandResolver {
             return .failure(refused("window \(key) is left alone"))
         }
         return .success(sendable)
-    }
-
-    /// The line of a send whose window lands on a display other than its
-    /// own (`TrackedWindow.display`): the one that shows `workspace`. A send
-    /// to a hidden workspace, or to one the window's own display shows, has
-    /// none.
-    private static func movedLine(
-        _ window: CommandReply.Window, to workspace: Workspace, in state: WorkspaceState
-    ) -> [String] {
-        guard let own = state.windows[WindowKey(rawValue: window.key)]?.display,
-            let shownOn = state.desk.shown.first(where: { $0.value == workspace.id })?.key, shownOn != own
-        else { return [] }
-        return ["window \(window.key) (\(window.app)) moved to \(displayName(shownOn, in: state))"]
     }
 
     /// The reply's `acted` for `workspace`, as the state names it, with

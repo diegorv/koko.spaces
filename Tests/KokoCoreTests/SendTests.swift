@@ -283,6 +283,9 @@ struct SendTests {
     private let notesOnTheExternal = Frame(x: -142, y: -950, width: 960, height: 630)
     /// Where a window parks on the AW2724HF in arrangement A: its bottom-right corner.
     private let externalCorner = CGPoint(x: 1677, y: -1)
+    /// What a send of a Terminal window from the MacBook to the AW2724HF's
+    /// workspace announces; the fixture's displays have no name.
+    private var terminalMoved: Effect { .announce("com.apple.Terminal moved to \(external.key)") }
 
     /// `frame`, on the MacBook, mapped proportionally from the MacBook's
     /// visible frame into the AW2724HF's, in arrangement A.
@@ -331,7 +334,7 @@ struct SendTests {
         expectInvariantsHold(state)
         #expect(
             effects == [
-                .restore(window: key(1), binding: terminal11, frame: mapped),
+                .restore(window: key(1), binding: terminal11, frame: mapped), terminalMoved,
                 .focus(window: key(2), binding: terminal12),
             ])
         let source = try #require(state.workspaces.first { $0.id == workspace1 })
@@ -360,7 +363,8 @@ struct SendTests {
         expectInvariantsHold(state)
         #expect(
             effects == [
-                .restore(window: key(2), binding: terminal12, frame: onTheExternal(vimFrame)), .activateKoko,
+                .restore(window: key(2), binding: terminal12, frame: onTheExternal(vimFrame)), terminalMoved,
+                .activateKoko,
             ])
         #expect(state.workspaces.first { $0.id == workspace1 }?.members.isEmpty == true)
         #expect(state.workspaces.first { $0.id == workspace2 }?.members.count == 3)
@@ -426,7 +430,7 @@ struct SendTests {
         let toTheExternal = state.handle(.sendFrontWindow(toNumber: 2))
 
         expectInvariantsHold(state)
-        #expect(toTheExternal == [.restore(window: key(2), binding: terminal12, frame: mapped)])
+        #expect(toTheExternal == [.restore(window: key(2), binding: terminal12, frame: mapped), terminalMoved])
         #expect(state.windows[key(2)]?.display == external)
         #expect(state.desk.view == .showingAll)
 
@@ -441,6 +445,58 @@ struct SendTests {
         #expect(notes.members[member(2)]?.window == key(2))
         #expect(state.windows[key(2)]?.display == external)
         #expect(state.windows[key(2)]?.visibility == .shown(frame: mapped))
+    }
+
+    @Test
+    func
+        `a send that lands the window on another display announces it there, by hotkey and by key, and one that does not stays silent`()
+        throws
+    {
+        var state = twoDisplays()
+        let index = try #require(state.displays.firstIndex { $0.id == external })
+        state.displays[index].name = "AW2724HF"
+        let moved = Effect.announce("com.apple.Terminal moved to AW2724HF")
+        func announces(_ effects: [Effect]) -> [Effect] {
+            effects.filter { if case .announce = $0 { true } else { false } }
+        }
+
+        var byHotkey = state
+        #expect(
+            byHotkey.handle(.sendFrontWindow(toNumber: 2)) == [
+                .restore(window: key(1), binding: terminal11, frame: onTheExternal(terminalFrame)), moved,
+                .focus(window: key(2), binding: terminal12),
+            ])
+        expectInvariantsHold(byHotkey)
+
+        var byKey = state
+        #expect(
+            byKey.handle(.sendWindow(key(2), to: workspace2)) == [
+                .restore(window: key(2), binding: terminal12, frame: onTheExternal(vimFrame)), moved,
+            ])
+        expectInvariantsHold(byKey)
+
+        // A display with no name is named by its key.
+        var fromTheExternal = state
+        _ = fromTheExternal.handle(.activated(pid: 502, focusedWindow: 21))
+        #expect(
+            announces(fromTheExternal.handle(.sendFrontWindow(toNumber: 1)))
+                == [.announce("com.apple.Notes moved to \(macBook.key)")])
+        expectInvariantsHold(fromTheExternal)
+
+        var toHidden = state
+        #expect(announces(toHidden.handle(.sendFrontWindow(toNumber: 3))) == [])
+        #expect(announces(toHidden.handle(.sendWindow(key(2), to: workspace3))) == [])
+        expectInvariantsHold(toHidden)
+
+        // Notes' window, parked from the AW2724HF, comes back to the workspace
+        // the AW2724HF shows: its own display, so nothing is announced.
+        var sameDisplay = state
+        _ = sameDisplay.handle(.sendWindow(key(3), to: workspace3))
+        let back = sameDisplay.handle(.sendWindow(key(3), to: workspace2))
+        #expect(back.count == 1)
+        #expect(announces(back) == [])
+        #expect(sameDisplay.windows[key(3)]?.display == external)
+        expectInvariantsHold(sameDisplay)
     }
 
     // MARK: sendWindow
@@ -475,7 +531,8 @@ struct SendTests {
         let effects = state.handle(.sendWindow(key(2), to: workspace2))
 
         expectInvariantsHold(state)
-        #expect(effects == [.restore(window: key(2), binding: terminal12, frame: onTheExternal(vimFrame))])
+        #expect(
+            effects == [.restore(window: key(2), binding: terminal12, frame: onTheExternal(vimFrame)), terminalMoved])
         let target = try #require(state.workspaces.first { $0.id == workspace2 })
         #expect(target.members[member(2)]?.window == key(2))
         #expect(
@@ -494,7 +551,8 @@ struct SendTests {
         let back = state.handle(.sendWindow(key(1), to: workspace2))
 
         expectInvariantsHold(state)
-        #expect(back == [.restore(window: key(1), binding: terminal11, frame: onTheExternal(terminalFrame))])
+        #expect(
+            back == [.restore(window: key(1), binding: terminal11, frame: onTheExternal(terminalFrame)), terminalMoved])
         #expect(state.workspaces.first { $0.id == workspace2 }?.members[member(1)]?.window == key(1))
         #expect(state.windows[key(1)]?.display == external)
         #expect(state.windows[key(1)]?.visibility == .shown(frame: onTheExternal(terminalFrame)))
@@ -567,7 +625,8 @@ struct SendTests {
             if isSeated, case .shown(let zoned) = state.windows[key(2)]?.visibility {
                 restored = zoned
             }
-            #expect(effects == [.restore(window: key(2), binding: terminal12, frame: restored)] + seatLine)
+            #expect(
+                effects == [.restore(window: key(2), binding: terminal12, frame: restored), terminalMoved] + seatLine)
             #expect(state.workspaces.first { $0.id == workspace2 }?.members[member(2)]?.window == key(2))
             #expect(state.windows[key(2)]?.display == external)
         }

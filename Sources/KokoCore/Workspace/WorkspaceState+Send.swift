@@ -83,13 +83,17 @@ extension WorkspaceState {
     /// effect. To the workspace a display shows it is restored there, at its
     /// frame mapped into that display (`frame(_:mappedOnto:)`), with a free
     /// placement there, and it takes that display as its own (ADR-0010).
-    /// When the target workspace seats the window's app, the placement is
-    /// that zone instead, and a restore puts it at its `zoneFrame` there; a
-    /// parked one is restored to the zone by the next switch. Such a send
-    /// also announces "<app> went to zone <n> (seat) of <workspace name>"
-    /// after the window's move (explicit-seats owner decision 5), n counted
-    /// as `zone(_:on:)` counts and the app named by its bundle id, since the
-    /// state keeps no app name. No seat changes (`moveMember`). The
+    /// When that display is not the window's own (`TrackedWindow.display`
+    /// before the move), it announces "<app> moved to <display name>" after
+    /// the restore (explicit-cli owner decision on default 8), the display
+    /// named by `Display.name`, else its key. When the target workspace
+    /// seats the window's app, the placement is that zone instead, and a
+    /// restore puts it at its `zoneFrame` there; a parked one is restored to
+    /// the zone by the next switch. Such a send also announces "<app> went
+    /// to zone <n> (seat) of <workspace name>" after those (explicit-seats
+    /// owner decision 5), n counted as `zone(_:on:)` counts. Both name the
+    /// app by its bundle id, since the state keeps no app name. No seat
+    /// changes (`moveMember`). The
     /// membership is per window, so another window of the same app stays.
     /// During show all nothing is parked (invariant 5): a window sent to a
     /// hidden workspace stays shown until show all ends, and one sent to a
@@ -118,9 +122,12 @@ extension WorkspaceState {
         {
             placed = zoned
         }
-        if shownOn != nil {
+        if let shownOn {
             windows[key]?.visibility = .shown(frame: placed)
-            return [.restore(window: key, binding: window.binding, frame: placed)] + seatLine
+            let movedLine: [Effect] =
+                shownOn.id == window.display
+                ? [] : [.announce("\(member.app.rawValue) moved to \(shownOn.name ?? shownOn.id.key)")]
+            return [.restore(window: key, binding: window.binding, frame: placed)] + movedLine + seatLine
         }
         guard desk.view != .showingAll, isShown else { return seatLine }
         windows[key]?.visibility = .parked(lastShown: frame)

@@ -739,11 +739,12 @@ struct SeatsTests {
         expectInvariantsHold(state)
         let externalLeft = Frame(x: -242, y: -1_050, width: 960, height: 1_050)
         #expect(
-            Array(effects.prefix(2)) == [
+            Array(effects.prefix(3)) == [
                 .restore(window: key(1), binding: TwoDisplayDesk.terminal11, frame: externalLeft),
+                .announce("com.apple.Terminal moved to \(external.key)"),
                 .announce("com.apple.Terminal went to zone 1 (seat) of Workspace 2"),
             ])
-        #expect(effects.filter { if case .announce = $0 { true } else { false } }.count == 1)
+        #expect(effects.filter { if case .announce = $0 { true } else { false } }.count == 2)
         #expect(placement(state, 1, in: aw) == .zone(id: zone, display: external))
         #expect(state.windows[key(1)]?.visibility == .shown(frame: externalLeft))
     }
