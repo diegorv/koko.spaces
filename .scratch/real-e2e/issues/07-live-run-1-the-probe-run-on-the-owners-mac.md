@@ -29,7 +29,7 @@ The Issue is resolved when every probe below has an answer recorded in `e2e/prob
 
 **Blocked by:** 02, 05, 06
 
-**Status:** ready-for-human
+**Status:** resolved
 
 **Notes:**
 
@@ -154,9 +154,9 @@ Part B, the run (ticked by the session, with evidence in Comments):
 - [x] `harness-01` passes: the owner's files are back by sha256, koko is relaunched, the macOS settings are restored, and the leftovers are empty (no window left un-re-homed). Report path in Comments.
 - [x] Crash drill passes as in Part B step 4, with the `cmp` and `defaults` results in Comments.
 - [x] `bun run e2e:probe` ran to its end. Report path in Comments. The regenerated `probed.md` and `app-catalog.probed.ts` (and `KEY_MODIFIER_EVENTS` if changed) are merged.
-- [ ] Every probe P01–P15 and X1–X6 has an answer in `e2e/probed.md`, or the owner closed it on purpose (recorded in Comments).
+- [x] Every probe P01–P15 and X1–X6 has an answer in `e2e/probed.md`, or the owner closed it on purpose (recorded in Comments).
 - [x] Every failure is filed `needs-triage` as a koko bug, a harness bug or drift, and linked in Comments.
-- [ ] After the last run, the leftovers section is empty: the owner's files and settings are restored, owner windows are re-homed, the throwaway Chrome profile is gone, and every suite-launched app is quit.
+- [x] After the last run, the leftovers section is empty: the owner's files and settings are restored, owner windows are re-homed, the throwaway Chrome profile is gone, and every suite-launched app is quit.
 
 ## Comments
 
@@ -192,3 +192,12 @@ Part B, the run (ticked by the session, with evidence in Comments):
 
 - 2026-11-25, probe run again after the fixes of Issues 22–25 (`main` at 96901c8 installed, `kh` rebuilt, arrangement A, Chrome quit; workspace 1 swapped onto the MacBook so preflight's `koko switch 1 --display main --dry-run` passes). Both runs were ABORTED by the owner watch while the owner touched nothing: `runs/20261125-164154-96901c8/report.md` (in P01) and `runs/20261125-164312-96901c8/report.md` (in P10). Filed as [Issue 26](26-the-owner-watch-reads-owner-input-when-nobody-touched-the-mac.md). Teardown held in both: files back by sha256, koko relaunched, windows re-homed, the run's temp folder in the Trash, every Leftovers line "none". `probed.md` and `app-catalog.probed.ts` were reset to d001c66's, since an aborted run overwrote them with partial answers.
   - What the second run read before it stopped, to check again in the next full run: P02 still `focus_unreadable` on the sink (Issue 23's fix did not reach it); P06 found 1 status item but did not reach "Rename…"; P05's "Doesn't fit" now read by AX, "No zone 5" still not; P07 grab points for 4 of 10 apps; P10 recorded every reopened window at `-242,-1080 1920×30`, which looks like a misread.
+
+- 2026-11-25, probe run 1c ran to its end: `~/Library/Application Support/koko-spaces-e2e/runs/20261125-192700-e70246b/report.md`, verdict CHECK, 177.5 s, with `main` at e70246b (Issues 22–26 merged, Chrome quit by the agent with the owner's leave). Every Leftovers line "none"; the teardown moved the run's temp folder, Chrome profile included, to the Trash (Issue 25 holds live). No owner-input abort: a 100 ms sidecar saw 17 HID events, and the owner watch read none of them as the owner's (Issue 26 holds live). Its `probed.md` and `app-catalog.probed.ts` are committed.
+  - Answered for the first time: P13 (koko's field held the focus with another app in front, "probe-a" read back, no workspace created), X1 (the ⇧-held drop ended free), X3 (`kh windows focus` 172 ms, `apps.activate` 271 ms, `koko focus` 109 ms), P05's "Doesn't fit" (read by AX in 91 ms), P10 (real frames), P07 5 of 10.
+  - Owner decisions on what is left (2026-11-25):
+    - P01 answered `flags` 3 of 3 this time, but `flags` missed once on 2026-11-24, while `flags-changed` went 3 of 3 in every run. `KEY_MODIFIER_EVENTS` stays `"flags-changed"`; `probed.md`'s line "KEY_MODIFIER_EVENTS is \"flags\"" is that run's reading, not the constant.
+    - P02: closed on purpose. Issue 26 handles stray input, and the run had no false abort. The sink half of Issue 23 is not done.
+    - P05's "No zone 5" and P06's "Rename…": fixed before Issue 08 starts, in [Issue 24](24-probe-bodies-p05-p06-and-x3-misread-the-desk.md). Issue 08 is blocked by 24.
+    - P14 and X5's pointer lines: fixed in [Issue 22](22-kh-mouse-drag-gives-up-on-a-window-that-follows-one-step-behind.md), without blocking Issue 08. Issues 10 and 12 are blocked by 22.
+    - So Issue 07 is resolved with those probes carried by 22 and 24.

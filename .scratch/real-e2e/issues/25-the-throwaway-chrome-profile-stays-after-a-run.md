@@ -10,8 +10,10 @@ Also seen, smaller: `$TMPDIR` holds 296 `koko-e2e-fs-*` and many `koko-e2e-run-*
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** resolved
 
 ## Comments
 
 - 2026-11-24, fixed in 9b5dca7 (on main; owner's choice in the live-run session: move to the Trash, no recursive delete): the restore plan has a `run-temp` step per `tmpdir` entry, after caffeinate and before retire, in the teardown, the abort replay and `e2e:restore`. Once `ps -A -o args=` lists no process with `--user-data-dir=<folder>/chrome-profile`, `trashRunTemp` renames the whole `koko-e2e-<runId>/` folder into `~/.Trash/`; it refuses anything but a real `koko-e2e-*` folder directly in the temp dir. While a Chrome still uses the profile, the folder stays and Leftovers names it. Not done: the `koko-e2e-fs-*` and `koko-e2e-run-*` folders the self-tests leave. The two profiles live run 1 left are still in `$TMPDIR`. Not verified live.
+
+- 2026-11-25, verified live in probe run 1c (`~/Library/Application Support/koko-spaces-e2e/runs/20261125-192700-e70246b/report.md`). The teardown line reads "the run's temp folder moved to the Trash: ~/.Trash/koko-e2e-20261125-192700-e70246b". No `koko-e2e-20261125-*` folder is left in `$TMPDIR`, from this run or from the four aborted runs before it that day, and no process runs with that `--user-data-dir`. Every Leftovers line reads "none". Still left: the two 2026-11-24 profiles in `$TMPDIR` and the self-tests' `koko-e2e-fs-*` and `koko-e2e-run-*` folders.

@@ -16,8 +16,10 @@ Until this changes, no scenario can type into a koko prompt (Issues 08, 10, 13 r
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** resolved
 
 ## Comments
 
 - 2026-11-24, fixed in 1dd96bb (on main; asked by the owner in the live-run session): `keys text`, `set-value` and `prompt-key` check koko's own app focus (`readFocused(inApp:)`) before the system-wide one (`promptFocus`); with no focused element the front app's focused window stands in (`effectiveFocus`), and Herdr's window still refuses; `kh windows focused --pid <pid>` adds `appElement`; P13 waits on it and records `systemWideShowsField` for R2 F5. `kh selftest` covers the choice of read; the AX reads themselves are not verified: whether koko's app read names the prompt's field is the first thing the next probe run (P13) shows, and P02 should then post to the sink. Tests: as in Issue 22's comment.
+
+- 2026-11-25, probe run 1c (`~/Library/Application Support/koko-spaces-e2e/runs/20261125-192700-e70246b/report.md`): the prompt half holds live. P13 found koko's field focused with another app in front, `set-value` "probe-a" read back, and no workspace was created. The sink half does not: P02 still refused `focus_unreadable` (`{"combo":"a","focused":null,"pidBundle":null}`). Owner decision: P02 is closed on purpose, because Issue 26 now handles stray input and the run had no false owner-input abort. This Issue is resolved with the sink half not done; open a new Issue if a scenario needs `--expect-window` on a `KokoE2EWindow`.

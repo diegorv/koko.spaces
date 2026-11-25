@@ -13,7 +13,7 @@ Live behaviour is verified in Issue 18. This Issue is verified by self-tests wit
 
 **File notes:** The two scenario files and `state-midday.json` are new. The others exist (Issues 01, 04, 08). `fixtures.ts` only gains `midday`. `Mouse.swift`, `kh.ts` and `guard.ts` gain only the `--dock` click, its selftest case and its classification.
 
-**Blocked by:** 09
+**Blocked by:** 09, 22
 
 **Status:** ready-for-agent
 

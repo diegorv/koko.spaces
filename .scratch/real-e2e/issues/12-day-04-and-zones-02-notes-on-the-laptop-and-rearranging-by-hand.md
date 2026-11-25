@@ -12,7 +12,7 @@ Live behaviour is verified in Issue 18. This Issue is verified by self-tests wit
 
 **File notes:** The two scenario files and `state-after-notes.json` are new. `fixtures.ts` gains `afterNotes` and the `"e2e Writing"` row of `SEED_TEMPLATES`, nothing else.
 
-**Blocked by:** 09
+**Blocked by:** 09, 22
 
 **Status:** ready-for-agent
 

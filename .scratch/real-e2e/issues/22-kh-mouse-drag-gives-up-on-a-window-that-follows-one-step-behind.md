@@ -14,8 +14,12 @@ What to decide and change (test first, in `kh`'s own selftest and `kh.test.ts`):
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 ## Comments
 
 - 2026-11-24, fixed in 6277a4f (on main; asked by the owner in the live-run session): `windowFollows` takes the last step's length plus 2 pt per axis as slack, with `kh selftest` cases built from live run 1's timelines (Chrome P07 trailing on y, GitHub Desktop in the gate, `KokoE2EWindow` in X1 one step ahead) and a two-steps-behind case that still refuses. The edge check (`edgeResized`, P14's `no_resize`) is unchanged: in P14 window 1's frame did not move at all over three steps, and window 2 sits flush at x 718, so its own left edge may own the hit area at 716. That needs a look on the desk. Not verified live: P07, X1, P14 and X5 need the next probe run. Tests: swift test 1129 pass; bun test 304 pass; typecheck; lint; `kh selftest` 218 cases.
+
+- 2026-11-25, probe run 1c (`~/Library/Application Support/koko-spaces-e2e/runs/20261125-192700-e70246b/report.md`): the move half holds live. X1's ⇧-held title-bar drag followed and ended free (124 pointer lines), and P07's verify-follow drags no longer refused. The edge half does not: all six P14 divider drags (default pacing and `--step-ms 8`, to 0.40, 0.49 and 0.345) refused `no_resize`. Window 1 stayed at (-242,-996,960,929) over steps 1–3 (t 181–220 ms). The drag started at x 716 (P14's `from`: window 1's right edge, 718, minus 2 pt), y -531.5, and the cursor moved left at the plan's pace. In the timeline, koko's focus border (id 427457, layer 3, frame x 716 w 963, `ignoresMouseEvents`) sits on window 2, whose left edge is about 718. So X5's "pointer lines per drag" still has no answer. Owner decision: fix it now, without blocking Issue 08; Issues 10 and 12 (zones-01, zones-02) are blocked by this Issue.
+  - Remaining work (test first in `kh selftest`, `kh.test.ts` and the P14 probe test): find why an edge drag 2 pt inside window 1's right edge resizes nothing. Candidates, none verified: window 2's own left-edge resize zone (macOS lets it reach a few points outside the frame) takes the mouse-down at 716 when window 2 is in front; or `edgeResized` watches only window 1 while window 2's frame moved. Record window 2's frame in the drag timeline too. Then choose the grab point for an edge drag from that (for example, inside the window that owns the edge, past the neighbour's resize zone, or from `kh windows grab --kind edge:right`). Keep the real refusal: a drag that grabbed nothing still refuses `no_resize`.
+  - Then run P14 and X5 again in a probe run on the owner's Mac.
