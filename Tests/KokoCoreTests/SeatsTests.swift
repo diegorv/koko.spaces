@@ -454,7 +454,11 @@ struct SeatsTests {
 
         expectInvariantsHold(state)
         #expect(placement(state, 1, in: workspace2) == .zone(id: target, display: main))
-        #expect(sent == [.park(window: key(1), binding: chrome(61), position: parkPoint), .activateKoko])
+        #expect(
+            sent == [
+                .park(window: key(1), binding: chrome(61), position: parkPoint),
+                .announce("com.google.Chrome went to zone 2 (seat) of Workspace 2"), .activateKoko,
+            ])
 
         let switched = state.handle(.switchTo(workspace2))
 
@@ -734,7 +738,12 @@ struct SeatsTests {
 
         expectInvariantsHold(state)
         let externalLeft = Frame(x: -242, y: -1_050, width: 960, height: 1_050)
-        #expect(effects.first == .restore(window: key(1), binding: TwoDisplayDesk.terminal11, frame: externalLeft))
+        #expect(
+            Array(effects.prefix(2)) == [
+                .restore(window: key(1), binding: TwoDisplayDesk.terminal11, frame: externalLeft),
+                .announce("com.apple.Terminal went to zone 1 (seat) of Workspace 2"),
+            ])
+        #expect(effects.filter { if case .announce = $0 { true } else { false } }.count == 1)
         #expect(placement(state, 1, in: aw) == .zone(id: zone, display: external))
         #expect(state.windows[key(1)]?.visibility == .shown(frame: externalLeft))
     }

@@ -1,6 +1,6 @@
 # 04: A send into a seat says so
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 03
 
@@ -8,7 +8,11 @@
 
 Multi-display: the target can be shown on either display or hidden; core tests on fixture A. Not hand-checked on two monitors.
 
-- [ ] Core: a send that places the window by its app's seat returns `.announce("<app> went to zone <n> (seat) of <workspace name>")`, with the zone's number; no announce when no seat placed it (core tests for a shown and a hidden target).
-- [ ] Reply: the announce is in `messages` once (EngineRequestTests, real run and dry run); with explicit-cli 08's "moved to <display>" announce, both lines appear.
-- [ ] Docs: `docs/spec/send-and-hotkeys.md`, `docs/spec/cli.md` (`koko send` reply), `skills/koko/SKILL.md` (send into a seat).
-- [ ] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+- [x] Core: a send that places the window by its app's seat returns `.announce("<app> went to zone <n> (seat) of <workspace name>")`, with the zone's number; no announce when no seat placed it (core tests for a shown and a hidden target).
+- [x] Reply: the announce is in `messages` once (EngineRequestTests, real run and dry run); with explicit-cli 08's "moved to <display>" announce, both lines appear.
+- [x] Docs: `docs/spec/send-and-hotkeys.md`, `docs/spec/cli.md` (`koko send` reply), `skills/koko/SKILL.md` (send into a seat).
+- [x] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+
+## Comments
+
+- 2026-11-25, branch `issue/04-a-send-into-a-seat-says-so`: docs(explicit-seats): Issue 04 discovery; feat: a send into a seat announces zone n (seat); test: koko send into a seat replies with the moved and seat lines; docs: a send into a seat says zone n (seat); style: format the seat announce tests; docs(explicit-seats): Issue 04 review; test: a seated send during show all announces the seat line; docs(explicit-seats): Issue 04 re-review. Deliver: Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. I fixed both in commit b7ef89b9 ("test: a seated send during show all announces the seat line"): 1. minor, fixed: the SendTests test "sendWindow during show all parks nothing and still restores on another display" now runs for each target with isSeated false and true. In the seated runs it expects `[.announce("com.apple.Terminal went to zone <n> (seat) of Mail")]` when the target is hidden. When the AW shows the target, it expects `[.restore(zoned frame), .announce(... of Workspace 2)]`. So a change that drops the seat line during show all now fails this test. 2. nit (docs only), fixed: in docs/spec/send-and-hotkeys.md the bullet now says the HUD seat line is not hand-checked yet. The section's Evidence line now also cites the fixture A SeatsTests seat test and the SendTests tests "between hidden workspaces" and "during show all". I wrote both under "## Resolution" in .scratch/explicit-seats/work/04/review.md. No nit is left unfixed. Delivery stopped at step 2: `relay after-review` lists Tests/KokoCoreTests/SendTests.swift as `code`, so this needs a re-review before delivery. The worktree and branch are kept. I did not run review-ticks, deliver sync or deliver merge, so I have no sync or merge status to list. Not checked: the HUD seat line by hand on two monitors (only the owner can do this). Tests: The full suite passed at b7ef89b9 (exit=0). swift test: 427 tests in 44 suites passed, then 1234 tests in 83 suites passed. bun test: 304 pass, 1 skip (kh selftest, binary not built), 0 fail across 40 files. tsc --noEmit passed. Log: /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/explicit-seats/04-deliver.log. Targeted checks: `swift build --build-tests && scripts/lint.sh` exit 0 (the first run failed on a LineLength lint error in the new test; I fixed it), and scripts/test-file.sh Tests/KokoCoreTests/SendTests.swift exit 0 (22 tests; the show-all test now has 4 cases).. Reviews: round 1: APPROVED (.scratch/explicit-seats/work/04/review.md, by claude); round 2: APPROVED (.scratch/explicit-seats/work/04/review-2.md, by claude).

@@ -518,7 +518,7 @@ struct SendTests {
         let effects = state.handle(.sendWindow(key(2), to: workspace3))
 
         expectInvariantsHold(state)
-        #expect(effects == [])
+        #expect(effects == (isSeated ? [.announce("com.apple.Terminal went to zone 2 (seat) of Workspace 3")] : []))
         #expect(state.workspaces.first { $0.id == workspace2 }?.members.isEmpty == true)
         #expect(state.workspaces[index].members[member(2)]?.window == key(2))
         #expect(state.windows[key(2)]?.visibility == .parked(lastShown: vimFrame))
@@ -531,24 +531,43 @@ struct SendTests {
         case hidden, shownOnTheOtherDisplay
     }
 
-    @Test(arguments: ShowAllTarget.allCases)
-    func `sendWindow during show all parks nothing and still restores on another display`(target: ShowAllTarget) {
+    @Test(arguments: ShowAllTarget.allCases, [false, true])
+    func `sendWindow during show all parks nothing and still restores on another display`(
+        target: ShowAllTarget, isSeated: Bool
+    ) throws {
         var state = twoDisplays()
         _ = state.handle(.showAll)
+        let targetID = target == .hidden ? workspace3 : workspace2
+        let index = try #require(state.workspaces.firstIndex { $0.id == targetID })
+        let configuration = state.currentConfiguration
+        let zones = try #require(state.workspaces[index].arrangements[configuration]?.zoneLayout?.zones)
+        let seat = try #require(zones.last).id
+        if isSeated {
+            state.workspaces[index].arrangements[configuration]?.seats = [
+                seat: [BundleID(rawValue: "com.apple.Terminal")]
+            ]
+        }
         expectInvariantsHold(state)
         let before = state
+        let targetName = target == .hidden ? "Mail" : "Workspace 2"
+        let seatLine: [Effect] =
+            isSeated ? [.announce("com.apple.Terminal went to zone \(zones.count) (seat) of \(targetName)")] : []
 
-        let effects = state.handle(.sendWindow(key(2), to: target == .hidden ? workspace3 : workspace2))
+        let effects = state.handle(.sendWindow(key(2), to: targetID))
 
         expectInvariantsHold(state)
         switch target {
         case .hidden:
-            #expect(effects == [])
+            #expect(effects == seatLine)
             #expect(state.workspaces.first { $0.id == workspace3 }?.members[member(2)]?.window == key(2))
             #expect(state.windows[key(2)]?.visibility == .shown(frame: vimFrame))
             #expect(state.windows[key(2)]?.display == macBook)
         case .shownOnTheOtherDisplay:
-            #expect(effects == [.restore(window: key(2), binding: terminal12, frame: onTheExternal(vimFrame))])
+            var restored = onTheExternal(vimFrame)
+            if isSeated, case .shown(let zoned) = state.windows[key(2)]?.visibility {
+                restored = zoned
+            }
+            #expect(effects == [.restore(window: key(2), binding: terminal12, frame: restored)] + seatLine)
             #expect(state.workspaces.first { $0.id == workspace2 }?.members[member(2)]?.window == key(2))
             #expect(state.windows[key(2)]?.display == external)
         }

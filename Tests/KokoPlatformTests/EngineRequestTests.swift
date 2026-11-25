@@ -946,6 +946,42 @@ struct EngineRequestTests {
         #expect(mutation.acted == on(workspace: 2, window: terminal))
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func `koko send into a seat on another display says where it moved and that the seat placed it, dry run too`(
+        isDryRun: Bool
+    ) async throws {
+        let engine = try await swapEngine()
+        defer { engine.finish() }
+        engine.send(
+            .seatApp(BundleID(rawValue: "com.apple.Terminal"), zone: 2, variant: 0, on: OwnerDisplays.externalID))
+        let found = await engine.read { state, _ in state.windows.values.first { $0.binding == terminal11 }?.key }
+        let key = try #require(found ?? nil)
+        await engine.waitForEffects()
+        let said = [
+            "window \(key.rawValue) (com.apple.Terminal) moved to AW2724HF",
+            "com.apple.Terminal went to zone 2 (seat) of Workspace 2",
+        ]
+
+        let byKey = await engine.reply(
+            to: .send(workspace: "2", window: key.rawValue, isDryRun: isDryRun, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+
+        guard case .mutation(let mutation) = byKey.outcome else {
+            Issue.record("not a mutation reply: \(byKey)")
+            return
+        }
+        #expect(mutation.messages == said)
+        guard isDryRun else { return }
+
+        let front = await engine.reply(to: .send(workspace: "2", isDryRun: true, ifRevision: nil), app: app)
+
+        guard case .mutation(let mutation) = front.outcome else {
+            Issue.record("not a mutation reply: \(front)")
+            return
+        }
+        #expect(mutation.messages == said)
+    }
+
     // MARK: koko focus
 
     /// The reply `koko focus` gives for a window on the laptop.
