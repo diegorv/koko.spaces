@@ -32,7 +32,7 @@ All answered with Claude's recommendation:
 3. Rules and preferred displays follow the workspace, not its number; `koko delete` removes them and the reply lists what it removed. (Reorder, move-swap Issue 03, also moves them with the workspace.)
 4. A ruled app's new window joins its workspace without switching a display or taking the keyboard, with a HUD line; a per-rule `--switch` keeps today's behavior for that rule.
 5. `koko delete` requires `--into <workspace>` for its windows.
-6. A replug takes back a workspace only when it is hidden; one the owner moved stays where it is. This changes ADR-0010: amend it.
+6. A replug takes back a workspace only when it is hidden; one the owner moved stays where it is. This changes ADR-0010: amend it. Narrowed later that day, when Issue 06's first run blocked: a workspace a survivor took by itself at unplug, with no switch on that display since, is still given back (ADR-0010 bullet 7 stands); only one the owner switched or moved onto another display stays.
 
 Not decided, left out: on unplug, an empty survivor takes the lost workspace and its `previous` is overwritten (audit, medium); a hidden workspace coming back by itself (a left-alone window's comeback).
 
