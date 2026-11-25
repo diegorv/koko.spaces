@@ -1,6 +1,6 @@
 # Crossings, rules and delete say what they change
 
-**Status:** needs-triage
+**Status:** ready-for-agent (owner decisions 2026-11-25)
 
 Origin: the 2026-11-24 audit of the CLI and hotkeys (`work/audit-findings.md`, from `.scratch/workspace-move-swap/work/`), after the owner's principle: a command does what it says, never an implicit side effect. Owner's order: fourth of the four audit features.
 
@@ -34,4 +34,17 @@ All answered with Claude's recommendation:
 5. `koko delete` requires `--into <workspace>` for its windows.
 6. A replug takes back a workspace only when it is hidden; one the owner moved stays where it is. This changes ADR-0010: amend it.
 
-Next: write the Issues with tests first.
+Not decided, left out: on unplug, an empty survivor takes the lost workspace and its `previous` is overwritten (audit, medium); a hidden workspace coming back by itself (a left-alone window's comeback).
+
+## Issues
+
+| # | Issue | Blocked by |
+|---|---|---|
+| 01 | A window another app moves across displays is put back | none |
+| 02 | A crossing keeps the window's other placements | 01 |
+| 03 | Deleting a workspace removes its rules and preferred display | 02 |
+| 04 | A ruled app's new window joins without switching (`rule-set --switch`) | 03 |
+| 05 | `koko delete --into <workspace>` | 04 |
+| 06 | A replug takes back only a hidden workspace (amends ADR-0010) | 05 |
+
+Run last, in the owner's order; Issue 03 needs workspace-move-swap 03–04.

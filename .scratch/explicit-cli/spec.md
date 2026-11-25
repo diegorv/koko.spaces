@@ -61,5 +61,7 @@ The owner asked for "all the CLI Issues, in sequence" before going to sleep, wit
 | 04 | A switch naming a display that is not connected does nothing | 03 |
 | 05 | Names of digits only are refused | 04 |
 | 06 | Every reply names what it acted on | 05 |
+| 07 | Workspace-scoped commands take `--workspace` instead of `--display` | 06 |
+| 08 | A send to another display says so in the HUD | 07 |
 
 They run in this order, one at a time: each changes `CommandParser`, the help, `docs/spec/cli.md` and `skills/koko/SKILL.md`. They start after workspace-move-swap Issue 01 is merged (it adds `koko swap` and rewrites `move-workspace`).

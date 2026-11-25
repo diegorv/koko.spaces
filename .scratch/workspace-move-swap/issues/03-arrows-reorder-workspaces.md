@@ -1,24 +1,34 @@
 # 03: ⌃⌥⌘→ and ⌃⌥⌘← reorder workspaces
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Blocked by:** 01
 
-**What to build:** See `../spec.md`. Owner's idea (2026-11-24): on workspace 2, ⌃⌥⌘→ makes it 3 and the old 3 becomes 2; ⌃⌥⌘← the other way. The bar and the menu label already list workspaces by number, left to right, so the arrow moves the workspace along that order. Claude's reading, to confirm: no window and no display changes, and ⌃⌥⌘<n> follows the new numbers.
+**What to build:** See `../spec.md`. On the focused display's workspace, ⌃⌥⌘→ gives it the next number up and ⌃⌥⌘← the next number down; the workspace that held that number takes the old one. No window moves, no display changes what it shows, and ⌃⌥⌘<n>, the bar and the menu follow the new numbers. Everything kept by number follows the workspace. The CLI form is Issue 04.
 
-Earlier design of the same feature: the archived MVP 05 Issue 02 "Reorder workspaces" (UX-6, OQ-10), whose rule was that renumbering swaps two numbers and an unnumbered workspace given a taken number takes it while the other loses its number; `docs/decisions/future-candidates.md:101` ranks "Swap two workspace numbers" Tier 2/3. Reconcile with it.
+Earlier design of the same feature: the archived MVP 05 Issue 02 "Reorder workspaces" (UX-6, OQ-10), where renumbering swaps two numbers; `docs/decisions/future-candidates.md:101` ranks "Swap two workspace numbers" Tier 2/3. This Issue is that rule, plus the gap rule below.
 
-## Questions for the owner (Claude's recommendation in brackets)
+Multi-display: the rule is per workspace, not per display; only the choice of workspace uses the focused display. Covered by core tests with two displays; not hand-checked on two monitors.
 
-1. Everything kept by workspace number: app rules (`appRules`), preferred displays (`preferredDisplays`) and the `settings.json` copy of each numbered workspace's names, zones and variants (`UserSettings.variants`). Does all of it follow the workspace, renumbered with it? [Yes, all of it.]
-2. Default names: does a workspace still named "Workspace 2" become "Workspace 3"? [Yes for default names only; a name the owner gave is kept.]
-3. A gap (workspaces 1, 2, 4; ⌃⌥⌘→ on 2): take the free 3, or exchange with 4? [Take 3.]
-4. At 9 with →, or 1 with ←: nothing and a HUD ("Already last"/"Already first"), no wrap. An unnumbered workspace: nothing and a HUD. [As stated.]
-5. Which workspace is reordered: the one shown on the focused display? [Yes.]
-6. A CLI command too (e.g. `koko renumber <workspace> <n>`, explicit target number)? [Yes.]
-7. A HUD after a reorder, e.g. "Workspace 3 is now 2"? [Yes.]
+- [ ] New hotkeys `reorderWorkspaceRight`/`reorderWorkspaceLeft` in `HotkeySettings`, default ⌃⌥⌘→/⌃⌥⌘← (free since Issue 01), with Settings rows, `settings.json` keys and a test that the defaults bind no combination twice.
+- [ ] New `Event.reorderWorkspace(direction)` acting on the workspace shown on the focused display (`targetDisplay`). With number n and → (← mirrors it):
+  - n+1 held by another workspace: the two exchange numbers.
+  - n+1 free and ≤ 9 (a gap, e.g. 1, 2, 4 and → on 2): the workspace takes n+1; no other workspace changes.
+  - n = 9 with →, n = 1 with ←, or no number: no state change, a HUD (`.announce`) "Already last", "Already first" or "<name> has no number".
+  - `workspaces` stays sorted by number (unnumbered last, as today); `shown`, `previous`, `returning`, members and placements are unchanged; no `.restore`/park effect.
+- [ ] A default name follows the number: a workspace whose name is the default for its old number ("Workspace 2") gets the default for the new one ("Workspace 3"); a name the owner gave is kept. Both cases tested, for each side of an exchange.
+- [ ] Everything kept by number follows the workspace, written by the Engine in the same step as the event (`wroteSettings`, as `rule-set` and `prefer` do; the core only holds a copy that `appRulesChanged` overwrites): `UserSettings.appRules`, `preferredDisplays` and `variants` move from the old number to the new one, both sides of an exchange. EngineRequestTests (or the Engine's hotkey test) read `settings.json` after a reorder and after an exchange.
+- [ ] HUD after a change: "<name> is now <n>" naming the moved workspace, and for an exchange also the other ("Workspace 3 is now 2").
+- [ ] `EventLogLine` prints `reorderWorkspace right|left` (test); the random sequences (`RandomEvents`, `RandomSequenceTests` exhaustive switches, `RandomEngineRun`) draw the new event from their own generator with a guard counter, without shifting the seeds.
+- [ ] Docs: GLOSSARY ("Reorder"), `docs/spec/send-and-hotkeys.md` (hotkey table), `docs/spec/workspaces.md` (numbers), `docs/decisions/future-candidates.md:101` (now built), `KokoCommand.help` hotkey list if it has one.
+- [ ] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+
+## Hand check (owner)
+
+With workspaces 1, 2, 3 on one display, show 2, press ⌃⌥⌘→: the bar reads 1, 3, 2 in that order with the same names, the HUD says "Workspace 2 is now 3 · Workspace 3 is now 2" (or the default names), no window moves, and ⌃⌥⌘3 shows the workspace you were on.
 
 ## Owner decisions, 2026-11-25
+
 
 All seven answered with Claude's recommendation:
 
@@ -30,10 +40,9 @@ All seven answered with Claude's recommendation:
 6. A CLI command too: `koko renumber <workspace> <n>`, same rules as the hotkey.
 7. A HUD after a reorder: "Workspace 3 is now 2".
 
-Next: rewrite this Issue with an acceptance checklist and set it ready.
+## Notes
 
-## Notes for when it is answered
 
 - Renumbering rules, preferred displays and variants is a settings write in the Engine in the same step as the core event (as `rule-set` and `prefer` do, `wroteSettings`); the core holds only a copy that `appRulesChanged` overwrites, so a core-only change is undone on the next settings send. `workspaces` is re-sorted by number.
-- New defaults collide with a `settings.json` that still binds ⌃⌥⌘→ to something else (`boundTwice` makes `LiveSettingsFile` silently fall back to all defaults): the owner resets hotkeys on install, and a settings test pins the outcome.
+- A `settings.json` that still binds ⌃⌥⌘→ to the old swap collides with the new defaults (`boundTwice` makes `LiveSettingsFile` fall back to all defaults): the owner resets hotkeys on install.
 - Docs: GLOSSARY ("Reorder"), `docs/spec/send-and-hotkeys.md`, `docs/spec/displays.md`, `docs/decisions/future-candidates.md:101`.

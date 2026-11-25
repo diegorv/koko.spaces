@@ -1,6 +1,6 @@
 # Modes end when asked, and replies say what changed
 
-**Status:** needs-triage
+**Status:** ready-for-agent (owner decisions 2026-11-25)
 
 Origin: the 2026-11-24 audit of the CLI and hotkeys (`work/audit-findings.md`, from `.scratch/workspace-move-swap/work/`), after the owner's principle: a command does what it says, never an implicit side effect. Owner's order: third of the four audit features.
 
@@ -32,4 +32,18 @@ All answered with Claude's recommendation:
 4. Replies: `changed: true` when a mode ended, an `ended` list (`["showAll", "buildMode", "namePrompt"]`), and `focusOnly` only when nothing else happened.
 5. The send hotkey during show all uses the window that has the keyboard; refused with a HUD when that window is not tracked. (The CLI already requires `--window`.)
 
-Next: write the Issues with tests first.
+Owner, same day: only CLI commands are refused during show all; hotkeys still end it, with a HUD.
+
+Not decided, left out: Esc swallowed globally while building, and Esc in the variant prompts ending build mode instead of the prompt (audit, medium).
+
+## Issues
+
+| # | Issue | Blocked by |
+|---|---|---|
+| 01 | Show all has an explicit off (⌃⌥⌘0 toggles, `koko show-all --off`; the CLI refuses moves during show all) | none |
+| 02 | Build mode ends only when asked | 01 |
+| 03 | A window brought in while building is announced | 02 |
+| 04 | Replies say which modes ended (`ended`) | 03 |
+| 05 | Send during show all sends the window with the keyboard | 04 |
+
+Run after explicit-cli 07–08: 01 and 04 change the same resolver and reply code.

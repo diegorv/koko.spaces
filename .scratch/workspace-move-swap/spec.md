@@ -28,7 +28,8 @@ Today one body, `swapShownWorkspaces(from:to:)` (`Sources/KokoCore/Workspace/Wor
 |---|---|---|
 | 01 | Move hides instead of swapping, `koko swap` is the explicit swap, ⌃⌥⌘⇧→/⌃⌥⌘⇧← move | ready-for-agent |
 | 02 | (merged into 01 by the owner, 2026-11-24) | resolved |
-| 03 | ⌃⌥⌘→/⌃⌥⌘← reorder workspaces | needs-info |
+| 03 | ⌃⌥⌘→/⌃⌥⌘← reorder workspaces | ready-for-agent |
+| 04 | `koko renumber <workspace> <n>` | ready-for-agent |
 
 Reviews before implementation: `work/spec-review.txt` (five reviewers, 2026-11-24) and `work/audit-implicit-effects.txt` (CLI and hotkey audit; its other themes become their own features).
 

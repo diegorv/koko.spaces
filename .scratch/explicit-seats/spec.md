@@ -1,6 +1,6 @@
 # Seats are set explicitly
 
-**Status:** needs-triage
+**Status:** ready-for-agent (owner decisions 2026-11-25)
 
 Origin: the 2026-11-24 audit of the CLI and hotkeys (`work/audit-findings.md`, from `.scratch/workspace-move-swap/work/`), after the owner's principle: a command or hotkey does what it says, never an implicit side effect. Owner's order: after workspace-move-swap, first of the four audit features.
 
@@ -35,4 +35,15 @@ All answered with Claude's recommendation:
 5. `send` into a workspace that seats the app puts it in the seat zone; the reply and HUD say "zone n (seat)".
 6. `--workspace` on `seat`/`unseat`/`template`/`save` (decided in explicit-cli, default 3); `--variant` optional, the active one by default, named in `acted`.
 
-Next: write the Issues with tests first.
+Owner, same day: build mode still seats (it is the seat editor); outside build mode a snap only places.
+
+## Issues
+
+| # | Issue | Blocked by |
+|---|---|---|
+| 01 | Seats change only when asked (`koko zone --seat`) | none |
+| 02 | Gather is explicit (`koko variant --gather`, the panel asks) | 01 |
+| 03 | A seated app's new window on the other display leaves the keyboard alone | 02 |
+| 04 | A send into a seat says so | 03 |
+
+Question 6 is explicit-cli Issue 07. Run after workspace-move-swap 03–04, in sequence: all four change the seat code.
