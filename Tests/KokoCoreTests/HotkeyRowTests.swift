@@ -29,6 +29,18 @@ struct HotkeyRowTests {
                 == .accepted(HotkeySettings(moveWorkspaceToPreviousDisplay: recorded)))
     }
 
+    @Test func `⌃⌘] and ⌃⌘[ recorded on the reorder rows become their bindings`() {
+        let right = KeyCombination("]", modifiers: [.control, .command])
+        let left = KeyCombination("[", modifiers: [.control, .command])
+
+        #expect(
+            HotkeyRow.reorderRight.recording(right, in: HotkeySettings())
+                == .accepted(HotkeySettings(reorderWorkspaceRight: right)))
+        #expect(
+            HotkeyRow.reorderLeft.recording(left, in: HotkeySettings())
+                == .accepted(HotkeySettings(reorderWorkspaceLeft: left)))
+    }
+
     @Test func `a family keeps only the recorded modifiers and moves all nine bindings`() {
         let recording = HotkeyRow.switchFamily.recording(
             KeyCombination("4", modifiers: [.control, .option]), in: HotkeySettings())
@@ -78,6 +90,8 @@ struct HotkeyRowTests {
             .moveToNextDisplay, KeyCombination("←", modifiers: hyper.union(.shift)),
             "⌃⌥⌘⇧← is already used by Move workspace to previous display."
         ),
+        (.back, KeyCombination("→", modifiers: hyper), "⌃⌥⌘→ is already used by Reorder workspace right."),
+        (.reorderRight, KeyCombination("←", modifiers: hyper), "⌃⌥⌘← is already used by Reorder workspace left."),
         (.showAll, KeyCombination("3", modifiers: hyper), "⌃⌥⌘3 is already used by Switch to workspace."),
         (
             .back, KeyCombination("7", modifiers: hyper.union(.shift)),
@@ -174,7 +188,8 @@ struct HotkeyRowTests {
                 "Switch to workspace", "Send window to workspace", "Put window in zone", "New workspace",
                 "Arrange workspace (build mode)",
                 "Show all windows", "Previous workspace", "Cycle stacked windows", "Cycle variants",
-                "Move workspace to next display", "Move workspace to previous display",
+                "Move workspace to next display", "Move workspace to previous display", "Reorder workspace right",
+                "Reorder workspace left",
             ])
     }
 

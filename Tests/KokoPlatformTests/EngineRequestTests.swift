@@ -1837,6 +1837,151 @@ struct EngineRequestTests {
         #expect(saved.fields == [[.preferredDisplays]])
     }
 
+    @Test func `an exchange by ⌃⌥⌘→ writes the rules, preferred displays and variants of both numbers swapped`()
+        async throws
+    {
+        let saved = SavedSettings()
+        let spotify = BundleID(rawValue: "com.spotify.client")
+        let engine = await rulingEngine(
+            settings: UserSettings(
+                appRules: [AppRule(app: chrome, workspace: 1), AppRule(app: spotify, workspace: 2)],
+                preferredDisplays: [1: OwnerDisplays.macBookID, 2: OwnerDisplays.externalID]),
+            saved: saved)
+        defer { engine.finish() }
+        engine.send(.createVariant(named: "stacked", on: OwnerDisplays.macBookID))
+        let before = try #require(await engine.read { state, _ in state })
+        #expect(before.shownWorkspace(on: OwnerDisplays.macBookID)?.number == 1)
+        #expect(before.shownWorkspace(on: OwnerDisplays.externalID)?.number == 2)
+        await engine.settingsWriting?.value
+        let variants = engine.settings.variants
+        #expect(variants[1]?.map(\.name) == ["Variant 1", "stacked"])
+        saved.all = []
+        saved.fields = []
+
+        engine.send(.reorderWorkspace(.right))
+        let state = try #require(await engine.read { state, _ in state })
+        await engine.settingsWriting?.value
+
+        #expect(state.shownWorkspace(on: OwnerDisplays.macBookID)?.number == 2)
+        #expect(state.shownWorkspace(on: OwnerDisplays.externalID)?.number == 1)
+        let written = try #require(saved.all.last)
+        #expect(written.appRules == [AppRule(app: chrome, workspace: 2), AppRule(app: spotify, workspace: 1)])
+        #expect(written.preferredDisplays == [2: OwnerDisplays.macBookID, 1: OwnerDisplays.externalID])
+        #expect(written.variants == [1: variants[2], 2: variants[1]])
+        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .preferredDisplays, .variants])
+        #expect(engine.settings == written)
+        #expect(state.appRules == written.appRules)
+        #expect(state.preferredDisplays == written.preferredDisplays)
+    }
+
+    @Test func `a reorder into a free number writes the rule, preferred display and variants under it`() async throws {
+        let saved = SavedSettings()
+        let spotify = BundleID(rawValue: "com.spotify.client")
+        let engine = await rulingEngine(
+            settings: UserSettings(
+                appRules: [AppRule(app: chrome, workspace: 2), AppRule(app: spotify, workspace: 3)],
+                preferredDisplays: [2: OwnerDisplays.externalID]),
+            saved: saved)
+        defer { engine.finish() }
+        engine.send(.focusDisplay(OwnerDisplays.externalID))
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+        let variants = engine.settings.variants
+        saved.all = []
+        saved.fields = []
+
+        engine.send(.reorderWorkspace(.right))
+        let state = try #require(await engine.read { state, _ in state })
+        await engine.settingsWriting?.value
+
+        #expect(state.workspaces.map(\.number) == [1, 3])
+        #expect(state.shownWorkspace(on: OwnerDisplays.externalID)?.name == "Workspace 3")
+        let written = try #require(saved.all.last)
+        #expect(written.appRules == [AppRule(app: chrome, workspace: 3), AppRule(app: spotify, workspace: 2)])
+        #expect(written.preferredDisplays == [3: OwnerDisplays.externalID])
+        #expect(written.variants == [1: variants[1], 3: variants[2]])
+        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .preferredDisplays, .variants])
+    }
+
+    @Test func `a reorder that changes nothing writes nothing`() async throws {
+        let saved = SavedSettings()
+        let engine = await rulingEngine(
+            settings: UserSettings(appRules: [AppRule(app: chrome, workspace: 1)]), saved: saved)
+        defer { engine.finish() }
+
+        engine.send(.reorderWorkspace(.left))
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+
+        #expect(saved.fields == [])
+        #expect(engine.settings.appRules == [AppRule(app: chrome, workspace: 1)])
+    }
+
+    @Test func `a reorder handled before the launch keeps the saved rules and preferred displays`() async throws {
+        let saved = SavedSettings()
+        let settings = UserSettings(
+            appRules: [AppRule(app: chrome, workspace: 1)], preferredDisplays: [1: OwnerDisplays.macBookID])
+        let engine = makeEngine(
+            displays: OwnerDisplays.arrangementA, settings: settings,
+            saveSettings: { settings, fields in
+                saved.all.append(settings)
+                saved.fields.append(fields)
+            })
+        defer { engine.finish() }
+        engine.start()
+        // Queued while the launch still reads the runtime state, so handled before `launched`.
+        engine.send(.reorderWorkspace(.right))
+        await engine.launching?.value
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+
+        #expect(engine.settings.appRules == settings.appRules)
+        #expect(engine.settings.preferredDisplays == settings.preferredDisplays)
+        #expect(saved.fields.allSatisfy { !$0.contains(.appRules) && !$0.contains(.preferredDisplays) })
+        #expect(engine.state.appRules == settings.appRules)
+    }
+
+    @Test func `a reorder that changes nothing keeps a rule the Settings window set while it was queued`() async throws
+    {
+        let saved = SavedSettings()
+        let engine = await rulingEngine(
+            settings: UserSettings(appRules: [AppRule(app: chrome, workspace: 1)]), saved: saved)
+        defer { engine.finish() }
+        let spotify = BundleID(rawValue: "com.spotify.client")
+
+        engine.send(.reorderWorkspace(.left))
+        engine.setAppRule(for: spotify, workspace: 2)
+        _ = await engine.read { _, _ in 0 }
+        // The reorder's own `appRulesChanged` is queued behind the first read.
+        let state = try #require(await engine.read { state, _ in state })
+        await engine.settingsWriting?.value
+
+        let rules = [AppRule(app: chrome, workspace: 1), AppRule(app: spotify, workspace: 2)]
+        #expect(engine.settings.appRules == rules)
+        #expect(saved.all.last?.appRules == rules)
+        #expect(state.appRules == rules)
+    }
+
+    @Test func `an exchange renumbers a rule the Settings window set while it was queued`() async throws {
+        let saved = SavedSettings()
+        let engine = await rulingEngine(
+            settings: UserSettings(appRules: [AppRule(app: chrome, workspace: 1)]), saved: saved)
+        defer { engine.finish() }
+        let spotify = BundleID(rawValue: "com.spotify.client")
+
+        engine.send(.reorderWorkspace(.right))
+        engine.setAppRule(for: spotify, workspace: 2)
+        _ = await engine.read { _, _ in 0 }
+        // The reorder's own `appRulesChanged` is queued behind the first read.
+        let state = try #require(await engine.read { state, _ in state })
+        await engine.settingsWriting?.value
+
+        let rules = [AppRule(app: chrome, workspace: 2), AppRule(app: spotify, workspace: 1)]
+        #expect(engine.settings.appRules == rules)
+        #expect(saved.all.last?.appRules == rules)
+        #expect(state.appRules == rules)
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func `a rule set from the CLI sends the app's next new window to its workspace`() async throws {
         let engine = await launchedEngine(displays: OwnerDisplays.arrangementA)

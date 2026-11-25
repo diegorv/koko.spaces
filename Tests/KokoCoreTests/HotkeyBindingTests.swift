@@ -27,16 +27,24 @@ struct HotkeyBindingTests {
         let binding = try #require(table.first { $0.keys == KeyCombination("L", modifiers: hyper) })
 
         #expect(binding.event == .cycleVariant)
-        #expect(table.dropLast(2).last == binding)
+        #expect(table.dropLast(4).last == binding)
     }
 
-    @Test func `⌃⌥⌘⇧→ and ⌃⌥⌘⇧← move the shown workspace to the next and previous display, last in the table`() {
+    @Test func `⌃⌥⌘⇧→ and ⌃⌥⌘⇧← move the shown workspace to the next and previous display, after ⌃⌥⌘L`() {
         #expect(
-            table.suffix(2) == [
+            table.dropLast(2).suffix(2) == [
                 HotkeyBinding(
                     keys: KeyCombination("→", modifiers: hyper.union(.shift)), event: .moveShownWorkspace(.next)),
                 HotkeyBinding(
                     keys: KeyCombination("←", modifiers: hyper.union(.shift)), event: .moveShownWorkspace(.previous)),
+            ])
+    }
+
+    @Test func `⌃⌥⌘→ and ⌃⌥⌘← reorder the shown workspace right and left, last in the table`() {
+        #expect(
+            table.suffix(2) == [
+                HotkeyBinding(keys: KeyCombination("→", modifiers: hyper), event: .reorderWorkspace(.right)),
+                HotkeyBinding(keys: KeyCombination("←", modifiers: hyper), event: .reorderWorkspace(.left)),
             ])
     }
 
@@ -70,7 +78,7 @@ struct HotkeyBindingTests {
 
         #expect(
             names == (1...9).map { "⌃⌥⌘\($0)" } + (1...9).map { "⌃⌥⌘⇧\($0)" } + (1...9).map { "⌃⌥⌘F\($0)" } + [
-                "⌃⌥⌘N", "⌃⌥⌘M", "⌃⌥⌘0", "⌃⌥⌘B", "⌃⌥⌘C", "⌃⌥⌘L", "⌃⌥⌘⇧→", "⌃⌥⌘⇧←",
+                "⌃⌥⌘N", "⌃⌥⌘M", "⌃⌥⌘0", "⌃⌥⌘B", "⌃⌥⌘C", "⌃⌥⌘L", "⌃⌥⌘⇧→", "⌃⌥⌘⇧←", "⌃⌥⌘→", "⌃⌥⌘←",
             ])
     }
 

@@ -11,8 +11,12 @@ A named, numbered group of windows together with how they are arranged on each d
 _Avoid_: space, desktop, profile, preset, snapshot
 
 **Workspace number**:
-The digit (1 to 9) a workspace gets when it is created: the lowest number that is free at that moment. It never changes because of a rename and decides which ⌃⌥⌘ digit switches to it. A workspace created when 1 to 9 are all taken has no number and is reached from the menu.
+The digit (1 to 9) a workspace gets when it is created: the lowest number that is free at that moment. It never changes because of a rename, only by a reorder, and decides which ⌃⌥⌘ digit switches to it. A workspace created when 1 to 9 are all taken has no number and is reached from the menu.
 _Avoid_: index, position, slot
+
+**Reorder**:
+⌃⌥⌘→/⌃⌥⌘←: the workspace the focused display shows takes the next workspace number up or down. The workspace that held that number takes the old one (an exchange); a free number is simply taken. A default name ("Workspace 2") follows the number, a name the owner gave is kept, and the app rules, preferred displays and variants kept by number follow the workspace. No window moves and no display changes what it shows. Nothing at 9 with →, at 1 with ←, or for a workspace with no number; no wrap.
+_Avoid_: renumber (the CLI form, `koko renumber`, names the new number), move, swap
 
 **Window**:
 One top-level window of an app that koko manages. koko tracks windows one by one, never apps as a whole, so two windows of the same app can live in different workspaces.
@@ -297,7 +301,7 @@ A part of the shell that exists only while koko is trusted (AX observers, the mo
 _Avoid_: daemon, worker (a worker is the per-app AX thread)
 
 **Bindings table**:
-The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: three families, switch, send and zone (the switch and send families a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧; the zone family one pressed with F1–F9, by default ⌃⌥⌘, kept as `zoneModifiers`) and the single bindings (new workspace, build mode, show all, back, cycle, cycle variants, move workspace to the next and previous display; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘L, ⌃⌥⌘⇧→, ⌃⌥⌘⇧←; ⌃⌥⌘→ and ⌃⌥⌘← are bound to nothing). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
+The data that maps each hotkey to the event it sends, built from the hotkeys in `settings.json`: three families, switch, send and zone (the switch and send families a modifier set pressed with the digits 1–9, by default ⌃⌥⌘ and ⌃⌥⌘⇧; the zone family one pressed with F1–F9, by default ⌃⌥⌘, kept as `zoneModifiers`) and the single bindings (new workspace, build mode, show all, back, cycle, cycle variants, move workspace to the next and previous display, reorder workspace right and left; by default ⌃⌥⌘N, ⌃⌥⌘M, ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘L, ⌃⌥⌘⇧→, ⌃⌥⌘⇧←, ⌃⌥⌘→, ⌃⌥⌘←). Read at launch and registered again at once when the Settings window records new ones; Esc while building is fixed and not in it.
 _Avoid_: keymap, shortcuts config
 
 **Engine**:

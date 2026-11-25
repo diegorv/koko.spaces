@@ -1,6 +1,6 @@
 # 03: ⌃⌥⌘→ and ⌃⌥⌘← reorder workspaces
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 01
 
@@ -10,18 +10,18 @@ Earlier design of the same feature: the archived MVP 05 Issue 02 "Reorder worksp
 
 Multi-display: the rule is per workspace, not per display; only the choice of workspace uses the focused display. Covered by core tests with two displays; not hand-checked on two monitors.
 
-- [ ] New hotkeys `reorderWorkspaceRight`/`reorderWorkspaceLeft` in `HotkeySettings`, default ⌃⌥⌘→/⌃⌥⌘← (free since Issue 01), with Settings rows, `settings.json` keys and a test that the defaults bind no combination twice.
-- [ ] New `Event.reorderWorkspace(direction)` acting on the workspace shown on the focused display (`targetDisplay`). With number n and → (← mirrors it):
+- [x] New hotkeys `reorderWorkspaceRight`/`reorderWorkspaceLeft` in `HotkeySettings`, default ⌃⌥⌘→/⌃⌥⌘← (free since Issue 01), with Settings rows, `settings.json` keys and a test that the defaults bind no combination twice.
+- [x] New `Event.reorderWorkspace(direction)` acting on the workspace shown on the focused display (`targetDisplay`). With number n and → (← mirrors it):
   - n+1 held by another workspace: the two exchange numbers.
   - n+1 free and ≤ 9 (a gap, e.g. 1, 2, 4 and → on 2): the workspace takes n+1; no other workspace changes.
   - n = 9 with →, n = 1 with ←, or no number: no state change, a HUD (`.announce`) "Already last", "Already first" or "<name> has no number".
   - `workspaces` stays sorted by number (unnumbered last, as today); `shown`, `previous`, `returning`, members and placements are unchanged; no `.restore`/park effect.
-- [ ] A default name follows the number: a workspace whose name is the default for its old number ("Workspace 2") gets the default for the new one ("Workspace 3"); a name the owner gave is kept. Both cases tested, for each side of an exchange.
-- [ ] Everything kept by number follows the workspace, written by the Engine in the same step as the event (`wroteSettings`, as `rule-set` and `prefer` do; the core only holds a copy that `appRulesChanged` overwrites): `UserSettings.appRules`, `preferredDisplays` and `variants` move from the old number to the new one, both sides of an exchange. EngineRequestTests (or the Engine's hotkey test) read `settings.json` after a reorder and after an exchange.
-- [ ] HUD after a change: "<name> is now <n>" naming the moved workspace, and for an exchange also the other ("Workspace 3 is now 2").
-- [ ] `EventLogLine` prints `reorderWorkspace right|left` (test); the random sequences (`RandomEvents`, `RandomSequenceTests` exhaustive switches, `RandomEngineRun`) draw the new event from their own generator with a guard counter, without shifting the seeds.
-- [ ] Docs: GLOSSARY ("Reorder"), `docs/spec/send-and-hotkeys.md` (hotkey table), `docs/spec/workspaces.md` (numbers), `docs/decisions/future-candidates.md:101` (now built), `KokoCommand.help` hotkey list if it has one.
-- [ ] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+- [x] A default name follows the number: a workspace whose name is the default for its old number ("Workspace 2") gets the default for the new one ("Workspace 3"); a name the owner gave is kept. Both cases tested, for each side of an exchange.
+- [x] Everything kept by number follows the workspace, written by the Engine in the same step as the event (`wroteSettings`, as `rule-set` and `prefer` do; the core only holds a copy that `appRulesChanged` overwrites): `UserSettings.appRules`, `preferredDisplays` and `variants` move from the old number to the new one, both sides of an exchange. EngineRequestTests (or the Engine's hotkey test) read `settings.json` after a reorder and after an exchange.
+- [x] HUD after a change: "<name> is now <n>" naming the moved workspace, and for an exchange also the other ("Workspace 3 is now 2").
+- [x] `EventLogLine` prints `reorderWorkspace right|left` (test); the random sequences (`RandomEvents`, `RandomSequenceTests` exhaustive switches, `RandomEngineRun`) draw the new event from their own generator with a guard counter, without shifting the seeds.
+- [x] Docs: GLOSSARY ("Reorder"), `docs/spec/send-and-hotkeys.md` (hotkey table), `docs/spec/workspaces.md` (numbers), `docs/decisions/future-candidates.md:101` (now built), `KokoCommand.help` hotkey list if it has one.
+- [x] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
 
 ## Hand check (owner)
 
@@ -46,3 +46,7 @@ All seven answered with Claude's recommendation:
 - Renumbering rules, preferred displays and variants is a settings write in the Engine in the same step as the core event (as `rule-set` and `prefer` do, `wroteSettings`); the core holds only a copy that `appRulesChanged` overwrites, so a core-only change is undone on the next settings send. `workspaces` is re-sorted by number.
 - A `settings.json` that still binds ⌃⌥⌘→ to the old swap collides with the new defaults (`boundTwice` makes `LiveSettingsFile` fall back to all defaults): the owner resets hotkeys on install.
 - Docs: GLOSSARY ("Reorder"), `docs/spec/send-and-hotkeys.md`, `docs/spec/displays.md`, `docs/decisions/future-candidates.md:101`.
+
+## Comments
+
+- 2026-11-25, branch `issue/03-arrows-reorder-workspaces`: ⌃⌥⌘→/⌃⌥⌘← reorder the workspace on the focused display (exchange with the neighbour or take a free number; default names, rules, preferred displays and variants follow the number; HUD names the change). Review round 1 CHANGES_REQUESTED (rules and preferred displays were renumbered from the core's copy, not the settings; fixed in the Engine). Review round 2 APPROVED with one docs nit, fixed in deliver (`classify-p.md` names the free-number case). Full suite at 2df91c17: swift test 1201 tests passed, e2e bun test 304 pass / 1 skip / 0 fail, typecheck exit 0.

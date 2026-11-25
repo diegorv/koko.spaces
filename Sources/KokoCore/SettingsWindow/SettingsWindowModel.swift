@@ -210,7 +210,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
                 case .sendFamily: hotkeys.sendModifiers.symbols + " 1–9"
                 case .zoneFamily: hotkeys.zoneModifiers.symbols + " F1–F9"
                 case .newWorkspace, .buildMode, .showAll, .back, .cycle, .cycleVariant, .moveToNextDisplay,
-                    .moveToPreviousDisplay:
+                    .moveToPreviousDisplay, .reorderRight, .reorderLeft:
                     combinations.map(\.name).joined()
                 }
             return HotkeyItem(

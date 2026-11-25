@@ -43,7 +43,7 @@ struct EngineRandomSequenceTests {
     }
 
     /// Guards the generator: a sequence without a grant, a revocation, an
-    /// observation trigger, an activation, a menu switch, a CLI `switch`,
+    /// observation trigger, an activation, a menu switch, a reorder hotkey, a CLI `switch`,
     /// `new`, `template`, `variant`, `save`, `send --window`,
     /// `zone --window` (and one that changed the desk), `rule-set`,
     /// `rule-remove`, `prefer` and `focus-display`, a pointer drag, a
@@ -84,6 +84,7 @@ struct EngineRandomSequenceTests {
             ),
             ("activation", { $0 == .appActivated || $0 == .focusChanged }),
             ("menu switch", { $0 == .menuSwitch }),
+            ("⌃⌥⌘→ or ⌃⌥⌘←", { $0 == .reorderHotkey }),
             ("koko switch", { $0 == .cliRequest(.switch) }),
             ("koko new", { $0 == .cliRequest(.new) }),
             ("koko template", { $0 == .cliRequest(.template) }),
@@ -112,6 +113,7 @@ struct EngineRandomSequenceTests {
         }
         #expect(run.heldOrFailedCallCount > 0, "seed \(seed): no hung or failing call")
         #expect(run.commandChanges > 0, "seed \(seed): no koko command changed the desk")
+        #expect(run.reorders > 0, "seed \(seed): no reorder gave a workspace another number")
         #expect(run.joinsOnAnotherDisplay > 0, "seed \(seed): no window joined on another display")
         #expect(
             run.parkedSeenOnAnotherDisplay > 0,

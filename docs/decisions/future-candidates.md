@@ -98,7 +98,7 @@ The rankings place the rest differently; see [Where the rankings differ](#where-
 | **CLI, first version** (an agent reads the state, sends windows and places them in zones) | Tier 3 | Tier 2 | A: arranging is a setup task, and presets cover the repeatable case. B: the owner placed the CLI right after MVP 02 and templates. Both cut it to a much smaller first version (no revision guards, dry-run, watch stream, apply plans or exit-code table). (2026-11-23: the owner took up the CLI in `.scratch/cli-evolution`, which keeps dry-run, revision guards, the confirmation flag and the exit-code table; see ADR-0013.) |
 | **Cycle the windows in a zone** (MVP 04 Issue 04) | Tier 2 | Tier 3 | Cheap either way. Its place depends only on D9: if you stack windows, it moves to Tier 1. |
 | **An "always visible" app list** (instead of MVP 04 shared windows; no Issue yet) | Tier 2 | Tier 3 | An everyday need for Slack or Music, but nothing shows the owner wants it. Depends on D6. |
-| **Swap two workspace numbers** (MVP 05 Issue 02) | Tier 3 | Tier 2 | Tiny and pure, but needed once after setup, and rename plus send already works around it. |
+| **Swap two workspace numbers** (MVP 05 Issue 02) | Tier 3 | Tier 2 | Tiny and pure, but needed once after setup, and rename plus send already works around it. (2026-11-25: built as the reorder, ⌃⌥⌘→/⌃⌥⌘←, in `.scratch/workspace-move-swap` Issue 03; see [Workspaces](../spec/workspaces.md#a-reorder-gives-the-workspace-the-next-number).) |
 
 Both rankings put these in Tier 3, "only if a need shows up":
 

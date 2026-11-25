@@ -12,13 +12,27 @@ When you press ⌃⌥⌘N or choose New workspace in the menu, koko creates a wo
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:46-61`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:95-103`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:129-130` (left alone skipped), `Sources/KokoCore/Zones/BuiltInTemplates.swift:7`, `Sources/KokoCore/Hotkeys/HotkeySettings.swift:40`, `NewWorkspaceTests."a new workspace takes the lowest free number and its name, is active and empty with Halves on the main display, and parks every window"`, `EngineMenuTests."choosing New workspace parks every window and makes the new workspace active"`, `HotkeySettingsTests."the default bindings are today's table"`. Hand check: release gate item 3 (`.scratch/mvp-01-one-display/spec.md`, passed per `ledger.md`, 2026-11-19).
 
-### The number never changes
+### The number changes only by a reorder
 
 `core` · `tested`
 
-A workspace's number is fixed when it is created. Renaming keeps it. Nothing in the code ever assigns a number later: when a number is freed by a delete or a cancel, the next new workspace takes it, but a workspace that was created without a number stays without one. Numbers are unique and always 1 to 9 (an invariant the core tests check after every step).
+A workspace's number is given when it is created. Renaming keeps it; only a reorder (next behavior) changes it. When a number is freed by a delete or a cancel, the next new workspace takes it, but a workspace that was created without a number stays without one. Numbers are unique and always 1 to 9 (an invariant the core tests check after every step).
 
 Evidence: `Sources/KokoCore/Workspace/Workspace.swift:5-6`, `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift:86-92`, `Sources/KokoCore/Workspace/WorkspaceState+Invariants.swift:80-87`, `NewWorkspaceTests."confirming the name renames the new workspace, keeps its number and stays in build mode"`, `BuildModeTests."renaming trims surrounding whitespace and keeps the number"`, `NewWorkspaceTests."cancelling the new workspace removes it and returns what switching to the previous one returns, and the next new workspace gets its number again"`.
+
+### A reorder gives the workspace the next number
+
+`core` · `tested`
+
+⌃⌥⌘→ gives the workspace the focused display shows (else the main display's) the next number up, and ⌃⌥⌘← the next number down (workspace-move-swap Issue 03; owner answers 2026-11-25). With number n and →, ← mirroring it:
+
+- When another workspace holds n + 1, the two exchange numbers: with 1, 2, 3 and → on 2, the menu and the bar read 1, 3, 2.
+- When n + 1 is free and at most 9 (a gap, such as 1, 2, 4 and → on 2), the workspace takes it and no other workspace changes.
+- → on 9, ← on 1, or a workspace with no number changes nothing; the HUD says "Already last", "Already first" or "<name> has no number". There is no wrap.
+
+A name that is the default for the old number ("Workspace 2") becomes the default for the new one ("Workspace 3"); a name you gave is kept, on either side of an exchange. The HUD names each workspace that changed by its name before the reorder: "Workspace 2 is now 3 · Workspace 3 is now 2", or "Workspace 2 is now 3" alone for a free number. No window moves and no display changes what it shows: members, placements, `previous` and `returning` stay, so the only effect is the HUD. The workspaces are listed by number again, unnumbered ones last. ⌃⌥⌘ and the new number switches to the workspace, and the menu and the bar show the new numbers. What `settings.json` keeps by number follows the workspace: its app rules, its preferred display and its variants (names, zones, seats) move to the new number, on both sides of an exchange; a rule or preferred display left on a free number by a deleted workspace moves to the old number. The Engine writes them in the same step as the reorder. The view (build mode, show all) and the name prompt stay as they were. The CLI form is `koko renumber` (Issue 04).
+
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Reorder.swift`, `Sources/KokoPlatform/Engine/Engine.swift` (`process`, the `reorderWorkspace` write), `ReorderWorkspaceTests` (exchange both ways, gap both ways, the highest number below 9, 9 and 1, no number, default and given names on each side, the sort with unnumbered last, the core's rules and preferred displays, two displays, ⌃⌥⌘ and the new number), `EngineRequestTests."an exchange by ⌃⌥⌘→ writes the rules, preferred displays and variants of both numbers swapped"`, `EngineRequestTests."a reorder into a free number writes the rule, preferred display and variants under it"`, `EngineRequestTests."a reorder that changes nothing writes nothing"`, `EngineHotkeyTests."⌃⌥⌘→ and ⌃⌥⌘← reorder the shown workspace and announce the new numbers"`, `RandomSequenceTests` (`reorders`), `EngineRandomSequenceTests` (`reorders`). Multi-display: the rule is per workspace; only the choice of workspace uses the focused display. Core-tested on arrangement A; not hand-checked, on one display or two (Issue 03's hand check is the owner's).
 
 ### With 1 to 9 taken, a new workspace has no number
 
@@ -172,7 +186,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `NewWor
 ## Not covered
 
 - Renaming a workspace that is not active. Rename… always opens for the active one. (Why: not built; MVP 02 Issue 05 gave Delete a submenu but left Rename… as it was.)
-- Choosing or changing a workspace's number, or reordering workspaces. A number is fixed at creation and an unnumbered workspace never gains one. (Why: reorder is planned for MVP 05, `docs/decisions/open-questions.md` OQ-10.)
+- Choosing a workspace's number directly (`koko renumber`, workspace-move-swap Issue 04), or giving an unnumbered workspace a number. A reorder steps one number at a time and refuses an unnumbered workspace. (Why: not built yet.)
 - Undo after a delete. The deleted workspace's zone layouts and its members' zone placements are gone; its windows keep only free placements at their frames in the target. (Why: not built.)
 - Creating a workspace without parking everything (for example "new workspace from the current windows"). (Why: not built; story 22 asks for an empty desk.)
 - Choosing the template before naming. The new workspace always starts with Halves; you change it in build mode. (Why: not built; the template picker lives in build mode.)
@@ -186,7 +200,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `NewWor
 - **Delete** (MVP 03 Issue 10): acts from the delete's display, the focused one when the alert opened. The members that move to the target get free placements on their own displays, written only into the target's arrangement for the current display configuration. How they get a placement under another display configuration is described in [Displays](displays.md). The windows of a deleted hidden workspace are restored on the delete's display at their last shown frames, mapped proportionally from the other display's visible frame when they were last shown there, so windows last shown on both displays all come onto the delete's display. During show all those on the other display come over at once. Deleting the workspace the other display shows switches that display alone, with no focus there. Core-tested on arrangement A (`DeleteTests`, `DeleteConfirmationModelTests`, `MembersOnEveryDisplayTests`, `StatusMenuModelTests`, `BuildModePanelModelTests`); the lid closed is core-tested only. Not checked by hand.
 - **Random-sequence tests**: `RandomSequenceTests` sends new workspace, cancel, rename and delete while moving between one-, two- and three-display setups (`Tests/KokoCoreTests/Support/RandomEvents.swift:79-103`, `:134`, `:178-215`). They check only the invariants after each step (numbers unique and 1 to 9, every window in exactly one workspace, every member placed), not what the user sees.
 - **Delete alert**: an `NSAlert` run modally; on which display it appears is left to AppKit, and its display is not checked. It records the delete's display and every display's workspace when it opens. No test drives the alert. Not checked by hand (not run on 2026-11-21).
-- **Rename and numbering**: do not depend on displays.
+- **Rename and numbering**: do not depend on displays. A reorder acts on the focused display's workspace and changes no display's shown workspace (`ReorderWorkspaceTests."with two displays the focused display's workspace is the one reordered, and no display changes what it shows"`).
 
 ## Fixed values
 

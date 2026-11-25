@@ -12,7 +12,7 @@ import KokoCore
 /// (⌘Tab, the Dock), switches workspaces,
 /// creates new ones and confirms or cancels their name prompt, or creates
 /// them without it (`koko new`), presses the
-/// switch, send and show-all hotkeys, sends a window or puts it in a zone
+/// switch, send and show-all hotkeys and ⌃⌥⌘→ and ⌃⌥⌘← (reorder), sends a window or puts it in a zone
 /// by its key (`koko send --window`, `koko zone --window`), focuses a window
 /// by its key (`koko focus`), focuses a display (`koko focus-display`),
 /// swaps two displays' workspaces from any view
@@ -70,6 +70,9 @@ struct RandomEvents {
     /// the other generators: it changes nothing, so the events around it
     /// stay the ones the seed draws without it.
     private var goneDisplays: SplitMix64
+    /// Draws ⌃⌥⌘→ and ⌃⌥⌘← apart from the other generators, so that it
+    /// takes no draw from them.
+    private var reorders: SplitMix64
     /// The number to send the front window to next, after focusing it.
     private var pendingSend: Int?
     /// CoreGraphics window ids and pids are handed out once, as macOS does.
@@ -145,6 +148,7 @@ struct RandomEvents {
         escapes = SplitMix64(seed: seed ^ 0xD1B5_4A32_D192_ED03)
         displayFocuses = SplitMix64(seed: seed ^ 0x8CB9_2BA7_2F3D_8DD7)
         goneDisplays = SplitMix64(seed: seed ^ 0x5851_F42D_4C95_7F2D)
+        reorders = SplitMix64(seed: seed ^ 0x2545_F491_4F6C_DD1D)
         setup = Int.random(in: 0..<Self.setups.count, using: &generator)
         bootSession = BootSessionID(rawValue: Int64.random(in: 1...1_000, using: &generator))
     }
@@ -194,7 +198,7 @@ struct RandomEvents {
     /// and then (`switchDisplay`), or a switch or `koko new` naming a display
     /// that is gone (`goneDisplayEvent`), ⌃⌥⌘⇧ and a digit, mostly another workspace's,
     /// ⌃⌥⌘0, ⌃⌥⌘B, ⌃⌥⌘C, ⌃⌥⌘ and an F-key (`zoneNumber`), ⌃⌥⌘⇧→ or ⌃⌥⌘⇧←
-    /// (`workspaceMove`), `koko swap` (`displaySwap`), `koko move-workspace`'s
+    /// (`workspaceMove`), ⌃⌥⌘→ or ⌃⌥⌘← (`workspaceReorder`), `koko swap` (`displaySwap`), `koko move-workspace`'s
     /// move (`displayMove`), a
     /// workspace deleted from the menu or the
     /// build-mode panel, `koko new` (`createdWorkspace`), or a window sent,
@@ -206,6 +210,7 @@ struct RandomEvents {
     private mutating func hotkeyPress(_ state: WorkspaceState) -> Event? {
         // First, so that the step it takes draws from no other generator.
         if let gone = goneDisplayEvent(state) { return gone }
+        if let reorder = workspaceReorder() { return reorder }
         if let focus = displayFocus(state) { return focus }
         if let prompt = promptAnswer(state) { return prompt }
         if let template = templateWhileBuilding(state) { return template }
@@ -304,6 +309,12 @@ struct RandomEvents {
         case 1: return .switchToNumber(Int.random(in: 1...9, using: &goneDisplays), display: gone)
         default: return .createWorkspace(name: "Mail", display: gone)
         }
+    }
+
+    /// Now and then ⌃⌥⌘→ or ⌃⌥⌘←, from any view. Drawn from `reorders`.
+    private mutating func workspaceReorder() -> Event? {
+        guard Double.random(in: 0..<1, using: &reorders) < 0.003 else { return nil }
+        return .reorderWorkspace(Bool.random(using: &reorders) ? .right : .left)
     }
 
     /// `koko new`, named, unnamed or with a blank name, on a display that

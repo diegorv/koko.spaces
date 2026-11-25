@@ -8,7 +8,8 @@ package struct Workspace: Codable, Equatable, Identifiable, Sendable {
     package static let maximumVariants = 9
 
     package let id: WorkspaceID
-    /// 1...9, fixed at creation; nil when all nine were taken.
+    /// 1...9, given at creation and changed only by a reorder; nil when all
+    /// nine were taken.
     package var number: Int?
     package var name: String
     package var members: [MemberID: Member]

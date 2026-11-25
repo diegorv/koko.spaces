@@ -71,6 +71,8 @@ struct EngineHotkeyTests {
                 Hotkey(keyCode: cKeyCode, modifiers: hyper), Hotkey(keyCode: lKeyCode, modifiers: hyper),
                 Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper.union(.shift)),
                 Hotkey(keyCode: leftArrowKeyCode, modifiers: hyper.union(.shift)),
+                Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper),
+                Hotkey(keyCode: leftArrowKeyCode, modifiers: hyper),
             ])
     }
 
@@ -80,11 +82,11 @@ struct EngineHotkeyTests {
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
-        #expect(registry.calls.count == 35)
+        #expect(registry.calls.count == 37)
 
         trustSource.report(false)
         #expect(registry.registered == [])
-        #expect(registry.calls.count == 70)
+        #expect(registry.calls.count == 74)
 
         trustSource.report(true)
         #expect(registry.registered == everyHotkey)
@@ -288,15 +290,27 @@ struct EngineHotkeyTests {
                 == [macBook.id.key: 3, external.id.key: 1])
     }
 
-    @Test func `⌃⌥⌘→ is not a hotkey by default`() async {
+    @Test func `⌃⌥⌘→ and ⌃⌥⌘← reorder the shown workspace and announce the new numbers`() async {
         let engine = makeEngine()
         trustSource.report(true)
         await engine.launching?.value
+        engine.send(.createWorkspace(name: nil, display: nil))
+        engine.send(.switchToNumber(1, display: nil))
 
-        #expect(!registry.registered.contains(Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper)))
-        #expect(!registry.registered.contains(Hotkey(keyCode: leftArrowKeyCode, modifiers: hyper)))
+        registry.press(Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper))
+        registry.press(Hotkey(keyCode: rightArrowKeyCode, modifiers: hyper))
+        registry.press(Hotkey(keyCode: leftArrowKeyCode, modifiers: hyper))
         engine.finish()
         await engine.run()
+
+        #expect(
+            hud.announcements == [
+                Engine.grantTip, "Workspace 1 is now 2 · Workspace 2 is now 1", "Workspace 2 is now 3",
+                "Workspace 3 is now 2",
+            ])
+        #expect(engine.state.workspaces.map(\.number) == [1, 2])
+        #expect(engine.state.workspaces.map(\.id.rawValue) == [2, 1])
+        #expect(engine.state.desk.shown[laptop.id] == WorkspaceID(rawValue: 1))
     }
 
     @Test func `⌃⌥⌘F3 with Halves shows No zone 3`() async {
@@ -555,7 +569,7 @@ struct EngineHotkeyTests {
         engine.finish()
         await loop.value
         let mainTableCalls = registry.calls.filter { $0 != .register(.escape) && $0 != .unregister(.escape) }
-        #expect(mainTableCalls.count == 35)
+        #expect(mainTableCalls.count == 37)
         #expect(registry.registered == everyHotkey)
     }
 

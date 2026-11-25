@@ -3,7 +3,7 @@
 /// combination is.
 package enum HotkeyRow: CaseIterable, Hashable, Sendable {
     case switchFamily, sendFamily, zoneFamily, newWorkspace, buildMode, showAll, back, cycle, cycleVariant,
-        moveToNextDisplay, moveToPreviousDisplay
+        moveToNextDisplay, moveToPreviousDisplay, reorderRight, reorderLeft
 
     package var title: String {
         switch self {
@@ -19,6 +19,8 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         case .cycleVariant: "Cycle variants"
         case .moveToNextDisplay: "Move workspace to next display"
         case .moveToPreviousDisplay: "Move workspace to previous display"
+        case .reorderRight: "Reorder workspace right"
+        case .reorderLeft: "Reorder workspace left"
         }
     }
 
@@ -40,6 +42,8 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         case .cycleVariant: [hotkeys.cycleVariant]
         case .moveToNextDisplay: [hotkeys.moveWorkspaceToNextDisplay]
         case .moveToPreviousDisplay: [hotkeys.moveWorkspaceToPreviousDisplay]
+        case .reorderRight: [hotkeys.reorderWorkspaceRight]
+        case .reorderLeft: [hotkeys.reorderWorkspaceLeft]
         }
     }
 
@@ -63,6 +67,8 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         case .cycleVariant: recorded.cycleVariant = keys
         case .moveToNextDisplay: recorded.moveWorkspaceToNextDisplay = keys
         case .moveToPreviousDisplay: recorded.moveWorkspaceToPreviousDisplay = keys
+        case .reorderRight: recorded.reorderWorkspaceRight = keys
+        case .reorderLeft: recorded.reorderWorkspaceLeft = keys
         }
         switch recorded.problem {
         case nil:

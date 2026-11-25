@@ -47,6 +47,7 @@ struct RandomSequenceTests {
     /// workspace moved to another display by ⌃⌥⌘⇧→ or ⌃⌥⌘⇧← or by
     /// `moveWorkspaceToDisplay` (`koko move-workspace`), no two displays
     /// swapped their workspaces by `swapShownWorkspaces` (`koko swap`), no
+    /// workspace took another number by ⌃⌥⌘→ or ⌃⌥⌘← (`reorderWorkspace`), no
     /// accordion stack was laid out, in which no digit switched or found no
     /// workspace, or in which build mode was never entered and left, never
     /// entered on a display other than the main one, no
@@ -143,6 +144,7 @@ struct RandomSequenceTests {
         var workspaceMoves = 0
         var displaySwaps = 0
         var displayMoves = 0
+        var reorders = 0
         var zoneSizeReports = 0
         var goneDisplayEvents = 0
         // Six times the other tests' length: crossings by a drop need a
@@ -345,6 +347,26 @@ struct RandomSequenceTests {
                 }
             case .swapShownWorkspaces:
                 if Self.twoDisplaysSwapped(before: before, after: state) { displaySwaps += 1 }
+            case .reorderWorkspace:
+                // Apart from numbers, names and order, the workspaces stay as they were.
+                let unnumbered = { (state: WorkspaceState) in
+                    state.workspaces.sorted { $0.id.rawValue < $1.id.rawValue }.map { workspace in
+                        var workspace = workspace
+                        workspace.number = nil
+                        workspace.name = ""
+                        return workspace
+                    }
+                }
+                var others = state
+                others.workspaces = before.workspaces
+                others.appRules = before.appRules
+                others.preferredDisplays = before.preferredDisplays
+                let isAnnounceOnly = effects.allSatisfy { if case .announce = $0 { true } else { false } }
+                if others != before || unnumbered(state) != unnumbered(before) || !isAnnounceOnly {
+                    Issue.record("seed \(seed), step \(step), \(event): a reorder changed more than the numbers")
+                }
+                let numbers = { (state: WorkspaceState) in Set(state.workspaces.map { [$0.id.rawValue, $0.number] }) }
+                if numbers(state) != numbers(before) { reorders += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
                 .setAccordion, .setAccordionPadding, .appRulesChanged:
                 break
@@ -441,6 +463,7 @@ struct RandomSequenceTests {
         #expect(workspaceMoves > 0, "seed \(seed)")
         #expect(displaySwaps > 0, "seed \(seed)")
         #expect(displayMoves > 0, "seed \(seed)")
+        #expect(reorders > 0, "seed \(seed)")
         #expect(zoneSizeReports > 0, "seed \(seed)")
     }
 
@@ -584,7 +607,7 @@ struct RandomSequenceTests {
                 .removeVariant, .seatApp, .unseatApp,
                 .rename, .showAll, .delete, .pointer, .quit,
                 .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace,
-                .moveWorkspaceToDisplay, .swapShownWorkspaces:
+                .reorderWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces:
                 break
             }
         }

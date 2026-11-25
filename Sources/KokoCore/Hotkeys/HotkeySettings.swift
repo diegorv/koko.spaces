@@ -41,11 +41,15 @@ package struct HotkeySettings: Equatable, Sendable {
     package var moveWorkspaceToNextDisplay: KeyCombination
     /// Moves the target display's workspace to the previous display.
     package var moveWorkspaceToPreviousDisplay: KeyCombination
+    /// Gives the target display's workspace the next number up.
+    package var reorderWorkspaceRight: KeyCombination
+    /// Gives the target display's workspace the next number down.
+    package var reorderWorkspaceLeft: KeyCombination
 
     /// Today's hotkeys by default: ⌃⌥⌘1–9 switch, ⌃⌥⌘⇧1–9 send, ⌃⌥⌘F1–F9
     /// zone, ⌃⌥⌘N new workspace, ⌃⌥⌘M build mode, ⌃⌥⌘0 show all, ⌃⌥⌘B
     /// back, ⌃⌥⌘C cycle, ⌃⌥⌘L cycle variants, ⌃⌥⌘⇧→ and ⌃⌥⌘⇧← move the
-    /// workspace to the next and previous display.
+    /// workspace to the next and previous display, ⌃⌥⌘→ and ⌃⌥⌘← reorder it.
     package init(
         switchModifiers: KeyCombination.Modifiers = hyper,
         sendModifiers: KeyCombination.Modifiers = hyper.union(.shift),
@@ -57,7 +61,9 @@ package struct HotkeySettings: Equatable, Sendable {
         cycle: KeyCombination = KeyCombination("C", modifiers: hyper),
         cycleVariant: KeyCombination = KeyCombination("L", modifiers: hyper),
         moveWorkspaceToNextDisplay: KeyCombination = KeyCombination("→", modifiers: hyper.union(.shift)),
-        moveWorkspaceToPreviousDisplay: KeyCombination = KeyCombination("←", modifiers: hyper.union(.shift))
+        moveWorkspaceToPreviousDisplay: KeyCombination = KeyCombination("←", modifiers: hyper.union(.shift)),
+        reorderWorkspaceRight: KeyCombination = KeyCombination("→", modifiers: hyper),
+        reorderWorkspaceLeft: KeyCombination = KeyCombination("←", modifiers: hyper)
     ) {
         self.switchModifiers = switchModifiers
         self.sendModifiers = sendModifiers
@@ -70,11 +76,14 @@ package struct HotkeySettings: Equatable, Sendable {
         self.cycleVariant = cycleVariant
         self.moveWorkspaceToNextDisplay = moveWorkspaceToNextDisplay
         self.moveWorkspaceToPreviousDisplay = moveWorkspaceToPreviousDisplay
+        self.reorderWorkspaceRight = reorderWorkspaceRight
+        self.reorderWorkspaceLeft = reorderWorkspaceLeft
     }
 
     /// The bindings table: the nine switches, the nine sends, the nine zone
     /// puts, then new workspace, build mode, show all, back, cycle, cycle
-    /// variants, and the moves to the next and previous display.
+    /// variants, the moves to the next and previous display, and the reorders
+    /// right and left.
     package var bindings: [HotkeyBinding] {
         let digits = (1...9).map { number in (number, Character(String(number))) }
         let switches = digits.map { number, digit in
@@ -97,6 +106,8 @@ package struct HotkeySettings: Equatable, Sendable {
             HotkeyBinding(keys: cycleVariant, event: .cycleVariant),
             HotkeyBinding(keys: moveWorkspaceToNextDisplay, event: .moveShownWorkspace(.next)),
             HotkeyBinding(keys: moveWorkspaceToPreviousDisplay, event: .moveShownWorkspace(.previous)),
+            HotkeyBinding(keys: reorderWorkspaceRight, event: .reorderWorkspace(.right)),
+            HotkeyBinding(keys: reorderWorkspaceLeft, event: .reorderWorkspace(.left)),
         ]
     }
 

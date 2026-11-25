@@ -110,6 +110,26 @@ extension Engine {
         writeSettings(fields)
     }
 
+    /// After a `reorderWorkspace`: the settings' app rules and preferred
+    /// displays exchange the workspace's old and new numbers, as the core's
+    /// copies do (a free number's entries included), and are written and
+    /// handed to the core. A reorder that renumbered nothing touches neither.
+    func renumberRuleSettings(before: WorkspaceState) {
+        let moved = before.workspaces.lazy.compactMap { workspace -> (old: Int, new: Int)? in
+            guard let old = workspace.number,
+                let new = self.state.workspaces.first(where: { $0.id == workspace.id })?.number, new != old
+            else { return nil }
+            return (old, new)
+        }.first
+        guard let (old, new) = moved else { return }
+        let renumbered = { (number: Int) in number == old ? new : number == new ? old : number }
+        takeRuleSettings(
+            rules: settings.appRules.map { AppRule(app: $0.app, workspace: renumbered($0.workspace)) },
+            preferredDisplays: Dictionary(
+                uniqueKeysWithValues: settings.preferredDisplays.map { (renumbered($0.key), $0.value) }))
+        sendAppRules()
+    }
+
     /// Hands the settings' app rules and preferred displays to the core.
     func sendAppRules() {
         send(.appRulesChanged(rules: settings.appRules, preferredDisplays: settings.preferredDisplays))

@@ -19,6 +19,8 @@ final class RandomEngineRun {
         case appLaunched, appQuit, displaysChanged
         case appActivated, focusChanged
         case menuSwitch, menuNewWorkspace
+        /// ⌃⌥⌘→ or ⌃⌥⌘←, sent as the hotkey service sends it.
+        case reorderHotkey
         /// A `koko` command sent through `perform`, as the command socket sends it.
         case cliRequest(CLICommand)
         case pointerDown, pointerDrag, pointerUp
@@ -93,6 +95,8 @@ final class RandomEngineRun {
     private(set) var parkedSeenOnAnotherDisplay = 0
     /// The `koko` commands that changed the desk, dry runs aside.
     private(set) var commandChanges = 0
+    /// The reorders that gave a workspace another number.
+    private(set) var reorders = 0
 
     private var rng: SplitMix64
     /// Draws which display a new frame or the pointer lands on apart from
@@ -102,6 +106,8 @@ final class RandomEngineRun {
     /// Draws `koko focus-display` apart from `rng`, so that it takes no
     /// draw from it.
     private var focusDisplayDraws: SplitMix64
+    /// Draws ⌃⌥⌘→ and ⌃⌥⌘← apart from `rng`, so that it takes no draw from it.
+    private var reorderDraws: SplitMix64
     private let scheduler = FakeScheduler()
     private let trustSource: FakeTrustSource
     private let displayProvider = FakeDisplayProvider(displays: [laptop])
@@ -150,6 +156,7 @@ final class RandomEngineRun {
         rng = SplitMix64(seed: seed)
         displayDraws = SplitMix64(seed: ~seed)
         focusDisplayDraws = SplitMix64(seed: seed ^ 0x8CB9_2BA7_2F3D_8DD7)
+        reorderDraws = SplitMix64(seed: seed ^ 0x2545_F491_4F6C_DD1D)
         // Even seeds launch already trusted, odd ones wait for a grant.
         trustSource = FakeTrustSource(initial: seed % 2 == 0)
         windowSystem = FakeWindowSystem(apps: [
@@ -209,6 +216,7 @@ final class RandomEngineRun {
 
     private func randomInput(allowsCompound: Bool = true) async -> Input {
         let isTrusted = engine.trust == .trusted
+        if let reorder = reorderHotkey(isTrusted: isTrusted) { return reorder }
         let weights: [Kind: UInt64] = [
             .trust: isTrusted ? 2 : 12, .openWindow: 10, .closeWindow: 5, .moveWindow: 5, .retitle: 6,
             .launchApp: 3, .quitApp: 2, .changeDisplays: 2, .activate: 10, .menu: 6, .pointer: 15, .clock: 12,
@@ -253,6 +261,14 @@ final class RandomEngineRun {
             let first = await randomInput(allowsCompound: false)
             return .together(first, chance(50) ? readTrust() : await randomInput(allowsCompound: false))
         }
+    }
+
+    /// Now and then, while trusted (the hotkeys are registered then),
+    /// ⌃⌥⌘→ or ⌃⌥⌘←. Drawn from `reorderDraws` alone.
+    private func reorderHotkey(isTrusted: Bool) -> Input? {
+        guard reorderDraws.next() % 100 < 2, isTrusted else { return nil }
+        engine.send(.reorderWorkspace(reorderDraws.next() % 2 == 0 ? .right : .left))
+        return .reorderHotkey
     }
 
     private func chance(_ percent: UInt64) -> Bool {
@@ -818,6 +834,12 @@ final class RandomEngineRun {
     private func handled(_ event: Event, _ effects: [Effect]) {
         if case .launched = event { hasLaunched = true }
         let state = engine.state
+        if case .reorderWorkspace = event, let before = handled.last,
+            state.workspaces.map(\.number) != before.workspaces.map(\.number)
+                || state.workspaces.map(\.id) != before.workspaces.map(\.id)
+        {
+            reorders += 1
+        }
         joinsOnAnotherDisplay += state.windows.values.count {
             handled.last?.windows[$0.key] == nil && $0.display != state.mainDisplay?.id
         }

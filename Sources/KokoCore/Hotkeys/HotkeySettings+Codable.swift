@@ -5,7 +5,8 @@ import Foundation
 extension HotkeySettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case switchModifiers, sendModifiers, zoneModifiers, newWorkspace, buildMode, showAll, back, cycle,
-            cycleVariant, moveWorkspaceToNextDisplay, moveWorkspaceToPreviousDisplay
+            cycleVariant, moveWorkspaceToNextDisplay, moveWorkspaceToPreviousDisplay, reorderWorkspaceRight,
+            reorderWorkspaceLeft
     }
 
     package init(from decoder: any Decoder) throws {
@@ -29,7 +30,11 @@ extension HotkeySettings: Codable {
             moveWorkspaceToNextDisplay: try container.decodeIfPresent(
                 KeyCombination.self, forKey: .moveWorkspaceToNextDisplay) ?? builtIn.moveWorkspaceToNextDisplay,
             moveWorkspaceToPreviousDisplay: try container.decodeIfPresent(
-                KeyCombination.self, forKey: .moveWorkspaceToPreviousDisplay) ?? builtIn.moveWorkspaceToPreviousDisplay
+                KeyCombination.self, forKey: .moveWorkspaceToPreviousDisplay) ?? builtIn.moveWorkspaceToPreviousDisplay,
+            reorderWorkspaceRight: try container.decodeIfPresent(KeyCombination.self, forKey: .reorderWorkspaceRight)
+                ?? builtIn.reorderWorkspaceRight,
+            reorderWorkspaceLeft: try container.decodeIfPresent(KeyCombination.self, forKey: .reorderWorkspaceLeft)
+                ?? builtIn.reorderWorkspaceLeft
         )
     }
 
@@ -46,5 +51,7 @@ extension HotkeySettings: Codable {
         try container.encode(cycleVariant, forKey: .cycleVariant)
         try container.encode(moveWorkspaceToNextDisplay, forKey: .moveWorkspaceToNextDisplay)
         try container.encode(moveWorkspaceToPreviousDisplay, forKey: .moveWorkspaceToPreviousDisplay)
+        try container.encode(reorderWorkspaceRight, forKey: .reorderWorkspaceRight)
+        try container.encode(reorderWorkspaceLeft, forKey: .reorderWorkspaceLeft)
     }
 }

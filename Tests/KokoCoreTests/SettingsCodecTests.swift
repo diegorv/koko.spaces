@@ -33,7 +33,8 @@ struct SettingsCodecTests {
                 back: KeyCombination("`", modifiers: [.control]),
                 cycle: KeyCombination("]", modifiers: [.option, .command]),
                 cycleVariant: KeyCombination("V", modifiers: [.control, .option]),
-                moveWorkspaceToNextDisplay: KeyCombination("→", modifiers: [.option, .shift]))),
+                moveWorkspaceToNextDisplay: KeyCombination("→", modifiers: [.option, .shift]),
+                reorderWorkspaceLeft: KeyCombination("[", modifiers: [.control, .command]))),
         UserSettings(variants: [
             3: [
                 VariantDefinition(name: "side by side", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)]),
@@ -408,10 +409,17 @@ struct SettingsCodecTests {
         let previous = try #require(hotkeys["moveWorkspaceToPreviousDisplay"] as? [String: Any])
         #expect(previous["key"] as? String == "←")
         #expect(previous["modifiers"] as? [String] == ["control", "option", "command", "shift"])
+        let right = try #require(hotkeys["reorderWorkspaceRight"] as? [String: Any])
+        #expect(right["key"] as? String == "→")
+        #expect(right["modifiers"] as? [String] == ["control", "option", "command"])
+        let left = try #require(hotkeys["reorderWorkspaceLeft"] as? [String: Any])
+        #expect(left["key"] as? String == "←")
+        #expect(left["modifiers"] as? [String] == ["control", "option", "command"])
         #expect(
             Set(hotkeys.keys) == [
                 "switchModifiers", "sendModifiers", "zoneModifiers", "newWorkspace", "buildMode", "showAll", "back",
                 "cycle", "cycleVariant", "moveWorkspaceToNextDisplay", "moveWorkspaceToPreviousDisplay",
+                "reorderWorkspaceRight", "reorderWorkspaceLeft",
             ])
     }
 
@@ -453,6 +461,18 @@ struct SettingsCodecTests {
             hotkeys.moveWorkspaceToPreviousDisplay
                 == KeyCombination("←", modifiers: [.control, .option, .command, .shift]))
         #expect(hotkeys == HotkeySettings())
+    }
+
+    @Test func `a file without the two reorders decodes them to ⌃⌥⌘→ and ⌃⌥⌘←`() throws {
+        let root: [String: Any] = [
+            "schemaVersion": 1,
+            "hotkeys": ["back": ["key": "B", "modifiers": ["control", "option", "command"]]],
+        ]
+
+        let hotkeys = try SettingsCodec.decode(data(root)).hotkeys
+
+        #expect(hotkeys.reorderWorkspaceRight == KeyCombination("→", modifiers: [.control, .option, .command]))
+        #expect(hotkeys.reorderWorkspaceLeft == KeyCombination("←", modifiers: [.control, .option, .command]))
     }
 
     @Test func `a letter written in lowercase is read as its key`() throws {

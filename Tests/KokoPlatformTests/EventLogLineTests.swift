@@ -57,6 +57,20 @@ struct EventLogLineTests {
         )
     }
 
+    @Test func `a reorder gives its direction, and no shown when shown stays`() {
+        let shown = [laptop: one, above: two]
+        #expect(
+            EventLogLine.processed(
+                .reorderWorkspace(.right), index: 7, queued: 0, shownBefore: shown, shownAfter: shown,
+                connected: both, displaysChanged: false, effects: 1)
+                == "#7 reorderWorkspace right queued 0 effects 1")
+        #expect(
+            EventLogLine.processed(
+                .reorderWorkspace(.left), index: 8, queued: 2, shownBefore: shown, shownAfter: shown,
+                connected: both, displaysChanged: false, effects: 1)
+                == "#8 reorderWorkspace left queued 2 effects 1")
+    }
+
     @Test func `a move gives the display it moves from and the one it moves to`() {
         let line = EventLogLine.processed(
             .moveWorkspaceToDisplay(from: laptop, to: above), index: 6, queued: 0,
