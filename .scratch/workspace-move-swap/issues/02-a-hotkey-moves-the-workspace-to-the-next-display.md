@@ -1,17 +1,11 @@
 # 02: ⌃⌥⌘⇧→ and ⌃⌥⌘⇧← move the focused workspace to the next/previous display
 
-**Status:** needs-info
+**Status:** resolved
 
-**Blocked by:** 01
+Merged into Issue 01 by the owner on 2026-11-24, so ⌃⌥⌘→/⌃⌥⌘← never keep swapping under a "move" name.
 
-**What to build:** See `../spec.md`. The display hotkeys become an explicit move (Issue 01's rule), and ⌃⌥⌘→/⌃⌥⌘← are freed for Issue 03.
-
-Proposal (to confirm with the owner):
-- ⌃⌥⌘⇧→ and ⌃⌥⌘⇧← (free today: `sendModifiers` is ⌃⌥⌘⇧ with digits only) run `moveWorkspace(from: targetDisplay, to: <next/previous in displaysInReadingOrder>)`, wrapping, "No other display" with one display, as `moveShownWorkspace` does today.
-- `HotkeySettings.moveWorkspaceToNextDisplay`/`...Previous` keep their names and get the ⇧ defaults; `HotkeyRow` titles stay "Move workspace to next/previous display".
-- No default hotkey for swap; `koko swap` only. An unbound "Swap workspace with next display" row is possible if the owner wants one.
-
-## Questions for the owner
-
-1. ⌃⌥⌘⇧→/⌃⌥⌘⇧← for move, OK?
-2. A swap hotkey: none, or one (which keys)?
+Owner answers, 2026-11-24:
+1. ⌃⌥⌘⇧→/⌃⌥⌘⇧← for move: yes.
+2. A swap hotkey: none; `koko swap` only.
+3. With three or more displays: reading order, wrapping, as today.
+4. ⌃⌥⌘→/⌃⌥⌘← are free until Issue 03; on install the owner runs Restore defaults (no migration).

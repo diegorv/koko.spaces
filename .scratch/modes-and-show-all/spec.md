@@ -1,0 +1,25 @@
+# Modes end when asked, and replies say what changed
+
+**Status:** needs-triage
+
+Origin: the 2026-11-24 audit of the CLI and hotkeys (`work/audit-findings.md`, from `.scratch/workspace-move-swap/work/`), after the owner's principle: a command does what it says, never an implicit side effect. Owner's order: third of the four audit features.
+
+## The problem
+
+- Show all has no explicit off: a switch, a move, `koko new`, `koko delete` and others end it as a by-product and re-park every window.
+- Any switch, `koko new`, show all or delete on any display ends build mode on the build display and closes its name prompt and the template/variant prompts.
+- Replies say `focusOnly: true` or `changed: false` when the command re-asserted the whole desk or ended a mode; SKILL.md says "nothing changed".
+- During show all, `send` (hotkey and bare `koko send`) acts on the shown workspace's last-focused window, not the window just clicked.
+- In build mode, ⌘Tab or a Dock click on a parked window moves it into the workspace being built; outside build mode the same gesture switches workspace.
+- Esc is swallowed globally while building, and Esc in the variant prompts ends build mode.
+- Ending show all by switching to the active workspace or by ⌃⌥⌘M leaves the keyboard on a window it just parked.
+
+## Questions for the owner (Claude's recommendation in brackets)
+
+1. Show all: explicit off (⌃⌥⌘0 toggles, `koko show-all --off`), and other commands stop ending it? [Toggle plus `--off`. Commands that would move windows during show all are refused with a hint, as `zone` is today.]
+2. Build mode: only ⌃⌥⌘M, Esc, Done or the build display's own switch ends it; actions on another display leave it alone? [Yes.]
+3. ⌘Tab/Dock in build mode moving a window into the workspace being built: keep (it is how build mode gathers windows) or make it an explicit panel action? [Keep, but the panel says so and the HUD names the window moved.]
+4. Replies: `focusOnly` only when nothing else happened, `changed` true when a mode ended, and a list of what ended (`ended: ["showAll", "buildMode", "namePrompt"]`)? [Yes.]
+5. During show all, `send` without `--window`: refuse, or use the clicked window? [Use the window that has the keyboard; refuse when that is not a tracked window.]
+
+Once answered, this becomes Issues with tests first.

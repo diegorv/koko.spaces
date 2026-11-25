@@ -1,0 +1,631 @@
+{
+  "summary": "Five Opus reviewers check the workspace-move-swap spec and Issues before implementation",
+  "agentCount": 5,
+  "logs": [],
+  "result": [
+    {
+      "lens": "code-accuracy",
+      "review": {
+        "verdict": "ready-with-small-fixes",
+        "problems": [
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, step 1 (and the test 'a display not connected: nothing changes')",
+            "problem": "Step 1 only guards `from`. If `to` is not connected (desk.shown[to] == nil), steps 3 and 4 run anyway: `desk.shown[to] = moved` adds a shown key for a display that is not connected, which breaks invariant 1 (Invariant.swift: 'desk.shown has exactly one key per connected display'). The test bullet does not say which side is disconnected. RandomEvents.displaySwap already sends a gone display on both sides, so a `.moveWorkspace` generator built the same way would hit this.",
+            "evidence": "swapShownWorkspaces guards both sides: `guard source != destination, let moved = desk.shown[source], let arriving = desk.shown[destination]` (WorkspaceState+MoveWorkspace.swift). Issue step 2 says `arriving = desk.shown[to]` but never says a nil `arriving` is a no-op. MoveWorkspaceTests 'swapping a display with itself or with one that is not connected changes nothing' covers (macBook, gone), (gone, external) and the lid-closed case.",
+            "suggested_fix": "Step 1: 'Same display twice, or either display showing no workspace (`from` or `to` not connected included): no change, no effects', with the same guard as the swap. Make the test a parameterized copy of the swap's test: (from, from), (from, gone), (gone, to), and lid closed (external, external).",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, step 3 and step 4 ('`arriving` counts'); test '1 prefers the MacBook'",
+            "problem": "When `arriving` prefers `from`, the rule ends with shown[from] = arriving and shown[to] = moved. That is exactly a swap, the side effect the owner just rejected (spec opening). Step 3 then sets `desk.previous[to] = arriving` with the reason 'it was hidden', but `arriving` is shown on `from` at the end, so ⌃⌥⌘B on `to` goes through switchDesk's focus-only branch (display(otherThan:showing:)) and brings nothing back. The Issue presents 'arriving counts' as settled, but it is a reading of 'first workspace set to that display' that the owner never confirmed for this case.",
+            "evidence": "WorkspaceState+Switch.swift switchDesk: `if let other = self.display(otherThan: display, showing: target) { focusedDisplay = other; return (...focusEffect(on: other)) }`. Spec: 'a swap must be an explicit command, never the side effect of moving a workspace'.",
+            "suggested_fix": "Either exclude `arriving` from step 4's preferred-display pick (it stays hidden, which matches the owner's 'the display's old workspace is hidden'), or keep it and write it as an assumption the owner must confirm. Either way, state the `previous[to]` value for that case and assert it in the '1 prefers the MacBook' test (with ⌃⌥⌘B on `to` after the move).",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, step 4, second bullet (hidden workspace with no members); spec.md 'Owner decisions', Move bullet",
+            "problem": "The spec records the owner's fallback as 'an empty workspace, as if made by new workspace'. The Issue adds a middle step: reuse the lowest-numbered hidden workspace with no members. That workspace may carry a name the owner gave it (e.g. 'Docs'), a custom zone layout or variants, or a preferred display other than `from`. The user sees a different result, and the spec does not record that decision.",
+            "evidence": "lowestHiddenWorkspace(where: { $0.members.isEmpty }) filters on members only (WorkspaceState+DisplayAssignment.swift). The same pattern in assignWorkspacesToDisplays is the display-connect rule, not the owner's move decision.",
+            "suggested_fix": "Make spec and Issue agree. Either (a) always mintWorkspace() as the owner worded it, or (b) keep the reuse, record it in the spec as an assumption ('as a connected display gets one, assignWorkspacesToDisplays'), and limit it to empty hidden workspaces with no preferred display or with `from` as their preferred display. Add a test with an empty hidden workspace that prefers the other display.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Docs section",
+            "problem": "The rule adds a second reader of preferredDisplays, but the docs list does not include ADR-0011 or the preferred-display sections. ADR-0011 says the preference 'is read in one case only: a ruled app's new window' and 'the preferred display never moves a shown workspace'. Both statements become false. displays.md 'A hidden workspace may prefer a display' (line 69) and its 'Preferred displays and app rules' bullet (line 260) describe only the app-rule case.",
+            "evidence": "docs/adr/0011-a-workspace-may-prefer-a-display.md lines 12 and 20; docs/spec/displays.md:69 and :260; docs/spec/switching-and-show-all.md:40 and :239.",
+            "suggested_fix": "ADR-0014 amends ADR-0011 as well as ADR-0010. Add displays.md's preferred-display section and its bullet to the Docs list, and the switching-and-show-all.md preferred-display lines if they claim a single reader.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/02-a-hotkey-moves-the-workspace-to-the-next-display.md",
+            "location": "Proposal, bullet 2 (keep names, get ⇧ defaults); missing question",
+            "problem": "Changing the defaults will not reach the owner. SettingsCodec writes every hotkey to settings.json, so the owner's file already pins moveWorkspaceToNextDisplay = ⌃⌥⌘→. It gets worse with Issue 03: a new reorder key that defaults to ⌃⌥⌘→ will be missing from that file, so it decodes to its built-in ⌃⌥⌘→, next to the saved move ⌃⌥⌘→. That is `boundTwice`, and LiveSettingsFile then silently replaces the whole hotkey set with the defaults (only a log line).",
+            "evidence": "HotkeySettings+Codable.swift:47-48 encodes moveWorkspaceToNextDisplay/Previous every time; LiveSettingsFile.swift:69-78 `case .boundTwice ... settings.hotkeys = HotkeySettings()`.",
+            "suggested_fix": "Add a note or question: on landing, the owner resets settings.json or runs Restore defaults (no migration, per 'koko files reset freely'), and the hand check starts from a reset file. Add an Engine or settings test: an old file with move on ⌃⌥⌘→ plus the new defaults does not fall back silently, or the fallback is the documented outcome.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, step 4 last line ('desk.previous[from] = moved')",
+            "problem": "`moved` is shown on `to` after the move. A later ⌃⌥⌘B on `from` therefore only focuses `to` (switchDesk's focus-only branch) and brings nothing back to `from`. 'As a switch away from it would set' does not match either: a switch sets previous to a workspace it hid. No test pins this behavior.",
+            "evidence": "WorkspaceState+Switch.swift switchDesk, display(otherThan:showing:) branch; cancelNewWorkspace already tolerates a shown previous (`desk.previous[build].flatMap({ isHidden($0) ? $0 : nil })`).",
+            "suggested_fix": "State the outcome ('⌃⌥⌘B on `from` focuses `to`, where `moved` now is') and add a test for it, or leave previous[from] unchanged and say why.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The CLI, move-workspace bullet; Engine test bullet",
+            "problem": "move-workspace can now mint a workspace, but the Issue does not say whether the reply reports it. CommandResolution.workspace is documented as 'The workspace a command created; nil for every other command', and `koko new` fills it through `refine` in Engine+ReadModel. In the existing swapEngine fixture (workspaces 1 and 2, both with members) the Engine test will mint Workspace 3 on the AW. An agent then learns about it only from `koko state`.",
+            "evidence": "CommandResolver.swift CommandResolution.workspace doc; Engine+ReadModel.swift `.new` case uses `refine: { ... resolution.workspace = .added(before:after:) }`.",
+            "suggested_fix": "Decide and write it down. Either 'the reply carries no workspace even when one is minted', or report it as `koko new` does (refine with .added). Assert it in the EngineRequestTests move case, and describe it in cli.md.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Tests first, Random sequences bullet",
+            "problem": "Two gaps. (1) Each generated event in RandomSequenceTests has a guard counter so the run cannot pass without exercising it (workspaceMoves, displaySwaps, each `#expect(... > 0)`). The Issue asks for no counter for `.moveWorkspace` (e.g. one that hid a workspace and showed a preferred, reused or minted one on `from`). A new draw from `escapes` also shifts the fixed seeds (1, 42, 20_261_117), so an existing guard can drop to zero. (2) RandomEngineRun covers every CLI command (CLICommand enum, EngineRandomSequenceTests' expected list), and the Issue does not add `koko swap` there. RandomEvents.displaySwap's doc still says it is 'koko move-workspace's swap'.",
+            "evidence": "RandomSequenceTests.swift:138-139, 309-312, 397-398; RandomEvents.swift:310-324; RandomEngineRun.swift:40 and 461-466; EngineRandomSequenceTests.swift:103.",
+            "suggested_fix": "Add a guard counter for an effective `.moveWorkspace` and a line for it in the test's doc comment. Add CLICommand.swap with a `koko swap` request and an expected-list entry. Redocument displaySwap as `koko swap`. Say that if a guard drops to zero, the fix is tuning the probability, never changing the seeds.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The CLI, last bullet, and Docs section",
+            "problem": "Code comments and docs the change makes wrong are not listed. Code comments: WorkspaceState+Switch.swift:57 (display(otherThan:showing:): '`koko move-workspace` swaps with it'), WorkspaceState+MoveWorkspace.swift:20 (swapShownWorkspaces doc '`koko move-workspace`'), CommandResolver.swift:77-83 (resolveMoveWorkspace doc), CommandRequest.swift:13. The help paragraph in KokoCommand.swift:73-80 ('the two displays swap their workspaces, as ⌃⌥⌘→ does') must be rewritten, not only extended with swap. Docs: docs/spec/README.md:66 and cli.md:3 (command lists), cli.md:117-118 ('true for a swap', 'as ⌃⌥⌘→'s does'), cli.md:635 (--help list).",
+            "evidence": "grep of move-workspace/swap in Sources and docs/spec.",
+            "suggested_fix": "Add these files and line ranges to the Issue's change list, with the KokoCommand move-workspace paragraph called out explicitly.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The CLI, last bullet (Event.swapShownWorkspaces doc comment)",
+            "problem": "The proposed doc wording 'koko swap and ⌃⌥⌘→/⌃⌥⌘←' is inaccurate. ⌃⌥⌘→ sends `.moveShownWorkspace`, never `.swapShownWorkspaces`; only the rule body `swapShownWorkspaces(from:to:)` is shared.",
+            "evidence": "HotkeySettings.swift:98-99 bind `.moveShownWorkspace(.next/.previous)`; moveShownWorkspace calls the function directly.",
+            "suggested_fix": "Event doc: '`koko swap`: ...'. Function doc: 'the body of `koko swap` and, until Issue 02, ⌃⌥⌘→/⌃⌥⌘←'.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/spec.md",
+            "location": "Terms, 'Workspace move'",
+            "problem": "The GLOSSARY entry 'Workspace move' defines ⌃⌥⌘→/⌃⌥⌘← today. The spec redefines it as 'never a swap', yet ⌃⌥⌘→ keeps swapping until Issue 02. Between 01 and 02 the glossary would contradict the shipped hotkey.",
+            "evidence": "GLOSSARY.md:147-149; spec 'Until 02 lands, ⌃⌥⌘→/⌃⌥⌘← keep today's swap'.",
+            "suggested_fix": "In Issue 01's GLOSSARY change, have 'Workspace move' name `koko move-workspace` and say ⌃⌥⌘→/⌃⌥⌘← are a workspace swap until Issue 02. Issue 02 then moves them under 'Workspace move'.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/02-a-hotkey-moves-the-workspace-to-the-next-display.md",
+            "location": "Proposal, bullet 3 ('An unbound \"Swap workspace with next display\" row is possible')",
+            "problem": "No hotkey can be unbound today. Every HotkeySettings field is a non-optional KeyCombination, `bindings` always emits it, and HotkeyRow.recording rejects a missing key. An unbound row would need new optional-binding support across settings, codec, row and bindings, so question 2 does not have a cheap answer.",
+            "evidence": "HotkeySettings.swift:41-43 and 98-99; no `KeyCombination?` field in Sources/KokoCore/Hotkeys.",
+            "suggested_fix": "Rewrite the option as: 'a swap row needs a default key, or new support for an unbound hotkey (HotkeySettings, codec, HotkeyRow, bindings)', so the owner sees what each answer costs.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/03-arrows-reorder-workspaces.md",
+            "location": "Questions 1 and 'Once answered' doc list",
+            "problem": "Question 1 implies the core can renumber appRules and preferredDisplays. Those live in settings.json, which the Engine owns. The core only holds a copy that `appRulesChanged` overwrites and that is not in state.json (WorkspaceState CodingKeys comment). So the reorder needs an Engine-side settings write (as rule-set and prefer do, `wroteSettings`), or it will be undone on the next settings send. The Issue also misses two things: `workspaces` is kept sorted by number (mintWorkspace inserts by number; bar and menu read it), so the rule must re-sort; and settings.variants is keyed by number, though it follows by itself through writeVariantsIfChanged.",
+            "evidence": "WorkspaceState.swift:121-125; Event.swift appRulesChanged doc; CommandResolver ruleChange `wroteSettings`; WorkspaceState+Switch.swift mintWorkspace insertion; WorkspaceState+VariantDefinitions.swift:10-22; Engine+Variants.swift:11-17.",
+            "suggested_fix": "Add a note under the questions: renumbering rules and preferred displays is an Engine settings write in the same step as the core event. `workspaces` is re-sorted by number. Variant definitions follow by themselves. List the Engine and settings tests this implies.",
+            "severity": "minor"
+          }
+        ],
+        "summary": "Lens: accuracy against the code. Issue 01 has one real gap, two readings of the owner's words it presents as settled, and an incomplete docs list. Issues 02 and 03 each miss a fact that changes their questions. Read-only review: I ran no build or test, and nothing on the desk was touched.\n\nWhat checks out in Issue 01:\n- Every named symbol exists where the Issue says: lowestHiddenWorkspace(where:) in WorkspaceState+DisplayAssignment.swift, mintWorkspace, reassertEveryDisplay and focusEffect(on:) in WorkspaceState+Switch.swift, desk.previous and desk.returning, preferredDisplays keyed by workspace number (WorkspaceState.swift:76, sent by appRulesChanged, not in state.json), CommandResolver.resolveMoveWorkspace, Engine+ReadModel reply(to:app:), EventLogLine, the KokoCommand help and the private CommandRequest.Command raw-value enum.\n- reassertEveryDisplay is enough for the rule, in either display order. assertDesk(on: to) restores `moved`'s members, which are shown with `from` as their display, and parks `arriving`'s windows, whose workspace no display shows any more. assertDesk(on: from) restores the parked members of the workspace it now shows, and leaves `moved`'s windows to `to`'s re-assert. Show all ends correctly too, because view = .normal is set before the re-assert.\n- mintWorkspace has no side effects beyond the ones it already has when assignWorkspacesToDisplays and createWorkspace call it outside newWorkspace. It advances nextIDs (the workspace id, and zone ids through mintDefaultArrangement), inserts the workspace in number order, names it 'Workspace n' and gives it one arrangement for the current configuration. Variant definitions follow by themselves (writeVariantsIfChanged).\n- Invariants 2 to 12 hold.\n\nWhat needs fixing in Issue 01:\n- **Invariant 1 can break.** The rule must also refuse a `to` that shows no workspace, as swapShownWorkspaces does; otherwise a display that is not connected gets a `shown` entry.\n- **\"`arriving` counts\" can turn a move into a swap.** If the workspace being hidden prefers the display being left, the result is exactly the swap the owner rejected, and `previous[to]` then names a shown workspace.\n- **The \"reuse a hidden empty workspace\" fallback is not in the owner's decision.** The spec says \"an empty workspace, as if made by new workspace\"; reuse could pick a named workspace or one that prefers another display.\n- **The docs list misses ADR-0011.** It says the preferred display is read in one case only and never moves a shown workspace; both become false. The preferred-display sections of displays.md need the same update.\n- Smaller items:\n  - `previous[from]` points at a workspace shown on another display.\n  - The reply does not say whether a minted workspace is reported.\n  - The random tests need a guard counter for the move, and `koko swap` in the Engine random run.\n  - Several code comments and spec lines go stale, including the move-workspace help paragraph.\n  - The proposed Event doc comment wrongly says ⌃⌥⌘→ sends swapShownWorkspaces.\n  - The glossary would contradict ⌃⌥⌘→ between Issues 01 and 02.\n\nIssue 02:\n- The owner's settings.json already stores ⌃⌥⌘→ for the move, so new default keys will not reach the owner.\n- Once Issue 03 gives a reorder key ⌃⌥⌘→ as its default, that saved file makes the same key bound twice. koko then silently replaces every hotkey with the defaults.\n- An \"unbound swap row\" is not supported today.\n\nIssue 03:\n- Renumbering app rules and preferred displays needs the Engine to write settings.json. The core's copy alone gets overwritten.\n- The workspace list must be re-sorted by number after a reorder."
+      }
+    },
+    {
+      "lens": "completeness",
+      "review": {
+        "verdict": "ready-with-small-fixes",
+        "problems": [
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "## Docs (new ADR line); also spec.md Owner decisions, Move bullet",
+            "problem": "The move rule makes the preferred display a second input, but several places say it is read in exactly one case (a ruled app's new window), and the Issue lists none of them. The ADR line says ADR-0014 amends only ADR-0010, but it also has to amend ADR-0011.",
+            "evidence": "docs/adr/0011-a-workspace-may-prefer-a-display.md:12 \"It is read in one case only: a ruled app's new window...\" and :20; GLOSSARY.md:137-138 \"Preferred display ... Nothing else reads it\"; docs/spec/displays.md:69 \"It is read in one case only\" and :260; docs/spec/cli.md:542 \"a preferred display is read only when a ruled app's new window opens for a hidden workspace\"; skills/koko/SKILL.md:48 (prefer = \"the display a workspace opens on when a ruled app's new window needs it\"); Settings Displays page copy Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:157-158 workspaceDisplaysNote (asserted in Tests/KokoCoreTests/SettingsWindowModelTests.swift:50, :201); KokoCommand.swift:164-166 prefer help.",
+            "suggested_fix": "In Docs, make ADR-0014 amend ADR-0010 and ADR-0011, and list GLOSSARY 'Preferred display', displays.md:69 and :260, cli.md:542 and SKILL.md:48. Add a line deciding the Settings note (workspaceDisplaysNote): either it gets a second sentence about a move filling the display it left, with SettingsWindowModelTests updated, or it stays as is and the Issue says why.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "## Docs, docs/spec/cli.md bullet",
+            "problem": "The Issue names only these parts of cli.md: the move-workspace section, a new swap section, the command table and the multi-display list. Several other cli.md passages say move-workspace swaps, or list the commands without swap.",
+            "evidence": "cli.md:3 intro command list; :603 exit-2 row (`move-workspace` without `--display`, `--window` on `move-workspace`), which needs `swap`; :627 Busy states \"`move-workspace` checks no busy state either: its swap goes to the reducer as ⌃⌥⌘→'s does\"; :635 the list of `--help` forms (no `koko swap --help`); :679 the skill paragraph; :710 the `--display` bullet (\"`move-workspace` requires it\"). Also docs/spec/README.md:66, whose koko CLI row lists the commands and behavior counts.",
+            "suggested_fix": "Extend the cli.md bullet to: intro (:3), exit-code table row 2, the Busy states paragraph, Help and --version, the skill paragraph and the `--display` bullet. Add docs/spec/README.md (koko CLI row: add `swap` and update the counts).",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "## Terms in spec.md; ## Docs GLOSSARY bullet",
+            "problem": "'Workspace move' is redefined as 'never a swap', but ⌃⌥⌘→/⌃⌥⌘← keep swapping until Issue 02. Several docs call that hotkey swap a 'workspace move', and the Issue does not say what the hotkey is called in the meantime. If only the GLOSSARY entry changes, those docs contradict it.",
+            "evidence": "GLOSSARY.md:147-149 (Workspace move = ⌃⌥⌘→/⌃⌥⌘← swap); docs/spec/switching-and-show-all.md:82 \"A workspace move (⌃⌥⌘→, ⌃⌥⌘←) ends them\" and :219 \"you move the shown workspace ... which swaps\"; docs/spec/displays.md:59-61 (section 'Moving the shown workspace to the next display'), :253 \"A workspace move with three displays\", :288; docs/spec/send-and-hotkeys.md:254 \"⌃⌥⌘→ and ⌃⌥⌘← move the focused display's workspace ... swapping\"; Sources/KokoCore/Hotkeys/HotkeyRow.swift:20-21 titles \"Move workspace to next display\".",
+            "suggested_fix": "Add to Docs: 'Until Issue 02, ⌃⌥⌘→/⌃⌥⌘← are a workspace swap with the next/previous display.' Make the Workspace swap glossary entry name them, and reword switching-and-show-all.md:82 and :219, displays.md:61, :253 and :288, and send-and-hotkeys.md:254 to say swap. Say explicitly that the HotkeyRow titles and the displays.md section title are left to Issue 02.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "## The CLI, help-text bullet",
+            "problem": "The Issue asks for help text only for the new `swap`. The existing move-workspace paragraph of the help, which agents read, still says the displays swap.",
+            "evidence": "Sources/KokoCore/ReadModel/KokoCommand.swift:73-80 \"When another display shows the workspace, the two displays swap their workspaces, as ⌃⌥⌘→ does\".",
+            "suggested_fix": "Add: rewrite the `koko move-workspace` help paragraph for the move (the display it left shows the lowest hidden workspace preferring it, else an empty one, and the workspace that was on the named display is hidden). Add a `koko swap` usage line and paragraph. Also add a KokoCommandTests case that the help names `koko swap`.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "## Tests first, Random sequences paragraph",
+            "problem": "RandomEngineRun generates CLI requests, not events, so adding `.moveWorkspace` there does nothing useful. What it lacks is a `koko swap` request with its coverage check. The core random test also needs a counter so the new event cannot quietly go untested.",
+            "evidence": "Tests/KokoPlatformTests/Support/RandomEngineRun.swift:38-40 `enum CLICommand` (`moveWorkspace`, no `swap`), :437-466 the move-workspace generator; Tests/KokoPlatformTests/EngineRandomSequenceTests.swift:103 coverage row (\"koko move-workspace\"), which needs a \"koko swap\" twin; Tests/KokoCoreTests/RandomSequenceTests.swift:311 counts `displaySwaps` for `.swapShownWorkspaces`, and :40-63 is the 'would keep the invariants without testing them' guard; Tests/KokoCoreTests/Support/RandomEvents.swift:307-323 generates only `.swapShownWorkspaces` as \"koko move-workspace's swap\".",
+            "suggested_fix": "Rewrite the paragraph. RandomEvents: the CLI generator emits `.moveWorkspace` as well as `.swapShownWorkspaces` (same, gone and three-display cases). RandomSequenceTests: a counter for a move that changed `shown`, added to the guard, plus the exhaustive switches at about :311 and :541. RandomEngineRun: `CLICommand.swap` and a `koko swap` request. EngineRandomSequenceTests: a (\"koko swap\", ...) coverage row.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "## Tests first, 'Tests that change because the decision changed'",
+            "problem": "The list of tests that change is not accurate. No MoveWorkspaceTests case asserts that `koko move-workspace` swaps: its swap tests drive `.moveShownWorkspace` or `.swapShownWorkspaces` directly and stay valid. The tests that really change are not named. Also, the Engine fixture has only workspaces 1 and 2, so the rewritten Engine test mints workspace 3, and the Issue does not say so.",
+            "evidence": "MoveWorkspaceTests.swift:478-567 use `.moveShownWorkspace`/`.swapShownWorkspaces` events only. CommandResolverTests.swift:177-206 `move-workspace swaps, switches or does nothing by where the workspace is shown` (rows :179, :183, :193 expect `.swapShownWorkspaces`). EngineRequestTests.swift:964-1007 `koko move-workspace swaps the two displays' workspaces after the write and replies with the destination`, fixture `swapEngine()` :934 (only workspaces 1 and 2). The dry-run test :1009 and the one-display resolver test :208 stay as they are.",
+            "suggested_fix": "Name the exact tests: CommandResolverTests :177-206 (the three swap rows become `.moveWorkspace`), and EngineRequestTests :964 renamed and moved to `swap`, with a new move test on `swapEngine()` expecting shown [MacBook: 2, AW: 3 (minted)] and window 11 parked. State that MoveWorkspaceTests' swap tests stay unchanged.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "## The CLI, last bullet (doc comments)",
+            "problem": "Only `Event.swapShownWorkspaces`'s doc comment is listed. Other comments that say move-workspace swaps become wrong, and the user's CLAUDE.md requires updating comments a change makes wrong. Two exhaustive switches over Event are not named either.",
+            "evidence": "WorkspaceState+MoveWorkspace.swift:20 \"The `swapShownWorkspaces` rule (`koko move-workspace`, ...)\"; WorkspaceState+Switch.swift:57 \"`koko move-workspace` swaps with it\"; CommandResolver.swift:77-83 resolveMoveWorkspace doc \"On another display: `swapShownWorkspaces`\"; RandomSequenceTests.swift:46-47; RandomEvents.swift:18, :186, :307; RandomEngineRun.swift:437. Exhaustive switches: WorkspaceState+Handle.swift:119 (dispatch to the rule), and EventLogLine.swift:129-138 `isSwitch` (besides `kind`).",
+            "suggested_fix": "List these comments under The CLI. Add WorkspaceState+Handle.swift (`case .moveWorkspace` dispatches to `moveWorkspace(from:to:)`). For EventLogLine, say `isSwitch` lists `.moveWorkspace` as false (its line then shows `shown` only because it changes), with the EventLogLineTests case asserting the shown before -> after part.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "## Docs, e2e bullet",
+            "problem": "The e2e driver keeps its own list of contract commands and display-scoped commands. Without `swap` in them, the harness guard that requires `--display` is skipped for a `swap` call and the capability probe never checks for it. The Issue mentions e2e only for log lines, and the swap log line does not change.",
+            "evidence": "e2e/src/drivers/koko.ts:96-121 `contractCommands` (\"move-workspace\": \"15\"), :126 `displayScoped`, :331 `moveWorkspace` method; e2e/src/drivers/koko.test.ts:99, :208, :280. e2e/src/fixtures/events.ts:28-31 parses the unchanged `swapShownWorkspaces` line, and e2e/src/oracles/events.ts:13 accepts new kinds.",
+            "suggested_fix": "Replace the e2e bullet with: add `swap` to `contractCommands` and `displayScoped`, add a `swap(ws, display)` driver method, and add `swap` to the koko.test.ts display-scoped loop. Or state explicitly that e2e gets no `swap` until a scenario uses it. Keep the note that events.ts and events.test.ts need no change.",
+            "severity": "minor"
+          }
+        ],
+        "summary": "Lens: is Issue 01's change list complete. The core and CLI list is mostly complete: parser, CommandRequest coding, resolver, the Engine `reply(to:)` case, EventLogLine and the random generators are named. KokoCLI.swift, the bar snapshot, the read model, the status menu and the smoke scripts need no change; scripts/smoke/displays.py drives only the hotkeys, which keep swapping. The gaps:\n(1) The move now reads the preferred display, but these places say it is read in one case only: ADR-0011, GLOSSARY 'Preferred display', displays.md:69, cli.md:542, SKILL.md:48 and the Settings Displays note (workspaceDisplaysNote, with its test). ADR-0014 also has to amend ADR-0011.\n(2) Several cli.md passages beyond the four named, plus docs/spec/README.md, still say move-workspace swaps or list the commands without swap.\n(3) 'Workspace move' is redefined while ⌃⌥⌘→ still swaps, and several docs call that hotkey a workspace move. The Issue needs an interim name for it.\n(4) The move-workspace help paragraph in KokoCommand.swift still says the displays swap.\n(5) The random-test plan targets the wrong level for RandomEngineRun (it needs a `koko swap` request plus a coverage row) and has no counter for the new event.\n(6) The list of tests that change names MoveWorkspaceTests cases that don't assert a move-workspace swap, and leaves out the exact CommandResolverTests and EngineRequestTests cases. The Engine fixture will mint workspace 3.\n(7) Several stale doc comments and the Handle.swift and EventLogLine.isSwitch switches are not named.\n(8) The e2e driver's contractCommands and displayScoped lists lack `swap`.\nNot checked: I did not build or run any tests, and did not review the move rule's semantics, which other lenses cover."
+      }
+    },
+    {
+      "lens": "decision-consistency",
+      "review": {
+        "verdict": "needs-changes",
+        "problems": [
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "## Docs, first bullet (new ADR) and GLOSSARY bullet",
+            "problem": "The move rule reads `preferredDisplays` in a second case, which contradicts ADR-0011. ADR-0011 says the preference is \"read in one case only\" (a ruled app's new window) and that \"Switches, ⌘Tab, comebacks and display changes ... never read it\". The new ADR is listed only as amending ADR-0010. The docs list also leaves out every place that states the one-case rule, so after Issue 01 they would be wrong.",
+            "evidence": "docs/adr/0011-a-workspace-may-prefer-a-display.md:12,14,18,20; GLOSSARY.md:138 \"Nothing else reads it: switches, ⌘Tab and display changes ignore it.\"; docs/spec/displays.md:69 \"It is read in one case only ... never read it\"; docs/spec/cli.md:542 \"a preferred display is read only when a ruled app's new window opens for a hidden workspace\"; daily-workflow-gaps Issue 02 default \"a move ignores and does not change Issue 03's preferred display\" (line 68).",
+            "suggested_fix": "Have ADR-0014 amend ADR-0011 as well, and add \"Amended by ADR-0014\" to both headers. Its decision should say: \"A workspace move reads the preferred display to pick what fills the display it left; it never moves a shown workspace.\" Add these to Issue 01's Docs list: GLOSSARY \"Preferred display\" (name the second reader), docs/spec/displays.md \"A hidden workspace may prefer a display\" (:69), and docs/spec/cli.md :542 plus the `koko prefer` section.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, step 4, \"`arriving` counts: it is hidden now\"",
+            "problem": "Because `arriving` counts, a move can turn back into the swap the owner just banned. Take the incident: MacBook shows 3, AW shows 1, `koko move-workspace 3 --display AW`. If workspace 1 prefers the MacBook, it is the lowest hidden workspace that prefers it, so the MacBook shows 1, which is exactly the swap of the incident. The owner's words (\"the first ws set to the built-in\") allow this reading, but nobody asked about the case. The principle is \"never an implicit swap\", and the test list pins this behaviour as intended (\"1 prefers the MacBook ... MacBook shows 1\").",
+            "evidence": "Issue 01 step 4 bullet 1 and the test \"1 prefers the MacBook: move 3 to the AW → MacBook shows 1 (the arriving workspace counts)\"; spec.md Owner decisions bullet 2; spec.md intro (the incident).",
+            "suggested_fix": "Put this to the owner as one question before Issue 01 stays ready-for-agent. Option A: exclude `arriving` from step 4 (`lowestHiddenWorkspace(where: { $0.id != arriving && ... })`), so a move never ends as a swap. Option B: keep it and record in the spec under \"Owner decisions\" that a move can end as a swap when the hidden workspace prefers the display that was left. Change the test to match the answer.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/spec.md",
+            "location": "Issues table, \"Until 02 lands, ⌃⌥⌘→/⌃⌥⌘← keep today's swap\"; ## Terms",
+            "problem": "Between Issue 01 and Issue 02 the codebase contradicts itself. Issue 01 rewrites GLOSSARY \"Workspace move\" to \"never a swap\". Meanwhile the hotkey rows are still titled \"Move workspace to next/previous display\", the event is still `moveShownWorkspace` and the settings keys are still `moveWorkspaceToNextDisplay`, and all of them still swap. That is the implicit swap behind a \"move\" name the owner rejected. The current GLOSSARY \"Workspace move\" entry also defines the term by ⌃⌥⌘→/←, and Issue 01 does not say what happens to that text.",
+            "evidence": "GLOSSARY.md:147-148; Sources/KokoCore/Hotkeys/HotkeyRow.swift titles; Sources/KokoCore/Workspace/WorkspaceState+MoveWorkspace.swift:2-17 (`moveShownWorkspace` calls `swapShownWorkspaces`); docs/spec/send-and-hotkeys.md:24-25.",
+            "suggested_fix": "Choose one and write it into Issue 01. (a) Issue 01 makes the interim explicit: GLOSSARY \"Workspace swap\" names ⌃⌥⌘→/⌃⌥⌘← \"until Issue 02\", \"Workspace move\" drops the hotkeys, and the HotkeyRow titles become \"Swap workspace with next/previous display\" until Issue 02. (b) Ask the owner whether the interim swap on ⌃⌥⌘→/← is acceptable, and record the answer in the spec's Owner decisions.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, step 4, \"`desk.previous[from] = moved`, as a switch away from it would set\"",
+            "problem": "With this choice ⌃⌥⌘B on the display that was left does nothing useful. `moved` is now shown on `to`, so `switchToPrevious` becomes `switchTo` of a workspace another display shows, which only moves the focus (WorkspaceState+Switch.swift:45-48). It also breaks recovery after a round trip. Move 3 from the MacBook to the AW, then back: the AW gets the empty or minted workspace, and step 4 overwrites `previous[AW]` (1, set by step 3 of the first move) with 3. After that no ⌃⌥⌘B brings workspace 1 back to the AW. daily-workflow-gaps Issue 02 promised \"pressing the move hotkey again is how you undo a move\". Hide semantics drop that promise, and the spec does not say so.",
+            "evidence": "Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:37-48,66-69; daily-workflow-gaps Issue 02 \"Defaults taken\" line 66; docs/spec/switching-and-show-all.md:58 (\"A workspace move ... leaves `previous` as it was on both displays\").",
+            "suggested_fix": "Leave `desk.previous[from]` untouched and keep step 3 (`previous[to] = arriving`). After a round trip, ⌃⌥⌘B on each display then brings back the workspace the move hid. Add a test: move 3 to the AW and back, then ⌃⌥⌘B on the AW shows 1. In the spec and ADR-0014, say that a move there and back is no longer an undo (it replaces the daily-workflow-gaps Issue 02 default) and that ⌃⌥⌘B is the way back. Add docs/spec/switching-and-show-all.md (\"Back to the previous workspace\", :58) to the Docs list.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, step 4, second and third bullets (reuse an empty hidden workspace, else mint)",
+            "problem": "Reusing an empty hidden workspace follows the ADR-0010 precedent for a display left without a workspace (\"the lowest-numbered empty hidden workspace, else a new empty one\", :24), but it is not quite \"as if made by new workspace\". An empty hidden workspace may have a name the owner gave, a zone layout or preset, app rules, or a preferred display that is another display. Example: \"Spotify\" (4, prefers the AW, Spotify quit) could appear on the MacBook. A later ruled Spotify window would then stay on the MacBook, because a shown workspace keeps its display. Also, ⌃⌥⌘N opens build mode and the name prompt, while Issue 01 mints the way `koko new` does, with neither. These are defaults the owner has not seen.",
+            "evidence": "docs/adr/0010-a-workspace-per-display.md:24; Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift:33 (same pattern); Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:78-90 (⌃⌥⌘N enters build mode and opens the prompt).",
+            "suggested_fix": "Add a \"Defaults taken\" block to Issue 01 that cites ADR-0010:24 as the precedent for reusing before minting and says why no prompt opens (the keyboard goes with the moved workspace to `to`). Also skip empty hidden workspaces whose preferred display is another connected display: `lowestHiddenWorkspace(where: { $0.members.isEmpty && preferred(of: $0) == nil })`. If the owner reads \"as if new\" strictly, offer minting always as the alternative.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/spec.md",
+            "location": "Intro paragraph 2 (\"daily-workflow-gaps Issue 02, owner answers 2026-11-22\"); Issue 01 Docs bullet 1 (\"replacing daily-workflow-gaps Issue 02's ... for the CLI\")",
+            "problem": "The spec cites the wrong decision for the CLI. `koko move-workspace`'s swap was decided in cli-evolution Issue 15 (case 3) from owner answer 8 of 2026-11-23, not in daily-workflow-gaps Issue 02, which covered only the hotkeys. The same cli-evolution decision rejected a `koko swap` (R6) with another meaning, swapping two windows' placements, and cli.md keeps \"swapping placements\" as out of scope. The new ADR needs the right sources, and the name clash should be acknowledged.",
+            "evidence": ".scratch/cli-evolution/issues/15-koko-move-workspace-puts-a-workspace-on-a-display.md (case 3); .scratch/cli-evolution/work/owner-answers-2026-11-23-cli-additions.md:20; .scratch/cli-evolution/work/cli-additions-decision.md:46,366 (R6 `koko swap` REJECT); docs/spec/cli.md:701.",
+            "suggested_fix": "In the spec and in ADR-0014, say that the CLI swap came from cli-evolution Issue 15 / owner answer 8 (2026-11-23) and the hotkey swap from daily-workflow-gaps Issue 02. Add a dated Comment to both Issues pointing to this feature. Note that `koko swap` here swaps workspaces between displays, and that the rejected R6 \"swap placements\" stays out of scope (cli.md:701 unchanged).",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "## Docs",
+            "problem": "The docs list misses places that describe `move-workspace` as a swap or that cite the old decision.",
+            "evidence": "docs/decisions/future-candidates.md:90 (\"Built ... by daily-workflow-gaps Issue 02\" as a swap); docs/spec/cli.md:15 (command table: \"swaps with the display that shows it\"), :107, :117 (\"true for a swap\"), :712; skills/koko/SKILL.md:34,58; docs/spec/displays.md:288.",
+            "suggested_fix": "Name these in the Docs list: future-candidates.md:90 (move now hides, swap is `koko swap`), and in cli.md the table row, case 3, the `changed` line and the multi-display line, each by section name. Issue 02 then updates the hotkey half.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/02-a-hotkey-moves-the-workspace-to-the-next-display.md",
+            "location": "## Questions for the owner",
+            "problem": "The questions skip what changes in the 2026-11-22 hotkey decisions. Pressing the opposite key no longer undoes a move: ⌃⌥⌘⇧→ then ⌃⌥⌘⇧← leaves the AW on an empty or preferred workspace, not the one it had. The Issue also does not say what ⌃⌥⌘→/← do between 02 and 03 (unbound, or still swapping). It does not list the consumers that assume the swap round trip: scripts/smoke/displays.py `move_the_shown_workspace` (presses ⌃⌥⌘→/← and checks both frames come back) and real-e2e Issue 11 displays-01 steps 11, 14, 19 and 20 (ready-for-agent, they post ⌃⌥⌘→/← and expect the swap and an exact round trip).",
+            "evidence": "daily-workflow-gaps Issue 02 \"Defaults taken\" (line 66) and smoke description (line 52); .scratch/real-e2e/issues/11-day-03-and-displays-01-a-call-and-two-screens-all-day.md displays-01 steps 11, 14, 19, 20; Issue 03 lists displays.py, Issue 02 does not.",
+            "suggested_fix": "Add question 3: \"⌃⌥⌘⇧← after ⌃⌥⌘⇧→ no longer brings the old workspace back (⌃⌥⌘B does). OK?\" Add a line that ⌃⌥⌘→/← are unbound from Issue 02 until Issue 03, or keep swapping, as the owner chooses. Add scripts/smoke/displays.py, scripts/smoke.sh's displays line, real-e2e Issue 11 displays-01, and docs/spec/displays.md:61 and :288 to the files Issue 02 changes. The real-e2e Issue may need its own Comment or status change.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/03-arrows-reorder-workspaces.md",
+            "location": "What to build / Questions for the owner",
+            "problem": "Issue 03 ignores an earlier design of the same feature. The archived MVP 05 Issue 02 \"Reorder workspaces\" (UX-6, OQ-10) set a rule: renumbering swaps two numbers, and an unnumbered workspace given a taken number takes it while the other loses its number. The future-candidates table ranks \"Swap two workspace numbers\" Tier 2/3. Questions 3 and 4 (gaps, unnumbered workspaces) overlap with that rule without citing it. The Issue also does not ask whether the reorder gets an explicit CLI command, which is the principle behind this feature.",
+            "evidence": ".scratch/archive/mvp-05-polish/issues/02-reorder-workspaces.md; docs/decisions/future-candidates.md:101.",
+            "suggested_fix": "Cite the archived MVP 05 Issue 02 and future-candidates.md:101 in What to build. Update the future-candidates row once 03 is built. Add a question: \"Also a CLI command (e.g. `koko renumber <workspace> <n>`), or hotkeys only?\" Reconcile question 3's gap rule with MVP 05's swap-numbers rule.",
+            "severity": "minor"
+          }
+        ],
+        "summary": "Lens: consistency with the owner's decisions and the ADRs.\n\nThe spec mostly follows the owner's words. Move hides, swap is explicit, both names are given to `koko swap`, a hidden workspace is refused with a pointer to move-workspace, and reusing an empty hidden workspace before minting has a precedent in ADR-0010:24.\n\nFour problems keep Issue 01 from being ready-for-agent as written:\n1. **ADR-0011 is not amended.** The move reads the preferred display, which contradicts ADR-0011's \"read in one case only\". GLOSSARY \"Preferred display\", displays.md:69 and cli.md:542 would all go stale.\n2. **A move can still end as a swap.** \"Arriving counts\" brings back the exact swap of the incident when workspace 1 prefers the MacBook. The owner needs to confirm this.\n3. **⌃⌥⌘B stops being useful.** `previous[from] = moved` makes it on the display that was left only move the focus. After a move there and back, the hidden workspace cannot be brought back with ⌃⌥⌘B. The old \"press again to undo\" default is dropped without saying so.\n4. **The interim hotkeys contradict the new terms.** ⌃⌥⌘→/← stay titled and documented as \"move\" while they swap, against both the new GLOSSARY wording and the owner's \"never an implicit swap\".\n\nSmaller problems:\n- The CLI swap is credited to the wrong decision: it came from cli-evolution Issue 15 / owner answer 8, not daily-workflow-gaps Issue 02. A different `koko swap` (swapping placements) was rejected earlier.\n- Issue 01's docs list misses future-candidates.md:90, cli.md and SKILL.md lines, and switching-and-show-all.md:58.\n- Issue 02's questions miss the lost undo and the consumers that expect the swap round trip (smoke displays.py, real-e2e Issue 11 displays-01).\n- Issue 03 does not cite the archived MVP 05 Issue 02 \"Reorder workspaces\" rule, and does not ask about a CLI command for the reorder.\n\nNot verified: the owner's real `preferredDisplays` in settings.json. It lives outside the repo, so I could not check whether workspace 1 prefers the MacBook, the case where the incident would repeat."
+      }
+    },
+    {
+      "lens": "agent-readiness",
+      "review": {
+        "verdict": "needs-changes",
+        "problems": [
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, step 1 (line 13) vs Tests first (line 42)",
+            "problem": "Step 1 only guards `from` (\"Same display twice, or `from` showing no workspace\"). It never guards `to`. If `to` is not connected, step 3 writes `desk.shown[to] = moved` for a display that does not exist, which breaks invariant 1. The test list expects \"a display not connected: nothing changes\", and RandomEvents already generates `GONE` displays in both positions (`displaySwap`, RandomEvents.swift:316-323). So the rule as written fails its own test and the random invariants, and the agent has to decide the fix alone. `swapShownWorkspaces` guards both (`let moved = desk.shown[source], let arriving = desk.shown[destination]`).",
+            "evidence": "WorkspaceState+MoveWorkspace.swift:39 guards both displays; RandomEvents.swift:318-320 sends `.swapShownWorkspaces(from: source, to: gone)` and `(from: gone, to: source)`.",
+            "suggested_fix": "Step 1: \"Same display twice, or either display showing no workspace (a display not connected included, invariant 1): no change, no effects.\" Split the test into two cases: `from` not connected, and `to` not connected.",
+            "severity": "blocker"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, step 4, second bullet (line 18), and the third bullet's \"with no name prompt and no build mode\" (line 19)",
+            "problem": "The owner's decision (spec line 11) is: a preferred workspace, else \"an empty workspace, as if made by new workspace\". The Issue adds a middle step the owner did not decide: reuse the lowest hidden workspace with no members. That workspace can carry a custom name, template, variants or app rules (\"Mail\" with no windows yet). It can also be `arriving` itself when `arriving` is empty, and then the move looks exactly like the swap the owner just rejected. The Issue also reads \"as if made by new workspace\" as \"no name prompt, no build mode\", but ⌃⌥⌘N does open both. Both points are owner-visible behavior that spec.md does not record. The spec and the Issue also disagree (the spec has no reuse step).",
+            "evidence": "spec.md line 11: \"with none, an empty workspace, as if made by \\\"new workspace\\\"\". Issue line 18: \"else the lowest-numbered hidden workspace with no members\". WorkspaceState+Switch.swift `newWorkspace()` sets build mode and the name prompt.",
+            "suggested_fix": "Either drop the reuse step (step 4 becomes preferred, else `mintWorkspace()`), or record it in spec.md under \"Owner decisions\" as an assumption to confirm, giving the reason (it matches `assignWorkspacesToDisplays`, so empty workspaces do not pile up) and the case where it reads as a swap. Do the same for the no-prompt/no-build-mode reading. If neither can be confirmed before work starts, keep Issue 01 ready-for-agent only with the mint-only rule.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The CLI, help text (line 28)",
+            "problem": "The Issue only says \"the help text in KokoCommand.swift\" for `swap`. It gives no exact text, and it never says the existing `koko move-workspace` paragraph (KokoCommand.swift:73-80) must be rewritten. That paragraph says \"When another display shows the workspace, the two displays swap their workspaces, as ⌃⌥⌘→ does\", which becomes false. It also does not say where the new usage line goes in the usage block, or what the swap paragraph should say. Help text is user-visible and cited in cli.md, so the agent would be writing product copy unaided.",
+            "evidence": "KokoCommand.swift:19 usage line and :73-80 paragraph; CommandParserTests:735-751 asserts the usage line inside the help.",
+            "suggested_fix": "Give both texts verbatim. Usage line after move-workspace: `koko swap <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]`. Replace the move-workspace paragraph with e.g. \"koko move-workspace puts a workspace on a display; --display is required, even with --dry-run, and focused is accepted. The workspace that display showed is hidden. When another display showed the workspace, that display shows the lowest-numbered hidden workspace that prefers it (koko prefer), else an empty one. When no display shows it, the display switches to it, as koko switch does. ... The reply's display is the display named, and focusOnly is false.\" Then a swap paragraph: \"koko swap exchanges the workspaces of two displays: the workspace goes to the display named, and that display's workspace goes to the display it left. The workspace must be shown; a hidden one is refused. ...\"",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The CLI, swap refusal message (line 29)",
+            "problem": "`workspace <n> is not shown on any display; use koko move-workspace` does not say what `<n>` is: the number, the name, or the selector as typed. An unnumbered workspace (`id:4` in CommandResolverTests.moveDesk) has no number. The resolver's existing precedent uses the name (`\"workspace \\(workspace.name) has no number\"`, CommandResolver.swift:672).",
+            "evidence": "CommandResolverTests.swift:160-170 builds an unnumbered Workspace 4 for move-workspace cases.",
+            "suggested_fix": "Specify it, e.g. `refused(\"workspace \\(workspace.name) is not shown on any display; use koko move-workspace\")`, and add a resolver test case with `id:4` asserting the exact string.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The CLI (lines 27-30) and Engine tests (line 48)",
+            "problem": "Several reply and flag behaviors are unstated. (a) `move-workspace` can now mint a workspace. Does the reply carry `workspace` (`CommandReply.Workspace.added`, as `koko new` does through `refine`) or nil? (b) What does a dry-run move return for `changed`? The existing test asserts true. (c) A `swap` of a hidden workspace with `--dry-run`: the resolver refuses before the dry run (Engine.answer order: trust, ready, if-rev, resolve), so it exits 4. That is not written down. (d) The `swap` usage-error strings are not listed (\"swap needs --display\", \"swap needs a workspace\", \"swap takes one workspace: 2 3\", \"unknown option for swap: --yes\"/--window/--name/--overwrite). (e) The KokoCommandTests exit rows for `swap` are missing. (f) `--if-rev` is generic (Engine.answer) and needs only one line saying so.",
+            "evidence": "Engine+ReadModel.swift `.new` uses `refine` to set `workspace`; Engine.swift:433-447 resolves before the dry-run branch; CommandParserTests:757-768 lists move-workspace's exact usage strings.",
+            "suggested_fix": "Add a \"Reply\" bullet. move-workspace: `changed` true whenever `shown` changes, dry run included; `workspace` absent even when a workspace is minted (or `.added`, if chosen); `display` the named display; `focusOnly` false. swap: `changed` false when already there; hidden is refused with or without `--dry-run`; `--if-rev` as every mutation. List the swap parser strings, mirroring parseMoveWorkspace with \"swap\" in place of \"move-workspace\".",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, steps 3-4 (lines 15-20), and test \"1 prefers the MacBook\" (line 38)",
+            "problem": "When `arriving` is picked for `from` (it prefers `from`, or it is the lowest empty one), step 3 still sets `previous[to] = arriving`, which is now shown on `from`. Step 4 also always sets `previous[from] = moved`, which is shown on `to`. ⌃⌥⌘B on either display then becomes a focus-only switch (switchDesk's `display(otherThan:)` branch), not the \"brings it back\" the parenthesis promises. The test list asserts neither `previous` value in that case, so the agent cannot tell whether this is intended.",
+            "evidence": "WorkspaceState+Switch.swift:41-46: a switch to a workspace another display shows only moves focus.",
+            "suggested_fix": "State the intended `previous` for this case and add it to the \"1 prefers the MacBook\" test (e.g. `previous[AW] == 1, previous[MacBook] == 3`, with ⌃⌥⌘B on the AW then only moving the focus to the MacBook). If that is not wanted, say \"`previous[to] = arriving` only when `arriving` stays hidden\".",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Docs (lines 58-59)",
+            "problem": "The doc list is incomplete. (1) ADR-0011 says the preferred display \"is read in one case only\" and that \"Switches, ⌘Tab, comebacks and display changes ... never read it\". The new move reads it, so ADR-0014 must amend ADR-0011 as well as ADR-0010, and the GLOSSARY \"Preferred display\" entry must change too. (2) GLOSSARY \"Workspace move\" today means ⌃⌥⌘→/←, which still swap after Issue 01. The Issue does not say how the glossary names the hotkeys between 01 and 02. (3) docs/spec/switching-and-show-all.md:58, :82, :219 and send-and-hotkeys.md:36 call ⌃⌥⌘→/← \"a workspace move\" that \"hides no workspace\", and they are not listed. (4) cli.md :603 (exit-2 row), :627 (busy states \"its swap goes to the reducer\"), :635 (`--help` list) and :712 need `swap`. (5) The e2e driver (`e2e/src/drivers/koko.ts` contractCommands and displayScoped, `koko.test.ts`) is neither listed nor marked out of scope.",
+            "evidence": "docs/adr/0011-a-workspace-may-prefer-a-display.md Decision bullets 2 and 4; GLOSSARY.md:147-148; switching-and-show-all.md:58.",
+            "suggested_fix": "Add ADR-0011 (amended) and GLOSSARY \"Preferred display\" to the list. Say that until Issue 02 the glossary calls ⌃⌥⌘→/← a workspace swap. Add switching-and-show-all.md and send-and-hotkeys.md (reword \"workspace move\" to \"workspace swap\" for the hotkeys). List the cli.md lines. Either add `swap` to the e2e driver tables or write \"e2e driver: out of scope\".",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Random sequences (line 50)",
+            "problem": "\"add `.moveWorkspace` to the generated events\" gives no guard counter, no predicate and no draw source. RandomSequenceTests counts `displaySwaps` with `twoDisplaysSwapped`, which a move never satisfies. The doc comment (RandomSequenceTests.swift:40-60) lists every counter that must fire. A new draw from the main RNG instead of `escapes` would shift every seeded sequence. RandomEngineRun generates CLI requests, not events, so it needs a `swap` request kind beside `moveWorkspace`. The Issue says \"add `.moveWorkspace`\" there too, which is the wrong type.",
+            "evidence": "RandomEvents.swift:297-324 (drawn from `escapes`); RandomSequenceTests.swift:309-312; RandomEngineRun.swift:40, 461-466; EngineRandomSequenceTests.swift:103.",
+            "suggested_fix": "Specify: a `displayMove(_:)` generator drawn from `escapes` with the same mix as `displaySwap` (same display, gone on either side, two connected); a `displayMoves` counter whose predicate is `after.shown[to] == before.shown[from]` and `after.shown[from]` hidden in `before` or new; and the doc-comment line. In RandomEngineRun, add a `swap` kind sending `CommandRequest.swap`, and a `(\"koko swap\", ...)` label in EngineRandomSequenceTests.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Event name (line 11), Tests first (lines 35-54)",
+            "problem": "The names are confusing and the tests have none. `Event.moveWorkspace(from:to:)` shares its name with `CommandRequest.moveWorkspace(workspace:display:...)` and with RandomEngineRun's `.moveWorkspace` kind. Engine+ReadModel will switch on `.moveWorkspace` (the request) and the resolver will return `.moveWorkspace` (the event). Meanwhile `Event.moveShownWorkspace` and `HotkeySettings.moveWorkspaceToNextDisplay` keep \"move\" while they still swap. It compiles, but it contradicts the feature's \"explicit names\" goal and invites grep mistakes. The Issue also names no tests. This repo cites exact test names as evidence in docs/spec, and the renamed resolver test needs a name. Line 54 says MoveWorkspaceTests has cases asserting that move-workspace swaps; it has none (its swap tests drive `.swapShownWorkspaces` directly, which stays). Only CommandResolverTests:178-198 and EngineRequestTests:965/1010 change.",
+            "evidence": "CommandRequest.swift:15; RandomEngineRun.swift:40; MoveWorkspaceTests.swift:478-560 use `.swapShownWorkspaces`.",
+            "suggested_fix": "Pick a name and state it: either keep `Event.moveWorkspace` with one line accepting the collision, or use `Event.moveShownWorkspaceTo(from:to:)`/`moveWorkspaceToDisplay(from:to:)`. Say that `moveShownWorkspace` keeps its name until Issue 02 makes it call the move. Give test names, e.g. `MoveWorkspaceTests.\"moving 3 from the MacBook to the AW shows 3 on the AW, hides 1 and gives the MacBook the empty 5\"`, `CommandResolverTests.\"move-workspace moves, switches or does nothing by where the workspace is shown\"`, `EngineRequestTests.\"koko move-workspace moves the workspace, hides the AW's and shows a new one on the display it left\"`, `EngineRequestTests.\"koko swap swaps the two displays' workspaces after the write and replies with the destination\"` (the old test renamed). Fix line 54 to name only the resolver and Engine tests.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Engine test (line 48) and Hand check (line 63)",
+            "problem": "The Engine expectation \"writes the desk with the source display on the new workspace\" is vague. In `swapEngine()`, moving 2 to main gives `[MacBook: 2, AW: 3 (minted)]`, with Terminal 11 parked on the MacBook and TextEdit 21 restored there and focused. That should be stated. The hand check \"from the MacBook to the AW and back\" gives no expected result. With the rule as written, \"back\" does not bring workspace 1 back to the AW (the owner's GitHub Desktop/Herdr/VS Code workspace from the incident). The AW instead shows the empty workspace the first move minted, unless 1 prefers the AW. The owner should see this consequence before the run, not discover it.",
+            "evidence": "EngineRequestTests.swift:934-960 fixture; WorkspaceState+DisplayAssignment.swift:45-48.",
+            "suggested_fix": "Write the Engine expectations out: shown, parks, restores, the focus call, and `changed: true` with revision +1. Write the hand-check expectations per step, e.g. \"after move back: MacBook 3, AW shows the empty workspace the first move made; 1 hidden; run `koko prefer 1 --display <AW>` first to get 1 back\". Add a note to spec.md that a move there and back is not a round trip without a preference.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Step 4 third bullet and test \"No empty hidden workspace\" (line 39); test \"build mode with the name prompt\" (line 41)",
+            "problem": "Two edge cases are open. (1) With all of 1-9 taken and none empty and hidden, `mintWorkspace()` makes an unnumbered \"Workspace 10\", but the test says \"minted with the lowest free number\". (2) The build-mode test does not say which display holds the build display and prompt (`from` or `to`), or whether the prompt's new workspace is the one moved. The outcomes differ: the prompt's empty new workspace can become the one picked for `from`.",
+            "suggested_fix": "Say \"with all nine numbers taken, an unnumbered workspace, as ⌃⌥⌘N mints it\", or add a test. Make the build-mode case explicit: ⌃⌥⌘N on the MacBook (prompt open for 3), then move 1 from the AW to the MacBook. Expect the prompt closed, build mode off, 3 kept under \"Workspace 3\", and the AW showing ... (state it).",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/02-a-hotkey-moves-the-workspace-to-the-next-display.md",
+            "location": "Proposal, second bullet (line 11), and Questions",
+            "problem": "Changing the defaults of `moveWorkspaceToNextDisplay`/`...Previous` very likely does not change the owner's binding. `HotkeySettings.encode` always writes both keys, and the first settings write (no file yet) writes the whole settings, so the owner's settings.json most likely holds `\"moveWorkspaceToNextDisplay\": ⌃⌥⌘→` explicitly. After Issue 02, ⌃⌥⌘→ would then still run the move for the owner. After Issue 03, a reorder default on ⌃⌥⌘→ would collide with it (`boundTwice`), and LiveSettingsFile would throw away every custom hotkey and fall back to the defaults. The Issue neither raises nor decides this.",
+            "evidence": "HotkeySettings+Codable.swift:47-48 always encodes; LiveSettingsFile.swift:69-78 resets all hotkeys on a problem; memory \"koko files reset freely\".",
+            "suggested_fix": "Add a decision or question: rename the keys (e.g. `moveWorkspaceToNextDisplay` stays, but old files are rewritten because the version changes), or state \"no compatibility: the owner deletes the `hotkeys` entry from settings.json after install\", with that step added to the hand check.",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/02-a-hotkey-moves-the-workspace-to-the-next-display.md",
+            "location": "Whole Issue (doc and smoke list missing); spec.md Order line",
+            "problem": "Issue 02 changes what ⌃⌥⌘→/← do: unbound until 03, and the move moves to ⌃⌥⌘⇧→. But `scripts/smoke/displays.py`, which presses key 124 (⌃⌥⌘→) and asserts a swap (displays.py:26, 181-197), is listed only in Issue 03. The smoke check breaks at Issue 02. The Issue also does not say that ⌃⌥⌘→/← are unbound between 02 and 03. It omits the docs to update (send-and-hotkeys.md hotkey defaults :36, displays.md \"Moving the shown workspace\", GLOSSARY, HotkeySettings doc comments \"Swaps the target display's workspace...\") and the existing hotkey tests that change (HotkeySettingsTests:29-30, HotkeyBindingTests:36-37, MoveWorkspaceTests' `.moveShownWorkspace` swap expectations, OtherAppMovesTests and ZoneSizeReportTests round trips, which assume a swap and will not round-trip under a move).",
+            "evidence": "scripts/smoke/displays.py:26, :197 `kk.key(124)`; OtherAppMovesTests.swift:299-348 and ZoneSizeReportTests.swift:379-391 use .moveShownWorkspace(.next)/.previous as a round trip.",
+            "suggested_fix": "Move the smoke displays.py change to Issue 02 (press ⌃⌥⌘⇧→, expect a move). State \"⌃⌥⌘→/← unbound until Issue 03\". Add a doc and test list now, noting that the round-trip tests in OtherAppMovesTests and ZoneSizeReportTests must switch to `.swapShownWorkspaces` or be rewritten for the move. That is a question too: should those swap-based frame round-trip tests keep testing the swap body?",
+            "severity": "major"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/02-a-hotkey-moves-the-workspace-to-the-next-display.md",
+            "location": "Questions (lines 14-17)",
+            "problem": "The questions leave out points that the Proposal decides silently. (a) With three displays: next/previous in reading order with wrap, carried over from daily-workflow-gaps 02, versus the display physically to the right/left with no wrap. That carry-over is not cited as an owner decision. (b) The Settings row titles: \"Move workspace to next display\" is kept, and there is a possible unbound \"Swap workspace with next display\" row, mentioned only as \"possible if the owner wants\". These are fine as proposals, but the questions do not cover (a) at all.",
+            "suggested_fix": "Add question 3: \"With three displays, does ⌃⌥⌘⇧→ go to the next display in reading order and wrap (as today's swap, daily-workflow-gaps 02), or to the display physically to the right, with no wrap?\" Fold the swap Settings row into question 2: \"none / unbound row / bound to <keys>\".",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/03-arrows-reorder-workspaces.md",
+            "location": "Question 1 (line 11)",
+            "problem": "The list of state keyed by workspace number is incomplete. settings.json also keeps a copy of each numbered workspace's names, zones and variants by number (`variants` in UserSettings, GLOSSARY \"Variant\": \"with a copy of each numbered workspace's names and zones in settings.json\"), and a relaunch restores from it. If only appRules and preferredDisplays follow the reorder, a relaunch would hand the old 2's variants to the new 2.",
+            "evidence": "GLOSSARY.md:104; UserSettings+Codable.swift:8-9 (`variants` key).",
+            "suggested_fix": "Extend question 1: \"App rules, preferred displays and the settings.json copy of each numbered workspace's names, zones and variants are kept by number. Do all of them follow the workspace?\" [Yes, all.]",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/issues/03-arrows-reorder-workspaces.md",
+            "location": "Questions (lines 9-15) and What to build (line 7)",
+            "problem": "Questions are missing, and one thing is decided without the owner. (a) A CLI twin: every hotkey has a `koko` command (cli-evolution parity), and the owner's principle is explicit commands. Is there a `koko renumber <workspace> <n>`/`koko reorder`, and which name? (b) Feedback: a HUD after a reorder (e.g. \"Workspace 3\"), or none? (c) What to build states \"No window and no display changes\" as fact, but the focus and `targetDisplay` effects of a renumber are not asked about. ⌃⌥⌘3 now reaches the moved workspace, which is implied but never confirmed with the owner.",
+            "suggested_fix": "Add: Q6 \"A CLI command for the reorder (e.g. `koko renumber <workspace> <n>`)? [Yes, same rule, explicit target number.]\" Q7 \"HUD after a reorder: the new number and name, or nothing?\" Mark \"no window or display changes; ⌃⌥⌘n follows the new numbers\" as Claude's reading to confirm.",
+            "severity": "minor"
+          },
+          {
+            "file": ".scratch/workspace-move-swap/spec.md",
+            "location": "Terms (lines 17-20) and Order (line 32)",
+            "problem": "\"Workspace move (GLOSSARY): from now on the move above, never a swap\" conflicts with \"Until 02 lands, ⌃⌥⌘→/⌃⌥⌘← keep today's swap\". Between Issues 01 and 02, the Settings rows and `HotkeySettings.moveWorkspaceToNextDisplay` say \"move\" while doing a swap. The spec does not say how the interim is named, so Issue 01's glossary edit is ambiguous.",
+            "suggested_fix": "Add one line: \"Between 01 and 02, ⌃⌥⌘→/⌃⌥⌘← are a workspace swap in GLOSSARY and docs; their setting keys and Settings row titles keep 'move' until 02 makes them a move.\"",
+            "severity": "minor"
+          }
+        ],
+        "summary": "Issue 01 needs changes before an AFK agent can take it with zero questions. Blocker: move rule step 1 guards only `from`, never `to`. A move to a display that is not connected writes `shown` for that display, which breaks invariant 1. It fails the Issue's own \"display not connected\" test and the random sequences, which already generate GONE displays on both sides. Major: (1) Step 4's \"reuse the lowest empty hidden workspace\" and the \"no name prompt, no build mode\" reading go beyond the owner's \"else an empty workspace, as if new workspace\", and the reuse step can make a move look exactly like a swap when the arriving workspace is empty. (2) The help text for `swap` is not given, and the `move-workspace` help paragraph that says \"the two displays swap\" is not listed for rewrite. (3) Reply fields and flags are unstated: `workspace` when a move mints one, dry-run `changed`, swap of a hidden workspace refused even with `--dry-run`, and the exact swap usage strings. (4) The docs list misses ADR-0011, which says the preferred display is read in one case only and must now be amended, plus GLOSSARY \"Preferred display\", the interim naming of the hotkeys that still swap, switching-and-show-all.md, send-and-hotkeys.md, several cli.md lines and the e2e driver. Minor: the swap refusal message does not say what `<n>` is for an unnumbered workspace; `previous` is unclear when the arriving workspace is picked for the display it left; the random-sequence counter and draw source are missing, and RandomEngineRun needs a `swap` request, not an event; the event shares its name with `CommandRequest.moveWorkspace`; no test names are given; line 54 wrongly says MoveWorkspaceTests has cases to change; the Engine and hand-check expectations are vague (a move there and back does not bring workspace 1 back); the all-nine-taken mint and the build-mode test setup are open. Issue 02: very likely, the owner's settings.json already holds ⌃⌥⌘→ for the move keys, because every first settings write encodes all hotkeys. Changing the defaults would then not change the owner's binding, and in Issue 03 it would collide (`boundTwice`) and reset every custom hotkey. scripts/smoke/displays.py and the swap-based round-trip tests (OtherAppMovesTests, ZoneSizeReportTests) break in 02 but are listed only in 03 or not at all. The three-display direction (reading order with wrap, or physical right/left) is not asked. Issue 03: Q1 leaves out the settings.json copy of each numbered workspace's names, zones and variants. It asks no CLI-twin or HUD question, and it states \"no window or display changes\" as decided.\n\nNot checked: I did not read the owner's actual settings.json, which is outside the repo, so the stored ⌃⌥⌘→ binding is inferred from the encode and save code. I did not run the test suite."
+      }
+    },
+    {
+      "lens": "edge-cases",
+      "review": {
+        "verdict": "needs-changes",
+        "problems": [
+          {
+            "severity": "blocker",
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The move rule, step 1 (line 13) and step 3 (line 15)",
+            "problem": "The guard only checks `from`. If `to` shows nothing, for example a display that is not connected, step 3 still runs `desk.shown[to] = moved` and gives a shown entry to a disconnected display. That breaks invariant 1, which requires shown keys to equal the connected displays (WorkspaceState+Invariants.swift:21). `swapShownWorkspaces` guards both sides (`let arriving = desk.shown[destination]`), but the Issue's wording does not, and the test line \"a display not connected: nothing changes\" does not say which side is disconnected. The resolver never sends a disconnected display, but RandomSequenceTests will generate one once `.moveWorkspace` is added to the generated events.",
+            "evidence": "Issue 01 line 13: \"Same display twice, or `from` showing no workspace (a display not connected included): no change, no effects.\" Step 2 binds `arriving = desk.shown[to]` but nothing requires it to be non-nil.",
+            "suggested_fix": "Step 1: \"Same display twice, or `from` or `to` showing no workspace (a display that is not connected included, invariant 1): no change, no effects.\" Split the test into two cases: `from` not connected, and `to` not connected (`lidClosed` fixture with the MacBook as `to`)."
+          },
+          {
+            "severity": "blocker",
+            "file": ".scratch/workspace-move-swap/spec.md",
+            "location": "Owner decisions, Move bullet (line 10); Issue 01 step 4 and the test on line 38",
+            "problem": "The move can end in exactly a swap, which the owner said must never be a side effect. \"`arriving` counts: it is hidden now\" means that when the arriving workspace prefers `from`, the result is the old swap. The same happens without any preference when the arriving workspace is empty and is the lowest-numbered hidden empty workspace, because step 4b picks it. The new-workspace prompt case is one example: build display = `to` showing a freshly minted empty workspace. The spec's owner bullet does not mention either case. Only Issue 01 decides it, and it is Claude's reading, not the owner's words. \"Preferred display\" is itself an interpretation of the owner's \"set to that display\" and is stated as a decision.",
+            "evidence": "Issue 01 line 17: \"`arriving` counts: it is hidden now.\" Line 38 test: \"1 prefers the MacBook: move 3 to the AW → MacBook shows 1\" (the result of the old swap). Owner, spec line 3: \"a swap must be an explicit command, never the side effect of moving a workspace\".",
+            "suggested_fix": "Either exclude `arriving` from steps 4a and 4b (`lowestHiddenWorkspace(where: { $0.id != arriving && ... })`), or put both cases in the spec's owner bullet as an interpretation that needs confirming (\"the arriving workspace counts, so a move can end as a swap when it prefers the source or is the lowest empty one\") and keep Issue 01 at ready-for-agent only once the owner confirms. Mark \"preferred display (`koko prefer`)\" as Claude's reading of \"set to that display\". Add the test: AW shows empty 4, MacBook shows 3, move 3 to the AW → MacBook shows <the chosen rule's answer>."
+          },
+          {
+            "severity": "major",
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Steps 3 and 4, `previous` bookkeeping (lines 15, 20)",
+            "problem": "The `previous` entries the Issue sets do not do what it says. (a) `desk.previous[from] = moved`: right after the move, `moved` is always shown on `to`, so ⌃⌥⌘B on `from` is only a focus jump to `to` (switchDesk's \"another display shows it\" branch). It is not \"as a switch away from it would set\", because a switch hides what it leaves. (b) Step 3 says ⌃⌥⌘B on `to` brings `arriving` back. That is false whenever `arriving` landed on `from` (the preferred or empty case above): it is shown there, so ⌃⌥⌘B on `to` again only moves the focus. Neither display's ⌃⌥⌘B result is tested, and the old `previous[from]` (a workspace the user may want to toggle back to) is silently lost.",
+            "evidence": "WorkspaceState+Switch.swift:44-47: a switch to a workspace another display shows only sets `focusedDisplay = other` and focuses. Issue 01 line 15: \"so ⌃⌥⌘B on `to` brings it back\".",
+            "suggested_fix": "Decide and write down what ⌃⌥⌘B does on each display after a move. Suggested: `previous[to] = arriving` only when `arriving` stays hidden, else `previous[to]` unchanged; `previous[from]` left as it was (it is not a switch away), or set to `moved` with the stated consequence that ⌃⌥⌘B on `from` jumps the keyboard to `to`. Add core tests: after the move, `switchToPrevious` on `to` shows `arriving` again (the hidden case) and on `from` does <chosen behavior>."
+          },
+          {
+            "severity": "major",
+            "file": ".scratch/workspace-move-swap/issues/02-a-hotkey-moves-the-workspace-to-the-next-display.md",
+            "location": "Questions for the owner (lines 14-17); also Issue 01 tests",
+            "problem": "A move is not its own inverse, and nothing says so. Example on fixture A: MacBook 3, AW 1. Move 3 to the AW: AW 3, MacBook 5 (empty). Move it back: MacBook 3, AW 5, because 5 is now the hidden empty one. Workspace 1, with GitHub Desktop, Herdr and VS Code, is on no display, and with step 4's `previous` writes ⌃⌥⌘B on neither display brings it back: previous[AW] becomes 3, which is shown on the MacBook. displays.md line 61 promises \"pressing the move hotkey again is how you undo a move\". With three displays, pressing ⌃⌥⌘⇧→ repeatedly walks the workspace round and leaves a hidden workspace behind at each step, where the old swap rotated without losing anything.",
+            "evidence": "docs/spec/displays.md:61: \"pressing the move hotkey again is how you undo a move\". Issue 01 step 4 ignores `previous[from]` when picking the source's workspace.",
+            "suggested_fix": "Issue 01: add a core test \"move 3 to the AW and back\" asserting the actual end state (AW shows the empty workspace, 1 hidden), so the behavior is decided and visible. Spec: state that a move is undone with ⌃⌥⌘<n> or `koko switch`, not by moving back. Issue 02: add owner question 3: \"Pressing ⌃⌥⌘⇧→ then ⌃⌥⌘⇧← no longer restores the desk: the AW ends on an empty workspace and 1 is hidden. OK, or should the source take back its `previous` when it is hidden (before the preferred or empty rule)?\"."
+          },
+          {
+            "severity": "major",
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Docs section (lines 58-59)",
+            "problem": "The move makes the preferred display a second reader, but every doc that says the preferred display has exactly one reader stays unchanged. The new ADR amends only ADR-0010. ADR-0011 says the preference \"is read in one case only\" and that switches, comebacks and display changes never read it. GLOSSARY \"Preferred display\" says \"Nothing else reads it\". displays.md line 61 says \"A move ignores and does not change a workspace's preferred display\", and line 69 says \"It is read in one case only\". SKILL.md line 48 describes `prefer` as only \"the display a workspace opens on when a ruled app's new window needs it\". cli.md line 542 says the same.",
+            "evidence": "docs/adr/0011: \"It is read in one case only: a ruled app's new window opens for a workspace no display shows.\" GLOSSARY.md:138: \"Nothing else reads it\".",
+            "suggested_fix": "ADR-0014 amends both ADR-0010 and ADR-0011, and ADR-0011 gets a status line. Add to the docs list: GLOSSARY \"Preferred display\" (second reader: a move fills the source display from it), the displays.md \"A hidden workspace may prefer a display\" section and its line 61 sentence, cli.md line 542 and the `prefer` section, and SKILL.md line 48 (`prefer` also decides which workspace a display gets when `move-workspace` empties it)."
+          },
+          {
+            "severity": "major",
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "The CLI, reply (line 30)",
+            "problem": "Which workspace the source display ends up showing is the one implicit outcome of a move, and the reply never states it. It depends on hidden preferred workspaces, hidden empty ones or a mint. The reply has empty `messages` and `workspace: null`, so neither a `--dry-run` nor the real run tells an agent or the owner that the MacBook now shows 5, or a new unnumbered \"Workspace 10\". This works against the feature's goal of explicit operations. The Engine's dry run already runs the rule on a copy (`Engine.swift` `answer`, `after.handle(event)`), so the answer is available.",
+            "evidence": "cli.md move-workspace reply: \"`focusOnly` is false, `messages` is empty and `workspace` is null.\" Engine.swift:451-453 handles the events on `after` for a dry run; `resolution.refine` gets `before` and `after`.",
+            "suggested_fix": "For the `.moveWorkspace` outcome, add a command-layer message, for example \"<from key> now shows workspace <n> (<name>)\" with \"(new)\" when it was minted. Compute it from `after.desk.shown[source]` in `refine`, or as a resolver message for the dry run and the real run alike. Add EngineRequestTests for a dry run and a real run asserting the line, and document it in cli.md and SKILL.md."
+          },
+          {
+            "severity": "major",
+            "file": ".scratch/workspace-move-swap/spec.md",
+            "location": "Missing section: what can show the hidden workspace again",
+            "problem": "Under the swap, `arriving` stayed shown on `from`. Under the move it is hidden, so two existing rules can quietly undo the move by switching the focused display, which is `to` right after the move, back to it. (1) Comeback: a left-alone member of `arriving` (minimized, app hidden, fullscreen) that is restored is a shown member of a hidden workspace, so `followComebacks` switches `targetDisplay` to its workspace and the moved workspace is hidden. (2) App rule: a new window of an app ruled to `arriving`'s number (Herdr or VS Code for workspace 1) switches the preferred display, else `targetDisplay`, to it. The spec and Issue say nothing about either case.",
+            "evidence": "WorkspaceState+Observed.swift:394-397 (`switchDesk(to: owner, on: targetDisplay)` for a shown member of a hidden workspace); WorkspaceState+AppRules.swift:47-51 (preferred, else `targetDisplay`).",
+            "suggested_fix": "Add to the spec: \"After a move, the hidden workspace behaves as after any switch: a comeback of one of its left-alone windows, or a ruled app's new window, shows it on the focused display (its preferred display for a rule), which can hide the moved workspace again.\" Add a core test: 1 has a minimized member, move 3 to the AW, the member comes back, and assert the result. List \"un-minimize a window of the hidden workspace\" in the hand check. If the owner finds that wrong, it is a new question, not something Issue 01 should silently change."
+          },
+          {
+            "severity": "minor",
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Step 4, second bullet (line 18)",
+            "problem": "Step 4b shows any hidden empty workspace, including one that prefers another display (for example 6, empty, preferring the AW, ends up on the MacBook) and one the owner named and keeps empty on purpose. The owner asked for \"an empty workspace, as if made by new workspace\". Reusing an existing one is a reasonable reading, but it is not stated in the spec and these cases are not excluded.",
+            "evidence": "Issue 01 line 18: `lowestHiddenWorkspace(where: { $0.members.isEmpty })` with no preference filter.",
+            "suggested_fix": "Filter 4b so it skips empty workspaces that prefer another connected display, or state in the spec that any hidden empty workspace is reused, named or preferring elsewhere. Add a test either way."
+          },
+          {
+            "severity": "minor",
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Tests first, mint test (line 39)",
+            "problem": "The mint test covers only a free number. When all nine numbers are taken and no hidden workspace is empty, `mintWorkspace()` gives an unnumbered \"Workspace 10\" that no ⌃⌥⌘<digit> reaches, and every such move adds another one. Nothing is tested, and nothing says so.",
+            "evidence": "WorkspaceState+Switch.swift:114-126: `number` is nil when 1...9 are taken; `newWorkspaceName` gives \"Workspace 10\" and up.",
+            "suggested_fix": "Add the test: nine numbered workspaces, none empty and hidden, move 3 to the AW → the MacBook shows a new unnumbered workspace named \"Workspace 10\", no name prompt. Note in the spec that it is reachable by name (`koko switch \"Workspace 10\"`, the menu)."
+          },
+          {
+            "severity": "minor",
+            "file": ".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md",
+            "location": "Tests first (lines 35-42)",
+            "problem": "Several edge tests are missing. (a) Moving an empty workspace: `focusEffect` activates koko on `to`, and this is not tested. (b) The three-display test only checks that \"the third is untouched\". It should also show that a hidden workspace preferring the third display is not picked for `from`, and cover a move whose destination is the third display. (c) Left-alone members of `moved` keep `from` as their display and follow on comeback, as for the swap. This is not tested for the move.",
+            "evidence": "Issue 01 line 40: \"Three displays: the third is untouched.\" No empty-moved test; spec line 32 claims three-display coverage.",
+            "suggested_fix": "Add: (a) move an empty 5 to the AW → `.activateKoko`, the AW focused; (b) three displays: 2 prefers display C and is hidden, move 3 from the MacBook to the AW → the MacBook does not show 2, C unchanged; also move to C; (c) 3 has a minimized member, move 3 to the AW, the member comes back → restored on the AW."
+          },
+          {
+            "severity": "minor",
+            "file": ".scratch/workspace-move-swap/spec.md",
+            "location": "Line 10 (move) and Issue 01 CLI section",
+            "problem": "What a move puts on the source display now depends on `preferredDisplays`, which is not in the revision key (`ReadModel.revisionKey` has no rules or preferences) and not in `koko state`. A `koko prefer` or a Settings window change between an agent's dry run and its `--if-rev` act changes the outcome without a `revision_conflict`. The owner's desk changes between reads in normal work (the revision moved twice today), so an agent cannot predict the result from `koko state` alone.",
+            "evidence": "ReadModel.swift:328-339 (the revision key is the read model; no preferredDisplays field). cli.md:585: settings writes set `changed` but do not move the revision.",
+            "suggested_fix": "State it in the spec and in the Issue 01 SKILL.md bullet: \"which workspace the source display gets depends on `koko rules` (preferred displays), which `--if-rev` does not guard; read the reply's source line (see the reply fix) to see what happened.\" No code change needed beyond the reply message."
+          }
+        ],
+        "summary": "Adversarial edge-case lens on the workspace-move-swap spec and Issues. Issue 01 is not ready for an agent as written.\n\n1. Its step 1 guard misses a disconnected `to`, so a literal implementation breaks invariant 1.\n2. \"`arriving` counts\", plus reuse of an empty arriving workspace, lets a move end as exactly the swap the owner banned, and only the Issue decides that, not the owner.\n3. The `previous` bookkeeping does not give the ⌃⌥⌘B results the Issue claims: after a move it is a focus-only jump on `from`, and also on `to` when `arriving` landed on `from`.\n4. A move is not its own inverse: moving there and back loses workspace 1 from both displays. displays.md says pressing the hotkey again undoes a move, and Issue 02 needs that as a question.\n5. The docs list amends ADR-0010 but not ADR-0011, the GLOSSARY Preferred display entry, displays.md, cli.md or SKILL.md, which all say only ruled windows read the preferred display.\n6. The reply never says which workspace the source display got, so neither a dry run nor the real run makes the one implicit outcome visible.\n7. A comeback of a left-alone window of the hidden workspace, or an app rule's new window, can show that workspace on the focused destination display and undo the move. The spec does not say so.\n\nSmaller gaps:\n- Step 4b reuses empty workspaces that prefer another display.\n- The all-nine-taken mint (an unnumbered \"Workspace 10\") is not tested.\n- Moving an empty workspace and the details of the three-display case are not tested.\n- `--if-rev` does not guard changes to preferred displays.\n\nAlready covered:\n- Show all, build mode and the name prompt.\n- `koko swap` of a workspace already on the display (no events).\n- `koko swap` to a display that is not connected (`no_such_display` from the resolver).\n- `koko swap` of a hidden workspace (refused).\n- Two workspaces preferring the source (the lowest number wins).\n- The lid closing between a dry run and the real run: `--if-rev` catches it because displays are in the read model, and without it the command re-resolves inside the loop.\n- The source being the main display: nothing special, since parking uses each window's own display.\n\nNot checked: I did not run any tests or `koko` commands, and Issue 03's reorder edge cases were outside this lens."
+      }
+    }
+  ],
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Review"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "review:code-accuracy",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "a33e625d54e15ffd9",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795560906311,
+      "queuedAt": 1795560906301,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "ready-with-small-fixes",
+      "promptPreview": "You are reviewing a feature spec for koko spaces, a macOS window manager (Swift), in the repo at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.\nRead-only task: do NOT edit, create or delete any file, do NOT commit, and do NOT run any `koko` command that changes the desk. Never close any app.\n\nUnder review: .scratch/workspace-move-swap/spec.md and .scratch/workspace-move-…",
+      "promptFramed": true,
+      "lastProgressAt": 1795561266937,
+      "tokens": 156988,
+      "toolCalls": 40,
+      "durationMs": 360626,
+      "resultPreview": "{\"verdict\":\"ready-with-small-fixes\",\"problems\":[{\"file\":\".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md\",\"location\":\"The move rule, step 1 (and the test 'a display not connected: nothing changes')\",\"problem\":\"Step 1 only guards `from`. If `to` is not connected (desk.shown[to] == nil), steps 3 and 4 run anyway: `desk.shown[to] = moved` adds a shown key for a display that is n…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "review:completeness",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "a538a1b7d317391ae",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795560906314,
+      "queuedAt": 1795560906301,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "ready-with-small-fixes",
+      "promptPreview": "You are reviewing a feature spec for koko spaces, a macOS window manager (Swift), in the repo at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.\nRead-only task: do NOT edit, create or delete any file, do NOT commit, and do NOT run any `koko` command that changes the desk. Never close any app.\n\nUnder review: .scratch/workspace-move-swap/spec.md and .scratch/workspace-move-…",
+      "promptFramed": true,
+      "lastProgressAt": 1795561188527,
+      "tokens": 138061,
+      "toolCalls": 40,
+      "durationMs": 280048,
+      "resultPreview": "{\"verdict\":\"ready-with-small-fixes\",\"problems\":[{\"file\":\".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md\",\"location\":\"## Docs (new ADR line); also spec.md Owner decisions, Move bullet\",\"problem\":\"The move rule makes the preferred display a second input, but several places say it is read in exactly one case (a ruled app's new window), and the Issue lists none of them. The ADR …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "review:decision-consistency",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "ac79409cff74c4129",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795560906314,
+      "queuedAt": 1795560906301,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "needs-changes",
+      "promptPreview": "You are reviewing a feature spec for koko spaces, a macOS window manager (Swift), in the repo at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.\nRead-only task: do NOT edit, create or delete any file, do NOT commit, and do NOT run any `koko` command that changes the desk. Never close any app.\n\nUnder review: .scratch/workspace-move-swap/spec.md and .scratch/workspace-move-…",
+      "promptFramed": true,
+      "lastProgressAt": 1795561138985,
+      "tokens": 116848,
+      "toolCalls": 24,
+      "durationMs": 230506,
+      "resultPreview": "{\"verdict\":\"needs-changes\",\"problems\":[{\"file\":\".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md\",\"location\":\"## Docs, first bullet (new ADR) and GLOSSARY bullet\",\"problem\":\"The move rule reads `preferredDisplays` in a second case, which contradicts ADR-0011. ADR-0011 says the preference is \\\"read in one case only\\\" (a ruled app's new window) and that \\\"Switches, ⌘Tab, comebac…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "review:agent-readiness",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "a56d55e7e5525bb92",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795560906315,
+      "queuedAt": 1795560906301,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "needs-changes",
+      "promptPreview": "You are reviewing a feature spec for koko spaces, a macOS window manager (Swift), in the repo at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.\nRead-only task: do NOT edit, create or delete any file, do NOT commit, and do NOT run any `koko` command that changes the desk. Never close any app.\n\nUnder review: .scratch/workspace-move-swap/spec.md and .scratch/workspace-move-…",
+      "promptFramed": true,
+      "lastProgressAt": 1795561258635,
+      "tokens": 156234,
+      "toolCalls": 31,
+      "durationMs": 350155,
+      "resultPreview": "{\"verdict\":\"needs-changes\",\"problems\":[{\"file\":\".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md\",\"location\":\"The move rule, step 1 (line 13) vs Tests first (line 42)\",\"problem\":\"Step 1 only guards `from` (\\\"Same display twice, or `from` showing no workspace\\\"). It never guards `to`. If `to` is not connected, step 3 writes `desk.shown[to] = moved` for a display that does not e…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "review:edge-cases",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "acd4e0169aecffc0e",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795560906315,
+      "queuedAt": 1795560906302,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "needs-changes",
+      "promptPreview": "You are reviewing a feature spec for koko spaces, a macOS window manager (Swift), in the repo at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.\nRead-only task: do NOT edit, create or delete any file, do NOT commit, and do NOT run any `koko` command that changes the desk. Never close any app.\n\nUnder review: .scratch/workspace-move-swap/spec.md and .scratch/workspace-move-…",
+      "promptFramed": true,
+      "lastProgressAt": 1795561196130,
+      "tokens": 127360,
+      "toolCalls": 25,
+      "durationMs": 287650,
+      "resultPreview": "{\"verdict\":\"needs-changes\",\"problems\":[{\"severity\":\"blocker\",\"file\":\".scratch/workspace-move-swap/issues/01-move-hides-swap-is-explicit.md\",\"location\":\"The move rule, step 1 (line 13) and step 3 (line 15)\",\"problem\":\"The guard only checks `from`. If `to` shows nothing, for example a display that is not connected, step 3 still runs `desk.shown[to] = moved` and gives a shown entry to a disconnected …"
+    }
+  ],
+  "totalTokens": 695491,
+  "totalToolCalls": 160
+}
