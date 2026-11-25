@@ -933,4 +933,30 @@ struct CommandParserTests {
     func `switch takes each kind of display selector`(display: String) {
         #expect(CommandParser.parse(["switch", "2", "--display", display]) == Self.switching("2", display: display))
     }
+
+    // MARK: names of digits only
+
+    /// Each command that sets a workspace or variant name, `<name>` where
+    /// the name goes.
+    private static let naming: [[String]] = [
+        ["rename", "2", "<name>"], ["new", "--name", "<name>", "--display", "focused"],
+        ["variant-add", "<name>", "--display", "focused"], ["variant-rename", "2", "<name>", "--display", "focused"],
+    ]
+
+    /// A name, and the name the usage error gives for it, nil when it is sent.
+    @Test(arguments: naming, [("3", "3"), (" 12 ", "12"), ("3a", nil), ("Room 3", nil)] as [(String, String?)])
+    func `a workspace or variant name of digits only is a usage error, also with --dry-run, and any other is sent`(
+        command: [String], name: (typed: String, refused: String?)
+    ) {
+        let arguments = command.map { $0 == "<name>" ? name.typed : $0 }
+        guard let refused = name.refused else {
+            if case .socket = CommandParser.parse(arguments) { return }
+            Issue.record("\(arguments) is not sent")
+            return
+        }
+        let kind = command[0].hasPrefix("variant") ? "variant" : "workspace"
+        for dryRun in [[], ["--dry-run"]] {
+            expectUsage(arguments + dryRun, problem: "a \(kind) name cannot be only digits: \(refused)")
+        }
+    }
 }

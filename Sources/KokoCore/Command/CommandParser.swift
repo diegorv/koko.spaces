@@ -235,9 +235,9 @@ package enum CommandParser {
     }
 
     /// `rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]`.
-    /// A name that is blank once trimmed is refused here; any other name is
-    /// sent as typed, and the core trims it. After `--`, a name that starts
-    /// with `-`, even `--help`, is a name.
+    /// A name that is blank or digits only once trimmed is refused here; any
+    /// other name is sent as typed, and the core trims it. After `--`, a name
+    /// that starts with `-`, even `--help`, is a name.
     private static func parseRename(_ arguments: [String]) -> Parsed {
         let options = arguments.prefix { $0 != "--" }
         if options.contains("--help") || options.contains("-h") { return .help }
@@ -257,6 +257,7 @@ package enum CommandParser {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return .usage(problem: "rename needs a name")
         }
+        if let problem = digitsOnlyProblem(name, kind: "workspace") { return .usage(problem: problem) }
         let request = CommandRequest.rename(
             workspace: flags.operands[0], name: name, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
@@ -301,7 +302,7 @@ package enum CommandParser {
     }
 
     /// `new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
-    /// A name that is blank once trimmed is refused here, as for `rename`;
+    /// A name that is blank or digits only once trimmed is refused here, as for `rename`;
     /// any other name is sent as typed, and the core trims it.
     private static func parseNew(_ arguments: [String]) -> Parsed {
         if arguments.contains("--help") || arguments.contains("-h") { return .help }
@@ -317,6 +318,7 @@ package enum CommandParser {
         if let name, name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return .usage(problem: "new needs a name that is not blank")
         }
+        if let name, let problem = digitsOnlyProblem(name, kind: "workspace") { return .usage(problem: problem) }
         guard let display = flags.values["--display"] else { return .usage(problem: "new needs --display") }
         let request = CommandRequest.new(
             name: name, display: display, isDryRun: flags.isDryRun,
@@ -468,7 +470,7 @@ package enum CommandParser {
     }
 
     /// `variant-add <name> --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
-    /// A name that is blank once trimmed is refused here, as for `rename`;
+    /// A name that is blank or digits only once trimmed is refused here, as for `rename`;
     /// any other name is sent as typed, and the core trims it. After `--`,
     /// a name that starts with `-` is a name.
     private static func parseVariantAdd(_ arguments: [String]) -> Parsed {
@@ -485,6 +487,7 @@ package enum CommandParser {
         }
         let name = flags.operands[0]
         guard !isBlank(name) else { return .usage(problem: "variant-add needs a name") }
+        if let problem = digitsOnlyProblem(name, kind: "variant") { return .usage(problem: problem) }
         guard let display = flags.values["--display"] else { return .usage(problem: "variant-add needs --display") }
         let request = CommandRequest.variantAdd(
             name: name, display: display, isDryRun: flags.isDryRun,
@@ -493,7 +496,7 @@ package enum CommandParser {
     }
 
     /// `variant-rename <name|n> <new-name> --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
-    /// A new name that is blank once trimmed is refused here; any other is
+    /// A new name that is blank or digits only once trimmed is refused here; any other is
     /// sent as typed. After `--`, a name that starts with `-` is a name.
     private static func parseVariantRename(_ arguments: [String]) -> Parsed {
         if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
@@ -512,6 +515,7 @@ package enum CommandParser {
         }
         let name = flags.operands[1]
         guard !isBlank(name) else { return .usage(problem: "variant-rename needs a name") }
+        if let problem = digitsOnlyProblem(name, kind: "variant") { return .usage(problem: problem) }
         guard let display = flags.values["--display"] else { return .usage(problem: "variant-rename needs --display") }
         let request = CommandRequest.variantRename(
             variant: flags.operands[0], name: name, display: display, isDryRun: flags.isDryRun,
@@ -595,6 +599,18 @@ package enum CommandParser {
 
     private static func isBlank(_ name: String) -> Bool {
         name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Why `name` cannot be a `kind` name ("workspace" or "variant"), nil
+    /// when it can: one of ASCII digits only once trimmed, as the core trims
+    /// it. Such a name is shadowed by a number selector (a one-digit
+    /// workspace name by the workspace number, any variant name by the
+    /// variant number), and `delete` or `variant-delete` would take the
+    /// number; all digits are refused for both kinds, so the rule is one.
+    private static func digitsOnlyProblem(_ name: String, kind: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return "a \(kind) name cannot be only digits: \(trimmed)"
     }
 
     /// Why `bundleID` cannot be one, nil when it can: koko cannot tell

@@ -210,6 +210,13 @@ struct KokoCommandTests {
         #expect(!KokoCommand.help.contains("[--window <key>]"))
     }
 
+    @Test func `help says a workspace or variant name of digits only is a usage error`() {
+        #expect(KokoCommand.help.contains("A blank name, or one of digits only\n(3, 12), is a usage error."))
+        #expect(KokoCommand.help.contains("a blank --name, or one of digits only, is a usage error"))
+        #expect(KokoCommand.help.contains("A blank name, or one of digits only (2, 12), is a usage error;"))
+        #expect(!KokoCommand.help.contains("digits only is reached by its number"))
+    }
+
     @Test(arguments: [["rename", "--help"], ["delete", "3", "-h"], ["show-all", "--help"]])
     func `rename, delete and show-all --help print the help, with the --yes rule and the way out of show all`(
         arguments: [String]

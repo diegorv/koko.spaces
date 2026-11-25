@@ -15,7 +15,7 @@ Words: a **workspace** is a numbered, named group of windows; each **display** s
 2. `koko state`. Act only when `source` is `"live"`. With `"file"` the JSON is the desk as koko last saw it: tell the owner koko is not running and stop.
 3. Plan with stable selectors:
    - window: `windows[].key`. Skip windows with `leftAlone: true`; `send`, `zone` and `focus` refuse them.
-   - workspace: its number (`1`-`9`) or `id:<n>` from `workspaces[].id`. `id:<n>` is the only way to reach a workspace with no number or an all-digit name.
+   - workspace: its number (`1`-`9`) or `id:<n>` from `workspaces[].id`. `id:<n>` is the only way to reach a workspace with no number or a name of one digit from 1 to 9. The CLI cannot make an all-digit name; one set in the Settings window, the build panel, `settings.json` or a raw socket request can exist.
    - zone: `zones[].number`, never the zone `id`.
    - variant: `variants[].number`, chosen by its `zones` and their seated `apps`, not by name alone.
    - template: chosen by its `zones` in `koko templates`, not by name alone.
@@ -53,6 +53,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 
 - After `template` or `variant`, read `koko state` again before the next `zone`: both mint new zone ids. Zone numbers stay the selector.
 - To make a new arrangement, run `koko variant-add <name> --display '<key>'`: a copy of the active variant becomes the active one and nothing moves. Then shape it with `koko template` or `koko zone --window`.
+- A workspace or variant name of digits only (`3`, `12`) is a usage error (exit 2) on `rename`, `new --name`, `variant-add` and `variant-rename`, also with `--dry-run`. A name with anything else in it, such as `3a` or `Room 3`, is fine.
 - After deleting a variant, read `koko state` again: the numbers of the variants after it shift down by one, and deleting the active variant changes the zone ids.
 - `--display` is required on every command that takes it: `switch`, `move-workspace`, `swap`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`. Without it the command is a usage error (exit 2), also with `--dry-run`. Pass the display key from `koko state`; `--display focused` names the display a hotkey acts on, which a click or an activation can change between your read and your command, and `--if-rev` does not guard it. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
 - Name the window: `koko send <workspace> --window <key>` and `koko zone <n> --window <key>`. `--window` is required; there is no implicit window, and a missing one is a usage error (exit 2), also with `--dry-run`. `--window front` is the window koko last saw focused on the focused display, as a hotkey uses: it can be your own terminal, is never "the window you mean" and moves the keyboard as the hotkey does, so name a key. With a key the keyboard focus stays where it is.

@@ -122,12 +122,12 @@ package enum KokoCommand {
         success. It takes --dry-run, --if-rev and --json as koko switch does.
 
         koko rename gives a workspace a new name; quote a name with spaces, and put
-        -- before a name that starts with -. A blank name is a usage error. Two
-        workspaces may share a name, and a name selector then answers ambiguous:
-        use id:<n>. koko delete deletes a workspace from a display and moves its
-        windows to the workspace named in the reply's messages. --display is
-        required; focused names the display a hotkey acts on. --yes stands for the
-        confirmation koko's menu asks for.
+        -- before a name that starts with -. A blank name, or one of digits only
+        (3, 12), is a usage error. Two workspaces may share a name, and a name
+        selector then answers ambiguous: use id:<n>. koko delete deletes a
+        workspace from a display and moves its windows to the workspace named in
+        the reply's messages. --display is required; focused names the display a
+        hotkey acts on. --yes stands for the confirmation koko's menu asks for.
         Without --yes, delete is a usage error unless it is a --dry-run. koko refuses
         a delete that would leave a display with no workspace. koko show-all brings
         every window on screen, as the menu's Show all does.
@@ -138,9 +138,10 @@ package enum KokoCommand {
         to it would, with no name prompt and no build mode. --display is required;
         focused names the display a hotkey acts on. It takes the lowest free number
         from 1 to 9, or none when all nine are taken, and the name given, else
-        "Workspace n"; a blank --name is a usage error. The reply's workspace holds
-        its id, number and name; with --dry-run, the ones it would get. It takes
-        --dry-run, --if-rev and --json as koko switch does.
+        "Workspace n"; a blank --name, or one of digits only, is a usage error, as
+        for rename. The reply's workspace holds its id, number and name; with
+        --dry-run, the ones it would get. It takes --dry-run, --if-rev and --json
+        as koko switch does.
 
         koko templates prints the templates as a JSON array, the built-in ones
         first, then yours, each with its name and zones. koko template applies a
@@ -159,14 +160,15 @@ package enum KokoCommand {
         display shows, with its zones and seats, last under the name given; it
         becomes the active one and no window moves. koko variant-rename gives a
         variant, by its number from 1 or its name, a new name; it keeps its place.
-        A blank name, or one another variant of the workspace has (any case), is
-        refused. koko variant-delete deletes a variant; without --yes it is a usage
-        error unless it is a --dry-run. Deleting the active variant arranges the
-        windows by the first one left (zone ids change: read koko state again), and
-        the numbers after a deleted variant go down by one. A variant named with
-        digits only is reached by its number. None needs build mode. For all three,
-        --display is required; focused names the display a hotkey acts on. All
-        three take --dry-run, --if-rev and --json as koko template does.
+        A blank name, or one of digits only (2, 12), is a usage error; one another
+        variant of the workspace has (any case) is refused. koko variant-delete
+        deletes a variant; without --yes it is a usage error unless it is a
+        --dry-run. Deleting the active variant arranges the windows by the first
+        one left (zone ids change: read koko state again), and the numbers after a
+        deleted variant go down by one. None needs build mode.
+        For all three, --display is required; focused names the display a hotkey
+        acts on. All three take --dry-run, --if-rev and --json as koko template
+        does.
 
         koko seat seats an app, by its bundle id (matched exactly, as
         windows[].bundleId prints it; koko does not check it), in zone n of a
