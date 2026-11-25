@@ -2383,6 +2383,156 @@ struct EngineRequestTests {
         #expect(written.variants[1] == variants[1])
     }
 
+    // MARK: koko delete removes the number's rules
+
+    private func deleting(_ workspace: String, isDryRun: Bool = false) -> CommandRequest {
+        .delete(workspace: workspace, display: nil, isDryRun: isDryRun, ifRevision: nil)
+    }
+
+    /// Arrangement A with Workspace 3 on the AW2724HF, Slack and Spotify
+    /// ruled to 3 and Chrome to 1, 3 preferring the AW2724HF and 1 the
+    /// MacBook.
+    private func deletingEngine(saved: SavedSettings) async throws -> Engine {
+        let slack = BundleID(rawValue: "com.tinyspeck.slackmacgap")
+        let spotify = BundleID(rawValue: "com.spotify.client")
+        let engine = await rulingEngine(
+            settings: UserSettings(
+                appRules: [
+                    AppRule(app: slack, workspace: 3), AppRule(app: chrome, workspace: 1),
+                    AppRule(app: spotify, workspace: 3),
+                ],
+                preferredDisplays: [3: OwnerDisplays.externalID, 1: OwnerDisplays.macBookID]),
+            saved: saved)
+        engine.send(.createWorkspace(name: nil, display: OwnerDisplays.externalID))
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+        #expect(engine.state.shownWorkspace(on: OwnerDisplays.externalID)?.number == 3)
+        #expect(engine.settings.variants[3] != nil)
+        #expect(engine.state.appRules == engine.settings.appRules)
+        saved.all = []
+        saved.fields = []
+        return engine
+    }
+
+    private var removedFromThree: [String] {
+        [
+            "removed rule com.tinyspeck.slackmacgap → 3", "removed rule com.spotify.client → 3",
+            "removed preferred display \(OwnerDisplays.externalID.key) for 3",
+        ]
+    }
+
+    @Test func `koko delete writes the settings without the number's rules, preferred display and variants`()
+        async throws
+    {
+        let saved = SavedSettings()
+        let engine = try await deletingEngine(saved: saved)
+        defer { engine.finish() }
+        let variants = engine.settings.variants
+
+        let reply = await engine.reply(to: deleting("3"), app: app)
+        // The core's copy follows through the `appRulesChanged` queued behind the delete.
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(Array(mutation.messages.dropFirst()) == removedFromThree)
+        #expect(!engine.state.workspaces.contains { $0.number == 3 })
+        let written = try #require(saved.all.last)
+        #expect(written.appRules == [AppRule(app: chrome, workspace: 1)])
+        #expect(written.preferredDisplays == [1: OwnerDisplays.macBookID])
+        #expect(written.variants[3] == nil)
+        #expect(written.variants[1] == variants[1])
+        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .preferredDisplays, .variants])
+        #expect(engine.settings == written)
+        #expect(engine.state.appRules == written.appRules)
+        #expect(engine.state.preferredDisplays == written.preferredDisplays)
+
+        // The next workspace takes number 3 with none of them.
+        _ = await engine.reply(to: .new(name: nil, display: nil, isDryRun: false, ifRevision: nil), app: app)
+        await engine.settingsWriting?.value
+        #expect(engine.state.workspaces.contains { $0.number == 3 })
+        #expect(!engine.settings.appRules.contains { $0.workspace == 3 })
+        #expect(engine.settings.preferredDisplays[3] == nil)
+        #expect(!engine.state.appRules.contains { $0.workspace == 3 })
+        #expect(engine.state.preferredDisplays[3] == nil)
+    }
+
+    @Test func `a dry-run delete lists what it would remove and writes no settings`() async throws {
+        let saved = SavedSettings()
+        let engine = try await deletingEngine(saved: saved)
+        defer { engine.finish() }
+        let settings = engine.settings
+
+        let reply = await engine.reply(to: deleting("3", isDryRun: true), app: app)
+        await engine.settingsWriting?.value
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.isDryRun)
+        #expect(Array(mutation.messages.dropFirst()) == removedFromThree)
+        #expect(engine.state.workspaces.contains { $0.number == 3 })
+        #expect(saved.fields == [])
+        #expect(engine.settings == settings)
+        #expect(engine.state.appRules == settings.appRules)
+    }
+
+    @Test func `the menu alert's delete removes the number's rules and preferred display too`() async throws {
+        let saved = SavedSettings()
+        let engine = try await deletingEngine(saved: saved)
+        defer { engine.finish() }
+        let workspace3 = try #require(engine.state.shownWorkspace(on: OwnerDisplays.externalID)).id
+
+        engine.send(.delete(workspace3, display: OwnerDisplays.externalID))
+        _ = await engine.read { _, _ in 0 }
+        // The core's copy follows through the `appRulesChanged` the delete queued.
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+
+        #expect(!engine.state.workspaces.contains { $0.id == workspace3 })
+        let written = try #require(saved.all.last)
+        #expect(written.appRules == [AppRule(app: chrome, workspace: 1)])
+        #expect(written.preferredDisplays == [1: OwnerDisplays.macBookID])
+        #expect(engine.state.appRules == written.appRules)
+    }
+
+    @Test func `deleting an unnumbered workspace removes no rule and writes no rule fields`() async throws {
+        let saved = SavedSettings()
+        let engine = try await deletingEngine(saved: saved)
+        defer { engine.finish() }
+        for _ in 4...9 { engine.send(.createWorkspace(name: nil, display: OwnerDisplays.externalID)) }
+        engine.send(.createWorkspace(name: "Scratch", display: OwnerDisplays.externalID))
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+        #expect(engine.state.workspaces.first { $0.name == "Scratch" }?.number == nil)
+        let settings = engine.settings
+        saved.all = []
+        saved.fields = []
+
+        let reply = await engine.reply(to: deleting("Scratch"), app: app)
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("not a mutation reply: \(reply)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(mutation.messages.count == 1)
+        #expect(!engine.state.workspaces.contains { $0.name == "Scratch" })
+        let fields = Set(saved.fields.flatMap { $0 })
+        #expect(!fields.contains(.appRules))
+        #expect(!fields.contains(.preferredDisplays))
+        #expect(engine.settings.appRules == settings.appRules)
+        #expect(engine.settings.preferredDisplays == settings.preferredDisplays)
+        #expect(engine.state.appRules == settings.appRules)
+    }
+
     @Test func `an unnumbered workspace renumbered into a freed number drops the rule and preference left on it`()
         async throws
     {
@@ -2393,6 +2543,11 @@ struct EngineRequestTests {
         for _ in 3...9 { engine.send(.createWorkspace(name: nil, display: OwnerDisplays.externalID)) }
         engine.send(.createWorkspace(name: "Scratch", display: OwnerDisplays.externalID))
         _ = await engine.reply(to: .delete(workspace: "2", display: nil, isDryRun: false, ifRevision: nil), app: app)
+        // A delete removes 2's rule and preference: the Settings window can
+        // still leave them on a number no workspace has.
+        engine.setAppRule(for: spotify, workspace: 2)
+        engine.setPreferredDisplay(OwnerDisplays.externalID, forWorkspace: 2)
+        _ = await engine.read { _, _ in 0 }
         await engine.settingsWriting?.value
         #expect(engine.state.workspaces.contains { $0.number == 2 } == false)
         #expect(engine.settings.appRules.contains(AppRule(app: spotify, workspace: 2)))

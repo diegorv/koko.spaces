@@ -130,7 +130,9 @@ package enum KokoCommand {
         (3, 12), is a usage error. Two workspaces may share a name, and a name
         selector then answers ambiguous: use id:<n>. koko delete deletes a
         workspace from a display and moves its windows to the workspace named in
-        the reply's messages. --display is required; focused names the display a
+        the reply's messages. The app rules and preferred display kept by its
+        number are removed, and the messages list them. --display is required;
+        focused names the display a
         hotkey acts on. --yes stands for the confirmation koko's menu asks for.
         Without --yes, delete is a usage error unless it is a --dry-run. koko refuses
         a delete that would leave a display with no workspace. koko show-all brings

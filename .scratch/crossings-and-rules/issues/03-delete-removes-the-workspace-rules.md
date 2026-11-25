@@ -1,6 +1,6 @@
 # 03: Deleting a workspace removes its rules and preferred display
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 02
 
@@ -8,11 +8,15 @@
 
 Multi-display: a preferred display is per display; Engine tests on fixture A. Not hand-checked on two monitors.
 
-- [ ] Engine: a real delete (CLI, menu alert, any path that sends `.delete`) writes `settings.json` in the same step without the deleted number's `appRules`, `preferredDisplays` entry and `variants` entry (`wroteSettings`; the core copy follows through `appRulesChanged`). EngineRequestTests read `settings.json` after a delete; then `koko new` takes number 3 with no rule.
-- [ ] Reply `messages`: "removed rule <bundle id> → <n>" per rule and "removed preferred display <display name> for <n>"; a dry run lists them and writes nothing.
-- [ ] Docs: `docs/spec/cli.md` (`koko delete`, `rule-set`, `prefer`), `docs/spec/windows-come-and-go.md` (rules by number), ADR-0011 (consequence), `skills/koko/SKILL.md` (the rule-by-number paragraph).
-- [ ] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
+- [x] Engine: a real delete (CLI, menu alert, any path that sends `.delete`) writes `settings.json` in the same step without the deleted number's `appRules`, `preferredDisplays` entry and `variants` entry (`wroteSettings`; the core copy follows through `appRulesChanged`). EngineRequestTests read `settings.json` after a delete; then `koko new` takes number 3 with no rule.
+- [x] Reply `messages`: "removed rule <bundle id> → <n>" per rule and "removed preferred display <display name> for <n>"; a dry run lists them and writes nothing.
+- [x] Docs: `docs/spec/cli.md` (`koko delete`, `rule-set`, `prefer`), `docs/spec/windows-come-and-go.md` (rules by number), ADR-0011 (consequence), `skills/koko/SKILL.md` (the rule-by-number paragraph).
+- [x] `swift test`, `cd e2e && bun test && bun run typecheck` pass.
 
 ## Notes
 
 - Workspace-move-swap Issues 03–04 must be merged first (they make rules follow a renumber); relay cannot see a cross-feature block, so run that feature first.
+
+## Comments
+
+- 2026-11-25, branch `issue/03-delete-removes-the-workspace-rules`: docs(crossings-and-rules): Issue 03 discovery; feat: koko delete lists the rules and preferred display it removes; feat: deleting a workspace removes its rules and preferred display from the settings; docs: a delete removes the workspace number's rules and preferred display; style: format the delete rule tests; docs(crossings-and-rules): Issue 03 review; fix: cover the unnumbered delete and say what a delete removes in the help and the reorder spec; docs(crossings-and-rules): Issue 03 re-review round 2. Deliver: Review round 1 (claude): APPROVED with 3 minor findings. I fixed all three in commit 0004d68c: 1. docs/spec/workspaces.md: the reorder paragraph used to say a delete leaves rules or a preferred display on a free number. It now says only the Settings window can leave them there. 2. A new EngineRequestTests case, "deleting an unnumbered workspace removes no rule and writes no rule fields", deletes the unnumbered workspace "Scratch" while rules exist. It checks that the reply has one message, that no appRules or preferredDisplays field is written, and that the rules are unchanged in both the settings and the core. The current code already behaves this way, so the test passed on its first run and was never seen failing. It guards against regressions. 3. The delete paragraph in `koko --help` (Sources/KokoCore/ReadModel/KokoCommand.swift) now says the number's app rules and preferred display are removed and listed in the reply's messages. I wrote the Resolution section in .scratch/crossings-and-rules/work/03/review.md. There were no nits. after-review lists two code files changed since the review (KokoCommand.swift and EngineRequestTests.swift), so delivery waits for a re-review. I did not run steps 3 to 5 (ticks, sync, merge). The worktree is kept. Not verified: the multi-display hand check is still the owner's job, as the Issue says. Tests: Targeted checks: typecheck (`swift build --build-tests && scripts/lint.sh`) exit 0; Tests/KokoPlatformTests/EngineRequestTests.swift exit 0 (91 tests); Tests/KokoCoreTests/KokoCommandTests.swift exit 0. Full suite at 0004d68c: exit=0. swift test passed 440 tests in 44 suites and 1287 tests in 85 suites. bun test had 306 pass, 1 skip (kh selftest, binary not built), 0 fail. tsc passed. Log: /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/crossings-and-rules/03-deliver.log. Reviews: round 1: APPROVED (.scratch/crossings-and-rules/work/03/review.md, by claude); round 2: APPROVED (.scratch/crossings-and-rules/work/03/review-2.md, by claude). Left open: minor, Sources/KokoCore/ReadModel/KokoCommand.swift:135: the rewrap leaves a short line ('focused names the display a') in the middle of a sentence in koko --help, and the new sentence does not say that the variants entry is removed too. Fix: reflow lines 133-136 to the paragraph's width and optionally say 'app rules, preferred display and variants'..

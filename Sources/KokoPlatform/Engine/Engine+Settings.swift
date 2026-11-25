@@ -110,18 +110,18 @@ extension Engine {
         writeSettings(fields)
     }
 
-    /// After a `reorderWorkspace` or a `renumberWorkspace`: the settings' app
-    /// rules and preferred displays follow the number change, as the core's
-    /// copies do (`AppRule.renumbered`), and are written and handed to the
-    /// core. Any workspace whose number changed names the change, since the
-    /// rule is the same from either side. One that renumbered nothing
-    /// touches neither.
+    /// After a `reorderWorkspace`, a `renumberWorkspace` or a `delete`: the
+    /// settings' app rules and preferred displays follow the number change,
+    /// as the core's copies do for a renumber (`AppRule.renumbered`), and are
+    /// written and handed to the core. Any workspace whose number changed
+    /// names the change, since the rule is the same from either side; a
+    /// deleted workspace's number goes to nil, which drops its entries. One
+    /// that renumbered or deleted nothing touches neither.
     func renumberRuleSettings(before: WorkspaceState) {
         let moved = before.workspaces.lazy.compactMap { workspace -> (old: Int?, new: Int?)? in
-            guard let after = self.state.workspaces.first(where: { $0.id == workspace.id }),
-                after.number != workspace.number
-            else { return nil }
-            return (workspace.number, after.number)
+            let after = self.state.workspaces.first { $0.id == workspace.id }?.number
+            guard after != workspace.number else { return nil }
+            return (workspace.number, after)
         }.first
         guard let (old, new) = moved else { return }
         let renumbered = AppRule.renumbered(settings.appRules, settings.preferredDisplays, from: old, to: new)

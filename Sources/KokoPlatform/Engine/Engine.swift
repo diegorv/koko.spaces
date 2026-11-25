@@ -405,9 +405,9 @@ package final class Engine {
         // The settings keep the rules and preferred displays by number, so a
         // reorder or a renumber renumbers the settings' own lists, not the core's
         // copy, which may be empty before the launch or behind a Settings-window
-        // change.
+        // change, and a delete removes the deleted number's entries from them.
         switch event {
-        case .reorderWorkspace, .renumberWorkspace: renumberRuleSettings(before: before)
+        case .reorderWorkspace, .renumberWorkspace, .delete: renumberRuleSettings(before: before)
         default: break
         }
         didHandle?(event, effects)

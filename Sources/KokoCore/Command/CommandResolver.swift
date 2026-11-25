@@ -428,10 +428,16 @@ package enum CommandResolver {
     /// (`namePromptIsOpen`), the workspace its Cancel returns to, or another
     /// display's workspace when that one is the only hidden workspace. Its
     /// `detail`, the alert's line naming where the windows go, is the
-    /// reply's message; the alert itself is not shown, since `--yes` stands
-    /// for it.
+    /// reply's first message; the alert itself is not shown, since `--yes`
+    /// stands for it. The Engine removes the workspace number's rules and
+    /// preferred display from the settings after the delete
+    /// (`Engine.renumberRuleSettings`), so the next messages list them from
+    /// the settings' `rules` and `preferredDisplays`, not the state's copy:
+    /// each rule in order, then the preferred display, named as macOS names
+    /// it, else by its key.
     package static func resolveDelete(
-        workspace workspaceSelector: String, display displaySelector: String?, in state: WorkspaceState
+        workspace workspaceSelector: String, display displaySelector: String?, rules: [AppRule],
+        preferredDisplays: [Int: DisplayID], in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let display: DisplayID
@@ -448,10 +454,18 @@ package enum CommandResolver {
             let keepsOne = state.workspaces.count <= state.displays.count
             return .failure(refused(state.namePrompt == nil || keepsOne ? keepsOnePerDisplay : namePromptIsOpen))
         }
+        var removed: [String] = []
+        if let number = workspace.number {
+            removed = rules.filter { $0.workspace == number }.map { "removed rule \($0.app.rawValue) → \(number)" }
+            if let preferred = preferredDisplays[number] {
+                removed.append("removed preferred display \(displayName(preferred, in: state)) for \(number)")
+            }
+        }
         return .success(
             Resolved(
-                events: [.delete(workspace.id, display: display)], messages: [confirmation.detail],
-                resolution: CommandResolution(display: display, isFocusOnly: false, acted: acted(workspace))))
+                events: [.delete(workspace.id, display: display)], messages: [confirmation.detail] + removed,
+                resolution: CommandResolution(
+                    display: display, isFocusOnly: false, wroteSettings: !removed.isEmpty, acted: acted(workspace))))
     }
 
     /// `koko show-all`, and with `off` (`--off`) its end: the `showAll`
