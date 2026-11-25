@@ -760,7 +760,7 @@ struct EngineEveryDisplayTests {
 
     @Test(.timeLimit(.minutes(1)))
     func
-        `on arrangement A a seated app's new window opening on the AW2724HF is restored into its seat on the MacBook and focused`()
+        `on arrangement A a seated app's new window opening on the AW2724HF is restored into its seat on the MacBook and not focused`()
         async throws
     {
         let arrangement = Self.arrangements[0]
@@ -794,7 +794,7 @@ struct EngineEveryDisplayTests {
         #expect(zoneFrame.y >= visible.y && zoneFrame.y + zoneFrame.height <= visible.y + visible.height)
         let newcomer = try #require(engine.state.windows.values.first { $0.binding.windowID == 12 })
         #expect(newcomer.display == macBook.id)
-        #expect(windowSystem.calls.contains(.focus(newcomer.binding)))
+        #expect(!windowSystem.calls.contains(.focus(newcomer.binding)))
         #expect(windowSystem.frame(of: 21) == arrangement.onOther)
     }
 

@@ -792,6 +792,21 @@ struct SeatsTests {
         observe(&state, apps, displays: Fixtures.arrangementA, isLeftMouseDown: isLeftMouseDown)
     }
 
+    /// Arrangement A with the names macOS gives the two displays, so an
+    /// announce names them. A name is not part of the configuration.
+    private static let namedA = Fixtures.arrangementA.map { display in
+        var display = display
+        display.name = display.isMain ? "Built-in Retina Display" : "AW2724HF"
+        return display
+    }
+
+    /// `app` with the name macOS gives it.
+    private func named(_ app: ObservedApp, _ name: String) -> ObservedApp {
+        var app = app
+        app.name = name
+        return app
+    }
+
     /// `TwoDisplayDesk.launched()` with Terminal seated in zone 1 of the
     /// MacBook's workspace (`onTheMacBook`), else Notes in zone 2 of the
     /// AW2724HF's, that window then closed while its app runs on, and the
@@ -814,7 +829,7 @@ struct SeatsTests {
 
     @Test(arguments: [true, false])
     func
-        `on fixture A a new window of an app seated in the workspace the MacBook shows, opening on the AW2724HF, goes to that seat on the MacBook and takes the keyboard`(
+        `on fixture A a new window of an app seated in the workspace the MacBook shows, opening on the AW2724HF, goes to that seat on the MacBook, leaves the keyboard alone and says where it went`(
             onTheMacBook: Bool
         ) throws
     {
@@ -826,20 +841,21 @@ struct SeatsTests {
         let seatWorkspace = try #require(state.desk.shown[seatDisplay])
         let openedWorkspace = try #require(state.desk.shown[openedOn])
         let zone = try zones(state, of: seatWorkspace)[onTheMacBook ? 0 : 1]
-        let before = state.desk
+        let before = state
+        #expect(before.focusedDisplay == openedOn)
         let apps =
             onTheMacBook
             ? [
-                terminalApp([Fixtures.window(12, onTheExternal)]),
-                notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]),
+                named(terminalApp([Fixtures.window(12, onTheExternal)]), "Terminal"),
+                named(notesApp([Fixtures.window(21, TwoDisplayDesk.notesFrame)]), "Notes"),
             ]
             : [
-                terminalApp([Fixtures.window(11, TwoDisplayDesk.terminalFrame)]),
-                notesApp([Fixtures.window(22, TwoDisplayDesk.terminalFrame)]),
+                named(terminalApp([Fixtures.window(11, TwoDisplayDesk.terminalFrame)]), "Terminal"),
+                named(notesApp([Fixtures.window(22, TwoDisplayDesk.terminalFrame)]), "Notes"),
             ]
         let binding = onTheMacBook ? terminal(12) : notesOnA(22)
 
-        let effects = observeOnA(&state, apps)
+        let effects = observe(&state, apps, displays: Self.namedA)
 
         #expect(placement(state, 3, in: seatWorkspace) == .zone(id: zone, display: seatDisplay))
         #expect(state.workspaces.first { $0.id == openedWorkspace }?.members[member(3)] == nil)
@@ -847,11 +863,18 @@ struct SeatsTests {
         #expect(
             effects == [
                 .restore(window: key(3), binding: binding, frame: onTheMacBook ? macBookLeft : externalRight),
-                .focus(window: key(3), binding: binding),
+                .announce(
+                    onTheMacBook
+                        ? "Terminal opened in Workspace 1 on Built-in Retina Display"
+                        : "Notes opened in Workspace 2 on AW2724HF"),
             ])
-        #expect(state.desk.shown == before.shown)
-        #expect(state.desk.previous == before.previous)
-        #expect(state.focusedDisplay == seatDisplay)
+        #expect(state.desk.shown == before.desk.shown)
+        #expect(state.desk.previous == before.desk.previous)
+        #expect(state.focusedDisplay == openedOn)
+        #expect(state.focusedWindow == before.focusedWindow)
+        #expect(
+            state.workspaces.first { $0.id == seatWorkspace }?.lastFocused
+                == before.workspaces.first { $0.id == seatWorkspace }?.lastFocused)
     }
 
     @Test
@@ -870,8 +893,9 @@ struct SeatsTests {
         #expect(
             observeOnA(&state, apps) == [
                 .restore(window: key(3), binding: terminal(12), frame: macBookLeft),
-                .focus(window: key(3), binding: terminal(12)),
+                .announce("com.apple.Terminal opened in Workspace 1 on \(TwoDisplayDesk.macBook.id.key)"),
             ])
+        #expect(state.focusedDisplay == TwoDisplayDesk.external.id)
     }
 
     @Test
@@ -923,7 +947,7 @@ struct SeatsTests {
         #expect(
             effects == [
                 .restore(window: key(3), binding: terminal(12), frame: macBookLeft),
-                .focus(window: key(3), binding: terminal(12)),
+                .announce("com.apple.Terminal opened in Workspace 1 on \(TwoDisplayDesk.macBook.id.key)"),
             ])
     }
 
@@ -1122,6 +1146,19 @@ struct SeatsTests {
         #expect(state.desk.shown[TwoDisplayDesk.external.id] == aw)
         if case .parked = state.windows[seated]?.visibility {} else { Issue.record("the seated window is not parked") }
         #expect(effects.allSatisfy { if case .focus(seated, _) = $0 { false } else { true } })
+        // The announce goes out before the ruled one's switch parks the window.
+        let seatedEffects = effects.compactMap { effect -> String? in
+            switch effect {
+            case .restore(seated, _, _): "restore"
+            case .announce(let text): text
+            case .park(seated, _, _): "park"
+            default: nil
+            }
+        }
+        #expect(
+            seatedEffects == [
+                "restore", "com.apple.Terminal opened in Workspace 1 on \(TwoDisplayDesk.macBook.id.key)", "park",
+            ])
     }
 
     // MARK: A seat with no window (koko seat, koko unseat)

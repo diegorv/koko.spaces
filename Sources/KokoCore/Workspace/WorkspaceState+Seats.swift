@@ -134,6 +134,27 @@ extension WorkspaceState {
         return snap(key, member: member.id, ofWorkspaceAt: index, to: target, on: display.id, seatsApp: false)
     }
 
+    /// A new window `candidate` of `app` that a seat sends to the workspace
+    /// at `index`, shown on another display (`seatingWorkspace`): it joins
+    /// that workspace as a window of that display and goes to its seat there
+    /// (`seatNewcomer`), which returns its restore, then "<app> opened in
+    /// <workspace name> on <display name>" is announced. Nothing is focused
+    /// and the focused display stays (explicit-seats owner decision 4); if
+    /// macOS makes the new window key, a later scan's frontmost window moves
+    /// the focused display to the seat's. An app with no name is named by its
+    /// bundle id, a display with no name (`Display.name`) by its key.
+    mutating func seatNewcomerAway(_ candidate: WindowCandidate, of app: ObservedApp, inWorkspaceAt index: Int)
+        -> [Effect]
+    {
+        guard let shownOn = desk.shown.first(where: { $0.value == workspaces[index].id })?.key,
+            let display = displays.first(where: { $0.id == shownOn })
+        else { return [] }
+        let key = joinWorkspace(at: index, on: display, candidate, of: app)
+        let announce =
+            "\(app.name ?? app.bundleID.rawValue) opened in \(workspaces[index].name) on \(display.name ?? shownOn.key)"
+        return seatNewcomer(key, on: display) + [.announce(announce)]
+    }
+
     /// One window a gather takes (`gatherable(on:)`).
     struct GatheredWindow: Equatable {
         let window: WindowKey
