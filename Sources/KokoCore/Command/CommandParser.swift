@@ -294,13 +294,16 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
-    /// `delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `delete <workspace> --yes --display <display> --into <workspace> [--dry-run] [--if-rev <revision>] [--json]`.
     /// `--yes` is the confirmation, so without it only a dry run goes through.
+    /// `--into` names the workspace the windows join, never the deleted one:
+    /// the same selector, in any case, is refused here; two selectors that
+    /// name one workspace only the app can tell apart.
     private static func parseDelete(_ arguments: [String]) -> Parsed {
         if arguments.contains("--help") || arguments.contains("-h") { return .help }
         let flags: MutationFlags
         switch MutationFlags.read(
-            arguments, command: "delete", valueFlags: ["--display", "--if-rev"], acceptsYes: true)
+            arguments, command: "delete", valueFlags: ["--display", "--into", "--if-rev"], acceptsYes: true)
         {
         case .success(let read): flags = read
         case .failure(let problem): return .usage(problem: problem.text)
@@ -312,8 +315,13 @@ package enum CommandParser {
         }
         guard flags.isConfirmed || flags.isDryRun else { return .usage(problem: "delete needs --yes") }
         guard let display = flags.values["--display"] else { return .usage(problem: "delete needs --display") }
+        guard let into = flags.values["--into"] else { return .usage(problem: "delete needs --into <workspace>") }
+        let workspace = flags.operands[0]
+        guard into.lowercased() != workspace.lowercased() else {
+            return .usage(problem: "delete --into names the workspace being deleted: \(into)")
+        }
         let request = CommandRequest.delete(
-            workspace: flags.operands[0], display: display, isDryRun: flags.isDryRun,
+            workspace: workspace, into: into, display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }

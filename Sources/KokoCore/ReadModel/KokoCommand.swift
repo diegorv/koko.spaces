@@ -24,7 +24,7 @@ package enum KokoCommand {
                koko focus-display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
                koko renumber <workspace> <n> [--dry-run] [--if-rev <revision>] [--json]
-               koko delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko delete <workspace> --yes --display <display> --into <workspace> [--dry-run] [--if-rev <revision>] [--json]
                koko show-all [--off] [--dry-run] [--if-rev <revision>] [--json]
                koko new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko templates
@@ -129,13 +129,19 @@ package enum KokoCommand {
         -- before a name that starts with -. A blank name, or one of digits only
         (3, 12), is a usage error. Two workspaces may share a name, and a name
         selector then answers ambiguous: use id:<n>. koko delete deletes a
-        workspace from a display and moves its windows to the workspace named in
-        the reply's messages. The app rules and preferred display kept by its
-        number are removed, and the messages list them. --display is required;
-        focused names the display a
-        hotkey acts on. --yes stands for the confirmation koko's menu asks for.
-        Without --yes, delete is a usage error unless it is a --dry-run. koko refuses
-        a delete that would leave a display with no workspace. koko show-all brings
+        workspace. --into is required and names the workspace its windows join,
+        shown or hidden, never the deleted one; the reply's messages say how many
+        windows moved there. A display that shows the deleted workspace switches
+        to its previous workspace when no display shows that one, else to the
+        lowest-numbered hidden one. The app rules and preferred display kept by
+        its number are removed, and the messages list them. --display is
+        required and decides only the keyboard:
+        when it is the display that switches, the switch takes the keyboard as
+        koko switch does; otherwise the keyboard stays. focused names the display
+        a hotkey acts on. --yes stands for the confirmation koko's menu asks for.
+        Without --yes, delete is a usage error unless it is a --dry-run. Without
+        --into it is a usage error, also with --dry-run. koko refuses a delete
+        that would leave a display with no workspace. koko show-all brings
         every window on screen, as the menu's Show all does; run again during show
         all, it replies changed false. To leave show all, use koko show-all --off:
         every display is put back and the keyboard goes to the focused display's

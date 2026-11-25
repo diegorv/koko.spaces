@@ -253,6 +253,8 @@ struct DeleteTests {
     private let safariOnTheExternal = Frame(x: 500, y: -700, width: 600, height: 400)
     private let mail31 = LiveBinding(pid: 503, processStart: 5_030, windowID: 31)
     private let safari41 = LiveBinding(pid: 504, processStart: 5_040, windowID: 41)
+    /// Where a window parks on the MacBook in arrangement A.
+    private let macBookCorner = CGPoint(x: 1469, y: 889)
 
     /// `frame`, on the MacBook, mapped proportionally from the MacBook's
     /// visible frame into the AW2724HF's, in arrangement A.
@@ -260,6 +262,14 @@ struct DeleteTests {
         Frame(
             x: -242 + (frame.x - 0) * 1920 / 1470, y: -1050 + (frame.y - 33) * 1050 / 857,
             width: frame.width * 1920 / 1470, height: frame.height * 1050 / 857)
+    }
+
+    /// `frame`, on the AW2724HF, mapped proportionally from the AW2724HF's
+    /// visible frame into the MacBook's, in arrangement A.
+    private func onTheMacBook(_ frame: Frame) -> Frame {
+        Frame(
+            x: 0 + (frame.x + 242) * 1470 / 1920, y: 33 + (frame.y + 1050) * 857 / 1050,
+            width: frame.width * 1470 / 1920, height: frame.height * 857 / 1050)
     }
 
     /// Arrangement A: Workspace 1 on the MacBook with Terminal's window 11
@@ -375,5 +385,148 @@ struct DeleteTests {
         _ = state.handle(.delete(workspace2, display: nil))
         expectInvariantsHold(state)
         #expect(state.desk.shown == [macBook: workspace1, external: workspace3])
+    }
+
+    // MARK: Into a named workspace (koko delete --into)
+
+    @Test func `a hidden workspace deleted into another hidden one moves no window and switches no display`() throws {
+        var state = try twoDisplays()
+        let desk = state.desk
+
+        let effects = state.handle(.delete(workspace3, display: macBook, into: workspace4))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk == desk)
+        #expect(state.focusedDisplay == macBook)
+        let later = try workspace(workspace4, in: state)
+        for window in [key(3), key(4)] {
+            #expect(later.members.values.contains { $0.window == window })
+        }
+        #expect(state.windows[key(3)]?.visibility == .parked(lastShown: notesFrame))
+        #expect(state.windows[key(4)]?.visibility == .parked(lastShown: safariOnTheExternal))
+        #expect(!state.workspaces.map(\.id).contains(workspace3))
+    }
+
+    @Test(arguments: [false, true])
+    func
+        `a hidden workspace deleted from the MacBook into the AW2724HF's workspace brings its windows onto the AW2724HF`(
+            isShowingAll: Bool
+        ) throws
+    {
+        var state = try twoDisplays()
+        if isShowingAll {
+            _ = state.handle(.showAll)
+            expectInvariantsHold(state)
+        }
+
+        let effects = state.handle(.delete(workspace3, display: macBook, into: workspace2))
+
+        expectInvariantsHold(state)
+        let mail = Effect.restore(window: key(3), binding: mail31, frame: onTheExternal(notesFrame))
+        let safari = Effect.restore(window: key(4), binding: safari41, frame: safariOnTheExternal)
+        // During show all Safari's window is on the AW2724HF already.
+        #expect(effects == (isShowingAll ? [mail] : [mail, safari]))
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
+        #expect(state.focusedDisplay == macBook)
+        let notes = try workspace(workspace2, in: state)
+        for window in [key(3), key(4)] {
+            #expect(notes.members.values.contains { $0.window == window })
+            #expect(state.windows[window]?.display == external)
+        }
+    }
+
+    @Test
+    func
+        `a shown workspace deleted into a hidden one switches its display by today's rule and parks its windows with the destination`()
+        throws
+    {
+        var state = try twoDisplays()
+        // Later, the MacBook's previous, is what its delete switches to.
+        #expect(state.deleteDestination(of: workspace1, on: macBook) == workspace4)
+
+        let effects = state.handle(.delete(workspace1, display: macBook, into: workspace3))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace4, external: workspace2])
+        #expect(state.focusedDisplay == macBook)
+        let spare = try workspace(workspace3, in: state)
+        #expect(spare.members.values.contains { $0.window == key(1) })
+        #expect(try workspace(workspace4, in: state).members.isEmpty)
+        #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
+        #expect(state.windows[key(3)]?.visibility == .parked(lastShown: notesFrame))
+        #expect(effects == [.park(window: key(1), binding: terminal11, position: macBookCorner), .activateKoko])
+    }
+
+    @Test func `a shown workspace deleted into the other display's workspace moves its windows onto that display`()
+        throws
+    {
+        var state = try twoDisplays()
+
+        _ = state.handle(.delete(workspace1, display: macBook, into: workspace2))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace4, external: workspace2])
+        #expect(try workspace(workspace2, in: state).members.values.contains { $0.window == key(1) })
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: onTheExternal(terminalFrame)))
+        #expect(state.windows[key(1)]?.display == external)
+    }
+
+    @Test
+    func
+        `from the MacBook, the AW2724HF's workspace deleted into the MacBook's moves its window there, and the AW2724HF switches by today's rule without the focus`()
+        throws
+    {
+        var state = try twoDisplays()
+        state.desk.previous[external] = workspace4
+        expectInvariantsHold(state)
+        #expect(state.deleteDestination(of: workspace2, on: macBook) == workspace4)
+
+        _ = state.handle(.delete(workspace2, display: macBook, into: workspace1))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace4])
+        #expect(state.focusedDisplay == macBook)
+        #expect(try workspace(workspace1, in: state).members.values.contains { $0.window == key(2) })
+        #expect(state.windows[key(2)]?.display == macBook)
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: onTheMacBook(notesOnTheExternal)))
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: terminalFrame))
+        #expect(!state.workspaces.map(\.id).contains(workspace2))
+    }
+
+    @Test
+    func
+        `from the MacBook, the AW2724HF's workspace deleted into a hidden one other than its switch destination parks its window there, and the focus stays`()
+        throws
+    {
+        var state = try twoDisplays()
+        state.desk.previous[external] = workspace4
+        expectInvariantsHold(state)
+
+        _ = state.handle(.delete(workspace2, display: macBook, into: workspace3))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: workspace1, external: workspace4])
+        #expect(state.focusedDisplay == macBook)
+        let spare = try workspace(workspace3, in: state)
+        for window in [key(2), key(3), key(4)] {
+            #expect(spare.members.values.contains { $0.window == window })
+        }
+        #expect(try workspace(workspace4, in: state).members.isEmpty)
+        #expect(state.windows[key(2)]?.visibility == .parked(lastShown: notesOnTheExternal))
+        #expect(state.windows[key(2)]?.display == external)
+        #expect(state.windows[key(3)]?.visibility == .parked(lastShown: notesFrame))
+        #expect(state.windows[key(4)]?.visibility == .parked(lastShown: safariOnTheExternal))
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: terminalFrame))
+    }
+
+    @Test func `a delete into the deleted workspace itself, or into one that does not exist, changes nothing`() throws {
+        var state = try twoDisplays()
+        let before = state
+
+        #expect(state.handle(.delete(workspace3, display: macBook, into: workspace3)) == [])
+        #expect(state.handle(.delete(workspace3, display: macBook, into: WorkspaceID(rawValue: 9))) == [])
+
+        #expect(state == before)
     }
 }

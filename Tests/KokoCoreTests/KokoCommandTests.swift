@@ -224,6 +224,15 @@ struct KokoCommandTests {
         #expect(prose.contains("build mode is on; finish it first (⌃⌥⌘M)"))
     }
 
+    @Test func `help says koko delete needs --into and what --display still decides`() {
+        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
+
+        #expect(prose.contains("koko delete <workspace> --yes --display <display> --into <workspace>"))
+        #expect(prose.contains("--into is required and names the workspace its windows join"))
+        #expect(prose.contains("--display is required and decides only the keyboard"))
+        #expect(!prose.contains("moves its windows to the workspace named in the reply's messages"))
+    }
+
     @Test func `help says koko zone only places the window outside build mode and --seat also seats its app`() {
         let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
 
@@ -307,7 +316,8 @@ struct KokoCommandTests {
         #expect(outcome.output.contains("koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(
             outcome.output.contains(
-                "koko delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
+                "koko delete <workspace> --yes --display <display> --into <workspace> [--dry-run] [--if-rev <revision>] [--json]"
+            ))
         #expect(outcome.output.contains("koko show-all [--off] [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(outcome.output.contains("Without --yes, delete is a usage error unless it is a --dry-run."))
         #expect(outcome.output.contains("To leave show all, use koko show-all --off:"))
@@ -836,7 +846,7 @@ struct KokoCommandTests {
 
     @Test(arguments: [
         "koko switch <workspace> --display <display> [--dry-run]",
-        "koko delete <workspace> --yes --display <display> [--dry-run]",
+        "koko delete <workspace> --yes --display <display> --into <workspace> [--dry-run]",
         "koko new [--name <name>] --display <display> [--dry-run]",
     ])
     func `help shows --display as required on each display-scoped usage line`(usage: String) {

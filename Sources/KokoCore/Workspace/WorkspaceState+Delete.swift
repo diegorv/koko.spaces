@@ -27,28 +27,35 @@ extension WorkspaceState {
     }
 
     /// The `delete` rule (the spec's "Core rules"), from `display`, the
-    /// delete's display: the workspace's members join its delete
-    /// destination, keeping their member ids and getting back what it
-    /// remembers of them (`Workspace.recall`), with free placements at their
-    /// last shown frames (their frames, when shown) on their own displays,
-    /// and the workspace is removed.
+    /// delete's display: the workspace's members join `into` (nil: its
+    /// delete destination, `deleteDestination(of:on:)`), keeping their member
+    /// ids and getting back what it remembers of them (`Workspace.recall`),
+    /// with free placements at their last shown frames (their frames, when
+    /// shown) on their own displays, and the workspace is removed. The delete
+    /// is refused when `deleteDestination` is nil, whatever `into` is, and
+    /// when `into` is the workspace itself or does not exist.
     ///
-    /// Deleting a hidden workspace restores its members on `display`, at
-    /// their last shown frames mapped into it when they were last shown on
-    /// another display; during show all they are shown already, and only
-    /// those on another display are restored, at once, into `display`.
+    /// Deleting a hidden workspace re-asserts every display: into the
+    /// workspace a display shows, its members are restored there, at their
+    /// last shown frames mapped into it when they were last shown on another
+    /// display; into a hidden one they stay parked. During show all they
+    /// are shown already, and only those on another display than the one
+    /// showing `into` are restored, at once, onto it.
     ///
     /// Deleting the workspace a display shows switches that display alone to
-    /// the destination, with the restores and parks of a switch there, and
-    /// its members, already on screen, stay. When that display is `display`
-    /// the switch focuses as a switch does; otherwise nothing is focused and
-    /// the focused display stays (owner answer 12).
+    /// its delete destination, with the restores and parks of a switch there:
+    /// its members, already on screen, stay when they joined that
+    /// destination, are parked when they joined a hidden workspace, and go to
+    /// the display that shows the one they joined. When that display is
+    /// `display` the switch focuses as a switch does; otherwise nothing is
+    /// focused and the focused display stays (owner answer 12).
     ///
     /// No display keeps the deleted workspace as its `previous` or
     /// `returning` one (invariant 1). A refused delete changes nothing.
-    mutating func delete(_ workspace: WorkspaceID, on display: DisplayID) -> [Effect] {
-        guard let here = displays.first(where: { $0.id == display }),
-            let destination = deleteDestination(of: workspace, on: display),
+    mutating func delete(_ workspace: WorkspaceID, into: WorkspaceID?, on display: DisplayID) -> [Effect] {
+        guard let shownNext = deleteDestination(of: workspace, on: display) else { return [] }
+        let destination = into ?? shownNext
+        guard destination != workspace,
             let index = workspaces.firstIndex(where: { $0.id == workspace }),
             let target = workspaces.firstIndex(where: { $0.id == destination })
         else { return [] }
@@ -71,14 +78,16 @@ extension WorkspaceState {
         let effects: [Effect]
         if let shownOn = desk.shown.first(where: { $0.value == workspace })?.key {
             if shownOn == display {
-                effects = switchTo(destination, on: shownOn)
+                effects = switchTo(shownNext, on: shownOn)
             } else {
                 let focused = focusedDisplay
-                effects = switchDesk(to: destination, on: shownOn).moves
+                effects = switchDesk(to: shownNext, on: shownOn).moves
                 focusedDisplay = focused
             }
         } else if desk.view == .showingAll {
-            effects = moved.compactMap { bringOnto(here, $0) }
+            let showing = desk.shown.first { $0.value == destination }?.key
+            let onto = displays.first { $0.id == showing }
+            effects = onto.map { onto in moved.compactMap { bringOnto(onto, $0) } } ?? []
         } else {
             effects = reassertEveryDisplay()
         }

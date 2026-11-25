@@ -129,12 +129,12 @@ struct CommandRequestTests {
             #"{"command":"rename","dryRun":false,"name":" Deep work ","protocol":1,"workspace":"2"}"#
         ),
         (
-            .delete(workspace: "3", display: "main", isDryRun: true, ifRevision: "68444:13"),
-            #"{"command":"delete","display":"main","dryRun":true,"ifRevision":"68444:13","protocol":1,"workspace":"3"}"#
+            .delete(workspace: "3", into: "1", display: "main", isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"delete","display":"main","dryRun":true,"ifRevision":"68444:13","into":"1","protocol":1,"workspace":"3"}"#
         ),
         (
-            .delete(workspace: "id:9", display: nil, isDryRun: false, ifRevision: nil),
-            #"{"command":"delete","dryRun":false,"protocol":1,"workspace":"id:9"}"#
+            .delete(workspace: "id:9", into: "Mail", display: nil, isDryRun: false, ifRevision: nil),
+            #"{"command":"delete","dryRun":false,"into":"Mail","protocol":1,"workspace":"id:9"}"#
         ),
         (.showAll(isDryRun: false, ifRevision: nil), #"{"command":"show-all","dryRun":false,"protocol":1}"#),
         (

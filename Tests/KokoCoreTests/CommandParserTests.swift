@@ -305,6 +305,17 @@ struct CommandParserTests {
         (["delete"], "delete needs a workspace"),
         (["delete", "--yes"], "delete needs a workspace"),
         (["delete", "3", "4", "--yes"], "delete takes one workspace: 3 4"),
+        (["delete", "3", "--yes", "--display", "main"], "delete needs --into <workspace>"),
+        (["delete", "3", "--dry-run", "--display", "main"], "delete needs --into <workspace>"),
+        (["delete", "3", "--yes", "--display", "main", "--into"], "--into needs a value"),
+        (
+            ["delete", "3", "--yes", "--display", "main", "--into", "3"],
+            "delete --into names the workspace being deleted: 3"
+        ),
+        (
+            ["delete", "Mail", "--dry-run", "--display", "main", "--into", "mail"],
+            "delete --into names the workspace being deleted: mail"
+        ),
         (["switch", "2", "--yes"], "unknown option for switch: --yes"),
         (["rename", "2", "Mail", "--yes"], "unknown option for rename: --yes"),
         (["show-all", "--yes"], "unknown option for show-all: --yes"),
@@ -318,20 +329,21 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["delete", "3", "--yes", "--display", "focused"],
-            CommandRequest.delete(workspace: "3", display: "focused", isDryRun: false, ifRevision: nil), false
+            ["delete", "3", "--yes", "--display", "focused", "--into", "1"],
+            CommandRequest.delete(workspace: "3", into: "1", display: "focused", isDryRun: false, ifRevision: nil),
+            false
         ),
         (
-            ["delete", "3", "--dry-run", "--display", "main"],
-            .delete(workspace: "3", display: "main", isDryRun: true, ifRevision: nil), false
+            ["delete", "3", "--dry-run", "--into", "Mail", "--display", "main"],
+            .delete(workspace: "3", into: "Mail", display: "main", isDryRun: true, ifRevision: nil), false
         ),
         (
-            ["delete", "3", "--yes", "--dry-run", "--if-rev", "1:2", "--display", "2"],
-            .delete(workspace: "3", display: "2", isDryRun: true, ifRevision: "1:2"), false
+            ["delete", "3", "--yes", "--dry-run", "--if-rev", "1:2", "--display", "2", "--into", "id:9"],
+            .delete(workspace: "3", into: "id:9", display: "2", isDryRun: true, ifRevision: "1:2"), false
         ),
         (
-            ["delete", "3", "--yes", "--display", "main", "--json"],
-            .delete(workspace: "3", display: "main", isDryRun: false, ifRevision: nil), true
+            ["delete", "3", "--yes", "--display", "main", "--into", "1", "--json"],
+            .delete(workspace: "3", into: "1", display: "main", isDryRun: false, ifRevision: nil), true
         ),
     ])
     func `delete with --yes or --dry-run parses`(arguments: [String], request: CommandRequest, json: Bool) {

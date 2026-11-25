@@ -74,10 +74,10 @@ extension Engine {
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveRenumber(workspace: workspace, number: number, in: state)
             }
-        case .delete(let workspace, let display, let isDryRun, let ifRevision):
+        case .delete(let workspace, let into, let display, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveDelete(
-                    workspace: workspace, display: display, rules: self.settings.appRules,
+                    workspace: workspace, into: into, display: display, rules: self.settings.appRules,
                     preferredDisplays: self.settings.preferredDisplays, in: state)
             }
         case .showAll(let off, let isDryRun, let ifRevision):

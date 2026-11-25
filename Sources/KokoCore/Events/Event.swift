@@ -155,12 +155,14 @@ package enum Event: Equatable, Sendable {
     /// ⌃⌥⌘0: show every window, parked ones back at their last shown frame,
     /// until the next switch or build mode.
     case showAll
-    /// Delete a workspace, as the alert opened on `display` named it: its
-    /// windows join the workspace shown there, or, for a workspace a display
-    /// shows, the one that display switches to. Nil, or a display that is
-    /// not connected, means the target display: unlike a switch, a Delete
+    /// Delete a workspace from `display`: its windows join `into`, the
+    /// workspace `koko delete --into` or the alert named. Nil `into` is the
+    /// one `deleteDestination` picks from `display`, as the alert names it:
+    /// the workspace shown there, or, for a workspace a display shows, the
+    /// one that display switches to. Nil `display`, or one that is not
+    /// connected, means the target display: unlike a switch, a Delete
     /// confirmed in an alert whose display was unplugged still deletes.
-    case delete(WorkspaceID, display: DisplayID?)
+    case delete(WorkspaceID, display: DisplayID?, into: WorkspaceID? = nil)
     /// A mouse event from the listen-only tap, or a ⇧ change during a drag.
     case pointer(PointerEvent)
     /// The user chose Quit: the last event before koko writes the runtime state and terminates.

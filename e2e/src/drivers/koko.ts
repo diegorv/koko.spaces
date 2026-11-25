@@ -350,7 +350,9 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
     rename: (ws: WsSel, name: string, o?: MutateOpts) => mutate(["rename", sel(ws), name], o),
     /** `off` ends show all (`--off`); while show all is on, commands that would move windows are refused. */
     showAll: (o: MutateOpts & { off?: boolean } = {}) => mutate(["show-all", ...(o.off === true ? ["--off"] : [])], o),
-    deleteWorkspace: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["delete", sel(ws), "--yes", ...on(display)], o),
+    /** `into` is the workspace the deleted one's windows join. */
+    deleteWorkspace: (ws: WsSel, into: WsSel, display: DisplaySel, o?: MutateOpts) =>
+      mutate(["delete", sel(ws), "--yes", "--into", sel(into), ...on(display)], o),
     variantAdd: (name: string, ws: WsSel, o?: MutateOpts) => mutate(["variant-add", name, ...of(ws)], o),
     variantRename: (v: string | number, name: string, ws: WsSel, o?: MutateOpts) => mutate(["variant-rename", String(v), name, ...of(ws)], o),
     variantDelete: (v: string | number, ws: WsSel, o?: MutateOpts) => mutate(["variant-delete", String(v), "--yes", ...of(ws)], o),

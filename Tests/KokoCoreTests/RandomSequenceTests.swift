@@ -282,7 +282,7 @@ struct RandomSequenceTests {
                     Issue.record("seed \(seed), step \(step): show all while building changed something")
                 }
                 if state.desk.view == .showingAll, !effects.isEmpty { showAlls += 1 }
-            case .delete(let workspace, _):
+            case .delete(let workspace, _, _):
                 if state.workspaces.count < before.workspaces.count {
                     deletes += 1
                     if workspace == Self.shownOnTheMainDisplay(before) { activeDeletes += 1 }

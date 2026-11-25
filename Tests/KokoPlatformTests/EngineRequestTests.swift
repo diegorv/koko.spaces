@@ -652,7 +652,7 @@ struct EngineRequestTests {
             case .send: .send(workspace: "3", isDryRun: isDryRun, ifRevision: nil)
             case .sendWindow: .send(workspace: "3", window: 1, isDryRun: isDryRun, ifRevision: nil)
             case .new: .new(name: "Mail", display: nil, isDryRun: isDryRun, ifRevision: nil)
-            case .delete: .delete(workspace: "3", display: nil, isDryRun: isDryRun, ifRevision: nil)
+            case .delete: .delete(workspace: "3", into: "1", display: nil, isDryRun: isDryRun, ifRevision: nil)
             case .template: .template(name: "Halves", workspace: "1", isDryRun: isDryRun, ifRevision: nil)
             case .variant: .variant(variant: "1", workspace: "1", isDryRun: isDryRun, ifRevision: nil)
             case .variantDeleteActive:
@@ -1476,28 +1476,29 @@ struct EngineRequestTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `koko delete moves the windows to the destination and answers after the write`() async throws {
+    func `koko delete moves the windows into the workspace --into names and answers after the write`() async throws {
         let engine = try await arrangementAWithAHiddenWorkspace()
         defer { engine.finish() }
-        let (workspace1, workspace3) = (WorkspaceID(rawValue: 1), WorkspaceID(rawValue: 3))
+        let (workspace1, workspace2, workspace3) = (
+            WorkspaceID(rawValue: 1), WorkspaceID(rawValue: 2), WorkspaceID(rawValue: 3)
+        )
         let before = engine.state
-        let model = try #require(DeleteConfirmationModel(before, deleting: workspace1, on: OwnerDisplays.macBookID))
-        #expect(model.destination == workspace3)
-        #expect(model.detail.hasPrefix("Its windows stay on screen and move to “"))
+        // The MacBook switches to Workspace 3, its delete destination; the windows go to 2, on the AW2724HF.
+        #expect(before.deleteDestination(of: workspace1, on: OwnerDisplays.macBookID) == workspace3)
         let members = try #require(before.workspaces.first { $0.id == workspace1 }).members
         #expect(members.count == 2)
         let (dryWrites, dryCalls) = (file.writeCount, windowSystem.calls)
+        let line = "2 windows moved to Workspace 2"
 
         // The dry run first: it must leave the desk as a fresh engine's.
-        let dryRun = await engine.reply(
-            to: .delete(workspace: "1", display: nil, isDryRun: true, ifRevision: nil), app: app)
+        let dryRun = await engine.reply(to: deleting("1", into: "2", isDryRun: true), app: app)
         await engine.waitForEffects()
 
         #expect(
             dryRun
                 == mutated(
                     changed: true, revision: "68444:3", display: OwnerDisplays.macBookID, isDryRun: true,
-                    messages: [model.detail], acted: on(workspace: 1)))
+                    messages: [line], acted: on(workspace: 1)))
         #expect(engine.state == before)
         #expect(file.writeCount == dryWrites)
         #expect(windowSystem.calls == dryCalls)
@@ -1505,8 +1506,7 @@ struct EngineRequestTests {
         file.holdsWrites = true
         let (writes, start) = (file.writeCount, log.calls.count)
         let replying = Task {
-            let reply = await engine.reply(
-                to: .delete(workspace: "1", display: nil, isDryRun: false, ifRevision: nil), app: app)
+            let reply = await engine.reply(to: deleting("1", into: "2"), app: app)
             log.record(.replied)
             return reply
         }
@@ -1519,16 +1519,20 @@ struct EngineRequestTests {
         #expect(
             reply
                 == mutated(
-                    changed: true, revision: "68444:4", display: OwnerDisplays.macBookID, messages: [model.detail],
+                    changed: true, revision: "68444:4", display: OwnerDisplays.macBookID, messages: [line],
                     acted: on(workspace: 1)))
         #expect(Array(log.calls[start...]) == [.stateWritten, .replied])
         let state = engine.state
         #expect(!state.workspaces.contains { $0.id == workspace1 })
-        let destination = try #require(state.workspaces.first { $0.id == workspace3 })
+        #expect(
+            state.desk.shown == [OwnerDisplays.macBookID: workspace3, OwnerDisplays.externalID: workspace2])
+        let destination = try #require(state.workspaces.first { $0.id == workspace2 })
         let placements = destination.arrangements[state.currentConfiguration]?.placements ?? [:]
         for (id, member) in members {
             #expect(destination.members[id] == member)
             #expect(placements[id].map { if case .free = $0 { true } else { false } } == true)
+            let window = try #require(member.window.flatMap { state.windows[$0] })
+            #expect(window.display == OwnerDisplays.externalID)
         }
     }
 
@@ -2421,8 +2425,8 @@ struct EngineRequestTests {
 
     // MARK: koko delete removes the number's rules
 
-    private func deleting(_ workspace: String, isDryRun: Bool = false) -> CommandRequest {
-        .delete(workspace: workspace, display: nil, isDryRun: isDryRun, ifRevision: nil)
+    private func deleting(_ workspace: String, into: String = "1", isDryRun: Bool = false) -> CommandRequest {
+        .delete(workspace: workspace, into: into, display: nil, isDryRun: isDryRun, ifRevision: nil)
     }
 
     /// Arrangement A with Workspace 3 on the AW2724HF, Slack and Spotify
@@ -2578,7 +2582,7 @@ struct EngineRequestTests {
         let spotify = BundleID(rawValue: "com.spotify.client")
         for _ in 3...9 { engine.send(.createWorkspace(name: nil, display: OwnerDisplays.externalID)) }
         engine.send(.createWorkspace(name: "Scratch", display: OwnerDisplays.externalID))
-        _ = await engine.reply(to: .delete(workspace: "2", display: nil, isDryRun: false, ifRevision: nil), app: app)
+        _ = await engine.reply(to: deleting("2"), app: app)
         // A delete removes 2's rule and preference: the Settings window can
         // still leave them on a number no workspace has.
         engine.setAppRule(for: spotify, workspace: 2)

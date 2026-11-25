@@ -35,9 +35,10 @@ package enum CommandRequest: Equatable, Sendable {
     /// `koko renumber`: `workspace` a selector, `number` the workspace
     /// number it takes, 1-9 from the client; the app refuses any other.
     case renumber(workspace: String, number: Int, isDryRun: Bool, ifRevision: String?)
-    /// `koko delete`: `display` nil means the focused display. `--yes` does
+    /// `koko delete`: `into` the selector of the workspace its windows
+    /// join, required; `display` nil means the focused display. `--yes` does
     /// not travel: the client refuses a delete without it.
-    case delete(workspace: String, display: String?, isDryRun: Bool, ifRevision: String?)
+    case delete(workspace: String, into: String, display: String?, isDryRun: Bool, ifRevision: String?)
     /// `koko show-all`; `off` (`--off`) ends show all instead.
     case showAll(off: Bool = false, isDryRun: Bool, ifRevision: String?)
     /// `koko new`: `name` as typed, nil for "Workspace n"; the core trims
@@ -119,7 +120,8 @@ package enum CommandRequest: Equatable, Sendable {
 
 extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
-        case bundleId, command, display, gather, ifRevision, name, number, off, overwrite, seat, `switch`, variant,
+        case bundleId, command, display, gather, ifRevision, into, name, number, off, overwrite, seat, `switch`,
+            variant,
             window, workspace, zone
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
@@ -200,6 +202,7 @@ extension CommandRequest: Codable {
         case .delete:
             self = .delete(
                 workspace: try container.decode(String.self, forKey: .workspace),
+                into: try container.decode(String.self, forKey: .into),
                 display: try container.decodeIfPresent(String.self, forKey: .display),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
@@ -350,9 +353,10 @@ extension CommandRequest: Codable {
             try container.encode(number, forKey: .number)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .delete(let workspace, let display, let isDryRun, let ifRevision):
+        case .delete(let workspace, let into, let display, let isDryRun, let ifRevision):
             try container.encode(Command.delete, forKey: .command)
             try container.encode(workspace, forKey: .workspace)
+            try container.encode(into, forKey: .into)
             try container.encodeIfPresent(display, forKey: .display)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)

@@ -22,8 +22,7 @@ package struct DeleteConfirmationModel: Equatable, Sendable {
         self.init(state, deleting: workspace, on: display)
     }
 
-    /// The model for a delete from `display`; `koko delete --display` uses
-    /// its `detail` as the reply's destination line.
+    /// The model for a delete from `display`.
     package init?(_ state: WorkspaceState, deleting workspace: WorkspaceID, on display: DisplayID) {
         guard let destination = state.deleteDestination(of: workspace, on: display),
             let deleted = state.workspaces.first(where: { $0.id == workspace }),

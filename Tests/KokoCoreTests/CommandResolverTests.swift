@@ -526,7 +526,8 @@ struct CommandResolverTests {
         case .sendWindow: CommandResolver.resolveSend(window: 1, workspace: "3", in: state)
         case .new: CommandResolver.resolveNew(name: "Mail", display: nil, in: state)
         case .delete:
-            CommandResolver.resolveDelete(workspace: "3", display: nil, rules: [], preferredDisplays: [:], in: state)
+            CommandResolver.resolveDelete(
+                workspace: "3", into: "1", display: nil, rules: [], preferredDisplays: [:], in: state)
         case .template:
             CommandResolver.resolveTemplate(name: "Halves", workspace: "2", templates: templates, in: state)
         case .variant: CommandResolver.resolveVariant("2", workspace: "2", in: state)
@@ -913,10 +914,11 @@ struct CommandResolverTests {
     }
 
     /// Arrangement A with Workspace 3 "Mail" made on the AW2724HF, which
-    /// keeps the focus: Workspace 1 on the MacBook, Workspace 3 on the
-    /// AW2724HF, and Workspace 2 hidden, the AW2724HF's `previous`.
-    private func mailOnTheExternal() -> WorkspaceState {
-        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+    /// keeps the focus: Workspace 1 on the MacBook, with `apps`' windows
+    /// on the MacBook, Workspace 3 on the AW2724HF, and Workspace 2 hidden,
+    /// the AW2724HF's `previous`.
+    private func mailOnTheExternal(apps: [ObservedApp] = []) -> WorkspaceState {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA, apps: apps)
         TwoDisplayDesk.focus(external, in: &state)
         _ = state.handle(.newWorkspace)
         _ = state.handle(.rename(workspace3, to: "Mail"))
@@ -948,7 +950,8 @@ struct CommandResolverTests {
         #expect(state.deleteDestination(of: deleting, on: display) == nil)
 
         let result = CommandResolver.resolveDelete(
-            workspace: deleting == workspace1 ? "1" : "2", display: nil, rules: [], preferredDisplays: [:], in: state)
+            workspace: deleting == workspace1 ? "1" : "2", into: deleting == workspace1 ? "2" : "1", display: nil,
+            rules: [], preferredDisplays: [:], in: state)
 
         #expect(
             result
@@ -962,34 +965,54 @@ struct CommandResolverTests {
         let state = Fixtures.launchedState(displays: Fixtures.arrangementA)
 
         #expect(
-            CommandResolver.resolveDelete(workspace: "7", display: nil, rules: [], preferredDisplays: [:], in: state)
+            CommandResolver.resolveDelete(
+                workspace: "7", into: "8", display: nil, rules: [], preferredDisplays: [:], in: state)
                 == .failure(
                     CommandReply.Failure(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2"])))
     }
 
+    @Test func `a delete into an unknown workspace is no such workspace, and into itself is refused`() {
+        let state = mailOnTheExternal()
+
+        #expect(
+            CommandResolver.resolveDelete(
+                workspace: "3", into: "7", display: nil, rules: [], preferredDisplays: [:], in: state)
+                == .failure(
+                    CommandReply.Failure(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2", "3"])))
+        #expect(
+            CommandResolver.resolveDelete(
+                workspace: "3", into: "id:3", display: nil, rules: [], preferredDisplays: [:], in: state)
+                == refused("delete --into names the workspace being deleted: id:3"))
+    }
+
     @Test(
         arguments: [
-            (nil, 3, Fixtures.externalID, "Its windows stay on screen and move to “Workspace 2”."),
-            ("main", 2, Fixtures.macBookID, "Its windows come back on screen and move to “Workspace 1”."),
-        ] as [(String?, Int, DisplayID, String)])
-    func `a delete names the workspace the windows move to`(
-        displaySelector: String?, deleting: Int, display: DisplayID, line: String
+            (1, "1", "Mail", nil, Fixtures.externalID, "1 window moved to Mail"),
+            (2, "1", "3", "main", Fixtures.macBookID, "2 windows moved to Mail"),
+            (2, "2", "Workspace 1", "main", Fixtures.macBookID, "0 windows moved to Workspace 1"),
+        ] as [(Int, String, String, String?, DisplayID, String)])
+    func `a delete sends the workspace --into names and counts the windows that join it`(
+        windows: Int, deleting: String, into: String, displaySelector: String?, display: DisplayID, line: String
     ) throws {
-        let state = mailOnTheExternal()
-        let workspace = WorkspaceID(rawValue: deleting)
+        let terminal = Fixtures.app(
+            pid: 501, bundleID: "com.apple.Terminal",
+            windows: (1...windows).map {
+                Fixtures.window(UInt32(10 + $0), Frame(x: 40, y: 60, width: 800, height: 500))
+            })
+        let state = mailOnTheExternal(apps: [terminal])
+        let workspace = try #require(state.workspaces.first { $0.number == Int(deleting) })
+        let destination = try #require(state.workspaces.first { $0.name == into || String($0.number ?? 0) == into })
 
         let result = CommandResolver.resolveDelete(
-            workspace: String(deleting), display: displaySelector, rules: [], preferredDisplays: [:], in: state)
+            workspace: deleting, into: into, display: displaySelector, rules: [], preferredDisplays: [:], in: state)
 
         #expect(
             result
                 == .success(
                     CommandResolver.Resolved(
-                        events: [.delete(workspace, display: display)], messages: [line],
+                        events: [.delete(workspace.id, display: display, into: destination.id)], messages: [line],
                         resolution: CommandResolution(
-                            display: display, isFocusOnly: false, acted: on(workspace, in: state)))))
-        let model = try #require(DeleteConfirmationModel(state, deleting: workspace, on: display))
-        #expect(model.detail == line)
+                            display: display, isFocusOnly: false, acted: on(workspace.id, in: state)))))
     }
 
     @Test(arguments: [false, true])
@@ -1011,16 +1034,16 @@ struct CommandResolverTests {
         state.appRules = []
 
         let result = CommandResolver.resolveDelete(
-            workspace: "3", display: nil, rules: rules,
+            workspace: "3", into: "2", display: nil, rules: rules,
             preferredDisplays: [3: isConnected ? external : gone, 1: macBook], in: state)
 
         #expect(
             result
                 == .success(
                     CommandResolver.Resolved(
-                        events: [.delete(workspace3, display: external)],
+                        events: [.delete(workspace3, display: external, into: workspace2)],
                         messages: [
-                            "Its windows stay on screen and move to “Workspace 2”.",
+                            "0 windows moved to Workspace 2",
                             "removed rule com.tinyspeck.slackmacgap → 3", "removed rule com.spotify.client → 3",
                             "removed preferred display \(isConnected ? externalName : gone.key) for 3",
                         ],
@@ -1972,7 +1995,8 @@ struct CommandResolverTests {
         #expect(
             try acted(
                 CommandResolver.resolveDelete(
-                    workspace: "3", display: nil, rules: [], preferredDisplays: [:], in: mailOnTheExternal()))
+                    workspace: "3", into: "2", display: nil, rules: [], preferredDisplays: [:],
+                    in: mailOnTheExternal()))
                 == CommandReply.Acted(workspace: workspace(3, 3, "Mail")))
 
         let index = try #require(state.workspaces.firstIndex { $0.id == workspace3 })

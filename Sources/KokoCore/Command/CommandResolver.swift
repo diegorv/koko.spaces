@@ -421,27 +421,30 @@ package enum CommandResolver {
     }
 
     /// `koko delete`: show all first (`showAllIsOn`), then the display,
-    /// then the workspace, then the
-    /// delete confirmation's model for that display, which is nil exactly
-    /// when `deleteDestination` is: no more workspaces than displays
-    /// (`keepsOnePerDisplay`), or, while the name prompt is open
-    /// (`namePromptIsOpen`), the workspace its Cancel returns to, or another
-    /// display's workspace when that one is the only hidden workspace. Its
-    /// `detail`, the alert's line naming where the windows go, is the
-    /// reply's first message; the alert itself is not shown, since `--yes`
-    /// stands for it. The Engine removes the workspace number's rules and
+    /// then the workspace, then `into`, the workspace its windows join
+    /// (`no_such_workspace` or `ambiguous` as any selector; the deleted
+    /// workspace itself is `refused`, as the parser refuses the same
+    /// selector), then `deleteDestination` from that display, which still
+    /// decides what a display showing the deleted workspace switches to and
+    /// is nil when the delete is refused: no more
+    /// workspaces than displays (`keepsOnePerDisplay`), or, while the name
+    /// prompt is open (`namePromptIsOpen`), the workspace its Cancel returns
+    /// to, or another display's workspace when that one is the only hidden
+    /// workspace. The reply's first message counts the windows that join
+    /// `into`. The Engine removes the workspace number's rules and
     /// preferred display from the settings after the delete
     /// (`Engine.renumberRuleSettings`), so the next messages list them from
     /// the settings' `rules` and `preferredDisplays`, not the state's copy:
     /// each rule in order, then the preferred display, named as macOS names
     /// it, else by its key.
     package static func resolveDelete(
-        workspace workspaceSelector: String, display displaySelector: String?, rules: [AppRule],
-        preferredDisplays: [Int: DisplayID], in state: WorkspaceState
+        workspace workspaceSelector: String, into intoSelector: String, display displaySelector: String?,
+        rules: [AppRule], preferredDisplays: [Int: DisplayID], in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let display: DisplayID
         let workspace: Workspace
+        let into: Workspace
         switch self.display(displaySelector, in: state) {
         case .success(let resolved): display = resolved
         case .failure(let failure): return .failure(failure)
@@ -450,10 +453,19 @@ package enum CommandResolver {
         case .success(let resolved): workspace = resolved
         case .failure(let failure): return .failure(failure)
         }
-        guard let confirmation = DeleteConfirmationModel(state, deleting: workspace.id, on: display) else {
+        switch self.workspace(intoSelector, in: state) {
+        case .success(let resolved): into = resolved
+        case .failure(let failure): return .failure(failure)
+        }
+        guard into.id != workspace.id else {
+            return .failure(refused("delete --into names the workspace being deleted: \(intoSelector)"))
+        }
+        guard state.deleteDestination(of: workspace.id, on: display) != nil else {
             let keepsOne = state.workspaces.count <= state.displays.count
             return .failure(refused(state.namePrompt == nil || keepsOne ? keepsOnePerDisplay : namePromptIsOpen))
         }
+        let count = workspace.members.values.filter { $0.window.map { state.windows[$0] != nil } ?? false }.count
+        let moved = "\(count) \(count == 1 ? "window" : "windows") moved to \(into.name)"
         var removed: [String] = []
         if let number = workspace.number {
             removed = rules.filter { $0.workspace == number }.map { "removed rule \($0.app.rawValue) → \(number)" }
@@ -463,7 +475,7 @@ package enum CommandResolver {
         }
         return .success(
             Resolved(
-                events: [.delete(workspace.id, display: display)], messages: [confirmation.detail] + removed,
+                events: [.delete(workspace.id, display: display, into: into.id)], messages: [moved] + removed,
                 resolution: CommandResolution(
                     display: display, isFocusOnly: false, wroteSettings: !removed.isEmpty, acted: acted(workspace))))
     }

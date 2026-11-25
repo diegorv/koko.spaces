@@ -157,9 +157,9 @@ extension WorkspaceState {
             return rename(workspace, to: name)
         case .showAll:
             return desk.view == .showingAll ? endShowAll() : showAll()
-        case .delete(let workspace, let display):
+        case .delete(let workspace, let display, let into):
             let connected = display.flatMap { id in displays.contains { $0.id == id } ? id : nil }
-            return (connected ?? targetDisplay).map { delete(workspace, on: $0) } ?? []
+            return (connected ?? targetDisplay).map { delete(workspace, into: into, on: $0) } ?? []
         case .pointer(let pointer):
             return track(pointer)
         case .quit:
