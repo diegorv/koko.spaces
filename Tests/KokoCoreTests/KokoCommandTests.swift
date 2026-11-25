@@ -209,7 +209,7 @@ struct KokoCommandTests {
         #expect(outcome.output.contains("koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(
             outcome.output.contains(
-                "koko delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]"))
+                "koko delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(outcome.output.contains("koko show-all [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(outcome.output.contains("Without --yes, delete is a usage error unless it is a --dry-run."))
         #expect(outcome.output.contains("To leave show all, use koko switch."))
@@ -225,7 +225,7 @@ struct KokoCommandTests {
         #expect(outcome.output == KokoCommand.help)
         #expect(
             outcome.output.contains(
-                "koko new [--name <name>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]"))
+                "koko new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(outcome.output.contains("no name prompt"))
         #expect(!didAsk)
         #expect(!didRead)
@@ -242,7 +242,7 @@ struct KokoCommandTests {
         #expect(outcome.output.contains("koko templates\n"))
         #expect(
             outcome.output.contains(
-                "koko save <name> [--overwrite] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]"))
+                "koko save <name> [--overwrite] --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
         #expect(outcome.output.contains("with no build mode"))
         #expect(outcome.output.contains("Zone ids change: read koko state again."))
         #expect(!didAsk)
@@ -533,7 +533,7 @@ struct KokoCommandTests {
     func `each error code maps to its exit code`(code: String, result: CommandTransportResult) throws {
         let expected = try #require(Self.specExits[code], "\(code) is not in the spec's table")
 
-        let (outcome, _) = run(["switch", "2"], answer: result)
+        let (outcome, _) = run(["switch", "2", "--display", "main"], answer: result)
 
         #expect(result.exitStatus == expected)
         #expect(outcome.status == expected)
@@ -563,27 +563,32 @@ struct KokoCommandTests {
 
     /// Arguments, koko's answer, then the expected standard output, standard error and status.
     private static let outputs: [([String], CommandTransportResult, String, String, Int32)] = [
-        (["switch", "2"], .reply(switched), "", "", 0),
-        (["switch", "2", "--json"], .reply(switched), line(switched), "", 0),
-        (["switch", "9"], .reply(noWorkspace), "", "koko: No workspace 9\n", 3),
-        (["switch", "9", "--json"], .reply(noWorkspace), line(noWorkspace), "koko: No workspace 9\n", 3),
-        (["switch", "2"], .notRunning, "", "koko: koko is not running\n", 69),
+        (["switch", "2", "--display", "main"], .reply(switched), "", "", 0),
+        (["switch", "2", "--display", "main", "--json"], .reply(switched), line(switched), "", 0),
+        (["switch", "9", "--display", "main"], .reply(noWorkspace), "", "koko: No workspace 9\n", 3),
         (
-            ["switch", "2", "--json"], .notRunning, clientJSON("not_running", "koko is not running"),
+            ["switch", "9", "--display", "main", "--json"], .reply(noWorkspace), line(noWorkspace),
+            "koko: No workspace 9\n", 3
+        ),
+        (["switch", "2", "--display", "main"], .notRunning, "", "koko: koko is not running\n", 69),
+        (
+            ["switch", "2", "--display", "main", "--json"], .notRunning,
+            clientJSON("not_running", "koko is not running"),
             "koko: koko is not running\n", 69
         ),
         (
-            ["switch", "2", "--json"], .notResponding, clientJSON("not_responding", "koko is not responding"),
+            ["switch", "2", "--display", "main", "--json"], .notResponding,
+            clientJSON("not_responding", "koko is not responding"),
             "koko: koko is not responding\n", 69
         ),
         (
-            ["switch", "2", "--json"], .pathTooLong("/long/koko.sock"),
+            ["switch", "2", "--display", "main", "--json"], .pathTooLong("/long/koko.sock"),
             // JSONEncoder escapes a slash; any JSON reader reads it back.
             clientJSON("path_too_long", #"socket path too long: \/long\/koko.sock"#),
             "koko: socket path too long: /long/koko.sock\n", 69
         ),
         (
-            ["switch", "2", "--json"], .reply(mismatched),
+            ["switch", "2", "--display", "main", "--json"], .reply(mismatched),
             clientJSON("protocol_mismatch", "koko answered in protocol 2"), "koko: koko answered in protocol 2\n", 69
         ),
         (["switch"], .notRunning, "", "koko: switch needs a workspace\n\n" + KokoCommand.help, 2),
@@ -642,6 +647,30 @@ struct KokoCommandTests {
                 The reply's display is the display named, and focusOnly is false. It takes
                 --dry-run, --if-rev and --json as koko switch does.
                 """))
+    }
+
+    @Test(arguments: [
+        "koko switch <workspace> --display <display> [--dry-run]",
+        "koko delete <workspace> --yes --display <display> [--dry-run]",
+        "koko new [--name <name>] --display <display> [--dry-run]",
+        "koko template <name> --display <display> [--dry-run]",
+        "koko variant <name|n> --display <display> [--dry-run]",
+        "koko save <name> [--overwrite] --display <display> [--dry-run]",
+        "koko variant-add <name> --display <display> [--dry-run]",
+        "koko variant-rename <name|n> <new-name> --display <display> [--dry-run]",
+        "koko variant-delete <name|n> --yes --display <display> [--dry-run]",
+        "koko seat <bundle-id> <n> [--variant <name|n>] --display <display> [--dry-run]",
+        "koko unseat <bundle-id> [--variant <name|n>] --display <display> [--dry-run]",
+    ])
+    func `help shows --display as required on each display-scoped usage line`(usage: String) {
+        #expect(KokoCommand.help.contains(usage))
+    }
+
+    @Test func `help says --display is required and focused names the hotkey's display, never a default`() {
+        #expect(KokoCommand.help.contains("--display is required; focused names the display a hotkey acts on."))
+        #expect(!KokoCommand.help.contains("[--display"))
+        #expect(!KokoCommand.help.contains("by default"))
+        #expect(!KokoCommand.help.contains("the default"))
     }
 
     @Test func `help names ping, what 69 means and --version`() {

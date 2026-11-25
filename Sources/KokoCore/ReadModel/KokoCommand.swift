@@ -15,25 +15,25 @@ package enum KokoCommand {
     package static let help = """
         usage: koko state [--offline]
                koko ping
-               koko switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko switch <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko move-workspace <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko swap <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko send <workspace> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
                koko zone <n> [--window <key>] [--dry-run] [--if-rev <revision>] [--json]
                koko focus <window-key> [--dry-run] [--if-rev <revision>] [--json]
                koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]
-               koko delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko show-all [--dry-run] [--if-rev <revision>] [--json]
-               koko new [--name <name>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko templates
-               koko template <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
-               koko variant <name|n> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
-               koko save <name> [--overwrite] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
-               koko variant-add <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
-               koko variant-rename <name|n> <new-name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
-               koko variant-delete <name|n> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
-               koko seat <bundle-id> <n> [--variant <name|n>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
-               koko unseat <bundle-id> [--variant <name|n>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+               koko template <name> --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko variant <name|n> --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko save <name> [--overwrite] --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko variant-add <name> --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko variant-rename <name|n> <new-name> --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko variant-delete <name|n> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko seat <bundle-id> <n> [--variant <name|n>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
+               koko unseat <bundle-id> [--variant <name|n>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
                koko rules
                koko rule-set <bundle-id> <workspace> [--dry-run] [--if-rev <revision>] [--json]
                koko rule-remove <bundle-id> [--dry-run] [--if-rev <revision>] [--json]
@@ -63,13 +63,13 @@ package enum KokoCommand {
 
         koko switch shows a workspace on a display, as ⌃⌥⌘ and a digit does. The
         workspace is a number 1-9, id:<n> as koko state prints it, or a name (any
-        case). The display is focused (the default: the display a hotkey acts on),
-        main, 1-n in reading order, or a key as koko state prints it; quote a key,
-        since # starts a comment in zsh. A workspace another display shows gets the
-        focus there and no window moves (focusOnly). --dry-run says whether the desk
-        would change and moves nothing. --if-rev refuses the switch when the desk's
-        revision is no longer the one given. Success prints nothing; --json prints
-        the reply, or the error, as one line of JSON.
+        case). --display is required; focused names the display a hotkey acts on.
+        The display is focused, main, 1-n in reading order, or a key as koko state
+        prints it; quote a key, since # starts a comment in zsh. A workspace another
+        display shows gets the focus there and no window moves (focusOnly). --dry-run
+        says whether the desk would change and moves nothing. --if-rev refuses the
+        switch when the desk's revision is no longer the one given. Success prints
+        nothing; --json prints the reply, or the error, as one line of JSON.
 
         koko move-workspace puts a workspace on a display; --display is required,
         even with --dry-run, and focused is accepted. The workspace that display
@@ -111,58 +111,61 @@ package enum KokoCommand {
         koko rename gives a workspace a new name; quote a name with spaces, and put
         -- before a name that starts with -. A blank name is a usage error. Two
         workspaces may share a name, and a name selector then answers ambiguous:
-        use id:<n>. koko delete deletes a workspace from a
-        display (focused by default) and moves its windows to the workspace named in
-        the reply's messages; --yes stands for the confirmation koko's menu asks for.
+        use id:<n>. koko delete deletes a workspace from a display and moves its
+        windows to the workspace named in the reply's messages. --display is
+        required; focused names the display a hotkey acts on. --yes stands for the
+        confirmation koko's menu asks for.
         Without --yes, delete is a usage error unless it is a --dry-run. koko refuses
         a delete that would leave a display with no workspace. koko show-all brings
         every window on screen, as the menu's Show all does.
         To leave show all, use koko switch. All three take --dry-run, --if-rev and
         --json as koko switch does; only delete takes --display.
 
-        koko new creates a workspace and shows it at once on a display (focused by
-        default), as a switch to it would, with no name prompt and no build mode.
-        It takes the lowest free number from 1 to 9, or none when all nine are
-        taken, and the name given, else "Workspace n"; a blank --name is a usage
-        error. The reply's workspace holds its id, number and name; with --dry-run,
-        the ones it would get. It takes --dry-run, --if-rev and --json as koko
-        switch does.
+        koko new creates a workspace and shows it at once on a display, as a switch
+        to it would, with no name prompt and no build mode. --display is required;
+        focused names the display a hotkey acts on. It takes the lowest free number
+        from 1 to 9, or none when all nine are taken, and the name given, else
+        "Workspace n"; a blank --name is a usage error. The reply's workspace holds
+        its id, number and name; with --dry-run, the ones it would get. It takes
+        --dry-run, --if-rev and --json as koko switch does.
 
         koko templates prints the templates as a JSON array, the built-in ones
         first, then yours, each with its name and zones. koko template applies a
-        template (its name in any case) to the workspace a display shows (focused
-        by default), and koko variant makes a variant of that workspace, by its
-        number from 1 or its name, the active one; both arrange the windows as the
-        build-mode panel does, with no build mode, and are refused during show all.
+        template (its name in any case) to the workspace a display shows, and koko
+        variant makes a variant of that workspace, by its number from 1 or its
+        name, the active one; both arrange the windows as the build-mode panel
+        does, with no build mode, and are refused during show all.
         Zone ids change: read koko state again. koko save saves the zones of the
         workspace a display shows as a template of yours; a name a template has is
         refused, unless --overwrite names one of yours (a built-in one never is).
-        It moves no window, and the reply says changed. All three take --dry-run,
-        --if-rev and --json as koko switch does.
+        It moves no window, and the reply says changed. For all three, --display is
+        required; focused names the display a hotkey acts on. All three take
+        --dry-run, --if-rev and --json as koko switch does.
 
         koko variant-add adds a copy of the active variant of the workspace a
-        display shows (focused by default), with its zones and seats, last under
-        the name given; it becomes the active one and no window moves. koko
-        variant-rename gives a variant, by its number from 1 or its name, a new
-        name; it keeps its place. A blank name, or one another variant of the
-        workspace has (any case), is refused. koko variant-delete deletes a
-        variant; without --yes it is a usage error unless it is a --dry-run.
-        Deleting the active variant arranges the windows by the first one left
-        (zone ids change: read koko state again), and the numbers after a deleted
-        variant go down by one. A variant named with digits only is reached by its
-        number. None needs build mode. All three take --display, --dry-run,
-        --if-rev and --json as koko template does.
+        display shows, with its zones and seats, last under the name given; it
+        becomes the active one and no window moves. koko variant-rename gives a
+        variant, by its number from 1 or its name, a new name; it keeps its place.
+        A blank name, or one another variant of the workspace has (any case), is
+        refused. koko variant-delete deletes a variant; without --yes it is a usage
+        error unless it is a --dry-run. Deleting the active variant arranges the
+        windows by the first one left (zone ids change: read koko state again), and
+        the numbers after a deleted variant go down by one. A variant named with
+        digits only is reached by its number. None needs build mode. For all three,
+        --display is required; focused names the display a hotkey acts on. All
+        three take --dry-run, --if-rev and --json as koko template does.
 
         koko seat seats an app, by its bundle id (matched exactly, as
         windows[].bundleId prints it; koko does not check it), in zone n of a
-        variant of the workspace a display shows (focused by default): the active
-        variant, or the one --variant names by its number from 1 or its name. n is
+        variant of the workspace a display shows: the active variant, or the one
+        --variant names by its number from 1 or its name. n is
         the zone's number in that variant, as variants[].zones[].number prints it.
         The app's next window goes there, and applying the variant gathers a
         parked window of it. Nothing opens, no window moves and nothing is focused;
         show all and build mode do not refuse it. koko unseat removes the app's
-        seat in that variant. Both take --display, --dry-run, --if-rev and --json
-        as koko template does.
+        seat in that variant. For both, --display is required; focused names the
+        display a hotkey acts on. Both take --dry-run, --if-rev and --json as koko
+        template does.
 
         koko rules prints the app rules and the preferred displays as JSON: appRules
         in the Settings window's order, each a bundle id and a workspace number, and

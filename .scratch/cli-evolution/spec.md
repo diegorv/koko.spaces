@@ -100,7 +100,7 @@ Every command takes: --help (works without koko running). koko --version prints 
 
 **Display selector.**
 
-- `focused` is the default. It is the display a hotkey would act on, `focusedDisplay ?? main` (`WorkspaceState.targetDisplay`, ADR-0010), resolved inside the loop when the request runs.
+- `focused` is the default (replaced by explicit-cli Issue 01: `--display` is now required). It is the display a hotkey would act on, `focusedDisplay ?? main` (`WorkspaceState.targetDisplay`, ADR-0010), resolved inside the loop when the request runs.
 - `main` is the main display.
 - `1`...`n` counts displays in reading order (`displaysInReadingOrder`): main first, then by x, then by y. The count shifts when the main display changes, for example when the lid closes.
 - `<uuid>#<index>` is the stable key, as `koko state` prints it. Quote it in a shell.
@@ -293,7 +293,7 @@ The owner answered on 2026-11-23 ([work/owner-answers-2026-11-23.md](work/owner-
 - **`send --window` and `zone --window` move no keyboard focus** (Implementation Decisions, Focus).
 - **`koko state` falls back to `state.json`** when koko is not running (Contract, `koko state`).
 - **The verify gap stays a stated limit**: no `--wait`, no stuck-window field (Implementation Decisions, Verify gap).
-- **No `--display` means the focused display**, and a `switch` to a workspace another display shows moves focus only (ADR-0010; Contract, Display selector and Reply).
+- **No `--display` means the focused display**, and a `switch` to a workspace another display shows moves focus only (ADR-0010; Contract, Display selector and Reply). Replaced by explicit-cli Issue 01 (2026-11-24): `--display` is required on every display-scoped command, and `--display focused` names the focused display.
 - **Workspace selector**: number, `id:<n>` or name (Contract, Workspace selector).
 
 A second round on the same day ([work/owner-answers-2026-11-23-cli-additions.md](work/owner-answers-2026-11-23-cli-additions.md)) took every proposal in [work/cli-additions-decision.md](work/cli-additions-decision.md), which follows [work/aerospace-cli-comparison.md](work/aerospace-cli-comparison.md):
@@ -314,7 +314,7 @@ Before item 1: record the installed commit, `koko --version` and `koko ping`'s `
 
 1. **Socket and ping.** `ls -ld` on `socket/` shows `drwx------`; `ls -l` on `koko.sock` shows `srw-------`; `koko ping` answers with exit 0. After quitting from the menu the socket file is gone; after `kill -9` and a relaunch, `koko ping` answers again (stale file replaced).
 2. **Removed** (owner, 2026-11-24): Raycast asks for an account before it lets you add a script command, so it is no longer checked. The number stays so the other items keep theirs.
-3. **Arrangement A.** `koko switch <n> --display '<key>'` on each display (quote the key: `#` starts a zsh comment). With no `--display`, the command follows the focused display (`sleep 3; koko switch 2 --json`, click a window on the AW meanwhile). A switch to the workspace the other display shows replies `focusOnly: true`.
+3. **Arrangement A.** `koko switch <n> --display '<key>'` on each display (quote the key: `#` starts a zsh comment). With `--display focused`, the command follows the focused display (`sleep 3; koko switch 2 --display focused --json`, click a window on the AW meanwhile; explicit-cli Issue 01 made `--display` required). A switch to the workspace the other display shows replies `focusOnly: true`.
 4. **Arrangement B, then lid closed.** `koko state` lists the displays, and `--display 1` follows the main display.
 5. **koko closed.** `koko --help` works, `koko ping` exits 69, `koko state` prints `"source": "file"`. With koko running, `koko state` shows `"source": "live"` and a revision that moves after ⌃⌥⌘2 and not after a click.
 6. **Trust.** Before the Accessibility grant, or with it revoked, `koko ping` shows `trust` untrusted (or revoked) and `koko switch 2` exits 4.

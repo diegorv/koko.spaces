@@ -30,18 +30,18 @@ Words: a **workspace** is a numbered, named group of windows; each **display** s
 
 Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>` and `--json`.
 
-- `koko switch <workspace> [--display <display>]`: show a workspace on a display.
+- `koko switch <workspace> --display <display>`: show a workspace on a display.
 - `koko move-workspace <workspace> --display <display>`: put a workspace on a display; the workspace that display showed is hidden. When another display showed it, that display then shows a hidden workspace that prefers it, else an empty one, else a new one.
 - `koko swap <workspace> --display <display>`: exchange two displays' workspaces: the workspace, shown on another display, goes to the display, and the one that display showed goes where it was. A hidden workspace is refused.
 - `koko send <workspace> --window <key>`: move a window to a workspace.
 - `koko zone <n> --window <key>`: put a window in zone n of its workspace, which a display must show.
 - `koko focus <key>`: raise a shown window and give it the keyboard, on its own display.
-- `koko template <name> [--display <display>]`, `koko variant <name|n> [--display <display>]`: apply a template, or make a variant active, on the workspace a display shows.
-- `koko variant-add <name> [--display <display>]`, `koko variant-rename <name|n> <new-name> [--display <display>]`, `koko variant-delete <name|n> --yes [--display <display>]`: add, rename or delete a variant of the workspace a display shows.
-- `koko seat <bundle-id> <n> [--variant <name|n>] [--display <display>]`, `koko unseat <bundle-id> [--variant <name|n>] [--display <display>]`: seat an app in zone n of a variant (the active one by default) of the workspace a display shows, or remove its seat there. No window moves.
-- `koko new [--name <name>] [--display <display>]`: create a workspace and show it; the reply's `workspace` has its `id` and `number`.
-- `koko rename <workspace> <name>`; `koko delete <workspace> --yes [--display <display>]`.
-- `koko save <name> [--overwrite] [--display <display>]`: store the shown zones as a template.
+- `koko template <name> --display <display>`, `koko variant <name|n> --display <display>`: apply a template, or make a variant active, on the workspace a display shows.
+- `koko variant-add <name> --display <display>`, `koko variant-rename <name|n> <new-name> --display <display>`, `koko variant-delete <name|n> --yes --display <display>`: add, rename or delete a variant of the workspace a display shows.
+- `koko seat <bundle-id> <n> [--variant <name|n>] --display <display>`, `koko unseat <bundle-id> [--variant <name|n>] --display <display>`: seat an app in zone n of a variant (the active one by default) of the workspace a display shows, or remove its seat there. No window moves.
+- `koko new [--name <name>] --display <display>`: create a workspace and show it; the reply's `workspace` has its `id` and `number`.
+- `koko rename <workspace> <name>`; `koko delete <workspace> --yes --display <display>`.
+- `koko save <name> [--overwrite] --display <display>`: store the shown zones as a template.
 - `koko show-all`: bring every window on screen; a `switch` ends it.
 - `koko templates`: the templates and their zones.
 - `koko rules`: the app rules (`appRules`, each an app's bundle id and a workspace number) and the preferred displays (`preferredDisplays`, each a workspace number and a display key).
@@ -51,9 +51,9 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 ## Rules
 
 - After `template` or `variant`, read `koko state` again before the next `zone`: both mint new zone ids. Zone numbers stay the selector.
-- To make a new arrangement, run `koko variant-add <name>`: a copy of the active variant becomes the active one and nothing moves. Then shape it with `koko template` or `koko zone --window`.
+- To make a new arrangement, run `koko variant-add <name> --display '<key>'`: a copy of the active variant becomes the active one and nothing moves. Then shape it with `koko template` or `koko zone --window`.
 - After deleting a variant, read `koko state` again: the numbers of the variants after it shift down by one, and deleting the active variant changes the zone ids.
-- On two displays, pass `--display` to every command that takes it: `switch`, `move-workspace`, `swap`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`. `move-workspace` and `swap` always require it, and take both the workspace and the display. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
+- `--display` is required on every command that takes it: `switch`, `move-workspace`, `swap`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`. Without it the command is a usage error (exit 2), also with `--dry-run`. Pass the display key from `koko state`; `--display focused` names the display a hotkey acts on, which a click or an activation can change between your read and your command, and `--if-rev` does not guard it. Quote a display key, `--display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`: a `#` at the start of a shell word starts a comment.
 - Name the window: `koko send <workspace> --window <key>` and `koko zone <n> --window <key>`. Without `--window` they act on the window koko last saw focused on the focused display, which can be your own terminal and is never "the window you mean". With `--window` the keyboard focus stays where it is.
 - Run `koko focus <key>` last, once `koko state` shows the arrangement you meant, because it takes the keyboard from your terminal. Its reply is `changed: false` and `focusOnly: true`; that is success. `koko state` cannot show whether the window came forward (verify gap).
 - To put a workspace on a display, run `koko move-workspace <workspace> --display '<key>'`. The workspace that display showed is hidden, never moved to the other display. When another display showed the workspace, the reply's `messages` say what that display now shows ("<display> now shows <workspace>", " (new)" when koko created it, and then the reply's `workspace` names it); the dry run says it too. When it is hidden, the display switches to it. The keyboard goes to that display. `koko switch` to a workspace another display shows only moves focus (`focusOnly: true`).

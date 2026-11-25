@@ -11,7 +11,7 @@ Every command that changes the desk takes `--dry-run`, `--if-rev <revision>` and
 | [`koko ping`](#koko-ping) | The app's version, pid, readiness, trust and revision | none, a read | `shutting_down` | 01 |
 | [`koko state [--offline]`](#koko-state) | The read model, live, or from `state.json` when koko is not running | none, a read | `shutting_down`; exit 1 when the file fallback cannot read the file | 03 |
 | [`koko templates`](#koko-templates) | Every template with its zones | none, a read | `shutting_down` | 08 |
-| [`koko switch <workspace> [--display <display>]`](#koko-switch) | Shows a workspace on a display, or moves the focus to the display that shows it | `switchToNumber(n, display:)`, or `switchTo(id, display:)` for an unnumbered workspace | `no_such_display`, `no_such_workspace`, `ambiguous` | 04 |
+| [`koko switch <workspace> --display <display>`](#koko-switch) | Shows a workspace on a display, or moves the focus to the display that shows it | `switchToNumber(n, display:)`, or `switchTo(id, display:)` for an unnumbered workspace | `no_such_display`, `no_such_workspace`, `ambiguous` | 04 |
 | [`koko move-workspace <workspace> --display <display>`](#koko-move-workspace) | Puts a workspace on a display and hides the one it showed: moves it from the display that shows it, or switches the display to it when it is hidden | `moveWorkspaceToDisplay(from:to:)`, `switchTo(id, display:)`, or none when the display already shows it | `no_such_workspace`, `ambiguous`, `no_such_display` | 15, workspace-move-swap 01 |
 | [`koko swap <workspace> --display <display>`](#koko-swap) | Swaps the workspace another display shows with the named display's | `swapShownWorkspaces(from:to:)`, or none when the display already shows it | `no_such_workspace`, `ambiguous`, `no_such_display`, `refused` | workspace-move-swap 01 |
 | [`koko send <workspace>`](#koko-send) | Sends the focused display's front window to a numbered workspace | `sendFrontWindow(toNumber:)` | `no_such_workspace`, `ambiguous`, `refused` | 05 |
@@ -20,17 +20,17 @@ Every command that changes the desk takes `--dry-run`, `--if-rev <revision>` and
 | [`koko zone <n> --window <key>`](#send-and-zone-by-window-key) | Puts a window, by its key, in zone n of its shown workspace, with no focus change | `putWindowInZone(key, zone:)` | `no_such_window`, `refused`, `no_such_zone` | 09 |
 | [`koko focus <window-key>`](#koko-focus) | Raises a window and gives it the keyboard | `focusWindow(key)` | `no_such_window`, `refused` | 14 |
 | [`koko rename <workspace> <name>`](#koko-rename) | Renames a workspace | `rename(id, to:)` | `no_such_workspace`, `ambiguous`, `refused` | 06 |
-| [`koko delete <workspace> --yes [--display <display>]`](#koko-delete) | Deletes a workspace; its windows move to the destination the reply names | `delete(id, display:)` | `no_such_display`, `no_such_workspace`, `ambiguous`, `refused` | 06 |
+| [`koko delete <workspace> --yes --display <display>`](#koko-delete) | Deletes a workspace; its windows move to the destination the reply names | `delete(id, display:)` | `no_such_display`, `no_such_workspace`, `ambiguous`, `refused` | 06 |
 | [`koko show-all`](#koko-show-all) | Brings every window on screen; `switch` ends it | `showAll` | none | 06 |
-| [`koko new [--name <name>] [--display <display>]`](#koko-new) | Creates a workspace and shows it, with no name prompt | `createWorkspace(name:display:)` | `no_such_display` | 07 |
-| [`koko template <name> [--display <display>]`](#koko-template-and-koko-variant) | Applies a template to the workspace a display shows | `applyTemplate(_:on:)` | `no_such_display`, `refused`, `no_such_template` | 08 |
-| [`koko variant <name\|n> [--display <display>]`](#koko-template-and-koko-variant) | Makes a variant of the workspace a display shows the active one | `applyVariant(_:on:)` | `no_such_display`, `refused`, `no_such_variant` | 08 |
-| [`koko save <name> [--overwrite] [--display <display>]`](#koko-save) | Saves the zones a display shows as a template of the owner's | none, a settings write (`UserSettings.saveTemplate`, `overwriteTemplate`) | `no_such_display`, `refused` | 08 |
-| [`koko variant-add <name> [--display <display>]`](#koko-variant-add-koko-variant-rename-and-koko-variant-delete) | Adds a copy of the active variant of the workspace a display shows and makes it active | `createVariant(named:on:)` | `no_such_display`, `refused` | 12 |
-| [`koko variant-rename <name\|n> <new-name> [--display <display>]`](#koko-variant-add-koko-variant-rename-and-koko-variant-delete) | Renames a variant of the workspace a display shows | `nameVariant(_:to:on:)` | `no_such_display`, `refused`, `no_such_variant` | 12 |
-| [`koko variant-delete <name\|n> --yes [--display <display>]`](#koko-variant-add-koko-variant-rename-and-koko-variant-delete) | Deletes a variant of the workspace a display shows | `removeVariant(_:on:)` | `no_such_display`, `refused`, `no_such_variant` | 12 |
-| [`koko seat <bundle-id> <n> [--variant <name\|n>] [--display <display>]`](#seat-and-unseat) | Seats an app in zone n of a variant of the workspace a display shows, with no window | `seatApp(_:zone:variant:on:)` | `no_such_display`, `refused`, `no_such_variant`, `no_such_zone` | 13 |
-| [`koko unseat <bundle-id> [--variant <name\|n>] [--display <display>]`](#seat-and-unseat) | Removes an app's seat in a variant of the workspace a display shows | `unseatApp(_:variant:on:)` | `no_such_display`, `refused`, `no_such_variant` | 13 |
+| [`koko new [--name <name>] --display <display>`](#koko-new) | Creates a workspace and shows it, with no name prompt | `createWorkspace(name:display:)` | `no_such_display` | 07 |
+| [`koko template <name> --display <display>`](#koko-template-and-koko-variant) | Applies a template to the workspace a display shows | `applyTemplate(_:on:)` | `no_such_display`, `refused`, `no_such_template` | 08 |
+| [`koko variant <name\|n> --display <display>`](#koko-template-and-koko-variant) | Makes a variant of the workspace a display shows the active one | `applyVariant(_:on:)` | `no_such_display`, `refused`, `no_such_variant` | 08 |
+| [`koko save <name> [--overwrite] --display <display>`](#koko-save) | Saves the zones a display shows as a template of the owner's | none, a settings write (`UserSettings.saveTemplate`, `overwriteTemplate`) | `no_such_display`, `refused` | 08 |
+| [`koko variant-add <name> --display <display>`](#koko-variant-add-koko-variant-rename-and-koko-variant-delete) | Adds a copy of the active variant of the workspace a display shows and makes it active | `createVariant(named:on:)` | `no_such_display`, `refused` | 12 |
+| [`koko variant-rename <name\|n> <new-name> --display <display>`](#koko-variant-add-koko-variant-rename-and-koko-variant-delete) | Renames a variant of the workspace a display shows | `nameVariant(_:to:on:)` | `no_such_display`, `refused`, `no_such_variant` | 12 |
+| [`koko variant-delete <name\|n> --yes --display <display>`](#koko-variant-add-koko-variant-rename-and-koko-variant-delete) | Deletes a variant of the workspace a display shows | `removeVariant(_:on:)` | `no_such_display`, `refused`, `no_such_variant` | 12 |
+| [`koko seat <bundle-id> <n> [--variant <name\|n>] --display <display>`](#seat-and-unseat) | Seats an app in zone n of a variant of the workspace a display shows, with no window | `seatApp(_:zone:variant:on:)` | `no_such_display`, `refused`, `no_such_variant`, `no_such_zone` | 13 |
+| [`koko unseat <bundle-id> [--variant <name\|n>] --display <display>`](#seat-and-unseat) | Removes an app's seat in a variant of the workspace a display shows | `unseatApp(_:variant:on:)` | `no_such_display`, `refused`, `no_such_variant` | 13 |
 | [`koko rules`](#koko-rules) | The app rules and preferred displays of the settings | none, a read | `shutting_down` | 11 |
 | [`koko rule-set <bundle-id> <workspace>`](#koko-rule-set-koko-rule-remove-and-koko-prefer) | A new window of the app joins the numbered workspace | `appRulesChanged(rules:preferredDisplays:)`, and a settings write | `no_such_workspace`, `ambiguous`, `refused` | 11 |
 | [`koko rule-remove <bundle-id>`](#koko-rule-set-koko-rule-remove-and-koko-prefer) | Removes the app's rule | `appRulesChanged(rules:preferredDisplays:)`, and a settings write | none | 11 |
@@ -68,12 +68,14 @@ Evidence: `Sources/KokoCore/ReadModel/KokoCommand.swift` (`liveState`), `Sources
 `core` · `tested` · `multi-display`
 
 ```
-koko switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+koko switch <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]
 ```
 
-A switch does exactly what ⌃⌥⌘ and a digit does, on the display it names (see [Which display a switch acts on](switching-and-show-all.md#which-display-a-switch-acts-on)). The flags come in any order after `switch`. The client sends `{"command":"switch","display":…,"dryRun":…,"ifRevision":…,"protocol":1,"workspace":…}`, with `display` and `ifRevision` left out when not given; the selectors travel as typed and are resolved in the app, inside the Engine's loop, against the desk at that moment, because only the loop knows the current desk.
+A switch does exactly what ⌃⌥⌘ and a digit does, on the display it names (see [Which display a switch acts on](switching-and-show-all.md#which-display-a-switch-acts-on)). The flags come in any order after `switch`. The client sends `{"command":"switch","display":…,"dryRun":…,"ifRevision":…,"protocol":1,"workspace":…}`, with `ifRevision` left out when not given; the selectors travel as typed and are resolved in the app, inside the Engine's loop, against the desk at that moment, because only the loop knows the current desk.
 
 The app resolves the display first, then the workspace (`CommandResolver`). A numbered workspace becomes the hotkey's `switchToNumber(n, display:)`, any other `switchTo(id, display:)`, both on the resolved display, and the Engine handles that event as it handles the hotkey's. A workspace another display already shows moves the focus there and no window, as the hotkey does: the reply has `focusOnly: true`, and `display` is that other display. A switch to the workspace the display already shows re-asserts the desk and replies `ok: true, changed: false`.
+
+`--display` is required, with `--dry-run` too, as on `move-workspace`, and on every display-scoped command (`switch`, `new`, `delete`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`): without it the command is a usage error (exit 2), "koko: switch needs --display" (or "<command> needs --display"), decided before any connection; `--help` needs none. `--display focused` is the explicit way to ask for the focused display, the display a hotkey acts on. The focused display is inferred (the last activated window, click or switch, or opening the status menu) and `--if-rev` does not guard it, so the CLI never picks it silently (explicit-cli Issue 01, which replaces cli-evolution's "no `--display` means the focused display"). Hotkeys, the menu and `koko://` URLs still act on the focused display.
 
 Raycast: a script command calls the binary by its full path, since Raycast's `PATH` may not hold `~/.local/bin`:
 
@@ -87,7 +89,7 @@ Raycast: a script command calls the binary by its full path, since Raycast's `PA
 
 Success prints nothing, so Raycast shows nothing; `koko switch 9 --display main` with no workspace 9 exits 3 with "koko: No workspace 9" on standard error.
 
-Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parseSwitch`), `Sources/KokoCore/Command/CommandResolver.swift`, `Sources/KokoPlatform/Engine/Engine+Command.swift`, `CommandParserTests."switch takes a workspace, a display and the mutation flags"`, `CommandParserTests."switch without a workspace, with an unknown flag or with --if-rev and no value is a usage error"`, `CommandRequestTests."switch encodes its selectors and flags as one sorted line"`, `CommandResolverTests."switch 2 resolves to switchToNumber on the focused display"`, `CommandResolverTests."an unnumbered workspace resolves to switchTo with its id and display"`, `CommandResolverTests."a workspace the other display shows resolves with focusOnly and that display"`, `EngineRequestTests."a switch is answered after state.json is written, with the new revision and the display used"`, `EngineRequestTests."a switch to a workspace the other display shows answers focusOnly and moves no window"`, `LiveCommandSocketTests."koko switch over the socket switches the desk and the windows get their restores"`
+Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parseSwitch`), `Sources/KokoCore/Command/CommandResolver.swift`, `Sources/KokoPlatform/Engine/Engine+Command.swift`, `CommandParserTests."switch takes a workspace, a display and the mutation flags"`, `CommandParserTests."switch without a workspace, with an unknown flag or with --if-rev and no value is a usage error"`, `CommandParserTests."a display-scoped command without --display is a usage error, also with --dry-run"`, `CommandParserTests."a display-scoped command's --help needs no --display"`, `CommandParserTests."switch takes each kind of display selector"`, `KokoCommandTests."help shows --display as required on each display-scoped usage line"`, `KokoCommandTests."help says --display is required and focused names the hotkey's display, never a default"`, `CommandRequestTests."switch encodes its selectors and flags as one sorted line"`, `CommandResolverTests."switch 2 resolves to switchToNumber on the focused display"`, `CommandResolverTests."an unnumbered workspace resolves to switchTo with its id and display"`, `CommandResolverTests."a workspace the other display shows resolves with focusOnly and that display"`, `EngineRequestTests."a switch is answered after state.json is written, with the new revision and the display used"`, `EngineRequestTests."a switch to a workspace the other display shows answers focusOnly and moves no window"`, `LiveCommandSocketTests."koko switch over the socket switches the desk and the windows get their restores"`
 
 ### koko move-workspace
 
@@ -279,12 +281,12 @@ Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parseRename`), `Sourc
 `core` · `tested` · `multi-display`
 
 ```
-koko delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+koko delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]
 ```
 
 `koko delete` does what the menu's Delete does after its alert (see [Delete ▸ deletes any workspace after a confirmation](workspaces.md#delete--deletes-any-workspace-after-a-confirmation)): the core's `delete(id, display:)`. `--yes` is the confirmation, so the app's alert is not shown. Without `--yes` and without `--dry-run`, it is a usage error (exit 2), "koko: delete needs --yes", and the client never connects; `--dry-run` goes through with or without `--yes`. `--yes` belongs to `delete` and `variant-delete` alone: on any other command it is an unknown option. `--yes` does not travel: the client sends `{"command":"delete","display":…,"dryRun":…,"ifRevision":…,"protocol":1,"workspace":…}`.
 
-The app (`CommandResolver.resolveDelete`) resolves the display first (`focused` by default, as for `switch`), then the workspace, and always sends the resolved, connected display, never nil. Then it asks `deleteDestination(of:on:)`, through the delete confirmation's own model (`DeleteConfirmationModel(state, deleting:on:)`), which is nil exactly when the destination is:
+The app (`CommandResolver.resolveDelete`) resolves the display first (required, as for `switch`), then the workspace, and always sends the resolved, connected display, never nil. Then it asks `deleteDestination(of:on:)`, through the delete confirmation's own model (`DeleteConfirmationModel(state, deleting:on:)`), which is nil exactly when the destination is:
 
 1. An unknown workspace is `no_such_workspace`, before the next check.
 2. With no more workspaces than connected displays, the delete is `refused` (exit 4), "koko keeps at least one workspace per display" (OQ-5).
@@ -313,16 +315,16 @@ Evidence: `Sources/KokoCore/Command/CommandParser.swift` (`parseShowAll`), `Sour
 `core` · `tested` · `multi-display`
 
 ```
-koko new [--name <name>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+koko new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]
 ```
 
-`koko new` creates a workspace and shows it at once on the display it names (`focused` by default, any [display selector](#workspace-and-display-selectors)), through the core's `createWorkspace(name:display:)`. It opens no name prompt and does not enter build mode; ⌃⌥⌘N and the menu's New workspace keep both (see [A new workspace takes the lowest free number and an empty desk](workspaces.md#a-new-workspace-takes-the-lowest-free-number-and-an-empty-desk)).
+`koko new` creates a workspace and shows it at once on the display it names (`--display`, required, any [display selector](#workspace-and-display-selectors)), through the core's `createWorkspace(name:display:)`. It opens no name prompt and does not enter build mode; ⌃⌥⌘N and the menu's New workspace keep both (see [A new workspace takes the lowest free number and an empty desk](workspaces.md#a-new-workspace-takes-the-lowest-free-number-and-an-empty-desk)).
 
 - The workspace is minted as ⌃⌥⌘N mints one: the lowest number from 1 to 9 that no workspace has, or no number when all nine are taken (OQ-7), and a copy of the Halves layout with no members.
 - Its name is `--name` trimmed of surrounding whitespace and newlines. Without `--name` it is "Workspace n" after its number, or the lowest free "Workspace n" from 10 up for an unnumbered one. The core does not refuse a name another workspace has: a later name selector that matches both answers `ambiguous`.
 - The display then shows it with the effects of a switch to it: the workspace the display showed becomes its `previous` and its windows are parked, show all, build mode and an open name prompt end (the prompted workspace stays, as for any switch), the display becomes the focused display, and with no member to focus koko is activated. The other displays keep their workspaces.
 
-It takes no operand. An operand, an unknown flag, `--name` or `--display` without a value, or a `--name` that is blank once trimmed is a usage error (exit 2) decided before any connection, "koko: new needs a name that is not blank" for the blank name. An argument that starts with `-` is read as the next flag, so `--name` cannot take a name that starts with `-`. The client sends `{"command":"new","display":…,"dryRun":…,"ifRevision":…,"name":…,"protocol":1}`, with `display`, `ifRevision` and `name` left out when not given and the name as typed. A display that is not connected is `no_such_display`; the app always sends the resolved, connected display to the core.
+It takes no operand. An operand, an unknown flag, a missing `--display`, `--name` or `--display` without a value, or a `--name` that is blank once trimmed is a usage error (exit 2) decided before any connection, "koko: new needs a name that is not blank" for the blank name. An argument that starts with `-` is read as the next flag, so `--name` cannot take a name that starts with `-`. The client sends `{"command":"new","display":…,"dryRun":…,"ifRevision":…,"name":…,"protocol":1}`, with `ifRevision` and `name` left out when not given and the name as typed. A display that is not connected is `no_such_display`; the app always sends the resolved, connected display to the core.
 
 The reply's `display` is the display used, and its `workspace` is `{"id","name","number"}` of the new workspace, `number` null for an unnumbered one: the workspace in the state after the event whose id was not in the state before (`CommandReply.Workspace.added(before:after:)`, set through the Engine's `refine`). A `--dry-run` creates nothing and replies with the id, number and name the workspace would get, which a real run then gets: the dry run handles the event on a copy of the state, which mints the same id.
 
@@ -370,11 +372,11 @@ Evidence: `Sources/KokoCore/Command/CommandReply.swift` (`TemplateEntry`, `Templ
 `core` · `tested` · `multi-display`
 
 ```
-koko template <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
-koko variant <name|n> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+koko template <name> --display <display> [--dry-run] [--if-rev <revision>] [--json]
+koko variant <name|n> --display <display> [--dry-run] [--if-rev <revision>] [--json]
 ```
 
-`koko template` applies a template's zones to the workspace shown on the display (`focused` by default, any [display selector](#workspace-and-display-selectors)), as choosing it in the build-mode panel does (see [Choosing a template](build-mode-and-templates.md#choosing-a-template)), through the core's `applyTemplate(_:on:)`. It changes the active variant's layout for the current display configuration only, mints new zone ids, moves each zoned window to the new zone that overlaps its old one most (restoring the shown ones there) and leaves free windows where they are. `koko variant` makes a variant of that workspace the active one and arranges every window to its placement or seat, as choosing it in the panel and ⌃⌥⌘L do (see [Variants](build-mode-and-templates.md#variants)), through the core's `applyVariant(_:on:)`. Neither enters build mode, and neither asks for `--yes`.
+`koko template` applies a template's zones to the workspace shown on the display (`--display`, required, any [display selector](#workspace-and-display-selectors)), as choosing it in the build-mode panel does (see [Choosing a template](build-mode-and-templates.md#choosing-a-template)), through the core's `applyTemplate(_:on:)`. It changes the active variant's layout for the current display configuration only, mints new zone ids, moves each zoned window to the new zone that overlaps its old one most (restoring the shown ones there) and leaves free windows where they are. `koko variant` makes a variant of that workspace the active one and arranges every window to its placement or seat, as choosing it in the panel and ⌃⌥⌘L do (see [Variants](build-mode-and-templates.md#variants)), through the core's `applyVariant(_:on:)`. Neither enters build mode, and neither asks for `--yes`.
 
 The app checks, in this order:
 
@@ -394,16 +396,16 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift` (`applyTem
 `core` · `tested` · `multi-display`
 
 ```
-koko save <name> [--overwrite] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]
+koko save <name> [--overwrite] --display <display> [--dry-run] [--if-rev <revision>] [--json]
 ```
 
-`koko save` saves the zones of the workspace shown on the display (`focused` by default), with their accordion marks, as a template of the owner's named `name`, as Save as template does in the build-mode panel, with no name prompt and no build mode. The app runs it on its loop like any request: after the trust, ready and `--if-rev` checks, it calls the same save path (`UserSettings.saveTemplate`, then the write of the templates to `settings.json`). The new template appears last in `koko templates` and in the panel's picker.
+`koko save` saves the zones of the workspace shown on the display (`--display`, required), with their accordion marks, as a template of the owner's named `name`, as Save as template does in the build-mode panel, with no name prompt and no build mode. The app runs it on its loop like any request: after the trust, ready and `--if-rev` checks, it calls the same save path (`UserSettings.saveTemplate`, then the write of the templates to `settings.json`). The new template appears last in `koko templates` and in the panel's picker.
 
 With `--overwrite`, a template of the owner's with that name, ignoring case, takes the display's zones and marks and keeps its name and its place (`UserSettings.overwriteTemplate`), as the panel's Overwrite does without its build-mode guard. A name no template has is saved as a new template.
 
 It moves no window and changes nothing in the read model, so the revision does not move. The reply is still `changed: true`, because a settings write counts as a change, and with `--overwrite` also when the zones were already equal, because the write happened. A `--dry-run` checks everything and saves nothing, and replies `changed: true` when the save would happen. The reply's `display` is the display used, and `messages` is empty.
 
-A missing name, an extra operand, an unknown flag or a name that is blank once trimmed is a usage error (exit 2) decided before any connection, "koko: save needs a name that is not blank" for the blank name. After `--`, a name that starts with `-` is a name. The app then refuses, checked in this order:
+A missing name, an extra operand, an unknown flag, a missing `--display` or a name that is blank once trimmed is a usage error (exit 2) decided before any connection, "koko: save needs a name that is not blank" for the blank name. After `--`, a name that starts with `-` is a name. The app then refuses, checked in this order:
 
 - A display that is not connected is `no_such_display`.
 - A blank name, which only a raw socket request can carry, is `refused` with "save needs a name".
@@ -420,12 +422,12 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+BuildMode.swift` (`activeZo
 `core` · `tested` · `multi-display`
 
 ```
-koko variant-add <name> [--display <display>] [--json] [--dry-run] [--if-rev <revision>]
-koko variant-rename <name|n> <new-name> [--display <display>] [--json] [--dry-run] [--if-rev <revision>]
-koko variant-delete <name|n> --yes [--display <display>] [--json] [--dry-run] [--if-rev <revision>]
+koko variant-add <name> --display <display> [--json] [--dry-run] [--if-rev <revision>]
+koko variant-rename <name|n> <new-name> --display <display> [--json] [--dry-run] [--if-rev <revision>]
+koko variant-delete <name|n> --yes --display <display> [--json] [--dry-run] [--if-rev <revision>]
 ```
 
-They do what the build-mode panel's New variant…, Rename… and Delete… do (see [Variants](build-mode-and-templates.md#variants)), on the workspace shown on the display (`focused` by default, any [display selector](#workspace-and-display-selectors)), with no build mode needed and none entered. The verbs are flat and hyphenated because `koko variant <name|n>` already takes a name.
+They do what the build-mode panel's New variant…, Rename… and Delete… do (see [Variants](build-mode-and-templates.md#variants)), on the workspace shown on the display (`--display`, required, any [display selector](#workspace-and-display-selectors)), with no build mode needed and none entered. The verbs are flat and hyphenated because `koko variant <name|n>` already takes a name.
 
 - `variant-add <name>` adds a copy of the active variant under the name, trimmed: every display configuration, with its zones, accordion marks, the windows' places and the seats. The copy is added last and becomes the active one. No window moves, because the copy places every window where it already is; shape it next with `koko template` or `koko zone --window`. Core event `createVariant(named:on:)`.
 - `variant-rename <name|n> <new-name>` gives that variant the new name, trimmed. It keeps its place, the active variant stays active, and nothing moves. Renaming a variant to the exact name it has is `ok: true, changed: false`; its own name in another case is a change. Core event `nameVariant(_:to:on:)`.
@@ -433,7 +435,7 @@ They do what the build-mode panel's New variant…, Rename… and Delete… do (
 
 `<name|n>` is the variant selector of `koko variant`: ASCII digits only is a variant number from 1, anything else a name matched exactly but without case. A variant named with digits only, such as "2", is reached only by its number.
 
-A usage error (exit 2) is decided before any connection: a missing or extra operand ("variant-add needs a name", "variant-add takes one name: …", "variant-rename needs a name or a number", "variant-rename takes a variant and a name: …", "variant-delete needs a name or a number", "variant-delete takes one name or number: …"), a name that is blank once trimmed ("variant-add needs a name", "variant-rename needs a name"), an unknown flag (`--window` on all three, `--yes` on `variant-add` and `variant-rename`), and `variant-delete` without `--yes` and without `--dry-run` ("variant-delete needs --yes"). Quote a name with spaces, and put `--` before a name that starts with `-`. The name is sent as typed, and the core trims it.
+A usage error (exit 2) is decided before any connection: a missing or extra operand ("variant-add needs a name", "variant-add takes one name: …", "variant-rename needs a name or a number", "variant-rename takes a variant and a name: …", "variant-delete needs a name or a number", "variant-delete takes one name or number: …"), a name that is blank once trimmed ("variant-add needs a name", "variant-rename needs a name"), an unknown flag (`--window` on all three, `--yes` on `variant-add` and `variant-rename`), a missing `--display` ("variant-add needs --display" and so on), and `variant-delete` without `--yes` and without `--dry-run` ("variant-delete needs --yes"). Quote a name with spaces, and put `--` before a name that starts with `-`. The name is sent as typed, and the core trims it.
 
 The app checks, in this order:
 
@@ -456,11 +458,11 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Variants.swift` (`createVar
 `core` · `tested` · `multi-display`
 
 ```
-koko seat <bundle-id> <n> [--variant <name|n>] [--display <display>] [--json] [--dry-run] [--if-rev <revision>]
-koko unseat <bundle-id> [--variant <name|n>] [--display <display>] [--json] [--dry-run] [--if-rev <revision>]
+koko seat <bundle-id> <n> [--variant <name|n>] --display <display> [--json] [--dry-run] [--if-rev <revision>]
+koko unseat <bundle-id> [--variant <name|n>] --display <display> [--json] [--dry-run] [--if-rev <revision>]
 ```
 
-They record or remove a seat (see [Seats](build-mode-and-templates.md#seats-which-app-goes-in-which-zone)) with no window to snap: "Slack goes in zone 2 of variant Comms". They act on a variant of the workspace shown on the display (`focused` by default, any [display selector](#workspace-and-display-selectors)): the active variant, or the one `--variant` names with the selector of `koko variant` (ASCII digits only is a variant number from 1, anything else a name matched exactly but without case).
+They record or remove a seat (see [Seats](build-mode-and-templates.md#seats-which-app-goes-in-which-zone)) with no window to snap: "Slack goes in zone 2 of variant Comms". They act on a variant of the workspace shown on the display (`--display`, required, any [display selector](#workspace-and-display-selectors)): the active variant, or the one `--variant` names with the selector of `koko variant` (ASCII digits only is a variant number from 1, anything else a name matched exactly but without case).
 
 - `<bundle-id>` is taken as typed and matched exactly, case included, as `windows[].bundleId` prints it. koko does not check that an app has it: a typo gives a seat no window ever takes.
 - `<n>` is the zone's number in that variant's layout for the current display configuration, as `variants[].zones[].number` prints it in [koko state](koko-state.md). It need not be the layout on screen.
@@ -469,7 +471,7 @@ They record or remove a seat (see [Seats](build-mode-and-templates.md#seats-whic
 - Only that variant's arrangement for the current display configuration changes. Its other configurations and the other variants keep their seats.
 - No window moves and nothing is focused, in any variant, and nothing is launched. Show all and build mode on any display do not refuse either command.
 
-A usage error (exit 2) is decided before any connection: a missing or extra operand ("seat needs a bundle id and a zone number", "seat takes a bundle id and a zone number: …", "unseat needs a bundle id", "unseat takes one bundle id: …"), a bundle id that is empty or holds a whitespace character ("a bundle id cannot be empty or contain spaces"), a zone that is not a whole number of 1 or more ("seat needs a zone number of 1 or more: <n>"; there is no upper cap), `--variant` or `--display` with no value, and an unknown flag.
+A usage error (exit 2) is decided before any connection: a missing or extra operand ("seat needs a bundle id and a zone number", "seat takes a bundle id and a zone number: …", "unseat needs a bundle id", "unseat takes one bundle id: …"), a bundle id that is empty or holds a whitespace character ("a bundle id cannot be empty or contain spaces"), a zone that is not a whole number of 1 or more ("seat needs a zone number of 1 or more: <n>"; there is no upper cap), `--variant` or `--display` with no value, a missing `--display` ("seat needs --display", "unseat needs --display"), and an unknown flag.
 
 The app checks, in this order:
 
@@ -580,7 +582,7 @@ An unknown workspace is `no_such_workspace`, with the selectors that exist as ch
 
 A display is:
 
-- `focused`, the default: the display a hotkey acts on (`focusedDisplay ?? main`, ADR-0010), resolved when the request runs. With no main display known it is `no_such_display`;
+- `focused`: the display a hotkey acts on (`focusedDisplay ?? main`, ADR-0010), resolved when the request runs. It is never a default: every display-scoped command requires `--display` (explicit-cli Issue 01), so `focused` is always typed. With no main display known it is `no_such_display`;
 - `main`, the main display;
 - `1`...`n`, counting the displays in reading order (main first, then by x, then by y). The count shifts when the main display changes, for example when the lid closes;
 - `<uuid>#<index>`, a display key as `koko state` prints it. Quote it in a shell: zsh keeps a `#` inside a word, but a `#` at the start of a word begins a comment, so write `koko switch 2 --display '37D8832A-2D66-02CA-B9F7-8F30A301B230#0'`.
@@ -623,7 +625,7 @@ The JSON code is the contract; the exit code groups codes for shells.
 | --- | --- |
 | 0 | ok, no-op included |
 | 1 | `koko state` fell back to `state.json`, and the file is missing, unreadable or undecodable |
-| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or extra argument, `--name`, `--display`, `--variant` or `--if-rev` with no value, `--display` on `send`, `zone`, `rename`, `show-all` or `focus`, `move-workspace` or `swap` without `--display` (with `--dry-run` too), `--window` on `focus`, `move-workspace` or `swap`, `--yes` on any command but `delete` and `variant-delete`, `--overwrite` on any command but `save`, a zone number or window key that is not 1 or more, a blank name for `rename`, `new`, `save`, `variant-add` or `variant-rename`, a bundle id that is empty or holds a whitespace character, `prefer` with both or neither of a display and `--clear`, `--clear` on any command but `prefer`, a flag or operand on `templates` or `rules`, `delete` or `variant-delete` without `--yes` (unless `--dry-run`) |
+| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or extra argument, `--name`, `--display`, `--variant` or `--if-rev` with no value, `--display` on `send`, `zone`, `rename`, `show-all` or `focus`, a display-scoped command (`switch`, `move-workspace`, `swap`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`) without `--display` (with `--dry-run` too), `--window` on `focus`, `move-workspace` or `swap`, `--yes` on any command but `delete` and `variant-delete`, `--overwrite` on any command but `save`, a zone number or window key that is not 1 or more, a blank name for `rename`, `new`, `save`, `variant-add` or `variant-rename`, a bundle id that is empty or holds a whitespace character, `prefer` with both or neither of a display and `--clear`, `--clear` on any command but `prefer`, a flag or operand on `templates` or `rules`, `delete` or `variant-delete` without `--yes` (unless `--dry-run`) |
 | 3 | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | `not_trusted`, `not_ready`, `refused`, `shutting_down` |
 | 5 | `revision_conflict` |
@@ -730,7 +732,7 @@ Evidence: `scripts/smoke/cli.py`, `scripts/smoke.sh`. Not yet run: the spec's re
 
 ## Multiple displays
 
-- `switch`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat` and `unseat` take `--display` (`focused` by default), and `move-workspace` and `swap` require it; `send`, `zone`, `rename`, `show-all`, `rule-set`, `rule-remove` and `prefer` refuse it. `prefer` takes a display selector as its operand and stores the display's key, which does not change with the arrangement, while an ordinal does (`1` is the MacBook in arrangement A and the AW2724HF in B). Core-tested on fixture A and Engine-tested on arrangement A. `focused` is `focusedDisplay ?? main`, as for a hotkey, and `1`...`n` count in reading order, so they shift when the main display changes.
+- `switch`, `move-workspace`, `swap`, `delete`, `new`, `template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat` and `unseat` require `--display`, with no default (explicit-cli Issue 01; `--display focused` names the focused display); `send`, `zone`, `rename`, `show-all`, `rule-set`, `rule-remove` and `prefer` refuse it. `prefer` takes a display selector as its operand and stores the display's key, which does not change with the arrangement, while an ordinal does (`1` is the MacBook in arrangement A and the AW2724HF in B). Core-tested on fixture A and Engine-tested on arrangement A. `focused` is `focusedDisplay ?? main`, as for a hotkey, and `1`...`n` count in reading order, so they shift when the main display changes.
 - A switch to a workspace another display shows replies `focusOnly: true` with that display, and moves no window. Core- and Engine-tested on two displays (`CommandResolverTests`, `EngineRequestTests`).
 - `move-workspace` moves the workspace from the display that shows it to the display named, as ⌃⌥⌘⇧→ does, hiding the one shown there and filling the display it left by the preferred display, an empty or a new workspace; or switches the named display to a hidden workspace. `swap` swaps the two displays' workspaces. With three displays the third is untouched. Core-tested on fixture A (both directions, from a display that is not focused, show all, the name prompt, preferred displays), on fixture B through the hotkey, with three displays and with one display (`lidClosed`); Engine-tested on fixture A; to be hand-checked on arrangement A (workspace-move-swap Issue 01's hand check). The lid closed during a move and identical monitors are not tested.
 - `send --window` restores a window on whichever display shows the target workspace, and `zone --window` uses the layout of the display that shows the window's workspace; both are core-tested on fixture A (`SendTests`, `PutInZoneTests`). `template` and `variant` change only the named display (`BuildModeTests."applyTemplate on fixture A changes only the display named"`), and so do `variant-add`, `variant-rename` and `variant-delete` (`VariantTests."the twins on fixture A change only the workspace the display named shows"`): a delete of the active variant restores windows only on the display that shows the workspace, and its gather takes windows only from hidden workspaces, never from the workspace the other display shows. The resolver resolves them with build mode on either display (`CommandResolverTests`). Engine-tested on one display; hand-checked on arrangement A in the release gate (item 8), not recorded yet.

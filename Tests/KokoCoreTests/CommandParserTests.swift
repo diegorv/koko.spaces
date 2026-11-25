@@ -13,9 +13,12 @@ struct CommandParserTests {
     }
 
     @Test(arguments: [
-        (["switch", "2"], switching("2")),
+        (["switch", "2", "--display", "focused"], switching("2", display: "focused")),
         (["switch", "2", "--display", "main"], switching("2", display: "main")),
-        (["switch", "Mail", "--dry-run", "--json"], switching("Mail", isDryRun: true, json: true)),
+        (
+            ["switch", "Mail", "--dry-run", "--json", "--display", "focused"],
+            switching("Mail", display: "focused", isDryRun: true, json: true)
+        ),
         (
             ["switch", "id:9", "--if-rev", "68444:13", "--display", "2"],
             switching("id:9", display: "2", ifRevision: "68444:13")
@@ -25,8 +28,8 @@ struct CommandParserTests {
             switching("2", display: "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0", isDryRun: true, json: true)
         ),
         (
-            ["switch", "--dry-run", "--if-rev", "1:2", "3", "--json"],
-            switching("3", isDryRun: true, ifRevision: "1:2", json: true)
+            ["switch", "--dry-run", "--if-rev", "1:2", "3", "--json", "--display", "main"],
+            switching("3", display: "main", isDryRun: true, ifRevision: "1:2", json: true)
         ),
     ])
     func `switch takes a workspace, a display and the mutation flags`(
@@ -280,13 +283,16 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["delete", "3", "--yes"],
-            CommandRequest.delete(workspace: "3", display: nil, isDryRun: false, ifRevision: nil), false
+            ["delete", "3", "--yes", "--display", "focused"],
+            CommandRequest.delete(workspace: "3", display: "focused", isDryRun: false, ifRevision: nil), false
         ),
-        (["delete", "3", "--dry-run"], .delete(workspace: "3", display: nil, isDryRun: true, ifRevision: nil), false),
         (
-            ["delete", "3", "--yes", "--dry-run", "--if-rev", "1:2"],
-            .delete(workspace: "3", display: nil, isDryRun: true, ifRevision: "1:2"), false
+            ["delete", "3", "--dry-run", "--display", "main"],
+            .delete(workspace: "3", display: "main", isDryRun: true, ifRevision: nil), false
+        ),
+        (
+            ["delete", "3", "--yes", "--dry-run", "--if-rev", "1:2", "--display", "2"],
+            .delete(workspace: "3", display: "2", isDryRun: true, ifRevision: "1:2"), false
         ),
         (
             ["delete", "3", "--yes", "--display", "main", "--json"],
@@ -310,20 +316,21 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["new"],
-            CommandParser.Parsed.socket(.new(name: nil, display: nil, isDryRun: false, ifRevision: nil), json: false)
+            ["new", "--display", "focused"],
+            CommandParser.Parsed.socket(
+                .new(name: nil, display: "focused", isDryRun: false, ifRevision: nil), json: false)
         ),
         (
-            ["new", "--name", "Mail"],
-            .socket(.new(name: "Mail", display: nil, isDryRun: false, ifRevision: nil), json: false)
+            ["new", "--name", "Mail", "--display", "2"],
+            .socket(.new(name: "Mail", display: "2", isDryRun: false, ifRevision: nil), json: false)
         ),
         (
             ["new", "--name", "Mail", "--display", "main", "--dry-run", "--json", "--if-rev", "1:2"],
             .socket(.new(name: "Mail", display: "main", isDryRun: true, ifRevision: "1:2"), json: true)
         ),
         (
-            ["new", "--name", " Mail "],
-            .socket(.new(name: " Mail ", display: nil, isDryRun: false, ifRevision: nil), json: false)
+            ["new", "--name", " Mail ", "--display", "main"],
+            .socket(.new(name: " Mail ", display: "main", isDryRun: false, ifRevision: nil), json: false)
         ),
         (["new", "--help"], .help),
         (["new", "--name", "  "], .usage(problem: "new needs a name that is not blank")),
@@ -345,17 +352,17 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["template", "Thirds"],
+            ["template", "Thirds", "--display", "focused"],
             CommandParser.Parsed.socket(
-                .template(name: "Thirds", display: nil, isDryRun: false, ifRevision: nil), json: false)
+                .template(name: "Thirds", display: "focused", isDryRun: false, ifRevision: nil), json: false)
         ),
         (
             ["template", "60 / 40", "--display", "main", "--dry-run", "--json", "--if-rev", "1:2"],
             .socket(.template(name: "60 / 40", display: "main", isDryRun: true, ifRevision: "1:2"), json: true)
         ),
         (
-            ["variant", "2"],
-            .socket(.variant(variant: "2", display: nil, isDryRun: false, ifRevision: nil), json: false)
+            ["variant", "2", "--display", "main"],
+            .socket(.variant(variant: "2", display: "main", isDryRun: false, ifRevision: nil), json: false)
         ),
         (
             ["variant", "--display", "2", "stacked", "--json"],
@@ -387,9 +394,10 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["save", "Reading"],
+            ["save", "Reading", "--display", "focused"],
             CommandParser.Parsed.socket(
-                .save(name: "Reading", overwrite: false, display: nil, isDryRun: false, ifRevision: nil), json: false)
+                .save(name: "Reading", overwrite: false, display: "focused", isDryRun: false, ifRevision: nil),
+                json: false)
         ),
         (
             ["save", "reading", "--overwrite", "--display", "main", "--dry-run", "--json", "--if-rev", "1:2"],
@@ -397,9 +405,9 @@ struct CommandParserTests {
                 .save(name: "reading", overwrite: true, display: "main", isDryRun: true, ifRevision: "1:2"), json: true)
         ),
         (
-            ["save", "--", "-wide-"],
+            ["save", "--display", "main", "--", "-wide-"],
             .socket(
-                .save(name: "-wide-", overwrite: false, display: nil, isDryRun: false, ifRevision: nil), json: false)
+                .save(name: "-wide-", overwrite: false, display: "main", isDryRun: false, ifRevision: nil), json: false)
         ),
         (["save", "--help"], .help),
         (["save", "Reading", "-h"], .help),
@@ -504,9 +512,9 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["variant-add", "wide"],
+            ["variant-add", "wide", "--display", "focused"],
             CommandParser.Parsed.socket(
-                .variantAdd(name: "wide", display: nil, isDryRun: false, ifRevision: nil), json: false)
+                .variantAdd(name: "wide", display: "focused", isDryRun: false, ifRevision: nil), json: false)
         ),
         (
             ["variant-rename", "2", "tall", "--display", "main", "--json"],
@@ -515,17 +523,17 @@ struct CommandParserTests {
                 json: true)
         ),
         (
-            ["variant-delete", "stacked", "--yes", "--if-rev", "68444:13"],
+            ["variant-delete", "stacked", "--yes", "--if-rev", "68444:13", "--display", "2"],
             .socket(
-                .variantDelete(variant: "stacked", display: nil, isDryRun: false, ifRevision: "68444:13"), json: false)
+                .variantDelete(variant: "stacked", display: "2", isDryRun: false, ifRevision: "68444:13"), json: false)
         ),
         (
-            ["variant-delete", "2", "--dry-run"],
-            .socket(.variantDelete(variant: "2", display: nil, isDryRun: true, ifRevision: nil), json: false)
+            ["variant-delete", "2", "--dry-run", "--display", "main"],
+            .socket(.variantDelete(variant: "2", display: "main", isDryRun: true, ifRevision: nil), json: false)
         ),
         (
-            ["variant-add", "--", "-wide-"],
-            .socket(.variantAdd(name: "-wide-", display: nil, isDryRun: false, ifRevision: nil), json: false)
+            ["variant-add", "--display", "main", "--", "-wide-"],
+            .socket(.variantAdd(name: "-wide-", display: "main", isDryRun: false, ifRevision: nil), json: false)
         ),
         (["variant-add", "--help"], .help),
         (["variant-rename", "2", "-h"], .help),
@@ -565,10 +573,10 @@ struct CommandParserTests {
 
     @Test(arguments: [
         (
-            ["seat", "com.tinyspeck.slackmacgap", "2"],
+            ["seat", "com.tinyspeck.slackmacgap", "2", "--display", "focused"],
             CommandParser.Parsed.socket(
                 .seat(
-                    app: "com.tinyspeck.slackmacgap", zone: 2, variant: nil, display: nil, isDryRun: false,
+                    app: "com.tinyspeck.slackmacgap", zone: 2, variant: nil, display: "focused", isDryRun: false,
                     ifRevision: nil), json: false)
         ),
         (
@@ -579,17 +587,20 @@ struct CommandParserTests {
                     ifRevision: nil), json: false)
         ),
         (
-            ["seat", "com.tinyspeck.slackmacgap", "1", "--variant", "Comms", "--dry-run", "--json"],
+            [
+                "seat", "com.tinyspeck.slackmacgap", "1", "--variant", "Comms", "--dry-run", "--json", "--display",
+                "main",
+            ],
             .socket(
                 .seat(
-                    app: "com.tinyspeck.slackmacgap", zone: 1, variant: "Comms", display: nil, isDryRun: true,
+                    app: "com.tinyspeck.slackmacgap", zone: 1, variant: "Comms", display: "main", isDryRun: true,
                     ifRevision: nil), json: true)
         ),
         (
-            ["unseat", "com.tinyspeck.slackmacgap", "--if-rev", "68444:13"],
+            ["unseat", "com.tinyspeck.slackmacgap", "--if-rev", "68444:13", "--display", "focused"],
             .socket(
                 .unseat(
-                    app: "com.tinyspeck.slackmacgap", variant: nil, display: nil, isDryRun: false,
+                    app: "com.tinyspeck.slackmacgap", variant: nil, display: "focused", isDryRun: false,
                     ifRevision: "68444:13"), json: false)
         ),
         (
@@ -833,5 +844,33 @@ struct CommandParserTests {
         arguments: [String], problem: String
     ) {
         expectUsage(arguments, problem: problem)
+    }
+
+    // MARK: --display is required
+
+    /// Each display-scoped command with every other argument it needs, and
+    /// no `--display`.
+    private static let displayScoped: [[String]] = [
+        ["switch", "2"], ["new", "--name", "Mail"], ["delete", "3", "--yes"], ["template", "Halves"],
+        ["variant", "2"], ["variant-add", "wide"], ["variant-rename", "2", "tall"], ["variant-delete", "2", "--yes"],
+        ["save", "Reading"], ["seat", "com.tinyspeck.slackmacgap", "2"], ["unseat", "com.tinyspeck.slackmacgap"],
+    ]
+
+    @Test(arguments: displayScoped, [false, true])
+    func `a display-scoped command without --display is a usage error, also with --dry-run`(
+        arguments: [String], isDryRun: Bool
+    ) {
+        expectUsage(arguments + (isDryRun ? ["--dry-run"] : []), problem: "\(arguments[0]) needs --display")
+    }
+
+    @Test(arguments: displayScoped)
+    func `a display-scoped command's --help needs no --display`(arguments: [String]) {
+        #expect(CommandParser.parse(arguments + ["--help"]) == .help)
+        #expect(CommandParser.parse([arguments[0], "-h"]) == .help)
+    }
+
+    @Test(arguments: ["focused", "main", "2", displayKey])
+    func `switch takes each kind of display selector`(display: String) {
+        #expect(CommandParser.parse(["switch", "2", "--display", display]) == Self.switching("2", display: display))
     }
 }

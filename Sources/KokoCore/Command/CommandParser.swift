@@ -2,6 +2,15 @@ import Foundation
 
 /// Classifies the `koko` arguments before any I/O, so help, usage errors
 /// and `--version` work with koko closed.
+///
+/// Every display-scoped command (`switch`, `move-workspace`, `swap`,
+/// `delete`, `new`, `template`, `variant`, `save`, `variant-add`,
+/// `variant-rename`, `variant-delete`, `seat`, `unseat`) requires
+/// `--display`, with a dry run too: the focused display is inferred and
+/// `--if-rev` does not guard it, so the CLI names it (`--display focused`).
+/// Only the parser requires it: `CommandRequest`'s `display` stays optional,
+/// and the resolver still reads nil as `focused`, for requests the Engine
+/// and the tests build directly.
 package enum CommandParser {
     package enum Parsed: Equatable, Sendable {
         /// Print the help on standard output and exit 0.
@@ -62,7 +71,7 @@ package enum CommandParser {
         }
     }
 
-    /// `switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`,
+    /// `switch <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]`,
     /// the flags in any order.
     private static func parseSwitch(_ arguments: [String]) -> Parsed {
         if arguments.contains("--help") || arguments.contains("-h") { return .help }
@@ -76,8 +85,9 @@ package enum CommandParser {
         case 1: break
         default: return .usage(problem: "switch takes one workspace: \(flags.operands.joined(separator: " "))")
         }
+        guard let display = flags.values["--display"] else { return .usage(problem: "switch needs --display") }
         let request = CommandRequest.switch(
-            workspace: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
+            workspace: flags.operands[0], display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
@@ -231,7 +241,7 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
-    /// `delete <workspace> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `delete <workspace> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
     /// `--yes` is the confirmation, so without it only a dry run goes through.
     private static func parseDelete(_ arguments: [String]) -> Parsed {
         if arguments.contains("--help") || arguments.contains("-h") { return .help }
@@ -248,8 +258,9 @@ package enum CommandParser {
         default: return .usage(problem: "delete takes one workspace: \(flags.operands.joined(separator: " "))")
         }
         guard flags.isConfirmed || flags.isDryRun else { return .usage(problem: "delete needs --yes") }
+        guard let display = flags.values["--display"] else { return .usage(problem: "delete needs --display") }
         let request = CommandRequest.delete(
-            workspace: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
+            workspace: flags.operands[0], display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
@@ -268,7 +279,7 @@ package enum CommandParser {
         return .socket(.showAll(isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"]), json: flags.json)
     }
 
-    /// `new [--name <name>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
     /// A name that is blank once trimmed is refused here, as for `rename`;
     /// any other name is sent as typed, and the core trims it.
     private static func parseNew(_ arguments: [String]) -> Parsed {
@@ -285,13 +296,14 @@ package enum CommandParser {
         if let name, name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return .usage(problem: "new needs a name that is not blank")
         }
+        guard let display = flags.values["--display"] else { return .usage(problem: "new needs --display") }
         let request = CommandRequest.new(
-            name: name, display: flags.values["--display"], isDryRun: flags.isDryRun,
+            name: name, display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 
-    /// `template <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `template <name> --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
     /// After `--`, a name that starts with `-` is a name.
     private static func parseTemplate(_ arguments: [String]) -> Parsed {
         if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
@@ -305,13 +317,14 @@ package enum CommandParser {
         case 1: break
         default: return .usage(problem: "template takes one name: \(flags.operands.joined(separator: " "))")
         }
+        guard let display = flags.values["--display"] else { return .usage(problem: "template needs --display") }
         let request = CommandRequest.template(
-            name: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
+            name: flags.operands[0], display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 
-    /// `variant <name|n> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `variant <name|n> --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
     /// After `--`, a name that starts with `-` is a name.
     private static func parseVariant(_ arguments: [String]) -> Parsed {
         if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
@@ -325,13 +338,14 @@ package enum CommandParser {
         case 1: break
         default: return .usage(problem: "variant takes one name or number: \(flags.operands.joined(separator: " "))")
         }
+        guard let display = flags.values["--display"] else { return .usage(problem: "variant needs --display") }
         let request = CommandRequest.variant(
-            variant: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
+            variant: flags.operands[0], display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 
-    /// `save <name> [--overwrite] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `save <name> [--overwrite] --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
     /// A name that is blank once trimmed is refused here, as for `rename`;
     /// any other name is sent as typed, and the settings trim it. After
     /// `--`, a name that starts with `-` is a name.
@@ -353,8 +367,9 @@ package enum CommandParser {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return .usage(problem: "save needs a name that is not blank")
         }
+        guard let display = flags.values["--display"] else { return .usage(problem: "save needs --display") }
         let request = CommandRequest.save(
-            name: name, overwrite: flags.isOverwrite, display: flags.values["--display"], isDryRun: flags.isDryRun,
+            name: name, overwrite: flags.isOverwrite, display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
@@ -431,7 +446,7 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
-    /// `variant-add <name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `variant-add <name> --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
     /// A name that is blank once trimmed is refused here, as for `rename`;
     /// any other name is sent as typed, and the core trims it. After `--`,
     /// a name that starts with `-` is a name.
@@ -449,13 +464,14 @@ package enum CommandParser {
         }
         let name = flags.operands[0]
         guard !isBlank(name) else { return .usage(problem: "variant-add needs a name") }
+        guard let display = flags.values["--display"] else { return .usage(problem: "variant-add needs --display") }
         let request = CommandRequest.variantAdd(
-            name: name, display: flags.values["--display"], isDryRun: flags.isDryRun,
+            name: name, display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 
-    /// `variant-rename <name|n> <new-name> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `variant-rename <name|n> <new-name> --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
     /// A new name that is blank once trimmed is refused here; any other is
     /// sent as typed. After `--`, a name that starts with `-` is a name.
     private static func parseVariantRename(_ arguments: [String]) -> Parsed {
@@ -475,13 +491,14 @@ package enum CommandParser {
         }
         let name = flags.operands[1]
         guard !isBlank(name) else { return .usage(problem: "variant-rename needs a name") }
+        guard let display = flags.values["--display"] else { return .usage(problem: "variant-rename needs --display") }
         let request = CommandRequest.variantRename(
-            variant: flags.operands[0], name: name, display: flags.values["--display"], isDryRun: flags.isDryRun,
+            variant: flags.operands[0], name: name, display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 
-    /// `variant-delete <name|n> --yes [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `variant-delete <name|n> --yes --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
     /// `--yes` is the confirmation, as for `delete`, so without it only a
     /// dry run goes through. After `--`, a name that starts with `-` is a
     /// name.
@@ -501,13 +518,14 @@ package enum CommandParser {
             return .usage(problem: "variant-delete takes one name or number: \(flags.operands.joined(separator: " "))")
         }
         guard flags.isConfirmed || flags.isDryRun else { return .usage(problem: "variant-delete needs --yes") }
+        guard let display = flags.values["--display"] else { return .usage(problem: "variant-delete needs --display") }
         let request = CommandRequest.variantDelete(
-            variant: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
+            variant: flags.operands[0], display: display, isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 
-    /// `seat <bundle-id> <zone> [--variant <name|n>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`,
+    /// `seat <bundle-id> <zone> [--variant <name|n>] --display <display> [--dry-run] [--if-rev <revision>] [--json]`,
     /// the zone a whole number of 1 or more with no upper cap, as for `zone`.
     private static func parseSeat(_ arguments: [String]) -> Parsed {
         if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
@@ -526,13 +544,14 @@ package enum CommandParser {
         guard let zone = wholeNumber(flags.operands[1]) else {
             return .usage(problem: "seat needs a zone number of 1 or more: \(flags.operands[1])")
         }
+        guard let display = flags.values["--display"] else { return .usage(problem: "seat needs --display") }
         let request = CommandRequest.seat(
-            app: flags.operands[0], zone: zone, variant: flags.values["--variant"], display: flags.values["--display"],
+            app: flags.operands[0], zone: zone, variant: flags.values["--variant"], display: display,
             isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 
-    /// `unseat <bundle-id> [--variant <name|n>] [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `unseat <bundle-id> [--variant <name|n>] --display <display> [--dry-run] [--if-rev <revision>] [--json]`.
     private static func parseUnseat(_ arguments: [String]) -> Parsed {
         if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
         let flags: MutationFlags
@@ -546,8 +565,9 @@ package enum CommandParser {
         default: return .usage(problem: "unseat takes one bundle id: \(flags.operands.joined(separator: " "))")
         }
         if let problem = bundleIDProblem(flags.operands[0]) { return .usage(problem: problem) }
+        guard let display = flags.values["--display"] else { return .usage(problem: "unseat needs --display") }
         let request = CommandRequest.unseat(
-            app: flags.operands[0], variant: flags.values["--variant"], display: flags.values["--display"],
+            app: flags.operands[0], variant: flags.values["--variant"], display: display,
             isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }

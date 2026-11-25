@@ -285,7 +285,7 @@ struct LiveCommandSocketTests {
         #expect(server.start())
         let macBook = OwnerDisplays.macBookID.key
 
-        let away = await Self.runKoko(["switch", "3", "--json"], path)
+        let away = await Self.runKoko(["switch", "3", "--display", "focused", "--json"], path)
         await engine.waitForEffects()
         let start = windowSystem.calls.count
         let back = await Self.runKoko(["switch", "1", "--display", macBook], path)
