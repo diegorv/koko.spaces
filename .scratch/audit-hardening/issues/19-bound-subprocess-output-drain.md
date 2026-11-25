@@ -1,0 +1,22 @@
+# 19: Subprocess timeout also bounds output drainage
+
+**What to build:** A process call finishes within its documented total bound even when a descendant keeps stdout or stderr open after the direct child exits or times out.
+
+**Blocked by:** None (can start immediately).
+
+**Status:** ready-for-agent
+
+**Priority:** P2
+
+## Evidence and scope
+
+The audit used the production process wrapper, unchanged guard and real inert child/grandchild processes. With a 200 ms timeout, the direct child terminated around 203 ms but the call remained pending until a retained pipe closed around two seconds. The existing code has no drain deadline. This is separate from real-e2e Issue 26's pre-drain logging fix, which must remain intact.
+
+## Acceptance criteria
+
+- [ ] Start with bounded, self-cleaning real subprocess fixtures separately retaining stdout and stderr, plus a normal closed-stream control; exercise the production wrapper without bypassing its guard.
+- [ ] Define and enforce a total completion bound covering child termination and output drainage, preserving the full existing one-second release opportunity after SIGTERM before SIGKILL escalation.
+- [ ] Stop/cancel owned readers and timers on expiry instead of merely racing a promise and leaving work behind; retain available output and explicitly report incomplete/truncated collection.
+- [ ] Bound accumulated output so a drain limit is not defeated by unlimited buffering; specify the limit and test its controlled result without an OOM stress test.
+- [ ] Preserve exit/signal/timeout information and accurate pre-drain log timing. Consumers can report timeout instead of waiting indefinitely for EOF.
+- [ ] Ensure fixture descendants self-terminate and verify cleanup. Do not launch native input helpers or owner apps for these regressions.

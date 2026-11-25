@@ -1,0 +1,23 @@
+# 05: Defaults uncertainty never authorizes destructive recovery
+
+**What to build:** Failure to capture or inspect defaults is reported as uncertainty, never as proof that the owner's defaults domain was absent. A run does not start destructive setup without a trustworthy backup.
+
+**Blocked by:** None (can start immediately).
+
+**Status:** ready-for-agent
+
+**Priority:** P1
+
+## Evidence and scope
+
+Production-code probes converted nonzero exits, timeouts and destination failures into an absent-domain manifest, then authorized deletion during restore. A failed displaced export was also ignored. This corrects real-e2e Issue 02's original nonzero-means-absent contract; that earlier specification is not sufficient evidence of safe absence detection.
+
+## Acceptance criteria
+
+- [ ] Use production process/result handling with injected children to distinguish successful readable capture, positively established absence and unknown/failure.
+- [ ] Reject timeout, signal termination, spawn error, unclassified nonzero exit, missing output and unreadable output before publishing a completed backup. Include an exit-zero result marked timed out.
+- [ ] Prove at the session boundary that rejected capture prevents fresh-state removal, seeding and scenario execution; preserve the existing cleanup for a previously running Koko.
+- [ ] Establish absence through documented, discriminating evidence. Until such evidence is verified, fail closed with an actionable diagnostic rather than treating generic status/stderr as absence.
+- [ ] Before defaults import or deletion, successfully preserve the current domain or establish its absence. Inspection/preservation failure performs neither mutation and leaves recovery pending.
+- [ ] Treat legacy absent-domain records without trustworthy evidence conservatively; they alone cannot authorize deletion.
+- [ ] Verify success, failure and retry with temporary homes and fake processes; do not run defaults operations against the owner's live domain as an automated regression.

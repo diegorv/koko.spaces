@@ -1,0 +1,24 @@
+# 11: An accepted free placement supersedes older pending moves
+
+**What to build:** An older move still waiting in an app's effect queue cannot undo a later accepted free placement for that window.
+
+**Blocked by:** None (can start immediately).
+
+**Status:** ready-for-agent
+
+**Priority:** P2
+
+## Evidence and scope
+
+Production reducer/dispatcher probes held one window's restore, queued another window's restore and accepted a later free drop returning no replacement effect. The old queued restore subsequently moved the dropped window back. Its newer placement survived and a later workspace switch recovered it; permanent placement loss was not established.
+
+Related contracts: daily-workflow-gaps Issue 14 and existing latest-effect coalescing. This ticket covers pending work, not a promise to recall an already-issued native operation.
+
+## Acceptance criteria
+
+- [ ] Start with a regression proving the target's old move is pending, not executing, behind a gated call; accept a free drop through Engine pointer handling, drain and assert the old target move never reaches the window system.
+- [ ] Supersede obsolete pending work before the accepted intent's persistence await can let that work escape. Keep physical replacement effects ordered after required persistence.
+- [ ] Preserve the dropped physical frame, recorded shown frame and free placement; subsequent observations and an away/back switch retain the accepted placement.
+- [ ] Cover effect-free free resize and cross-display free placement where they use the same acceptance contract; unaccepted gestures do not invalidate work.
+- [ ] Preserve unrelated windows' effects, current-operation completion, snap/bar-correction replacement effects and pending/current/landed-move observation protections.
+- [ ] Document and test the distinction for an already-started move. Do not silently expand this ticket into corrective convergence for in-flight native operations.

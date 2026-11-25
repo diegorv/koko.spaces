@@ -1,0 +1,25 @@
+# 15: Revoked Accessibility refuses unavailable window actions
+
+**What to build:** Window-moving user actions cannot change the desk's membership or visibility after Accessibility is revoked, including actions from a still-open build panel, an existing confirmation or the event queue.
+
+**Blocked by:** None (can start immediately).
+
+**Status:** ready-for-agent
+
+**Priority:** P2
+
+## Evidence and scope
+
+Gather remains available after revocation and can mark a parked window shown while its restore is dropped. A Delete confirmation opened while trusted can likewise pass its desk-currentness check after revocation. Regrant deliberately does not replay dropped effects; keep that policy rather than adding automatic repair.
+
+Related contracts: permissions/setup and mvp-01-hardening Issue 03. The ordinary Delete controls are already disabled when untrusted; the missing execution-time check is essential.
+
+## Acceptance criteria
+
+- [ ] Reproduce Gather with a seated app in a hidden workspace, revoke trust, invoke the action and verify membership, visibility, placements and persisted desk remain unchanged.
+- [ ] Open a destructive confirmation while trusted, revoke before confirming, and refuse its window-moving mutation even when its target is otherwise still current.
+- [ ] Recheck availability when queued user intents execute; hiding/disabling UI alone does not satisfy this requirement.
+- [ ] Cover related movement-producing build/template/variant actions through their actual admission routes, with user-visible refusal consistent with existing unavailable-action behavior.
+- [ ] Preserve harmless naming/storage edits, reads, Done and the existing explicit Quit policy. Settings edits that cause movement must not silently mutate the desk through the same bypass.
+- [ ] Preserve existing CLI trust refusal and report-only regrant behavior. Do not introduce automatic replay or repair on regrant.
+- [ ] Test accepted actions while trusted and refusals while untrusted with fake services, including persistence assertions rather than only checking zero window calls.

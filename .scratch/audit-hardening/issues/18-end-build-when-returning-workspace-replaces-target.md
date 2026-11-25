@@ -1,0 +1,24 @@
+# 18: End build mode when replug replaces its workspace
+
+**What to build:** When returning-workspace assignment replaces the workspace on the build display, build mode ends instead of silently redirecting its panel and later edits to the replacement workspace.
+
+**Blocked by:** None (can start immediately).
+
+**Status:** ready-for-agent
+
+**Priority:** P2
+
+## Evidence and scope
+
+The build-context check runs before held-workspace takeback. The valid scenario uses an empty survivor that automatically holds the disconnected display's workspace, then enters build mode before replug. Manually switching away/back clears the hold and is not an equivalent reproduction.
+
+Follow-up to mvp-03-multi-display Issue 14 and the archived modes audit. It does not depend on the planned zone layout editor and does not change intentional free Shift-drop ownership during replug.
+
+## Acceptance criteria
+
+- [ ] Reproduce automatic takeover, build entry and replug; the returning workspace goes back, the survivor receives its normal replacement, and build mode ends as Done would.
+- [ ] Verify normal view, cleared build display, closed build-owned template/variant prompts and absent build panel/overlay through Engine observation handling.
+- [ ] Cover mouse button up/down: context cleanup happens even when physical desk reassertion remains deferred until release.
+- [ ] Cover previous-workspace replacement and fallback assignment while preserving all workspaces and completed edits.
+- [ ] Keep building when the connected build display retains the same workspace, including resolution/main-display changes and changes on another display.
+- [ ] Preserve explicit owner claims, returning/held rules and previous-workspace bookkeeping. Do not exempt build mode from takeback or add a new confirmation policy.

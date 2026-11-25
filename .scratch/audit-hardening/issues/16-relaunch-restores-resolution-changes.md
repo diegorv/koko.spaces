@@ -1,0 +1,22 @@
+# 16: Relaunch restores windows after an offline resolution change
+
+**What to build:** When a connected display changes resolution while Koko is stopped, relaunch places shown windows at their mapped free placements or new zone frames rather than merely recording moves it never executes.
+
+**Blocked by:** None (can start immediately).
+
+**Status:** ready-for-agent
+
+**Priority:** P2
+
+## Evidence and scope
+
+Production-core probes showed runtime observation emitting the required restores while relaunch discarded them. A later observation overwrote a mapped free placement with the unmoved physical frame; a zoned window recovered only after switching away/back. Follow-up to mvp-03-multi-display Issue 07, not a change to the established resolution policy.
+
+## Acceptance criteria
+
+- [ ] Persist a desk, change a connected display's resolution while stopped, and relaunch with unchanged physical frames; free windows receive proportional mapping and zoned windows receive new zone frames.
+- [ ] Verify launch effects through a fake window system, then subsequent observations, persistence round-trip and another launch/switch. State-only frame assertions are insufficient.
+- [ ] Compute final launch restores consistently with first-variant selection and settings adoption; no duplicate/obsolete restore overrides the final arrangement.
+- [ ] Preserve ordinary shown-window positions on unchanged-display relaunch, hidden-workspace parking, membership, rescue and bar constraints.
+- [ ] Keep minimized, hidden-app and fullscreen windows left alone, and retain accordion restoration behavior.
+- [ ] Add failing free and ordinary-zoned regressions that cannot be masked by a variant reset independently generating a restore.
