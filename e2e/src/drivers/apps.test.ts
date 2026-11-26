@@ -10,6 +10,7 @@ import type { KokoLife } from "../safety/koko-life";
 import type { Paths } from "../safety/paths";
 import { makeExecutor, restorePlan, type PlanStep, type Sink } from "../safety/restore";
 import { AppRefused, AppStepFailed, createApps, preflightInfo, type AppsKh } from "./apps";
+import { KhFailed } from "./kh";
 import type { KhApp, KhUnsavedWindow, KhWindow } from "./kh-types";
 import { createRegistry, type Entry, type OwnedApp, type OwnedWindow } from "./registry";
 
@@ -26,7 +27,7 @@ function lstartAt(ms: number): string {
 }
 
 type FProc = { pid: number; bundle: string | null; lstart: string; args: string; ppid: number; comm: string };
-type FWin = { id: number; pid: number; title: string; layer: number; onscreen?: boolean; sheet?: boolean; dialog?: boolean; edited?: boolean; subrole?: string };
+type FWin = { id: number; pid: number; title: string; layer: number; onscreen?: boolean; ax?: boolean; sheet?: boolean; dialog?: boolean; edited?: boolean; subrole?: string };
 type QuitReaction = "quit" | "dialog" | "automation" | "ignore";
 
 /** Owner apps running before the run, by key, each with one window. */
@@ -80,8 +81,12 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
     closeLagMs: new Map<number, number>(),
     /** Windows a `kh close` orders out but leaves in the CG list. */
     closeOrdersOut: new Set<number>(),
+    /** Windows a `kh close` orders out and takes out of their app's AX windows, but leaves in the CG list. */
+    closeDropsAx: new Set<number>(),
     /** Windows that go while `kh unsaved` reads them, just after the close cap. */
     goneAtUnsaved: new Set<number>(),
+    /** Pids that exit just as `kh unsaved` reads them, which kh then answers "not found". */
+    exitAtUnsaved: new Set<number>(),
   };
   // Closes in flight: each window goes once the clock reaches `at`.
   const closing: { id: number; at: number }[] = [];
@@ -201,6 +206,7 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
       const lag = state.closeLagMs.get(id);
       if (state.closeBlocks.has(id)) w.sheet = true;
       else if (state.closeOrdersOut.has(id)) w.onscreen = false;
+      else if (state.closeDropsAx.has(id)) Object.assign(w, { onscreen: false, ax: false });
       else if (lag !== undefined) closing.push({ id, at: clock.now() + lag });
       else wins.splice(wins.indexOf(w), 1);
     },
@@ -211,8 +217,12 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
     },
     async appUnsaved(pid: number) {
       order.push(`kh unsaved ${pid}`);
+      if (state.exitAtUnsaved.has(pid)) {
+        remove(pid);
+        throw new KhFailed(`kh app unsaved --pid ${pid} failed: not found`, null);
+      }
       const windows: KhUnsavedWindow[] = wins
-        .filter((w) => w.pid === pid)
+        .filter((w) => w.pid === pid && w.ax !== false)
         .map((w) => ({
           id: w.id, subrole: w.subrole ?? "AXStandardWindow", sheet: w.sheet === true, dialog: w.dialog === true,
           edited: w.edited ?? null, editedAttr: w.edited === undefined ? null : "AXDocumentEdited",
@@ -544,7 +554,7 @@ describe("drivers/apps", () => {
     // Live run 2, runs 6 and 7: the logs cannot tell a window still open from one ordered out and still listed.
     const listed = await h.apps.newWindow("chrome", "c3");
     h.state.closeOrdersOut.add(listed.cg);
-    expect((await thrown(h.apps.closeWindow(listed))).message).toBe(`window ${listed.cg} of Google Chrome did not close within 10 s; it is off screen (minimized, on another Space or ordered out) but still in the window list`);
+    expect((await thrown(h.apps.closeWindow(listed))).message).toBe(`window ${listed.cg} of Google Chrome did not close within 10 s; it is off screen but still among Google Chrome's AX windows (minimized or ordered out)`);
 
     // A window that goes between the last poll and the leftover line is not called on screen.
     const late = await h.apps.newWindow("chrome", "c4");
@@ -555,6 +565,31 @@ describe("drivers/apps", () => {
     const finder = await h.apps.newWindow("finder", "f1");
     h.state.closeLagMs.set(finder.cg, 5_000);
     expect((await thrown(h.apps.closeWindow(finder))).message).toBe(`window ${finder.cg} of Finder did not close within 3 s; it is still on screen`);
+  });
+
+  test("a Chrome window that is ordered out and gone from AX counts as closed while still in the CG list", async () => {
+    // Live run 2, run 8: Chrome kept a closed window in the CG list, off screen, for minutes.
+    const h = desk({ owner: ["chrome"] });
+    await h.start();
+    const w = await h.apps.newWindow("chrome", "c1");
+    h.state.closeDropsAx.add(w.cg);
+    const from = h.clock.now();
+    expect(await h.apps.closeWindow(w)).toBe("closed");
+    expect(h.clock.now() - from).toBeLessThan(1_000);
+    expect(h.wins.some((x) => x.id === w.cg)).toBe(true);
+    // The teardown's close of the same window sends no second `kh close`, which kh would answer "not found".
+    expect(await h.apps.closeWindow(w)).toBe("already gone");
+    expect(sent(h.order, `kh close ${w.cg}`)).toHaveLength(1);
+  });
+
+  test("a minimized window (off screen, still in AX) does not count as closed", async () => {
+    const h = desk({ owner: ["chrome"] });
+    await h.start();
+    const w = await h.apps.newWindow("chrome", "c1");
+    (h.wins.find((x) => x.id === w.cg) as FWin).onscreen = false;
+    h.state.closeLagMs.set(w.cg, Number.POSITIVE_INFINITY);
+    expect((await thrown(h.apps.closeWindow(w))).message).toBe(`window ${w.cg} of Google Chrome did not close within 10 s; it is off screen but still among Google Chrome's AX windows (minimized or ordered out)`);
+    expect(sent(h.order, `kh close ${w.cg}`)).toHaveLength(1);
   });
 
   test("a VS Code opened with `code -n` in a step that then fails is quit by the teardown, and Leftovers names it if the quit fails", async () => {
@@ -709,6 +744,17 @@ describe("drivers/apps", () => {
     expect(h.order).toContain("open -n -g /w/e2e/.build/KokoE2EWindow.app --args --title koko-e2e-sink --frame -242,-1050,400,300");
     expect(h.registry.entries().map((e) => e.kind)).toEqual(["tmpdir", "pid", "window"]);
     expect(await h.apps.closeWindow(w)).toBe("closed");
+  });
+
+  test("a window whose process exits between the CG read and the AX read of the close wait counts as closed", async () => {
+    // KokoE2EWindow quits with its last window, so the hotkey sink's pid can be gone by the AX read.
+    const h = desk();
+    await h.start();
+    const w = await h.apps.newWindow("koko-e2e-window", "koko-e2e-sink");
+    h.state.closeOrdersOut.add(w.cg);
+    h.state.exitAtUnsaved.add(w.pid);
+    expect(await h.apps.closeWindow(w)).toBe("closed");
+    expect(sent(h.order, `kh unsaved ${w.pid}`)).toHaveLength(1);
   });
 
   test("no driver source names an app by name, kills by name or runs agent-desktop headed", () => {

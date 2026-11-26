@@ -10,7 +10,7 @@ import { stable, until } from "../core/poll";
 import type { Proc, RunResult } from "../core/proc";
 import { catalog, protectedBundles, rowOfBundle, type AppKey, type AppRow, type CheckInput } from "./app-catalog";
 import type { KhRect } from "./kh-types";
-import type { Kh } from "./kh";
+import { KhFailed, type Kh } from "./kh";
 import type { OwnedApp, OwnedWindow, Registry, StartApp } from "./registry";
 
 /** A call the app's policy or protection forbids; nothing was sent. */
@@ -234,20 +234,34 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       refuseProtected(row, "closed");
       if (w.cameWithLaunch) throw new AppRefused(`window ${w.cg} came with the launch of ${row.name}; it goes only when the suite quits the app`);
       const listed = async () => (await kh.windows({ pid: w.pid })).find((x) => x.id === w.cg);
-      if ((await listed()) === undefined || !(await registry.stillSame(w))) return "already gone";
+      // Live run 2, run 8: Chrome orders a closed window out and drops it from AX at once, but keeps it in the CG
+      // list for minutes. A minimized window is off screen too, and stays in AX.
+      const isClosed = async (): Promise<boolean> => {
+        const cg = await listed();
+        if (cg === undefined) return true;
+        if (cg.onscreen) return false;
+        try {
+          return !(await kh.appUnsaved(w.pid)).windows.some((x) => x.id === w.cg);
+        } catch (e) {
+          // kh answers "not found" once the pid has exited (KokoE2EWindow quits with its last window).
+          if (e instanceof KhFailed && ((await listed()) === undefined || (await registry.lstartOf(w.pid)) !== w.lstart)) return true;
+          throw e;
+        }
+      };
+      if ((await isClosed()) || !(await registry.stillSame(w))) return "already gone";
       await kh.close(w.cg);
-      const gone = await wait(async () => ((await listed()) === undefined ? true : undefined), closeCapMs(row), `window ${w.cg} to close`);
+      const gone = await wait(async () => ((await isClosed()) ? true : undefined), closeCapMs(row), `window ${w.cg} to close`);
       if (gone.ok) return "closed";
       const sheet = (await kh.appUnsaved(w.pid)).windows.some((x) => x.id === w.cg && (x.sheet || x.dialog));
       if (sheet) return "blocked";
-      // A window still open and one ordered out but kept in the CG list (which `kh windows list` reads whole) both
-      // stay listed; the leftover line says which (live run 2, runs 6 and 7: a suite Chrome window, gone later).
+      // A window still on screen, and one off screen that its app's AX windows still hold, both count as open;
+      // the leftover line says which.
       const last = await listed();
       const where =
         last === undefined
           ? "it closed just after the cap"
           : last.onscreen === false
-            ? "it is off screen (minimized, on another Space or ordered out) but still in the window list"
+            ? `it is off screen but still among ${row.name}'s AX windows (minimized or ordered out)`
             : "it is still on screen";
       throw new AppStepFailed(`window ${w.cg} of ${row.name} did not close within ${closeCapMs(row) / 1000} s; ${where}`);
     },
