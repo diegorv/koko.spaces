@@ -36,3 +36,7 @@
 ### 2026-11-25 deliver (branch issue/29-p07-misses-github-desktop-and-chrome-and-p01-misses-a-hotkey-in-both-modes)
 
 P07 records why a grab found no point and how a refused drag trailed, checks the follow at the drag's end and closes kh's `tear_off` windows; P01 records whether each hotkey line came in time, late or never; the hotkey canary re-asserts once more before `hotkeys_not_armed`. Reviews: round 1 CHANGES_REQUESTED, fix round ran, round 2 APPROVED with no findings. Full suite passed: swift 1312 tests, bun 337 pass 1 skip 0 fail, typecheck clean. The live probe re-run stays with the owner.
+
+- 2026-11-25, probe run 1f (`~/Library/Application Support/koko-spaces-e2e/runs/20261125-225528-36dd694/report.md`, `main` at 36dd694, CHECK, 170 s, every Leftovers line "none", run unattended with the owner's leave). Not committed: `main` keeps run 1e's `probed.md` and catalog, which hold P05's "Doesn't fit" (this run lost it). The owner decides in [Issue 30](30-probe-answers-change-from-one-run-to-the-next.md).
+  - P07, 4 of 10 (VS Code, Chrome, kitty, Todoist edge). GitHub Desktop (frame `735,87 960×869`): every point tried was under window 427809 ("window 427809 on top"), so another window covers its title bar. Chrome (suite window): a point at (735,107.5) `AXGroup`, but the drag `moved: nothing` and was refused `window_not_following`.
+  - P01: `flags` 3 of 3 (103, 65, 50 ms), each line "in time".
