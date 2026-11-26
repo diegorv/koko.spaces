@@ -1,0 +1,300 @@
+// Test-only: a run's ports for the desk fixtures' self-tests. koko is the real koko driver behind the real
+// guard and proc, on a FakeMac whose koko CLI answers from a mutable schema-6 state that rename, new,
+// template, send, zone and switch change; every argv is recorded. kh, the apps driver, desktop and the
+// events log are small fakes on the same FakeClock, and the AX frames follow koko's zones.
+import { readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { SEED_TEMPLATES } from "../../scenarios/fixtures";
+import { until } from "../core/poll";
+import type { T } from "../dsl/scenario";
+import { catalog, type AppKey } from "../drivers/app-catalog";
+import type { Apps } from "../drivers/apps";
+import type { Desktop } from "../drivers/desktop";
+import type { Kh } from "../drivers/kh";
+import type { KhApp, KhDisplay, KhFrame, KhRect, KhWindow } from "../drivers/kh-types";
+import { createKoko } from "../drivers/koko";
+import type { OwnedWindow } from "../drivers/registry";
+import { parseMessage, type Events, type LogLine } from "../oracles/events";
+import { accordionRect, zoneRect, type Fractions } from "../oracles/frames";
+import { parseState, type KokoState, type KWindow, type KWorkspace } from "../oracles/state";
+import { FakeMac } from "../safety/fake-mac";
+import type { SafetyPort } from "../safety/session";
+
+export const MB = "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0";
+export const AW = "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0";
+
+/** macOS's view of arrangement A: the sanity table's frames before koko's 54 pt inset. */
+export const khDisplays: KhDisplay[] = [
+  { cgId: 1, uuid: MB.slice(0, -2), main: true, name: "Built-in Retina Display", frame: { x: 0, y: 0, w: 1470, h: 956 }, visible: { x: 0, y: 33, w: 1470, h: 857 } },
+  { cgId: 2, uuid: AW.slice(0, -2), main: false, name: "AW2724HF", frame: { x: -242, y: -1080, w: 1920, h: 1080 }, visible: { x: -242, y: -1050, w: 1920, h: 1050 } },
+];
+
+const testdata = join(import.meta.dir, "testdata");
+export const stateFile = (name: "fresh" | "morning"): KokoState => parseState(readFileSync(join(testdata, `state-${name}.json`), "utf8"));
+
+const inset = 54;
+const builtIn: Record<string, { zones: Fractions[]; accordions: { zone: number; direction: "horizontal" | "vertical" }[] }> = {
+  Halves: { zones: [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }], accordions: [] },
+  Full: { zones: [{ x: 0, y: 0, w: 1, h: 1 }], accordions: [] },
+};
+const toKh = (r: { x: number; y: number; width: number; height: number }): KhRect => ({ x: r.x, y: r.y, w: r.width, h: r.height });
+const pidOf: Partial<Record<AppKey, number>> = { vscode: 70001, chrome: 53631, claude: 18905 };
+
+/** The events log a fake koko writes to, on the run's clock. */
+class FakeEvents implements Events {
+  readonly buffer: LogLine[] = [];
+  constructor(private readonly clock: FakeMac["clock"]) {}
+  emit(message: string): void {
+    this.buffer.push({ at: this.clock.now(), message, raw: message, event: parseMessage(message) });
+  }
+  async start(): Promise<void> {}
+  async stop(): Promise<void> {}
+  mark = (): number => this.clock.now();
+  lines = (): LogLine[] => [...this.buffer];
+  slice = (from: number, to: number): LogLine[] => this.buffer.filter((l) => l.at >= from && l.at < to);
+  async waitFor(pattern: RegExp, w: { after: number; capMs: number }): Promise<boolean> {
+    const seen = await until(async () => (this.buffer.some((l) => l.at >= w.after && pattern.test(l.message)) ? true : undefined), { everyMs: 100, capMs: w.capMs, what: String(pattern), clock: this.clock });
+    return seen.ok;
+  }
+}
+
+export class FakeRun {
+  readonly mac = new FakeMac();
+  readonly clock = this.mac.clock;
+  state: KokoState;
+  /** windowID → AX frame; zoned windows follow their zone after every mutation. */
+  readonly frames = new Map<number, KhRect>();
+  /** kh, apps and safety calls, as short lines. */
+  readonly calls: string[] = [];
+  /** Where a new window of each app opens; the MacBook when not listed. */
+  opensOn: Partial<Record<AppKey, "MB" | "AW">> = {};
+  /** The templates the fake seed holds. */
+  seedTemplates = SEED_TEMPLATES;
+  /** The state a fresh start leaves. */
+  freshState: () => KokoState = () => stateFile("fresh");
+  readonly events: FakeEvents;
+  private rev: number;
+  private nextId = 900;
+  private readonly guard;
+  private readonly bin: string;
+
+  constructor(start: KokoState) {
+    this.state = start;
+    this.rev = Number(start.revision?.split(":")[1] ?? 1);
+    this.events = new FakeEvents(this.clock);
+    this.guard = { backupHeld: true, pendingDir: this.mac.paths.pending, ownerStateLive: false };
+    this.bin = realpathSync(this.mac.paths.kokoCli);
+    this.mac.koko.state = () => JSON.stringify({ ...this.state, revision: `68444:${this.rev}` });
+    this.mac.koko.reply = (args) => this.reply(args);
+    this.layout();
+  }
+
+  readonly koko = () => createKoko({ proc: this.mac.proc(() => this.guard), clock: this.clock, paths: this.mac.paths });
+
+  /** The koko mutations sent, as `send 3 --window 41`, without the program and `--json`. */
+  mutations(): string[] {
+    return this.kokoArgv().map((a) => a.filter((x) => x !== "--json").join(" "));
+  }
+  /** Every koko mutation argv after the program, `--json` included. */
+  kokoArgv(): string[][] {
+    return this.mac.calls.filter((c) => c[0] === this.bin && c[2] === "--json").map((c) => c.slice(1));
+  }
+
+  windows(): KWindow[] {
+    return this.state.workspaces.flatMap((w) => w.windows);
+  }
+
+  t(): T {
+    const koko = this.koko();
+    return {
+      clock: this.clock,
+      ports: { koko, kh: this.kh, apps: this.apps, desktop: this.desktop, events: this.events, safety: this.safety },
+      note: () => {},
+      settled: () => {},
+      spawns: () => 0,
+      runDir: this.mac.home,
+    };
+  }
+
+  readonly safety: SafetyPort = {
+    paths: this.mac.paths,
+    seed: () => ({ barTopInset: inset, focusBorderColor: null }),
+    seeded: () => ({ schemaVersion: 1, barTopInset: inset, templates: this.seedTemplates }),
+    seedTemplates: SEED_TEMPLATES,
+    freshStart: async (o) => {
+      this.calls.push(`freshStart launch ${o.launch}`);
+      this.state = this.freshState();
+      this.layout();
+      if (o.launch) this.launched();
+    },
+    launch: async () => {
+      this.calls.push("launch");
+      this.launched();
+    },
+    ping: async () => "{}",
+    state: async () => JSON.stringify(this.state),
+    persist: async () => {},
+  };
+
+  private launched(): void {
+    this.events.emit("#1 launched queued 1 displays changed effects 0");
+    this.clock.advance(300);
+    this.events.emit("#2 observed queued 1 displays same effects 0");
+  }
+
+  readonly kh = {
+    displays: async () => khDisplays,
+    windows: async (o: { pid?: number; titles?: boolean } = {}): Promise<KhWindow[]> =>
+      this.windows()
+        .filter((w) => o.pid === undefined || w.pid === o.pid)
+        .map((w) => ({ id: w.windowID, pid: w.pid, bundle: w.bundleId, layer: 0, onscreen: true, alpha: 1, frame: this.frames.get(w.windowID) ?? { x: 0, y: 0, w: 0, h: 0 }, ...(o.titles ? { title: w.title } : {}) })),
+    frame: async (id: number): Promise<KhFrame> => ({ id, frame: this.frames.get(id) ?? { x: 0, y: 0, w: 0, h: 0 }, minimized: false, axFound: this.frames.has(id) }),
+    appList: async (): Promise<KhApp[]> => [...new Map(this.windows().map((w) => [w.pid, { pid: w.pid, bundle: w.bundleId, name: w.app, activationPolicy: "regular" as const }])).values()],
+  } as unknown as Kh;
+
+  readonly apps = {
+    newWindow: async (app: AppKey, name: string): Promise<OwnedWindow> => {
+      this.calls.push(`apps newWindow ${app} ${name}`);
+      return this.open(app, catalog[app].title(name));
+    },
+    launch: async (app: AppKey, name = "launch") => {
+      this.calls.push(`apps launch ${app}`);
+      const w = this.open(app, name);
+      return { app: { app, pid: w.pid, lstart: w.lstart, launchedBySuite: true as const }, windows: [{ ...w, cameWithLaunch: true }] };
+    },
+  } as unknown as Apps;
+
+  readonly desktop = {} as Desktop;
+
+  /** A new free window of `app` in the workspace shown where `opensOn` says, centred there. */
+  private open(app: AppKey, title: string): OwnedWindow {
+    const side = this.opensOn[app] ?? "MB";
+    const key = side === "MB" ? MB : AW;
+    const ws = this.shownOn(key);
+    const id = this.nextId++;
+    const pid = pidOf[app] ?? 80000 + id;
+    const w: KWindow = { app: catalog[app].name, bundleId: catalog[app].bundleId, display: key, title, placement: "free", zone: null, key: Math.max(0, ...this.windows().map((x) => x.key)) + 1, windowID: id, pid, leftAlone: false };
+    ws.windows.push(w);
+    const d = khDisplays.find((x) => x.main === (side === "MB")) as KhDisplay;
+    this.frames.set(id, { x: d.visible.x + (d.visible.w - 800) / 2, y: d.visible.y + 200, w: 800, h: 600 });
+    this.rev++;
+    return { app, cg: id, pid, lstart: "Tue Nov 24 10:00:00 2026", title, cameWithLaunch: false };
+  }
+
+  private shownOn(displayKey: string): KWorkspace {
+    const id = this.state.displays.find((d) => d.id === displayKey)?.activeWorkspace;
+    const ws = this.state.workspaces.find((w) => w.id === id);
+    if (ws === undefined) throw new Error(`fake run: ${displayKey} shows no workspace`);
+    return ws;
+  }
+
+  private bySel(sel: string): KWorkspace | undefined {
+    if (/^\d+$/.test(sel)) return this.state.workspaces.find((w) => w.number === Number(sel));
+    return this.state.workspaces.find((w) => w.name.toLowerCase() === sel.toLowerCase());
+  }
+
+  private byKey(key: number): { w: KWindow; in: KWorkspace } | undefined {
+    for (const s of this.state.workspaces) {
+      const w = s.windows.find((x) => x.key === key);
+      if (w !== undefined) return { w, in: s };
+    }
+    return undefined;
+  }
+
+  /** Every zoned window of a shown workspace at its zone's frame, stacked by key in an accordion zone. */
+  private layout(): void {
+    for (const d of this.state.displays) {
+      const ws = this.state.workspaces.find((w) => w.id === d.activeWorkspace);
+      const mac = khDisplays.find((x) => d.id.startsWith(`${x.uuid}#`));
+      if (ws === undefined || mac === undefined) continue;
+      const display = { uuid: mac.uuid ?? "", cgId: mac.cgId ?? 0, main: mac.main, name: mac.name, frame: { x: mac.frame.x, y: mac.frame.y, width: mac.frame.w, height: mac.frame.h }, visible: { x: mac.visible.x, y: mac.visible.y, width: mac.visible.w, height: mac.visible.h } };
+      for (const z of ws.zones) {
+        const stack = ws.windows.filter((w) => w.zone === z.id).sort((a, b) => a.key - b.key);
+        const rect = zoneRect(display, inset, { x: z.x, y: z.y, w: z.width, h: z.height });
+        stack.forEach((w, i) => this.frames.set(w.windowID, toKh(z.accordion === null ? rect : accordionRect(rect, i, stack.length, z.accordion))));
+      }
+      for (const w of ws.windows) {
+        w.display = d.id;
+        const f = this.frames.get(w.windowID);
+        const cx = f === undefined ? Number.NaN : f.x + f.w / 2;
+        const cy = f === undefined ? Number.NaN : f.y + f.h / 2;
+        const on = cx >= mac.frame.x && cx < mac.frame.x + mac.frame.w && cy >= mac.frame.y && cy < mac.frame.y + mac.frame.h;
+        if (w.placement === "free" && !on) this.frames.set(w.windowID, { x: mac.visible.x + 100, y: mac.visible.y + inset + 100, w: f?.w ?? 800, h: f?.h ?? 600 });
+      }
+    }
+  }
+
+  private reply(args: string[]): { stdout: string; exit: number } | null {
+    const [cmd, json, ...rest] = args;
+    if (json !== "--json") return null;
+    const error = (code: string, msg: string, exit: number) => ({ stdout: `${JSON.stringify({ error: { choices: [], code, message: msg }, ok: false })}\n`, exit });
+    const zonesOf = (display: string, fr: Fractions[], marks: { zone: number; direction: "horizontal" | "vertical" }[]) => {
+      let id = Math.max(0, ...this.state.workspaces.flatMap((w) => w.zones.map((z) => z.id))) + 1;
+      return fr.map((f, i) => ({ id: id++, number: i + 1, display, x: f.x, y: f.y, width: f.w, height: f.h, accordion: marks.find((m) => m.zone === i + 1)?.direction ?? null, apps: [] as string[] }));
+    };
+    const variantOf = (ws: KWorkspace) => {
+      ws.variants = [{ active: true, name: ws.variants[0]?.name ?? "Variant 1", number: 1, zones: ws.zones.map((z) => ({ accordion: z.accordion, apps: [...z.apps], height: z.height, number: z.number, width: z.width, x: z.x, y: z.y })) }];
+    };
+    if (cmd === "rename") {
+      const ws = this.bySel(rest[0] ?? "");
+      if (ws === undefined) return error("no_such_workspace", `No workspace ${rest[0]}`, 3);
+      ws.name = rest[1] ?? "";
+    } else if (cmd === "new") {
+      const name = rest[rest.indexOf("--name") + 1] ?? "";
+      const display = rest[rest.indexOf("--display") + 1] ?? "";
+      const d = this.state.displays.find((x) => x.id === display);
+      if (d === undefined) return error("no_such_display", `No display ${display}`, 3);
+      const used = new Set(this.state.workspaces.map((w) => w.number));
+      let number = 1;
+      while (used.has(number)) number++;
+      const ws: KWorkspace = { id: Math.max(...this.state.workspaces.map((w) => w.id)) + 1, number, name, windows: [], zones: zonesOf(display, builtIn.Halves?.zones ?? [], []), variants: [] };
+      variantOf(ws);
+      this.state.workspaces.push(ws);
+      d.activeWorkspace = ws.id;
+    } else if (cmd === "template") {
+      const name = rest[0] ?? "";
+      const ws = this.bySel(rest[rest.indexOf("--workspace") + 1] ?? "");
+      const tpl = builtIn[name] ?? this.seedTemplates.find((x) => x.name === name);
+      if (ws === undefined) return error("no_such_workspace", "No such workspace", 3);
+      if (tpl === undefined) return error("no_such_template", `No template ${name}`, 3);
+      const display = ws.zones[0]?.display ?? MB;
+      const old = new Map(ws.zones.map((z) => [z.id, z.number]));
+      ws.zones = zonesOf(display, tpl.zones, tpl.accordions);
+      for (const w of ws.windows) {
+        const z = w.zone === null ? undefined : ws.zones.find((x) => x.number === old.get(w.zone as number));
+        w.zone = z?.id ?? null;
+        w.placement = z === undefined ? "free" : "zone";
+      }
+      variantOf(ws);
+    } else if (cmd === "send" && rest[1] === "--window") {
+      const found = this.byKey(Number(rest[2]));
+      const target = this.bySel(rest[0] ?? "");
+      if (found === undefined) return error("no_such_window", `No window ${rest[2]}`, 3);
+      if (target === undefined) return error("no_such_workspace", `No workspace ${rest[0]}`, 3);
+      found.in.windows.splice(found.in.windows.indexOf(found.w), 1);
+      const seat = target.zones.find((z) => z.apps.includes(found.w.bundleId));
+      found.w.placement = seat === undefined ? "free" : "zone";
+      found.w.zone = seat?.id ?? null;
+      target.windows.push(found.w);
+    } else if (cmd === "zone" && rest[1] === "--window") {
+      const found = this.byKey(Number(rest[2]));
+      if (found === undefined) return error("no_such_window", `No window ${rest[2]}`, 3);
+      if (!this.state.displays.some((d) => d.activeWorkspace === found.in.id)) return error("refused", "The window's workspace is not shown", 4);
+      const z = found.in.zones.find((x) => x.number === Number(rest[0]));
+      if (z === undefined) return error("no_such_zone", `No zone ${rest[0]}`, 3);
+      found.w.placement = "zone";
+      found.w.zone = z.id;
+      if (!z.apps.includes(found.w.bundleId)) z.apps.push(found.w.bundleId);
+      variantOf(found.in);
+    } else if (cmd === "switch" && rest[1] === "--display") {
+      const target = this.bySel(rest[0] ?? "");
+      const d = this.state.displays.find((x) => x.id === rest[2]);
+      if (target === undefined || d === undefined) return error("no_such_workspace", `No workspace ${rest[0]}`, 3);
+      d.activeWorkspace = target.id;
+    } else return null;
+    this.rev++;
+    this.layout();
+    const reply = { acted: {}, app: "0.4.0 (57)", changed: true, display: null, dryRun: false, ended: [], focusOnly: false, messages: [], ok: true, protocol: 1, revision: `68444:${this.rev}`, workspace: null };
+    return { stdout: `${JSON.stringify(reply)}\n`, exit: 0 };
+  }
+}

@@ -19,7 +19,7 @@ import { preflight, type PreflightCheck } from "./preflight";
 import type { Entry } from "../drivers/registry";
 import type { RehomeRecord } from "./rehome";
 import { arrangementOf, makeExecutor, readManifest, rehomeFile, RestoreFile, restorePlan, runPlan, stepLines, type ExecDeps, type PlanMode, type RestoreEntry, type Sink } from "./restore";
-import { defaultSeedTemplates, seedSettings, type SeedFacts, type SeedTemplate } from "./seed";
+import { seedSettings, type SeedFacts, type SeedTemplate } from "./seed";
 import type { SignalName } from "./signals";
 
 /** What a scenario can ask of the run's safety layer. */
@@ -27,7 +27,13 @@ export type SafetyPort = {
   paths: Paths;
   /** What the suite seeded, null before the first fresh start. */
   seed(): SeedFacts | null;
+  /** The settings.json object the fresh start writes, null before the backup. */
+  seeded(): Record<string, unknown> | null;
   seedTemplates: SeedTemplate[];
+  /** koko quit, the run's state removed and the seed written; with `launch`, koko started again and ready. */
+  freshStart(o: { launch: boolean }): Promise<void>;
+  /** koko started as the fresh start does, then ready and trusted. */
+  launch(): Promise<void>;
   ping(): Promise<string>;
   state(): Promise<string>;
   /** Records a change in the restore file before it happens (Issue 05's registry `persist`). */
@@ -70,7 +76,7 @@ export type SessionDeps = {
   owner: OwnerWatch;
   /** Defaults to `koko-state`, the raw `koko state` stdout, or null when koko is not running. */
   baselines?: BaselineSource[];
-  seedTemplates?: SeedTemplate[];
+  seedTemplates: SeedTemplate[];
   /** Issue 04's `kh release-all`. */
   releaseInput?: () => Promise<void>;
   /** safety/rehome.ts `recordOwnerDesk`, read while the owner's koko still runs, before it is quit. */
@@ -108,7 +114,7 @@ export function createSession(d: SessionDeps): {
   putRegistry(entries: Entry[]): Promise<void>;
 } {
   const { paths, proc, guard, clock, koko, owner } = d;
-  const templates = d.seedTemplates ?? defaultSeedTemplates;
+  const templates = d.seedTemplates;
   const baselines = d.baselines ?? [{ name: "koko-state", read: async () => ((await koko.isRunning()) ? await koko.stateJson() : null) }];
   const boundary = d.boundary ?? (async () => {});
   let signal: SignalName | null = null;
@@ -122,13 +128,18 @@ export function createSession(d: SessionDeps): {
     writeAtomic(path, JSON.stringify(out, null, 2));
   }
 
-  /** koko quit, the run's state removed, the seed written while koko is quit (it reads settings once), koko ready. */
-  async function freshStart(): Promise<void> {
+  async function launch(): Promise<void> {
+    await koko.launch();
+    await koko.waitReady();
+  }
+
+  /** koko quit, the run's state removed, the seed written while koko is quit (it reads settings once), then koko ready unless `launch` is false. */
+  async function freshStart(o: { launch: boolean } = { launch: true }): Promise<void> {
+    if (settings === null) throw new Error("no backup is held: a fresh start needs the session's backup (a scenario that resets koko itself declares needs.backup)");
     await koko.quit();
     for (const name of ["state.json", "snapshot.json"]) if (existsSync(join(paths.kokoFolder, name))) removeKokoFile(paths, name, d.runId);
     writeAtomic(join(paths.kokoFolder, "settings.json"), JSON.stringify(settings, null, 2));
-    await koko.launch();
-    await koko.waitReady();
+    if (o.launch) await launch();
   }
 
   function ownerSettings(): unknown {
@@ -160,7 +171,7 @@ export function createSession(d: SessionDeps): {
     // The run quit the owner's running koko; until the manifest exists, only this knows to relaunch it.
     let quitOwnersKoko = false;
     try {
-      if (d.selected.some((s) => s.start.kind !== "nothing") && owner.aborting === null) {
+      if (d.selected.some((s) => s.start.kind !== "nothing" || s.needs?.backup === true) && owner.aborting === null) {
         await readBaselines(paths.baselineBefore);
         await boundary("baseline-before");
         const kokoWasRunning = await koko.isRunning();
@@ -185,7 +196,17 @@ export function createSession(d: SessionDeps): {
       if (owner.aborting === null) {
         let fresh = true;
         const ports: Ports = {
-          safety: { paths, seed: () => seed, seedTemplates: templates, ping: () => koko.pingRaw(), state: () => koko.stateJson(), persist: (e) => file.add(e) },
+          safety: {
+            paths,
+            seed: () => seed,
+            seeded: () => settings,
+            seedTemplates: templates,
+            freshStart: (o) => freshStart(o),
+            launch,
+            ping: () => koko.pingRaw(),
+            state: () => koko.stateJson(),
+            persist: (e) => file.add(e),
+          },
         };
         scenarios = await d.runScenarios({
           ports,

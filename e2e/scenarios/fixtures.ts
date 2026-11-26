@@ -1,0 +1,639 @@
+// The named desks every scenario starts from or leaves (spec §Scenario DSL; R3 §2.5), the template table
+// the harness computes zones from, and the step kit the scenarios share. Issues 10–15 add their desks here.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { until } from "../src/core/poll";
+import { fail, pass, type T, type Verdict } from "../src/dsl/scenario";
+import { catalog, spec, type AppKey } from "../src/drivers/app-catalog";
+import type { KhDisplay, KhRect } from "../src/drivers/kh-types";
+import { KokoDown, type DisplaySel, type KokoResult } from "../src/drivers/koko";
+import { accordionRect, cutInset, expectFrame, rectText, stableFrames, zoneRect, type Fractions, type Frames, type MacDisplay } from "../src/oracles/frames";
+import { activeVariant, workspaceByNumber, type Accordion, type KDisplay, type KokoState, type KWindow, type KWorkspace, type Rect } from "../src/oracles/state";
+import { awDisplay, khDisplayOf, mainDisplay } from "../src/probe/kit";
+import type { SeedTemplate } from "../src/safety/seed";
+
+/** Zone fractions of koko's built-in templates (`BuiltInTemplates.all`). */
+export const HALVES: Fractions[] = [
+  { x: 0, y: 0, w: 0.5, h: 1 },
+  { x: 0.5, y: 0, w: 0.5, h: 1 },
+];
+export const FULL: Fractions[] = [{ x: 0, y: 0, w: 1, h: 1 }];
+
+/**
+ * The user templates a fresh start seeds, in `settings.json`'s template shape (`Sources/KokoCore/Zones/Template.swift`).
+ * They exist because the CLI cannot mark accordion zones (R2 C7), so a `--only` rebuild applies one by name.
+ */
+export const SEED_TEMPLATES: SeedTemplate[] = [
+  { name: "e2e Dev ↕", zones: HALVES, accordions: [{ zone: 2, direction: "vertical" }] },
+  { name: "e2e Full ↔", zones: FULL, accordions: [{ zone: 1, direction: "horizontal" }] },
+  {
+    name: "e2e Priority 1↔",
+    zones: [
+      { x: 0, y: 0, w: 0.6, h: 1 },
+      { x: 0.6, y: 0, w: 0.4, h: 0.5 },
+      { x: 0.6, y: 0.5, w: 0.4, h: 0.5 },
+    ],
+    accordions: [{ zone: 1, direction: "horizontal" }],
+  },
+];
+
+// ---- Ports and the desk as both sides see it ----
+
+const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+export const passed = (v: Verdict): boolean => v.status === "PASS" || v.status === "INFO";
+
+/** Every port a desk step uses; a self-test passes fakes for each. */
+export function live(t: T) {
+  const { koko, kh, apps, desktop, events, safety } = t.ports;
+  if (koko === undefined || kh === undefined || apps === undefined || desktop === undefined || events === undefined || safety === undefined) {
+    throw new Error("this step runs only in a live session (bun run e2e with E2E_LIVE=1)");
+  }
+  return { koko, kh, apps, desktop, events, safety };
+}
+
+/** The `barTopInset` this run seeded: the geometry oracle subtracts it, never koko's own (R3 §2.1). */
+export function seededInset(t: T): number {
+  const seed = live(t).safety.seed();
+  if (seed === null) throw new Error("no seed: the fresh start has not run");
+  return seed.barTopInset;
+}
+const seededNumber = (t: T, key: string, fallback: number): number => {
+  const v = live(t).safety.seeded()?.[key];
+  return typeof v === "number" ? v : fallback;
+};
+/** `p`: `accordionPadding` from the seed, else koko's 30. */
+export const padding = (t: T): number => seededNumber(t, "accordionPadding", 30);
+/** `bw`: `focusBorderWidth` from the seed, else koko's 3. */
+export const borderWidth = (t: T): number => seededNumber(t, "focusBorderWidth", 3);
+
+export const rectOf = (r: KhRect): Rect => ({ x: r.x, y: r.y, width: r.w, height: r.h });
+const macOf = (d: KhDisplay): MacDisplay => ({ uuid: d.uuid ?? "", cgId: d.cgId ?? 0, main: d.main, name: d.name, frame: rectOf(d.frame), visible: rectOf(d.visible) });
+/** `K(D)`: macOS's visible frame, without koko's inset. */
+export const K = (d: KhDisplay): Rect => rectOf(d.visible);
+/** `V(D)`: the zone area, K less the seeded inset. */
+export const V = (d: KhDisplay, inset: number): Rect => cutInset(K(d), inset);
+/** `Z(D, f)`. */
+export const Z = (d: KhDisplay, inset: number, f: Fractions): Rect => zoneRect(macOf(d), inset, f);
+/** `A(Z, n, i, dir)`, Issue 03's accordion frame. */
+export const A = (zone: Rect, n: number, i: number, dir: Accordion, p: number): Rect => accordionRect(zone, i, n, dir, p);
+
+export type Side = "MB" | "AW";
+/** `key` is koko's stable `<uuid>#<index>` display key. */
+export type Screen = { key: DisplaySel; k: KDisplay; d: KhDisplay };
+export type Desk = { state: KokoState; displays: KhDisplay[]; MB: Screen; AW: Screen; inset: number };
+
+/** koko's and kh's view of the MacBook (main) and the AW, read together. */
+export async function readDesk(t: T, state?: KokoState): Promise<Desk> {
+  const { koko, kh } = live(t);
+  const [s, displays] = await Promise.all([state ?? koko.state(), kh.displays()]);
+  const screen = (k: KDisplay | undefined, what: string): Screen => {
+    const d = k === undefined ? undefined : khDisplayOf(displays, k);
+    if (k === undefined || d === undefined) throw new Error(`koko and kh agree on no ${what}`);
+    return { key: k.id as DisplaySel, k, d };
+  };
+  return { state: s, displays, MB: screen(mainDisplay(s), "main display"), AW: screen(awDisplay(s), "second display"), inset: seededInset(t) };
+}
+
+export const sideOf = (desk: Desk, displayKey: string | null): Side | null => (displayKey === desk.MB.key ? "MB" : displayKey === desk.AW.key ? "AW" : null);
+
+/** kh as Issue 03's `Frames` port. */
+export const framesOf = (kh: ReturnType<typeof live>["kh"]): Frames => ({
+  displays: async () => (await kh.displays()).map(macOf),
+  windows: async () => (await kh.windows()).map((w) => ({ id: w.id, pid: w.pid, bundle: w.bundle, layer: w.layer, onscreen: w.onscreen, frame: rectOf(w.frame) })),
+  frame: async (id) => {
+    const f = await kh.frame(id);
+    return { frame: rectOf(f.frame), minimized: f.minimized === true };
+  },
+});
+
+// ---- Roles ----
+
+/** The windows later scenarios name, bound in live `koko state` by bundle id and, where two can exist, by title. */
+export const ROLES = {
+  herdr: { app: "herdr" },
+  gh: { app: "github-desktop" },
+  vscode: { app: "vscode", title: /koko-e2e-dev\b/ },
+  claude: { app: "claude" },
+  chromeA: { app: "chrome", title: /koko-e2e-A/ },
+} as const satisfies Record<string, { app: AppKey; title?: RegExp }>;
+export type Role = keyof typeof ROLES;
+
+const allWindows = (s: KokoState): KWindow[] => s.workspaces.flatMap((w) => w.windows);
+export const workspaceOf = (s: KokoState, key: number): KWorkspace | undefined => s.workspaces.find((w) => w.windows.some((x) => x.key === key));
+
+/** The window of `role` (the lowest key when several match), its title from koko or else from `titles`. */
+export function roleWindow(s: KokoState, role: Role, titles: ReadonlyMap<number, string> = new Map()): KWindow | undefined {
+  const r: { app: AppKey; title?: RegExp } = ROLES[role];
+  const bundle = catalog[r.app].bundleId;
+  return allWindows(s)
+    .filter((w) => w.bundleId === bundle && (r.title === undefined || r.title.test(w.title ?? titles.get(w.windowID) ?? "")))
+    .sort((a, b) => a.key - b.key)[0];
+}
+
+/** Window titles by CG id, from `kh windows list --titles`; used only to bind roles, never reported. */
+export async function titlesOf(t: T): Promise<Map<number, string>> {
+  return new Map((await live(t).kh.windows({ titles: true })).map((w) => [w.id, w.title ?? ""]));
+}
+
+export const techOf = (app: AppKey): "native" | "electron" => catalog[app].tech;
+
+// ---- Desk facts ----
+
+export type WorkspaceFacts = {
+  number: number;
+  name: string;
+  shownOn: Side | "hidden";
+  zones: Fractions[];
+  /** Zone number → its mark; a zone not listed has none. */
+  accordions?: Partial<Record<number, Accordion>>;
+  /** Zone number → its seats (bundle ids, in order); a zone not listed seats nothing. */
+  seats?: Partial<Record<number, string[]>>;
+  variants: string[];
+  activeVariant: string;
+  /** Role → the zone number it is placed in, or free. */
+  members?: Partial<Record<Role, number | "free">>;
+};
+export type DeskFacts = {
+  workspaces: WorkspaceFacts[];
+  /** Only the declared workspaces exist; otherwise undeclared ones are ignored, so later desks can add theirs. */
+  onlyThese?: true;
+  everyWindowFree?: true;
+};
+export type DeskFixture = {
+  name: string;
+  facts: DeskFacts;
+  holds(t: T): Promise<Verdict>;
+  build(t: T): Promise<void>;
+};
+
+const eps = 1e-6;
+const fracText = (f: Fractions): string => `(${+f.x.toFixed(4)}, ${+f.y.toFixed(4)}, ${+f.w.toFixed(4)}, ${+f.h.toFixed(4)})`;
+const sameFrac = (z: { x: number; y: number; width: number; height: number }, f: Fractions): boolean =>
+  Math.abs(z.x - f.x) < eps && Math.abs(z.y - f.y) < eps && Math.abs(z.width - f.w) < eps && Math.abs(z.height - f.h) < eps;
+const list = (xs: readonly string[]): string => `[${xs.join(", ")}]`;
+const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+
+const factsText = (name: string, f: DeskFacts): string =>
+  `${name}: ${f.workspaces.map((w) => `${w.number} "${w.name}" ${w.shownOn === "hidden" ? "hidden" : `on ${w.shownOn}`}`).join(", ")}${f.onlyThese ? " and no other workspace" : ""}${f.everyWindowFree ? ", every window free" : ""}; each role window at its zone frame`;
+
+/** The facts against live `koko state`, and each role window's AX frame against `Z`/`A`: one Verdict that lists every mismatch. */
+export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<Verdict> {
+  const seenBy = "koko state, kh displays and kh windows frame";
+  const expected = factsText(name, facts);
+  let desk: Desk;
+  try {
+    desk = await readDesk(t);
+  } catch (e) {
+    // The koko driver throws KokoDown for a state that fell back to state.json, as for a koko that stopped answering.
+    return fail({ expected, actual: `${e instanceof KokoDown ? "source is not live" : "could not read the desk"}: ${message(e)}`, seenBy });
+  }
+  const s = desk.state;
+  const problems: string[] = [];
+  if (s.source !== "live") problems.push(`source ${s.source}`);
+  if (s.showingAll) problems.push("show all is on");
+  if (facts.onlyThese && s.workspaces.length !== facts.workspaces.length) {
+    problems.push(`${s.workspaces.length} workspaces (${s.workspaces.map((w) => w.number ?? `"${w.name}"`).join(", ")}), not ${facts.workspaces.length}`);
+  }
+  if (facts.everyWindowFree) {
+    for (const w of allWindows(s).filter((x) => x.placement === "zone")) problems.push(`window ${w.key} (${w.app ?? w.bundleId}) is in a zone`);
+  }
+  const titles = await titlesOf(t);
+  const frameChecks: { role: Role; w: KWindow; want: Rect; app: AppKey; where: string }[] = [];
+  for (const wf of facts.workspaces) {
+    const ws = workspaceByNumber(s, wf.number);
+    if (ws === undefined) {
+      problems.push(`no workspace ${wf.number}`);
+      continue;
+    }
+    const n = wf.number;
+    if (ws.name !== wf.name) problems.push(`workspace ${n} is named "${ws.name}", not "${wf.name}"`);
+    const showing = s.displays.find((d) => d.activeWorkspace === ws.id);
+    const shownOn = showing === undefined ? "hidden" : (sideOf(desk, showing.id) ?? showing.id);
+    if (shownOn !== wf.shownOn) problems.push(`workspace ${n} is ${shownOn === "hidden" ? "hidden" : `shown on ${shownOn}`}, not ${wf.shownOn === "hidden" ? "hidden" : `shown on ${wf.shownOn}`}`);
+    const zones = [...ws.zones].sort((a, b) => a.number - b.number);
+    if (zones.length !== wf.zones.length || zones.some((z, i) => !sameFrac(z, wf.zones[i] as Fractions))) {
+      problems.push(`workspace ${n} zones ${zones.map((z) => fracText({ x: z.x, y: z.y, w: z.width, h: z.height })).join(" ")}, not ${wf.zones.map(fracText).join(" ")}`);
+    }
+    for (const z of zones) {
+      const mark = wf.accordions?.[z.number] ?? null;
+      if (z.accordion !== mark) problems.push(`workspace ${n} zone ${z.number} accordion ${z.accordion ?? "none"}, not ${mark ?? "none"}`);
+      const seats = wf.seats?.[z.number] ?? [];
+      if (!sameList(z.apps, seats)) problems.push(`workspace ${n} zone ${z.number} seats ${list(z.apps)}, not ${list(seats)}`);
+    }
+    const names = ws.variants.map((v) => v.name);
+    if (!sameList(names, wf.variants)) problems.push(`workspace ${n} variants ${list(names)}, not ${list(wf.variants)}`);
+    const active = activeVariant(ws)?.name ?? "none";
+    if (active !== wf.activeVariant) problems.push(`workspace ${n} active variant ${active}, not ${wf.activeVariant}`);
+
+    for (const [role, place] of Object.entries(wf.members ?? {}) as [Role, number | "free"][]) {
+      const w = roleWindow(s, role, titles);
+      const holder = w === undefined ? undefined : workspaceOf(s, w.key);
+      if (w === undefined || holder?.id !== ws.id) {
+        problems.push(`${role} is ${w === undefined ? "not in koko state" : `in workspace ${holder?.number ?? holder?.name}`}, not in workspace ${n}`);
+        continue;
+      }
+      if (place === "free") {
+        if (w.placement !== "free") problems.push(`${role} is in a zone, not free`);
+        continue;
+      }
+      const z = zones.find((x) => x.number === place);
+      if (w.placement !== "zone" || z === undefined || w.zone !== z.id) {
+        problems.push(`${role} is ${w.placement === "zone" ? `in zone ${zones.find((x) => x.id === w.zone)?.number ?? "?"}` : "free"}, not in zone ${place}`);
+        continue;
+      }
+      if (wf.shownOn === "hidden") continue;
+      const screen = desk[wf.shownOn];
+      const f = wf.zones[place - 1] as Fractions;
+      let want = Z(screen.d, desk.inset, f);
+      const mark = wf.accordions?.[place];
+      if (mark !== undefined) {
+        const stack = ws.windows.filter((x) => x.zone === z.id).sort((a, b) => a.key - b.key);
+        want = A(want, stack.length, stack.findIndex((x) => x.key === w.key), mark, padding(t));
+      }
+      frameChecks.push({ role, w, want, app: ROLES[role].app, where: `${wf.shownOn} zone ${place}` });
+    }
+  }
+
+  if (frameChecks.length > 0) {
+    const ids = frameChecks.map((c) => c.w.windowID);
+    const tech = frameChecks.some((c) => techOf(c.app) === "electron") ? "electron" : "native";
+    const settled = await stableFrames(framesOf(live(t).kh), ids, { tech, clock: t.clock });
+    const read = settled.ok ? settled.value : settled.last;
+    if (!settled.ok) problems.push(`role windows still moving after ${settled.ms} ms`);
+    for (const c of frameChecks) {
+      const got = read?.get(c.w.windowID) ?? null;
+      if (got === null) {
+        problems.push(`${c.role} window ${c.w.windowID} has no AX frame`);
+        continue;
+      }
+      const minWidth = spec(c.app).minWidth ?? undefined;
+      const v = expectFrame(got.frame, c.want, { tech: techOf(c.app), minWidth, what: c.role, where: c.where, seenBy });
+      if (v.status !== "PASS") problems.push(`${c.role} at ${v.actual}, expected ${rectText(c.want)} ±${techOf(c.app) === "electron" ? 4 : 2} pt`);
+    }
+  }
+
+  const v = { expected, actual: problems.length === 0 ? `${name} holds` : problems.join("; "), seenBy };
+  return problems.length === 0 ? pass(v) : fail(v);
+}
+
+// ---- Building a desk ----
+
+const revCounter = (rev: string | null | undefined): number | null => {
+  const m = /:(\d+)$/.exec(rev ?? "");
+  return m === null ? null : Number(m[1]);
+};
+
+/** A mutation's reply, refused or failed as "could not build <desk>", then a wait until `koko state` is at its revision. */
+async function applied(t: T, desk: string, call: Promise<KokoResult>): Promise<KokoResult> {
+  const r = await call;
+  const cmd = r.argv.slice(1).join(" ");
+  if (!r.reply.ok) throw new Error(`could not build ${desk}: koko ${cmd} answered ${r.reply.error?.code}: ${r.reply.error?.message}`);
+  const want = revCounter(r.reply.revision);
+  if (want !== null) {
+    const at = await live(t).koko.waitState((s) => (revCounter(s.revision) ?? 0) >= want, `koko state at revision ${r.reply.revision}`);
+    if (!at.ok) throw new Error(`could not build ${desk}: koko state did not reach revision ${r.reply.revision} after koko ${cmd}`);
+  }
+  return r;
+}
+
+/** The P12 cap for a launch to reach `koko state`: twice the probed time, at least 5 s, else 15 s. */
+export const launchCapMs = (app: AppKey): number => {
+  const probed = spec(app).launchToStateMs;
+  return probed === null ? 15_000 : Math.max(5_000, 2 * probed);
+};
+
+/** The koko window for a CG id once koko tracks it. */
+export async function tracked(t: T, cg: number, capMs: number): Promise<KWindow | null> {
+  const find = (s: KokoState) => allWindows(s).find((w) => w.windowID === cg);
+  const r = await live(t).koko.waitState((s) => find(s) !== undefined, `koko to track window ${cg}`, capMs);
+  return r.ok ? (find(r.value) ?? null) : null;
+}
+
+/** A suite window of `app` opened by Issue 05's driver, once koko tracks it. */
+export async function openTracked(t: T, desk: string, app: AppKey, name: string): Promise<KWindow> {
+  const w = await live(t).apps.newWindow(app, name);
+  const k = await tracked(t, w.cg, launchCapMs(app));
+  if (k === null) throw new Error(`could not build ${desk}: koko did not track the new ${catalog[app].name} window ${w.cg} within ${launchCapMs(app) / 1000} s`);
+  return k;
+}
+
+/** Claude's window: the owner's when Claude runs, else one the suite launches. */
+export async function claudeWindow(t: T, desk: string): Promise<KWindow> {
+  const { koko, kh, apps } = live(t);
+  const bundle = catalog.claude.bundleId;
+  const known = roleWindow(await koko.state(), "claude");
+  if (known !== undefined) return known;
+  const running = (await kh.appList()).some((a) => a.bundle === bundle);
+  const ids = running ? [] : (await apps.launch("claude")).windows.map((w) => w.cg);
+  const r = await koko.waitState((s) => roleWindow(s, "claude") !== undefined, "koko to track a Claude window", launchCapMs("claude"));
+  const w = r.ok ? roleWindow(r.value, "claude") : undefined;
+  if (w === undefined) throw new Error(`could not build ${desk}: no Claude window in koko state${ids.length > 0 ? ` after the launch (windows ${ids.join(", ")})` : ""}`);
+  return w;
+}
+
+/** The window of `role` in live state, or "could not build". */
+async function bound(t: T, desk: string, role: Role): Promise<KWindow> {
+  const w = roleWindow(await live(t).koko.state(), role, await titlesOf(t));
+  if (w === undefined) throw new Error(`could not build ${desk}: no ${catalog[ROLES[role].app].name} window in koko state`);
+  return w;
+}
+
+/** In the events log after `mark`: a `#n launched` line, then a `#n observed` line after it (R2 B22). */
+export async function launchSettled(t: T, mark: number, capMs: number): Promise<string | null> {
+  const { events } = live(t);
+  if (!(await events.waitFor(/^#\d+ launched\b/, { after: mark, capMs }))) return `koko logged no #n launched line within ${capMs / 1000} s`;
+  const launched = events.slice(mark, events.mark() + 1).find((l) => /^#\d+ launched\b/.test(l.message));
+  if (!(await events.waitFor(/^#\d+ observed\b/, { after: launched?.at ?? mark, capMs: 5_000 }))) return "koko logged no #n observed line within 5 s of its launched line";
+  return null;
+}
+
+const freshFacts: DeskFacts = {
+  onlyThese: true,
+  everyWindowFree: true,
+  workspaces: [
+    { number: 1, name: "Workspace 1", shownOn: "MB", zones: HALVES, variants: ["Variant 1"], activeVariant: "Variant 1" },
+    { number: 2, name: "Workspace 2", shownOn: "AW", zones: HALVES, variants: ["Variant 1"], activeVariant: "Variant 1" },
+  ],
+};
+
+/** The desk build-01 leaves: koko's first launch on two displays, nothing seated, nothing in a zone. */
+export const fresh: DeskFixture = {
+  name: "fresh",
+  facts: freshFacts,
+  holds: (t) => checkFacts(t, "fresh", freshFacts),
+  async build(t) {
+    const { safety, events } = live(t);
+    if (!Bun.deepEquals(safety.seeded()?.templates, SEED_TEMPLATES)) throw new Error("could not build fresh: the seed's templates are not SEED_TEMPLATES");
+    const mark = events.mark();
+    await safety.freshStart({ launch: true });
+    const unsettled = await launchSettled(t, mark, 15_000);
+    if (unsettled !== null) throw new Error(`could not build fresh: ${unsettled}`);
+    const v = await fresh.holds(t);
+    if (!passed(v)) throw new Error(`could not build fresh: ${v.actual}`);
+  },
+};
+
+const morningFacts: DeskFacts = {
+  workspaces: [
+    {
+      number: 1,
+      name: "Ai",
+      shownOn: "MB",
+      zones: HALVES,
+      seats: { 1: [catalog.claude.bundleId], 2: [catalog.chrome.bundleId] },
+      variants: ["Variant 1"],
+      activeVariant: "Variant 1",
+      members: { claude: 1, chromeA: 2 },
+    },
+    { number: 2, name: "Workspace 2", shownOn: "hidden", zones: HALVES, variants: ["Variant 1"], activeVariant: "Variant 1" },
+    {
+      number: 3,
+      name: "Dev",
+      shownOn: "AW",
+      zones: HALVES,
+      accordions: { 2: "vertical" },
+      seats: { 1: [catalog.herdr.bundleId], 2: [catalog.vscode.bundleId, catalog["github-desktop"].bundleId] },
+      variants: ["Variant 1"],
+      activeVariant: "Variant 1",
+      members: { herdr: 1, gh: 2, vscode: 2 },
+    },
+  ],
+};
+
+/** The desk day-01 leaves: Ai on the MacBook (Claude | Chrome), Dev on the AW (Herdr | VS Code and GitHub Desktop ↕). */
+export const morning: DeskFixture = {
+  name: "morning",
+  facts: morningFacts,
+  holds: (t) => checkFacts(t, "morning", morningFacts),
+  async build(t) {
+    const name = "morning";
+    if (!passed(await fresh.holds(t))) await fresh.build(t);
+    const { koko } = live(t);
+    const desk = await readDesk(t);
+    const run = (call: Promise<KokoResult>) => applied(t, name, call);
+    const inWorkspace = async (w: KWindow, n: number) => workspaceOf(await koko.state(), w.key)?.number === n;
+
+    await run(koko.rename(1, "Ai"));
+    await run(koko.newWorkspace("Dev", desk.AW.key));
+    // `template` names its workspace; it takes no --display since explicit-cli Issue 07 (drivers/koko.ts).
+    await run(koko.template("e2e Dev ↕", 3));
+    const herdr = await bound(t, name, "herdr");
+    await run(koko.send(3, herdr.key));
+    await run(koko.zone(1, herdr.key));
+    const gh = await bound(t, name, "gh");
+    await run(koko.send(3, gh.key));
+    const vscode = await openTracked(t, name, "vscode", "koko-e2e-dev");
+    if (!(await inWorkspace(vscode, 3))) await run(koko.send(3, vscode.key));
+    await run(koko.zone(2, vscode.key));
+    await run(koko.zone(2, gh.key));
+    const claude = await claudeWindow(t, name);
+    if (!(await inWorkspace(claude, 1))) await run(koko.send(1, claude.key));
+    await run(koko.zone(1, claude.key));
+    const chrome = await openTracked(t, name, "chrome", "A");
+    if (!(await inWorkspace(chrome, 1))) await run(koko.send(1, chrome.key));
+    await run(koko.zone(2, chrome.key));
+
+    const v = await morning.holds(t);
+    if (!passed(v)) throw new Error(`could not build morning: ${v.actual}`);
+  },
+};
+
+// ---- Probe facts ----
+
+const probedMd = resolve(import.meta.dir, "..", "probed.md");
+
+/**
+ * One fact of `e2e/probed.md` by probe id and key (`- <key>: <value>` under the probe's "Facts"), JSON-parsed
+ * when it is JSON; undefined when the probe or the key is missing. A step that needs a missing fact makes
+ * its checks CHECK "probe fact missing: <id>.<key>", never a guess.
+ */
+export function probedFact(id: string, key: string, file = probedMd): unknown {
+  const text = readFileSync(file, "utf8");
+  const start = text.indexOf(`\n## ${id}: `);
+  if (start === -1) return undefined;
+  const end = text.indexOf("\n## ", start + 1);
+  const section = text.slice(start, end === -1 ? undefined : end);
+  const line = section.split("\n").find((l) => l.startsWith(`  - ${key}: `));
+  if (line === undefined) return undefined;
+  const raw = line.slice(`  - ${key}: `.length);
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return raw;
+  }
+}
+
+/** Waits until a predicate holds, on the run's clock (core/poll.ts). */
+export const waitFor = <V>(t: T, probe: () => Promise<V | undefined>, capMs: number, what: string, everyMs = 100) => until(probe, { everyMs, capMs, what, clock: t.clock });
+
+// ---- The step kit ----
+
+/** PASS when nothing is wrong, else FAIL listing every problem. */
+export function verdictOf(problems: string[], v: { expected: string; ok: string; seenBy: string; tolerance?: string; facts?: string[]; shot?: string }): Verdict {
+  const fields = { expected: v.expected, actual: problems.length === 0 ? v.ok : problems.join("; "), seenBy: v.seenBy, tolerance: v.tolerance, facts: v.facts, shot: v.shot };
+  const clean = Object.fromEntries(Object.entries(fields).filter(([, x]) => x !== undefined)) as Omit<Verdict, "status">;
+  return problems.length === 0 ? pass(clean) : fail(clean);
+}
+
+/** Waits `ms` on the run's clock, through core/poll.ts. */
+export async function waitMs(t: T, ms: number): Promise<void> {
+  const start = t.clock.now();
+  await until(async () => (t.clock.now() - start >= ms ? true : undefined), { everyMs: Math.min(50, ms), capMs: ms, what: `${ms} ms`, clock: t.clock });
+}
+
+/** Every layer-0 on-screen window's CG bounds, by id. */
+export async function windowFrames(t: T): Promise<Map<number, Rect>> {
+  return new Map((await live(t).kh.windows()).filter((w) => w.layer === 0 && w.onscreen).map((w) => [w.id, rectOf(w.frame)]));
+}
+
+/** The display whose frame holds the centre of `r`. */
+export function displayAt(desk: Desk, r: Rect): Side | null {
+  const cx = r.x + r.width / 2;
+  const cy = r.y + r.height / 2;
+  for (const side of ["MB", "AW"] as const) {
+    const f = desk[side].d.frame;
+    if (cx >= f.x && cx < f.x + f.w && cy >= f.y && cy < f.y + f.h) return side;
+  }
+  return null;
+}
+
+/** Only the frames whose centre is on `side`. */
+export const framesOn = (desk: Desk, frames: Map<number, Rect>, side: Side): Map<number, Rect> => new Map([...frames].filter(([, r]) => displayAt(desk, r) === side));
+
+/** Each window of `before` that is gone or moved more than `tol` in `after`. */
+export function framesHeld(before: ReadonlyMap<number, Rect>, after: ReadonlyMap<number, Rect>, tol: number): string[] {
+  const out: string[] = [];
+  for (const [id, was] of before) {
+    const now = after.get(id);
+    if (now === undefined) out.push(`window ${id} is gone`);
+    else if (["x", "y", "width", "height"].some((k) => Math.abs(now[k as keyof Rect] - was[k as keyof Rect]) > tol)) out.push(`window ${id} moved from ${rectText(was)} to ${rectText(now)}`);
+  }
+  return out;
+}
+
+/** AX frames of `ids` once they hold still (Issue 03's stable wait); a window AX cannot find is left out. */
+export async function settledFrames(t: T, ids: number[], tech: "native" | "electron"): Promise<{ frames: Map<number, Rect>; still: boolean; ms: number }> {
+  const r = await stableFrames(framesOf(live(t).kh), ids, { tech, clock: t.clock });
+  const read = r.ok ? r.value : r.last;
+  const frames = new Map<number, Rect>();
+  for (const [id, f] of read ?? []) if (f !== null) frames.set(id, f.frame);
+  t.settled({ kind: "frames", ms: r.ms, capped: !r.ok });
+  return { frames, still: r.ok, ms: r.ms };
+}
+
+export async function axFrame(t: T, id: number): Promise<Rect> {
+  return rectOf((await live(t).kh.frame(id)).frame);
+}
+
+export async function revision(t: T): Promise<string> {
+  return (await live(t).koko.ping()).revision;
+}
+export async function kokoPid(t: T): Promise<number> {
+  return (await live(t).koko.ping()).pid;
+}
+
+/** koko's events-log lines from `mark` up to now. */
+export const linesSince = (t: T, mark: number) => live(t).events.slice(mark, live(t).events.mark() + 1);
+/** The `#n …` lines from `mark` whose text matches `re`. */
+export const processedSince = (t: T, mark: number, re: RegExp) => linesSince(t, mark).filter((l) => l.event.type === "processed" && re.test(l.message));
+/** The screens of the `announce on <screen>` lines from `mark`. */
+export const announcedSince = (t: T, mark: number): string[] => linesSince(t, mark).flatMap((l) => (l.event.type === "announce" ? [l.event.screen] : []));
+
+/** Polls `focusedDisplay` until it is `side`'s key (X3: about 200 ms). */
+export async function pollFocus(t: T, desk: Desk, side: Side, capMs = 2_000): Promise<boolean> {
+  return (await live(t).koko.waitState((s) => s.focusedDisplay === desk[side].key, `focusedDisplay to be the ${side}`, capMs)).ok;
+}
+
+/** The focused display set without a key: `koko switch <shown> --display <D>`, a re-assert that moves no window (R2 §1b). */
+export async function reassert(t: T, desk: Desk, side: Side): Promise<void> {
+  const { koko } = live(t);
+  const s = await koko.state();
+  const shown = s.workspaces.find((w) => w.id === s.displays.find((d) => d.id === desk[side].key)?.activeWorkspace);
+  if (shown?.number === null || shown === undefined) throw new Error(`the ${side} shows no numbered workspace to re-assert`);
+  const r = await koko.switchTo(shown.number, desk[side].key);
+  if (!r.reply.ok) throw new Error(`koko switch ${shown.number} --display ${desk[side].key} answered ${r.reply.error?.code}`);
+  if (!(await pollFocus(t, desk, side))) throw new Error(`focus did not move to the ${side} after the re-assert`);
+}
+
+/**
+ * The Keys rule (Issue 08, Notation): the step names the display (and window) it expects; focus is polled and
+ * re-checked right before the post, and a mismatch posts nothing. A key that acts on the front window goes with
+ * `--expect-window`, the others `--global`. Never Return or Esc (kh refuses them too).
+ */
+export async function postKey(t: T, desk: Desk, combo: string, o: { side: Side; window?: number }): Promise<void> {
+  const { koko, kh } = live(t);
+  if (!(await pollFocus(t, desk, o.side))) throw new Error(`focus moved to ${(await koko.state()).focusedDisplay ?? "no display"}, not the ${o.side}`);
+  if (o.window === undefined) {
+    await kh.press(combo, { global: true });
+    return;
+  }
+  const front = (await kh.focused()).window;
+  if (front !== o.window) throw new Error(`focus moved to window ${front ?? "none"}, not ${o.window}`);
+  await kh.press(combo, { window: { id: o.window } });
+}
+
+/** Focuses a suite or allowed window by AX, then polls until koko's focused display follows (R2 C5). */
+export async function focusWindow(t: T, desk: Desk, id: number, side: Side): Promise<void> {
+  await live(t).kh.focus(id);
+  if (!(await pollFocus(t, desk, side))) throw new Error(`focus did not move to the ${side} after focusing window ${id}`);
+}
+
+/**
+ * The Typing rule (P13): pid-posted text when the probe saw it reach the prompt, else an AX value. Returns
+ * the fact to add when typing was not exercised.
+ */
+export async function typeInto(t: T, text: string, title: string): Promise<string | null> {
+  const { kh } = live(t);
+  const prompt = { kokoPid: await kokoPid(t), title };
+  if (probedFact("P13", "afterText") === "probe-ab") {
+    await kh.type(text, prompt);
+    return null;
+  }
+  await kh.setValue(text, prompt);
+  return "typing not exercised (P13)";
+}
+
+/** koko's window titled `title`, by AX, or undefined. */
+export async function kokoWindow(t: T, title: string) {
+  return (await live(t).kh.controls(await kokoPid(t))).find((w) => w.title === title);
+}
+
+/** `border(w)`: koko's layer-3 window around `w`'s frame, outset by `bw/2`, ±2 (R2 F8). */
+export async function borderProblems(t: T, id: number, what: string): Promise<string[]> {
+  const { kh } = live(t);
+  const [frame, mine] = await Promise.all([axFrame(t, id), kh.windows({ pid: await kokoPid(t) })]);
+  const half = borderWidth(t) / 2;
+  const want = { x: frame.x - half, y: frame.y - half, width: frame.width + 2 * half, height: frame.height + 2 * half };
+  const layer3 = mine.filter((w) => w.layer === 3).map((w) => rectOf(w.frame));
+  if (layer3.some((r) => ["x", "y", "width", "height"].every((k) => Math.abs(r[k as keyof Rect] - want[k as keyof Rect]) <= 2))) return [];
+  return [`no koko border around ${what} at ${rectText(want)} ±2 (layer-3 windows: ${layer3.map(rectText).join("; ") || "none"})`];
+}
+
+/** AX-moves a window so its centre is on `side`, keeping its size within the zone area (a stand-in for where macOS put it). */
+export async function moveOnto(t: T, desk: Desk, id: number, side: Side): Promise<void> {
+  const f = await axFrame(t, id);
+  const v = V(desk[side].d, desk.inset);
+  const w = Math.min(f.width, v.width);
+  const h = Math.min(f.height, v.height);
+  await live(t).kh.setFrame(id, { x: v.x + (v.width - w) / 2, y: v.y + (v.height - h) / 2, w, h });
+}
+
+/** A screenshot of one display for the report; a failed shot is a note, never the step's failure. */
+export async function shotOf(t: T, name: string, desk: Desk, side: Side): Promise<string | undefined> {
+  try {
+    return await live(t).desktop.shot(name, desk[side].d);
+  } catch (e) {
+    t.note(`no screenshot ${name}: ${message(e)}`);
+    return undefined;
+  }
+}
+
+/** The tolerance of the spec's Oracles: ±2 pt native, ±4 pt Electron and Catalyst. */
+export const tol = (app: AppKey): number => (techOf(app) === "electron" ? 4 : 2);
+
+/** `misses` of `actual` against `want`, as one problem naming `what`, or none. */
+export function frameProblem(actual: Rect | undefined, want: Rect, tolerance: number, what: string): string[] {
+  if (actual === undefined) return [`${what} has no AX frame`];
+  const off = ["x", "y", "width", "height"].filter((k) => Math.abs(actual[k as keyof Rect] - want[k as keyof Rect]) > tolerance);
+  return off.length === 0 ? [] : [`${what} at ${rectText(actual)}, expected ${rectText(want)} ±${tolerance} pt (${off.join(", ")} off)`];
+}

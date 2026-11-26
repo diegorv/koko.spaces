@@ -192,6 +192,31 @@ describe("drivers/desktop", () => {
     ]);
   });
 
+  test("press with a group clicks the control of that name inside the named group only, as the ↕ segment of Zone 2", async () => {
+    const pickers = {
+      tree: {
+        role: "window",
+        name: "Build mode",
+        children: ["Zone 1", "Zone 2"].map((zone, z) => ({
+          role: "radiogroup",
+          name: zone,
+          children: ["Off", "↔", "↕"].map((seg, i) => ({ ref_id: `@p:z${z + 1}s${i}`, role: "radiobutton", name: seg })),
+        })),
+      },
+    };
+    const h = setup((args) => (args[0] === "snapshot" ? ok("snapshot", pickers) : ok("click", {})));
+    await h.desktop.press("↕", "Build mode", "Zone 2");
+    await h.desktop.press("↔", "Build mode", "Zone 1");
+    expect(h.calls.filter((c) => c[0] === "click")).toEqual([["click", "@p:z2s2"], ["click", "@p:z1s1"]]);
+    expect(await thrown(h.desktop.press("↕", "Build mode", "Zone 3"))).toBeInstanceOf(DesktopError);
+  });
+
+  test("the status item's AX label is read from the same snapshot, app name first", () => {
+    expect(parseMenu(menuTree).labels).toEqual(["koko.spaces, 1"]);
+    expect(parseMenu({ tree: { role: "group", children: [{ role: "menuitem", name: "koko.spaces, 1 | 2" }, { role: "menuitem", name: "Workspace 1 · 1 window" }] } }).labels).toEqual(["koko.spaces, 1 | 2"]);
+    expect(parseMenu(null).labels).toEqual([]);
+  });
+
   test("Delete Workspace rows nested under an unnamed menu node parse the same", () => {
     const nested = {
       tree: {

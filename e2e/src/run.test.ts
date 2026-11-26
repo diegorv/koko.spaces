@@ -66,10 +66,12 @@ describe("run", () => {
     }
   });
 
-  test("--list works without E2E_LIVE and lists harness-01 after harness-00, with start: fresh", async () => {
+  test("--list works without E2E_LIVE and lists every scenario in run order, harness-01 after harness-00 with start: fresh", async () => {
     const h = setup();
     expect(await main(["--list"], {}, h.deps)).toBe(0);
     expect(h.out).toEqual([
+      "build-01\tkoko starts with nothing: two screens, nothing moves\ttags: quick,day,full\tstart: nothing",
+      "day-01\tMorning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50\ttags: quick,day,full\tstart: after build-01",
       "harness-00\tThe harness writes its report and touches nothing\ttags: harness\tstart: nothing",
       "harness-01\tThe owner's koko state is backed up, koko starts fresh, and the state comes back\ttags: harness\tstart: fresh",
     ]);
@@ -340,6 +342,27 @@ describe("run", () => {
     const json = JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8")) as RunReport;
     expect(json.header.facts).toContain("koko lacks `koko seat` (cli-evolution Issue 13); the scenarios that need it SKIP");
     expect([json.scenarios[0]?.status, json.scenarios[0]?.reason]).toEqual(["SKIP", "the installed koko lacks `koko seat` (cli-evolution Issue 13); install a build that has it"]);
+  });
+
+  test("a live run gives every scenario step the koko, kh, apps, desktop, events and safety ports", async () => {
+    const h = setup();
+    let seen: string[] = [];
+    const probe = scenario({
+      id: "test-01",
+      title: "Ports",
+      story: "s",
+      catches: "c",
+      tags: [],
+      start: nothing(),
+      mayMove: [],
+      context: () => ({}),
+      steps: [{ text: "look", driver: "none", why: "w", run: async (t) => void (seen = Object.keys(t.ports).sort()), checks: [] }],
+      never: [],
+      leaves: "l",
+    });
+    h.deps.loadScenarios = async () => [{ scenario: probe, file: "t.scenario.ts" }];
+    await main([], { E2E_LIVE: "1" }, h.deps);
+    expect(seen).toEqual(["apps", "desktop", "events", "kh", "koko", "safety"]);
   });
 
   test("koko answering not_trusted mid-run stops the run: the next scenario is SKIP with the reason", async () => {

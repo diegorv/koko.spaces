@@ -142,6 +142,7 @@ export async function liveRun(o: {
   const { createEvents } = await import("./oracles/events");
   const { recordOwnerDesk, runRehome } = await import("./safety/rehome");
   const { ownerStateLive } = await import("./safety/restore");
+  const { SEED_TEMPLATES } = await import("../scenarios/fixtures");
   const clock = deps.clock ?? realClock;
   const repoRoot = deps.repoRoot ?? resolve(e2eRoot, "..");
   const paths = pathsOf(deps.home ?? homedir());
@@ -200,6 +201,7 @@ export async function liveRun(o: {
     git,
     harnessPid,
     selected: o.selected,
+    seedTemplates: SEED_TEMPLATES,
     checks: [
       ...defaultChecks({
         paths,
@@ -311,7 +313,7 @@ export async function main(argv: string[], env: Record<string, string | undefine
       const begun: { id: string; from: number }[] = [];
       const results = await runScenarios(selected, {
         clock: c.clock,
-        ports: { ...c.hooks.ports, koko: c.koko },
+        ports: { ...c.hooks.ports, koko: c.koko, kh: c.drivers.kh, apps: c.drivers.apps, desktop: c.drivers.desktop, events: c.events },
         spawns: () => c.proc.spawned,
         runDir: c.runDir,
         events: c.events,

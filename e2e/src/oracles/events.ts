@@ -27,6 +27,12 @@ export type LogEvent =
 
 export type LogLine = { at: number; message: string; raw: string; event: LogEvent };
 
+declare module "../dsl/scenario" {
+  interface Ports {
+    events?: Events;
+  }
+}
+
 const startCapMs = 3_000;
 const timestamp = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})(\.\d{1,3})?\d*([+-]\d{2})(\d{2})$/;
 const processed = /^#(\d+) (\S+)((?: \S+)*?) queued (\d+)(?: displays (changed|same))?(?: shown \[([^\]]*)\] -> \[([^\]]*)\])? effects (\d+)$/;

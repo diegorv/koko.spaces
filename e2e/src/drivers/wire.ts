@@ -5,12 +5,20 @@ import type { Clock } from "../core/clock";
 import type { Proc } from "../core/proc";
 import type { EventsPort } from "../dsl/runner";
 import { shownWorkspace, type KokoState } from "../oracles/state";
-import { createApps } from "./apps";
-import { createDesktop } from "./desktop";
-import { createKh } from "./kh";
+import { createApps, type Apps } from "./apps";
+import { createDesktop, type Desktop } from "./desktop";
+import { createKh, type Kh } from "./kh";
 import type { HotkeyArming, KhDisplay, KhRect } from "./kh-types";
 import type { Ping } from "./koko";
 import { createRegistry, type Entry } from "./registry";
+
+declare module "../dsl/scenario" {
+  interface Ports {
+    kh?: Kh;
+    apps?: Apps;
+    desktop?: Desktop;
+  }
+}
 
 const sinkTitle = "koko-e2e-sink";
 const sinkSize = { w: 400, h: 300 };

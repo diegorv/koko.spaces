@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
 import { moveAside } from "./fs";
-import { defaultSeedTemplates } from "./seed";
+import { SEED_TEMPLATES } from "../../scenarios/fixtures";
 import { sessionOn, testScenario } from "./session-harness";
 import type { SessionOutcome } from "./session";
 import type { OwnedWindow } from "../drivers/registry";
@@ -70,7 +70,7 @@ describe("session", () => {
     s = sessionOn(mac, { selected: [testScenario({ steps: [{ run: capture }] }), testScenario({ id: "test-02", steps: [{ run: capture }] })] });
     const outcome = ran(await s.session.run());
     expect(outcome.scenarios.map((r) => r.status)).toEqual(["PASS", "PASS"]);
-    const seed = { schemaVersion: 1, barTopInset: 54, focusBorderColor: "#FF8800", templates: defaultSeedTemplates };
+    const seed = { schemaVersion: 1, barTopInset: 54, focusBorderColor: "#FF8800", templates: SEED_TEMPLATES };
     const fresh = { state: '{"fresh":true}\n', snapshot: null, settings: seed, running: true, held: true };
     expect(during).toEqual([fresh, fresh]);
     // The session's own start and the second scenario's: two quits after the backup's, two launches and a relaunch.
@@ -86,6 +86,54 @@ describe("session", () => {
     expect(outcome.teardown.every((l) => l.startsWith("✔"))).toBe(true);
     // The run's files went aside, not away.
     expect(readFileSync(done(mac, "displaced/1/settings.json"), "utf8")).toBe(JSON.stringify(seed, null, 2));
+  });
+
+  test("a fresh start without the launch leaves koko quit on an empty state with the seed written, and launch starts it ready", async () => {
+    const mac = new FakeMac();
+    const seen: Record<string, unknown>[] = [];
+    const s = sessionOn(mac, {
+      runScenarios: async (h) => {
+        const safety = h.ports.safety;
+        if (safety === undefined) throw new Error("no safety port");
+        const launches = mac.koko.launches;
+        await safety.freshStart({ launch: false });
+        seen.push({ running: mac.koko.running, state: mac.file("state.json"), launched: mac.koko.launches - launches, settings: mac.file("settings.json") === JSON.stringify(safety.seeded(), null, 2) });
+        await safety.launch();
+        seen.push({ running: mac.koko.running, ping: JSON.parse(await safety.ping()).ready });
+        return [];
+      },
+    });
+    ran(await s.session.run());
+    expect(seen).toEqual([
+      { running: false, state: null, launched: 0, settings: true },
+      { running: true, ping: true },
+    ]);
+  });
+
+  test("a scenario that starts from nothing but needs the backup gets the backup and the seed, and a fresh start before the backup refuses without quitting koko", async () => {
+    const mac = new FakeMac();
+    const own = { ...testScenario({ id: "test-00", start: "nothing" }), needs: { backup: true as const } };
+    let seeded: unknown = null;
+    const s = sessionOn(mac, { selected: [own], runScenarios: async (h) => ((seeded = h.ports.safety?.seeded() ?? null), []) });
+    ran(await s.session.run());
+    expect(existsSync(done(mac, "backup"))).toBe(true);
+    expect(seeded).toMatchObject({ barTopInset: 54, templates: SEED_TEMPLATES });
+
+    // Nothing selected needs the backup: the port's fresh start refuses before it quits anything.
+    const bare = new FakeMac();
+    let refused = "";
+    const quitsBefore = bare.koko.quits;
+    const b = sessionOn(bare, {
+      selected: [testScenario({ id: "test-00", start: "nothing" })],
+      runScenarios: async (h) => {
+        refused = await h.ports.safety?.freshStart({ launch: false }).then(() => "ran", (e: unknown) => (e as Error).message) ?? "no port";
+        return [];
+      },
+    });
+    ran(await b.session.run());
+    expect(refused).toBe("no backup is held: a fresh start needs the session's backup (a scenario that resets koko itself declares needs.backup)");
+    expect(bare.koko.quits).toBe(quitsBefore);
+    expect(bare.koko.running).toBe(true);
   });
 
   test("the abort sequence stops input, releases modifiers, restores the files and macOS settings, relaunches koko and leaves suite-launched apps running", async () => {

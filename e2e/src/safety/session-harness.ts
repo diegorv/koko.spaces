@@ -9,6 +9,7 @@ import { createOwnerWatch } from "./owner";
 import { defaultChecks, type SessionProbe } from "./preflight";
 import { createSession, type BaselineSource, type Boundary, type GuardState, type RunnerHooks, type SessionDeps } from "./session";
 import type { ScenarioResult } from "../report/model";
+import { SEED_TEMPLATES } from "../../scenarios/fixtures";
 
 export const calmProbe: SessionProbe = {
   read: async () => ({ locked: false, displayAsleep: false, hidIdleS: 600, wm: { EnableTilingByEdgeDrag: 0, EnableTopTilingByEdgeDrag: 0, EnableTilingOptionAccelerator: 0, EnableStandardClickToShowDesktop: 0 } }),
@@ -71,6 +72,7 @@ export function sessionOn(
     koko,
     owner,
     baselines: o.baselines,
+    seedTemplates: SEED_TEMPLATES,
     releaseInput: o.releaseInput,
     recordDesk: o.recordDesk,
     closeWindow: o.closeWindow,

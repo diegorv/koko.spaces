@@ -1,0 +1,202 @@
+{
+  "displays": [
+    {
+      "activeWorkspace": 1,
+      "frame": {
+        "height": 956,
+        "width": 1470,
+        "x": 0,
+        "y": 0
+      },
+      "id": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+      "isMain": true,
+      "name": "Built-in Retina Display",
+      "visibleFrame": {
+        "height": 803,
+        "width": 1470,
+        "x": 0,
+        "y": 87
+      }
+    },
+    {
+      "activeWorkspace": 2,
+      "frame": {
+        "height": 1080,
+        "width": 1920,
+        "x": -242,
+        "y": -1080
+      },
+      "id": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+      "isMain": false,
+      "name": "AW2724HF",
+      "visibleFrame": {
+        "height": 996,
+        "width": 1920,
+        "x": -242,
+        "y": -996
+      }
+    }
+  ],
+  "focusedDisplay": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+  "pid": 68444,
+  "ready": true,
+  "revision": "68444:2",
+  "schemaVersion": 6,
+  "showingAll": false,
+  "source": "live",
+  "trust": "trusted",
+  "workspaces": [
+    {
+      "id": 1,
+      "name": "Workspace 1",
+      "number": 1,
+      "variants": [
+        {
+          "active": true,
+          "name": "Variant 1",
+          "number": 1,
+          "zones": [
+            {
+              "accordion": null,
+              "apps": [],
+              "height": 1,
+              "number": 1,
+              "width": 0.5,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "accordion": null,
+              "apps": [],
+              "height": 1,
+              "number": 2,
+              "width": 0.5,
+              "x": 0.5,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "windows": [
+        {
+          "app": "Herdr",
+          "bundleId": "dev.herdr.app",
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "key": 1,
+          "leftAlone": false,
+          "pid": 60065,
+          "placement": "free",
+          "title": null,
+          "windowID": 101,
+          "zone": null
+        },
+        {
+          "app": "WhatsApp",
+          "bundleId": "net.whatsapp.WhatsApp",
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "key": 3,
+          "leftAlone": false,
+          "pid": 2818,
+          "placement": "free",
+          "title": null,
+          "windowID": 103,
+          "zone": null
+        }
+      ],
+      "zones": [
+        {
+          "accordion": null,
+          "apps": [],
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "height": 1,
+          "id": 1,
+          "number": 1,
+          "width": 0.5,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "accordion": null,
+          "apps": [],
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "height": 1,
+          "id": 2,
+          "number": 2,
+          "width": 0.5,
+          "x": 0.5,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Workspace 2",
+      "number": 2,
+      "variants": [
+        {
+          "active": true,
+          "name": "Variant 1",
+          "number": 1,
+          "zones": [
+            {
+              "accordion": null,
+              "apps": [],
+              "height": 1,
+              "number": 1,
+              "width": 0.5,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "accordion": null,
+              "apps": [],
+              "height": 1,
+              "number": 2,
+              "width": 0.5,
+              "x": 0.5,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "windows": [
+        {
+          "app": "GitHub Desktop",
+          "bundleId": "com.github.GitHubClient",
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "key": 2,
+          "leftAlone": false,
+          "pid": 67719,
+          "placement": "free",
+          "title": null,
+          "windowID": 102,
+          "zone": null
+        }
+      ],
+      "zones": [
+        {
+          "accordion": null,
+          "apps": [],
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "height": 1,
+          "id": 3,
+          "number": 1,
+          "width": 0.5,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "accordion": null,
+          "apps": [],
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "height": 1,
+          "id": 4,
+          "number": 2,
+          "width": 0.5,
+          "x": 0.5,
+          "y": 0
+        }
+      ]
+    }
+  ]
+}

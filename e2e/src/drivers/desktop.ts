@@ -41,7 +41,8 @@ export type MenuRow = { name: string; windows: number; number: number | null };
 export type DeleteRow = { number: number | null; name: string };
 /** A Debug › Tracked windows row without its title, which never reaches the report or the harness log (R3 S3-10). */
 export type TrackedRow = { app: string; windowID: number; workspace: string };
-export type Menu = { workspaces: MenuRow[]; deleteRows: DeleteRow[]; tracked: TrackedRow[] };
+/** `labels`: the status item's AX label, "koko.spaces, <label>" (`StatusMenuModel.accessibilityLabel`). */
+export type Menu = { workspaces: MenuRow[]; deleteRows: DeleteRow[]; tracked: TrackedRow[]; labels: string[] };
 
 type Envelope = { ok: boolean; command?: string; data?: unknown; error?: { code?: string; message?: string; disposition?: { retry?: string } } };
 
@@ -79,14 +80,15 @@ function trackedRow(name: string): TrackedRow | null {
   return null;
 }
 
-/** The status menu as the suite reads it: workspace rows, the Delete submenu and the Debug rows. */
+/** The status menu as the suite reads it: workspace rows, the Delete submenu, the Debug rows and the item's label. */
 export function parseMenu(data: unknown): Menu {
   const root = rootOf(data);
-  const menu: Menu = { workspaces: [], deleteRows: [], tracked: [] };
+  const menu: Menu = { workspaces: [], deleteRows: [], tracked: [], labels: [] };
   if (root === null) return menu;
   const inside = new Set<DesktopNode>();
   for (const n of walk(root)) {
     const name = n.name ?? "";
+    if (/^koko\.spaces(, |$)/.test(name)) menu.labels.push(name);
     if (name.startsWith("Delete Workspace")) {
       // The rows may sit under an unnamed menu node (item → AXMenu → items), so every named descendant counts.
       for (const row of [...walk(n)].slice(1)) {
@@ -155,13 +157,18 @@ export function createDesktop(d: { proc: Proc; runsDir: string; runId: string })
 
     panel,
 
-    /** AXPress on the control named `name` in koko's window `within`, by a ref from a snapshot this call took. */
-    async press(name: string, within: string): Promise<void> {
+    /**
+     * AXPress on the control named `name` in koko's window `within`, by a ref from a snapshot this call took;
+     * with `group`, only inside the node of that name (both zone pickers have a "↕" segment, P04).
+     */
+    async press(name: string, within: string, group?: string): Promise<void> {
       for (let fresh = 0; ; fresh++) {
         const w = await panel(within);
         if (w === null) throw new DesktopError("WINDOW_NOT_FOUND", `koko shows no window titled ${within}`, null);
-        const ref = [...walk(w)].find((n) => n.name === name && typeof n.ref_id === "string")?.ref_id;
-        if (ref === undefined) throw new DesktopError("ELEMENT_NOT_FOUND", `no control named ${name} in ${within}`, null);
+        const scope = group === undefined ? w : [...walk(w)].find((n) => n.name === group);
+        if (scope === undefined) throw new DesktopError("ELEMENT_NOT_FOUND", `no group named ${group} in ${within}`, null);
+        const ref = [...walk(scope)].find((n) => n.name === name && typeof n.ref_id === "string")?.ref_id;
+        if (ref === undefined) throw new DesktopError("ELEMENT_NOT_FOUND", `no control named ${name} in ${group ?? within}`, null);
         try {
           await call("click", [ref]);
           return;

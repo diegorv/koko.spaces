@@ -99,7 +99,8 @@ export type ScenarioDef<C extends object> = {
   story: string;
   catches: string;
   tags: string[];
-  needs?: { cli?: string[]; apps?: string[] };
+  /** `backup`: the session's backup and seed, for a scenario that starts from nothing and resets koko itself (build-01). */
+  needs?: { cli?: string[]; apps?: string[]; backup?: true };
   start: Fixture<C>;
   /** Bundle ids of owner windows the scenario may move. */
   mayMove: string[];

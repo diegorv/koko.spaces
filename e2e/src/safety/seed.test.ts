@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { seedSettings } from "./seed";
+import { SEED_TEMPLATES } from "../../scenarios/fixtures";
+import { KOKO_BUILT_IN, seedDrift, seedSettings } from "./seed";
 
 const three = [
   { name: "e2e Dev ↕", zones: [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }], accordions: [{ zone: 2, direction: "vertical" }] },
@@ -12,7 +13,7 @@ const three = [
 ];
 
 describe("seed", () => {
-  test("the seed copies barTopInset and focusBorderColor from the owner's settings and adds the three e2e templates, and nothing else", () => {
+  test("the seed copies barTopInset and focusBorderColor from the owner's settings and adds SEED_TEMPLATES, the three e2e templates, and nothing else", () => {
     const owner = {
       schemaVersion: 1,
       barTopInset: 54,
@@ -25,7 +26,7 @@ describe("seed", () => {
       appRules: [{ app: "com.microsoft.VSCode", workspace: 3 }],
       preferredDisplays: { "3": "x#1" },
     };
-    const { settings, seed } = seedSettings(owner);
+    const { settings, seed } = seedSettings(owner, SEED_TEMPLATES);
     expect(settings).toEqual({ schemaVersion: 1, barTopInset: 54, focusBorderColor: "#FF8800", templates: three });
     expect(Object.keys(settings)).toEqual(["schemaVersion", "barTopInset", "focusBorderColor", "templates"]);
     expect(seed).toEqual({ barTopInset: 54, focusBorderColor: "#FF8800" });
@@ -33,11 +34,29 @@ describe("seed", () => {
 
   test("a missing owner inset is seeded as 0 and a missing border colour is left out", () => {
     for (const owner of [null, {}, { barTopInset: "54", focusBorderColor: 3 }, "not an object"]) {
-      const { settings, seed } = seedSettings(owner);
+      const { settings, seed } = seedSettings(owner, SEED_TEMPLATES);
       expect(settings).toEqual({ schemaVersion: 1, barTopInset: 0, templates: three });
       expect("focusBorderColor" in settings).toBe(false);
       expect(seed).toEqual({ barTopInset: 0, focusBorderColor: null });
     }
+  });
+
+  test("seedDrift accepts koko's re-encoded file: added keys at their built-in values, variants, the colour in another case", () => {
+    const { settings } = seedSettings({ barTopInset: 54, focusBorderColor: "#ff8800" }, SEED_TEMPLATES);
+    const rewritten = { ...JSON.parse(JSON.stringify(settings)), ...KOKO_BUILT_IN, focusBorderColor: "#FF8800", variants: { "1": [{ name: "Variant 1" }] } };
+    expect(seedDrift(settings, rewritten)).toEqual([]);
+  });
+
+  test("seedDrift names a changed seeded value and an added key that is not koko's built-in", () => {
+    const { settings } = seedSettings({ barTopInset: 54 }, SEED_TEMPLATES);
+    const hotkeys = { ...KOKO_BUILT_IN.hotkeys, cycle: { key: "X", modifiers: ["control", "option", "command"] } };
+    const rewritten = { ...settings, ...KOKO_BUILT_IN, barTopInset: 0, accordionPadding: 12, hotkeys, focusBorderColor: "#FF0000" };
+    expect(seedDrift(settings, rewritten)).toEqual([
+      "barTopInset is 0, seeded 54",
+      "koko added accordionPadding 12, not its built-in 30",
+      `koko added hotkeys ${JSON.stringify(hotkeys)}, not its built-in ${JSON.stringify(KOKO_BUILT_IN.hotkeys)}`,
+      'koko added focusBorderColor "#FF0000"',
+    ]);
   });
 
   test("the template list is a parameter", () => {
