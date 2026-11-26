@@ -78,3 +78,7 @@ Test first: none. This Issue builds nothing. Its checks are the live runs below.
 - 2026-11-26, run 3 (agent, unattended, after the agent quit run 1's leftover VS Code): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-000652-071547f/report.md`, git 071547f, verdict **FAIL**. build-01 CHECK (11 ✔ / 0 ✘ / 1 ?) in 14.1 s; day-01 FAIL (5 ✔ / 0 ✘ / 1 ?) in 26.1 s. Every Leftovers line reads "none", but this run's VS Code (pid 81731) was again left running, as in [Issue 32](32-a-vs-code-the-suite-opened-stays-after-a-failed-run.md).
   - build01.c10 and day01.c1: CHECK, planned.
   - Day-01 step 5: drift. The scenario AX-moves VS Code onto the AW and expects it to join Dev, but since crossings-and-rules decision 1 (2026-11-25) koko puts such a window back. Filed as [Issue 33](33-day-01-moves-windows-across-displays-by-ax-which-koko-now-puts-back.md), which blocks the next run.
+
+- 2026-11-26, run 4 (agent, unattended): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-002531-351f537/report.md`, git 351f537 (Issue 33 merged), verdict **FAIL** in 45.1 s. build-01 CHECK (planned c10 only); day-01 FAIL at step 5.
+  - Day-01 step 5: `koko send 3 --window 8` moved VS Code to Dev, but `kh windows focus` on it left the MacBook focused. Filed as [Issue 34](34-after-koko-send-focusing-vs-code-on-the-aw-leaves-the-macbook-focused.md), to classify.
+  - This run's VS Code (pid 1578) was left running again ([Issue 32](32-a-vs-code-the-suite-opened-stays-after-a-failed-run.md), being fixed); the agent quit it.
