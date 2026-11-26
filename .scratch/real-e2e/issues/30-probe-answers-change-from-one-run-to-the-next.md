@@ -19,9 +19,11 @@ What to decide (owner):
 3. **P07 for Issue 08's drags.** Step 7 drags GitHub Desktop and step 18 drags Chrome. In 1f, GitHub Desktop's title bar was covered by another window, and Chrome's drag from an `AXGroup` point moved nothing. Should the scenario raise the window first (`kh windows focus`), and which `followAfter` should a drag use? Issue 29 left this to the owner.
 4. **P05 "Doesn't fit".** It was read in three runs, then in 1f koko "took it and announced nothing". This may be a koko bug (no HUD for a window that does not fit) or a timing miss. Triage it as a koko bug or drift once a scenario run shows it again.
 
+**Files:** .scratch/real-e2e/issues/30-probe-answers-change-from-one-run-to-the-next.md
+
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** resolved
 
 ## Comments
 
