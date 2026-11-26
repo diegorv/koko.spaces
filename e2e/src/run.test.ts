@@ -72,8 +72,10 @@ describe("run", () => {
     expect(h.out).toEqual([
       "build-01\tkoko starts with nothing: two screens, nothing moves\ttags: build\tstart: nothing",
       "day-01\tMorning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50\ttags: day\tstart: after build-01",
+      "day-02\tA focus hour with Claude alone, back to 50/50; docs in a second Chrome window on the big screen\ttags: day,full\tstart: after day-01",
       "harness-00\tThe harness writes its report and touches nothing\ttags: harness\tstart: nothing",
       "harness-01\tThe owner's koko state is backed up, koko starts fresh, and the state comes back\ttags: harness\tstart: fresh",
+      "zones-01\tFiddling with the split: give Chrome 60 %, overshoot to the edge, resize from the outer edge, ⇧-resize\ttags: full\tstart: after day-02",
     ]);
     expect(h.requests).toEqual([]);
     expect(h.builds()).toBe(0);

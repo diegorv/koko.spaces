@@ -3,9 +3,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { stable, until } from "../src/core/poll";
-import { fail, pass, type T, type Verdict } from "../src/dsl/scenario";
+import { fail, pass, unsure, type T, type Verdict } from "../src/dsl/scenario";
 import { catalog, spec, type AppKey } from "../src/drivers/app-catalog";
-import type { KhDisplay, KhRect, KhWindow } from "../src/drivers/kh-types";
+import type { KhDisplay, KhDrag, KhRect, KhTexts, KhWindow } from "../src/drivers/kh-types";
 import { KokoDown, type DisplaySel, type KokoResult } from "../src/drivers/koko";
 import { accordionRect, cutInset, expectFrame, rectText, stableFrames, zoneRect, type Fractions, type Frames, type MacDisplay } from "../src/oracles/frames";
 import { activeVariant, workspaceByNumber, type Accordion, type KDisplay, type KokoState, type KWindow, type KWorkspace, type Rect } from "../src/oracles/state";
@@ -115,6 +115,8 @@ export const ROLES = {
   vscode: { app: "vscode", title: /koko-e2e-dev\b/ },
   claude: { app: "claude" },
   chromeA: { app: "chrome", title: /koko-e2e-A/ },
+  /** The docs window of Web (day-02); its 24 tabs keep `koko-e2e-B` in front of their titles. */
+  chromeB: { app: "chrome", title: /koko-e2e-B/ },
 } as const satisfies Record<string, { app: AppKey; title?: RegExp }>;
 export type Role = keyof typeof ROLES;
 
@@ -150,6 +152,8 @@ export type WorkspaceFacts = {
   seats?: Partial<Record<number, string[]>>;
   variants: string[];
   activeVariant: string;
+  /** Variant name → that variant's own zones and seats, for a variant that is not the active one. */
+  variantShapes?: Record<string, { zones: Fractions[]; seats?: Partial<Record<number, string[]>> }>;
   /** Role → the zone number it is placed in, or free. */
   members?: Partial<Record<Role, number | "free">>;
 };
@@ -224,6 +228,18 @@ export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<
     if (!sameList(names, wf.variants)) problems.push(`workspace ${n} variants ${list(names)}, not ${list(wf.variants)}`);
     const active = activeVariant(ws)?.name ?? "none";
     if (active !== wf.activeVariant) problems.push(`workspace ${n} active variant ${active}, not ${wf.activeVariant}`);
+    for (const [vname, shape] of Object.entries(wf.variantShapes ?? {})) {
+      // A variant that is missing is already named by the variants line.
+      const vz = [...(ws.variants.find((v) => v.name === vname)?.zones ?? [])].sort((a, b) => a.number - b.number);
+      if (vz.length === 0) continue;
+      if (vz.length !== shape.zones.length || vz.some((z, i) => !sameFrac(z, shape.zones[i] as Fractions))) {
+        problems.push(`workspace ${n} variant ${vname} zones ${vz.map((z) => fracText({ x: z.x, y: z.y, w: z.width, h: z.height })).join(" ")}, not ${shape.zones.map(fracText).join(" ")}`);
+      }
+      for (const z of vz) {
+        const seats = shape.seats?.[z.number] ?? [];
+        if (!sameList(z.apps, seats)) problems.push(`workspace ${n} variant ${vname} zone ${z.number} seats ${list(z.apps)}, not ${list(seats)}`);
+      }
+    }
 
     for (const [role, place] of Object.entries(wf.members ?? {}) as [Role, number | "free"][]) {
       const w = roleWindow(s, role, titles);
@@ -412,6 +428,8 @@ export const morning: DeskFixture = {
     const desk = await readDesk(t);
     const run = (call: Promise<KokoResult>) => applied(t, name, call);
     const inWorkspace = async (w: KWindow, n: number) => workspaceOf(await koko.state(), w.key)?.number === n;
+    // Outside build mode only `--seat` seats (docs/spec/build-mode-and-templates.md, "Seats").
+    const seat = { seat: true };
 
     await run(koko.rename(1, "Ai"));
     await run(koko.newWorkspace("Dev", desk.AW.key));
@@ -419,22 +437,70 @@ export const morning: DeskFixture = {
     await run(koko.template("e2e Dev ↕", 3));
     const herdr = await bound(t, name, "herdr");
     await run(koko.send(3, herdr.key));
-    await run(koko.zone(1, herdr.key));
+    await run(koko.zone(1, herdr.key, seat));
     const gh = await bound(t, name, "gh");
     await run(koko.send(3, gh.key));
     const vscode = await openTracked(t, name, "vscode", "koko-e2e-dev");
     if (!(await inWorkspace(vscode, 3))) await run(koko.send(3, vscode.key));
-    await run(koko.zone(2, vscode.key));
-    await run(koko.zone(2, gh.key));
+    await run(koko.zone(2, vscode.key, seat));
+    await run(koko.zone(2, gh.key, seat));
     const claude = await claudeWindow(t, name);
     if (!(await inWorkspace(claude, 1))) await run(koko.send(1, claude.key));
-    await run(koko.zone(1, claude.key));
+    await run(koko.zone(1, claude.key, seat));
     const chrome = await openTracked(t, name, "chrome", "A");
     if (!(await inWorkspace(chrome, 1))) await run(koko.send(1, chrome.key));
-    await run(koko.zone(2, chrome.key));
+    await run(koko.zone(2, chrome.key, seat));
 
     const v = await morning.holds(t);
     if (!passed(v)) throw new Error(`could not build morning: ${v.actual}`);
+  },
+};
+
+const [aiMorning, ws2Morning, devMorning] = morningFacts.workspaces as [WorkspaceFacts, WorkspaceFacts, WorkspaceFacts];
+const middayFacts: DeskFacts = {
+  workspaces: [
+    {
+      ...aiMorning,
+      variants: ["Variant 1", "Focus"],
+      // Full over Halves joins both zones' seats in zone 1, in the old order (build-mode spec, "Choosing a template").
+      variantShapes: { Focus: { zones: FULL, seats: { 1: [catalog.claude.bundleId, catalog.chrome.bundleId] } } },
+    },
+    ws2Morning,
+    devMorning,
+    { number: 4, name: "Web", shownOn: "hidden", zones: FULL, seats: { 1: [catalog.chrome.bundleId] }, variants: ["Variant 1"], activeVariant: "Variant 1", members: { chromeB: 1 } },
+  ],
+};
+
+/**
+ * The desk day-02 leaves and zones-01 starts from and leaves again: `morning`, plus Ai's Focus variant (Full,
+ * Claude and Chrome seated in its zone) with Variant 1 active, and 4 "Web" hidden (Full, Chrome-B seated).
+ * Chrome-B's 24 tabs are not rebuilt.
+ */
+export const midday: DeskFixture = {
+  name: "midday",
+  facts: middayFacts,
+  holds: (t) => checkFacts(t, "midday", middayFacts),
+  async build(t) {
+    const name = "midday";
+    if (!passed(await morning.holds(t))) await morning.build(t);
+    const { koko } = live(t);
+    const desk = await readDesk(t);
+    const run = (call: Promise<KokoResult>) => applied(t, name, call);
+
+    // The variant commands name their workspace and take no --display (explicit-cli Issue 07).
+    await run(koko.variantAdd("Focus", 1));
+    await run(koko.template("Full", 1));
+    await run(koko.variant("Variant 1", 1));
+    await run(koko.newWorkspace("Web", desk.AW.key));
+    await run(koko.template("Full", 4));
+    const chromeB = await openTracked(t, name, "chrome", "B");
+    if (workspaceOf(await koko.state(), chromeB.key)?.number !== 4) await run(koko.send(4, chromeB.key));
+    // Outside build mode only --seat seats (docs/spec/build-mode-and-templates.md, "Seats").
+    await run(koko.zone(1, chromeB.key, { seat: true }));
+    await run(koko.switchTo(3, desk.AW.key));
+
+    const v = await midday.holds(t);
+    if (!passed(v)) throw new Error(`could not build midday: ${v.actual}`);
   },
 };
 
@@ -665,3 +731,109 @@ export function frameProblem(actual: Rect | undefined, want: Rect, tolerance: nu
   const off = ["x", "y", "width", "height"].filter((k) => Math.abs(actual[k as keyof Rect] - want[k as keyof Rect]) > tolerance);
   return off.length === 0 ? [] : [`${what} at ${rectText(actual)}, expected ${rectText(want)} ±${tolerance} pt (${off.join(", ")} off)`];
 }
+
+// ---- Shared by day-02 and zones-01 ----
+
+export const stateNow = (t: T): Promise<KokoState> => live(t).koko.state();
+
+/** Workspace `n`, or the step fails. */
+export function wsNumber(s: KokoState, n: number): KWorkspace {
+  const w = workspaceByNumber(s, n);
+  if (w === undefined) throw new Error(`no workspace ${n}`);
+  return w;
+}
+
+/** The window of `role` in live state, or the step fails. */
+export async function bindRole(t: T, role: Role): Promise<KWindow> {
+  const w = roleWindow(await stateNow(t), role, await titlesOf(t));
+  if (w === undefined) throw new Error(`no ${role} window in koko state`);
+  return w;
+}
+
+/** Where a window sits, in words: its workspace and zone number, or free. */
+export function placeOf(s: KokoState, w: KWindow | undefined): string {
+  if (w === undefined) return "gone";
+  const holder = workspaceOf(s, w.key);
+  if (w.placement !== "zone") return `free in workspace ${holder?.number}`;
+  return `workspace ${holder?.number} zone ${holder?.zones.find((z) => z.id === w.zone)?.number ?? "?"}`;
+}
+
+export function inZone(s: KokoState, w: KWindow | undefined, n: number, zone: number): boolean {
+  if (w === undefined) return false;
+  const holder = workspaceOf(s, w.key);
+  return holder?.number === n && w.placement === "zone" && w.zone === holder.zones.find((z) => z.number === zone)?.id;
+}
+
+export function seatProblem(w: KWorkspace, zone: number, want: string[]): string[] {
+  const got = w.zones.find((z) => z.number === zone)?.apps ?? [];
+  return sameList(got, want) ? [] : [`workspace ${w.number} zone ${zone} seats ${list(got)}, not ${list(want)}`];
+}
+
+/** Zone 1's width is exactly `want` (a magnet or a clamp, |Δ| < 1e-6), or one problem. */
+export function zoneWidthProblem(w: KWorkspace, zone: number, want: number): string[] {
+  const got = w.zones.find((z) => z.number === zone)?.width;
+  return got !== undefined && Math.abs(got - want) < eps ? [] : [`workspace ${w.number} zone ${zone} width ${got ?? "none"}, not exactly ${+want.toFixed(6)}`];
+}
+
+/** The `announce on` screens koko logged from `mark` within `ms`. */
+export async function announcedWithin(t: T, mark: number, ms: number): Promise<string[]> {
+  await waitMs(t, ms);
+  return announcedSince(t, mark);
+}
+
+/** Every text a `kh windows texts` watch saw, whole and line by line. */
+export const hudTexts = (h: KhTexts | null | undefined): string[] => [...(h?.seen ?? []).map((x) => x.text), ...(h?.windows ?? []).flatMap((w) => w.texts)];
+export const hudShows = (h: KhTexts | null | undefined, line: string): boolean => hudTexts(h).some((x) => x.split("\n").includes(line) || x.includes(line));
+
+/** A watch of koko's HUD texts for `ms`, started before a gesture; a failed watch is null, never the step's failure. */
+export async function hudWatch(t: T, ms: number): Promise<() => Promise<KhTexts | null>> {
+  const watch = live(t).kh.texts(await kokoPid(t), ms).catch((e: unknown) => {
+    t.note(`no HUD watch: ${message(e)}`);
+    return null;
+  });
+  return () => watch;
+}
+
+export type EdgeDrag = { drag?: KhDrag; skip?: string; mark: number; from?: { x: number; y: number } };
+
+/**
+ * An edge of window `cg`, 2 pt inside at mid-height (kh's `edge:<side>` grab), dragged as a resize to
+ * `x = V.x + frac·V.w` on the display `side`. The window is raised first, so its own edge takes the press. With
+ * no grab point or a refused drag, `skip` says why and nothing was dropped.
+ */
+export async function edgeDrag(t: T, desk: Desk, side: Side, cg: number, edge: "left" | "right", frac: number, o: { shift?: "hold"; watchPid?: number } = {}): Promise<EdgeDrag> {
+  const { kh, events } = live(t);
+  await kh.focus(cg);
+  let from: { x: number; y: number } | null = null;
+  try {
+    from = (await kh.grab(cg, `edge:${edge}`)).point;
+  } catch (e) {
+    t.note(`kh windows grab ${cg} --kind edge:${edge}: ${message(e)}`);
+  }
+  const mark = events.mark();
+  if (from === null) {
+    const skip = `drag not exercised: no grab point on the window's ${edge} edge (P07)`;
+    t.note(skip);
+    return { skip, mark };
+  }
+  const v = V(desk[side].d, desk.inset);
+  try {
+    const drag = await kh.drag({ window: cg, from, to: { x: v.x + frac * v.width, y: from.y }, kind: "edge", ...(o.shift === undefined ? {} : { shift: o.shift }), ...(o.watchPid === undefined ? {} : { watchPid: o.watchPid }) });
+    return { drag, mark, from };
+  } catch (e) {
+    const skip = `drag not exercised: ${message(e)}`;
+    t.note(skip);
+    return { skip, mark };
+  }
+}
+
+/** `f = (droppedFrame.x − V.x)/V.w`, the dropped left edge as a fraction of the zone area, or null. */
+export function droppedFraction(desk: Desk, side: Side, d: EdgeDrag | undefined): number | null {
+  const dropped = d?.drag?.droppedFrame;
+  if (dropped === null || dropped === undefined) return null;
+  const v = V(desk[side].d, desk.inset);
+  return (dropped.x - v.x) / v.width;
+}
+
+/** A plan's drop more than 0.005 off makes a passing check CHECK "drop landed at f" (D3; Issue 08, Notation). */
+export const offPlan = (v: Verdict, f: number, plan: number): Verdict => (Math.abs(f - plan) > 0.005 && v.status === "PASS" ? unsure({ ...v, actual: `drop landed at ${f.toFixed(4)}` }) : v);

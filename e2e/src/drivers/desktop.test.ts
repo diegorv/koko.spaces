@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { classify } from "../core/guard";
 import type { Proc, ProcLogRecord, RunResult } from "../core/proc";
 import { allowedVerbs, createDesktop, DesktopError, DesktopHarnessBug, parseMenu } from "./desktop";
 import type { KhDisplay } from "./kh-types";
@@ -118,6 +119,7 @@ describe("drivers/desktop", () => {
     await h.desktop.press("Done", "Build mode");
     await h.desktop.find({ role: "button", name: "Done", exact: true, first: true });
     await h.desktop.shot("day01-c4", h.displays[0] as KhDisplay);
+    await h.desktop.dockItem("GitHub Desktop");
     expect(await h.desktop.status()).toEqual({ accessibility: "granted", screenRecording: "granted", automation: "unknown" });
     expect(allowedVerbs).toEqual(["snapshot", "find", "click", "screenshot", "status", "list-displays"]);
     for (const argv of h.calls) {
@@ -127,7 +129,7 @@ describe("drivers/desktop", () => {
     expect(h.calls).toContainEqual(["snapshot", "--app", "koko.spaces", "--surface", "menu-bar-extras", "-i"]);
     expect(h.calls).toContainEqual(["find", "--app", "koko.spaces", "--role", "button", "--name", "Done", "--exact", "--first"]);
     // An input verb cannot be asked for: the driver has no method that builds one.
-    expect(Object.keys(h.desktop).sort()).toEqual(["find", "menu", "panel", "press", "shot", "status"]);
+    expect(Object.keys(h.desktop).sort()).toEqual(["dockItem", "find", "menu", "panel", "press", "shot", "status"]);
   });
 
   test("press clicks only a ref from a koko.spaces snapshot of this call, re-snapshots once on STALE_REF and repeats only retry-safe errors, at most twice", async () => {
@@ -279,6 +281,25 @@ describe("drivers/desktop", () => {
     // A display agent-desktop does not list fails the shot instead of capturing another screen.
     const gone: KhDisplay = { ...(h.displays[1] as KhDisplay), frame: { x: 1470, y: 0, w: 1920, h: 1080 } };
     expect(await thrown(h.desktop.shot("x", gone))).toBeInstanceOf(DesktopError);
+  });
+
+  test("a Dock item's frame comes from a bounds snapshot of the Dock in the suite's own session, the guard's one shape", async () => {
+    const dock = {
+      tree: {
+        role: "application",
+        name: "Dock",
+        children: [
+          { role: "list", children: [{ ref_id: "@d1:e1", role: "dock item", name: "GitHub Desktop", bounds: { x: 610, y: 905, width: 48, height: 49 } }, { role: "dock item", name: "Finder" }] },
+        ],
+      },
+    };
+    const h = setup(() => ok("snapshot", dock));
+    expect(await h.desktop.dockItem("GitHub Desktop")).toEqual({ x: 610, y: 905, w: 48, h: 49 });
+    // No item, or one without bounds: null.
+    expect(await h.desktop.dockItem("Finder")).toBeNull();
+    expect(await h.desktop.dockItem("Herdr")).toBeNull();
+    expect(h.calls[0]).toEqual(["snapshot", "--app", "Dock", "--surface", "dock", "--include-bounds", "--session", "koko-e2e-dock"]);
+    expect(classify(["agent-desktop", ...(h.calls[0] as string[])], { backupHeld: true })).toEqual({ allow: true });
   });
 
   test("bun test never spawns agent-desktop for real", () => {

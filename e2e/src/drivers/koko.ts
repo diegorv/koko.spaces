@@ -342,7 +342,9 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
     template: (name: string, ws: WsSel, o?: MutateOpts) => mutate(["template", name, ...of(ws)], o),
     variant: (v: string | number, ws: WsSel, o?: MutateOpts) => mutate(["variant", String(v), ...of(ws)], o),
     save: (name: string, ws: WsSel, o: MutateOpts & { overwrite?: boolean } = {}) => mutate(["save", name, ...(o.overwrite === true ? ["--overwrite"] : []), ...of(ws)], o),
-    zone: (n: number, windowKey: number, o?: MutateOpts) => mutate(["zone", String(n), "--window", String(windowKey)], o),
+    /** `seat` also seats the window's app in that zone of the active variant; without it, outside build mode, no seat changes. */
+    zone: (n: number, windowKey: number, o: MutateOpts & { seat?: boolean } = {}) =>
+      mutate(["zone", String(n), "--window", String(windowKey), ...(o.seat === true ? ["--seat"] : [])], o),
     send: (ws: WsSel, windowKey: number, o?: MutateOpts) => mutate(["send", sel(ws), "--window", String(windowKey)], o),
     focus: (windowKey: number, o?: MutateOpts) => mutate(["focus", String(windowKey)], o),
     /** The display is the operand, not `--display`. */

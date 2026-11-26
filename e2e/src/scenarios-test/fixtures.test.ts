@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import day01 from "../../scenarios/day/day-01-morning-the-coding-desk.scenario";
-import { focusWindow, fresh, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders, workspaceOf } from "../../scenarios/fixtures";
+import { focusWindow, fresh, midday, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders, workspaceOf } from "../../scenarios/fixtures";
 import type { KhRect, KhWindow } from "../drivers/kh-types";
 import type { OwnedWindow } from "../drivers/registry";
 import type { KokoState, KWorkspace } from "../oracles/state";
@@ -44,7 +44,7 @@ describe("desk fixtures", () => {
     await expect(fresh.build(silent.t())).rejects.toThrow("could not build fresh: koko logged no #n launched line");
   });
 
-  test("morning.build issues the CLI calls in order, with --json and --display on new and --workspace on template", async () => {
+  test("morning.build issues the CLI calls in order, with --json, --display on new, --workspace on template and --seat on every zone", async () => {
     // VS Code and Claude open on the MacBook, Chrome on the AW: VS Code and Chrome need a send, Claude is already in Ai.
     const run = new FakeRun(stateFile("fresh"));
     run.opensOn = { vscode: "MB", claude: "MB", chrome: "AW" };
@@ -58,14 +58,15 @@ describe("desk fixtures", () => {
       `new --name Dev --display ${AW}`,
       "template e2e Dev ↕ --workspace 3",
       "send 3 --window 1",
-      "zone 1 --window 1",
+      // Outside build mode only `--seat` seats (owner decision on Issue 10).
+      "zone 1 --window 1 --seat",
       "send 3 --window 2",
       `send 3 --window ${vs}`,
-      `zone 2 --window ${vs}`,
-      "zone 2 --window 2",
-      `zone 1 --window ${cl}`,
+      `zone 2 --window ${vs} --seat`,
+      "zone 2 --window 2 --seat",
+      `zone 1 --window ${cl} --seat`,
       `send 1 --window ${ch}`,
-      `zone 2 --window ${ch}`,
+      `zone 2 --window ${ch} --seat`,
     ]);
     expect(run.kokoArgv().every((a) => a[1] === "--json")).toBe(true);
     expect(run.calls).toEqual(["apps newWindow vscode koko-e2e-dev", "apps launch claude", "apps newWindow chrome A"]);
@@ -105,6 +106,67 @@ describe("desk fixtures", () => {
     await rejects((_, f) => void f.set(ids.claude, { ...(sanity.claude as KhRect), y: 117 }), "claude at x 0, y 117, 735 × 803: y +30 pt");
     await rejects((s) => void Object.assign(s.displays[0] ?? {}, { activeWorkspace: 2 }), "workspace 2 is shown on MB, not hidden");
     await rejects((s) => void Object.assign(s, { source: "file" }), "source is not live");
+  });
+
+  test("midday.build issues morning's calls, then the variant, template, Web and Chrome-B calls in order, with --display on every display-scoped one", async () => {
+    // Chrome-B opens on the MacBook, in Ai: it is sent to Web before it is seated there.
+    const run = morningRun();
+    run.opensOn = { chrome: "MB" };
+    await midday.build(run.t());
+    const b = run.windows().find((w) => /koko-e2e-B/.test(w.title ?? ""))?.key;
+    const middayCalls = [
+      "variant-add Focus --workspace 1",
+      "template Full --workspace 1",
+      "variant Variant 1 --workspace 1",
+      `new --name Web --display ${AW}`,
+      "template Full --workspace 4",
+      `send 4 --window ${b}`,
+      // Only --seat gives Web's zone 1 its seat outside build mode.
+      `zone 1 --window ${b} --seat`,
+      `switch 3 --display ${AW}`,
+    ];
+    expect(run.mutations()).toEqual(middayCalls);
+    expect(run.calls).toEqual(["apps newWindow chrome B"]);
+    expect(await midday.holds(run.t())).toMatchObject({ status: "PASS", actual: "midday holds" });
+
+    // From a desk that is not morning, morning is built first; Chrome-B opening on the AW is already in Web.
+    const own = new FakeRun(stateFile("fresh"));
+    own.opensOn = { vscode: "AW", claude: "MB", chrome: "AW" };
+    await midday.build(own.t());
+    const ownB = own.windows().find((w) => /koko-e2e-B/.test(w.title ?? ""))?.key;
+    const all = own.mutations();
+    expect(all[0]).toBe("rename 1 Ai");
+    expect(all.slice(all.indexOf("variant-add Focus --workspace 1"))).toEqual(middayCalls.filter((m) => !m.startsWith("send")).map((m) => m.replace(`--window ${b}`, `--window ${ownB}`)));
+    // Every display-scoped command names its display, every workspace-scoped one its workspace.
+    for (const argv of own.kokoArgv()) {
+      if (["new", "switch"].includes(argv[0] as string)) expect(argv).toContain("--display");
+      if (["variant-add", "variant", "template"].includes(argv[0] as string)) expect({ argv, display: argv.includes("--display"), workspace: argv.includes("--workspace") }).toEqual({ argv, display: false, workspace: true });
+    }
+    expect((await midday.holds(own.t())).status).toBe("PASS");
+  });
+
+  test("midday.holds accepts state-midday.json with matching fake frames, and rejects a missing Focus variant, Focus active, Web without its Chrome seat and Ai at 0.45", async () => {
+    const middayRun = (change: (s: KokoState) => void = () => {}) => {
+      const run = new FakeRun(stateFile("midday"));
+      for (const [role, id] of Object.entries(ids)) run.frames.set(id, { ...(sanity[role] as KhRect) });
+      change(run.state);
+      return run;
+    };
+    expect(await midday.holds(middayRun().t())).toMatchObject({ status: "PASS", actual: "midday holds" });
+    const rejects = async (change: (s: KokoState) => void, needle: string) => {
+      const v = await midday.holds(middayRun(change).t());
+      expect({ status: v.status, names: v.actual.includes(needle), actual: v.actual }).toEqual({ status: "FAIL", names: true, actual: v.actual });
+    };
+    await rejects((s) => void s.workspaces[0]?.variants.splice(1), "workspace 1 variants [Variant 1], not [Variant 1, Focus]");
+    await rejects((s) => {
+      for (const v of s.workspaces[0]?.variants ?? []) v.active = v.name === "Focus";
+    }, "workspace 1 active variant Focus, not Variant 1");
+    await rejects((s) => void Object.assign(s.workspaces[3]?.zones[0] ?? {}, { apps: [] }), "workspace 4 zone 1 seats [], not [com.google.Chrome]");
+    await rejects((s) => {
+      Object.assign(s.workspaces[0]?.zones[0] ?? {}, { width: 0.45 });
+      Object.assign(s.workspaces[0]?.zones[1] ?? {}, { x: 0.45, width: 0.55 });
+    }, "workspace 1 zones (0, 0, 0.45, 1) (0.45, 0, 0.55, 1), not (0, 0, 0.5, 1) (0.5, 0, 0.5, 1)");
+    await rejects((s) => void Object.assign(s.workspaces[0]?.variants[1]?.zones[0] ?? {}, { apps: ["com.anthropic.claudefordesktop"] }), "workspace 1 variant Focus zone 1 seats [com.anthropic.claudefordesktop], not [com.anthropic.claudefordesktop, com.google.Chrome]");
   });
 
   test("holds names a desk it cannot read as such, not as a state that is not live", async () => {

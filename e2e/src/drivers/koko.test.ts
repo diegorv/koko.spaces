@@ -82,6 +82,7 @@ describe("drivers/koko", () => {
       [k.variant(2, "id:9"), ["variant", "2", "--workspace", "id:9"]],
       [k.save("Mine", "Dev", { overwrite: true }), ["save", "Mine", "--overwrite", "--workspace", "Dev"]],
       [k.zone(2, 7), ["zone", "2", "--window", "7"]],
+      [k.zone(1, 7, { seat: true }), ["zone", "1", "--window", "7", "--seat"]],
       [k.send("Dev", 7), ["send", "Dev", "--window", "7"]],
       [k.focus(7), ["focus", "7"]],
       [k.focusDisplay(aw), ["focus-display", aw]],

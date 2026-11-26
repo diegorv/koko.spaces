@@ -3,7 +3,7 @@
 // only after its unsaved-work check passes. It refuses Herdr and T3 Code itself, before core/guard.ts sees
 // an argv: two layers. Chrome is the owner's own (owner decision 12): the suite's windows open in it and
 // only they are closed.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { realClock, type Clock } from "../core/clock";
 import { stable, until } from "../core/poll";
@@ -30,6 +30,9 @@ export class AppStepFailed extends Error {
 
 export const windowAppPath = join(resolve(import.meta.dir, "../.."), ".build", "KokoE2EWindow.app");
 const chromeBundle = "com.google.Chrome";
+/** The title of the suite's link page, and so of the tab Chrome opens it in. */
+const linkTitle = "koko-e2e-link";
+const chromeTell = `tell application id "${chromeBundle}"`;
 
 const openMs = 10_000;
 const quitMs = 10_000;
@@ -95,6 +98,8 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
   const which = d.which ?? ((cmd: string) => Bun.which(cmd));
   // The apps the suite launched, newest last.
   const owned: OwnedApp[] = [];
+  // The apps of which the suite quit an instance it launched.
+  const quitBySuite = new Set<AppKey>();
 
   const refuseProtected = (row: AppRow, what: string): void => {
     if (isProtected(row)) throw new AppRefused(`${row.name} is never ${what} (owner decision 1)`);
@@ -283,7 +288,10 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       const row = catalog[app];
       refuseProtected(row, "reopened");
       if (row.quit === "never") throw new AppRefused(`${row.name} is never reopened`);
+      const before = new Set(await pidsOf(row.bundleId));
       await runRecipe(row, ["open", "-b", row.bundleId]);
+      // With none running after the suite quit its own instance, `open -b` starts a process that is the suite's.
+      if (before.size === 0 && quitBySuite.has(app)) await own(row, await newPid(row, before));
       return `opened ${row.name} as a Dock click does (open -b)`;
     },
 
@@ -297,6 +305,33 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       if (r.exit !== 0) throw new AppStepFailed(`Chrome's window titles: ${r.stderr.trim()}`);
       const text = r.stdout.replace(/\n$/, "");
       return text === "" ? [] : text.split("\n");
+    },
+
+    /**
+     * `count` tabs of the suite's page at the end of the suite's Chrome window `koko-e2e-<name>`, found by its
+     * title. Each new tab is active, and its title keeps the window's name in front (`koko-e2e-<name>.tab`).
+     */
+    async chromeTabs(name: string, count: number): Promise<void> {
+      const page = `data:text/html,<title>koko-e2e-${name}.tab</title>`;
+      const lines = [chromeTell, `set w to first window whose title is "koko-e2e-${name}"`, `repeat ${count} times`, `make new tab at end of tabs of w with properties {URL:"${page}"}`, "end repeat", "end tell"];
+      const r = await run(["osascript", ...lines.flatMap((l) => ["-e", l])], openMs);
+      if (r.exit !== 0) throw new AppStepFailed(`tabs into koko-e2e-${name}: ${r.stderr.trim()}`);
+    },
+
+    /** The suite's link page, a file in the run's temp folder, opened in Chrome through LaunchServices as a clicked link is. */
+    async openLink(): Promise<string> {
+      const file = join(await registry.runTmp(), `${linkTitle}.html`);
+      writeFileSync(file, `<!doctype html><title>${linkTitle}</title>\n`);
+      const url = `file://${file}`;
+      await runRecipe(catalog.chrome, ["open", "-b", chromeBundle, url]);
+      return url;
+    },
+
+    /** Closes the link page's tab, in whichever window Chrome opened it, by its title. */
+    async closeLink(): Promise<void> {
+      const lines = [chromeTell, "repeat with w in windows", `close (every tab of w whose title is "${linkTitle}")`, "end repeat", "end tell"];
+      const r = await run(["osascript", ...lines.flatMap((l) => ["-e", l])], openMs);
+      if (r.exit !== 0) throw new AppStepFailed(`closing the ${linkTitle} tab: ${r.stderr.trim()}`);
     },
 
     /** An app the owner had running is quit only after its check says clean (owner decision 2). */
@@ -364,6 +399,7 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       }
       if (!(await exits(a, exitCapMs))) throw new AppStepFailed(`${row.name} pid ${a.pid} did not exit within ${exitCapMs / 1000} s`);
       forget();
+      quitBySuite.add(a.app);
       return "quit";
     },
 

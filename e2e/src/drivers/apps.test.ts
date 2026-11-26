@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { FakeClock } from "../core/clock";
+import { classify } from "../core/guard";
 import type { Proc, RunResult } from "../core/proc";
 import { sources } from "../static/scan";
 import { catalog, rowOfBundle, type AppKey, type CheckInput } from "./app-catalog";
@@ -155,6 +156,8 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
           if (pid !== undefined) addWin(pid, basename(finder[1] as string));
           return answer(argv, "");
         }
+        // Tabs into a suite window and the close of the link's tab change no window.
+        if (args.some((a) => a.startsWith("make new tab") || a.startsWith("close (every tab"))) return answer(argv, "");
         if (args.includes("set w to make new window")) {
           state.onOpen(argv);
           return answer(argv, "");
@@ -439,6 +442,20 @@ describe("drivers/apps", () => {
     expect(await thrown(h.apps.activate("finder"))).toBeInstanceOf(AppRefused);
   });
 
+  test("a reopen after the suite quit its own instance registers the new process, so the teardown quits it", async () => {
+    const h = desk();
+    await h.start();
+    const { app } = await h.apps.launch("claude", "c1");
+    expect(await h.apps.quitOwned(app)).toBe("quit");
+    expect(h.apps.owned()).toEqual([]);
+    expect(await h.apps.reopen("claude")).toBe("opened Claude as a Dock click does (open -b)");
+    const back = h.procs.find((p) => p.bundle === catalog.claude.bundleId) as FProc;
+    expect(h.apps.owned().map((a) => [a.app, a.pid])).toEqual([["claude", back.pid]]);
+    expect(h.registry.entries()).toContainEqual({ kind: "pid", pid: back.pid, lstart: back.lstart, name: "Claude", app: "claude" });
+    expect(await h.apps.quitOwned(h.apps.owned()[0] as OwnedApp)).toBe("quit");
+    expect(h.procs.filter((p) => p.bundle === catalog.claude.bundleId)).toEqual([]);
+  });
+
   test("finder and iterm2 are never reopened or relaunched, since open -b would activate them", async () => {
     const h = desk({ owner: ["finder"] });
     await h.start();
@@ -488,6 +505,27 @@ describe("drivers/apps", () => {
     expect(sent(n.order, "open ")).toEqual(["open -g -b com.google.Chrome --args --new-window data:text/html,<title>koko-e2e-c2</title>"]);
     for (const gone of ["--user-data-dir", "--no-first-run", "--no-default-browser-check", "chrome-profile", "-n "]) expect(n.order.join("\n")).not.toContain(gone);
     expect(n.apps.owned().map((a) => a.pid)).toEqual([fresh.pid]);
+  });
+
+  test("day-02's Chrome calls: data: tabs into the suite's window, a link in the run's folder opened as a click does, and the link's tab closed, each in the guard's shape", async () => {
+    const h = desk({ owner: ["chrome"] });
+    await h.start();
+    await h.apps.chromeTabs("B", 24);
+    const url = await h.apps.openLink();
+    await h.apps.closeLink();
+    const runTmp = await h.registry.runTmp();
+    expect(url).toBe(`file://${join(runTmp, "koko-e2e-link.html")}`);
+    expect(readFileSync(join(runTmp, "koko-e2e-link.html"), "utf8")).toContain("<title>koko-e2e-link</title>");
+    const chrome = 'tell application id "com.google.Chrome"';
+    const calls = received.slice(-3);
+    expect(calls).toEqual([
+      ["osascript", "-e", chrome, "-e", 'set w to first window whose title is "koko-e2e-B"', "-e", "repeat 24 times", "-e", 'make new tab at end of tabs of w with properties {URL:"data:text/html,<title>koko-e2e-B.tab</title>"}', "-e", "end repeat", "-e", "end tell"],
+      ["open", "-b", "com.google.Chrome", url],
+      ["osascript", "-e", chrome, "-e", "repeat with w in windows", "-e", 'close (every tab of w whose title is "koko-e2e-link")', "-e", "end repeat", "-e", "end tell"],
+    ]);
+    for (const argv of calls) expect(classify(argv, { backupHeld: true, runTmp })).toEqual({ allow: true });
+    // No window opened or closed.
+    expect(h.wins.map((w) => w.title)).toEqual(["Google Chrome"]);
   });
 
   test("launching Chrome while the owner's Chrome runs is refused before any recipe runs", async () => {

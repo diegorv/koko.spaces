@@ -1,8 +1,9 @@
+import ApplicationServices
 import CoreGraphics
 import Foundation
 
-// `kh mouse`: paced drags through koko's mouse tap, a click on bare desktop and a pointer move (ports of
-// scripts/smoke/drag.swift and scripts/smoke/pointer.swift). ⇧ during a drag is a real shift key event,
+// `kh mouse`: paced drags through koko's mouse tap, a click on bare desktop or on a Dock item, and a pointer
+// move (ports of scripts/smoke/drag.swift and scripts/smoke/pointer.swift). ⇧ during a drag is a real shift key event,
 // because koko reads `CGEventSource.flagsState(.combinedSessionState)`, not the mouse events' flags (R2 F4).
 
 func mouseCommand(_ argv: [String]) throws -> [String: Any] {
@@ -11,9 +12,13 @@ func mouseCommand(_ argv: [String]) throws -> [String: Any] {
     switch sub {
     case "drag": return try mouseDrag(try parseDrag(rest))
     case "click":
-        let a = try Args(rest, valued: ["desktop"])
-        _ = try a.exactly(0, "only --desktop x,y")
-        return try clickDesktop(try parsePoint(try a.required("desktop")))
+        let a = try Args(rest, valued: ["desktop", "dock", "item"])
+        _ = try a.exactly(0, "only --desktop x,y or --dock x,y --item <name>")
+        switch (a.values["desktop"], a.values["dock"], a.values["item"]) {
+        case (let desktop?, nil, nil): return try clickDesktop(try parsePoint(desktop))
+        case (nil, let dock?, let item?) where !item.isEmpty: return try clickDock(try parsePoint(dock), item: item)
+        default: throw KhExit.usage("mouse click takes one of --desktop x,y and --dock x,y --item <name>")
+        }
     case "move":
         let point = try parsePoint(try Args(rest).exactly(1, "one point x,y")[0])
         try post(mouseEvent(.mouseMoved, at: point))
@@ -35,6 +40,70 @@ private func clickDesktop(_ point: CGPoint) throws -> [String: Any] {
     }
     if let hit = topWindow(at: point) {
         throw KhExit.refused("hits_window", detail: ["window": Int(hit.id), "bundle": orNull(bundleOf(hit.pid))])
+    }
+    try post(mouseEvent(.mouseMoved, at: point))
+    sleepMs(150)
+    try post(mouseEvent(.leftMouseDown, at: point))
+    sleepMs(80)
+    try post(mouseEvent(.leftMouseUp, at: point))
+    return ["ok": true, "point": pointJSON(point)]
+}
+
+private let dockBundle = "com.apple.dock"
+
+/// The refusal of a Dock click at `point`: nil when the frontmost visible window there, of any layer, is the
+/// Dock's. `windows` is the on-screen list, front to back.
+func dockClickRefusal(at point: CGPoint, windows: [CGWin], bundleOf: (pid_t) -> String?) -> String? {
+    guard let top = windows.first(where: { $0.alpha > 0 && $0.frame.contains(point) }), bundleOf(top.pid) == dockBundle else {
+        return "not_dock"
+    }
+    return nil
+}
+
+/// The Dock item under a point, as AX names it.
+struct DockItem: Equatable {
+    let title: String?
+    /// The bundle of the app the item opens, from its AXURL.
+    let bundle: String?
+}
+
+/// The refusal of a click on `found` when the caller expects the item titled `expected`: the Dock's items shift
+/// as apps come and go, and a click on Herdr's or T3 Code's item would activate it (owner decision 1).
+func dockItemRefusal(expected: String, found: DockItem?) -> String? {
+    guard let found else { return "no_dock_item" }
+    if isProtected(bundle: found.bundle) { return "protected_item" }
+    return found.title == expected ? nil : "wrong_item"
+}
+
+/// The AXDockItem at `point` in the Dock process `dockPid`: the hit element or one of its first ancestors.
+private func dockItem(at point: CGPoint, dockPid: pid_t) -> DockItem? {
+    let app = AXUIElementCreateApplication(dockPid)
+    AXUIElementSetMessagingTimeout(app, 1.0)
+    var hit: AXUIElement?
+    guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success else { return nil }
+    var current = hit
+    var depth = 0
+    while let e = current, depth < 5 {
+        if attr(e, kAXRoleAttribute) as? String == "AXDockItem" {
+            let url = attr(e, kAXURLAttribute) as? URL
+            return DockItem(title: attr(e, kAXTitleAttribute) as? String, bundle: url.flatMap { Bundle(url: $0)?.bundleIdentifier })
+        }
+        current = element(attr(e, kAXParentAttribute))
+        depth += 1
+    }
+    return nil
+}
+
+/// A real mouse-down and mouse-up on a Dock item, which an AXPress on it does not post (owner decision 15).
+private func clickDock(_ point: CGPoint, item expected: String) throws -> [String: Any] {
+    let onScreen = cgWindows(onScreenOnly: true)
+    let top = onScreen.first { $0.alpha > 0 && $0.frame.contains(point) }
+    if let code = dockClickRefusal(at: point, windows: onScreen, bundleOf: bundleOf) {
+        throw KhExit.refused(code, detail: ["window": orNull(top.map { Int($0.id) }), "bundle": orNull(top.flatMap { bundleOf($0.pid) })])
+    }
+    let found = top.flatMap { dockItem(at: point, dockPid: $0.pid) }
+    if let code = dockItemRefusal(expected: expected, found: found) {
+        throw KhExit.refused(code, detail: ["expected": expected, "title": orNull(found?.title), "bundle": orNull(found?.bundle)])
     }
     try post(mouseEvent(.mouseMoved, at: point))
     sleepMs(150)

@@ -124,8 +124,11 @@ export type KhUnsaved = { pid: number; windows: KhUnsavedWindow[] };
 /** One of koko's prompts: text and keys go to this pid only, after kh confirms the prompt holds the focus. */
 export type KhPrompt = { kokoPid: number; title: string };
 
-/** Where `press` sends a combo: the focused window must be `id`; a koko ⌃⌥⌘ hotkey; or an app shortcut to one pid. */
-export type KhPressTarget = { window: { id: number } } | { global: true; expectLine?: RegExp } | { pid: number };
+/**
+ * Where `press` sends a combo: the focused window must be `id`; a koko ⌃⌥⌘ hotkey; or an app shortcut to one pid,
+ * with `window` also checked as the focused one.
+ */
+export type KhPressTarget = { window: { id: number } } | { global: true; expectLine?: RegExp } | { pid: number; window?: { id: number } };
 
 /**
  * The "hotkeys armed" gate's wiring (spec, Safety, third layer): koko's pid and the events oracle's

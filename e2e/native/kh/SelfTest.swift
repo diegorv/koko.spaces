@@ -75,6 +75,8 @@ private let allowProtectedRule = "--allow-protected is accepted by mouse drag on
 private let usageRule = "the usage text lists every subcommand"
 private let displayRule = "an AppKit frame becomes a CG frame with the main display's height"
 private let activateRule = "kh app refuses to activate a protected bundle"
+private let dockRule = "a dock click refuses a point whose topmost window is not the Dock's"
+private let dockItemRule = "a dock click refuses a point whose Dock item is not the expected one or is a protected app's"
 
 extension HitInfo {
     fileprivate func changed(_ change: (inout HitInfo) -> Void) -> HitInfo {
@@ -389,6 +391,26 @@ func runSelfTest() -> [String: Any] {
     }
     for bundle in ["com.google.Chrome", "dev.diegorv.koko-e2e.window", nil] {
         t.expect("\(activateRule): \(bundle ?? "no bundle") is allowed", Verdict.allow, activateVerdict(bundle: bundle))
+    }
+
+    // The MacBook's Dock along its bottom edge, as `kh windows list` shows it (layer 20).
+    let dockWindow = CGWin(id: 7, pid: 50, layer: 20, onscreen: true, alpha: 1, frame: CGRect(x: 300, y: 890, width: 870, height: 66))
+    let onDock = CGPoint(x: 735, y: 923)
+    let bundleOfPid: (pid_t) -> String? = { [50: "com.apple.dock", 51: "com.google.Chrome"][$0] }
+    let chromeOver = CGWin(id: 8, pid: 51, layer: 0, onscreen: true, alpha: 1, frame: CGRect(x: 0, y: 87, width: 1470, height: 869))
+    t.expect("\(dockRule): the Dock's own window", nil, dockClickRefusal(at: onDock, windows: [dockWindow], bundleOf: bundleOfPid))
+    t.expect("\(dockRule): another window in front of it", "not_dock", dockClickRefusal(at: onDock, windows: [chromeOver, dockWindow], bundleOf: bundleOfPid))
+    t.expect("\(dockRule): a window of another app only", "not_dock", dockClickRefusal(at: onDock, windows: [chromeOver], bundleOf: bundleOfPid))
+    t.expect("\(dockRule): no window at the point", "not_dock", dockClickRefusal(at: CGPoint(x: 10, y: 10), windows: [dockWindow], bundleOf: bundleOfPid))
+    let clear = CGWin(id: 9, pid: 51, layer: 25, onscreen: true, alpha: 0, frame: chromeOver.frame)
+    t.expect("\(dockRule): a transparent window in front is skipped", nil, dockClickRefusal(at: onDock, windows: [clear, dockWindow], bundleOf: bundleOfPid))
+
+    let github = DockItem(title: "GitHub Desktop", bundle: "com.github.GitHubClient")
+    t.expect("\(dockItemRule): the expected item", nil, dockItemRefusal(expected: "GitHub Desktop", found: github))
+    t.expect("\(dockItemRule): another item", "wrong_item", dockItemRefusal(expected: "GitHub Desktop", found: DockItem(title: "Claude", bundle: "com.anthropic.claudefordesktop")))
+    t.expect("\(dockItemRule): no Dock item at the point", "no_dock_item", dockItemRefusal(expected: "GitHub Desktop", found: nil))
+    for bundle in ["dev.herdr.app", "com.t3tools.t3code"] {
+        t.expect("\(dockItemRule): \(bundle)'s item, even when expected", "protected_item", dockItemRefusal(expected: "GitHub Desktop", found: DockItem(title: "GitHub Desktop", bundle: bundle)))
     }
 
     return ["ok": t.failed.isEmpty, "cases": t.cases, "failed": t.failed]

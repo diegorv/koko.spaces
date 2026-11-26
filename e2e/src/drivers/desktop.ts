@@ -1,11 +1,11 @@
 // agent-desktop 1.3.1, headless only (D1 §2d; research 06 §1-§5): koko's status menu, its panels, AXPress
-// on their controls, and screenshots for the report. Its argv is built only from `allowedVerbs`; the input
-// verbs and the headed mode, which move the real cursor and take focus, are never built here, and
-// core/guard.ts refuses them too.
+// on their controls, the Dock items' bounds, and screenshots for the report. Its argv is built only from
+// `allowedVerbs`; the input verbs and the headed mode, which move the real cursor and take focus, are never
+// built here, and core/guard.ts refuses them too.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Proc, RunResult } from "../core/proc";
-import type { KhDisplay } from "./kh-types";
+import type { KhDisplay, KhRect } from "./kh-types";
 
 export const allowedVerbs = ["snapshot", "find", "click", "screenshot", "status", "list-displays"] as const;
 type Verb = (typeof allowedVerbs)[number];
@@ -35,7 +35,14 @@ export class DesktopHarnessBug extends Error {
 }
 
 /** One AX node of a snapshot; only the fields the suite reads. */
-export type DesktopNode = { ref_id?: string; role?: string; name?: string; shortcut?: string; children?: DesktopNode[] };
+export type DesktopNode = {
+  ref_id?: string;
+  role?: string;
+  name?: string;
+  shortcut?: string;
+  bounds?: { x: number; y: number; width: number; height: number };
+  children?: DesktopNode[];
+};
 
 export type MenuRow = { name: string; windows: number; number: number | null };
 export type DeleteRow = { number: number | null; name: string };
@@ -199,6 +206,16 @@ export function createDesktop(d: { proc: Proc; runsDir: string; runId: string })
       const path = join(dir, `${name}.png`);
       await call("screenshot", [path, "--screen", String(index)]);
       return path;
+    },
+
+    /**
+     * A Dock item's frame in CG points, or null. The snapshot runs in a session of its own, which core/guard.ts
+     * allows for this read only, so no press of its refs can follow.
+     */
+    async dockItem(name: string): Promise<KhRect | null> {
+      const root = rootOf(await call("snapshot", ["--app", "Dock", "--surface", "dock", "--include-bounds", "--session", "koko-e2e-dock"]));
+      const b = root === null ? undefined : [...walk(root)].find((n) => n.name === name && n.bounds !== undefined)?.bounds;
+      return b === undefined ? null : { x: b.x, y: b.y, w: b.width, h: b.height };
     },
 
     /** The permissions part of `agent-desktop status`, for preflight. */

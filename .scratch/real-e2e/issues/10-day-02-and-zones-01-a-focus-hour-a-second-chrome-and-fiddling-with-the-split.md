@@ -15,7 +15,7 @@ Live behaviour is verified in Issue 18. This Issue is verified by self-tests wit
 
 **Blocked by:** 09, 22
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -91,14 +91,29 @@ Test first (each fails before the change):
 - `fixtures.test.ts`: "midday.build issues morning's calls, then the variant, template, Web and Chrome-B calls in order, with --display on every display-scoped one". The `send 4` appears only when the fake puts Chrome-B outside Web. "midday.holds accepts state-midday.json with matching fake frames, and rejects a missing Focus variant, Focus active, Web without its Chrome seat and Ai at 0.45".
 - `kh.test.ts`: "click --dock builds the argv and maps not_dock to a refusal". `guard.test.ts`: "kh mouse click --dock passes and an unknown click mode is refused". `SelfTest.swift` (through `kh selftest`): "a dock click refuses a point whose topmost window is not the Dock's".
 
-- [ ] Test first: every case named under Test first fails before the change and passes after.
-- [ ] `cd e2e && bun test` and `bun run typecheck` pass, the lint included. `bun run e2e:build` builds `kh`, and `e2e/.build/kh selftest` passes.
-- [ ] `bun run e2e --list` shows day-02 and zones-01 with the spec catalogue titles word for word. The output is pasted in Comments.
-- [ ] Every checkpoint named in Notes exists in that order, with the given `why` per step, and every `asBuilt` resolves.
-- [ ] `midday` is exported from `fixtures.ts`, and zones-01's last check runs `midday.holds()`.
-- [ ] No step posts Return or Esc, activates or focuses Herdr, or uses `open -a`. ⌘` goes only to the throwaway Chrome's pid.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named under Test first fails before the change and passes after.
+- [x] `cd e2e && bun test` and `bun run typecheck` pass, the lint included. `bun run e2e:build` builds `kh`, and `e2e/.build/kh selftest` passes.
+- [x] `bun run e2e --list` shows day-02 and zones-01 with the spec catalogue titles word for word. The output is pasted in Comments.
+- [x] Every checkpoint named in Notes exists in that order, with the given `why` per step, and every `asBuilt` resolves.
+- [x] `midday` is exported from `fixtures.ts`, and zones-01's last check runs `midday.holds()`.
+- [x] No step posts Return or Esc, activates or focuses Herdr, or uses `open -a`. ⌘` goes only to the throwaway Chrome's pid.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-26, owner decision after the build stopped (blocked, `a5d6ffe5`): follow koko as built. Outside build mode no drop, zone key, `koko zone` without `--seat` or free placement changes a seat (`docs/spec/build-mode-and-templates.md` "Seats"; `Tests/KokoCoreTests/SeatsTests.swift:231`). Changed above: zones01.c9, c10 and c11 expect the seat to stay. Day-02 step 9 seats Chrome-B in build mode. `midday.build` uses `zone 1 --window <chromeB> --seat`. Nothing changes in koko.
+- 2026-11-26, build: `bun run e2e --list` on the branch:
+
+  ```
+  build-01	koko starts with nothing: two screens, nothing moves	tags: build	start: nothing
+  day-01	Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50	tags: day	start: after build-01
+  day-02	A focus hour with Claude alone, back to 50/50; docs in a second Chrome window on the big screen	tags: day,full	start: after day-01
+  harness-00	The harness writes its report and touches nothing	tags: harness	start: nothing
+  harness-01	The owner's koko state is backed up, koko starts fresh, and the state comes back	tags: harness	start: fresh
+  zones-01	Fiddling with the split: give Chrome 60 %, overshoot to the edge, resize from the outer edge, ⇧-resize	tags: full	start: after day-02
+  ```
+
+  Step 8 presses Full and leaves build mode on; step 9 presses Done after placing Chrome-B. `morning.build`'s `zone` calls also take `--seat` (the decision above: setup builds seat with `--seat`), so day-02 can start from a CLI-built morning. Defaults and risks: `work/10/discovery.md`.
+- 2026-11-26, fix round (review finding 7): `fixtures.ts` gains more than `midday`. It also exports 14 step helpers shared by day-02 and zones-01 (`stateNow`, `wsNumber`, `bindRole`, `placeOf`, `inZone`, `seatProblem`, `zoneWidthProblem`, `announcedWithin`, `hudTexts`, `hudShows`, `hudWatch`, `edgeDrag`, `droppedFraction`, `offPlan`), the `chromeB` role and `variantShapes`, and `morning.build` seats with `--seat` (the owner decision above). The helpers stay in `fixtures.ts`. `kh mouse click --dock` now takes `--item <name>` and refuses a Dock item that is not the named one or is Herdr's or T3 Code's (review finding 6).
+
+- 2026-11-26, branch `issue/10-day-02-and-zones-01-a-focus-hour-a-second-chrome-and-fiddling-with-the-split`: docs(real-e2e): discovery for day-02, zones-01 and midday; feat(e2e): kh mouse click --dock, a pid key checked against a window, and the guard forms day-02 needs; feat(e2e): Chrome tabs, a link opened as a click does, and Dock item bounds for the drivers; fix(e2e): morning.build seats with koko zone --seat, and the fake koko seats only then; feat(e2e): the midday desk, with Ai's Focus variant and a hidden Web for the second Chrome; feat(e2e): day-02 and zones-01, a focus hour, a second Chrome and fiddling with the split; docs(real-e2e): the --list output and the build's choices in Issue 10's comments; docs(real-e2e): review of day-02, zones-01 and midday; fix(e2e): day-02 review fixes: c17 needs evidence of the key, a checked Dock item, a registered reopen, a tighter guard; docs(real-e2e): record fixtures.ts's extra exports in Issue 10's comments; docs(real-e2e): re-review of day-02 review fixes. Deliver: Review rounds: round 1 APPROVED (.scratch/real-e2e/work/10/review.md, by claude), with 1 major and 6 minor findings. A fix round ran and fixed all seven. The fixes change code, so the branch needs a re-review before delivery. Nothing was synced or merged: no deliver sync or deliver merge ran. Fixes (commit 8c9b0936; Resolution in .scratch/real-e2e/work/10/review.md): 1. major, day02.c17: after the ⌘` in step 13, the step now looks for evidence that the key did something: Chrome-B came to the front within 1.5 s, or koko logged a line. With neither, the verdict goes through withFallback, so a PASS becomes CHECK "⌘` not exercised". 2. Step 15: before the Dock click, the step makes sure the AW has the focus (pollFocus, then kh.focus of Chrome-B). It also checks that the Dock item's centre is on the MacBook. Otherwise c19 is CHECK. 3. day02.c6: claudeOpenedOn now comes from the first frame of the new Claude window in kh.windows(), read before koko tracks it. 4. apps.reopen registers the new process when none ran before and the suite had quit its own instance, so the teardown quits it. P10 reuses that registration instead of adding a second pid entry. There is a new apps.test case. 5. Guard: the Chrome link URL must match ^file:///[\w./-]+\.html$, which refuses %, ? and #. The tab count is bounded to 1–99. guard.test has new cases for %2e%2e, a query, 999999 and 0. 6. kh mouse click --dock x,y now needs --item <name>. kh reads the AXDockItem at the point from the Dock's pid and refuses no_dock_item, wrong_item, or protected_item (by the item's AXURL bundle). The guard, kh.clickDock(p, item), the usage text and 5 new selftest rows go with it. 7. The extra fixtures.ts exports are recorded in the Issue's Comments (commit a68c50e3). No nits were raised. Not checked: none of the scenario changes (findings 1–3 and the new Dock item check) ran on the live desk, because the Issue leaves live runs to Issue 18. In particular, I have not confirmed that the Dock's AX element at the point is an AXDockItem titled "GitHub Desktop" with an AXURL; I wrote that from memory. If it differs, step 15's click is refused (wrong_item or no_dock_item) and the run stops there, so nothing gets clicked by mistake. Tests: Full suite at 8c9b0936 passed (exit=0): swift test 443 tests in 44 suites and 1312 tests in 85 suites passed; e2e bun test 419 pass, 0 fail across 45 files; bun run typecheck passed. Log: /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/real-e2e/10-deliver.log. Targeted checks: the guard, kh, apps, probe-bodies, probe, scenario-list, fixtures and static test files gave 142 pass, 0 fail. The new tests failed first: 4 fails before the fix. `bun run e2e:build` exit 0, `.build/kh selftest` gave 285 cases, 0 failed. `swift build --build-tests && scripts/lint.sh` exit 0, `bun run typecheck` exit 0.. Reviews: round 1: APPROVED (.scratch/real-e2e/work/10/review.md, by claude); round 2: APPROVED (.scratch/real-e2e/work/10/review-2.md, by claude).

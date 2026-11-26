@@ -26,7 +26,7 @@ let usageText = """
       kh mouse drag --window <cg> --from x,y --to x,y [--kind move|edge] [--shift none|hold|phases:<list>]
           [--watch-pid <pid>] [--allow-protected] [--down-ms 150] [--first-step 6] [--max-step 8] [--step-ms 16]
           [--dwell-ms 250] [--shift-up-ms 200] [--follow-after 3]
-      kh mouse click --desktop x,y
+      kh mouse click (--desktop x,y | --dock x,y --item <name>)
       kh mouse move x,y
       kh windows list [--pid <pid>] [--titles]
       kh windows frame <cg>

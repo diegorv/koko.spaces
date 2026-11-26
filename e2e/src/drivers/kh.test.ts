@@ -176,6 +176,24 @@ describe("drivers/kh", () => {
     }
   });
 
+  test("click --dock builds the argv with the expected item and maps not_dock to a refusal", async () => {
+    const h = setup({
+      answer: (args) =>
+        args[0] === "release-all"
+          ? json({ ok: true, released: [] })
+          : args[3] === "1,1"
+            ? { exit: 3, stdout: `${JSON.stringify({ ok: false, refused: "not_dock", detail: { window: 42, bundle: "com.google.Chrome" } })}\n` }
+            : ok,
+    });
+    await h.kh.clickDock({ x: 735.5, y: 930 }, "GitHub Desktop");
+    expect(h.args()).toEqual([["mouse", "click", "--dock", "735.5,930", "--item", "GitHub Desktop"]]);
+    const e = await thrown(h.kh.clickDock({ x: 1, y: 1 }, "GitHub Desktop"));
+    expect(e).toBeInstanceOf(KhRefused);
+    expect([(e as KhRefused).code, (e as KhRefused).detail]).toEqual(["not_dock", { window: 42, bundle: "com.google.Chrome" }]);
+    // A refused click is input: kh releases everything after it.
+    expect(h.args().slice(1).map((a) => a[0])).toEqual(["mouse", "release-all"]);
+  });
+
   test("press builds keys post for a window, a global hotkey and a pid, with the modifier-event mode", async () => {
     const a = fakeArming();
     const h = setup({ arming: a.arming, answer: armingAnswers });
@@ -183,11 +201,14 @@ describe("drivers/kh", () => {
     await h.kh.press("ctrl+alt+cmd+3", { global: true });
     await h.kh.press("cmd+h", { pid: 9 });
     await h.kh.press("cmd+w", { window: { id: 5 } });
+    // ⌘` to one app's pid, checked against the window in front (day-02 steps 11 and 13).
+    await h.kh.press("cmd+grave", { pid: 9, window: { id: 5 } });
     expect(h.args().slice(armingArgv.length + refocusArgv.length)).toEqual([
       postArgv("cmd+n", "--expect-window", "5"),
       postArgv("ctrl+alt+cmd+3", "--global"),
       postArgv("cmd+h", "--pid", "9"),
       postArgv("cmd+w", "--expect-window", "5"),
+      postArgv("cmd+grave", "--pid", "9", "--expect-window", "5"),
     ]);
     expect(KEY_MODIFIER_EVENTS).toBe("flags-changed");
   });

@@ -487,6 +487,71 @@ describe("guard", () => {
     expect(refusedBy(["kill", "-TERM", "700"], after)).toBe("kill");
   });
 
+  test("kh mouse click --dock passes and an unknown click mode is refused", () => {
+    const kh = "/w/koko/e2e/.build/kh";
+    expect(refusedBy([kh, "mouse", "click", "--dock", "735,930", "--item", "GitHub Desktop"])).toBeNull();
+    expect(refusedBy([kh, "mouse", "click", "--desktop", "-100,-500"])).toBeNull();
+    for (const sub of [
+      ["--right", "1,2"],
+      ["--dock"],
+      // A Dock click names the item kh must find at the point.
+      ["--dock", "735,930"],
+      ["--dock", "735,930", "--item", ""],
+      ["--desktop", "1,2", "--item", "GitHub Desktop"],
+      ["--dock", "1,2", "--desktop", "1,2"],
+      ["--dock", "1,2", "3,4"],
+      ["1,2"],
+      [],
+    ]) {
+      expect(`${sub.join(" ")} -> ${refusedBy([kh, "mouse", "click", ...sub])}`).toBe(`${sub.join(" ")} -> kh-click-mode`);
+    }
+  });
+
+  test("day-02's Chrome forms pass: a link to a page in the run's temp folder, 24 data: tabs into the suite's window, and closing the link's tab", () => {
+    const ctx: GuardContext = { backupHeld: true, runTmp: "/tmp/koko-e2e-r1" };
+    const chrome = 'tell application id "com.google.Chrome"';
+    const tabs = ["osascript", "-e", chrome, "-e", 'set w to first window whose title is "koko-e2e-B"', "-e", "repeat 24 times", "-e", 'make new tab at end of tabs of w with properties {URL:"data:text/html,<title>koko-e2e-B.tab</title>"}', "-e", "end repeat", "-e", "end tell"];
+    const closeLink = ["osascript", "-e", chrome, "-e", "repeat with w in windows", "-e", 'close (every tab of w whose title is "koko-e2e-link")', "-e", "end repeat", "-e", "end tell"];
+    for (const argv of [["open", "-b", "com.google.Chrome", "file:///tmp/koko-e2e-r1/koko-e2e-link.html"], tabs, closeLink]) {
+      expect(`${argv.join(" ")} -> ${refusedBy(argv, ctx)}`).toBe(`${argv.join(" ")} -> null`);
+    }
+    // A link outside the run's folder, another scheme, or no run folder at all.
+    for (const [argv, c] of [
+      [["open", "-b", "com.google.Chrome", "file:///Users/someone/secret.html"], ctx],
+      [["open", "-b", "com.google.Chrome", "file:///tmp/koko-e2e-r1/../x.html"], ctx],
+      // Chrome decodes %2e%2e as .., so an encoded traversal would leave the run's folder.
+      [["open", "-b", "com.google.Chrome", "file:///tmp/koko-e2e-r1/%2e%2e/%2e%2e/Users/x/y.html"], ctx],
+      [["open", "-b", "com.google.Chrome", "file:///tmp/koko-e2e-r1/koko-e2e-link.html?x=1.html"], ctx],
+      [["open", "-b", "com.google.Chrome", "https://example.com"], ctx],
+      [["open", "-n", "-b", "com.google.Chrome", "file:///tmp/koko-e2e-r1/koko-e2e-link.html"], ctx],
+      [["open", "-b", "com.google.Chrome", "file:///tmp/koko-e2e-r1/koko-e2e-link.html"], after],
+    ] as const) {
+      expect(`${argv.join(" ")} -> ${refusedBy([...argv], c)}`).toBe(`${argv.join(" ")} -> open-shape`);
+    }
+    // Tabs only into a suite window, with the suite's page; a close only of the link's own tab.
+    for (const argv of [
+      tabs.map((a) => a.replace("koko-e2e-B", "Inbox")),
+      tabs.map((a) => a.replace("data:text/html,<title>koko-e2e-B.tab</title>", "https://example.com")),
+      // At most 99 tabs, and at least one.
+      tabs.map((a) => a.replace("repeat 24 times", "repeat 999999 times")),
+      tabs.map((a) => a.replace("repeat 24 times", "repeat 0 times")),
+      closeLink.map((a) => a.replace("koko-e2e-link", "Inbox")),
+      closeLink.map((a) => a.replace(' whose title is "koko-e2e-link"', "")),
+    ]) {
+      expect(`${argv.join(" ")} -> ${refusedBy(argv, ctx)}`).toBe(`${argv.join(" ")} -> osascript-chrome-shape`);
+    }
+  });
+
+  test("a scenario run may read the Dock's item bounds in its own agent-desktop session, and nothing else runs in that session", () => {
+    const read = ["agent-desktop", "snapshot", "--app", "Dock", "--surface", "dock", "--include-bounds", "--session", "koko-e2e-dock"];
+    expect(refusedBy(read, after)).toBeNull();
+    // Its refs live in that session only, so a click on one would need the session too.
+    expect(refusedBy(["agent-desktop", "click", "@s1:e4", "--session", "koko-e2e-dock"], after)).toBe("agent-desktop-dock");
+    expect(refusedBy(["agent-desktop", "snapshot", "--app", "Dock", "--surface", "dock", "--include-bounds"], after)).toBe("agent-desktop-dock");
+    expect(refusedBy([...read, "-i"], after)).toBe("agent-desktop-dock");
+    expect(refusedBy(["agent-desktop", "snapshot", "--app", "koko.spaces", "--session", "koko-e2e-dock"], after)).toBe("agent-desktop-dock");
+  });
+
   test("kh runs only from an e2e/.build directory", () => {
     expect(refusedBy(["e2e/.build/kh", "selftest"], before)).toBeNull();
     for (const program of ["kh", "/tmp/kh", "/tmp/.build/kh", "/w/koko/e2e/bin/kh", "/w/koko/e2e/.build/sub/kh"]) {

@@ -313,8 +313,9 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
       // Arming focused the sink and closed it, so the focus is wherever macOS put it next. A global post goes out
       // as is: a caller that needs a display focused arms first (ensureArmed) and sets its focus, as postKey does;
       // probes P04, P05, P08, P13 and build-01's direct press do not, and post wherever macOS left the focus.
-      if ((await armedNow(arming)) && "window" in target) await focus(target.window.id);
-      const args = "window" in target ? ["--expect-window", String(target.window.id)] : "pid" in target ? ["--pid", String(target.pid)] : ["--global"];
+      if ((await armedNow(arming)) && "window" in target && target.window !== undefined) await focus(target.window.id);
+      const expect = "window" in target && target.window !== undefined ? ["--expect-window", String(target.window.id)] : [];
+      const args = "pid" in target ? ["--pid", String(target.pid), ...expect] : "window" in target ? expect : ["--global"];
       const mark = clock.now();
       const r = await post(combo, args);
       if ("global" in target && target.expectLine !== undefined && !(await arming.waitLine(target.expectLine, mark, lineCapMs))) {
@@ -357,6 +358,13 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
     },
     async clickDesktop(p: KhPoint): Promise<void> {
       await input(["mouse", "click", "--desktop", point(p)], keysMs);
+    },
+    /**
+     * A real click on the Dock item `item`: kh refuses `not_dock` unless the Dock's window is topmost at the point,
+     * and `wrong_item` or `protected_item` unless the Dock item there is `item` and not Herdr's or T3 Code's.
+     */
+    async clickDock(p: KhPoint, item: string): Promise<void> {
+      await input(["mouse", "click", "--dock", point(p), "--item", item], keysMs);
     },
     async movePointer(p: KhPoint): Promise<void> {
       await input(["mouse", "move", point(p)], keysMs);

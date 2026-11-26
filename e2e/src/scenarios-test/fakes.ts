@@ -1,6 +1,6 @@
 // Test-only: a run's ports for the desk fixtures' self-tests. koko is the real koko driver behind the real
 // guard and proc, on a FakeMac whose koko CLI answers from a mutable schema-6 state that rename, new,
-// template, send, zone and switch change; every argv is recorded. kh, the apps driver, desktop and the
+// template, variant-add, variant, send, zone and switch change; every argv is recorded. kh, the apps driver, desktop and the
 // events log are small fakes on the same FakeClock, and the AX frames follow koko's zones.
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -38,7 +38,7 @@ const displayKeyAt = (r: KhRect): string | null => {
 };
 
 const testdata = join(import.meta.dir, "testdata");
-export const stateFile = (name: "fresh" | "morning"): KokoState => parseState(readFileSync(join(testdata, `state-${name}.json`), "utf8"));
+export const stateFile = (name: "fresh" | "morning" | "midday"): KokoState => parseState(readFileSync(join(testdata, `state-${name}.json`), "utf8"));
 
 const inset = 54;
 const builtIn: Record<string, { zones: Fractions[]; accordions: { zone: number; direction: "horizontal" | "vertical" }[] }> = {
@@ -46,6 +46,12 @@ const builtIn: Record<string, { zones: Fractions[]; accordions: { zone: number; 
   Full: { zones: [{ x: 0, y: 0, w: 1, h: 1 }], accordions: [] },
 };
 const toKh = (r: { x: number; y: number; width: number; height: number }): KhRect => ({ x: r.x, y: r.y, w: r.width, h: r.height });
+type Frac = { x: number; y: number; width: number; height: number };
+const overlap = (a: Frac, b: Frac): number =>
+  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+/** The zone of `zones` that overlaps `z` most, the first of equal ones (koko's `zone(overlappingMost:)`). */
+const mostOverlapping = <Z extends Frac>(zones: Z[], z: Frac): Z | undefined =>
+  zones.reduce<Z | undefined>((best, x) => (best === undefined || overlap(x, z) > overlap(best, z) + 1e-9 ? x : best), undefined);
 const pidOf: Partial<Record<AppKey, number>> = { vscode: 70001, chrome: 53631, claude: 18905 };
 
 /** The events log a fake koko writes to, on the run's clock. */
@@ -168,6 +174,8 @@ export class FakeRun {
   private building = false;
   /** koko's own CG windows (overlay, HUD, border), listed for koko's pid. */
   kokoWindows: KhWindow[] = [];
+  /** `<workspace id>:<variant name>` → where that variant last had each window: a zone number, or free. */
+  private readonly memory = new Map<string, Map<number, number | "free">>();
   /** Workspace id → window key of its most recently focused member, the window ⌃⌥⌘F-n acts on. */
   private readonly lastFocused = new Map<number, number>();
   /** What macOS reports a moment after kh raises a window or koko focuses one, applied once the clock reaches `at`. */
@@ -198,7 +206,7 @@ export class FakeRun {
       return true;
     },
     press: async (combo: string, target: KhPressTarget): Promise<KhPost> => {
-      if ((await this.kh.ensureArmed()) && "window" in target) await this.kh.focus(target.window.id);
+      if ((await this.kh.ensureArmed()) && "window" in target && target.window !== undefined) await this.kh.focus(target.window.id);
       // The fake's calls take no time, a real post comes well over 15 ms after arming: the activation has landed.
       this.activate(true);
       const shown = this.state.displays.find((d) => d.id === this.state.focusedDisplay)?.activeWorkspace;
@@ -383,8 +391,18 @@ export class FakeRun {
       let id = Math.max(0, ...this.state.workspaces.flatMap((w) => w.zones.map((z) => z.id))) + 1;
       return fr.map((f, i) => ({ id: id++, number: i + 1, display, x: f.x, y: f.y, width: f.w, height: f.h, accordion: marks.find((m) => m.zone === i + 1)?.direction ?? null, apps: [] as string[] }));
     };
+    const zoneCopy = (ws: KWorkspace) => ws.zones.map((z) => ({ accordion: z.accordion, apps: [...z.apps], height: z.height, number: z.number, width: z.width, x: z.x, y: z.y }));
+    /** The active variant holds the current zones and seats (there is no Save). */
     const variantOf = (ws: KWorkspace) => {
-      ws.variants = [{ active: true, name: ws.variants[0]?.name ?? "Variant 1", number: 1, zones: ws.zones.map((z) => ({ accordion: z.accordion, apps: [...z.apps], height: z.height, number: z.number, width: z.width, x: z.x, y: z.y })) }];
+      const active = ws.variants.find((v) => v.active);
+      if (active === undefined) ws.variants = [{ active: true, name: "Variant 1", number: 1, zones: zoneCopy(ws) }];
+      else active.zones = zoneCopy(ws);
+    };
+    const placements = (ws: KWorkspace) =>
+      new Map(ws.windows.map((w) => [w.key, w.placement === "zone" ? (ws.zones.find((z) => z.id === w.zone)?.number ?? ("free" as const)) : ("free" as const)]));
+    const remember = (ws: KWorkspace) => {
+      const active = ws.variants.find((v) => v.active);
+      if (active !== undefined) this.memory.set(`${ws.id}:${active.name}`, placements(ws));
     };
     if (cmd === "rename") {
       const ws = this.bySel(rest[0] ?? "");
@@ -409,14 +427,49 @@ export class FakeRun {
       if (ws === undefined) return error("no_such_workspace", "No such workspace", 3);
       if (tpl === undefined) return error("no_such_template", `No template ${name}`, 3);
       const display = ws.zones[0]?.display ?? MB;
-      const old = new Map(ws.zones.map((z) => [z.id, z.number]));
+      const old = ws.zones;
       ws.zones = zonesOf(display, tpl.zones, tpl.accordions);
+      // Windows and seats go to the new zone that overlaps their old one most; joined seat lists keep the old order.
+      for (const z of old) {
+        const to = mostOverlapping(ws.zones, z);
+        for (const app of z.apps) if (to !== undefined && !to.apps.includes(app)) to.apps.push(app);
+      }
       for (const w of ws.windows) {
-        const z = w.zone === null ? undefined : ws.zones.find((x) => x.number === old.get(w.zone as number));
+        const was = old.find((z) => z.id === w.zone);
+        const z = was === undefined ? undefined : mostOverlapping(ws.zones, was);
         w.zone = z?.id ?? null;
         w.placement = z === undefined ? "free" : "zone";
       }
       variantOf(ws);
+    } else if (cmd === "variant-add") {
+      const name = rest[0] ?? "";
+      const ws = this.bySel(rest[rest.indexOf("--workspace") + 1] ?? "");
+      if (ws === undefined) return error("no_such_workspace", "No such workspace", 3);
+      variantOf(ws);
+      remember(ws);
+      const from = ws.variants.find((v) => v.active);
+      this.memory.set(`${ws.id}:${name}`, new Map(this.memory.get(`${ws.id}:${from?.name}`) ?? []));
+      for (const v of ws.variants) v.active = false;
+      ws.variants.push({ active: true, name, number: ws.variants.length + 1, zones: zoneCopy(ws) });
+    } else if (cmd === "variant") {
+      const sel = rest[0] ?? "";
+      const ws = this.bySel(rest[rest.indexOf("--workspace") + 1] ?? "");
+      if (ws === undefined) return error("no_such_workspace", "No such workspace", 3);
+      const to = ws.variants.find((v) => v.name.toLowerCase() === sel.toLowerCase() || String(v.number) === sel);
+      if (to === undefined) return error("no_such_variant", `No variant ${sel}`, 3);
+      remember(ws);
+      for (const v of ws.variants) v.active = v === to;
+      const display = ws.zones[0]?.display ?? MB;
+      ws.zones = zonesOf(display, to.zones.map((z) => ({ x: z.x, y: z.y, w: z.width, h: z.height })), to.zones.flatMap((z) => (z.accordion === null ? [] : [{ zone: z.number, direction: z.accordion }])));
+      for (const [i, z] of ws.zones.entries()) z.apps = [...(to.zones[i]?.apps ?? [])];
+      // Each window goes where the variant remembers it, else to its app's seat there, else it stays free.
+      const memory = this.memory.get(`${ws.id}:${to.name}`);
+      for (const w of ws.windows) {
+        const kept = memory?.get(w.key);
+        const z = kept === undefined ? ws.zones.find((x) => x.apps.includes(w.bundleId)) : kept === "free" ? undefined : ws.zones.find((x) => x.number === kept);
+        w.zone = z?.id ?? null;
+        w.placement = z === undefined ? "free" : "zone";
+      }
     } else if (cmd === "send" && rest[1] === "--window") {
       const found = this.byKey(Number(rest[2]));
       const target = this.bySel(rest[0] ?? "");
@@ -437,7 +490,11 @@ export class FakeRun {
       if (z === undefined) return error("no_such_zone", `No zone ${rest[0]}`, 3);
       found.w.placement = "zone";
       found.w.zone = z.id;
-      if (!z.apps.includes(found.w.bundleId)) z.apps.push(found.w.bundleId);
+      // Outside build mode only `--seat` seats, and an app sits in one zone (docs/spec/build-mode-and-templates.md, "Seats").
+      if (rest.includes("--seat")) {
+        for (const other of found.in.zones) other.apps = other.apps.filter((a) => a !== found.w.bundleId);
+        z.apps.push(found.w.bundleId);
+      }
       variantOf(found.in);
     } else if (cmd === "switch" && rest[1] === "--display") {
       const target = this.bySel(rest[0] ?? "");

@@ -43,7 +43,8 @@ async function reopenOne(ctx: ProbeContext, app: AppKey): Promise<{ fact: unknow
       { everyMs: 250, capMs: 15_000, what: `${row.name} to start again`, clock: ctx.clock },
     );
     if (!pid.ok) return { fact: "no answer: open -b started no new process within 15 s", at: null };
-    second = await ctx.registry.registerApp(app, pid.value);
+    // The app driver registers the process a reopen starts after the suite's own quit.
+    second = ctx.apps.owned().find((a) => a.pid === pid.value) ?? (await ctx.registry.registerApp(app, pid.value));
     recordLaunch(ctx, app, await msToState(ctx, pid.value, reopenedAt).catch(() => null));
     const win = await mainWindow(ctx, pid.value);
     if (win === null) return { fact: "no answer: the reopened app showed no main window", at: null };

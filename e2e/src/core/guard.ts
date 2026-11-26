@@ -85,6 +85,18 @@ const khSubcommands: Record<string, readonly string[] | null> = {
 
 const refuse = (rule: string, reason: string): Classification => ({ allow: false, rule, reason });
 
+const dockSession = "koko-e2e-dock";
+const dockBoundsRead = ["snapshot", "--app", "Dock", "--surface", "dock", "--include-bounds", "--session", dockSession];
+
+const clickPoint = /^-?[\d.]+,-?[\d.]+$/;
+/** `--desktop x,y` or `--dock x,y --item <name>`, the two clicks kh makes. */
+const clickMode = (rest: readonly string[]): boolean => {
+  const [mode, at, flag, item, ...more] = rest;
+  if (at === undefined || !clickPoint.test(at) || more.length > 0) return false;
+  if (mode === "--desktop") return flag === undefined;
+  return mode === "--dock" && flag === "--item" && item !== undefined && item !== "";
+};
+
 /** The first argument that is not an option; `skipValueOf` lists options whose next token is their value. */
 function verbOf(args: readonly string[], skipValueOf: readonly string[] = []): string | undefined {
   for (let i = 0; i < args.length; i++) {
@@ -139,7 +151,7 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
   if (program === "open") {
     if (args.some(namesProtected)) return refuse("open-protected-app", "opening Herdr or T3 Code would activate it and hand it the keyboard");
     if (args.some((a) => /^-[a-zA-Z]*a[a-zA-Z]*$/.test(a))) return refuse("open-by-name", "open -a picks an app by name; the suite opens by bundle id");
-    return openAllowed(args) ? { allow: true } : refuse("open-shape", "open runs only -b <catalog bundle>, the suite's KokoE2EWindow.app or koko");
+    return openAllowed(args, ctx) ? { allow: true } : refuse("open-shape", "open runs only -b <catalog bundle>, the suite's KokoE2EWindow.app or koko");
   }
   if (program === "code") {
     const [flag, path, ...rest] = args;
@@ -188,6 +200,9 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
     const subs = khSubcommands[group];
     const known = subs !== undefined && (subs === null || (sub !== undefined && subs.includes(sub)));
     if (!known) return refuse("kh-subcommand", `kh has no subcommand ${[group, sub].filter(Boolean).join(" ") || "(none)"}`);
+    if (group === "mouse" && sub === "click" && !clickMode(args.slice(2))) {
+      return refuse("kh-click-mode", "kh mouse click takes one point, as --desktop x,y or --dock x,y --item <name>");
+    }
     return khTargetAllowed(group, sub, args.slice(2), ctx);
   }
 
@@ -211,6 +226,10 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
   if (program === "agent-desktop") {
     if (args.includes("--headed")) return refuse("agent-desktop-headed", "agent-desktop --headed moves the real cursor and takes focus");
     const verb = verbOf(args);
+    // The Dock items' bounds for `kh mouse click --dock` (day-02): read in a session of its own, so no other
+    // call, and so no press of the refs it hands out, runs there.
+    if (Bun.deepEquals(args, dockBoundsRead)) return { allow: true };
+    if (args.some((a, i) => a === "--session" && args[i + 1] === dockSession)) return refuse("agent-desktop-dock", `agent-desktop runs only the Dock bounds read in session ${dockSession}`);
     // AXShowMenu on one ref, headless: the probe of the build panel's tile menus (P04).
     if (verb === "right-click" && ctx.probeMode === true && args.length === 2) return { allow: true };
     // A Dock item's ref comes only from a snapshot of the Dock; the probe of open -b against a Dock press (P08).
@@ -244,12 +263,19 @@ const chromeScripts: RegExp[] = [
   new RegExp(`^tell application id "${chromeId}" to quit$`),
   new RegExp(`^tell application id "${chromeId}" to set titles to title of every window\\nset text item delimiters to linefeed\\ntitles as text$`),
   new RegExp(`^tell application id "${chromeId}"\\nset w to make new window\\nset URL of active tab of w to ${chromePage}\\nend tell$`),
+  // Tabs of the suite's page into the suite's window, found by its title (day-02's maximized docs window).
+  new RegExp(
+    `^tell application id "${chromeId}"\\nset w to first window whose title is "koko-e2e-[\\w.-]+"\\nrepeat [1-9]\\d? times\\nmake new tab at end of tabs of w with properties \\{URL:${chromePage}\\}\\nend repeat\\nend tell$`,
+  ),
+  // The tab of the suite's link page, opened in whichever window Chrome chose (day-02 step 13).
+  new RegExp(`^tell application id "${chromeId}"\\nrepeat with w in windows\\nclose \\(every tab of w whose title is "koko-e2e-link"\\)\\nend repeat\\nend tell$`),
 ];
 
 /**
- * The only three scripts the suite sends to the owner's Chrome (drivers/apps.ts, drivers/app-catalog.ts): quit,
- * the `make new window` block with the suite's data: page, and the window titles read. Anything else (close,
- * delete, execute, another page) could touch an owner window or tab.
+ * The only scripts the suite sends to the owner's Chrome (drivers/apps.ts, drivers/app-catalog.ts): quit, the
+ * `make new window` block with the suite's data: page, the window titles read, tabs of the suite's page into a
+ * suite window, and the close of the suite's link tab. Anything else (another close, delete, execute, another
+ * page) could touch an owner window or tab.
  */
 const chromeScriptAllowed = (script: readonly string[]): boolean => chromeScripts.some((re) => re.test(script.join("\n")));
 
@@ -293,15 +319,21 @@ function killAllowed(args: readonly string[], ctx: GuardContext): boolean {
 /**
  * `open [-n] [-g] -b <bundle> [--args …]` for a catalog bundle, or `open [-n] [-g] <app> [--args …]` for the
  * suite's KokoE2EWindow.app or koko's own app. Chrome is the owner's own (owner decision 12): `open [-g] -b`
- * reopens or relaunches it, and `--args --new-window <data: page>` starts it with the suite's window; never
- * `-n`, another profile or another flag.
+ * reopens or relaunches it, `--args --new-window <data: page>` starts it with the suite's window, and
+ * `open -b <chrome> file://<page in the run's temp folder>` opens a link as a click does; never `-n`, another
+ * profile or another flag.
  */
-function openAllowed(args: readonly string[]): boolean {
+function openAllowed(args: readonly string[], ctx: GuardContext): boolean {
   const end = args.indexOf("--args");
   const head = end === -1 ? args : args.slice(0, end);
   const flags = head.filter((a) => a === "-n" || a === "-g");
   const rest = head.filter((a) => a !== "-n" && a !== "-g");
   if (flags.length !== new Set(flags).size) return false;
+  if (rest[0] === "-b" && rest[1] === chromeId && rest.length === 3 && end === -1 && flags.length === 0) {
+    const url = rest[2] as string;
+    // Chrome decodes the URL (`%2e%2e` is `..`) and reads a query or fragment: only plain path characters pass.
+    return /^file:\/\/\/[\w./-]+\.html$/.test(url) && ctx.runTmp !== undefined && isUnder(url.slice("file://".length), ctx.runTmp);
+  }
   if (rest[0] === "-b" && rest[1] === chromeId && rest.length === 2) {
     if (flags.includes("-n")) return false;
     if (end === -1) return true;
