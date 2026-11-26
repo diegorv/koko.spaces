@@ -78,8 +78,11 @@ describe("run", () => {
       "displays-01\tTwo screens all day: each switches on its own, a click on the big screen's desktop, Dev and the docs go down to the laptop and back\ttags: full\tstart: after day-03",
       "harness-00\tThe harness writes its report and touches nothing\ttags: harness\tstart: nothing",
       "harness-01\tThe owner's koko state is backed up, koko starts fresh, and the state comes back\ttags: harness\tstart: fresh",
+      "presets-04\tPlanning in thirds: Halves → Thirds remap; a variant made before any window spreads them\ttags: presets,full,corners\tstart: after displays-01",
       "zones-01\tFiddling with the split: give Chrome 60 %, overshoot to the edge, resize from the outer edge, ⇧-resize\ttags: full\tstart: after day-02",
       "zones-02\tRearranging by hand on the laptop: swap sides, a third window arrives, stack it, float it, drop it on the menu bar\ttags: full\tstart: after day-04",
+      "presets-01\tThe coding desk gets a review layout that pulls Chrome in, then goes back\ttags: presets,full\tstart: after zones-02",
+      "presets-02\tMy own templates: save the code split, use it on the laptop, rename, overwrite\ttags: presets,full\tstart: after presets-01",
     ]);
     expect(h.requests).toEqual([]);
     expect(h.builds()).toBe(0);

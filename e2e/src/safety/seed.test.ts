@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { SEED_TEMPLATES } from "../../scenarios/fixtures";
 import { KOKO_BUILT_IN, seedDrift, seedSettings } from "./seed";
 
-const four = [
+const five = [
   { name: "e2e Dev ↕", zones: [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }], accordions: [{ zone: 2, direction: "vertical" }] },
   { name: "e2e Full ↔", zones: [{ x: 0, y: 0, w: 1, h: 1 }], accordions: [{ zone: 1, direction: "horizontal" }] },
   {
@@ -15,10 +15,11 @@ const four = [
     zones: [{ x: 0, y: 0, w: 0.6, h: 1 }, { x: 0.6, y: 0, w: 0.4, h: 1 / 3 }, { x: 0.6, y: 1 / 3, w: 0.4, h: 2 / 3 }],
     accordions: [{ zone: 1, direction: "horizontal" }],
   },
+  { name: "e2e Dev 47", zones: [{ x: 0, y: 0, w: 0.47, h: 1 }, { x: 0.47, y: 0, w: 0.53, h: 1 }], accordions: [{ zone: 2, direction: "vertical" }] },
 ];
 
 describe("seed", () => {
-  test("the seed copies barTopInset and focusBorderColor from the owner's settings and adds SEED_TEMPLATES, the four e2e templates, and nothing else", () => {
+  test("the seed copies barTopInset and focusBorderColor from the owner's settings and adds SEED_TEMPLATES, the five e2e templates, and nothing else", () => {
     const owner = {
       schemaVersion: 1,
       barTopInset: 54,
@@ -32,7 +33,7 @@ describe("seed", () => {
       preferredDisplays: { "3": "x#1" },
     };
     const { settings, seed } = seedSettings(owner, SEED_TEMPLATES);
-    expect(settings).toEqual({ schemaVersion: 1, barTopInset: 54, focusBorderColor: "#FF8800", templates: four });
+    expect(settings).toEqual({ schemaVersion: 1, barTopInset: 54, focusBorderColor: "#FF8800", templates: five });
     expect(Object.keys(settings)).toEqual(["schemaVersion", "barTopInset", "focusBorderColor", "templates"]);
     expect(seed).toEqual({ barTopInset: 54, focusBorderColor: "#FF8800" });
   });
@@ -40,7 +41,7 @@ describe("seed", () => {
   test("a missing owner inset is seeded as 0 and a missing border colour is left out", () => {
     for (const owner of [null, {}, { barTopInset: "54", focusBorderColor: 3 }, "not an object"]) {
       const { settings, seed } = seedSettings(owner, SEED_TEMPLATES);
-      expect(settings).toEqual({ schemaVersion: 1, barTopInset: 0, templates: four });
+      expect(settings).toEqual({ schemaVersion: 1, barTopInset: 0, templates: five });
       expect("focusBorderColor" in settings).toBe(false);
       expect(seed).toEqual({ barTopInset: 0, focusBorderColor: null });
     }

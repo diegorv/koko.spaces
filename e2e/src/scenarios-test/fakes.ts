@@ -39,7 +39,7 @@ const displayKeyAt = (r: KhRect): string | null => {
 };
 
 const testdata = join(import.meta.dir, "testdata");
-export const stateFile = (name: "fresh" | "morning" | "midday" | "after-call" | "after-notes"): KokoState => parseState(readFileSync(join(testdata, `state-${name}.json`), "utf8"));
+export const stateFile = (name: "fresh" | "morning" | "midday" | "after-call" | "after-notes" | "coding" | "owner-split"): KokoState => parseState(readFileSync(join(testdata, `state-${name}.json`), "utf8"));
 
 const inset = 54;
 const builtIn: Record<string, { zones: Fractions[]; accordions: { zone: number; direction: "horizontal" | "vertical" }[] }> = {
@@ -382,6 +382,14 @@ export class FakeRun {
         const cy = f === undefined ? Number.NaN : f.y + f.h / 2;
         const on = cx >= mac.frame.x && cx < mac.frame.x + mac.frame.w && cy >= mac.frame.y && cy < mac.frame.y + mac.frame.h;
         if (w.placement === "free" && !on) this.frames.set(w.windowID, { x: mac.visible.x + 100, y: mac.visible.y + inset + 100, w: f?.w ?? 800, h: f?.h ?? 600 });
+      }
+    }
+    // A workspace no display shows is parked: every window of it far off every display.
+    const shown = new Set(this.state.displays.map((d) => d.activeWorkspace));
+    for (const ws of this.state.workspaces.filter((x) => !shown.has(x.id))) {
+      for (const w of ws.windows) {
+        const f = this.frames.get(w.windowID);
+        if (f !== undefined) this.frames.set(w.windowID, { ...f, x: 100_000, y: 100_000 });
       }
     }
   }

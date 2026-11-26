@@ -14,7 +14,7 @@ Each scenario declares `story`, `catches`, `start` (`holds()` plus `build()`), s
 
 **Blocked by:** 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -103,13 +103,40 @@ Test first (each fails before the change):
 - `"the expected rects follow the plan, not koko"`: pure functions give, for the canned AW (−242, −996, 1920, 996), zone 1 width 0.47 × 1920 ± 0, a 3-window ↕ stack at y −996/−966/−936 with height 936, MacBook thirds and 0.47 | 0.53 rects from (0, 87, 1470, 803), and `gatherPick` = the lowest-key parked Chrome of a hidden workspace in a canned state with Chrome-A shown and two parked Chrome windows.
 - `"SEED_TEMPLATES holds e2e Dev 47"`: the fresh settings the harness writes include it with zone 2 vertical, and Issue 08's `fixtures.test.ts` still passes.
 
-- [ ] Test first: every case above fails before the change and passes after.
-- [ ] The three scenario files and the `coding` and `ownerSplit` desks exist with the steps, checkpoints, Works-as-built lines (spec anchors as written above), `never`, `mayMove` and `leaves` of this Issue.
-- [ ] No checkpoint computes an expected rect from koko's `visibleFrame` or koko's fractions; the desks and scenarios take the rects from `kh displays`, the seeded inset and the plan.
-- [ ] Every probe fact is read by key from `app-catalog.probed.ts` or `e2e/probed.md`, and a missing one gives CHECK with its key.
-- [ ] No `sleep` outside `core/poll.ts` (the existing no-sleep self-test passes).
-- [ ] `cd e2e && bun test && bun run typecheck` passes, and `bun run e2e --list` prints the three ids.
+- [x] Test first: every case above fails before the change and passes after.
+- [x] The three scenario files and the `coding` and `ownerSplit` desks exist with the steps, checkpoints, Works-as-built lines (spec anchors as written above), `never`, `mayMove` and `leaves` of this Issue.
+- [x] No checkpoint computes an expected rect from koko's `visibleFrame` or koko's fractions; the desks and scenarios take the rects from `kh displays`, the seeded inset and the plan.
+- [x] Every probe fact is read by key from `app-catalog.probed.ts` or `e2e/probed.md`, and a missing one gives CHECK with its key.
+- [x] No `sleep` outside `core/poll.ts` (the existing no-sleep self-test passes).
+- [x] `cd e2e && bun test && bun run typecheck` passes, and `bun run e2e --list` prints the three ids.
 
 ## Comments
 
 - 2026-11-26, owner decision (made on Issue 10, applies here): **follow koko as built for seats.** Outside build mode no drop, zone key (⌃⌥⌘F1–F9), `koko zone` without `--seat`, free placement, send or crossing changes a seat (`docs/spec/build-mode-and-templates.md`, "Seats: which app goes in which zone"; `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:125-127`, `Sources/KokoCore/Workspace/WorkspaceState+Zone.swift:45-47`; `Tests/KokoCoreTests/SeatsTests.swift`). Where this Issue expects a seat to appear or go outside build mode, the builder rewrites the check to koko's behaviour: the seat stays, or none is made. Where the story needs the seat, do the placement inside build mode (enter it, place, Done), and setup builds use `koko zone … --seat`. Each changed check is listed in this Issue's Comments with its old and new expectation. Nothing changes in koko.
+- 2026-11-26, build (relay): the checks rewritten to koko as built (the seat decision above, and its Gather rule in `docs/spec/build-mode-and-templates.md`, "Seats": "It gathers nothing (explicit-seats decision 3, 2026-11-25)"), each old → new.
+  - presets-01 steps 1-2: the ⇧-drag and ⌃⌥⌘F2 run inside build mode (⌃⌥⌘M first, Done after the key), so "the seat goes last" holds as the Issue says: c1 zone 2 holds and seats [GitHubClient], c2 seats [GitHubClient, VSCode]. With no title-bar grab, c1 is CHECK and c2 CHECK "the seat order was not exercised".
+  - presets-01 step 8: "⌃⌥⌘L gathers Chrome-B" → ⌃⌥⌘L (gathers nothing, recorded), then ⌃⌥⌘M, the panel's Gather, Done; driver `panel`. c8 also requires Chrome-B still in Web after the ⌃⌥⌘L alone and a Gather button in the panel.
+  - presets01.c8: "Web zone 1 no longer seats Chrome" → Web zone 1 still seats Chrome (a gather touches no seat). Its Works-as-built line becomes `#Seats: which app goes in which zone`.
+  - presets01.c10: "Chrome-B free and parked in Web" → in Web zone 1 (its seat catches a window that joins by a send), parked. "a send unseats only the arrangement in use" → a send changes no seat: review still seats Chrome last and Variant 1's seats are as in c6.
+  - presets01.c11: "free at its pre-send frame ±2, not full" → fills the AW (Web's Full zone 1), asBuilt `#Seats: which app goes in which zone` in place of "A gather removes Chrome's seat".
+  - presets01.c12: ⌃⌥⌘F1 changes nothing (Chrome-B is in zone 1 already): kind `unchanged` with `putFrontWindowInZone 1`; Web zone 1 seats [Chrome] as the Issue says. The names c11 `chrome-free-in-web` and c12 `web-seat-back` are kept as the contract.
+  - presets-02 step 3 and presets-04 step 1: the setup zones use `--seat`, which c3 and c1 judge.
+- 2026-11-26, build: what could not be driven, and the defaults taken.
+  - presets02.c5 and c6: the template context menu is not drivable (P04 `contextMenu` answered false; the desktop driver has no AXShowMenu press, kh no control-click; no template-rename CLI). Both are CHECK with that reason; c6 still FAILs when a window moved, the template count changed or Dev's zones moved. The template stays "Code split" until then.
+  - presets02.c2: Save's enabled state is not in kh's or the snapshot's AX read, so Save is pressed by AX and the check judges that the prompt stays open and the count is unchanged, plus "Another template has this name." in `kh windows texts`.
+  - presets-04 step 7 gets a check, `presets04.c7 desk-as-found` (the gate), since the lint wants a check on the last step, and an owner-worded why ("planning is done: the big screen goes back to how I found it."). Its delete is `koko delete <plan> --yes --into <the workspace the AW showed before> --display <AW>`: the CLI requires `--into`.
+  - presets-04 starts `after("displays-01", …)`: the scenario before catalogue order 16 that exists. `--list` puts it right after displays-01's file order; presets-01 and presets-02 follow zones-02.
+  - CLI forms as shipped: `template`, `variant`, `variant-add` and `seat` take `--workspace`, not `--display` (explicit-cli Issue 07).
+  - `coding.build` also applies Full to Web (as `midday`), since c11 and c12 judge Chrome-B filling the AW.
+- 2026-11-26, build: what the build adds beyond the Issue's lists.
+  - `fixtures.ts`: `THIRDS`; `gatherPick`; the shared step helpers `cli`, `shownAt`, `openInto`, `parkedProblems`; `WorkspaceFacts.zoneTolerance`, so Dev's split is accepted within 0.003 of the plan while its frames still come from the plan (each off by at most the points koko's zone is); `devSplit` returns 0.47 within 0.003 of it (it took 0.47 only when exact).
+  - `src/run.test.ts` (`--list`) and `src/safety/seed.test.ts` (five seeded templates) change with the new rows.
+- `bun run e2e --list` at the build (the presets rows):
+  ```
+  presets-04	Planning in thirds: Halves → Thirds remap; a variant made before any window spreads them	tags: presets,full,corners	start: after displays-01
+  presets-01	The coding desk gets a review layout that pulls Chrome in, then goes back	tags: presets,full	start: after zones-02
+  presets-02	My own templates: save the code split, use it on the laptop, rename, overwrite	tags: presets,full	start: after presets-01
+  ```
+- 2026-11-26, fix (relay): presets01.c8: "`kh` focus is the same as before the press" → Chrome-B is never the focused window after the Gather or Done; a focus change from the panel is recorded as a fact (review 13, finding 3).
+- 2026-11-26, fix (relay): presets02.c5 and c6 stay CHECK. Issue 41 holds the context-menu driver that makes them drivable, and its text carries the steps a person runs meanwhile; deliver reports c5 and c6 as not exercised.
+- 2026-11-26, deliver (relay), branch `issue/13-presets-01-presets-02-and-presets-04-variants-seats-and-my-own-templates`: three presets scenarios (presets-01, presets-02, presets-04), the `coding` and `ownerSplit` desks, the "e2e Dev 47" seed template and their self-tests. Review round 1 CHANGES_REQUESTED (1 major, 5 minor, all fixed); review round 2 APPROVED with one minor (the presets01.c8 rewrite line, now in these Comments). Full suite at a2c087cc: `swift test` 443 + 1312 tests passed, `bun test` 459 pass, 1 skip (kh selftest, binary not built), 0 fail, `bun run typecheck` exit 0 (log `test-logs/real-e2e/13-deliver.log`). presets02.c5 and c6 stay CHECK until Issue 41.

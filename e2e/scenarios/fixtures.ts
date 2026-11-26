@@ -7,8 +7,9 @@ import { fail, pass, unsure, type T, type Verdict } from "../src/dsl/scenario";
 import { catalog, spec, type AppKey } from "../src/drivers/app-catalog";
 import type { KhDisplay, KhDrag, KhRect, KhTexts, KhWindow } from "../src/drivers/kh-types";
 import { KokoDown, type DisplaySel, type KokoResult } from "../src/drivers/koko";
-import { accordionRect, cutInset, expectFrame, rectText, stableFrames, zoneRect, type Fractions, type Frames, type MacDisplay } from "../src/oracles/frames";
-import { activeVariant, workspaceByNumber, type Accordion, type KDisplay, type KokoState, type KWindow, type KWorkspace, type Rect } from "../src/oracles/state";
+import type { OwnedWindow } from "../src/drivers/registry";
+import { accordionRect, cutInset, expectFrame, isParked, misses, rectText, stableFrames, zoneRect, type Fractions, type Frames, type MacDisplay } from "../src/oracles/frames";
+import { activeVariant, workspaceByName, workspaceByNumber, type Accordion, type KDisplay, type KokoState, type KWindow, type KWorkspace, type Rect } from "../src/oracles/state";
 import { awDisplay, khDisplayOf, mainDisplay } from "../src/probe/kit";
 import type { SeedTemplate } from "../src/safety/seed";
 
@@ -18,6 +19,11 @@ export const HALVES: Fractions[] = [
   { x: 0.5, y: 0, w: 0.5, h: 1 },
 ];
 export const FULL: Fractions[] = [{ x: 0, y: 0, w: 1, h: 1 }];
+export const THIRDS: Fractions[] = [
+  { x: 0, y: 0, w: 1 / 3, h: 1 },
+  { x: 1 / 3, y: 0, w: 1 / 3, h: 1 },
+  { x: 2 / 3, y: 0, w: 1 / 3, h: 1 },
+];
 export const SIXTY_FORTY: Fractions[] = [
   { x: 0, y: 0, w: 0.6, h: 1 },
   { x: 0.6, y: 0, w: 0.4, h: 1 },
@@ -51,6 +57,15 @@ export const SEED_TEMPLATES: SeedTemplate[] = [
     accordions: [{ zone: 1, direction: "horizontal" }],
   },
   { name: "e2e Writing", zones: WRITING, accordions: [{ zone: 1, direction: "horizontal" }] },
+  // The owner's split, where GitHub Desktop just fits (R1 §3.7), which presets-01 leaves and presets-02 starts from.
+  {
+    name: "e2e Dev 47",
+    zones: [
+      { x: 0, y: 0, w: 0.47, h: 1 },
+      { x: 0.47, y: 0, w: 0.53, h: 1 },
+    ],
+    accordions: [{ zone: 2, direction: "vertical" }],
+  },
 ];
 
 // ---- Ports and the desk as both sides see it ----
@@ -183,6 +198,11 @@ export type WorkspaceFacts = {
   variantShapes?: Record<string, { zones: Fractions[]; seats?: Partial<Record<number, string[]>> }>;
   /** Role → the zone number it is placed in, or free. */
   members?: Partial<Record<Role, number | "free">>;
+  /**
+   * How far koko's zones may sit from `zones` (a divider dragged near a planned split lands near it, not on it).
+   * Frames still come from `zones`, the plan; each frame may then be off by the points koko's zone is.
+   */
+  zoneTolerance?: number;
 };
 export type DeskFacts = {
   workspaces: WorkspaceFacts[];
@@ -199,8 +219,8 @@ export type DeskFixture = {
 
 const eps = 1e-6;
 const fracText = (f: Fractions): string => `(${+f.x.toFixed(4)}, ${+f.y.toFixed(4)}, ${+f.w.toFixed(4)}, ${+f.h.toFixed(4)})`;
-const sameFrac = (z: { x: number; y: number; width: number; height: number }, f: Fractions): boolean =>
-  Math.abs(z.x - f.x) < eps && Math.abs(z.y - f.y) < eps && Math.abs(z.width - f.w) < eps && Math.abs(z.height - f.h) < eps;
+const sameFrac = (z: { x: number; y: number; width: number; height: number }, f: Fractions, tol = eps): boolean =>
+  Math.abs(z.x - f.x) <= tol && Math.abs(z.y - f.y) <= tol && Math.abs(z.width - f.w) <= tol && Math.abs(z.height - f.h) <= tol;
 const list = (xs: readonly string[]): string => `[${xs.join(", ")}]`;
 const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -229,7 +249,8 @@ export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<
     for (const w of allWindows(s).filter((x) => x.placement === "zone")) problems.push(`window ${w.key} (${w.app ?? w.bundleId}) is in a zone`);
   }
   const titles = await titlesOf(t);
-  const frameChecks: { role: Role; w: KWindow; want: Rect; app: AppKey; where: string }[] = [];
+  /** `slack`: the points koko's zone sits off the plan, within the workspace's `zoneTolerance`. */
+  const frameChecks: { role: Role; w: KWindow; want: Rect; app: AppKey; where: string; slack: number }[] = [];
   for (const wf of facts.workspaces) {
     const ws = workspaceByNumber(s, wf.number);
     if (ws === undefined) {
@@ -242,8 +263,8 @@ export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<
     const shownOn = showing === undefined ? "hidden" : (sideOf(desk, showing.id) ?? showing.id);
     if (wf.shownOn !== "any" && shownOn !== wf.shownOn) problems.push(`workspace ${n} is ${shownOn === "hidden" ? "hidden" : `shown on ${shownOn}`}, not ${wf.shownOn === "hidden" ? "hidden" : `shown on ${wf.shownOn}`}`);
     const zones = [...ws.zones].sort((a, b) => a.number - b.number);
-    if (zones.length !== wf.zones.length || zones.some((z, i) => !sameFrac(z, wf.zones[i] as Fractions))) {
-      problems.push(`workspace ${n} zones ${zones.map((z) => fracText({ x: z.x, y: z.y, w: z.width, h: z.height })).join(" ")}, not ${wf.zones.map(fracText).join(" ")}`);
+    if (zones.length !== wf.zones.length || zones.some((z, i) => !sameFrac(z, wf.zones[i] as Fractions, wf.zoneTolerance ?? eps))) {
+      problems.push(`workspace ${n} zones ${zones.map((z) => fracText({ x: z.x, y: z.y, w: z.width, h: z.height })).join(" ")}, not ${wf.zones.map(fracText).join(" ")}${wf.zoneTolerance === undefined ? "" : ` ±${wf.zoneTolerance}`}`);
     }
     for (const z of zones) {
       const mark = wf.accordions?.[z.number] ?? null;
@@ -298,7 +319,9 @@ export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<
         const stack = ws.windows.filter((x) => x.zone === z.id).sort((a, b) => a.key - b.key);
         want = A(want, stack.length, stack.findIndex((x) => x.key === w.key), mark, padding(t));
       }
-      frameChecks.push({ role, w, want, app: ROLES[role].app, where: `${wf.shownOn} zone ${place}` });
+      const v = screen.d.visible;
+      const slack = wf.zoneTolerance === undefined ? 0 : Math.ceil(Math.max(Math.abs(z.x - f.x) * v.w, Math.abs(z.width - f.w) * v.w, Math.abs(z.y - f.y) * v.h, Math.abs(z.height - f.h) * v.h));
+      frameChecks.push({ role, w, want, app: ROLES[role].app, where: `${wf.shownOn} zone ${place}`, slack });
     }
   }
 
@@ -316,7 +339,9 @@ export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<
       }
       const minWidth = spec(c.app).minWidth ?? undefined;
       const v = expectFrame(got.frame, c.want, { tech: techOf(c.app), minWidth, what: c.role, where: c.where, seenBy });
-      if (v.status !== "PASS") problems.push(`${c.role} at ${v.actual}, expected ${rectText(c.want)} ±${techOf(c.app) === "electron" ? 4 : 2} pt`);
+      const tolerance = (techOf(c.app) === "electron" ? 4 : 2) + c.slack;
+      const want = minWidth !== undefined && minWidth > c.want.width ? { ...c.want, width: minWidth } : c.want;
+      if (v.status !== "PASS" && (c.slack === 0 || misses(got.frame, want, tolerance).length > 0)) problems.push(`${c.role} at ${v.actual}, expected ${rectText(c.want)} ±${tolerance} pt`);
     }
   }
 
@@ -668,15 +693,18 @@ export const afterNotes: DeskFixture = {
 
 /** The two Dev splits the run plans: koko's Halves, and the owner's 0.47 / 0.53 that presets-01 leaves. */
 const DEV_SPLITS = [0.5, 0.47] as const;
+/** A drag lands near its plan, not on it: a split within this of a planned one is that one. */
+const SPLIT_TOLERANCE = 0.003;
 export type DevSplit = (typeof DEV_SPLITS)[number];
 export const splitAt = (f: number): Fractions[] => [
   { x: 0, y: 0, w: f, h: 1 },
   { x: f, y: 0, w: 1 - f, h: 1 },
 ];
-/** Which planned split Dev's divider sits at; anything but 0.47 is taken as 0.5, which the facts then judge. */
+const devWidth = (s: KokoState): number | undefined => workspaceByNumber(s, 3)?.zones.find((z) => z.number === 1)?.width;
+/** The planned split Dev's divider sits within 0.003 of; anything else is taken as 0.5, which the facts then judge. */
 export function devSplit(s: KokoState): DevSplit {
-  const w = workspaceByNumber(s, 3)?.zones.find((z) => z.number === 1)?.width;
-  return w !== undefined && Math.abs(w - 0.47) < eps ? 0.47 : 0.5;
+  const w = devWidth(s);
+  return w !== undefined && Math.abs(w - 0.47) <= SPLIT_TOLERANCE ? 0.47 : 0.5;
 }
 
 const twoScreensFacts = (split: DevSplit, shown: boolean): DeskFacts => {
@@ -686,7 +714,7 @@ const twoScreensFacts = (split: DevSplit, shown: boolean): DeskFacts => {
     workspaces: [
       // Claude is not required: day-04 moves it.
       { number: 1, name: "Ai", shownOn: on("MB"), zones: HALVES, seats: { 2: chrome }, onlyListedSeats: true, members: { chromeA: 2 } },
-      { ...devMorning, shownOn: on("AW"), zones: splitAt(split) },
+      { ...devMorning, shownOn: on("AW"), zones: splitAt(split), zoneTolerance: SPLIT_TOLERANCE },
       { number: 4, name: "Web", shownOn: on("hidden"), zones: FULL, seats: { 1: chrome }, onlyListedSeats: true, members: { chromeB: 1 } },
       { number: 5, name: "Call", shownOn: on("hidden"), zones: HALVES, onlyListedSeats: true, emptyZones: [1], members: { whatsapp: 2 } },
     ],
@@ -715,6 +743,109 @@ export const twoScreens: DeskFixture = {
 
     const v = await twoScreens.holds(t);
     if (!passed(v)) throw new Error(`could not build twoScreens: ${v.actual}`);
+  },
+};
+
+/**
+ * The window a gather takes for `bundle` (R2 1b, Gather; docs/spec/build-mode-and-templates.md, "Seats"): of the
+ * windows of that app in a workspace no display shows, the one not left alone with the lowest key.
+ */
+export function gatherPick(s: KokoState, bundle: string): KWindow | undefined {
+  const shown = new Set(s.displays.map((d) => d.activeWorkspace));
+  return s.workspaces
+    .filter((w) => !shown.has(w.id))
+    .flatMap((w) => w.windows)
+    .filter((w) => w.bundleId === bundle && !w.leftAlone)
+    .sort((a, b) => a.key - b.key)[0];
+}
+
+/** A failing check of `v` with `more` added; `v` as it is when the desk could not be read or nothing is to add. */
+function withMore(v: Verdict, expected: string, more: string[], seenBy: string): Verdict {
+  if (/^(source is not live|could not read the desk)/.test(v.actual) || more.length === 0) return { ...v, expected };
+  return fail({ expected, actual: passed(v) ? more.join("; ") : `${v.actual}; ${more.join("; ")}`, seenBy: `${v.seenBy} and ${seenBy}` });
+}
+
+const codingFacts = (split: DevSplit, web: number): DeskFacts => ({
+  workspaces: [
+    { number: 1, name: "Ai", shownOn: "MB", zones: HALVES, onlyListedSeats: true, members: { chromeA: 2 } },
+    { ...devMorning, zones: splitAt(split), zoneTolerance: SPLIT_TOLERANCE },
+    { number: web, name: "Web", shownOn: "hidden", zones: FULL, seats: { 1: [catalog.chrome.bundleId] }, members: { chromeB: 1 } },
+  ],
+});
+const webNumber = (s: KokoState): number => workspaceByName(s, "Web")?.number ?? 4;
+
+/**
+ * The desk presets-01 starts from: Dev on the AW with its one variant (Halves, or the owner's 0.47 split, zone 2 ↕),
+ * Herdr in zone 1 and GitHub Desktop and the suite's one VS Code window in zone 2; Ai on the MacBook with Chrome-A in
+ * zone 2; "Web" hidden, Full, with Chrome-B in its zone and seated there. Other workspaces are not checked.
+ */
+export const coding: DeskFixture = {
+  name: "coding",
+  facts: codingFacts(0.5, 4),
+  async holds(t) {
+    const s = await live(t).koko.state();
+    const v = await checkFacts(t, "coding", codingFacts(devSplit(s), webNumber(s)));
+    const n = workspaceByNumber(s, 3)?.windows.filter((w) => w.bundleId === catalog.vscode.bundleId).length ?? 0;
+    // checkFacts skips frames of a hidden workspace: Chrome-B's park is read here.
+    const chromeB = (workspaceByNumber(s, webNumber(s))?.windows ?? []).filter((w) => w.bundleId === catalog.chrome.bundleId);
+    const more = [...(n === 1 ? [] : [`Dev holds ${n} VS Code windows, not 1`]), ...(await parkedProblems(t, await readDesk(t, s), chromeB.map((w) => w.windowID), "Chrome-B"))];
+    return withMore(v, `${v.expected}; exactly one VS Code window in Dev; Chrome-B parked in Web`, more, "koko state and kh windows frame");
+  },
+  async build(t) {
+    const name = "coding";
+    if (!passed(await morning.holds(t))) await morning.build(t);
+    const { koko } = live(t);
+    const desk = await readDesk(t);
+    const run = (call: Promise<KokoResult>) => applied(t, name, call);
+
+    await run(koko.newWorkspace("Web", desk.AW.key));
+    const s = await koko.state();
+    const web = s.workspaces.find((w) => w.id === s.displays.find((d) => d.id === desk.AW.key)?.activeWorkspace)?.number;
+    if (web === undefined || web === null) throw new Error("could not build coding: the AW shows no numbered workspace after koko new --name Web");
+    // Web is Full as the day leaves it (midday): presets-01 c11 and c12 judge Chrome-B filling the AW.
+    await run(koko.template("Full", web));
+    const chromeB = await openTracked(t, name, "chrome", "B");
+    if (workspaceOf(await koko.state(), chromeB.key)?.number !== web) await run(koko.send(web, chromeB.key));
+    // Outside build mode only --seat seats (docs/spec/build-mode-and-templates.md, "Seats").
+    await run(koko.zone(1, chromeB.key, { seat: true }));
+    await run(koko.switchTo(3, desk.AW.key));
+
+    const v = await coding.holds(t);
+    if (!passed(v)) throw new Error(`could not build coding: ${v.actual}`);
+  },
+};
+
+const OWNER_SPLIT = 0.47;
+const ownerSplitFacts = (split: number): DeskFacts => ({
+  workspaces: [
+    { number: 1, name: "Ai", shownOn: "MB", zones: HALVES, onlyListedSeats: true },
+    { number: 3, name: "Dev", shownOn: "AW", zones: splitAt(split), accordions: { 2: "vertical" }, onlyListedSeats: true, zoneTolerance: SPLIT_TOLERANCE },
+  ],
+});
+const TEMPLATES_TO_MAKE = ["Code split", "Two pane"];
+
+/**
+ * The desk presets-02 starts from: Dev on the AW split at 0.47 ±0.003 with zone 2 ↕, Ai on the MacBook, and no
+ * template of the owner's named "Code split" or "Two pane" yet. Seats and members are not checked.
+ */
+export const ownerSplit: DeskFixture = {
+  name: "ownerSplit",
+  facts: ownerSplitFacts(OWNER_SPLIT),
+  async holds(t) {
+    const { koko } = live(t);
+    const v = await checkFacts(t, "ownerSplit", ownerSplitFacts(OWNER_SPLIT));
+    const expected = `${v.expected}; koko templates lists no ${TEMPLATES_TO_MAKE.join(" and no ")}`;
+    if (/^(source is not live|could not read the desk)/.test(v.actual)) return { ...v, expected };
+    const names = (await koko.templates()).map((x) => x.name.toLowerCase());
+    const taken = TEMPLATES_TO_MAKE.filter((n) => names.includes(n.toLowerCase())).map((n) => `koko templates lists ${n}`);
+    return withMore(v, expected, taken, "koko templates");
+  },
+  async build(t) {
+    if (!passed(await morning.holds(t))) await morning.build(t);
+    // The CLI cannot drag the divider, so the seeded template stands in for presets-01's drag (owner decision 11).
+    await applied(t, "ownerSplit", live(t).koko.template("e2e Dev 47", 3));
+    const v = await ownerSplit.holds(t);
+    if (!passed(v)) throw new Error(`could not build ownerSplit: ${v.actual}`);
   },
 };
 
@@ -987,6 +1118,45 @@ export function seatProblem(w: KWorkspace, zone: number, want: string[]): string
 export function zoneWidthProblem(w: KWorkspace, zone: number, want: number): string[] {
   const got = w.zones.find((z) => z.number === zone)?.width;
   return got !== undefined && Math.abs(got - want) < eps ? [] : [`workspace ${w.number} zone ${zone} width ${got ?? "none"}, not exactly ${+want.toFixed(6)}`];
+}
+
+// ---- Shared by the presets scenarios ----
+
+/** A koko mutation a step relies on: a refusal fails the step, else a wait until `koko state` is at its revision. */
+export async function cli(t: T, call: Promise<KokoResult>): Promise<KokoResult> {
+  const r = await call;
+  if (!r.reply.ok) throw new Error(`koko ${r.argv.slice(1).filter((a) => a !== "--json").join(" ")} answered ${r.reply.error?.code}: ${r.reply.error?.message}`);
+  const want = revCounter(r.reply.revision);
+  if (want !== null) await live(t).koko.waitState((s) => (revCounter(s.revision) ?? 0) >= want, `koko state at revision ${r.reply.revision}`);
+  return r;
+}
+
+/** The workspace `side` shows. */
+export const shownAt = (s: KokoState, desk: Desk, side: Side): KWorkspace | undefined => s.workspaces.find((w) => w.id === s.displays.find((d) => d.id === desk[side].key)?.activeWorkspace);
+
+/**
+ * A suite window of `app` in workspace `n`: opened by Issue 05's driver and, when it joined another workspace (it
+ * opened on the other display, P10), sent there by `koko send`, which koko does not put back (Issue 33).
+ */
+export async function openInto(t: T, n: number, app: AppKey, name: string): Promise<{ owned: OwnedWindow; w: KWindow; how: string }> {
+  const owned = await live(t).apps.newWindow(app, name);
+  const w = await tracked(t, owned.cg, launchCapMs(app));
+  if (w === null) throw new Error(`koko did not track the new ${catalog[app].name} window ${owned.cg} within ${launchCapMs(app) / 1000} s`);
+  const home = workspaceOf(await stateNow(t), w.key)?.number;
+  if (home === n) return { owned, w, how: `${catalog[app].name} ${name} opened in workspace ${n}` };
+  await cli(t, live(t).koko.send(n, w.key));
+  return { owned, w, how: `${catalog[app].name} ${name} opened in workspace ${home ?? "none"}; sent to ${n} by koko send (setup)` };
+}
+
+/** Each of `ids` parked: off every display but the sliver (spec, Oracles). */
+export async function parkedProblems(t: T, desk: Desk, ids: number[], what: string): Promise<string[]> {
+  const macs = desk.displays.map(macOf);
+  const out: string[] = [];
+  for (const id of ids) {
+    const f = await axFrame(t, id);
+    if (!isParked(f, macs)) out.push(`${what}'s window ${id} is visible at ${rectText(f)}`);
+  }
+  return out;
 }
 
 /** The `announce on` screens koko logged from `mark` within `ms`. */
