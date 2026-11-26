@@ -7,7 +7,7 @@ import type { Clock } from "../core/clock";
 import type { GuardContext } from "../core/guard";
 import type { Child, Proc } from "../core/proc";
 import { catalog } from "../drivers/app-catalog";
-import type { Entry, OwnedWindow } from "../drivers/registry";
+import type { Entry, OwnedApp, OwnedWindow } from "../drivers/registry";
 import type { RunReport } from "../report/model";
 import { sha256OfFile, type Manifest } from "./backup";
 import { copyFile, moveAside, trashRunTemp, writeAtomic } from "./fs";
@@ -98,10 +98,12 @@ export const arrangementOf = (doc: RestoreDoc | null): string[] | null =>
 export type PlanMode = "teardown" | "abort" | "restore-cli";
 
 type WindowEntry = Extract<Entry, { kind: "window" }>;
+type PidEntry = Extract<Entry, { kind: "pid" }>;
 
 export type PlanStep = { text: string } & (
   | { kind: "release-input" }
   | { kind: "close-windows"; windows: WindowEntry[] }
+  | { kind: "quit-apps"; apps: PidEntry[] }
   | { kind: "arrangement"; args: string[] }
   | { kind: "macos-setting"; entry: Extract<RestoreEntry, { kind: "macos-setting" }> }
   | { kind: "koko-files"; manifest: Manifest }
@@ -116,9 +118,9 @@ export type PlanStep = { text: string } & (
 /**
  * The replay, in an order fixed by kind, not by insertion: the owner's apps are relaunched after koko, and
  * re-homing comes after them, before the leftovers are read. The only windows a step closes are the ones the
- * suite opened in Chrome, the owner's own app (owner decision 12); no step quits the suite's apps, so an
- * abort leaves them running. `current.manifest` covers a crash between the backup's rename and its restore
- * entry.
+ * suite opened in Chrome, the owner's own app (owner decision 12). Every mode quits the apps the suite launched
+ * (Issue 32), before the run's temp folder goes, since one may have it open. `current.manifest` covers a crash
+ * between the backup's rename and its restore entry.
  */
 export function restorePlan(file: RestoreDoc | null, current: { manifest: Manifest | null }, mode: PlanMode): PlanStep[] {
   const entries = file?.entries ?? [];
@@ -127,6 +129,9 @@ export function restorePlan(file: RestoreDoc | null, current: { manifest: Manife
 
   const chrome = entries.filter((e): e is WindowEntry => e.kind === "window" && e.app === "chrome" && e.cameWithLaunch !== true);
   if (chrome.length > 0) steps.push({ kind: "close-windows", windows: chrome, text: `close the ${chrome.length} Chrome windows the suite opened` });
+
+  const launched = entries.filter((e): e is PidEntry => e.kind === "pid");
+  if (launched.length > 0) steps.push({ kind: "quit-apps", apps: launched, text: `quit the ${launched.length} apps the suite launched` });
 
   const arrangement = arrangementOf(file);
   if (arrangement !== null) steps.push({ kind: "arrangement", args: arrangement, text: `put the display arrangement back: displayplacer ${arrangement.map((a) => `"${a}"`).join(" ")}` });
@@ -204,6 +209,8 @@ export type ExecDeps = {
   caffeinate?: Child | null;
   /** Issue 05's `apps.closeWindow`: closes a window only while its CG id is there with the same pid and lstart. */
   closeWindow?: (w: OwnedWindow) => Promise<"closed" | "already gone" | "blocked">;
+  /** Issue 05's `apps.quitOwned`: quits an app the suite launched only while its pid still has the registered lstart. */
+  quitApp?: (a: OwnedApp) => Promise<"quit" | "already gone">;
   /** Issue 05's `apps.relaunch`. */
   relaunchApp?: (entry: Relaunch) => Promise<{ ok: true } | { check: string }>;
   /** Issue 27's `apps.chromeTitles`: the titles of every Chrome window, read after Chrome is relaunched. */
@@ -412,6 +419,24 @@ export function makeExecutor(d: ExecDeps): Execute {
     return { ok: left.length === 0, line };
   }
 
+  async function quitApps(launched: PidEntry[]): Promise<{ ok: boolean; line: string }> {
+    const counts = { quit: 0, "already gone": 0 };
+    const left: string[] = [];
+    for (const a of launched) {
+      let r: string;
+      try {
+        r = d.quitApp === undefined ? "no app driver wired" : await d.quitApp({ app: a.app, pid: a.pid, lstart: a.lstart, launchedBySuite: true });
+      } catch (x) {
+        r = message(x);
+      }
+      if (r === "quit" || r === "already gone") counts[r]++;
+      else left.push(`${a.name} (pid ${a.pid}) still runs: ${r}`);
+    }
+    d.sink.leftovers.other.push(...left);
+    const line = `the apps the suite launched: ${counts.quit} quit, ${counts["already gone"]} already gone${left.length === 0 ? "" : `, ${left.length} still running`}`;
+    return { ok: left.length === 0, line };
+  }
+
   async function runTemp(path: string): Promise<{ ok: boolean; line: string }> {
     if (!existsSync(path)) return { ok: true, line: "the run's temp folder is already gone" };
     return { ok: true, line: `the run's temp folder moved to the Trash: ${trashRunTemp(path, join(paths.home, ".Trash"))}` };
@@ -425,6 +450,8 @@ export function makeExecutor(d: ExecDeps): Execute {
         return { ok: true, line: "modifiers and the mouse button released" };
       case "close-windows":
         return closeWindows(step.windows);
+      case "quit-apps":
+        return quitApps(step.apps);
       case "arrangement":
         return arrangement(step.args);
       case "macos-setting":

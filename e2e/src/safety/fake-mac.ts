@@ -90,6 +90,8 @@ export class FakeMac {
   /** Every `log stream` started, and whether it was stopped. */
   readonly logStreams: { pid: number; stopped: boolean; write: (line: string) => void }[] = [];
   chromeRunning = false;
+  /** Running catalog apps `kh app list` shows beside Chrome; an Apple Event quit of one's bundle ends it. */
+  readonly apps: { pid: number; bundle: string }[] = [];
   /** `git rev-parse --short=7 HEAD`, or null for a failing git. */
   git = { head: "abc1234" as string | null, status: "" };
   /** koko's exported defaults domain; null when the domain does not exist. */
@@ -207,9 +209,10 @@ export class FakeMac {
   private answer(argv: string[]): Spawned {
     const [program, ...args] = argv;
     const a = args.join(" ");
-    // Of the catalog's apps only Chrome may run, and every window keeps one frame.
+    // Of the catalog's apps only Chrome and the ones a test puts in `apps` run, and every window keeps one frame.
     if (program?.endsWith("/kh") === true && a === "app list") {
-      const apps = this.chromeRunning ? [{ pid: 777, bundle: "com.google.Chrome", name: "Google Chrome", activationPolicy: "regular" }] : [];
+      const chrome = this.chromeRunning ? [{ pid: 777, bundle: "com.google.Chrome", name: "Google Chrome", activationPolicy: "regular" }] : [];
+      const apps = [...chrome, ...this.apps.map((x) => ({ ...x, name: null, activationPolicy: "regular" }))];
       return answered(`${JSON.stringify({ apps })}\n`);
     }
     if (program?.endsWith("/kh") === true && args[0] === "windows" && args[1] === "list") {
@@ -239,6 +242,17 @@ export class FakeMac {
         if (this.koko.running) this.stopKoko();
         return answered("");
       }
+      const quit = /^tell application id "([^"]+)" to quit$/.exec(script);
+      const app = this.apps.find((x) => x.bundle === quit?.[1]);
+      if (app !== undefined) {
+        this.apps.splice(this.apps.indexOf(app), 1);
+        this.processes.delete(app.pid);
+        return answered("");
+      }
+    }
+    if (program === "kill" && args[0] === "-TERM" && args.length === 2) {
+      this.processes.delete(Number(args[1]));
+      return answered("");
     }
     if (program === "git" && args[0] === "rev-parse") return this.git.head === null ? answered("", 128, "fatal: not a git repository\n") : answered(`${this.git.head}\n`);
     if (program === "git" && args[0] === "status") return answered(this.git.status);

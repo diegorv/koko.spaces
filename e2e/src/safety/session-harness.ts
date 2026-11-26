@@ -52,6 +52,7 @@ export function sessionOn(
     releaseInput?: () => Promise<void>;
     recordDesk?: () => Promise<RehomeRecord>;
     closeWindow?: SessionDeps["closeWindow"];
+    quitApp?: SessionDeps["quitApp"];
   } = {},
 ) {
   const guard: GuardState = { backupHeld: false, pendingDir: mac.paths.pending, arrangementArgs: null };
@@ -76,6 +77,7 @@ export function sessionOn(
     releaseInput: o.releaseInput,
     recordDesk: o.recordDesk,
     closeWindow: o.closeWindow,
+    quitApp: o.quitApp,
     boundary: o.boundary,
     runScenarios:
       o.runScenarios ??

@@ -201,6 +201,7 @@ export async function liveRun(o: {
     releaseInput: async () => void (await drivers.kh.releaseAll()),
     recordDesk: () => recordOwnerDesk(kokoCli, drivers.kh, clock),
     closeWindow: (w) => drivers.apps.closeWindow(w),
+    quitApp: (a) => drivers.apps.quitOwned(a),
     relaunchApp: (e) => drivers.apps.relaunch(e),
     chromeTitles: () => drivers.apps.chromeTitles(),
     rehome: (record, relaunch) => runRehome({ koko: kokoCli, kh: drivers.kh, clock }, record, relaunch),

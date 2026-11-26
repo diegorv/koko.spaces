@@ -9,7 +9,7 @@ import { makeProc, type Proc } from "./core/proc";
 import { createApps } from "./drivers/apps";
 import { createKh } from "./drivers/kh";
 import { createKoko } from "./drivers/koko";
-import { createRegistry } from "./drivers/registry";
+import { createRegistry, type Entry, type Registry } from "./drivers/registry";
 import { installedBuild, type KokoBuild } from "./safety/backup";
 import { makeKokoLife } from "./safety/koko-life";
 import { inspectLock } from "./safety/lock";
@@ -49,8 +49,10 @@ export async function main(argv: string[], deps: RestoreCliDeps = {}): Promise<n
   const clock = deps.clock ?? realClock;
   const paths = pathsOf(deps.home ?? homedir());
   const guard: GuardState = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null };
+  // Holds the restore file's pids and windows once the plan runs; read lazily per spawn, as run.ts does.
+  let registry: Registry | null = null;
   // The phase comes from the restore file, so a restore that crashed after the files came back stays in it.
-  const guardContext = (): GuardContext => ({ ...guard, ownerStateLive: ownerStateLive(paths) });
+  const guardContext = (): GuardContext => ({ ...guard, ...registry?.guardFacts(), ownerStateLive: ownerStateLive(paths) });
   const proc = deps.proc?.(guardContext) ?? makeProc({ guardContext, clock });
 
   if (!existsSync(paths.pending)) {
@@ -110,15 +112,16 @@ export async function main(argv: string[], deps: RestoreCliDeps = {}): Promise<n
 
   guard.backupHeld = manifest !== null;
   guard.arrangementArgs = arrangementOf(doc);
-  // The guard lets `kh windows close` reach only the windows the restore file lists as the suite's.
-  guard.ownedWindows = doc.entries.flatMap((e) => (e.kind === "window" ? [e.cg] : []));
   const sink: Sink = { leftovers: { ownerWindowsNotRehomed: [], appsNotRelaunched: [], settingsNotRestored: [], restoreMismatch: [], other: [] }, banners: [] };
   const kh = createKh({ proc, clock, arming: null });
-  // The relaunch and the close register nothing; the registry is only the app driver's dependency.
-  const apps = createApps({ proc, kh, registry: createRegistry({ proc, kh, persist: async () => {}, runId, clock }), clock });
+  // The replay registers nothing. The registry holds the restore file's pids and windows, so the guard lets
+  // `kh windows close` and `kill -TERM` reach only what the file lists as the suite's.
+  registry = createRegistry({ proc, kh, persist: async () => {}, runId, clock });
+  registry.adopt(doc.entries.filter((e): e is Entry => e.kind === "pid" || e.kind === "window"));
+  const apps = createApps({ proc, kh, registry, clock });
   const lines = await runPlan(
     plan,
-    makeExecutor({ paths, proc, koko, guard, sink, closeWindow: (w) => apps.closeWindow(w), relaunchApp: (e) => apps.relaunch(e), chromeTitles: () => apps.chromeTitles(), rehome: (record, relaunch) => runRehome({ koko: kokoCli, kh, clock }, record, relaunch) }),
+    makeExecutor({ paths, proc, koko, guard, sink, closeWindow: (w) => apps.closeWindow(w), quitApp: (a) => apps.quitOwned(a), relaunchApp: (e) => apps.relaunch(e), chromeTitles: () => apps.chromeTitles(), rehome: (record, relaunch) => runRehome({ koko: kokoCli, kh, clock }, record, relaunch) }),
   );
   guard.backupHeld = false;
   for (const l of lines) for (const line of stepLines(l)) out(line);

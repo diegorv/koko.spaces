@@ -30,7 +30,8 @@ type FWin = { id: number; pid: number; title: string; layer: number; sheet?: boo
 type QuitReaction = "quit" | "dialog" | "automation" | "ignore";
 
 /** Owner apps running before the run, by key, each with one window. */
-function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Partial<FWin>[]>> } = {}) {
+/** `codeOnPath`: VS Code's `code` launcher is installed, so its windows open with `code -n`. */
+function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Partial<FWin>[]>>; codeOnPath?: boolean } = {}) {
   const clock = new FakeClock(runStart - 3_600_000);
   const procs: FProc[] = [];
   const wins: FWin[] = [];
@@ -213,7 +214,7 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
       persisted.push(entries);
     },
   });
-  const apps = createApps({ proc, kh, registry, clock, windowApp: "/w/e2e/.build/KokoE2EWindow.app", which: () => null });
+  const apps = createApps({ proc, kh, registry, clock, windowApp: "/w/e2e/.build/KokoE2EWindow.app", which: () => (o.codeOnPath === true ? "/usr/local/bin/code" : null) });
   return { ...state, state, proc, kh, registry, apps, tmpRoot, start: () => registry.start() };
 }
 
@@ -501,6 +502,79 @@ describe("drivers/apps", () => {
     const launched = await n.apps.launch("chrome", "c0");
     expect(launched.windows.every((w) => w.cameWithLaunch)).toBe(true);
     expect(restorePlan({ schema: 1, runId: "r1", createdAt: "", entries: n.registry.entries() }, { manifest: null }, "teardown").map((s) => s.kind)).not.toContain("close-windows");
+  });
+
+  test("a VS Code opened with `code -n` in a step that then fails is quit by the teardown, and Leftovers names it if the quit fails", async () => {
+    /** Live run 2's day-01 step 5: `code -n` opens the window, then the step fails before it quits anything. */
+    async function failedStep(h: ReturnType<typeof desk>): Promise<FProc> {
+      await h.start();
+      const step = async () => {
+        await h.apps.newWindow("vscode", "koko-e2e-dev");
+        throw new Error("focus did not move to the AW after focusing window 430145");
+      };
+      expect((await thrown(step())).message).toContain("focus did not move");
+      return h.procs.find((p) => p.bundle === "com.microsoft.VSCode") as FProc;
+    }
+    const doc = (h: ReturnType<typeof desk>) => ({ schema: 1 as const, runId: "r1", createdAt: "", entries: h.registry.entries() });
+    const sinkOf = (): Sink => ({ leftovers: { ownerWindowsNotRehomed: [], appsNotRelaunched: [], settingsNotRestored: [], restoreMismatch: [], other: [] }, banners: [] });
+    const executorOf = (h: ReturnType<typeof desk>, sink: Sink) =>
+      makeExecutor({ paths: {} as Paths, proc: h.proc, koko: {} as KokoLife, guard: { backupHeld: true }, sink, quitApp: (a) => h.apps.quitOwned(a) });
+
+    const h = desk({ codeOnPath: true });
+    const code = await failedStep(h);
+    expect(h.order).toContain(`code -n ${join(h.tmpRoot, "koko-e2e-r1", "vscode-koko-e2e-dev")}`);
+    // The pid on disk is the process that owns the new window, not the launcher's.
+    const win = h.wins.find((w) => w.title.includes("vscode-koko-e2e-dev")) as FWin;
+    expect(win.pid).toBe(code.pid);
+    expect(h.registry.entries().filter((e) => e.kind === "pid")).toEqual([{ kind: "pid", pid: code.pid, lstart: code.lstart, name: "Visual Studio Code", app: "vscode" }]);
+    // Every path quits it, and before the run's temp folder, which it has open, goes to the Trash.
+    for (const mode of ["teardown", "abort", "restore-cli"] as const) {
+      expect(restorePlan(doc(h), { manifest: null }, mode).map((s) => s.kind)).toEqual(["release-input", "quit-apps", "run-temp", "retire"]);
+    }
+    const step = restorePlan(doc(h), { manifest: null }, "teardown").find((s) => s.kind === "quit-apps") as PlanStep;
+    expect(step.text).toBe("quit the 1 apps the suite launched");
+    const sink = sinkOf();
+    expect(await executorOf(h, sink)(step)).toEqual({ ok: true, line: "the apps the suite launched: 1 quit, 0 already gone" });
+    expect(h.order).toContain('osascript -e tell application id "com.microsoft.VSCode" to quit');
+    expect(h.procs.some((p) => p.pid === code.pid)).toBe(false);
+    expect(sink.leftovers.other).toEqual([]);
+    // A second replay finds it gone and sends nothing.
+    const quits = sent(h.order, "to quit").length;
+    expect(await executorOf(h, sinkOf())(step)).toEqual({ ok: true, line: "the apps the suite launched: 0 quit, 1 already gone" });
+    expect(sent(h.order, "to quit")).toHaveLength(quits);
+
+    // A VS Code that does not quit is named in Leftovers, and nothing kills it.
+    const s = desk({ codeOnPath: true });
+    s.state.onQuit = () => "ignore";
+    const stuck = await failedStep(s);
+    const stuckStep = restorePlan(doc(s), { manifest: null }, "abort").find((x) => x.kind === "quit-apps") as PlanStep;
+    const left = sinkOf();
+    expect(await executorOf(s, left)(stuckStep)).toEqual({ ok: false, line: "the apps the suite launched: 0 quit, 0 already gone, 1 still running" });
+    expect(left.leftovers.other).toEqual([`Visual Studio Code (pid ${stuck.pid}) still runs: Visual Studio Code pid ${stuck.pid} did not exit within 10 s`]);
+    expect(sent(s.order, "kill")).toEqual([]);
+  });
+
+  test("without `code` on the PATH each VS Code window is its own instance, and each suite instance is quit by its pid; one the suite did not start stops the quit", async () => {
+    const h = desk();
+    await h.start();
+    await h.apps.newWindow("vscode", "a");
+    await h.apps.newWindow("vscode", "b");
+    const [first, second] = h.apps.owned() as [OwnedApp, OwnedApp];
+    expect(first.pid).not.toBe(second.pid);
+    expect(await h.apps.quitOwned(first)).toBe("quit");
+    expect(await h.apps.quitOwned(second)).toBe("quit");
+    expect(sent(h.order, "kill -TERM")).toEqual([`kill -TERM ${first.pid}`]);
+    expect(sent(h.order, 'tell application id "com.microsoft.VSCode" to quit')).toHaveLength(1);
+    expect(h.procs.some((p) => p.bundle === "com.microsoft.VSCode")).toBe(false);
+
+    const o = desk();
+    await o.start();
+    await o.apps.newWindow("vscode", "a");
+    const [suite] = o.apps.owned() as [OwnedApp];
+    o.spawnProc("com.microsoft.VSCode", "", "Visual Studio Code");
+    expect((await thrown(o.apps.quitOwned(suite))).message).toBe("another Visual Studio Code runs beside the suite's; no quit is sent");
+    expect(sent(o.order, "kill")).toEqual([]);
+    expect(sent(o.order, "to quit")).toEqual([]);
   });
 
   test("Chrome is quit by Apple Event in a reopen test and relaunched by the teardown when it ran at the start", async () => {

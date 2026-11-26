@@ -327,9 +327,16 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       } else {
         // Another instance of the bundle would also get the Apple Event.
         const pids = await pidsOf(row.bundleId);
-        if (pids.length !== 1 || pids[0] !== a.pid) throw new AppRefused(`another ${row.name} runs beside the suite's; no quit is sent`);
-        const r = await quitByAppleEvent(row);
-        if (r.exit !== 0 && /-1743\b/.test(r.stderr)) throw new AppStepFailed(`Automation not granted for ${row.name}`);
+        if (pids.length === 1 && pids[0] === a.pid) {
+          const r = await quitByAppleEvent(row);
+          if (r.exit !== 0 && /-1743\b/.test(r.stderr)) throw new AppStepFailed(`Automation not granted for ${row.name}`);
+        } else if (pids.includes(a.pid) && pids.every((p) => registry.entries().some((e) => e.kind === "pid" && e.pid === p))) {
+          // Every instance is the suite's (`open -n` starts one per window): the Apple Event could reach any of them.
+          // The registry, not `owned`, so `e2e:restore` knows the crashed run's instances too.
+          await run(["kill", "-TERM", String(a.pid)], psMs);
+        } else {
+          throw new AppRefused(`another ${row.name} runs beside the suite's; no quit is sent`);
+        }
       }
       if (!(await exits(a, exitCapMs))) throw new AppStepFailed(`${row.name} pid ${a.pid} did not exit within ${exitCapMs / 1000} s`);
       forget();

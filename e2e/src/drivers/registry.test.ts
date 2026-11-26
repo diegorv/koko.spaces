@@ -190,4 +190,17 @@ describe("drivers/registry", () => {
     ]);
     expect(h.registry.guardFacts().runTmp).toBe(`${dir}/`);
   });
+
+  test("adopted entries reach the guard facts, a pid's kill only after stillSame read its lstart, and nothing is persisted", async () => {
+    const lstart = lstartAt(runStart + 5_000);
+    const h = setup({ lstarts: new Map([[700, lstart]]) });
+    h.registry.adopt([
+      { kind: "pid", pid: 700, lstart, name: "KokoE2EWindow", app: "koko-e2e-window" },
+      { kind: "window", cg: 9001, pid: 700, lstart, app: "koko-e2e-window", cameWithLaunch: false },
+    ]);
+    expect(h.registry.guardFacts()).toEqual({ ownedPids: [{ pid: 700, lstart, lastRead: null }], ownedWindows: [9001] });
+    expect(await h.registry.stillSame({ pid: 700, lstart })).toBe(true);
+    expect(h.registry.guardFacts().ownedPids).toEqual([{ pid: 700, lstart, lastRead: lstart }]);
+    expect(h.persisted).toEqual([]);
+  });
 });

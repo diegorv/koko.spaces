@@ -397,18 +397,40 @@ describe("relaunching the owner's apps and re-homing", () => {
     expect(rehomed).toMatchObject({ ok: false, details: ['send Visual Studio Code window 41 to "Dev": done'] });
   });
 
-  test("the abort replay re-homes too and leaves suite-launched apps running", async () => {
+  test("the abort replay re-homes too and quits the apps the suite launched, through the quitApp dep, before koko's files", async () => {
     const r = await withRecord();
     const doc = { schema: 1 as const, runId: "run-1", createdAt: "", entries: [suitePid, relaunchWhatsapp] };
     const plan = restorePlan(doc, { manifest: r.manifest }, "abort");
-    expect(plan.map((s) => s.kind)).toEqual(["release-input", "koko-files", "relaunch-koko", "relaunch-app", "rehome", "retire"]);
+    expect(plan.map((s) => s.kind)).toEqual(["release-input", "quit-apps", "koko-files", "relaunch-koko", "relaunch-app", "rehome", "retire"]);
     let rehomed = 0;
+    const quit: unknown[] = [];
     const before = r.mac.calls.length;
-    const lines = await runPlan(plan, makeExecutor({ paths: r.mac.paths, proc: r.proc, koko: r.koko, guard: r.guard, sink: r.sink, relaunchApp: async () => ({ ok: true }), rehome: async () => (rehomed++, { teardown: [], notRehomed: [], other: [] }) }));
+    const execute = makeExecutor({
+      paths: r.mac.paths,
+      proc: r.proc,
+      koko: r.koko,
+      guard: r.guard,
+      sink: r.sink,
+      quitApp: async (a) => (quit.push(a), "quit"),
+      relaunchApp: async () => ({ ok: true }),
+      rehome: async () => (rehomed++, { teardown: [], notRehomed: [], other: [] }),
+    });
+    const lines = await runPlan(plan, execute);
     expect(lines.every((l) => l.ok)).toBe(true);
+    expect(lines.find((l) => l.step.kind === "quit-apps")?.line).toBe("the apps the suite launched: 1 quit, 0 already gone");
+    expect(quit).toEqual([{ app: "kitty", pid: 4321, lstart: "Tue Nov 24 10:05:00 2026", launchedBySuite: true }]);
     expect(rehomed).toBe(1);
+    expect(r.sink.leftovers.other).toEqual([]);
+    // The executor sends no quit of its own: only the app driver's, which checks the pid's lstart first.
     const sent = r.mac.calls.slice(before).map((c) => c.join(" "));
     expect(sent.filter((c) => c.includes("4321") || c.includes("kitty") || c.startsWith("kill"))).toEqual([]);
+
+    // With no app driver wired the app is named in Leftovers, never reported gone.
+    const bare = await withRecord();
+    const quitStep = plan.find((s) => s.kind === "quit-apps") as PlanStep;
+    const line = await makeExecutor({ paths: bare.mac.paths, proc: bare.proc, koko: bare.koko, guard: bare.guard, sink: bare.sink })(quitStep);
+    expect(line).toEqual({ ok: false, line: "the apps the suite launched: 0 quit, 0 already gone, 1 still running" });
+    expect(bare.sink.leftovers.other).toEqual(["kitty (pid 4321) still runs: no app driver wired"]);
   });
 
   test("relaunch entries go through apps.relaunch exactly once", async () => {

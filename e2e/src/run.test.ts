@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { makeProc, type ProcLogRecord, type SpawnRequest } from "./core/proc";
 import type { RunReport } from "./report/model";
 import { fresh, nothing, pass, scenario } from "./dsl/scenario";
-import { main, type MainDeps } from "./run";
+import { liveRun, main, type MainDeps } from "./run";
 import { FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
 import { FakeDesk, mainKey } from "./safety/fake-desk";
 import { calmProbe, stillClock } from "./safety/session-harness";
@@ -469,5 +469,27 @@ describe("run", () => {
     expect(await main(["--only", "harness-00"], { E2E_LIVE: "1" }, h.deps)).toBe(0);
     const json = JSON.parse(readFileSync(join(h.mac.paths.runs, "20261124-101500-nogit", "report.json"), "utf8")) as RunReport;
     expect(json.header.git).toEqual({ sha: "nogit", dirty: true });
+  });
+
+  test("a live run's teardown quits an app the suite launched through the app driver behind the real guard", async () => {
+    const h = setup();
+    const pid = 4321;
+    const lstart = "Tue Nov 24 10:20:00 2026";
+    const code = await liveRun({
+      deps: h.deps,
+      selected: [],
+      filters: [],
+      async body(c) {
+        h.mac.processes.set(pid, lstart);
+        expect(await c.drivers.registry.registerApp("kitty", pid)).not.toBeNull();
+        return [];
+      },
+    });
+    expect(code).toBe(0);
+    expect(h.mac.calls.map((a) => a.join(" "))).toContain(`kill -TERM ${pid}`);
+    expect(h.mac.processes.has(pid)).toBe(false);
+    const json = JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8")) as RunReport;
+    expect(json.teardown).toContain("✔ the apps the suite launched: 1 quit, 0 already gone");
+    expect(json.leftovers.other).toEqual([]);
   });
 });

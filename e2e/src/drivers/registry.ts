@@ -147,6 +147,11 @@ export function createRegistry(o: {
 
     entries: (): Entry[] => [...entries],
 
+    /** `e2e:restore`: a crashed run's entries, read from its restore file, so the guard knows its pids and windows. Not persisted again. */
+    adopt(from: Entry[]): void {
+      entries.push(...from);
+    },
+
     /** What core/guard.ts checks the app driver's argv against. */
     guardFacts(): Required<Pick<GuardContext, "ownedPids" | "ownedWindows">> & Pick<GuardContext, "runTmp"> {
       const pids = entries.filter((e) => e.kind === "pid");

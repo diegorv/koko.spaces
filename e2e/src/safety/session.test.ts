@@ -6,7 +6,7 @@ import { moveAside } from "./fs";
 import { SEED_TEMPLATES } from "../../scenarios/fixtures";
 import { sessionOn, testScenario } from "./session-harness";
 import type { SessionOutcome } from "./session";
-import type { OwnedWindow } from "../drivers/registry";
+import type { OwnedApp, OwnedWindow } from "../drivers/registry";
 
 const ran = (o: SessionOutcome) => {
   if (o.kind !== "ran") throw new Error(`refused: ${JSON.stringify(o.refusals)}`);
@@ -164,7 +164,7 @@ describe("session", () => {
     expectOwnerFilesBack(mac);
     expect(mac.koko.running).toBe(true);
     expect(existsSync(mac.paths.pending)).toBe(false);
-    // The abort plan quits no app: only koko is quit, to restore its files.
+    // The suite launched no app here, so the abort plan quits only koko, to restore its files.
     const quits = mac.calls.filter((c) => c[0] === "osascript" && c[2]?.includes("to quit"));
     expect(quits.every((c) => c[2] === 'tell application id "dev.diegorv.koko-spaces" to quit')).toBe(true);
   });
@@ -189,6 +189,38 @@ describe("session", () => {
     expect(outcome.abortReason).toBe("received SIGINT");
     expect(closed.map((w) => [w.app, w.cg, w.pid])).toEqual([["chrome", 9001, 777]]);
     expectOwnerFilesBack(mac);
+  });
+
+  test("a VS Code a failed step opened is quit by the end-of-run replay, and named in Leftovers when the quit fails", async () => {
+    const vscode = { kind: "pid" as const, pid: 94779, lstart: "Wed Nov 25 23:48:35 2026", name: "Visual Studio Code", app: "vscode" as const };
+    for (const quits of [true, false]) {
+      const mac = new FakeMac();
+      const asked: OwnedApp[] = [];
+      let s!: ReturnType<typeof sessionOn>;
+      const steps = [
+        {
+          run: async () => {
+            await s.session.putRegistry([vscode]);
+            throw new Error("focus did not move to the AW after focusing window 430145");
+          },
+        },
+      ];
+      s = sessionOn(mac, {
+        selected: [testScenario({ steps })],
+        quitApp: async (a) => {
+          asked.push(a);
+          if (!quits) throw new Error("Visual Studio Code pid 94779 did not exit within 10 s");
+          return "quit";
+        },
+      });
+      const outcome = ran(await s.session.run());
+      expect(outcome.abortReason).toBeNull();
+      expect(outcome.scenarios[0]?.status).toBe("FAIL");
+      expect(asked).toEqual([{ app: "vscode", pid: 94779, lstart: "Wed Nov 25 23:48:35 2026", launchedBySuite: true }]);
+      expect(outcome.leftovers.other).toEqual(quits ? [] : ["Visual Studio Code (pid 94779) still runs: Visual Studio Code pid 94779 did not exit within 10 s"]);
+      expect(outcome.teardown).toContain(quits ? "✔ the apps the suite launched: 1 quit, 0 already gone" : "✘ the apps the suite launched: 0 quit, 0 already gone, 1 still running");
+      expectOwnerFilesBack(mac);
+    }
   });
 
   test("a STOP file stops the run at the next step boundary with verdict ABORTED", async () => {

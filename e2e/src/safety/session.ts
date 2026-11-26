@@ -82,6 +82,7 @@ export type SessionDeps = {
   /** safety/rehome.ts `recordOwnerDesk`, read while the owner's koko still runs, before it is quit. */
   recordDesk?: () => Promise<RehomeRecord>;
   closeWindow?: ExecDeps["closeWindow"];
+  quitApp?: ExecDeps["quitApp"];
   relaunchApp?: ExecDeps["relaunchApp"];
   chromeTitles?: ExecDeps["chromeTitles"];
   rehome?: ExecDeps["rehome"];
@@ -247,7 +248,7 @@ export function createSession(d: SessionDeps): {
     const plan = restorePlan(file.doc, { manifest }, mode);
     // With no backup the owner's files were never touched, so the plan has no koko-files step and no relaunch.
     if (quitOwnersKoko && manifest === null) plan.splice(plan.length - 1, 0, { kind: "relaunch-koko", text: "relaunch koko and wait until it is ready and trusted" });
-    const lines = await runPlan(plan, makeExecutor({ paths, proc, koko, guard, sink, restoreFile: file, releaseInput: d.releaseInput, caffeinate, closeWindow: d.closeWindow, relaunchApp: d.relaunchApp, chromeTitles: d.chromeTitles, rehome: d.rehome }));
+    const lines = await runPlan(plan, makeExecutor({ paths, proc, koko, guard, sink, restoreFile: file, releaseInput: d.releaseInput, caffeinate, closeWindow: d.closeWindow, quitApp: d.quitApp, relaunchApp: d.relaunchApp, chromeTitles: d.chromeTitles, rehome: d.rehome }));
     guard.backupHeld = false;
     return {
       kind: "ran",

@@ -64,6 +64,34 @@ describe("e2e:restore", () => {
     expect(mac.khWindows).toEqual([{ id: 9002, pid: 777 }]);
   });
 
+  test("it quits the apps the crashed run launched behind the real guard: VS Code by Apple Event, the throwaway window by kill -TERM", async () => {
+    const mac = new FakeMac();
+    await crashAt(mac, "fresh-start");
+    writtenAfterHeartbeat(mac, 0);
+    const vscode = { pid: 778, lstart: "Tue Nov 24 10:00:30 2026" };
+    const sink = { pid: 779, lstart: "Tue Nov 24 10:00:31 2026" };
+    for (const p of [vscode, sink]) mac.processes.set(p.pid, p.lstart);
+    mac.apps.push({ pid: vscode.pid, bundle: "com.microsoft.VSCode" });
+    const doc = JSON.parse(readFileSync(mac.paths.restoreFile, "utf8")) as { entries: unknown[] };
+    doc.entries.push(
+      { kind: "pid", ...vscode, name: "Visual Studio Code", app: "vscode" },
+      { kind: "pid", ...sink, name: "KokoE2EWindow", app: "koko-e2e-window" },
+    );
+    writeFileSync(mac.paths.restoreFile, JSON.stringify(doc));
+    const r = await cli(mac, []);
+    expect(r.err).toEqual([]);
+    expect(r.out.filter((l) => l.startsWith("leftover"))).toEqual([]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("  2. quit the 2 apps the suite launched");
+    expect(r.out).toContain("✔ the apps the suite launched: 2 quit, 0 already gone");
+    const quits = mac.calls.filter((c) => c[0] === "kill" || (c[0] === "osascript" && c[2]?.endsWith("to quit") === true && !c[2].includes("koko-spaces")));
+    expect(quits).toEqual([
+      ["osascript", "-e", 'tell application id "com.microsoft.VSCode" to quit'],
+      ["kill", "-TERM", "779"],
+    ]);
+    expect([mac.processes.has(vscode.pid), mac.processes.has(sink.pid)]).toEqual([false, false]);
+  });
+
   test("with nothing pending it says so and exits 0", async () => {
     const mac = new FakeMac();
     expect(await cli(mac, [])).toEqual({ code: 0, out: ["nothing to restore"], err: [] });
