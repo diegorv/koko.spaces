@@ -19,7 +19,7 @@ Then Issue 09 runs again. Two consecutive runs with no harness-caused FAIL resol
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Comments
 
