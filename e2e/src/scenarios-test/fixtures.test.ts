@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fresh, morning, probedFact, SEED_TEMPLATES } from "../../scenarios/fixtures";
+import { focusWindow, fresh, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders } from "../../scenarios/fixtures";
 import type { KhRect } from "../drivers/kh-types";
 import type { KokoState } from "../oracles/state";
 import { AW, FakeRun, stateFile } from "./fakes";
@@ -111,6 +111,44 @@ describe("desk fixtures", () => {
     expect((await morning.holds(noSeed.t())).actual).toBe("could not read the desk: no seed: the fresh start has not run");
     const oneScreen = morningRun((s) => void s.displays.splice(1));
     expect((await morning.holds(oneScreen.t())).actual).toBe("could not read the desk: koko and kh agree on no second display");
+  });
+
+  test("a global hotkey that arms the hotkeys first still goes to the display the step named", async () => {
+    // Fresh focuses the MacBook; the step re-asserts the AW, and closing the canary's sink moves the focus back.
+    const run = new FakeRun(stateFile("fresh"));
+    const t = run.t();
+    const desk = await readDesk(t);
+    await reassert(t, desk, "AW");
+    await postKey(t, desk, "ctrl+alt+cmd+n", { side: "AW" });
+    expect(run.posts).toEqual([`ctrl+alt+cmd+n on ${AW}`]);
+    // Armed already: the step's focus stands, and no second re-assert goes out.
+    const switches = run.mutations().length;
+    await postKey(t, desk, "ctrl+alt+cmd+4", { side: "AW" });
+    expect(run.posts.at(-1)).toBe(`ctrl+alt+cmd+4 on ${AW}`);
+    expect(run.mutations()).toHaveLength(switches);
+
+    // A key for a window: that window is focused again after arming, on its display.
+    const win = morningRun();
+    const wt = win.t();
+    const wdesk = await readDesk(wt);
+    await focusWindow(wt, wdesk, ids.gh, "AW");
+    await postKey(wt, wdesk, "ctrl+alt+cmd+f2", { side: "AW", window: ids.gh });
+    expect(win.posts).toEqual([`ctrl+alt+cmd+f2 on ${AW}`]);
+  });
+
+  test("a border is a layer-3 window with a size on a display, not koko's 0 × 0 panel below the MacBook", async () => {
+    const desk = await readDesk(new FakeRun(stateFile("fresh")).t());
+    const layer3 = (id: number, frame: KhRect, layer = 3) => ({ id, pid: 4242, bundle: "dev.diegorv.koko", layer, onscreen: true, alpha: 1, frame });
+    const border = layer3(2, { x: 98.5, y: 118.5, w: 803, h: 603 });
+    const windows = [
+      // Live run 2, build01.c8: "x 0, y 956, 0 × 0".
+      layer3(1, { x: 0, y: 956, w: 0, h: 0 }),
+      border,
+      layer3(3, { x: 300, y: 300, w: 1, h: 40 }),
+      layer3(4, { x: 5000, y: 5000, w: 200, h: 200 }),
+      layer3(5, { x: 100, y: 100, w: 800, h: 600 }, 0),
+    ];
+    expect(shownBorders(desk, windows)).toEqual([border]);
   });
 
   test("probe facts are read by id and key from probed.md, JSON when they are JSON, undefined when missing", () => {

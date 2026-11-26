@@ -227,6 +227,15 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
     }
   }
 
+  /** Arms unless the canary passed for the koko that runs now; true when it armed, which moved the focus. */
+  async function armedNow(arming: HotkeyArming): Promise<boolean> {
+    const pid = await arming.kokoPid();
+    if (armedFor === pid) return false;
+    armedFor = null;
+    await arm(arming, pid);
+    return true;
+  }
+
   return {
     get armedFor() {
       return armedFor;
@@ -281,18 +290,23 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
       return read<KhGrab>(["windows", "grab", String(id), "--kind", kind, ...(electron ? ["--electron"] : [])]);
     },
 
+    /**
+     * The canary, when it has not passed for the koko that runs now. True when it ran: its sink took the focus
+     * and closed, so the focus is wherever macOS put it next, and a caller that needs a display focused sets it again.
+     */
+    async ensureArmed(): Promise<boolean> {
+      if (o.arming === null) throw notArmed("no hotkey arming is wired");
+      return armedNow(o.arming);
+    },
     /** A hotkey or an app shortcut, after the canary passed for the koko that runs now. Never Return or Esc. */
     async press(combo: string, target: KhPressTarget): Promise<KhPost> {
       if (isReturnOrEsc(combo)) throw new KhRefused("hid_return_esc", { combo });
       const arming = o.arming;
       if (arming === null) throw notArmed("no hotkey arming is wired");
-      const pid = await arming.kokoPid();
-      if (armedFor !== pid) {
-        armedFor = null;
-        await arm(arming, pid);
-        // Arming focused the sink and closed it, so the focus is wherever macOS put it next.
-        if ("window" in target) await focus(target.window.id);
-      }
+      // Arming focused the sink and closed it, so the focus is wherever macOS put it next. A global post goes out
+      // as is: a caller that needs a display focused arms first (ensureArmed) and sets its focus, as postKey does;
+      // probes P04, P05, P08, P13 and build-01's direct press do not, and post wherever macOS left the focus.
+      if ((await armedNow(arming)) && "window" in target) await focus(target.window.id);
       const args = "window" in target ? ["--expect-window", String(target.window.id)] : "pid" in target ? ["--pid", String(target.pid)] : ["--global"];
       const mark = clock.now();
       const r = await post(combo, args);

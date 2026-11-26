@@ -2,10 +2,10 @@
 // the harness computes zones from, and the step kit the scenarios share. Issues 10–15 add their desks here.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { until } from "../src/core/poll";
+import { stable, until } from "../src/core/poll";
 import { fail, pass, type T, type Verdict } from "../src/dsl/scenario";
 import { catalog, spec, type AppKey } from "../src/drivers/app-catalog";
-import type { KhDisplay, KhRect } from "../src/drivers/kh-types";
+import type { KhDisplay, KhRect, KhWindow } from "../src/drivers/kh-types";
 import { KokoDown, type DisplaySel, type KokoResult } from "../src/drivers/koko";
 import { accordionRect, cutInset, expectFrame, rectText, stableFrames, zoneRect, type Fractions, type Frames, type MacDisplay } from "../src/oracles/frames";
 import { activeVariant, workspaceByNumber, type Accordion, type KDisplay, type KokoState, type KWindow, type KWorkspace, type Rect } from "../src/oracles/state";
@@ -558,10 +558,18 @@ export async function reassert(t: T, desk: Desk, side: Side): Promise<void> {
 /**
  * The Keys rule (Issue 08, Notation): the step names the display (and window) it expects; focus is polled and
  * re-checked right before the post, and a mismatch posts nothing. A key that acts on the front window goes with
- * `--expect-window`, the others `--global`. Never Return or Esc (kh refuses them too).
+ * `--expect-window`, the others `--global`. Never Return or Esc (kh refuses them too). The hotkeys are armed
+ * before the check: arming focuses its sink and closes it, which can leave the focus on the other display, so
+ * the step's window or display is focused again after it. macOS activates the next app after the sink is gone
+ * (live run 2: #20 observed at 32.241, #21 activated at 32.255), so `focusedDisplay` must hold for 300 ms first.
  */
 export async function postKey(t: T, desk: Desk, combo: string, o: { side: Side; window?: number }): Promise<void> {
   const { koko, kh } = live(t);
+  if (await kh.ensureArmed()) {
+    await stable(async () => (await koko.state()).focusedDisplay, { reads: 3, everyMs: 150, capMs: 2_000, same: (a, b) => a === b, what: "focusedDisplay to hold after arming", clock: t.clock });
+    if (o.window === undefined) await reassert(t, desk, o.side);
+    else await focusWindow(t, desk, o.window, o.side);
+  }
   if (!(await pollFocus(t, desk, o.side))) throw new Error(`focus moved to ${(await koko.state()).focusedDisplay ?? "no display"}, not the ${o.side}`);
   if (o.window === undefined) {
     await kh.press(combo, { global: true });
@@ -608,6 +616,13 @@ export async function borderProblems(t: T, id: number, what: string): Promise<st
   if (layer3.some((r) => ["x", "y", "width", "height"].every((k) => Math.abs(r[k as keyof Rect] - want[k as keyof Rect]) <= 2))) return [];
   return [`no koko border around ${what} at ${rectText(want)} ±2 (layer-3 windows: ${layer3.map(rectText).join("; ") || "none"})`];
 }
+
+/**
+ * The layer-3 windows that show a border: more than 1 pt each way, centred on a display. koko keeps its border
+ * panel ordered in at 0 × 0 below the MacBook when it draws none (live run 2, build01.c8).
+ */
+export const shownBorders = (desk: Desk, windows: KhWindow[]): KhWindow[] =>
+  windows.filter((w) => w.layer === 3 && w.frame.w > 1 && w.frame.h > 1 && displayAt(desk, rectOf(w.frame)) !== null);
 
 /** AX-moves a window so its centre is on `side`, keeping its size within the zone area (a stand-in for where macOS put it). */
 export async function moveOnto(t: T, desk: Desk, id: number, side: Side): Promise<void> {

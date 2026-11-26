@@ -25,6 +25,7 @@ import {
   revision,
   seededInset,
   settledFrames,
+  shownBorders,
   V,
   verdictOf,
   windowFrames,
@@ -276,10 +277,10 @@ export default scenario<Ctx>({
             const mine = await live(t).kh.windows({ pid: await kokoPid(t) });
             const s = await stateOf(t);
             const problems: string[] = [];
-            const borders = mine.filter((w) => w.layer === 3);
-            if (borders.length > 0) problems.push(`koko has ${borders.length} layer-3 window(s): ${borders.map((w) => rectText(rectOf(w.frame))).join("; ")}`);
+            const borders = shownBorders(desk, mine);
+            if (borders.length > 0) problems.push(`koko has ${borders.length} layer-3 window(s) with a size on a display: ${borders.map((w) => rectText(rectOf(w.frame))).join("; ")}`);
             if (s.focusedDisplay !== desk.MB.key) problems.push(`focusedDisplay ${s.focusedDisplay ?? "null"}`);
-            return verdictOf(problems, { expected: `no koko layer-3 window; focusedDisplay ${desk.MB.key}`, ok: "no border, the MacBook focused", seenBy: "kh windows list and koko state" });
+            return verdictOf(problems, { expected: `no koko layer-3 window over 1 × 1 pt on a display; focusedDisplay ${desk.MB.key}`, ok: "no border, the MacBook focused", seenBy: "kh windows list and koko state" });
           },
         },
         {

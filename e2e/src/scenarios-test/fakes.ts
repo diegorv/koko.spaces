@@ -11,7 +11,7 @@ import { catalog, type AppKey } from "../drivers/app-catalog";
 import type { Apps } from "../drivers/apps";
 import type { Desktop } from "../drivers/desktop";
 import type { Kh } from "../drivers/kh";
-import type { KhApp, KhDisplay, KhFrame, KhRect, KhWindow } from "../drivers/kh-types";
+import type { KhApp, KhDisplay, KhFocused, KhFrame, KhPost, KhPressTarget, KhRect, KhWindow } from "../drivers/kh-types";
 import { createKoko } from "../drivers/koko";
 import type { OwnedWindow } from "../drivers/registry";
 import { parseMessage, type Events, type LogLine } from "../oracles/events";
@@ -84,7 +84,10 @@ export class FakeRun {
     this.events = new FakeEvents(this.clock);
     this.guard = { backupHeld: true, pendingDir: this.mac.paths.pending, ownerStateLive: false };
     this.bin = realpathSync(this.mac.paths.kokoCli);
-    this.mac.koko.state = () => JSON.stringify({ ...this.state, revision: `68444:${this.rev}` });
+    this.mac.koko.state = () => {
+      this.activate();
+      return JSON.stringify({ ...this.state, revision: `68444:${this.rev}` });
+    };
     this.mac.koko.reply = (args) => this.reply(args);
     this.layout();
   }
@@ -142,7 +145,48 @@ export class FakeRun {
     this.events.emit("#2 observed queued 1 displays same effects 0");
   }
 
+  /** The keys the fake kh posted, each with the display koko had focused: `ctrl+alt+cmd+n on <display key>`. */
+  readonly posts: string[] = [];
+  /** The window `kh focused` reads: the one kh focused last, none after arming. */
+  private front: number | null = null;
+  private armed = false;
+  /** The app activation a closed sink leaves pending, applied once the clock reaches `at`. */
+  private activation: { at: number; display: string } | null = null;
+
+  private activate(now = false): void {
+    if (this.activation === null || (!now && this.clock.now() < this.activation.at)) return;
+    this.state.focusedDisplay = this.activation.display;
+    this.front = null;
+    this.activation = null;
+  }
+
   readonly kh = {
+    ensureArmed: async (): Promise<boolean> => {
+      if (this.armed) return false;
+      this.armed = true;
+      // Closing the canary's sink lets macOS activate an app on the other display about 15 ms later (live run 2:
+      // #20 observed at 32.241, #21 activated at 32.255), after ensureArmed has returned.
+      this.activation = { at: this.clock.now() + 15, display: this.state.focusedDisplay === MB ? AW : MB };
+      return true;
+    },
+    press: async (combo: string, target: KhPressTarget): Promise<KhPost> => {
+      if ((await this.kh.ensureArmed()) && "window" in target) await this.kh.focus(target.window.id);
+      // The fake's calls take no time, a real post comes well over 15 ms after arming: the activation has landed.
+      this.activate(true);
+      this.posts.push(`${combo} on ${this.state.focusedDisplay}`);
+      return { ok: true, combo, keyCode: 0, flags: [], via: "hid", postedAt: this.clock.now(), focused: null };
+    },
+    focus: async (id: number): Promise<KhFocused> => {
+      const w = this.windows().find((x) => x.windowID === id);
+      if (w === undefined) throw new Error(`fake kh: no window ${id}`);
+      this.front = id;
+      this.state.focusedDisplay = w.display;
+      return { app: w.app, bundle: w.bundleId, pid: w.pid, window: id, element: null };
+    },
+    focused: async (): Promise<KhFocused> => {
+      this.activate();
+      return { app: null, bundle: null, pid: null, window: this.front, element: null };
+    },
     displays: async () => khDisplays,
     windows: async (o: { pid?: number; titles?: boolean } = {}): Promise<KhWindow[]> =>
       this.windows()
@@ -291,6 +335,8 @@ export class FakeRun {
       const d = this.state.displays.find((x) => x.id === rest[2]);
       if (target === undefined || d === undefined) return error("no_such_workspace", `No workspace ${rest[0]}`, 3);
       d.activeWorkspace = target.id;
+      // A switch with --display focuses that display, as a re-assert does (R2 §1b).
+      this.state.focusedDisplay = d.id;
     } else return null;
     this.rev++;
     this.layout();

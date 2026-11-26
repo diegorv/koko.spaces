@@ -205,6 +205,23 @@ describe("drivers/kh", () => {
     expect(h.args().slice(armingArgv.length + refocusArgv.length + 2)).toEqual([...armingArgv, ["windows", "focus", "6", "--cap-ms", "2000"], postArgv("cmd+n", "--expect-window", "6")]);
   });
 
+  test("ensureArmed arms once per koko pid and says whether it armed, so the caller can set its focus again before a key", async () => {
+    const none = setup();
+    expect(((await thrown(none.kh.ensureArmed())) as KhRefused).code).toBe("hotkeys_not_armed");
+
+    const a = fakeArming({ pids: [4242, 4242, 4242, 5151] });
+    const h = setup({ arming: a.arming, answer: armingAnswers });
+    expect(await h.kh.ensureArmed()).toBe(true);
+    expect(h.args()).toEqual(armingArgv);
+    expect(await h.kh.ensureArmed()).toBe(false);
+    // Armed already: the press arms nothing and posts as is.
+    await h.kh.press("ctrl+alt+cmd+n", { global: true });
+    expect(h.args().slice(armingArgv.length)).toEqual([postArgv("ctrl+alt+cmd+n", "--global")]);
+    // A new koko pid arms again.
+    expect(await h.kh.ensureArmed()).toBe(true);
+    expect(h.kh.armedFor).toBe(5151);
+  });
+
   test("exit 3 throws KhRefused with the code, exit 1 KhFailed, exit 64 and bad JSON a harness bug", async () => {
     const replies: Record<string, Answer> = {
       "1": { exit: 3, stdout: '{"ok":false,"refused":"protected_window","detail":{"bundle":"dev.herdr.app"}}\n' },
