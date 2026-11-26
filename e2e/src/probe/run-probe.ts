@@ -1,8 +1,8 @@
 // `bun run e2e:probe` (Issue 07): one supervised, hands-off session on the owner's Mac that answers the probe
 // table. It runs inside the same safety as `bun run e2e` (preflight, lock, backup, fresh koko, replay), so a
-// probe sees only the fresh koko, and every probe's answer lands in the report, `e2e/probed.md` and
-// `src/drivers/app-catalog.probed.ts`. Never run it from a relay build; its self-tests use fakes only.
-import { writeFileSync } from "node:fs";
+// probe sees only the fresh koko, and every probe's answer lands in the report and merges into `e2e/probed.md`
+// and `src/drivers/app-catalog.probed.ts`. Never run it from a relay build; its self-tests use fakes only.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fresh, scenario, type Scenario } from "../dsl/scenario";
 import { KhRefused } from "../drivers/kh";
@@ -177,9 +177,14 @@ export async function probeMain(env: Record<string, string | undefined>, deps: P
     },
     finish(model) {
       model.probeFacts = [...results.map((r) => `${r.probe.id}: ${r.answer.summary}`), ...ownerMoves.map((m) => `owner window: ${m}`)];
+      // The body never ran (an abort, or a backup or fresh start that threw): there is no run to merge.
+      if (runId === "") return;
       const date = model.header.startedAt.slice(0, 10);
-      writeFileSync(deps.probedMd ?? join(e2eRoot, "probed.md"), renderProbedMd(results, { runId, date, ownerMoves }));
-      writeFileSync(deps.catalogFile ?? join(e2eRoot, "src", "drivers", "app-catalog.probed.ts"), renderCatalog(results));
+      const md = deps.probedMd ?? join(e2eRoot, "probed.md");
+      const catalogFile = deps.catalogFile ?? join(e2eRoot, "src", "drivers", "app-catalog.probed.ts");
+      const committed = (file: string): string => (existsSync(file) ? readFileSync(file, "utf8") : "");
+      writeFileSync(md, renderProbedMd(results, { runId, date, ownerMoves, committed: committed(md) }));
+      writeFileSync(catalogFile, renderCatalog(results, { runId, committed: committed(catalogFile) }));
     },
   });
 }

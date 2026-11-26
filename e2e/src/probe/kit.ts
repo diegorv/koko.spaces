@@ -57,6 +57,12 @@ export type Probe = {
   atBoundary?(ctx: ProbeContext, boundary: string): Promise<void>;
   /** Runs after every other probe, so its answer covers the whole run (P15). */
   last?: true;
+  /**
+   * Set when the probe's facts merge into the committed ones one by one (P07, per app): when this run's fact
+   * is not an answer and the committed one is, the committed fact stays, and `summary` restates the Answer
+   * from the merged facts.
+   */
+  mergeFacts?: { answered(fact: unknown): boolean; summary(facts: Record<string, unknown>): string };
 };
 
 

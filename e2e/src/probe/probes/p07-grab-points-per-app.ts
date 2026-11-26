@@ -128,6 +128,13 @@ async function grabOne(ctx: ProbeContext, app: AppKey, kind: KhGrabKind, made: O
   return out;
 }
 
+const hasPoint = (fact: unknown): boolean => typeof fact === "object" && fact !== null && (fact as { point?: unknown }).point != null;
+
+function summary(facts: Record<string, unknown>): string {
+  const found = Object.entries(facts).filter(([, v]) => hasPoint(v)).map(([k]) => k);
+  return `grab point found for ${found.length} of ${Object.keys(facts).length}: ${found.join(", ") || "none"}`;
+}
+
 export const p07: Probe = {
   id: "P07",
   question: "Grab points per app (Herdr, GitHub Desktop, VS Code, Chrome's tab strip, kitty decorations, Claude, KokoBrain, WhatsApp)",
@@ -145,7 +152,7 @@ export const p07: Probe = {
       for (const w of made) if (!w.cameWithLaunch) await ctx.apps.closeWindow(w).catch(() => undefined);
       for (const a of ctx.apps.owned()) if (made.some((w) => w.pid === a.pid)) await ctx.apps.quitOwned(a).catch(() => undefined);
     }
-    const found = Object.entries(facts).filter(([, v]) => typeof v === "object" && v !== null && (v as { point?: unknown }).point != null).map(([k]) => k);
-    return { answered: Object.keys(facts).length > 0, summary: `grab point found for ${found.length} of ${Object.keys(facts).length}: ${found.join(", ") || "none"}`, facts };
+    return { answered: Object.keys(facts).length > 0, summary: summary(facts), facts };
   },
+  mergeFacts: { answered: hasPoint, summary },
 };
