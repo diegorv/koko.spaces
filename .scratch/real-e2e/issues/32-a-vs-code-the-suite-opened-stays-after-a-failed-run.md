@@ -18,7 +18,7 @@ Change (test first, fake `Proc` and fake `kh`):
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Comments
 
