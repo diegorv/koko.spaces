@@ -26,7 +26,7 @@ function lstartAt(ms: number): string {
 }
 
 type FProc = { pid: number; bundle: string | null; lstart: string; args: string; ppid: number; comm: string };
-type FWin = { id: number; pid: number; title: string; layer: number; sheet?: boolean; dialog?: boolean; edited?: boolean; subrole?: string };
+type FWin = { id: number; pid: number; title: string; layer: number; onscreen?: boolean; sheet?: boolean; dialog?: boolean; edited?: boolean; subrole?: string };
 type QuitReaction = "quit" | "dialog" | "automation" | "ignore";
 
 /** Owner apps running before the run, by key, each with one window. */
@@ -78,6 +78,10 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
     closeBlocks: new Set<number>(),
     /** Window id → how long after `kh close` it is gone; Infinity never. */
     closeLagMs: new Map<number, number>(),
+    /** Windows a `kh close` orders out but leaves in the CG list. */
+    closeOrdersOut: new Set<number>(),
+    /** Windows that go while `kh unsaved` reads them, just after the close cap. */
+    goneAtUnsaved: new Set<number>(),
   };
   // Closes in flight: each window goes once the clock reaches `at`.
   const closing: { id: number; at: number }[] = [];
@@ -185,7 +189,7 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
       return wins
         .filter((x) => w.pid === undefined || x.pid === w.pid)
         .map((x) => ({
-          id: x.id, pid: x.pid, bundle: bundleOf(x.pid), layer: x.layer, onscreen: true, alpha: 1, frame: { x: 0, y: 0, w: 100, h: 100 },
+          id: x.id, pid: x.pid, bundle: bundleOf(x.pid), layer: x.layer, onscreen: x.onscreen ?? true, alpha: 1, frame: { x: 0, y: 0, w: 100, h: 100 },
           ...(w.titles === true ? { title: x.title } : {}),
         }));
     },
@@ -196,6 +200,7 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
       if (w === undefined) return;
       const lag = state.closeLagMs.get(id);
       if (state.closeBlocks.has(id)) w.sheet = true;
+      else if (state.closeOrdersOut.has(id)) w.onscreen = false;
       else if (lag !== undefined) closing.push({ id, at: clock.now() + lag });
       else wins.splice(wins.indexOf(w), 1);
     },
@@ -212,6 +217,10 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
           id: w.id, subrole: w.subrole ?? "AXStandardWindow", sheet: w.sheet === true, dialog: w.dialog === true,
           edited: w.edited ?? null, editedAttr: w.edited === undefined ? null : "AXDocumentEdited",
         }));
+      for (const id of state.goneAtUnsaved) {
+        const i = wins.findIndex((w) => w.id === id);
+        if (i !== -1) wins.splice(i, 1);
+      }
       return { pid, windows };
     },
   };
@@ -529,12 +538,23 @@ describe("drivers/apps", () => {
     const stuck = await h.apps.newWindow("chrome", "c2");
     h.state.closeLagMs.set(stuck.cg, Number.POSITIVE_INFINITY);
     const from = h.clock.now();
-    expect((await thrown(h.apps.closeWindow(stuck))).message).toBe(`window ${stuck.cg} of Google Chrome did not close within 10 s`);
+    expect((await thrown(h.apps.closeWindow(stuck))).message).toBe(`window ${stuck.cg} of Google Chrome did not close within 10 s; it is still on screen`);
     expect(h.clock.now() - from).toBeGreaterThanOrEqual(10_000);
+
+    // Live run 2, runs 6 and 7: the logs cannot tell a window still open from one ordered out and still listed.
+    const listed = await h.apps.newWindow("chrome", "c3");
+    h.state.closeOrdersOut.add(listed.cg);
+    expect((await thrown(h.apps.closeWindow(listed))).message).toBe(`window ${listed.cg} of Google Chrome did not close within 10 s; it is off screen (minimized, on another Space or ordered out) but still in the window list`);
+
+    // A window that goes between the last poll and the leftover line is not called on screen.
+    const late = await h.apps.newWindow("chrome", "c4");
+    h.state.closeLagMs.set(late.cg, Number.POSITIVE_INFINITY);
+    h.state.goneAtUnsaved.add(late.cg);
+    expect((await thrown(h.apps.closeWindow(late))).message).toBe(`window ${late.cg} of Google Chrome did not close within 10 s; it closed just after the cap`);
 
     const finder = await h.apps.newWindow("finder", "f1");
     h.state.closeLagMs.set(finder.cg, 5_000);
-    expect((await thrown(h.apps.closeWindow(finder))).message).toBe(`window ${finder.cg} of Finder did not close within 3 s`);
+    expect((await thrown(h.apps.closeWindow(finder))).message).toBe(`window ${finder.cg} of Finder did not close within 3 s; it is still on screen`);
   });
 
   test("a VS Code opened with `code -n` in a step that then fails is quit by the teardown, and Leftovers names it if the quit fails", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import day01 from "../../scenarios/day/day-01-morning-the-coding-desk.scenario";
 import { focusWindow, fresh, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders, workspaceOf } from "../../scenarios/fixtures";
-import type { KhRect } from "../drivers/kh-types";
+import type { KhRect, KhWindow } from "../drivers/kh-types";
 import type { OwnedWindow } from "../drivers/registry";
 import type { KokoState, KWorkspace } from "../oracles/state";
 import { AW, FakeRun, MB, stateFile } from "./fakes";
@@ -204,6 +204,31 @@ describe("day-01 brings a window to the other display's workspace by koko send",
     return out;
   };
 
+  test("step 2: GitHub Desktop the owner left on the MacBook is sent to Workspace 2 before ⌃⌥⌘N, and its frame there is the one c8 expects", async () => {
+    // Live run 2 run 7: the owner's GitHub Desktop sat in the MacBook's zone 2, so the fresh start made it a
+    // member of Workspace 1, and the activation of step 6 only focused it there (build-mode spec, "a window of
+    // the workspace the other display shows is focused there and nothing moves").
+    const run = new FakeRun(stateFile("fresh"));
+    const gh = take(run.state.workspaces[1], 2);
+    Object.assign(gh, { display: MB });
+    run.state.workspaces[0]?.windows.push(gh);
+    run.frames.set(ids.gh, { x: 735, y: 87, w: 735, h: 803 });
+    const ctx: { ghBeforeStep2?: { x: number; y: number; width: number; height: number }; ws2Ids?: number[] } = {};
+    await step("Create a workspace on the big screen").run(run.t(), ctx);
+    expect(run.mutations()[0]).toBe("send 2 --window 2");
+    expect(workspaceOf(run.state, 2)?.number).toBe(2);
+    expect(ctx.ws2Ids).toEqual([ids.gh]);
+    const there = run.frames.get(ids.gh) as KhRect;
+    expect(there.y).toBeLessThan(0);
+    expect(ctx.ghBeforeStep2).toEqual({ x: there.x, y: there.y, width: there.w, height: there.h });
+    expect(run.posts.at(-1)).toBe(`ctrl+alt+cmd+n on ${AW} for none`);
+
+    // Already in Workspace 2: no send.
+    const kept = new FakeRun(stateFile("fresh"));
+    await step("Create a workspace on the big screen").run(kept.t(), {});
+    expect(kept.mutations().filter((m) => m.startsWith("send"))).toEqual([]);
+  });
+
   test("step 5: VS Code that opens on the MacBook is sent to Dev, then gets the zone key on the AW", async () => {
     const run = morningRun((s) => {
       take(s.workspaces[2], 6);
@@ -251,5 +276,70 @@ describe("day-01 brings a window to the other display's workspace by koko send",
     expect(workspaceOf(run.state, ch?.key ?? 0)?.number).toBe(1);
     // V(MB) is y 87 (33 + the 54 pt inset); the set frame holds, on the MacBook.
     expect(run.frames.get(cg)).toEqual({ x: 200, y: 207, w: 900, h: 600 });
+  });
+});
+
+describe("day-01 seats only in build mode", () => {
+  // docs/spec/build-mode-and-templates.md, Seats: "build mode is the seat editor, and outside it placing a window
+  // only places it". Live run 2 run 7: the zone key came after Done (#156 setBuildMode false, #158
+  // putFrontWindowInZone 1), and the Chrome drop after #163 setBuildMode false, so neither seated.
+  const step = (text: string) => {
+    const st = day01.steps.find((x) => x.text === text);
+    if (st === undefined) throw new Error(`day-01 has no step "${text}"`);
+    return st;
+  };
+  const check = (name: string) => {
+    const c = day01.steps.flatMap((s) => s.checks).find((x) => x.name === name);
+    if (c === undefined) throw new Error(`day-01 has no check "${name}"`);
+    return c;
+  };
+  /** Ai with Claude and Chrome-A free and nothing seated, the hotkeys armed. */
+  async function aiFree(): Promise<FakeRun> {
+    const run = morningRun((s, f) => {
+      for (const w of s.workspaces[0]?.windows ?? []) Object.assign(w, { placement: "free", zone: null });
+      for (const z of s.workspaces[0]?.zones ?? []) z.apps = [];
+      f.set(ids.chromeA, { x: 200, y: 207, w: 900, h: 600 });
+    });
+    await run.kh.ensureArmed();
+    run.clock.advance(100);
+    await run.kh.focused();
+    return run;
+  }
+  const chromeA: OwnedWindow = { app: "chrome", cg: ids.chromeA, pid: 53631, lstart: "Tue Nov 24 10:00:00 2026", title: "koko-e2e-A", cameWithLaunch: false };
+
+  test("step 15: Claude gets the zone key while building, before Done", async () => {
+    const run = await aiFree();
+    await step("Claude alone, full width").run(run.t(), {});
+    expect(run.gestures).toEqual(["ctrl+alt+cmd+m", "press Full", "ctrl+alt+cmd+f1", "press Done"]);
+    expect(run.posts.at(-1)).toBe(`ctrl+alt+cmd+f1 on ${MB} for ${ids.claude}`);
+  });
+
+  test("step 18: Chrome is dragged while building, moved below the panel first when the panel covers its tab strip, then Done", async () => {
+    const run = await aiFree();
+    await step("Drag Chrome into the right half").run(run.t(), { chromeA });
+    expect(run.gestures).toEqual(["ctrl+alt+cmd+m", `drag ${ids.chromeA}`, "press Done"]);
+    // The panel spans y 99 to 549; Chrome keeps its x and width, below the panel, down to V(MB)'s bottom (890).
+    expect(run.frames.get(ids.chromeA)).toEqual({ x: 200, y: 557, w: 900, h: 333 });
+    // The grab comes from the moved frame, clear of the panel.
+    expect(run.dragFrom).toEqual([{ x: 920, y: 563 }]);
+
+    // A panel clear of Chrome's top moves nothing.
+    const clear = await aiFree();
+    clear.panelFrame = { x: 485, y: 99, w: 500, h: 80 };
+    await step("Drag Chrome into the right half").run(clear.t(), { chromeA });
+    expect(clear.calls).not.toContain(`kh setFrame ${ids.chromeA}`);
+    expect(clear.gestures).toEqual(["ctrl+alt+cmd+m", `drag ${ids.chromeA}`, "press Done"]);
+  });
+
+  test("c21 counts koko's layer-1000 windows only while on screen: the ordered-out overlay and HUD are no overlay", async () => {
+    const run = morningRun();
+    const pid = (await run.koko().ping()).pid;
+    const v = { x: 0, y: 87, w: 1470, h: 803 };
+    const drag18 = { ok: true as const, followed: true, timeline: [{ t: 0, x: 1100, y: 300, frame: null, shift: false, koko: [{ id: 7, layer: 1000, frame: v }] }], droppedFrame: null, shiftPhases: [] };
+    // `kh windows list` reads `.optionAll`: koko's overlay and HUD panels stay listed after orderOut (live run 2 run 7).
+    run.kokoWindows = [7, 8].map((id) => ({ id, pid, bundle: "dev.diegorv.koko-spaces", layer: 1000, onscreen: false, alpha: 1, frame: v }));
+    expect(await check("day01.c21 overlay-on-macbook").judge(run.t(), { drag18 })).toMatchObject({ status: "PASS" });
+    (run.kokoWindows[0] as KhWindow).onscreen = true;
+    expect(await check("day01.c21 overlay-on-macbook").judge(run.t(), { drag18 })).toMatchObject({ status: "FAIL", actual: "1 overlay window(s) on screen 300 ms after Done" });
   });
 });

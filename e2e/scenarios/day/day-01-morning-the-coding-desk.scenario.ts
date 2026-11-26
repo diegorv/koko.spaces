@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, fail, info, scenario, unsure, type T, type Verdict } from "../../src/dsl/scenario";
 import { catalog, spec } from "../../src/drivers/app-catalog";
-import type { KhControls, KhDrag, KhFocused, KhTexts } from "../../src/drivers/kh-types";
+import type { KhControls, KhDrag, KhFocused, KhRect, KhTexts } from "../../src/drivers/kh-types";
 import type { OwnedWindow } from "../../src/drivers/registry";
 import { isParked, rectText, type Fractions } from "../../src/oracles/frames";
 import { workspaceByNumber, zoneByNumber, type KokoState, type KWindow, type KWorkspace, type Rect } from "../../src/oracles/state";
@@ -36,6 +36,7 @@ import {
   rectOf,
   revision,
   roleWindow,
+  settledFrames,
   shotOf,
   titlesOf,
   tracked,
@@ -203,6 +204,20 @@ async function grabPoint(t: T, cg: number, kind: "titlebar" | "edge:left", elect
   }
 }
 
+/**
+ * A free window whose top 40 pt (Chrome's tab strip) the build panel covers is AX-moved below the panel, its x and
+ * width kept: kh's grab refuses a point on koko's panel, and a drag from under it would press the panel.
+ */
+async function belowPanel(t: T, cg: number, panel: KhRect | null, v: Rect): Promise<void> {
+  if (panel === null) return;
+  const f = await axFrame(t, cg);
+  const covers = panel.x < f.x + f.width && f.x < panel.x + panel.w && panel.y < f.y + 40 && f.y < panel.y + panel.h;
+  if (!covers) return;
+  const y = panel.y + panel.h + 8;
+  await live(t).kh.setFrame(cg, { x: f.x, y, w: f.width, h: v.y + v.height - y });
+  t.note(`moved window ${cg} below the build panel (its bottom at ${panel.y + panel.h}) before the drag`);
+}
+
 /** The label the status item should read for the workspaces shown, MacBook first. */
 async function labelProblems(t: T, desk: Desk, want: string): Promise<{ problems: string[]; fact?: string }> {
   const labels = (await live(t).desktop.menu()).labels;
@@ -278,9 +293,16 @@ export default scenario<Ctx>({
       why: "My coding desk lives on the big screen, so I create it there.",
       async run(t, ctx) {
         const { events, kh } = live(t);
+        const gh = await bind(t, "gh");
+        if (workspaceOf(await stateNow(t), gh.key)?.number !== 2) {
+          // Where the owner left GitHub Desktop decides its first workspace; step 6 needs it in the one ⌃⌥⌘N parks.
+          await sendTo(t, 2, gh.key);
+          if (!(await joins(t, gh.windowID, 2, 3_000))) throw new Error("GitHub Desktop did not join Workspace 2 after koko send");
+          t.note("GitHub Desktop was not in Workspace 2; sent there by koko send (setup)");
+        }
         const desk = await readDesk(t);
         const s = desk.state;
-        ctx.ghBeforeStep2 = await axFrame(t, (await bind(t, "gh")).windowID);
+        ctx.ghBeforeStep2 = (await settledFrames(t, [gh.windowID], "electron")).frames.get(gh.windowID) ?? (await axFrame(t, gh.windowID));
         ctx.ws2Ids = ws(s, 2).windows.map((w) => w.windowID);
         await reassert(t, desk, "AW");
         ctx.mbBefore = framesOn(desk, await windowFrames(t), "MB");
@@ -868,8 +890,9 @@ export default scenario<Ctx>({
         await postKey(t, desk, "ctrl+alt+cmd+m", { side: "MB" });
         if (!(await waitFor(t, () => kokoWindow(t, "Build mode"), 3_000, "the build panel")).ok) throw new Error("no Build mode window after ⌃⌥⌘M");
         await desktop.press("Full", "Build mode");
-        await desktop.press("Done", "Build mode");
+        // Only a snap in build mode seats the app (docs/spec/build-mode-and-templates.md, Seats).
         await postKey(t, desk, "ctrl+alt+cmd+f1", { side: "MB", window: (await bind(t, "claude")).windowID });
+        await desktop.press("Done", "Build mode");
       },
       checks: [
         {
@@ -983,12 +1006,18 @@ export default scenario<Ctx>({
       driver: "drag",
       why: "Chrome goes beside Claude, 50/50.",
       async run(t, ctx) {
-        const { kh } = live(t);
+        const { kh, desktop } = live(t);
         const desk = await readDesk(t);
         const cg = ctx.chromeA?.cg;
         if (cg === undefined) throw new Error("no Chrome-A window");
         ctx.claudeBefore = await axFrame(t, (await bind(t, "claude")).windowID);
         const v = V(desk.MB.d, desk.inset);
+        // Only a drop in build mode seats Chrome (docs/spec/build-mode-and-templates.md, Seats).
+        await reassert(t, desk, "MB");
+        await postKey(t, desk, "ctrl+alt+cmd+m", { side: "MB" });
+        const panel = await waitFor(t, () => kokoWindow(t, "Build mode"), 3_000, "the build panel");
+        if (!panel.ok) throw new Error("no Build mode window after ⌃⌥⌘M");
+        await belowPanel(t, cg, panel.value.frame, v);
         // The tab strip: kh's title-bar grab refuses a tab (P07).
         const point = await grabPoint(t, cg, "titlebar", false);
         if (point === null) ctx.fallback18 = "drag not exercised: no safe title-bar point (P07)";
@@ -1004,15 +1033,17 @@ export default scenario<Ctx>({
           await focusWindow(t, desk, cg, "MB");
           await postKey(t, desk, "ctrl+alt+cmd+f2", { side: "MB", window: cg });
         }
+        await desktop.press("Done", "Build mode");
       },
       checks: [
         {
           name: "day01.c21 overlay-on-macbook",
-          expect: "while dragging, koko's overlay covers the MacBook's zone area only, and it is gone after the drop",
+          // The zones stay drawn while building (build-mode spec, "Zones stay drawn during build mode"): gone after Done.
+          expect: "while dragging, koko's overlay covers the MacBook's zone area only, and it is gone after Done",
           async judge(t, ctx) {
             const desk = await readDesk(t);
             const want = V(desk.MB.d, desk.inset);
-            const expected = `a koko layer-1000 window at ${rectText(want)} ±1 during the drag, never on the AW, none 300 ms after mouse-up`;
+            const expected = `a koko layer-1000 window at ${rectText(want)} ±1 during the drag, never on the AW, none on screen 300 ms after Done`;
             if (ctx.drag18 === undefined) return unsure({ expected, actual: ctx.fallback18 ?? "no drag", seenBy: "kh mouse drag --watch-pid" });
             const overlays = ctx.drag18.timeline.flatMap((x) => x.koko ?? []).filter((k) => k.layer === 1000).map((k) => rectOf(k.frame));
             const problems: string[] = [];
@@ -1020,8 +1051,9 @@ export default scenario<Ctx>({
             const onAw = overlays.filter((r) => displayAt(desk, r) === "AW");
             if (onAw.length > 0) problems.push(`an overlay on the AW at ${rectText(onAw[0] as Rect)}`);
             await waitMs(t, 300);
-            const left = (await live(t).kh.windows({ pid: await kokoPid(t) })).filter((w) => w.layer === 1000);
-            if (left.length > 0) problems.push(`${left.length} overlay window(s) 300 ms after mouse-up`);
+            // `kh windows list` lists every window: the overlay and the HUD panels stay in it after orderOut.
+            const left = (await live(t).kh.windows({ pid: await kokoPid(t) })).filter((w) => w.layer === 1000 && w.onscreen);
+            if (left.length > 0) problems.push(`${left.length} overlay window(s) on screen 300 ms after Done`);
             return verdictOf(problems, { expected, ok: "the overlay showed on the MacBook only", seenBy: "kh mouse drag --watch-pid and kh windows list" });
           },
         },

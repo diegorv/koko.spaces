@@ -11,7 +11,7 @@ import { catalog, type AppKey } from "../drivers/app-catalog";
 import type { Apps } from "../drivers/apps";
 import type { Desktop } from "../drivers/desktop";
 import type { Kh } from "../drivers/kh";
-import type { KhApp, KhDisplay, KhFocused, KhFrame, KhPost, KhPressTarget, KhRect, KhWindow } from "../drivers/kh-types";
+import type { KhApp, KhControls, KhDisplay, KhDrag, KhDragPlan, KhFocused, KhFrame, KhGrab, KhPoint, KhPost, KhPressTarget, KhRect, KhWindow } from "../drivers/kh-types";
 import { createKoko } from "../drivers/koko";
 import type { OwnedWindow } from "../drivers/registry";
 import { parseMessage, type Events, type LogLine } from "../oracles/events";
@@ -159,6 +159,15 @@ export class FakeRun {
    * is (its workspace's most recently focused member): `ctrl+alt+cmd+n on <display key> for <windowID | none>`.
    */
   readonly posts: string[] = [];
+  /** Keys, panel presses and drags in the order they were made: `ctrl+alt+cmd+m`, `press Done`, `drag 105`. */
+  readonly gestures: string[] = [];
+  /** Where each drag grabbed, in order. */
+  readonly dragFrom: KhPoint[] = [];
+  /** The "Build mode" panel's frame, listed by `kh windows controls` while ⌃⌥⌘M has build mode on. */
+  panelFrame: KhRect = { x: 485, y: 99, w: 500, h: 450 };
+  private building = false;
+  /** koko's own CG windows (overlay, HUD, border), listed for koko's pid. */
+  kokoWindows: KhWindow[] = [];
   /** Workspace id → window key of its most recently focused member, the window ⌃⌥⌘F-n acts on. */
   private readonly lastFocused = new Map<number, number>();
   /** What macOS reports a moment after kh raises a window or koko focuses one, applied once the clock reaches `at`. */
@@ -195,6 +204,8 @@ export class FakeRun {
       const shown = this.state.displays.find((d) => d.id === this.state.focusedDisplay)?.activeWorkspace;
       const key = shown === undefined || shown === null ? undefined : this.lastFocused.get(shown);
       this.posts.push(`${combo} on ${this.state.focusedDisplay} for ${this.windows().find((w) => w.key === key)?.windowID ?? "none"}`);
+      this.gestures.push(combo);
+      if (combo === "ctrl+alt+cmd+m") this.building = !this.building;
       return { ok: true, combo, keyCode: 0, flags: [], via: "hid", postedAt: this.clock.now(), focused: null, manualAccessibilitySet: false, focusRead: null };
     },
     focus: async (id: number): Promise<KhFocused> => {
@@ -224,7 +235,8 @@ export class FakeRun {
     windows: async (o: { pid?: number; titles?: boolean } = {}): Promise<KhWindow[]> =>
       this.windows()
         .filter((w) => o.pid === undefined || w.pid === o.pid)
-        .map((w) => ({ id: w.windowID, pid: w.pid, bundle: w.bundleId, layer: 0, onscreen: true, alpha: 1, frame: this.frames.get(w.windowID) ?? { x: 0, y: 0, w: 0, h: 0 }, ...(o.titles ? { title: w.title } : {}) })),
+        .map((w): KhWindow => ({ id: w.windowID, pid: w.pid, bundle: w.bundleId, layer: 0, onscreen: true, alpha: 1, frame: this.frames.get(w.windowID) ?? { x: 0, y: 0, w: 0, h: 0 }, ...(o.titles ? { title: w.title } : {}) }))
+        .concat(this.kokoWindows.filter((w) => o.pid === undefined || w.pid === o.pid)),
     frame: async (id: number): Promise<KhFrame> => ({ id, frame: this.frames.get(id) ?? { x: 0, y: 0, w: 0, h: 0 }, minimized: false, axFound: this.frames.has(id) }),
     /**
      * An AX move. One that centres a tracked window on another display than its own is put back, as koko does
@@ -240,9 +252,33 @@ export class FakeRun {
       return next;
     },
     appList: async (): Promise<KhApp[]> => [...new Map(this.windows().map((w) => [w.pid, { pid: w.pid, bundle: w.bundleId, name: w.app, activationPolicy: "regular" as const }])).values()],
+    controls: async (): Promise<KhControls[]> => (this.building ? [{ title: "Build mode", frame: this.panelFrame, fields: [], buttons: ["Done"] }] : []),
+    /** A title-bar point 6 pt down, at 80 % of the width (one of kh's candidates). */
+    grab: async (id: number): Promise<KhGrab> => {
+      const f = this.frames.get(id) ?? { x: 0, y: 0, w: 0, h: 0 };
+      return { point: { x: f.x + 0.8 * f.w, y: f.y + 6 }, role: "AXGroup", subrole: null, tried: [], manualAccessibilitySet: false };
+    },
+    drag: async (plan: KhDragPlan): Promise<KhDrag> => {
+      this.gestures.push(`drag ${plan.window}`);
+      this.dragFrom.push(plan.from);
+      return { ok: true, followed: true, timeline: [], droppedFrame: null, shiftPhases: [] };
+    },
   } as unknown as Kh;
 
   readonly apps = {
+    /** The ⌘Tab stand-in: the app's lowest-key window comes in front and its display takes the focus. */
+    activate: async (app: AppKey): Promise<string> => {
+      this.calls.push(`apps activate ${app}`);
+      const w = this.windows()
+        .filter((x) => x.bundleId === catalog[app].bundleId)
+        .sort((a, b) => a.key - b.key)[0];
+      if (w === undefined) throw new Error(`fake apps: no ${app} window`);
+      this.front = w.windowID;
+      this.state.focusedDisplay = w.display;
+      const home = this.byKey(w.key)?.in;
+      if (home !== undefined) this.lastFocused.set(home.id, w.key);
+      return `activated ${catalog[app].name} (⌘Tab stand-in)`;
+    },
     newWindow: async (app: AppKey, name: string): Promise<OwnedWindow> => {
       this.calls.push(`apps newWindow ${app} ${name}`);
       return this.open(app, catalog[app].title(name));
@@ -254,7 +290,12 @@ export class FakeRun {
     },
   } as unknown as Apps;
 
-  readonly desktop = {} as Desktop;
+  readonly desktop = {
+    press: async (name: string): Promise<void> => {
+      this.gestures.push(`press ${name}`);
+      if (name === "Done") this.building = false;
+    },
+  } as unknown as Desktop;
 
   /**
    * A new free window of `app` in the workspace shown where `opensOn` says, centred there. It opens in front,

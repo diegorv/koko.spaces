@@ -233,14 +233,23 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       const row = catalog[w.app];
       refuseProtected(row, "closed");
       if (w.cameWithLaunch) throw new AppRefused(`window ${w.cg} came with the launch of ${row.name}; it goes only when the suite quits the app`);
-      const there = async () => (await kh.windows({ pid: w.pid })).some((x) => x.id === w.cg);
-      if (!(await there()) || !(await registry.stillSame(w))) return "already gone";
+      const listed = async () => (await kh.windows({ pid: w.pid })).find((x) => x.id === w.cg);
+      if ((await listed()) === undefined || !(await registry.stillSame(w))) return "already gone";
       await kh.close(w.cg);
-      const gone = await wait(async () => ((await there()) ? undefined : true), closeCapMs(row), `window ${w.cg} to close`);
+      const gone = await wait(async () => ((await listed()) === undefined ? true : undefined), closeCapMs(row), `window ${w.cg} to close`);
       if (gone.ok) return "closed";
       const sheet = (await kh.appUnsaved(w.pid)).windows.some((x) => x.id === w.cg && (x.sheet || x.dialog));
       if (sheet) return "blocked";
-      throw new AppStepFailed(`window ${w.cg} of ${row.name} did not close within ${closeCapMs(row) / 1000} s`);
+      // A window still open and one ordered out but kept in the CG list (which `kh windows list` reads whole) both
+      // stay listed; the leftover line says which (live run 2, runs 6 and 7: a suite Chrome window, gone later).
+      const last = await listed();
+      const where =
+        last === undefined
+          ? "it closed just after the cap"
+          : last.onscreen === false
+            ? "it is off screen (minimized, on another Space or ordered out) but still in the window list"
+            : "it is still on screen";
+      throw new AppStepFailed(`window ${w.cg} of ${row.name} did not close within ${closeCapMs(row) / 1000} s; ${where}`);
     },
 
     /** `NSRunningApplication.activate`: the suite's only "⌘Tab to an app" (no synthesized ⌘Tab, R2 F2). */
