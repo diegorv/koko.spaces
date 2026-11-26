@@ -1,16 +1,17 @@
 // The restore file and its replay (spec §Safety; D1 §4; R3 S1-2, S2-7, S2-8). Every change a run makes is
 // recorded in `pending/restore.json` before it happens; teardown, abort and `e2e:restore` replay it with the
 // same plan. Every step is input-free: no key, click or drag, so it is safe with the owner at the Mac.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync } from "node:fs";
+import { join } from "node:path";
 import type { Clock } from "../core/clock";
 import type { GuardContext } from "../core/guard";
 import type { Child, Proc } from "../core/proc";
 import { catalog } from "../drivers/app-catalog";
 import type { Entry, OwnedApp, OwnedWindow } from "../drivers/registry";
 import type { RunReport } from "../report/model";
-import { captureDefaults, sha256OfFile, type Manifest } from "./backup";
-import { copyFile, moveAside, trashRunTemp, writeAtomic } from "./fs";
+import { captureDefaults, type Manifest } from "./backup";
+import { type copyFile, moveAside, trashRunTemp, writeAtomic } from "./fs";
+import { installDestination, prepareRecovery, RecoveryMismatch, verifiedBytes, verifyAbsentFiles } from "./restore-payloads";
 import type { KokoLife } from "./koko-life";
 import { lstartOf } from "./lock";
 import { kokoBundleId, type Paths } from "./paths";
@@ -87,8 +88,24 @@ function markFilesRestored(paths: Paths): void {
 /** The guard's `ownerStateLive`, read from the restore file: the owner's files are coming back and `pending/` is not retired. */
 export const ownerStateLive = (paths: Paths): boolean => RestoreFile.read(paths)?.filesRestored === true;
 
-export function readManifest(paths: Paths): Manifest | null {
-  return existsSync(paths.manifest) ? (JSON.parse(readFileSync(paths.manifest, "utf8")) as Manifest) : null;
+type BackupState = { manifest: Manifest | null; problem?: string };
+
+/** A missing manifest in a published backup is different from an interrupted capture in backup.tmp/. */
+export function inspectBackup(paths: Paths): BackupState {
+  try {
+    if (lstatSync(paths.backup, { throwIfNoEntry: false }) === undefined) return { manifest: null };
+    if (!lstatSync(paths.backup).isDirectory() || !lstatSync(paths.manifest).isFile()) throw new Error("not a regular manifest in the backup folder");
+    const m = JSON.parse(readFileSync(paths.manifest, "utf8")) as Manifest;
+    if (m?.schema !== 1 || !Array.isArray(m.files) || m.files.some((f) => typeof f?.path !== "string") ||
+        (m.extra !== undefined && (!Array.isArray(m.extra) || m.extra.some((e) => typeof e?.name !== "string"))) ||
+        typeof m.koko?.version !== "string" || typeof m.koko.build !== "string" || typeof m.koko.binarySha256 !== "string" ||
+        typeof m.kokoWasRunning !== "boolean" || m.defaults == null || typeof m.defaults !== "object") {
+      throw new Error("invalid recovery manifest");
+    }
+    return { manifest: m };
+  } catch (e) {
+    return { manifest: null, problem: `prevalidation ${paths.manifest}: ${message(e)}` };
+  }
 }
 
 /** The saved arrangement, the guard's `arrangementArgs` (core/guard.ts). */
@@ -106,7 +123,7 @@ export type PlanStep = { text: string } & (
   | { kind: "quit-apps"; apps: PidEntry[] }
   | { kind: "arrangement"; args: string[] }
   | { kind: "macos-setting"; entry: Extract<RestoreEntry, { kind: "macos-setting" }> }
-  | { kind: "koko-files"; manifest: Manifest }
+  | { kind: "koko-files"; manifest: Manifest | null; problem?: string }
   | { kind: "relaunch-koko" }
   | { kind: "relaunch-app"; entry: Relaunch }
   | { kind: "rehome"; relaunch: Relaunch[] }
@@ -122,7 +139,7 @@ export type PlanStep = { text: string } & (
  * (Issue 32), before the run's temp folder goes, since one may have it open. `current.manifest` covers a crash
  * between the backup's rename and its restore entry.
  */
-export function restorePlan(file: RestoreDoc | null, current: { manifest: Manifest | null }, mode: PlanMode): PlanStep[] {
+export function restorePlan(file: RestoreDoc | null, current: BackupState, mode: PlanMode): PlanStep[] {
   const entries = file?.entries ?? [];
   const runId = file?.runId ?? current.manifest?.runId ?? "unknown-run";
   const steps: PlanStep[] = [{ kind: "release-input", text: "release modifiers and the mouse button" }];
@@ -141,6 +158,12 @@ export function restorePlan(file: RestoreDoc | null, current: { manifest: Manife
   }
 
   const manifest = current.manifest;
+  const recordedBackup = entries.find((e) => e.kind === "koko-files");
+  if (manifest === null && (recordedBackup || current.problem)) {
+    const problem = current.problem ?? "prevalidation: the recorded backup's manifest.json is missing";
+    steps.push({ kind: "koko-files", manifest: null, problem, text: "verify the completed backup" });
+    if (recordedBackup?.kokoWasRunning) steps.push({ kind: "relaunch-koko", text: "relaunch koko and wait until it is ready and trusted" });
+  }
   if (manifest !== null) {
     steps.push({ kind: "koko-files", manifest, text: `quit koko, move the run's files aside, put back the ${manifest.files.length} files and the defaults domain of the backup` });
     if (manifest.kokoWasRunning) steps.push({ kind: "relaunch-koko", text: "relaunch koko and wait until it is ready and trusted" });
@@ -176,12 +199,15 @@ export const stepLines = (l: StepLine): string[] => [`${l.ok ? "✔" : "✘"} ${
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** Runs every step, past any that fails; `pending/` is retired only when koko's files came back. */
+/** Report every step, including independent cleanup and the steps skipped after an essential restore failure. */
 export async function runPlan(steps: PlanStep[], execute: Execute): Promise<StepLine[]> {
   const lines: StepLine[] = [];
   for (const step of steps) {
-    if (step.kind === "retire" && lines.some((l) => l.step.kind === "koko-files" && !l.ok)) {
-      lines.push({ step, ok: false, line: "pending/ kept: koko's files were not put back; run bun run e2e:restore" });
+    if (["relaunch-koko", "rehome", "retire"].includes(step.kind) && lines.some((l) => l.step.kind === "koko-files" && !l.ok)) {
+      const line = step.kind === "retire"
+        ? "pending/ kept: koko's files were not put back; run bun run e2e:restore"
+        : `skipped: ${step.text}; koko's files or defaults were not restored`;
+      lines.push({ step, ok: false, line });
       continue;
     }
     try {
@@ -201,6 +227,8 @@ export type ExecDeps = {
   koko: KokoLife;
   guard: GuardContext;
   sink: Sink;
+  /** Filesystem boundary for preparing a copy, before its independent read-back check. */
+  copy?: typeof copyFile;
   /** The run's open restore file; without one (`e2e:restore`) the phase is written to the file on disk. */
   restoreFile?: Pick<RestoreFile, "markFilesRestored">;
   /** Issue 04's `kh release-all`. */
@@ -222,11 +250,15 @@ export type ExecDeps = {
 /** The backup's re-home record, or null when it is missing or unreadable. */
 export function readRehomeRecord(paths: Paths): RehomeRecord | null {
   try {
-    const r = JSON.parse(readFileSync(join(paths.backup, rehomeFile), "utf8")) as RehomeRecord;
-    return r.schema === 1 && Array.isArray(r.windows) && Array.isArray(r.displays) ? r : null;
+    return parseRehomeRecord(readFileSync(join(paths.backup, rehomeFile)));
   } catch {
     return null;
   }
+}
+
+function parseRehomeRecord(bytes: Buffer): RehomeRecord | null {
+  const r = JSON.parse(bytes.toString("utf8")) as RehomeRecord;
+  return r?.schema === 1 && Array.isArray(r.windows) && Array.isArray(r.displays) ? r : null;
 }
 
 /** The restore line `displayplacer list` prints, split into its double-quoted arguments. */
@@ -272,63 +304,102 @@ export function makeExecutor(d: ExecDeps): Execute {
     return { ok: false, line: `${e.key} not put back: ${r.stderr.trim()}` };
   }
 
-  /** Moves every current entry of koko's folder except `socket/` into `displaced/<n>/`; nothing is deleted. */
-  function moveRunFilesAside(): string {
-    const into = join(paths.displaced, String(existsSync(paths.displaced) ? readdirSync(paths.displaced).length + 1 : 1));
-    mkdirSync(into, { recursive: true });
-    mkdirSync(paths.kokoFolder, { recursive: true });
-    for (const name of readdirSync(paths.kokoFolder)) if (name !== "socket") moveAside(join(paths.kokoFolder, name), into);
-    return into;
+  // The planner puts re-homing after the essential step. Keep its verified record across the relaunch.
+  let verifiedRecord: RehomeRecord | null | undefined;
+
+  function newDisplaced(): string {
+    mkdirSync(paths.displaced, { recursive: true });
+    if (!lstatSync(paths.displaced).isDirectory()) throw new Error(`${paths.displaced} is not a directory`);
+    for (let n = 1; ; n++) {
+      const dir = join(paths.displaced, String(n));
+      if (lstatSync(dir, { throwIfNoEntry: false }) !== undefined) continue;
+      mkdirSync(dir);
+      return dir;
+    }
   }
 
-  /** One attempt; "came back" when koko was found running before a rename or after the sha check. */
-  async function putFilesBack(m: Manifest): Promise<{ cameBack: boolean; displaced: string; mismatches: string[] }> {
-    const displaced = moveRunFilesAside();
-    for (const f of m.files) {
-      const dst = join(paths.kokoFolder, f.path);
-      const tmp = `${dst}.e2e-restore.tmp`;
-      mkdirSync(dirname(dst), { recursive: true });
-      copyFile(join(paths.backup, "files", f.path), tmp);
-      if (await d.koko.isRunning()) return { cameBack: true, displaced, mismatches: [] };
-      renameSync(tmp, dst);
+  /** Move support-folder entries under their own names. A support file called defaults.plist and the
+   * domain export are different evidence; the export gets a suffix if its usual name is taken. */
+  function displaceCurrent(into: string, captured: string): string {
+    mkdirSync(paths.kokoFolder, { recursive: true });
+    if (!lstatSync(paths.kokoFolder).isDirectory()) throw new Error(`${paths.kokoFolder} is not a directory`);
+    for (const name of readdirSync(paths.kokoFolder)) {
+      if (name !== "socket") moveAside(join(paths.kokoFolder, name), into);
     }
-    const mismatches = m.files.flatMap((f) => {
-      const actual = sha256OfFile(join(paths.kokoFolder, f.path));
-      return actual === f.sha256 ? [] : [`${f.path}: sha256 ${actual}, the backup has ${f.sha256}`];
-    });
-    return { cameBack: await d.koko.isRunning(), displaced, mismatches };
+    let name = "defaults.plist";
+    for (let n = 2; lstatSync(join(into, name), { throwIfNoEntry: false }) !== undefined; n++) name = `defaults.plist-${n}`;
+    renameSync(captured, join(into, name));
+    return name;
+  }
+
+  /** False asks the caller to quit a spontaneously relaunched Koko and retry once. */
+  async function installPrepared(prepared: ReturnType<typeof prepareRecovery>): Promise<boolean> {
+    for (const p of prepared.files) {
+      if (await d.koko.isRunning()) return false;
+      prepared.verify(p);
+      try {
+        renameSync(join(prepared.root, p.path), installDestination(paths.kokoFolder, p.relative));
+      } catch (e) {
+        throw new Error(`install ${p.relative}: ${message(e)}`);
+      }
+    }
+    if (await d.koko.isRunning()) return false;
+    for (const p of prepared.files) verifiedBytes(paths.kokoFolder, { ...p, path: p.relative }, "verify installed");
+    return true;
   }
 
   async function kokoFiles(m: Manifest): Promise<{ ok: boolean; line: string }> {
-    if (!("sha256" in m.defaults)) {
-      throw new Error("the backup's defaults absence was not verified; legacy absence records cannot authorize deletion. Keep pending/ and inspect the original defaults before recovering manually");
-    }
-    // Before the first file moves: from here the owner's real state is what koko will run on.
-    if (d.restoreFile === undefined) markFilesRestored(paths);
-    else d.restoreFile.markFilesRestored();
-    await d.koko.quit();
-    let attempt = await putFilesBack(m);
-    if (attempt.cameBack) {
-      await d.koko.quit();
-      attempt = await putFilesBack(m);
-      if (attempt.cameBack) {
-        d.sink.leftovers.other.push("koko relaunched during the restore");
-        return { ok: false, line: "koko relaunched during the restore, twice; its files may not be the owner's" };
+    let displaced: string | undefined;
+    let phase = "prepare recovery";
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        phase = "prepare recovery";
+        const prepared = prepareRecovery(paths, m, d.copy);
+        const extra = prepared.extras.find((p) => p.path === rehomeFile);
+        let record: RehomeRecord | null = null;
+        if (extra) {
+          const bytes = prepared.verify(extra);
+          try {
+            record = parseRehomeRecord(bytes);
+            if (!record) throw new Error("invalid re-home record");
+          } catch (e) {
+            throw new RecoveryMismatch("verify prepared", extra.path, message(e));
+          }
+        }
+
+        phase = "quit koko";
+        await d.koko.quit();
+        // Reserve a separate attempt even if the export fails. A retry never overwrites its evidence.
+        phase = "preserve current defaults";
+        displaced = newDisplaced();
+        const captured = join(prepared.stage, "current-defaults.plist");
+        const current = await captureDefaults(proc, captured);
+        if (await d.koko.isRunning()) continue;
+        prepared.verifyAll();
+        phase = "displace current files";
+        if (d.restoreFile === undefined) markFilesRestored(paths);
+        else d.restoreFile.markFilesRestored();
+        const savedDomain = displaceCurrent(displaced, captured);
+
+        phase = "install owner state";
+        if (!(await installPrepared(prepared))) continue;
+        verifiedBytes(displaced, { path: savedDomain, sha256: current.sha256 }, "verify preserved defaults");
+        prepared.verify(prepared.defaults);
+        verifyAbsentFiles(paths.kokoFolder, prepared.absentFiles, "verify installed");
+        phase = "defaults import";
+        const r = await proc.run(["defaults", "import", kokoBundleId, join(prepared.root, prepared.defaults.path)], { timeoutMs: 10_000 });
+        if (r.exit !== 0 || r.signal !== null || r.timedOut) throw new Error(`exit=${r.exit}, signal=${r.signal ?? "none"}, timedOut=${r.timedOut}: ${r.stderr.trim()}`);
+        verifiedRecord = record;
+        return { ok: true, line: `koko's files: ${prepared.files.length} files put back, every sha256 matches; the defaults domain imported; the run's files are in ${displaced}` };
       }
+      d.sink.leftovers.other.push("koko relaunched during the restore");
+      return { ok: false, line: `koko relaunched during the restore, twice; inspect ${paths.pending} and retry e2e:restore` };
+    } catch (e) {
+      const why = e instanceof RecoveryMismatch ? e.message : `${phase}: ${message(e)}`;
+      if (e instanceof RecoveryMismatch) d.sink.leftovers.restoreMismatch.push(why);
+      else d.sink.leftovers.other.push(why);
+      return { ok: false, line: `${why}; inspect ${paths.pending}${displaced ? ` (displaced evidence: ${displaced})` : ""}, correct the failure and retry bun run e2e:restore` };
     }
-    d.sink.leftovers.restoreMismatch.push(...attempt.mismatches);
-
-    // Capture must succeed before replacing the current domain. A failed/unknown capture throws, so the
-    // replay keeps pending/ and a later retry gets a new displaced directory. Absence is not inferred.
-    await captureDefaults(proc, join(attempt.displaced, "defaults.plist"));
-    const r = await proc.run(["defaults", "import", kokoBundleId, join(paths.backup, "defaults.plist")], { timeoutMs: 10_000 });
-    const defaultsOk = r.exit === 0 && r.signal === null && !r.timedOut;
-    const defaultsLine = defaultsOk ? "the defaults domain imported" : `the defaults domain not imported: ${r.stderr.trim()}`;
-    if (!defaultsOk) d.sink.leftovers.other.push(defaultsLine);
-
-    const ok = attempt.mismatches.length === 0 && defaultsOk;
-    const files = attempt.mismatches.length === 0 ? `${m.files.length} files put back, every sha256 matches` : `${attempt.mismatches.length} files do not match the backup`;
-    return { ok, line: `koko's files: ${files}; ${defaultsLine}; the run's files are in ${attempt.displaced}` };
   }
 
   async function caffeinate(pid: number, lstart: string): Promise<{ ok: boolean; line: string }> {
@@ -377,7 +448,7 @@ export function makeExecutor(d: ExecDeps): Execute {
       d.sink.leftovers.ownerWindowsNotRehomed.push("no re-home driver wired");
       return { ok: false, line: "the owner's windows not re-homed: no re-home driver wired" };
     }
-    const record = readRehomeRecord(paths);
+    const record = verifiedRecord === undefined ? readRehomeRecord(paths) : verifiedRecord;
     let out: RehomeOutcome;
     try {
       out = await d.rehome(record, relaunch);
@@ -449,7 +520,7 @@ export function makeExecutor(d: ExecDeps): Execute {
       case "macos-setting":
         return macosSetting(step.entry);
       case "koko-files":
-        return kokoFiles(step.manifest);
+        return step.manifest === null ? { ok: false, line: `${step.problem}; inspect ${paths.pending} and retry bun run e2e:restore` } : kokoFiles(step.manifest);
       case "relaunch-koko":
         await d.koko.launch();
         await d.koko.waitReady();

@@ -15,7 +15,7 @@ import { makeKokoLife } from "./safety/koko-life";
 import { inspectLock } from "./safety/lock";
 import { pathsOf } from "./safety/paths";
 import { previewRehome, runRehome } from "./safety/rehome";
-import { arrangementOf, makeExecutor, ownerStateLive, readManifest, readRehomeRecord, RestoreFile, restorePlan, runPlan, stepLines, type RestoreDoc, type Sink } from "./safety/restore";
+import { arrangementOf, makeExecutor, ownerStateLive, inspectBackup, readRehomeRecord, RestoreFile, restorePlan, runPlan, stepLines, type RestoreDoc, type Sink } from "./safety/restore";
 import type { GuardState } from "./safety/session";
 
 export type RestoreCliDeps = {
@@ -66,14 +66,15 @@ export async function main(argv: string[], deps: RestoreCliDeps = {}): Promise<n
   }
 
   const read = RestoreFile.read(paths);
-  const manifest = readManifest(paths);
+  const stored = inspectBackup(paths);
+  const { manifest } = stored;
   const runId = read?.runId ?? manifest?.runId ?? (lock.state === "crashed" ? lock.info.runId : "unknown-run");
   const doc: RestoreDoc = read ?? { schema: 1, runId, createdAt: "", entries: [] };
-  const plan = restorePlan(doc, { manifest }, "restore-cli");
+  const plan = restorePlan(doc, stored, "restore-cli");
 
   out(`run ${runId}`);
   const taken = manifest?.createdAt ?? (doc.createdAt || (lock.state === "crashed" ? lock.info.startedAt : ""));
-  if (manifest === null) out("no finished backup: koko's files were never touched");
+  if (manifest === null) out(plan.some((s) => s.kind === "koko-files") ? "the recorded backup has no usable manifest.json" : "no finished backup: koko's files were never touched");
   else out(`backup taken ${age(clock.now() - Date.parse(taken))}`);
   out("plan:");
   plan.forEach((s, i) => out(`  ${i + 1}. ${s.text}`));

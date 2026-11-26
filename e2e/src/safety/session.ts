@@ -19,7 +19,7 @@ import type { Paths } from "./paths";
 import { preflight, type PreflightCheck } from "./preflight";
 import type { Entry } from "../drivers/registry";
 import type { RehomeRecord } from "./rehome";
-import { arrangementOf, makeExecutor, readManifest, rehomeFile, RestoreFile, restorePlan, runPlan, stepLines, type ExecDeps, type PlanMode, type RestoreEntry, type Sink } from "./restore";
+import { arrangementOf, makeExecutor, inspectBackup, rehomeFile, RestoreFile, restorePlan, runPlan, stepLines, type ExecDeps, type PlanMode, type RestoreEntry, type Sink } from "./restore";
 import { seedSettings, type SeedFacts, type SeedTemplate } from "./seed";
 import type { SignalName } from "./signals";
 
@@ -249,10 +249,10 @@ export function createSession(d: SessionDeps): {
     const mode: PlanMode = aborted ? "abort" : "teardown";
     if (aborted) await until(async () => (owner.inFlight === 0 ? true : undefined), { everyMs: 50, capMs: 5_000, what: "the input in flight to end", clock });
     guard.arrangementArgs = arrangementOf(file.doc);
-    const manifest = readManifest(paths);
-    const plan = restorePlan(file.doc, { manifest }, mode);
+    const stored = inspectBackup(paths);
+    const plan = restorePlan(file.doc, stored, mode);
     // With no backup the owner's files were never touched, so the plan has no koko-files step and no relaunch.
-    if (quitOwnersKoko && manifest === null) plan.splice(plan.length - 1, 0, { kind: "relaunch-koko", text: "relaunch koko and wait until it is ready and trusted" });
+    if (quitOwnersKoko && !plan.some((s) => s.kind === "koko-files")) plan.splice(plan.length - 1, 0, { kind: "relaunch-koko", text: "relaunch koko and wait until it is ready and trusted" });
     const execute = makeExecutor({ paths, proc, koko, guard, sink, restoreFile: file, releaseInput: d.releaseInput, caffeinate, closeWindow: d.closeWindow, quitApp: d.quitApp, relaunchApp: d.relaunchApp, chromeTitles: d.chromeTitles, rehome: d.rehome });
     const lines = await recover(() => runPlan(plan, execute), "replay");
     guard.backupHeld = false;

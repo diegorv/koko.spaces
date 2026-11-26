@@ -216,7 +216,7 @@ Backup and restore (`safety/backup.ts`):
 2. Quit koko (Apple Event; koko unparks every window), then wait until its pid exits and `socket/koko.sock` is gone, cap 10 s.
 3. Copy `state.json` and `settings.json` into `pending.tmp/`, recording `{name, absent, size, sha256}` per file. Write `manifest.json` (`runId`, git sha with a dirty flag, koko app version, apps running at start, owner window baseline), fsync, and rename `pending.tmp/` to `pending/`. Only then delete both live files.
 4. Fresh start: write the pinned `settings.json` (Q1), then launch koko and wait for `ping` ready.
-5. Restore: quit koko and wait as in step 2. For each file, write `<name>.e2e-restore.tmp` in koko's folder, then `rename` it over the live file (atomic on one volume). Check the sha256 against the manifest; a file that was absent at start is deleted. `*.bad` files that appeared during the run are listed, not deleted. Then relaunch koko, wait for `ping` ready, and rename `pending/` to `done/<runId>/`.
+5. Restore: validate and stage all declared backup payloads before quitting koko. Preserve the current defaults and displace the current support-folder entries except `socket/`. Verify each staged file before renaming it into place and import only the verified staged defaults. A file that was absent stays absent. Essential file/defaults failures skip koko relaunch and re-homing, retain `pending/` for retry and allow independent cleanup. The restore contract in the real-e2e spec and Issue 02 gives the detailed order.
 
 Restore file `pending/restore.json` (aerospace pattern 9: atomic rewrite on every add, entries written before use):
 

@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { main } from "./restore-cli";
 import { FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
 import type { LockInfo } from "./safety/lock";
 import { crashAt } from "./safety/session-harness";
+import { moveAside } from "./safety/fs";
+import { sha256, type Manifest } from "./safety/backup";
 
 async function cli(mac: FakeMac, argv: string[]) {
   const out: string[] = [];
@@ -165,4 +167,108 @@ describe("e2e:restore", () => {
     expect(r.code).toBe(2);
     expect(r.err[0]).toContain("usage: bun run e2e:restore");
   });
+});
+
+for (const failed of ["defaults.plist", "manifest.json"]) {
+  test(`a completed backup with missing ${failed} is a failed pending restore`, async () => {
+    const mac = new FakeMac();
+    await crashAt(mac, "fresh-start");
+    moveAside(join(mac.paths.backup, failed), join(mac.home, "aside"));
+    const before = mac.file("settings.json");
+    const calls = mac.calls.length;
+    const result = await cli(mac, ["--yes"]);
+    expect(result.code).toBe(1);
+    expect(result.out.join("\n")).toContain(failed);
+    expect(result.out.join("\n")).toContain("pending/ kept");
+    expect(result.out.join("\n")).toContain("e2e:restore");
+    expect(mac.file("settings.json")).toBe(before);
+    expect(existsSync(mac.paths.pending)).toBe(true);
+    expect(existsSync(mac.paths.displaced)).toBe(false);
+    expect(mac.calls.slice(calls).some((c) => c[0] === "open" || (c[0] === "defaults" && c[1] === "import"))).toBe(false);
+  });
+}
+
+for (const entry of ["file", "directory", "dangling link"] as const) {
+  test(`restore refuses settings marked absent when the backup holds a ${entry}`, async () => {
+    const mac = new FakeMac();
+    await crashAt(mac, "fresh-start");
+    const m: Manifest = JSON.parse(readFileSync(mac.paths.manifest, "utf8"));
+    m.files = m.files.filter((f) => f.path !== "settings.json");
+    m.absent.push("settings.json");
+    writeFileSync(mac.paths.manifest, JSON.stringify(m));
+    const path = join(mac.paths.backup, "files", "settings.json");
+    if (entry !== "file") {
+      moveAside(path, join(mac.home, "aside"));
+      if (entry === "directory") mkdirSync(path);
+      else symlinkSync(join(mac.home, "nonexistent"), path);
+    }
+    const settings = mac.file("settings.json");
+    const calls = mac.calls.length;
+    const result = await cli(mac, ["--yes"]);
+    expect(result.code).toBe(1);
+    expect(result.out.join("\n")).toContain("prevalidation");
+    expect(result.out.join("\n")).toContain(path);
+    expect(result.out.join("\n")).toContain("pending/ kept");
+    expect(mac.file("settings.json")).toBe(settings);
+    expect(existsSync(mac.paths.displaced)).toBe(false);
+    expect(existsSync(mac.paths.pending)).toBe(true);
+    expect(mac.calls.slice(calls).filter((a) => a[0] === "open" || a[2]?.endsWith(" to quit") || (a[0] === "defaults" && ["import", "delete"].includes(a[1] ?? "")))).toEqual([]);
+  });
+}
+
+test("restore preserves a live snapshot that reappears at the last process check and skips dependent recovery", async () => {
+  const mac = new FakeMac();
+  const snapshot = join(mac.paths.kokoFolder, "snapshot.json");
+  moveAside(snapshot, join(mac.home, "aside"));
+  await crashAt(mac, "fresh-start");
+  const m: Manifest = JSON.parse(readFileSync(mac.paths.manifest, "utf8"));
+  expect(m.absent).toContain("snapshot.json");
+  // Include a genuine re-home step, so the failure must skip it.
+  const record = JSON.stringify({ schema: 1, revision: null, takenAt: "", windows: [], displays: [] });
+  writeFileSync(join(mac.paths.backup, "rehome.json"), record);
+  m.extra = [{ name: "rehome.json", sha256: sha256(record) }];
+  writeFileSync(mac.paths.manifest, JSON.stringify(m));
+  writeFileSync(snapshot, "run snapshot to preserve");
+  mac.kokoDefaults = "current defaults";
+  const displaced = join(mac.paths.displaced, "1", "snapshot.json");
+  let wrote = false;
+  mac.onArgv = (a) => {
+    if (!wrote && a[2] === 'application id "dev.diegorv.koko-spaces" is running' && existsSync(displaced) && mac.file("state.json") === ownerState) {
+      writeFileSync(snapshot, "snapshot written during recovery");
+      wrote = true;
+    }
+  };
+  const calls = mac.calls.length;
+  const result = await cli(mac, ["--yes"]);
+  expect(wrote).toBe(true);
+  expect(result.code).toBe(1);
+  expect(result.out.join("\n")).toContain("verify installed");
+  expect(result.out.join("\n")).toContain(snapshot);
+  expect(result.out.join("\n")).toContain("skipped: re-home");
+  expect(result.out.join("\n")).toContain("pending/ kept");
+  expect(mac.file("snapshot.json")).toBe("snapshot written during recovery");
+  expect(readFileSync(displaced, "utf8")).toBe("run snapshot to preserve");
+  expect(mac.kokoDefaults).toBe("current defaults");
+  expect(existsSync(mac.paths.pending)).toBe(true);
+  expect(mac.calls.slice(calls).filter((a) => a[0] === "open" || (a[0] === "defaults" && ["import", "delete"].includes(a[1] ?? "")))).toEqual([]);
+});
+
+test("a backup folder that cannot be inspected is not proof its recorded files were absent", async () => {
+  const mac = new FakeMac();
+  await crashAt(mac, "fresh-start");
+  const m: Manifest = JSON.parse(readFileSync(mac.paths.manifest, "utf8"));
+  m.files = [];
+  m.absent = ["state.json", "settings.json", "snapshot.json"];
+  writeFileSync(mac.paths.manifest, JSON.stringify(m));
+  const folder = join(mac.paths.backup, "files");
+  moveAside(folder, join(mac.home, "aside"));
+  writeFileSync(folder, "not a directory");
+  const before = mac.file("settings.json");
+  const result = await cli(mac, ["--yes"]);
+  expect(result.code).toBe(1);
+  expect(result.out.join("\n")).toContain("prevalidation");
+  expect(result.out.join("\n")).toContain(folder);
+  expect(mac.file("settings.json")).toBe(before);
+  expect(existsSync(mac.paths.displaced)).toBe(false);
+  expect(existsSync(mac.paths.pending)).toBe(true);
 });

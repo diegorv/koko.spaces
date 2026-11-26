@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import type { GuardContext } from "../core/guard";
-import { backup, type Manifest } from "./backup";
+import { backup, sha256, type Manifest } from "./backup";
 import { defaultsExportFailures, FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
-import { moveAside } from "./fs";
+import { copyFile, moveAside } from "./fs";
 import { main as restoreCli } from "../restore-cli";
 import { makeKokoLife } from "./koko-life";
 import type { Boundary } from "./session";
@@ -18,7 +18,7 @@ const sink = (): Sink => ({ leftovers: { ownerWindowsNotRehomed: [], appsNotRela
 const isRunningScript = 'application id "dev.diegorv.koko-spaces" is running';
 
 /** A Mac whose owner files are backed up, then changed the way a run changes them. */
-async function afterARun(o: { kokoWasRunning?: boolean; ownerHasSnapshot?: boolean } = {}) {
+async function afterARun(o: { kokoWasRunning?: boolean; ownerHasSnapshot?: boolean; extra?: { name: string; data: string }[] } = {}) {
   const mac = new FakeMac();
   if (o.ownerHasSnapshot === false) moveAside(join(mac.paths.kokoFolder, "snapshot.json"), join(mac.home, "aside"));
   const guard: GuardContext = { backupHeld: true, pendingDir: mac.paths.pending, arrangementArgs: null };
@@ -26,7 +26,7 @@ async function afterARun(o: { kokoWasRunning?: boolean; ownerHasSnapshot?: boole
   const koko = makeKokoLife({ proc, paths: mac.paths, clock: mac.clock });
   await koko.quit();
   mkdirSync(mac.paths.pending, { recursive: true });
-  const manifest = await backup({ paths: mac.paths, proc, runId: "run-1", git: { sha: "abc1234", dirty: false }, kokoWasRunning: o.kokoWasRunning ?? true, clock: mac.clock });
+  const manifest = await backup({ paths: mac.paths, proc, runId: "run-1", git: { sha: "abc1234", dirty: false }, kokoWasRunning: o.kokoWasRunning ?? true, clock: mac.clock, extra: o.extra });
   // The run: a fresh state, the seed, a new snapshot, a .bad file, its own defaults, koko running.
   const f = mac.paths.kokoFolder;
   writeFileSync(join(f, "state.json"), '{"run":true}\n');
@@ -40,8 +40,9 @@ async function afterARun(o: { kokoWasRunning?: boolean; ownerHasSnapshot?: boole
   return { mac, guard, proc, koko, manifest, sink: s, execute };
 }
 
-/** The restore has copied its first file and not renamed it yet. */
-const copying = (mac: FakeMac): boolean => existsSync(join(mac.paths.kokoFolder, "old", "state.json.bad.e2e-restore.tmp"));
+/** The attempt displaced its run files and awaits the Koko check before installing a prepared file. */
+const installing = (mac: FakeMac): boolean => existsSync(mac.paths.displaced) &&
+  readdirSync(mac.paths.displaced).some((n) => existsSync(join(mac.paths.displaced, n, "defaults.plist")));
 
 const step = (manifest: Manifest): PlanStep => ({ kind: "koko-files", manifest, text: "koko's files" });
 
@@ -144,7 +145,7 @@ describe("restore plan", () => {
     expect(running.mac.koko.launches).toBe(launches + 1);
   });
 
-  test("runPlan keeps going past a failing step and reports every step", async () => {
+  test("runPlan skips dependent steps after a failed essential step and reports every step", async () => {
     const steps: PlanStep[] = [
       { kind: "release-input", text: "release" },
       { kind: "koko-files", manifest: {} as Manifest, text: "files" },
@@ -157,11 +158,11 @@ describe("restore plan", () => {
       if (s.kind === "koko-files") throw new Error("disk full");
       return { ok: true, line: `${s.text} done` };
     });
-    expect(ran).toEqual(["release-input", "koko-files", "relaunch-koko"]);
+    expect(ran).toEqual(["release-input", "koko-files"]);
     expect(lines.map((l) => [l.ok, l.line])).toEqual([
       [true, "release done"],
       [false, "files: disk full"],
-      [true, "relaunch done"],
+      [false, "skipped: relaunch; koko's files or defaults were not restored"],
       [false, "pending/ kept: koko's files were not put back; run bun run e2e:restore"],
     ]);
   });
@@ -193,7 +194,7 @@ describe("restoring koko's files", () => {
     const bad = await torn.execute(step(torn.manifest));
     expect(bad.ok).toBe(false);
     expect(torn.sink.leftovers.restoreMismatch).toHaveLength(1);
-    expect(torn.sink.leftovers.restoreMismatch[0]).toStartWith("settings.json: sha256 ");
+    expect(torn.sink.leftovers.restoreMismatch[0]).toContain("files/settings.json: sha256 ");
   });
 
   test("a file absent at the backup stays absent and a file that appeared during the run is moved aside, never deleted", async () => {
@@ -258,7 +259,7 @@ describe("restoring koko's files", () => {
     let relaunches = 0;
     r.mac.onArgv = (argv) => {
       // Something (a koko:// URL, a launcher) starts koko while the first copy waits for its rename.
-      if (argv[2] === isRunningScript && relaunches === 0 && copying(r.mac)) {
+      if (argv[2] === isRunningScript && relaunches === 0 && installing(r.mac)) {
         relaunches++;
         r.mac.koko.running = true;
       }
@@ -277,7 +278,7 @@ describe("restoring koko's files", () => {
     let triggeredFor = 0;
     twice.mac.onArgv = (argv) => {
       const attempt = existsSync(twice.mac.paths.displaced) ? readdirSync(twice.mac.paths.displaced).length : 0;
-      if (argv[2] === isRunningScript && copying(twice.mac) && attempt > triggeredFor) {
+      if (argv[2] === isRunningScript && installing(twice.mac) && attempt > triggeredFor) {
         triggeredFor = attempt;
         twice.mac.koko.running = true;
       }
@@ -381,7 +382,7 @@ describe("relaunching the owner's apps and re-homing", () => {
   async function withRecord() {
     const r = await afterARun();
     writeFileSync(join(r.mac.paths.backup, "rehome.json"), JSON.stringify(record));
-    const manifest: Manifest = { ...r.manifest, extra: [{ name: "rehome.json", sha256: "x" }] };
+    const manifest: Manifest = { ...r.manifest, extra: [{ name: "rehome.json", sha256: sha256(JSON.stringify(record)) }] };
     return { ...r, manifest };
   }
 
@@ -557,7 +558,7 @@ describe("relaunching the owner's apps and re-homing", () => {
     const fixture: RehomeRecord = { ...record, windows: [code({}), code({ windowID: 4100, pid: 700, bundleId: "com.microsoft.VSCode", app: "Visual Studio Code" })] };
     writeFileSync(join(mac.paths.backup, "rehome.json"), JSON.stringify(fixture));
     const manifest = JSON.parse(readFileSync(mac.paths.manifest, "utf8")) as Manifest;
-    writeFileSync(mac.paths.manifest, JSON.stringify({ ...manifest, extra: [{ name: "rehome.json", sha256: "x" }] }));
+    writeFileSync(mac.paths.manifest, JSON.stringify({ ...manifest, extra: [{ name: "rehome.json", sha256: sha256(JSON.stringify(fixture)) }] }));
     const cli = async () => {
       const out: string[] = [];
       const before = mac.calls.length;
@@ -653,7 +654,7 @@ describe("re-homing's failures and wiring", () => {
     await crashAt(mac, "scenarios");
     writeFileSync(join(mac.paths.backup, "rehome.json"), JSON.stringify(rec));
     const manifest = JSON.parse(readFileSync(mac.paths.manifest, "utf8")) as Manifest;
-    writeFileSync(mac.paths.manifest, JSON.stringify({ ...manifest, extra: [{ name: "rehome.json", sha256: "x" }] }));
+    writeFileSync(mac.paths.manifest, JSON.stringify({ ...manifest, extra: [{ name: "rehome.json", sha256: sha256(JSON.stringify(rec)) }] }));
     // The owner's koko comes back with Terminal out of its zone.
     const term = desk.ws(1).windows[0];
     if (term === undefined) throw new Error("Terminal");
@@ -676,7 +677,7 @@ describe("re-homing's failures and wiring", () => {
     await crashAt(mac, "scenarios");
     writeFileSync(join(mac.paths.backup, "rehome.json"), JSON.stringify(rec));
     const manifest = JSON.parse(readFileSync(mac.paths.manifest, "utf8")) as Manifest;
-    writeFileSync(mac.paths.manifest, JSON.stringify({ ...manifest, extra: [{ name: "rehome.json", sha256: "x" }] }));
+    writeFileSync(mac.paths.manifest, JSON.stringify({ ...manifest, extra: [{ name: "rehome.json", sha256: sha256(JSON.stringify(rec)) }] }));
     desk.state.source = "file";
     const out: string[] = [];
     const code = await restoreCli(["--dry-run"], { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
@@ -684,3 +685,226 @@ describe("re-homing's failures and wiring", () => {
     expect(out.filter((l) => l.startsWith("re-home:"))).toEqual(["re-home: after koko is relaunched, 1 recorded windows will be joined"]);
   });
 });
+
+describe("verified recovery inputs", () => {
+  const record = JSON.stringify({ schema: 1, takenAt: "original", revision: null, displays: [], windows: [] });
+  const setup = () => afterARun({ extra: [{ name: "rehome.json", data: record }] });
+  const runBytes = (mac: FakeMac) => ["settings.json", "state.json", "snapshot.json", "old/state.json.bad", "settings.json.bad"].map((name) => mac.file(name));
+  const mutations = (calls: string[][]) => calls.filter((c) => c[0] === "defaults" && ["import", "delete"].includes(c[1] ?? ""));
+
+  for (const path of ["files/settings.json", "defaults.plist", "rehome.json"]) {
+    for (const fault of ["missing", "wrong hash"]) {
+      test(`a ${fault} ${path} stops dependent recovery before current bytes move`, async () => {
+        const r = await setup();
+        const { mac } = r;
+        const f = join(mac.paths.backup, path);
+        if (fault === "missing") moveAside(f, join(mac.home, "aside"));
+        else writeFileSync(f, Buffer.alloc(statSync(f).size, 120)); // same size, different digest
+        const before = runBytes(mac);
+        const domain = mac.kokoDefaults;
+        const at = mac.calls.length;
+        const independent: string[] = [];
+        const execute = makeExecutor({
+          paths: mac.paths, proc: r.proc, koko: r.koko, guard: r.guard, sink: r.sink,
+          releaseInput: async () => void independent.push("release"),
+          relaunchApp: async () => { independent.push("relaunch owner app"); return { ok: true }; },
+          rehome: async () => { independent.push("rehome"); return { teardown: [], notRehomed: [], other: [] }; },
+        });
+        const doc = { schema: 1 as const, runId: "run-1", createdAt: "", entries: [{ kind: "relaunch" as const, app: "vscode" as const, bundleId: "com.microsoft.VSCode" }] };
+        const lines = await runPlan(restorePlan(doc, { manifest: r.manifest }, "abort"), execute);
+        expect(runBytes(mac)).toEqual(before);
+        expect(mac.kokoDefaults).toBe(domain);
+        expect(existsSync(mac.paths.displaced)).toBe(false);
+        expect(existsSync(mac.paths.pending)).toBe(true);
+        expect(mutations(mac.calls.slice(at))).toEqual([]);
+        expect(mac.calls.slice(at).filter((c) => c[0] === "open" || c[2]?.endsWith(" to quit"))).toEqual([]);
+        expect(independent).toEqual(["release", "relaunch owner app"]);
+        const essential = lines.find((l) => l.step.kind === "koko-files");
+        expect(essential?.ok).toBe(false);
+        expect(essential?.line).toContain("prevalidation");
+        expect(essential?.line).toContain(path);
+        for (const kind of ["relaunch-koko", "rehome", "retire"]) expect(lines.find((l) => l.step.kind === kind)?.ok).toBe(false);
+      });
+    }
+  }
+
+  test("an invalid declared size or symlinked source directory cannot displace the current state", async () => {
+    for (const fault of ["size", "symlink"]) {
+      const r = await setup();
+      const current = runBytes(r.mac);
+      if (fault === "size") r.manifest.files[0]!.size++;
+      else {
+        const old = join(r.mac.paths.backup, "files", "old");
+        const outside = moveAside(old, join(r.mac.home, "aside"));
+        symlinkSync(outside, old);
+      }
+      const lines = await runPlan(restorePlan(null, { manifest: r.manifest }, "restore-cli"), r.execute);
+      expect(lines.find((l) => l.step.kind === "koko-files")?.ok).toBe(false);
+      expect(runBytes(r.mac)).toEqual(current);
+      expect(existsSync(r.mac.paths.displaced)).toBe(false);
+    }
+  });
+
+  for (const fault of ["copy error", "bad prepared bytes", "changed during quit"] as const) {
+    test(`a ${fault} fails preparation before installation`, async () => {
+      const r = await setup();
+      const { mac } = r;
+      const current = runBytes(mac);
+      let staged = "";
+      const execute = makeExecutor({
+        paths: mac.paths, proc: r.proc, koko: r.koko, guard: r.guard, sink: r.sink,
+        copy(src: string, dst: string) {
+          if (basename(src) === "settings.json") {
+            staged = dst;
+            if (fault === "copy error") throw new Error("disk full");
+          }
+          copyFile(src, dst);
+          if (dst === staged && fault === "bad prepared bytes") writeFileSync(dst, "bad prepared copy");
+        },
+      });
+      mac.onArgv = (a) => {
+        if (fault === "changed during quit" && staged && a[2]?.endsWith(" to quit")) writeFileSync(staged, "changed while the quit was in flight");
+      };
+      const at = mac.calls.length;
+      const lines = await runPlan(restorePlan(null, { manifest: r.manifest }, "abort"), execute);
+      expect(runBytes(mac)).toEqual(current);
+      expect(existsSync(mac.paths.pending)).toBe(true);
+      expect(mutations(mac.calls.slice(at))).toEqual([]);
+      const line = lines.find((l) => l.step.kind === "koko-files")?.line;
+      expect(line).toContain(fault === "copy error" ? "prepare copy" : "verify prepared");
+      expect(line).toContain("settings.json");
+    });
+  }
+
+  test("the installed files, imported plist and re-home data come from the verified copies", async () => {
+    const r = await setup();
+    const { mac } = r;
+    const original = join(mac.paths.backup, "defaults.plist");
+    const nested = join(mac.paths.backup, "files", "old", "state.json.bad");
+    chmodSync(nested, 0o640);
+    const capture = mac.calls.length;
+    mac.onArgv = (a) => {
+      if (a[0] === "defaults" && a[1] === "export") {
+        writeFileSync(original, "changed defaults source");
+        writeFileSync(nested, "changed file source");
+        writeFileSync(join(mac.paths.backup, "rehome.json"), record.replace("original", "changed"));
+      }
+    };
+    let actual: RehomeRecord | null = null;
+    const execute = makeExecutor({ paths: mac.paths, proc: r.proc, koko: r.koko, guard: r.guard, sink: r.sink,
+      rehome: async (rec) => { actual = rec; return { teardown: [], notRehomed: [], other: [] }; },
+    });
+    const lines = await runPlan(restorePlan(null, { manifest: r.manifest }, "restore-cli"), execute);
+    expect(lines.every((l) => l.ok)).toBe(true);
+    expect(mac.kokoDefaults).toBe(ownerDefaults);
+    expect(mac.file("old/state.json.bad")).toBe("bad\n");
+    expect(statSync(join(mac.paths.kokoFolder, "old", "state.json.bad")).mode & 0o777).toBe(0o640);
+    expect(actual).toEqual(JSON.parse(record));
+    const calls = mac.calls.slice(capture);
+    const i = calls.findIndex((c) => c[0] === "defaults" && c[1] === "import");
+    expect(i).toBeGreaterThan(calls.findIndex((c) => c[0] === "defaults" && c[1] === "export"));
+    expect(calls[i]?.[3]).not.toBe(original);
+  });
+
+  test("a failed install keeps already displaced originals and never imports defaults", async () => {
+    const r = await setup();
+    const { mac } = r;
+    const current = runBytes(mac);
+    const at = mac.calls.length;
+    // After the first install, an unrelated directory appears at a remaining live destination.
+    mac.onArgv = (a) => {
+      if (a[2] === isRunningScript && existsSync(join(mac.paths.displaced, "1", "settings.json")) && mac.file("old/state.json.bad") === "bad\n" && !existsSync(join(mac.paths.kokoFolder, "settings.json"))) {
+        mkdirSync(join(mac.paths.kokoFolder, "settings.json"));
+      }
+    };
+    const lines = await runPlan(restorePlan(null, { manifest: r.manifest }, "restore-cli"), r.execute);
+    const line = lines.find((l) => l.step.kind === "koko-files");
+    expect(line?.ok).toBe(false);
+    expect(line?.line).toContain("install");
+    expect(line?.line).toContain("settings.json");
+    expect(line?.line).toContain(mac.paths.displaced);
+    expect(readFileSync(join(mac.paths.displaced, "1", "settings.json"), "utf8")).toBe(current[0]!);
+    expect(readFileSync(join(mac.paths.backup, "files", "settings.json"), "utf8")).toBe(ownerSettings);
+    expect(mutations(mac.calls.slice(at))).toEqual([]);
+    expect(mac.koko.launches).toBe(1);
+    expect(existsSync(mac.paths.pending)).toBe(true);
+  });
+
+  test("a failed defaults import preserves both a support defaults.plist and the displaced domain", async () => {
+    const r = await setup();
+    const { mac } = r;
+    const current = mac.kokoDefaults!;
+    writeFileSync(join(mac.paths.kokoFolder, "defaults.plist"), "support file, not the domain");
+    mac.defaultsImportFailure = true;
+    const at = mac.calls.length;
+    const lines = await runPlan(restorePlan(null, { manifest: r.manifest }, "restore-cli"), r.execute);
+    const line = lines.find((l) => l.step.kind === "koko-files");
+    expect(line?.ok).toBe(false);
+    expect(line?.line).toContain("defaults import");
+    expect(line?.line).toContain(mac.paths.displaced);
+    const displaced = join(mac.paths.displaced, "1");
+    expect(readFileSync(join(displaced, "defaults.plist"), "utf8")).toBe("support file, not the domain");
+    expect(readdirSync(displaced).some((name) => statSync(join(displaced, name)).isFile() && readFileSync(join(displaced, name), "utf8") === current)).toBe(true);
+    expect(readFileSync(join(mac.paths.backup, "defaults.plist"), "utf8")).toBe(ownerDefaults);
+    expect(mac.kokoDefaults).toBe(current);
+    expect(mutations(mac.calls.slice(at)).map((c) => c[1])).toEqual(["import"]);
+    expect(mac.koko.launches).toBe(1);
+    expect(existsSync(mac.paths.pending)).toBe(true);
+  });
+});
+
+for (const target of ["prepared settings.json", "prepared defaults.plist", "installed settings.json"] as const) {
+  test(`a change to ${target} during a process check stops the install or import that would use it`, async () => {
+    const r = await afterARun();
+    const { mac } = r;
+    let stagedFile = "";
+    let stagedDomain = "";
+    let changed = false;
+    const execute = makeExecutor({
+      paths: mac.paths, proc: r.proc, koko: r.koko, guard: r.guard, sink: r.sink,
+      copy(src, dst) {
+        copyFile(src, dst);
+        if (basename(src) === "settings.json") stagedFile = dst;
+        if (basename(src) === "defaults.plist") stagedDomain = dst;
+      },
+    });
+    mac.onArgv = (a) => {
+      if (changed || a[2] !== isRunningScript || !existsSync(join(mac.paths.displaced, "1", "settings.json"))) return;
+      if (target === "prepared settings.json") {
+        if (mac.file("old/state.json.bad") !== "bad\n" || !existsSync(stagedFile)) return;
+        writeFileSync(stagedFile, "corrupt staged settings");
+      } else {
+        if (mac.file("state.json") !== ownerState) return;
+        writeFileSync(target === "prepared defaults.plist" ? stagedDomain : join(mac.paths.kokoFolder, "settings.json"), "changed during process check");
+      }
+      changed = true;
+    };
+    const start = mac.calls.length;
+    const domain = mac.kokoDefaults;
+    const lines = await runPlan(restorePlan(null, { manifest: r.manifest }, "abort"), execute);
+    expect(changed).toBe(true);
+    expect(lines.find((l) => l.step.kind === "koko-files")?.line).toContain(target.startsWith("prepared") ? "verify prepared" : "verify installed");
+    expect(mac.file("settings.json")).not.toBe("corrupt staged settings");
+    expect(mac.kokoDefaults).toBe(domain);
+    expect(mac.calls.slice(start).some((a) => a[0] === "defaults" && a[1] === "import")).toBe(false);
+    expect(mac.koko.launches).toBe(1);
+    expect(readFileSync(join(mac.paths.displaced, "1", "settings.json"), "utf8")).toBe('{"seed":true}\n');
+    expect(existsSync(mac.paths.pending)).toBe(true);
+  });
+}
+
+for (const evidence of ["neither present nor absent", "both present and absent"] as const) {
+  test(`an owner settings file marked ${evidence} cannot be replaced`, async () => {
+    const r = await afterARun();
+    if (evidence === "neither present nor absent") r.manifest.files = r.manifest.files.filter((f) => f.path !== "settings.json");
+    else r.manifest.absent.push("settings.json");
+    const before = r.mac.file("settings.json");
+    const at = r.mac.calls.length;
+    const lines = await runPlan(restorePlan(null, { manifest: r.manifest }, "restore-cli"), r.execute);
+    expect(lines.find((l) => l.step.kind === "koko-files")?.ok).toBe(false);
+    expect(lines.find((l) => l.step.kind === "koko-files")?.line).toContain("settings.json");
+    expect(r.mac.file("settings.json")).toBe(before);
+    expect(existsSync(r.mac.paths.displaced)).toBe(false);
+    expect(r.mac.calls.slice(at).some((a) => a[0] === "defaults" && a[1] === "import")).toBe(false);
+  });
+}

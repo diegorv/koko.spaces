@@ -50,7 +50,7 @@ export async function captureDefaults(proc: Proc, plist: string): Promise<{ sha2
   }
 }
 
-const knownFiles = ["state.json", "settings.json", "snapshot.json"];
+export const knownKokoFiles = ["state.json", "settings.json", "snapshot.json"] as const;
 
 /** The installed app's version, build and binary sha256 (R3 S1-2: a newer build can set a restored state.json aside). */
 export async function installedBuild(proc: Proc, paths: Paths): Promise<KokoBuild> {
@@ -127,7 +127,7 @@ export async function backup(o: {
     files,
     extra,
     skipped: found.skipped,
-    absent: knownFiles.filter((name) => !found.files.includes(name)),
+    absent: knownKokoFiles.filter((name) => !found.files.includes(name)),
     defaults,
   };
   writeAtomic(join(tmp, "manifest.json"), JSON.stringify(manifest, null, 2));

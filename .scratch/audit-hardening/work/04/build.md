@@ -1,0 +1,11 @@
+# Issue 04 build
+
+- `4b363390` added failing regressions before the production changes. The three restore/session/CLI test files had 16 failures and 65 passes. Missing and same-length corrupt support-file, defaults and extra payloads displaced live bytes or allowed dependent steps. A recorded backup with a missing manifest was retired. Preparation, installation and import fault cases exposed unsafe writes or missing evidence.
+- `e6efcb0a` verifies the declared payloads and prepares new copies before displacement. After awaits it verifies staged data before use, preserves the current defaults and displaced support files separately, and retains the original backup. Essential failure stops Koko relaunch, re-homing and retirement. Independent cleanup still runs. A pre-manifest capture failure keeps its existing cleanup.
+- Three additional tests change a staged file, staged defaults or installed bytes during a process check. Two further regressions failed before enforcing schema 1's existing present/absent evidence for the three known files and passed after enforcement. Success controls cover nested bytes and mode, absent files, verified re-home data, changed source after staging and a successful retry. Issue 01's unverified defaults absence still fails closed.
+- `26c6527a` updates the spec, design and original restore ticket. The independent owner run remains separate.
+- Final targeted checks: 288 Bun tests passed, 0 failed, 2,514 assertions in 22 files. This includes restore/session/CLI, backup, filesystem guards, re-homing, run, driver and abort/probe regressions. E2E TypeScript, configured setup, Swift build with tests, lint and diff checks passed. No live E2E, native input, smoke or owner defaults commands were run. Full-suite verification belongs to delivery.
+
+## Review fixes
+
+- The independent review found two gaps in file absence verification. Regression commit `9fd9302` reproduced both through the restore CLI (5 failing cases and 11 passing controls). Fix `b1349229` checks the physical backup entries and verifies live absence immediately before defaults import. An unexpected live entry and displaced originals are preserved. The subsequent eight-file targeted run passed 157 tests and 1,263 assertions. TypeScript, configured build/lint and diff checks passed.

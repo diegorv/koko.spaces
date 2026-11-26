@@ -101,6 +101,7 @@ export class FakeMac {
   kokoDefaults: string | null = ownerDefaults;
   /** Injected children/filesystem output, still handled by production makeProc and capture code. */
   defaultsExportFailure: DefaultsExportFailure | null = null;
+  defaultsImportFailure = false;
   readonly wm = new Map<string, string>();
   displayplacer = { current: ['id:A res:1470x956 origin:(0,0) degree:0', 'id:B res:1920x1080 origin:(-242,-1080) degree:0'], applies: true };
   /** pid → `ps -o lstart=`. */
@@ -349,6 +350,7 @@ export class FakeMac {
         return answered("");
       }
       if (verb === "import") {
+        if (this.defaultsImportFailure) return answered("", 1, "import refused by preferences service");
         this.kokoDefaults = readFileSync(key as string, "utf8");
         return answered("");
       }

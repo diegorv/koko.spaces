@@ -341,3 +341,22 @@ for (const at of ["entry", "awaited quit"]) {
     expectOwnerFilesBack(mac);
   });
 }
+
+test("a torn backup discovered during session teardown preserves the run files and skips dependent recovery", async () => {
+  const mac = new FakeMac();
+  let seed = "";
+  const session = sessionOn(mac, {
+    boundary: async (b) => {
+      if (b === "scenarios") {
+        seed = mac.file("settings.json")!;
+        writeFileSync(join(mac.paths.backup, "files", "settings.json"), "invalid backup");
+      }
+    },
+  });
+  const result = ran(await session.session.run());
+  expect(mac.file("settings.json")).toBe(seed);
+  expect(mac.koko.launches).toBe(1);
+  expect(result.teardown.join("\n")).toContain("prevalidation");
+  expect(result.teardown.join("\n")).toContain("pending/ kept");
+  expect(mac.caffeinates.every((c) => c.stopped)).toBe(true);
+});
