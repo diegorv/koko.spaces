@@ -30,8 +30,21 @@ package final class LiveHUD: HUD {
         let current = generation
         let panel = self.panel ?? Self.makePanel()
         self.panel = panel
-        panel.contentView = NSHostingView(rootView: HUDView(text: text))
-        panel.setContentSize(panel.contentView?.fittingSize ?? NSSize(width: 240, height: 60))
+        // The panel takes the text's size once, here, and the hosting view sits
+        // inside a plain view instead of being the content view. As the content
+        // view it keeps resetting the window's content size limits, and on a
+        // Retina screen some text widths never settle: AppKit then throws
+        // "more Update Constraints in Window passes than there are views in
+        // the window", which ends koko. Its sizing options don't stop that.
+        let host = NSHostingView(rootView: HUDView(text: text))
+        let size = host.fittingSize
+        host.sizingOptions = []
+        host.frame = NSRect(origin: .zero, size: size)
+        host.autoresizingMask = [.width, .height]
+        let content = NSView(frame: host.frame)
+        content.addSubview(host)
+        panel.contentView = content
+        panel.setContentSize(size)
         let screen = Self.placeInCorner(panel)
         let line = EventLogLine.announced(on: screen?.localizedName)
         EventLogLine.logger.info("\(line, privacy: .public): \(EventLogLine.oneLine(text), privacy: .private)")
