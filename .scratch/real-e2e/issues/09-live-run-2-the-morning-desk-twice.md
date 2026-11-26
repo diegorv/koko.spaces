@@ -63,3 +63,9 @@ Test first: none. This Issue builds nothing. Its checks are the live runs below.
 - [ ] If Issue 17 is merged before this Issue resolves: one `--profile quick` run ended day-01 at its cut, with its report path in Comments. If it is not merged, tick this box with "not run: Issue 17 not merged", because Issue 18 checks the cut anyway.
 
 ## Comments
+
+- 2026-11-25, run 1 (agent, unattended with the owner's leave): `~/Library/Application Support/koko-spaces-e2e/runs/20261125-234806-63c3fbe/report.md`, git 63c3fbe, verdict **FAIL**. build-01 FAIL (10 ✔ / 1 ✘ / 1 ?) in 12.9 s; day-01 FAIL (1 ✔ / 4 ✘ / 1 ?, steps 6 and on skipped) in 23.0 s. Day-01's start: carried from build-01. Teardown verified: 4 files back by sha256, the defaults domain imported, koko relaunched ready and trusted, the owner's windows re-homed, the run's temp folder in the Trash, every Leftovers line "none".
+  - build01.c8: harness bug (a 0×0 focus-border panel counted as a border), [Issue 31](31-the-first-hotkey-of-a-run-arms-and-loses-the-focused-display.md).
+  - build01.c10: CHECK, planned by Issue 08 (Delete's disabled state not readable).
+  - day01.c1: CHECK, planned (P06 fallback, renamed by `koko rename`).
+  - day01.c3, c4, c5, c6, step 5: harness bug (the run's first hotkey armed the hotkeys, the sink's close moved focus to the MacBook, and ⌃⌥⌘N went there; events `#21`–`#22`), [Issue 31](31-the-first-hotkey-of-a-run-arms-and-loses-the-focused-display.md). It blocks the next run, so it is fixed before run 2.
