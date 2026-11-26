@@ -5,16 +5,16 @@ export const probedApps = {
   t3: { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },
   finder: { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: "AXEdited" },
   iterm2: { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },
-  chrome: { minWidth: 500, reopensAt: null, launchToStateMs: 4241, editedAttr: null },
+  chrome: { minWidth: 500, reopensAt: null, launchToStateMs: null, editedAttr: null },
   vscode: { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },
   "github-desktop": { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },
   whatsapp: { minWidth: 800, reopensAt: null, launchToStateMs: null, editedAttr: null },
-  claude: { minWidth: null, reopensAt: "AW2724HF -182,-990 800×600", launchToStateMs: 1501, editedAttr: null },
-  chatgpt: { minWidth: 480, reopensAt: "AW2724HF -182,-990 800×600", launchToStateMs: 2433, editedAttr: null },
-  kokobrain: { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },
-  todoist: { minWidth: null, reopensAt: "AW2724HF -242,-996 1920×930", launchToStateMs: 2094, editedAttr: null },
+  claude: { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },
+  chatgpt: { minWidth: 480, reopensAt: "AW2724HF -182,-990 800×600", launchToStateMs: 2232, editedAttr: null },
+  kokobrain: { minWidth: null, reopensAt: "Built-in Retina Display 0,87 1470×869", launchToStateMs: 1601, editedAttr: null },
+  todoist: { minWidth: 400, reopensAt: "AW2724HF -242,-996 1920×930", launchToStateMs: 1804, editedAttr: null },
   kitty: { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },
   "koko-e2e-window": { minWidth: null, reopensAt: null, launchToStateMs: null, editedAttr: null },
 };
 
-export const probedChrome = { newWindowWithin10s: null, appleScriptSees: null };
+export const probedChrome = { newWindowWithin10s: true, appleScriptSees: true };
