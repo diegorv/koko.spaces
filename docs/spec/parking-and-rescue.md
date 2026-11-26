@@ -86,6 +86,10 @@ When you switch several times quickly, a newer restore or park of a window repla
 
 Evidence: `Sources/KokoPlatform/Engine/EffectDispatcher.swift:154-170`, `EngineDispatchTests."switches 1, 2, 1, 2 back to back end on workspace 2's desk, only each window's latest pending move runs, and the last focus is workspace 2's"`, `EngineDispatchTests."a newer focus in one app drops the pending focus of another app"`. Hand check: release gate item 4 (`.scratch/mvp-01-one-display/spec.md:400`), recorded as passed in `.scratch/mvp-01-one-display/ledger.md:131`; ten fast switches on the main display in `.scratch/mvp-01-hardening/issues/05-parked-positions-on-this-mac.md` Comments (re-check)
 
+### A foreground activation supersedes waiting focus across apps
+
+Audit-hardening Issue 20 must discard an older waiting focus or activation of koko across all dispatcher lanes as soon as the Engine accepts the qualifying foreground choice. Invalidate the waiting call before the first persistence suspension, since another app's restore can finish during that write and free its lane. Continue every required restore and park in its existing order. An unrelated window move leaves pending focus alone. A focus or activation that already entered the native window system may finish. [Qualification and expected calls](switching-and-show-all.md#a-newer-foreground-choice-keeps-the-keyboard)
+
 ### A failed move is logged and not retried
 
 `corner case` · `tested`

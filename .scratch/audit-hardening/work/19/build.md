@@ -1,0 +1,7 @@
+# Issue 19 foreground focus contract
+
+The switching spec now specifies the source, target and order that let an accepted foreground choice supersede waiting focus. Its eight fake-window-system sequences cover stale observations and activations, coalesced scans, confirmation with no focus-state delta, background AX notifications, feedback from a native call, queued activation of koko and a call already issued. The parking spec sets the cancellation point before persistence and preserves pending moves across app lanes.
+
+This follows the existing rules for activation of a shown member, explicit focus, latest queued focus and stale activation after a switch. The new contract extends that ordering to a confirmed foreground activation. Ambiguous events keep their existing behavior. A same-app AX-only notification and an activation indistinguishable from koko's own outstanding feedback can leave an older focus waiting. These limits avoid introducing another focus preference or requiring a new owner policy decision.
+
+Verified the examples against the trigger sources, replacement-scan ordering, the shown-member activation branch, dispatcher lanes, persistence suspension and the existing stale-park check. Verified the links and diff locally. Issue 20 owns the implementation and deterministic regressions. The owner hand check covers real notification order and foreground PID/window corroboration.

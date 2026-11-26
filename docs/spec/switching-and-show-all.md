@@ -170,6 +170,31 @@ The focus koko gives after a switch makes macOS report an activation. That windo
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:30-34`, `EngineDispatchTests` "after a switch, the activation that koko's own focus causes starts no further switch"
 
+### A newer foreground choice keeps the keyboard
+
+Audit-hardening Issue 19 defines the following contract for Issue 20. If a switch or explicit focus request still has a focus call waiting, an accepted activation of a different shown window can supersede it. This also applies when a switch to an empty workspace has queued activation of koko.
+
+For this rule, the Engine needs both a macOS app-activation notification received **after** the pending focus request and a subsequent observation confirming the notified PID is frontmost with a focused window whose PID and window ID match a tracked, shown member. Apply the existing stale-activation check first. Keep the notification's original order and PID through replacement scans. An ordinary scan or a losing app's AX notification can request another scan without making earlier evidence newer or changing which app supplied it. A newer app-activation notification supersedes the earlier candidate. Accept the qualifying activation even when the preceding observation has already recorded the same focused window.
+
+AX main-window and focused-window notifications alone carry insufficient evidence of foreground intent. They keep their normal focus bookkeeping. A missing window, a mismatched PID, a parked or untracked target, or an observation by itself gives no authority under this rule. A same-app click that produces only AX notifications can therefore leave an earlier focus pending.
+
+Treat a notification matching an outstanding activation issued by koko as possible feedback. Match by **app PID** because a native focus call activates that app and it may initially report another of its windows. Keep at most one such expectation per PID. Consume it on the first corresponding app-activation notification, including one delivered after the call returns. A confirmed activation of a different frontmost app after the call finishes also clears the old expectation. Discard outstanding evidence when observation services stop. Capture this attribution when the notification is received and carry it through any replacing scan. A queued call that has never been issued creates no feedback expectation. An activation of koko itself supplies no tracked shown window. If an owner activates the same app and the notification is indistinguishable from outstanding feedback, keep the pending request. No elapsed-time guess establishes user input.
+
+The following sequences specify the expected fake-window-system calls. A and B are shown, tracked windows of different apps. Hold A's restore so its later `focus(A)` stays queued. Release the restore and drain the dispatcher after each sequence.
+
+| Events in Engine order | Expected calls |
+|---|---|
+| Explicit focus A, then an observation reporting the previously focused B | Finish A's restore and call `focus(A)` once. |
+| B's app activation is received, then a switch requests A, then a replacement scan confirms B | Keep the switch's focus A. If the switch parked B, apply the existing stale-scan rejection. |
+| Switch requests A, then B's app activates and a fresh scan confirms B | Finish the restore. Never call the queued `focus(A)`. No extra focus call for B is needed. |
+| Same sequence, with the observation setting the core's focus to B before the activation is accepted | Same calls, even when accepting B changes no stored focus value. A background AX notification replacing B's scan gives the same result when the new scan confirms B. |
+| Background app sends an AX main- or focused-window notification, then a scan sees B | Keep `focus(A)`. Also keep it when B's app-activation notification is followed by a scan naming another frontmost PID. |
+| A prior native focus of B was issued, focus A is now queued, and B's corresponding app-activation notification arrives | Consume B's feedback. Keep `focus(A)`. |
+| Activation of koko is queued behind a held native call on its lane, then a newer foreground B qualifies | Finish the held call. Never invoke the queued `activateKoko()`. |
+| B qualifies after `focus(A)` has already entered the window system | The existing call may finish. Do not issue a compensating focus call. |
+
+The owner hand check is to use ⌘Tab between two apps with shown windows, then repeat with a focus requested by koko. Check which app supplied the workspace notification, whether the scan confirms its frontmost PID and window, and whether a losing-app notification replaces the scan. Issue 20's deterministic tests cover the controlled queue ordering. The notification sequence for these cases still needs verification on the Mac. [A real ⌘Tab](../manual-checks.md#9-a-real-tab)
+
 ### Rapid switches end on the last one
 
 `core` · `tested` · `hand-checked`
