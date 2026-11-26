@@ -21,7 +21,7 @@ export type KokoLife = {
   quit(): Promise<void>;
   launch(): Promise<void>;
   /** Waits until `koko ping` says ready and trusted, then runs `afterLaunch`. */
-  waitReady(capMs?: number): Promise<void>;
+  waitReady(capMs?: number, runHooks?: boolean): Promise<void>;
   pingRaw(): Promise<string>;
   stateJson(): Promise<string>;
   /** Run after every `waitReady`; Issue 04 adds the hotkey canary. */
@@ -38,8 +38,11 @@ export function makeKokoLife(o: { proc: Proc; paths: Paths; clock: Clock }): Kok
 
   async function isRunning(): Promise<boolean> {
     const r = await proc.run(["osascript", "-e", `application id "${kokoBundleId}" is running`], { timeoutMs: 5_000 });
-    if (r.exit !== 0) throw new Error(`cannot tell whether koko runs: ${r.stderr.trim()}`);
-    return r.stdout.trim() === "true";
+    const state = r.stdout.trim();
+    if (r.exit !== 0 || r.timedOut || r.signal !== null || !["true", "false"].includes(state)) {
+      throw new Error(`cannot tell whether koko runs: ${r.stderr.trim() || state}`);
+    }
+    return state === "true";
   }
 
   async function ping(): Promise<{ exit: number | null; stdout: string }> {
@@ -79,7 +82,7 @@ export function makeKokoLife(o: { proc: Proc; paths: Paths; clock: Clock }): Kok
       if (r.exit !== 0) throw new Error(`open ${paths.kokoApp} failed: ${r.stderr.trim()}`);
     },
 
-    async waitReady(capMs = 15_000) {
+    async waitReady(capMs = 15_000, runHooks = true) {
       let last = "";
       const ready = await until(
         async () => {
@@ -96,7 +99,7 @@ export function makeKokoLife(o: { proc: Proc; paths: Paths; clock: Clock }): Kok
         { everyMs: pollMs, capMs, what: "koko ping to say ready and trusted", clock },
       );
       if (!ready.ok) throw new Error(`koko was not ready and trusted within ${capMs / 1000} s; last ping: ${last === "" ? "no answer" : last}`);
-      for (const hook of afterLaunch) await hook();
+      if (runHooks) for (const hook of afterLaunch) await hook();
     },
 
     async pingRaw() {

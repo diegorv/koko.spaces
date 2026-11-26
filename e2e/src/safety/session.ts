@@ -10,7 +10,8 @@ import type { Proc } from "../core/proc";
 import type { Ports, Scenario, T, Verdict } from "../dsl/scenario";
 import type { RunReport, ScenarioResult } from "../report/model";
 import { recover } from "./recovery-scope";
-import { backup } from "./backup";
+import { RecoveryProgress } from "./recovery-progress";
+import { backup, currentFiles, sha256 } from "./backup";
 import { moveAside, removeKokoFile, writeAtomic } from "./fs";
 import type { KokoLife } from "./koko-life";
 import { lstartOf, takeLock } from "./lock";
@@ -19,7 +20,7 @@ import type { Paths } from "./paths";
 import { preflight, type PreflightCheck } from "./preflight";
 import type { Entry } from "../drivers/registry";
 import type { RehomeRecord } from "./rehome";
-import { arrangementOf, makeExecutor, inspectBackup, rehomeFile, RestoreFile, restorePlan, runPlan, stepLines, type ExecDeps, type PlanMode, type RestoreEntry, type Sink } from "./restore";
+import { arrangementOf, makeExecutor, inspectBackup, rehomeFile, RestoreFile, restorePlan, runPlan, stepLines, recoveryResult, type ExecDeps, type PlanMode, type RestoreEntry, type Sink } from "./restore";
 import { seedSettings, type SeedFacts, type SeedTemplate } from "./seed";
 import type { SignalName } from "./signals";
 
@@ -103,6 +104,7 @@ export type SessionOutcome =
       signal: SignalName | null;
       facts: string[];
       teardown: string[];
+      recovery: RunReport["recovery"];
       leftovers: RunReport["leftovers"];
       banners: string[];
     };
@@ -112,6 +114,7 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : String
 export function createSession(d: SessionDeps): {
   run(): Promise<SessionOutcome>;
   abort(reason: string, signal?: SignalName): void;
+  inputMayBeHeld(held: boolean): void;
   /** The registry's `persist` (drivers/wire.ts): refused before the run has opened its restore file. */
   putRegistry(entries: Entry[]): Promise<void>;
 } {
@@ -130,17 +133,29 @@ export function createSession(d: SessionDeps): {
     writeAtomic(path, JSON.stringify(out, null, 2));
   }
 
+  function assertExperimental(): void {
+    owner.assertActive();
+    if (guard.abortReason != null) throw new Error(guard.abortReason);
+  }
+
   async function launch(): Promise<void> {
+    assertExperimental();
+    restoreFile?.record({ suiteKoko: null, kokoStoppedBySuite: false });
     await koko.launch();
+    assertExperimental();
     await koko.waitReady();
+    assertExperimental();
+    const identity = await koko.pid();
+    assertExperimental();
+    restoreFile?.record({ suiteKoko: identity, kokoStoppedBySuite: false });
   }
 
   /** koko quit, the run's state removed, the seed written while koko is quit (it reads settings once), then koko ready unless `launch` is false. */
   async function freshStart(o: { launch: boolean } = { launch: true }): Promise<void> {
-    owner.assertActive();
+    assertExperimental();
     if (settings === null) throw new Error("no backup is held: a fresh start needs the session's backup (a scenario that resets koko itself declares needs.backup)");
     await koko.quit();
-    owner.assertActive();
+    assertExperimental();
     for (const name of ["state.json", "snapshot.json"]) if (existsSync(join(paths.kokoFolder, name))) removeKokoFile(paths, name, d.runId);
     writeAtomic(join(paths.kokoFolder, "settings.json"), JSON.stringify(settings, null, 2));
     if (o.launch) await launch();
@@ -172,8 +187,6 @@ export function createSession(d: SessionDeps): {
     const sink: Sink = { leftovers: { ownerWindowsNotRehomed: [], appsNotRelaunched: [], settingsNotRestored: [], restoreMismatch: [], other: [] }, banners: [] };
     let failure: string | null = null;
     let scenarios: ScenarioResult[] = [];
-    // The run quit the owner's running koko; until the manifest exists, only this knows to relaunch it.
-    let quitOwnersKoko = false;
     try {
       if (d.selected.some((s) => s.start.kind !== "nothing" || s.needs?.backup === true) && owner.aborting === null) {
         await readBaselines(paths.baselineBefore);
@@ -181,9 +194,16 @@ export function createSession(d: SessionDeps): {
         const kokoWasRunning = await koko.isRunning();
         // Quitting unparks every window, so the record is read first; it is written with the backup.
         const record = kokoWasRunning && d.recordDesk !== undefined ? await d.recordDesk() : null;
+        if (kokoWasRunning) {
+          if (record) {
+            const bytes = JSON.stringify(record, null, 2);
+            writeAtomic(join(paths.pending, "pre-quit-desk.json"), bytes);
+            file.record({ ownerKoko: true, preQuitDeskSha: sha256(bytes) });
+          } else file.record({ ownerKoko: true });
+        }
         await koko.quit();
-        quitOwnersKoko = kokoWasRunning;
-        owner.assertActive();
+        if (kokoWasRunning) file.record({ kokoStoppedBySuite: true });
+        assertExperimental();
         await readBaselines(paths.baselineAfter);
         await boundary("quit");
         const extra = record === null ? [] : [{ name: rehomeFile, data: JSON.stringify(record, null, 2) }];
@@ -191,12 +211,13 @@ export function createSession(d: SessionDeps): {
         await file.add({ kind: "koko-files", backup: paths.backup, kokoWasRunning });
         guard.backupHeld = true;
         await boundary("backup");
-        owner.assertActive();
+        assertExperimental();
         const seeded = seedSettings(ownerSettings(), templates);
         settings = seeded.settings;
         seed = seeded.seed;
         writeAtomic(paths.seedFile, JSON.stringify(seed, null, 2));
         if (owner.aborting === null) await freshStart();
+        file.record({ runFiles: currentFiles(paths) });
         await boundary("fresh-start");
       }
       if (owner.aborting === null) {
@@ -211,7 +232,7 @@ export function createSession(d: SessionDeps): {
             launch,
             ping: () => koko.pingRaw(),
             state: () => koko.stateJson(),
-            persist: (e) => { owner.assertActive(); return file.add(e); },
+            persist: (e) => { assertExperimental(); return file.add(e); },
           },
         };
         scenarios = await d.runScenarios({
@@ -221,6 +242,7 @@ export function createSession(d: SessionDeps): {
             fresh = false;
           },
           shouldStop() {
+            if (guard.abortReason != null) return owner.aborting ?? guard.abortReason;
             lock.heartbeat(clock.now());
             if (owner.aborting === null && existsSync(paths.stop)) {
               // The STOP file retires with the run, so it never stops the next one.
@@ -238,6 +260,7 @@ export function createSession(d: SessionDeps): {
       }
     } catch (e) {
       failure = message(e);
+      owner.abort(failure);
       sink.leftovers.other.push(`the run stopped: ${failure}`);
     }
 
@@ -245,24 +268,42 @@ export function createSession(d: SessionDeps): {
     // still changes the desk. That wait is bounded by the step's own timeouts (each proc call's `timeoutMs`,
     // each poll's `capMs`); input is refused from the abort on, and the in-flight input gets 5 s below.
     watching.abort();
+    guard.abortReason = owner.aborting ?? "the experimental run has finished";
     const aborted = owner.aborting !== null && owner.aborting !== "STOP file";
     const mode: PlanMode = aborted ? "abort" : "teardown";
-    if (aborted) await until(async () => (owner.inFlight === 0 ? true : undefined), { everyMs: 50, capMs: 5_000, what: "the input in flight to end", clock });
-    guard.arrangementArgs = arrangementOf(file.doc);
-    const stored = inspectBackup(paths);
-    const plan = restorePlan(file.doc, stored, mode);
-    // With no backup the owner's files were never touched, so the plan has no koko-files step and no relaunch.
-    if (quitOwnersKoko && !plan.some((s) => s.kind === "koko-files")) plan.splice(plan.length - 1, 0, { kind: "relaunch-koko", text: "relaunch koko and wait until it is ready and trusted" });
-    const execute = makeExecutor({ paths, proc, koko, guard, sink, restoreFile: file, releaseInput: d.releaseInput, caffeinate, closeWindow: d.closeWindow, quitApp: d.quitApp, relaunchApp: d.relaunchApp, chromeTitles: d.chromeTitles, rehome: d.rehome });
-    const lines = await recover(() => runPlan(plan, execute), "replay");
-    guard.backupHeld = false;
+    let recovery: RunReport["recovery"];
+    let teardown: string[];
+    let attemptedRelease = false;
+    const release = d.releaseInput && (async () => { attemptedRelease = true; await d.releaseInput!(); if (file.doc.inputMayBeHeld) file.record({ inputMayBeHeld: false }); });
+    try {
+      if (aborted) await until(async () => (owner.inFlight === 0 ? true : undefined), { everyMs: 50, capMs: 5_000, what: "the input in flight to end", clock });
+      guard.arrangementArgs = arrangementOf(file.doc);
+      const stored = inspectBackup(paths);
+      const plan = restorePlan(file.doc, stored, mode);
+      const progress = RecoveryProgress.for(file, plan);
+      const execute = makeExecutor({ paths, proc, koko, guard, sink, restoreFile: file, progress, releaseInput: release, caffeinate, closeWindow: d.closeWindow, quitApp: d.quitApp, relaunchApp: d.relaunchApp, chromeTitles: d.chromeTitles, rehome: d.rehome });
+      const lines = await recover(() => runPlan(plan, execute, progress), "replay");
+      recovery = lines.map(recoveryResult);
+      teardown = lines.flatMap(stepLines);
+    } catch (e) {
+      let why = message(e);
+      if (release && !attemptedRelease) {
+        try { await recover(release, "replay"); } catch (releaseError) { why += `; input release failed: ${message(releaseError)}`; }
+      }
+      const action = "Inspect pending/ and run bun run e2e:restore --dry-run";
+      recovery = [{ stage: "replay", target: "owner-state recovery", category: "essential", status: "failed", message: why, action }];
+      teardown = [`✘ owner-state recovery: ${why}. ${action}`];
+    } finally {
+      guard.backupHeld = false;
+    }
     return {
       kind: "ran",
       scenarios,
       abortReason: owner.aborting ?? failure,
       signal,
       facts: pre.facts,
-      teardown: lines.flatMap(stepLines),
+      teardown,
+      recovery,
       leftovers: sink.leftovers,
       banners: sink.banners,
     };
@@ -270,11 +311,17 @@ export function createSession(d: SessionDeps): {
 
   return {
     run,
+    inputMayBeHeld(held) {
+      if (guard.abortReason != null) return;
+      if (!restoreFile) throw new Error("input needs a durable run record");
+      restoreFile.record({ inputMayBeHeld: held });
+    },
     abort(reason, sig) {
       signal ??= sig ?? null;
       owner.abort(reason);
     },
     async putRegistry(entries) {
+      if (guard.abortReason != null) throw new Error("the recovery record is closed to new registry entries");
       if (restoreFile === null) throw new Error("the registry wrote before the run opened its restore file");
       await restoreFile.putRegistry(entries);
     },

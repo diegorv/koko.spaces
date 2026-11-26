@@ -158,6 +158,10 @@ If an interruption, a missing completion record, a partially applied stage or a 
 
 The owner may explicitly resolve a specific stage of a specific run by **confirming a manual repair** or **accepting its current state**. Record which choice they made and their reason or evidence. This input-free record resolves only the named obligation and preserves the original run verdict. Each dependent stage still needs its own safety prerequisites or separate manual resolution. Accepting a closed app leaves its unmatched windows pending. Retire only after every applicable essential stage has verified completion or an explicit manual resolution. A failed retirement is retried on its own. Leave completed files, defaults, displays, settings, apps and windows untouched.
 
+After a crash, standalone recovery checks the saved display arrangement, system settings, owner-app readiness and window placements against current observations. An unexplained difference stays pending for a named resolution. Koko's recorded process ID and start time identify the suite instance that recovery may quit, and a verified suite quit permits reopening a previously running Koko. A partial input-release receipt keeps release pending for manual resolution.
+
+Run `bun run e2e:restore --dry-run` to inspect the numbered stages. To document a correction, use `bun run e2e:restore --resolve RUN STAGE repair "what I checked"`. To keep the current state, use `accept` in place of `repair`. The command records one decision in the pending run, prints the remaining obligations and retires the record when all essential work is settled. Inspect the history and optional leftovers in `done/<run>/restore.json` after retirement. The original Markdown and JSON run reports keep the verdict of the original attempt.
+
 | Worked outcome | What the owner sees |
 |---|---|
 | All scenarios pass, but an owner window cannot be matched | Scenario counts still show all passed. The run reports FAIL/1, names the window and keeps re-homing pending. |

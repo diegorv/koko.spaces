@@ -412,11 +412,14 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
     },
 
     /** Puts back an owner app the suite quit: `open -g -b`, then a first window. */
-    async relaunch(entry: { app: AppKey; bundleId: string }): Promise<{ ok: true } | { check: string }> {
+    async relaunch(entry: { app: AppKey; bundleId: string }, verifyOnly = false): Promise<{ ok: true } | { check: string }> {
       const row = catalog[entry.app];
       refuseProtected(row, "relaunched");
       if (row.quit === "never") throw new AppRefused(`${row.name} is never relaunched`);
-      await runRecipe(row, ["open", "-g", "-b", entry.bundleId]);
+      if (row.bundleId !== entry.bundleId) throw new AppRefused(`wrong bundle for ${row.name}`);
+      if ((await kh.windows({})).some((w) => w.bundle === entry.bundleId && w.layer === 0)) return { ok: true };
+      if (verifyOnly) return { check: `${row.name} has no verified ready window; leave its current state untouched` };
+      if ((await pidsOf(entry.bundleId)).length === 0) await runRecipe(row, ["open", "-g", "-b", entry.bundleId]);
       const seen = await wait(
         async () => ((await kh.windows({})).some((w) => w.bundle === entry.bundleId && w.layer === 0) ? true : undefined),
         relaunchCapMs,

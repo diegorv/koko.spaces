@@ -52,7 +52,7 @@ describe("restore file", () => {
     mkdirSync(mac.paths.pending, { recursive: true });
     const file = RestoreFile.open(mac.paths, "run-1", mac.clock);
     const onDisk = () => JSON.parse(readFileSync(mac.paths.restoreFile, "utf8")) as { runId: string; entries: RestoreEntry[] };
-    expect(onDisk()).toEqual({ runId: "run-1", schema: 1, createdAt: new Date(mac.clock.now()).toISOString(), entries: [] } as never);
+    expect(onDisk()).toEqual({ runId: "run-1", schema: 2, progress: { runId: "run-1", stages: null, history: [] }, createdAt: new Date(mac.clock.now()).toISOString(), entries: [] } as never);
     const entries: RestoreEntry[] = [
       { kind: "caffeinate", pid: 7, lstart: "x" },
       { kind: "macos-setting", domain: "com.apple.WindowManager", key: "EnableTilingByEdgeDrag", type: "bool", prior: null },
@@ -87,6 +87,7 @@ describe("restore plan", () => {
         "setting B",
         "setting A",
         "koko-files",
+        "koko-defaults",
         "relaunch-koko",
         "caffeinate",
         "retire",
@@ -253,7 +254,7 @@ describe("restoring koko's files", () => {
     });
   }
 
-  test("koko found running again before a rename is quit and the files are copied once more", async () => {
+  test("a spontaneous relaunch after displacement preserves evidence and refuses another installation", async () => {
     const r = await afterARun();
     const quitsBefore = r.mac.koko.quits;
     let relaunches = 0;
@@ -266,26 +267,11 @@ describe("restoring koko's files", () => {
     };
     const result = await r.execute(step(r.manifest));
     expect(relaunches).toBe(1);
-    expect(result.ok).toBe(true);
-    expect(r.mac.koko.quits - quitsBefore).toBe(2);
-    expect(r.mac.file("state.json")).toBe(ownerState);
-    expect(existsSync(join(r.mac.paths.displaced, "2"))).toBe(true);
-    expect(r.sink.leftovers.other).toEqual([]);
-
-    // When it comes back on the second attempt too, the restore says so.
-    const twice = await afterARun();
-    // Once per attempt: each attempt displaces into a new folder.
-    let triggeredFor = 0;
-    twice.mac.onArgv = (argv) => {
-      const attempt = existsSync(twice.mac.paths.displaced) ? readdirSync(twice.mac.paths.displaced).length : 0;
-      if (argv[2] === isRunningScript && installing(twice.mac) && attempt > triggeredFor) {
-        triggeredFor = attempt;
-        twice.mac.koko.running = true;
-      }
-    };
-    const failed = await twice.execute(step(twice.manifest));
-    expect(failed.ok).toBe(false);
-    expect(twice.sink.leftovers.other).toEqual(["koko relaunched during the restore"]);
+    expect(result.ok).toBe(false);
+    expect(result.line).toContain("manual resolution");
+    expect(r.mac.koko.quits - quitsBefore).toBe(1);
+    expect(existsSync(join(r.mac.paths.displaced, "2"))).toBe(false);
+    expect(existsSync(r.mac.paths.pending)).toBe(true);
   });
 });
 
@@ -352,9 +338,8 @@ describe("macOS settings and the arrangement", () => {
 
 describe("a crash", () => {
   test("a crash at each step boundary of a session leaves a pending folder that the restore puts back byte for byte", async () => {
-    // Before the backup koko is still running; after koko's quit and before the backup finished, nothing
-    // records that it ran, so the restore leaves it quit (the owner relaunches it).
-    const runningAfter: Record<Boundary, boolean> = { locked: true, "baseline-before": true, quit: false, backup: true, "fresh-start": true, scenarios: true };
+    // The durable readiness obligation predates the first quit, even when no manifest was published.
+    const runningAfter: Record<Boundary, boolean> = { locked: true, "baseline-before": true, quit: true, backup: true, "fresh-start": true, scenarios: true };
     for (const at of Object.keys(runningAfter) as Boundary[]) {
       const mac = new FakeMac();
       await crashAt(mac, at);
@@ -390,7 +375,7 @@ describe("relaunching the owner's apps and re-homing", () => {
     const r = await withRecord();
     const doc = { schema: 1 as const, runId: "run-1", createdAt: "", entries: [{ kind: "caffeinate", pid: 7, lstart: "x" } as RestoreEntry, relaunchVscode] };
     const plan = restorePlan(doc, { manifest: r.manifest }, "teardown");
-    expect(plan.map((s) => s.kind)).toEqual(["release-input", "koko-files", "relaunch-koko", "relaunch-app", "rehome", "caffeinate", "retire"]);
+    expect(plan.map((s) => s.kind)).toEqual(["release-input", "koko-files", "koko-defaults", "relaunch-koko", "relaunch-app", "rehome", "caffeinate", "retire"]);
     // With no record in the backup there is nothing to re-home from.
     expect(restorePlan(doc, { manifest: { ...r.manifest, extra: [] } }, "teardown").map((s) => s.kind)).not.toContain("rehome");
 
@@ -427,7 +412,7 @@ describe("relaunching the owner's apps and re-homing", () => {
     const r = await withRecord();
     const doc = { schema: 1 as const, runId: "run-1", createdAt: "", entries: [suitePid, relaunchWhatsapp] };
     const plan = restorePlan(doc, { manifest: r.manifest }, "abort");
-    expect(plan.map((s) => s.kind)).toEqual(["release-input", "quit-apps", "koko-files", "relaunch-koko", "relaunch-app", "rehome", "retire"]);
+    expect(plan.map((s) => s.kind)).toEqual(["release-input", "quit-apps", "koko-files", "koko-defaults", "relaunch-koko", "relaunch-app", "rehome", "retire"]);
     let rehomed = 0;
     const quit: unknown[] = [];
     const before = r.mac.calls.length;
@@ -568,7 +553,7 @@ describe("relaunching the owner's apps and re-homing", () => {
 
     const running = await cli();
     expect(running.code).toBe(0);
-    expect(running.out).toContain("  4. re-home the owner's windows from the record in the backup");
+    expect(running.out).toContain("  5. re-home the owner's windows from the record in the backup");
     expect(running.out.filter((l) => l.startsWith("re-home:"))).toEqual(['re-home: zone Terminal window 1 into zone 1 of "Code"', "re-home: Visual Studio Code: window gone"]);
     // The CLI link or the app binary it resolves to.
     const isKoko = (c: string[]) => c[0]?.endsWith("/koko") === true;
@@ -646,7 +631,7 @@ describe("re-homing's failures and wiring", () => {
     expect(RestoreFile.read(r.mac.paths)?.filesRestored).toBe(true);
   });
 
-  test("e2e:restore re-homes with the real runRehome, kh and koko driver behind the real guard", async () => {
+  test("standalone checks the owner window with the real drivers and leaves an unexplained move pending", async () => {
     const desk = new FakeDesk();
     desk.put(1, { key: 1, windowID: 11, pid: 501, bundleId: "com.apple.Terminal", app: "Terminal", title: "secret-title", zoneNumber: 1, display: mainKey });
     const rec = await recordOwnerDesk(desk.koko(), desk.kh, desk.mac.clock);
@@ -663,10 +648,11 @@ describe("re-homing's failures and wiring", () => {
     const out: string[] = [];
     // --yes: the run's own koko files are newer than the fake's frozen heartbeat.
     const code = await restoreCli(["--yes"], { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
-    expect(desk.mutations()).toEqual(["zone 1 --window 1"]);
-    expect(out).toContain("✔ the owner's windows re-homed");
-    expect(out).toContain('  zone Terminal window 1 into zone 1 of "Code": done');
-    expect(code).toBe(0);
+    expect(desk.mutations()).toEqual([]);
+    expect(term.placement).toBe("free");
+    expect(out.join("\n")).toContain("--resolve run-1 rehome");
+    expect(code).toBe(1);
+    expect(existsSync(mac.paths.pending)).toBe(true);
     for (const l of out) expect(l).not.toContain("secret-title");
   });
 
@@ -838,7 +824,8 @@ describe("verified recovery inputs", () => {
     mac.defaultsImportFailure = true;
     const at = mac.calls.length;
     const lines = await runPlan(restorePlan(null, { manifest: r.manifest }, "restore-cli"), r.execute);
-    const line = lines.find((l) => l.step.kind === "koko-files");
+    expect(lines.find((l) => l.step.kind === "koko-files")?.ok).toBe(true);
+    const line = lines.find((l) => l.step.kind === "koko-defaults");
     expect(line?.ok).toBe(false);
     expect(line?.line).toContain("defaults import");
     expect(line?.line).toContain(mac.paths.displaced);

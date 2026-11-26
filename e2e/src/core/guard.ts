@@ -198,7 +198,7 @@ export function classify(argv: readonly string[], ctx: GuardContext): Classifica
     const ok = force === "--force" && sign === "--sign" && identity === "-" && target !== undefined && rest.length === 0 && target.endsWith(".app") && inE2eBuild(target);
     return ok ? { allow: true } : refuse("codesign-shape", "codesign only ad-hoc signs an app bundle in e2e/.build");
   }
-  if (program === "plutil" && args.some((a) => plutilWrites.has(a))) return refuse("plutil-write", "plutil may only read a plist");
+  if (program === "plutil" && args.some((a) => plutilWrites.has(a)) && !Bun.deepEquals(args, ["-convert", "json", "-o", "-", "-"])) return refuse("plutil-write", "plutil may only read a plist");
 
   if (shells.has(program) && args.some((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a))) {
     return refuse("shell-string", `${program} -c runs a command string whose argv cannot be classified`);

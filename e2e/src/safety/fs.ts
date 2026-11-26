@@ -15,7 +15,12 @@ function writeSynced(path: string, data: string | Uint8Array, mode?: number): vo
   try {
     // openSync's mode passes through the umask and is ignored when the file exists.
     if (mode !== undefined) fchmodSync(fd, mode);
-    writeSync(fd, typeof data === "string" ? Buffer.from(data) : data);
+    const bytes = typeof data === "string" ? Buffer.from(data) : data;
+    for (let at = 0; at < bytes.length;) {
+      const written = writeSync(fd, bytes, at, bytes.length - at);
+      if (written === 0) throw new Error(`short write to ${path}`);
+      at += written;
+    }
     fsyncSync(fd);
   } finally {
     closeSync(fd);
@@ -27,6 +32,8 @@ export function writeAtomic(path: string, data: string): void {
   const tmp = `${path}.tmp`;
   writeSynced(tmp, data);
   renameSync(tmp, path);
+  const parent = openSync(dirname(path), "r");
+  try { fsyncSync(parent); } finally { closeSync(parent); }
 }
 
 /** Copies the bytes and the mode, fsynced. */

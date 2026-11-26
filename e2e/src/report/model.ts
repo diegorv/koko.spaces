@@ -64,10 +64,21 @@ export type Selection = {
 
 export type AsBuiltLine = { scenario: string; check: string; expect: string; actual: string; ref: string; status: Status };
 
+export type RecoveryResult = {
+  stage: string;
+  target: string;
+  category: "essential" | "optional" | "retirement";
+  status: "complete" | "failed" | "skipped" | "manual";
+  message: string;
+  action: string | null;
+};
+
 export type RunReport = {
   schema: 1;
   runId: string;
   verdict: RunVerdict;
+  scenarioVerdict: RunVerdict;
+  recovery: RecoveryResult[];
   abortReason: string | null;
   banners: string[];
   header: {
@@ -111,6 +122,7 @@ export function makeReport(o: {
   filters: string[];
   scenarios: ScenarioResult[];
   abortReason: string | null;
+  recovery?: RecoveryResult[];
 }): RunReport {
   const counts: Record<Status, number> = { PASS: 0, FAIL: 0, CHECK: 0, SKIP: 0, INFO: 0 };
   for (const s of o.scenarios) counts[s.status]++;
@@ -121,10 +133,18 @@ export function makeReport(o: {
       ),
     ),
   );
+  const recovery = o.recovery ?? [];
+  const scenarioVerdict = runVerdict(o.scenarios, false);
+  const unresolved = (category: RecoveryResult["category"]) => recovery.some((r) => r.category === category && (r.status === "failed" || r.status === "skipped"));
+  const verdict = o.abortReason !== null ? "ABORTED"
+    : scenarioVerdict === "FAIL" || unresolved("essential") ? "FAIL"
+    : unresolved("retirement") ? "CHECK" : scenarioVerdict;
   return {
     schema: 1,
     runId: o.runId,
-    verdict: runVerdict(o.scenarios, o.abortReason !== null),
+    verdict,
+    scenarioVerdict,
+    recovery,
     abortReason: o.abortReason,
     banners: [],
     header: {

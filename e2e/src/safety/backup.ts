@@ -81,6 +81,17 @@ export function kokoFolderFiles(paths: Paths): { files: string[]; skipped: strin
   return { files: files.sort(), skipped };
 }
 
+/** Preserve the run's last known file inventory so a missing or new entry also counts as drift. */
+export function currentFiles(paths: Paths): Record<string, string> {
+  const folder = lstatSync(paths.kokoFolder, { throwIfNoEntry: false });
+  if (folder && !folder.isDirectory()) throw new Error(`${paths.kokoFolder} is not a directory`);
+  const { files, skipped } = kokoFolderFiles(paths);
+  return Object.fromEntries([
+    ...files.map((name) => [name, sha256OfFile(join(paths.kokoFolder, name))]),
+    ...skipped.map((name) => [name, "non-regular"]),
+  ]);
+}
+
 export async function backup(o: {
   paths: Paths;
   proc: Proc;

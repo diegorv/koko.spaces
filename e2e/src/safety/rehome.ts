@@ -276,7 +276,11 @@ export function noneRehomed(record: RehomeRecord | null, reason: string): string
  * joined window and display against the record. A refusal lists its window and goes on; koko stopping or
  * the cap ends the steps, and the check after them lists what is left.
  */
-export async function runRehome(d: { koko: RehomeKoko; kh: RehomeKh; clock: Clock }, record: RehomeRecord | null, relaunch: Relaunch[]): Promise<RehomeOutcome> {
+function unknownDisplays(record: RehomeRecord, why: string): string[] {
+  return record.displays.flatMap((d) => d.shownWorkspace ? [`display ${d.key}: want "${d.shownWorkspace.name}" shown, have unknown (${why})`] : []);
+}
+
+export async function runRehome(d: { koko: RehomeKoko; kh: RehomeKh; clock: Clock }, record: RehomeRecord | null, relaunch: Relaunch[], verifyOnly = false): Promise<RehomeOutcome> {
   if (record === null) return { teardown: [], notRehomed: ["no re-home record"], other: [] };
   const { koko, kh, clock } = d;
   // The spec's "90 s in all": the waits for koko and the apps count too.
@@ -300,7 +304,7 @@ export async function runRehome(d: { koko: RehomeKoko; kh: RehomeKh; clock: Cloc
   );
   if (!ready.ok) {
     const reason = `koko was not ready and trusted within ${readyCapMs / 1000} s`;
-    return { teardown: [`re-homing skipped: ${reason}`], notRehomed: noneRehomed(record, reason), other };
+    return { teardown: [`re-homing skipped: ${reason}`], notRehomed: noneRehomed(record, reason), other: unknownDisplays(record, reason) };
   }
 
   let live: KokoState;
@@ -318,7 +322,7 @@ export async function runRehome(d: { koko: RehomeKoko; kh: RehomeKh; clock: Cloc
   } catch (e) {
     if (!kokoStopped(e)) throw e;
     teardown.push(`re-homing stopped before its first step: ${message(e)}`);
-    return { teardown, notRehomed: noneRehomed(record, "koko stopped answering"), other };
+    return { teardown, notRehomed: noneRehomed(record, "koko stopped answering"), other: unknownDisplays(record, "koko stopped answering") };
   }
   const plan = planRehome(record, live, joinRecord(record, live, relaunched));
   for (const line of plan.info) teardown.push(`info: ${line}`);
@@ -394,7 +398,9 @@ export async function runRehome(d: { koko: RehomeKoko; kh: RehomeKh; clock: Cloc
     }
   }
 
-  for (const [i, s] of plan.steps.entries()) {
+  // On standalone recovery an owner's intervening move cannot be distinguished from a suite move.
+  // Join and check the current desk below; only the original session may apply planned corrections.
+  for (const [i, s] of (verifyOnly ? [] : plan.steps).entries()) {
     if (clock.now() - started >= totalCapMs) {
       stoppedAt = i;
       stopReason = `re-homing ran out of its ${totalCapMs / 1000} s`;

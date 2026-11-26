@@ -6,7 +6,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Priority:** P1
 
@@ -20,14 +20,15 @@ Ship after the short essential-recovery decision; it does not wait for retry imp
 
 ## Acceptance criteria
 
-- [ ] Preserve structured recovery outcomes through the session, report and process exit instead of deriving success from diagnostic strings.
-- [ ] Passing scenarios plus a failed essential recovery stage produce the unsuccessful overall result approved in Issue 05, including when recovery throws.
-- [ ] Keep scenario verdicts/counts separately visible, together with failed recovery steps, pending work and actionable leftovers in both Markdown and JSON reports.
-- [ ] Preserve abort precedence and signal exit semantics; do not overwrite the original abort reason with cleanup failures.
-- [ ] Distinguish optional cleanup leftovers from essential owner-state restoration according to Issue 05, retaining their diagnostics and the approved exit behavior.
-- [ ] Test the production runner's externally visible report and exit result with fake recovery failures, not only a standalone verdict helper.
+- [x] Preserve structured recovery outcomes through the session, report and process exit instead of deriving success from diagnostic strings.
+- [x] Passing scenarios plus a failed essential recovery stage produce the unsuccessful overall result approved in Issue 05, including when recovery throws.
+- [x] Keep scenario verdicts/counts separately visible, together with failed recovery steps, pending work and actionable leftovers in both Markdown and JSON reports.
+- [x] Preserve abort precedence and signal exit semantics; do not overwrite the original abort reason with cleanup failures.
+- [x] Distinguish optional cleanup leftovers from essential owner-state restoration according to Issue 05, retaining their diagnostics and the approved exit behavior.
+- [x] Test the production runner's externally visible report and exit result with fake recovery failures, not only a standalone verdict helper.
 
 ## Comments
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 09 to 06. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
+- 2026-11-26, local delivery with Issue 07: all criteria independently approved at `adfc6231` after the incomplete-release finding was reproduced and fixed. Seven initial runner reds and the review regression are green. Full suite: Swift 1,761; Bun 567 passed, one compiled native selftest skipped; TypeScript/build/lint passed. See [delivery evidence](../work/06/delivery.md). Local squash only; no push or live operations. Owner-only sign-offs on other issues remain pending.

@@ -209,6 +209,7 @@ export class FakeMac {
     const argv = req.cmd;
     this.calls.push(argv);
     this.onArgv?.(argv);
+    if (argv.join(" ") === "plutil -convert json -o - -") return answered(req.stdin ?? "");
     return this.answer(argv);
   };
 
@@ -236,7 +237,7 @@ export class FakeMac {
       return answered(`${JSON.stringify({ id: Number(args[2]), frame: { x: 40, y: 80, w: 800, h: 600 }, minimized: false, axFound: true })}\n`);
     }
     if (program?.endsWith("/kh") === true && a === "session") return answered(`${JSON.stringify(this.khSession)}\n`);
-    if (program?.endsWith("/kh") === true && a === "release-all") return answered(`${JSON.stringify({ released: [] })}\n`);
+    if (program?.endsWith("/kh") === true && a === "release-all") return answered(`${JSON.stringify({ released: ["ctrl", "alt", "cmd", "shift", "mouse"] })}\n`);
     if (program === "ps" && args[0] === "-A") return answered(this.psArgs.map((l) => `${l}\n`).join(""));
     if (program === "osascript") {
       const script = args[1] ?? "";
@@ -360,6 +361,7 @@ export class FakeMac {
       }
     }
     if (domain === "com.apple.WindowManager" && key !== undefined) {
+      if (verb === "export" && key === "-") return answered(JSON.stringify(Object.fromEntries(this.wm)));
       if (verb === "read") {
         const v = this.wm.get(key);
         return v === undefined ? answered("", 1, `The domain/default pair of (com.apple.WindowManager, ${key}) does not exist\n`) : answered(`${v}\n`);

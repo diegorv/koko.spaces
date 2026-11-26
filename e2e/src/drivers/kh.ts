@@ -203,7 +203,11 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
   }
 
   async function releaseAll(): Promise<string[]> {
-    return (await read<{ released: string[] }>(["release-all"])).released;
+    const { released } = await read<{ released: string[] }>(["release-all"]);
+    const required = ["ctrl", "alt", "cmd", "shift", "mouse"];
+    const missing = required.filter((target) => !Array.isArray(released) || !released.includes(target));
+    if (missing.length > 0) throw new KhFailed(`input release unconfirmed for ${missing.join(", ")}`, null);
+    return released;
   }
 
   async function displays(): Promise<KhDisplay[]> {

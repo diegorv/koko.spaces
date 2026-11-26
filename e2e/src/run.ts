@@ -139,7 +139,7 @@ export async function liveRun(o: {
   const write = (line: string) => (logFile === null ? pending.push(line) : appendFileSync(logFile, line));
   // Every record is logged when it ends, `ms` after it started; `at` is its start, to place a stray HID event.
   const log = (r: ProcLogRecord | OwnerPollRecord) => write(JSON.stringify({ at: new Date(clock.now() - r.ms).toISOString(), ...r }) + "\n");
-  const guard = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null as string[] | null };
+  const guard: import("./safety/session").GuardState = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null as string[] | null };
   // Built after the session, which owns the restore file the registry writes to; read lazily per spawn.
   let drivers!: Drivers;
   // Issue 04's `kh session`, unless a self-test gives its own; a display asleep anywhere counts.
@@ -163,12 +163,34 @@ export async function liveRun(o: {
   });
   const guardContext = (): GuardContext => ({
     ...guard,
-    abortReason: owner.aborting,
+    abortReason: owner.aborting ?? guard.abortReason,
     ...drivers?.registry.guardFacts(),
     ownerStateLive: ownerStateLive(paths),
     ...(o.probeMode === true ? { probeMode: true } : {}),
   });
-  const proc = deps.proc?.(log, guardContext) ?? makeProc({ guardContext, clock, log });
+  const rawProc = deps.proc?.(log, guardContext) ?? makeProc({ guardContext, clock, log });
+  let activeInput = 0;
+  let uncertainInput = false;
+  const proc: Proc = {
+    get spawned() { return rawProc.spawned; },
+    start: (...args) => rawProc.start(...args),
+    async run(argv, options) {
+      if (!argv[0]?.endsWith("/kh") || !["keys", "mouse"].includes(argv[1] ?? "")) return rawProc.run(argv, options);
+      if (inFinalReplay()) throw new Error("recovery cannot post experimental input");
+      if (owner.aborting !== null || guard.abortReason != null) return rawProc.run(argv, options);
+      session.inputMayBeHeld(true);
+      activeInput++;
+      let released = false;
+      try {
+        const result = await rawProc.run(argv, options);
+        released = result.exit === 0 && !result.timedOut && result.signal === null;
+        return result;
+      } finally {
+        uncertainInput ||= !released;
+        if (--activeInput === 0 && !uncertainInput) session.inputMayBeHeld(false);
+      }
+    },
+  };
   const git = await gitFacts(proc, repoRoot);
   const runId = runIdOf(startedAt, git.sha);
   const koko = makeKokoLife({ proc, paths, clock });
@@ -256,7 +278,7 @@ export async function liveRun(o: {
     reported();
     return 2;
   }
-  const model = makeReport({ runId, startedAt, finishedAt: clock.now(), git, filters: o.filters, scenarios: outcome.scenarios, abortReason: outcome.abortReason });
+  const model = makeReport({ runId, startedAt, finishedAt: clock.now(), git, filters: o.filters, scenarios: outcome.scenarios, abortReason: outcome.abortReason, recovery: outcome.recovery });
   model.banners = outcome.banners;
   model.header.facts = outcome.facts;
   model.leftovers = outcome.leftovers;

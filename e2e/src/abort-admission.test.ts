@@ -91,7 +91,7 @@ test("a suspended experiment still refuses while abort replay closes the suite's
       replay = false;
       unblock();
       // Replay cannot finish releasing until the suspended experiment has tried again.
-      const child = answered('{"released":[]}');
+      const child = answered('{"released":["ctrl","alt","cmd","shift","mouse"]}');
       return { ...child, exited: experiment.then(() => 0) };
     }
     return atDesk(args);

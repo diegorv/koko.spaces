@@ -323,7 +323,7 @@ export default scenario({
 2. Summary table: `| Scenario | Title | Result | Checks ✔/✘/? | Time |`.
 3. One section per scenario: title, Story, Catches, Start (carried or rebuilt and why), then numbered steps (`1. Snap GitHub Desktop into zone 2 with ⌃⌥⌘F2 (hotkey: the owner's own move) settled in 410 ms`), each followed by its checkpoints (`✔ herdr-left-half: Herdr fills the left half of the AW: x −242, w 960 ±2`), with failures in the three-line form above, screenshot links inline, notable events-log lines, and "Leaves".
 4. Leftovers: owner windows moved without being in a `mayMove` list (id, app, before → after frame), apps running at start that are not running now, owned windows still open, a `state.json`/`settings.json` sha mismatch after restore, new crash reports, `*.bad` files.
-5. Teardown: the replay lines.
+5. Recovery and teardown: both reports list each stage, its target, category, status, diagnostic and next action. Scenario verdict and counts remain visible. An essential recovery failure makes the run FAIL. A retirement failure makes it CHECK unless FAIL or ABORTED takes precedence. Optional cleanup warnings retain the scenario result.
 
 `report.json` (schema 1):
 

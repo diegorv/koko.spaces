@@ -26,7 +26,7 @@ async function measure(code: string | null, site: "divider" | "shift" | "setup")
     spawn: ({ cmd: [, group, verb, ...args] }) => {
       const reply = (v: unknown, exit = 0) => answered(JSON.stringify(v), exit);
       const refusal = () => reply({ refused: code, detail: { site } }, 3);
-      if (group === "release-all") { releases++; return reply({ released: [] }); }
+      if (group === "release-all") { releases++; return reply({ released: ["ctrl", "alt", "cmd", "shift", "mouse"] }); }
       if (group === "displays") return code && site === "setup" ? refusal() : reply({ displays: [display] });
       if (verb === "frame") return reply({ frame });
       if (verb === "focus") return reply({ focused: {} });

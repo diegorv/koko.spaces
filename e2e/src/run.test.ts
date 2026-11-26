@@ -6,7 +6,8 @@ import type { ProcLogRecord } from "./core/proc";
 import type { RunReport } from "./report/model";
 import { fresh, nothing, pass, scenario } from "./dsl/scenario";
 import { liveRun, main } from "./run";
-import { FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
+import type { SafetyPort } from "./safety/session";
+import { answered, FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
 import { FakeDesk, mainKey } from "./safety/fake-desk";
 import { runDir, setup } from "./safety/run-harness";
 import { calmProbe } from "./safety/session-harness";
@@ -463,3 +464,101 @@ describe("run", () => {
     expect(json.leftovers.other).toEqual([]);
   });
 });
+describe("recovery in the published run result", () => {
+  for (const fault of ["import", "release", "retire", "optional", "SIGINT", "SIGTERM", "owner"] as const) {
+    test(`passing scenarios with ${fault} in recovery`, async () => {
+      const h = setup();
+      let signal: ((s: "SIGINT" | "SIGTERM") => Promise<void>) | undefined;
+      h.deps.installSignals = (cb) => { signal = cb; };
+      h.mac.onArgv = (a) => {
+        if (a[1] === "release-all" && fault === "release") throw new Error("release interrupted");
+        if (a[1] === "release-all" && (fault === "SIGINT" || fault === "SIGTERM")) void signal?.(fault);
+      };
+      h.mac.defaultsImportFailure = ["import", "SIGINT", "SIGTERM", "owner"].includes(fault);
+      const result = await liveRun({
+        deps: h.deps, selected: [scenario({ id: "pass", title: "Pass", story: "", catches: "", tags: [], start: fresh(), mayMove: [], context: () => ({}), steps: [], never: [], leaves: "" })],
+        filters: [], body: async (c) => {
+          if (fault === "retire") writeFileSync(h.mac.paths.done, "retirement refused");
+          if (fault === "optional") await c.hooks.ports.safety!.persist({ kind: "tmpdir", path: h.mac.paths.kokoFolder });
+          if (fault === "owner") c.owner.abort("owner input");
+          return [{ id: "pass", title: "Pass", story: "", catches: "", tags: [], status: "PASS", ms: 1, start: { kind: "fresh", why: "" }, reason: null, never: [], steps: [], leaves: "", events: null }];
+        },
+      });
+      const aborted = ["SIGINT", "SIGTERM", "owner"].includes(fault);
+      const verdict = aborted ? "ABORTED" : fault === "retire" ? "CHECK" : fault === "optional" ? "PASS" : "FAIL";
+      expect(result).toBe(fault === "SIGINT" ? 130 : fault === "SIGTERM" ? 143 : fault === "optional" ? 0 : 1);
+      const json = JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8"));
+      const md = readFileSync(join(runDir(h.mac), "report.md"), "utf8");
+      expect(json).toMatchObject({ verdict, scenarioVerdict: "PASS", counts: { PASS: 1, FAIL: 0 } });
+      expect(json.abortReason).toBe(fault === "owner" ? "owner input" : aborted ? `received ${fault}` : null);
+      const category = fault === "retire" ? "retirement" : fault === "optional" ? "optional" : "essential";
+      expect(json.recovery).toContainEqual(expect.objectContaining({ category, status: "failed", action: expect.any(String) }));
+      expect(md).toContain(`Verdict: **${verdict}**`);
+      expect(md).toContain("Scenario verdict: **PASS**");
+      expect(md).toContain(`${category}, failed`);
+    });
+  }
+});
+
+test("a scenario exception stays the first abort reason when SIGTERM arrives during failed release", async () => {
+  const h = setup();
+  let signal!: (s: "SIGTERM") => Promise<void>;
+  h.deps.installSignals = (cb) => { signal = cb; };
+  h.mac.onArgv = a => {
+    if (a[1] === "release-all") { void signal("SIGTERM"); throw new Error("release failed"); }
+  };
+  expect(await liveRun({ deps: h.deps, filters: [], selected: [], body: async () => { throw new Error("scenario interrupted first"); } })).toBe(143);
+  const report = JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8"));
+  expect(report).toMatchObject({ verdict: "ABORTED", abortReason: "scenario interrupted first" });
+  expect(report.recovery).toContainEqual(expect.objectContaining({ stage: "release-input", status: "failed" }));
+});
+
+for (const complete of [false, true]) {
+  test(`the runner verifies a ${complete ? "complete" : "partial"} release receipt after failed input`, async () => {
+    const receipt = complete ? ["ctrl", "alt", "cmd", "shift", "mouse"] : ["ctrl"];
+    const h = setup(new FakeMac(), (a) => a[1] === "mouse" ? answered('{"error":"input interrupted"}', 1)
+      : a[1] === "release-all" ? answered(JSON.stringify({ released: receipt })) : undefined);
+    const code = await liveRun({ deps: h.deps, selected: [], filters: [], body: async (c) => {
+      await c.drivers.kh.movePointer({ x: 1, y: 1 }).catch(() => undefined);
+      return [{ id: "pass", title: "Pass", story: "", catches: "", tags: [], status: "PASS", ms: 1, start: { kind: "nothing", why: "" }, reason: null, never: [], steps: [], leaves: "", events: null }];
+    } });
+    expect(code).toBe(complete ? 0 : 1);
+    const dir = runDir(h.mac);
+    const json = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
+    expect(json).toMatchObject({ verdict: complete ? "PASS" : "FAIL", counts: { PASS: 1 } });
+    expect(json.recovery).toContainEqual(expect.objectContaining({ stage: "release-input", status: complete ? "complete" : "failed" }));
+    expect(existsSync(h.mac.paths.pending)).toBe(!complete);
+    if (!complete) {
+      expect(readFileSync(join(dir, "report.md"), "utf8")).toContain("alt, cmd, shift, mouse");
+      const pending = JSON.parse(readFileSync(h.mac.paths.restoreFile, "utf8"));
+      expect(pending.progress.stages).toContainEqual(expect.objectContaining({ id: "release-input", state: "started" }));
+    }
+  });
+}
+
+for (const abort of [false, true]) {
+  test(`a retained scenario port cannot register work during ${abort ? "aborted" : "normal"} teardown`, async () => {
+    let port!: SafetyPort;
+    const setting = { kind: "macos-setting", domain: "com.apple.WindowManager", key: "EnableTilingByEdgeDrag", type: "bool", prior: "1" } as const;
+    const attempt = async () => { try { await port.persist(setting); return "admitted"; } catch { return "closed"; } };
+    let late!: Promise<string>;
+    const h = setup(new FakeMac(), (args) => {
+      if (args[1] === "release-all") late = attempt();
+      return undefined;
+    });
+    const code = await liveRun({ deps: h.deps, selected: [], filters: [], body: async (c) => {
+      port = c.hooks.ports.safety!;
+      if (abort) c.owner.abort("first");
+      return [];
+    } });
+    expect(code).toBe(abort ? 1 : 0);
+    expect(await late).toBe("closed");
+    const archived = JSON.parse(readFileSync(join(h.mac.paths.done, "20261124-101500-abc1234", "restore.json"), "utf8"));
+    expect(archived.entries).not.toContainEqual(setting);
+    // Even when another run has reused pending/, the previous port cannot rewrite its restore file.
+    mkdirSync(h.mac.paths.pending);
+    writeFileSync(h.mac.paths.restoreFile, "next run's record");
+    expect(await attempt()).toBe("closed");
+    expect(readFileSync(h.mac.paths.restoreFile, "utf8")).toBe("next run's record");
+  });
+}

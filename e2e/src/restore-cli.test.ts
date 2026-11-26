@@ -1,17 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { main } from "./restore-cli";
+import { main, type RestoreCliDeps } from "./restore-cli";
+import { FakeDesk, mainKey } from "./safety/fake-desk";
+import { writeAtomic } from "./safety/fs";
 import { FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
 import type { LockInfo } from "./safety/lock";
-import { crashAt } from "./safety/session-harness";
+import { liveRun } from "./run";
+import { setup, runDir } from "./safety/run-harness";
+import { crashAt, testScenario } from "./safety/session-harness";
 import { moveAside } from "./safety/fs";
 import { sha256, type Manifest } from "./safety/backup";
 
-async function cli(mac: FakeMac, argv: string[]) {
+async function cli(mac: FakeMac, argv: string[], deps: Partial<RestoreCliDeps> = {}) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await main(argv, { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void err.push(l) });
+  const code = await main(argv, { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void err.push(l), ...deps });
   return { code, out, err };
 }
 
@@ -36,10 +40,11 @@ describe("e2e:restore", () => {
     expect(r.out.slice(0, 3)).toEqual(["run run-1", "backup taken 2 h 14 min ago", "plan:"]);
     expect(r.out.slice(3)).toEqual([
       "  1. release modifiers and the mouse button",
-      "  2. quit koko, move the run's files aside, put back the 4 files and the defaults domain of the backup",
-      "  3. relaunch koko and wait until it is ready and trusted",
-      expect.stringMatching(/^ {2}4\. stop caffeinate \(pid \d+\)$/) as unknown as string,
-      "  5. retire pending/ to done/run-1/",
+      "  2. quit koko, move the run's files aside, put back the 4 backed-up files",
+      "  3. restore the backed-up defaults domain",
+      "  4. relaunch koko and wait until it is ready and trusted",
+      expect.stringMatching(/^ {2}5\. stop caffeinate \(pid \d+\)$/) as unknown as string,
+      "  6. retire pending/ to done/run-1/",
     ]);
     expect({ koko: listing(mac.paths.kokoFolder), e2e: listing(mac.paths.e2eRoot), state: mac.file("state.json") }).toEqual({ koko: before.koko, e2e: before.e2e, state: before.state });
     expect(mac.calls.slice(before.calls).map((c) => c[0])).toEqual(["ps"]);
@@ -270,5 +275,266 @@ test("a backup folder that cannot be inspected is not proof its recorded files w
   expect(result.out.join("\n")).toContain(folder);
   expect(mac.file("settings.json")).toBe(before);
   expect(existsSync(mac.paths.displaced)).toBe(false);
+  expect(existsSync(mac.paths.pending)).toBe(true);
+});
+describe("resuming the same pending recovery", () => {
+  test("retirement alone follows a failed move and preserves subsequent owner edits", async () => {
+    const mac = new FakeMac();
+    await crashAt(mac, "fresh-start");
+    writtenAfterHeartbeat(mac, 0);
+    writeFileSync(mac.paths.done, "blocked");
+    expect((await cli(mac, [])).code).toBe(1);
+    expect(mac.file("state.json")).toBe(ownerState);
+    moveAside(mac.paths.done, join(mac.home, "aside"));
+    writeFileSync(join(mac.paths.kokoFolder, "snapshot.json"), "owner's new snapshot");
+    mac.kokoDefaults = "owner's new defaults";
+    mac.install({ build: "later" });
+    const before = mac.calls.length;
+    const r = await cli(mac, []);
+    expect(r.code).toBe(0);
+    expect(mac.calls.slice(before).filter((a) => a[0] !== "ps")).toEqual([]);
+    expect(mac.file("snapshot.json")).toBe("owner's new snapshot");
+    expect(mac.kokoDefaults).toBe("owner's new defaults");
+    expect(existsSync(join(mac.paths.done, "run-1"))).toBe(true);
+  });
+
+  test("an interrupted import keeps completed files and requires a specific manual resolution", async () => {
+    const mac = new FakeMac();
+    await crashAt(mac, "fresh-start");
+    writtenAfterHeartbeat(mac, 0);
+    mac.defaultsImportFailure = true;
+    expect((await cli(mac, [])).code).toBe(1);
+    writeFileSync(join(mac.paths.kokoFolder, "settings.json"), "later settings");
+    mac.defaultsImportFailure = false;
+    mac.kokoDefaults = "later defaults";
+    const before = mac.calls.length;
+    const retry = await cli(mac, ["--yes"]);
+    expect(retry.code).toBe(1);
+    expect(retry.out.join("\n")).toContain("--resolve run-1 koko-defaults");
+    expect(mac.file("settings.json")).toBe("later settings");
+    expect(mac.kokoDefaults).toBe("later defaults");
+    expect(mac.calls.slice(before).filter((a) => a[0] === "open" || a[1] === "import")).toEqual([]);
+    expect((await cli(mac, ["--resolve", "wrong-run", "koko-defaults", "accept", "keeping edits"])).code).toBe(2);
+    expect((await cli(mac, ["--resolve", "run-1", "koko-defaults", "accept", "keeping edits"])).code).toBe(1);
+    expect(existsSync(mac.paths.pending)).toBe(true);
+    expect((await cli(mac, ["--resolve", "run-1", "relaunch-koko", "repair", "checked Koko readiness myself"])).code).toBe(0);
+    const archived = readFileSync(join(mac.paths.done, "run-1", "restore.json"), "utf8");
+    expect(archived).toContain("keeping edits");
+    expect(archived).toContain("checked Koko readiness myself");
+    expect(mac.file("settings.json")).toBe("later settings");
+  });
+});
+
+for (const side of ["before", "after"] as const) {
+  test(`interruption ${side} recording verified files preserves owner edits on a fresh CLI`, async () => {
+    const mac = new FakeMac();
+    await crashAt(mac, "fresh-start");
+    writtenAfterHeartbeat(mac, 0);
+    let cut = false;
+    const first = await cli(mac, [], { writeRecord(path, bytes) {
+      const event = JSON.parse(bytes).progress?.history.at(-1);
+      if (event?.stage === "koko-files" && event.state === "verified") {
+        cut = true;
+        if (side === "after") writeAtomic(path, bytes);
+        throw new Error("power interrupted");
+      }
+      writeAtomic(path, bytes);
+    } });
+    expect(cut).toBe(true);
+    expect(first.code).toBe(1);
+    expect(mac.file("settings.json")).toBe(ownerSettings);
+    writeFileSync(join(mac.paths.kokoFolder, "settings.json"), "owner edit between attempts");
+    const prior = mac.calls.length;
+    const retry = await cli(mac, ["--yes"]);
+    expect(retry.code).toBe(side === "before" ? 1 : 0);
+    expect(mac.file("settings.json")).toBe("owner edit between attempts");
+    expect(mac.calls.slice(prior).filter(a => a[2]?.endsWith(" to quit"))).toEqual([]);
+    expect(mac.calls.slice(prior).filter(a => a[1] === "import")).toHaveLength(side === "before" ? 0 : 1);
+  });
+}
+
+test("an effect-free validation failure retries once after the original payload is repaired", async () => {
+  const mac = new FakeMac();
+  await crashAt(mac, "fresh-start");
+  writtenAfterHeartbeat(mac, 0);
+  const path = join(mac.paths.backup, "files", "settings.json");
+  const correct = readFileSync(path);
+  writeFileSync(path, "invalid source");
+  const before = mac.calls.length;
+  expect((await cli(mac, [])).code).toBe(1);
+  expect(mac.calls.slice(before).some(a => a[2]?.endsWith(" to quit") || a[1] === "import")).toBe(false);
+  writeFileSync(path, correct);
+  expect((await cli(mac, [])).code).toBe(0);
+  expect(mac.file("settings.json")).toBe(ownerSettings);
+  expect(mac.calls.slice(before).filter(a => a[1] === "import")).toHaveLength(1);
+});
+
+test("legacy ambiguity refuses forced recovery and preserves evidence for named resolutions", async () => {
+  const mac = new FakeMac();
+  await crashAt(mac, "fresh-start");
+  const doc = JSON.parse(readFileSync(mac.paths.restoreFile, "utf8"));
+  delete doc.progress;
+  doc.schema = 1;
+  doc.filesRestored = true;
+  writeFileSync(mac.paths.restoreFile, JSON.stringify(doc));
+  const before = mac.calls.length;
+  const retry = await cli(mac, ["--yes"]);
+  expect(retry.code).toBe(1);
+  expect(retry.out.join("\n")).toContain("--resolve run-1 koko-files");
+  expect(mac.calls.slice(before).filter(a => a[0] !== "ps")).toEqual([]);
+  expect(existsSync(mac.paths.pending)).toBe(true);
+});
+
+test("a partly re-homed desk keeps its unresolved target and never repeats completed effects", async () => {
+  const desk = new FakeDesk();
+  const mac = desk.mac;
+  const first = desk.put(1, { key: 1, windowID: 11, pid: 501, app: "Terminal", bundleId: "com.apple.Terminal", zoneNumber: 1, display: mainKey });
+  desk.put(1, { key: 2, windowID: 12, pid: 502, app: "Lost App", bundleId: "test.lost", zoneNumber: 2, display: mainKey });
+  const args = [...mac.displayplacer.current];
+  const setting = { kind: "macos-setting", domain: "com.apple.WindowManager", key: "EnableTilingByEdgeDrag", type: "bool", prior: "1" } as const;
+  const h = setup(mac);
+  const code = await liveRun({ deps: h.deps, selected: [testScenario()], filters: [], body: async (c) => {
+    const port = c.hooks.ports.safety!;
+    await port.persist({ kind: "arrangement", args });
+    await port.persist(setting);
+    await port.persist({ ...setting, prior: "0" });
+    await port.persist({ kind: "relaunch", app: "chrome", bundleId: "com.google.Chrome" });
+    await port.persist({ kind: "tmpdir", path: mac.paths.kokoFolder });
+    mac.khWindows.push({ id: 888, pid: 777 });
+    mac.displayplacer.current = ["suite layout"];
+    mac.wm.set(setting.key, "0");
+    first.placement = "free";
+    first.zone = null;
+    desk.ws(1).windows.pop();
+    return [];
+  } });
+  expect(code).toBe(1);
+  const report = JSON.parse(readFileSync(join(runDir(mac), "report.json"), "utf8"));
+  expect(report.leftovers.ownerWindowsNotRehomed.join("\n")).toContain("Lost App");
+  mac.processes.delete(harnessPid);
+  expect(desk.mutations()).toEqual(["zone 1 --window 1"]);
+  expect(mac.displayplacer.current).toEqual(args);
+  expect(mac.wm.get(setting.key)).toBe("1");
+  first.placement = "free";
+  first.zone = null;
+  mac.displayplacer.current = ["new owner layout"];
+  mac.wm.set(setting.key, "0");
+  const before = mac.calls.length;
+  expect((await cli(mac, ["--yes"])).code).toBe(1);
+  const resolved = await cli(mac, ["--resolve", report.runId, "rehome", "accept", "kept my new desk and closed Lost App"]);
+  expect(resolved.code).toBe(0);
+  expect(resolved.out.join("\n")).toContain(mac.paths.kokoFolder);
+  expect(mac.calls.slice(before).filter(a => a[0] !== "ps")).toEqual([]);
+  expect(desk.mutations()).toEqual(["zone 1 --window 1"]);
+  expect(mac.displayplacer.current).toEqual(["new owner layout"]);
+  expect(mac.wm.get(setting.key)).toBe("0");
+});
+
+test("two standalone attempts cannot apply the same pending recovery concurrently", async () => {
+  const mac = new FakeMac();
+  await crashAt(mac, "fresh-start");
+  writtenAfterHeartbeat(mac, 0);
+  let second: Promise<{ code: number; out: string[]; err: string[] }> | undefined;
+  const first = await cli(mac, [], { writeRecord(path, bytes) {
+    writeAtomic(path, bytes);
+    if (!second) second = cli(mac, ["--yes"]);
+  } });
+  expect(first.code).toBe(0);
+  expect((await second)?.code).toBe(2);
+  expect(mac.calls.filter(a => a[1] === "import")).toHaveLength(1);
+});
+
+test("an owner change before an unstarted defaults import after file completion requires manual resolution", async () => {
+  const mac = new FakeMac();
+  await crashAt(mac, "fresh-start");
+  writtenAfterHeartbeat(mac, 0);
+  const interrupted = await cli(mac, [], { writeRecord(path, bytes) {
+    writeAtomic(path, bytes);
+    const e = JSON.parse(bytes).progress?.history.at(-1);
+    if (e?.stage === "koko-files" && e.state === "verified") throw new Error("interrupted after file verification");
+  } });
+  expect(interrupted.code).toBe(1);
+  mac.kokoDefaults = "owner edit";
+  const at = mac.calls.length;
+  expect((await cli(mac, ["--yes"])).code).toBe(1);
+  expect(mac.kokoDefaults).toBe("owner edit");
+  expect(mac.calls.slice(at).filter(a => a[1] === "import")).toEqual([]);
+});
+
+test("snapshot additions and defaults changes require first-attempt drift approval", async () => {
+  const mac = new FakeMac();
+  await crashAt(mac, "fresh-start");
+  writtenAfterHeartbeat(mac, 0);
+  writeFileSync(join(mac.paths.kokoFolder, "snapshot.json"), "owner snapshot");
+  mac.kokoDefaults = "owner defaults after crash";
+  const at = mac.calls.length;
+  const r = await cli(mac, []);
+  expect(r.code).toBe(2);
+  expect(r.err.join("\n")).toContain("snapshot.json changed");
+  expect(r.err.join("\n")).toContain("defaults domain changed");
+  expect(mac.calls.slice(at).some(a => a[1] === "import" || a[2]?.endsWith(" to quit"))).toBe(false);
+  expect(mac.kokoDefaults).toBe("owner defaults after crash");
+});
+
+test("standalone optional cleanup failure exits one and archives the warning", async () => {
+  const mac = new FakeMac();
+  await crashAt(mac, "baseline-before");
+  const record = JSON.parse(readFileSync(mac.paths.restoreFile, "utf8"));
+  record.entries.push({ kind: "tmpdir", path: mac.paths.kokoFolder });
+  writeFileSync(mac.paths.restoreFile, JSON.stringify(record));
+  const r = await cli(mac, []);
+  expect(r.code).toBe(1);
+  expect(existsSync(mac.paths.pending)).toBe(false);
+  const done = JSON.parse(readFileSync(join(mac.paths.done, "run-1-incomplete", "restore.json"), "utf8"));
+  expect(done.progress.history).toContainEqual(expect.objectContaining({ stage: `run-temp:${mac.paths.kokoFolder}`, state: "warning" }));
+});
+
+for (const aligned of [false, true]) {
+  test(`an unstarted external stage on retry ${aligned ? "verifies the existing desk" : "preserves later owner edits"}`, async () => {
+    const mac = new FakeMac();
+    await crashAt(mac, "fresh-start");
+    writtenAfterHeartbeat(mac, 0);
+    const saved = [...mac.displayplacer.current];
+    const setting = { kind: "macos-setting", domain: "com.apple.WindowManager", key: "EnableTilingByEdgeDrag", type: "bool", prior: "1" };
+    const doc = JSON.parse(readFileSync(mac.paths.restoreFile, "utf8"));
+    doc.entries.push({ kind: "arrangement", args: saved }, setting);
+    writeFileSync(mac.paths.restoreFile, JSON.stringify(doc));
+    mac.displayplacer.current = ["suite layout"];
+    mac.wm.set(setting.key, "0");
+    const first = await cli(mac, [], { writeRecord(path, bytes) {
+      writeAtomic(path, bytes);
+      const e = JSON.parse(bytes).progress.history.at(-1);
+      if (e.stage === "release-input" && e.state === "verified") throw new Error("cut before display recovery");
+    } });
+    expect(first.code).toBe(1);
+    const current = aligned ? saved : ["later owner layout"];
+    mac.displayplacer.current = current;
+    mac.wm.set(setting.key, aligned ? "1" : "2");
+    const at = mac.calls.length;
+    const retry = await cli(mac, []);
+    expect(retry.code).toBe(aligned ? 0 : 1);
+    expect(mac.displayplacer.current).toEqual(current);
+    expect(mac.wm.get(setting.key)).toBe(aligned ? "1" : "2");
+    expect(mac.calls.slice(at).filter(a => (a[0] === "displayplacer" && a[1] !== "list") || (a[0] === "defaults" && a[1] === "write"))).toEqual([]);
+    if (!aligned) expect(retry.out.join("\n")).toContain("--resolve run-1 arrangement");
+  });
+}
+
+test("standalone recognizes an owner-launched Koko and leaves a closed owner app alone", async () => {
+  const mac = new FakeMac();
+  await crashAt(mac, "fresh-start");
+  writtenAfterHeartbeat(mac, 0);
+  const doc = JSON.parse(readFileSync(mac.paths.restoreFile, "utf8"));
+  doc.entries.push({ kind: "relaunch", app: "chrome", bundleId: "com.google.Chrome" });
+  writeFileSync(mac.paths.restoreFile, JSON.stringify(doc));
+  // A different start time at the same PID is a different instance.
+  mac.processes.set(mac.koko.pid, "owner's later Koko start");
+  const at = mac.calls.length;
+  const r = await cli(mac, ["--yes"]);
+  expect(r.code).toBe(1);
+  expect(r.out.join("\n")).toContain("--resolve run-1 koko-files");
+  expect(r.out.join("\n")).toContain("--resolve run-1 relaunch-app:com.google.Chrome");
+  expect(mac.calls.slice(at).filter(a => a[0] === "open" || a[1] === "import" || a[2]?.endsWith(" to quit"))).toEqual([]);
+  expect(mac.koko.running).toBe(true);
   expect(existsSync(mac.paths.pending)).toBe(true);
 });
