@@ -69,3 +69,8 @@ Test first: none. This Issue builds nothing. Its checks are the live runs below.
   - build01.c10: CHECK, planned by Issue 08 (Delete's disabled state not readable).
   - day01.c1: CHECK, planned (P06 fallback, renamed by `koko rename`).
   - day01.c3, c4, c5, c6, step 5: harness bug (the run's first hotkey armed the hotkeys, the sink's close moved focus to the MacBook, and ⌃⌥⌘N went there; events `#21`–`#22`), [Issue 31](31-the-first-hotkey-of-a-run-arms-and-loses-the-focused-display.md). It blocks the next run, so it is fixed before run 2.
+
+- 2026-11-26, run 2 (agent, unattended): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-000444-ffae479/report.md`, git ffae479 (Issue 31 merged), verdict **FAIL**. build-01 CHECK (11 ✔ / 0 ✘ / 1 ?) in 13.5 s; day-01 FAIL (5 ✔ / 0 ✘ / 1 ?, steps 6 and on skipped) in 13.2 s. Teardown: every Leftovers line "none", files back by sha256, koko relaunched, windows re-homed.
+  - build01.c10 and day01.c1: CHECK, planned (as in run 1).
+  - day01.c3–c6 now pass (Issue 31 holds live).
+  - Day-01 step 5: harness bug. "The owner's Visual Studio Code runs" was run 1's own VS Code, never quit, while run 1's Leftovers said "none". Filed as [Issue 32](32-a-vs-code-the-suite-opened-stays-after-a-failed-run.md). Run 1's teardown is therefore not verified after all: a suite-launched app stayed. The agent quit that VS Code by hand.
