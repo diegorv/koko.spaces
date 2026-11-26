@@ -18,6 +18,21 @@ export const HALVES: Fractions[] = [
   { x: 0.5, y: 0, w: 0.5, h: 1 },
 ];
 export const FULL: Fractions[] = [{ x: 0, y: 0, w: 1, h: 1 }];
+export const SIXTY_FORTY: Fractions[] = [
+  { x: 0, y: 0, w: 0.6, h: 1 },
+  { x: 0.6, y: 0, w: 0.4, h: 1 },
+];
+export const PRIORITY: Fractions[] = [
+  { x: 0, y: 0, w: 0.6, h: 1 },
+  { x: 0.6, y: 0, w: 0.4, h: 0.5 },
+  { x: 0.6, y: 0.5, w: 0.4, h: 0.5 },
+];
+/** Priority with the right column's line dragged to the 1/3 magnet (day-04), as `e2e Writing` and the owner's "Writing". */
+export const WRITING: Fractions[] = [
+  { x: 0, y: 0, w: 0.6, h: 1 },
+  { x: 0.6, y: 0, w: 0.4, h: 1 / 3 },
+  { x: 0.6, y: 1 / 3, w: 0.4, h: 2 / 3 },
+];
 
 /**
  * The user templates a fresh start seeds, in `settings.json`'s template shape (`Sources/KokoCore/Zones/Template.swift`).
@@ -35,6 +50,7 @@ export const SEED_TEMPLATES: SeedTemplate[] = [
     ],
     accordions: [{ zone: 1, direction: "horizontal" }],
   },
+  { name: "e2e Writing", zones: WRITING, accordions: [{ zone: 1, direction: "horizontal" }] },
 ];
 
 // ---- Ports and the desk as both sides see it ----
@@ -120,6 +136,8 @@ export const ROLES = {
   /** The second docs window of Web (displays-01). */
   chromeC: { app: "chrome", title: /koko-e2e-C/ },
   whatsapp: { app: "whatsapp" },
+  kokobrain: { app: "kokobrain" },
+  todoist: { app: "todoist" },
 } as const satisfies Record<string, { app: AppKey; title?: RegExp }>;
 export type Role = keyof typeof ROLES;
 
@@ -348,7 +366,7 @@ export async function openTracked(t: T, desk: string, app: AppKey, name: string)
 }
 
 /** The window of a single-window app: the owner's when the app runs, else one the suite launches. */
-export async function appWindow(t: T, desk: string, role: "claude" | "whatsapp"): Promise<KWindow> {
+export async function appWindow(t: T, desk: string, role: "claude" | "whatsapp" | "kokobrain" | "todoist"): Promise<KWindow> {
   const { koko, kh, apps } = live(t);
   const app = ROLES[role].app;
   const { bundleId: bundle, name } = catalog[app];
@@ -559,6 +577,92 @@ export const afterCall: DeskFixture = {
 
     const v = await afterCall.holds(t);
     if (!passed(v)) throw new Error(`could not build afterCall: ${v.actual}`);
+  },
+};
+
+/** Each way the owner's template `name` in `koko templates` differs from `zones` (±1e-6) and the accordion `marks`. */
+export async function templateProblems(t: T, name: string, zones: Fractions[], marks: Partial<Record<number, Accordion>>): Promise<string[]> {
+  const found = (await live(t).koko.templates()).find((x) => x.name === name);
+  if (found === undefined) return [`koko templates lists no ${name}`];
+  const problems: string[] = [];
+  if (found.builtIn) problems.push(`${name} is built in`);
+  const got = [...found.zones].sort((a, b) => a.number - b.number);
+  if (got.length !== zones.length || got.some((z, i) => !sameFrac(z, zones[i] as Fractions))) {
+    problems.push(`${name}'s zones ${got.map((z) => fracText({ x: z.x, y: z.y, w: z.width, h: z.height })).join(" ")}, not ${zones.map(fracText).join(" ")}`);
+  }
+  for (const z of got) {
+    const mark = marks[z.number] ?? null;
+    if (z.accordion !== mark) problems.push(`${name} zone ${z.number} accordion ${z.accordion ?? "none"}, not ${mark ?? "none"}`);
+  }
+  return problems;
+}
+
+const NOTES = 6;
+const [aiCall, ...restCall] = afterCallFacts.workspaces as [WorkspaceFacts, ...WorkspaceFacts[]];
+const notesFacts: WorkspaceFacts = {
+  number: NOTES,
+  name: "Notes",
+  shownOn: "MB",
+  zones: WRITING,
+  accordions: { 1: "horizontal" },
+  seats: { 1: [catalog.kokobrain.bundleId, catalog.claude.bundleId], 3: [catalog.todoist.bundleId] },
+  variants: ["Variant 1", "writing"],
+  activeVariant: "writing",
+  variantShapes: { "Variant 1": { zones: SIXTY_FORTY, seats: { 1: [catalog.kokobrain.bundleId], 2: [catalog.claude.bundleId] } } },
+  members: { kokobrain: 1, claude: 1, todoist: 3 },
+};
+const afterNotesFacts: DeskFacts = {
+  // A send keeps the seat (owner decision on Issue 10), so Ai's zone 1 still seats Claude with no window in it.
+  workspaces: [{ ...aiCall, shownOn: "hidden", members: { chromeA: 2 }, emptyZones: [1] }, ...restCall, notesFacts],
+};
+
+/**
+ * The desk day-04 leaves and zones-02 starts from and leaves again: `afterCall`, with Ai hidden (Chrome-A in zone 2,
+ * zone 1 empty), and 6 "Notes" on the MacBook: Variant 1 (60 / 40, KokoBrain | Claude seated) and writing, active
+ * (Writing, zone 1 ↔ seating KokoBrain and Claude, zone 3 seating Todoist). `koko templates` lists "Writing".
+ */
+export const afterNotes: DeskFixture = {
+  name: "afterNotes",
+  facts: afterNotesFacts,
+  async holds(t) {
+    const v = await checkFacts(t, "afterNotes", afterNotesFacts);
+    const expected = `${v.expected}; koko templates lists Writing (Writing's zones, zone 1 ↔)`;
+    // A desk that cannot be read leaves no koko to ask for its templates.
+    if (/^(source is not live|could not read the desk)/.test(v.actual)) return { ...v, expected };
+    const more = await templateProblems(t, "Writing", WRITING, { 1: "horizontal" });
+    if (more.length === 0) return { ...v, expected };
+    return fail({ expected, actual: passed(v) ? more.join("; ") : `${v.actual}; ${more.join("; ")}`, seenBy: `${v.seenBy} and koko templates` });
+  },
+  async build(t) {
+    const name = "afterNotes";
+    if (!passed(await afterCall.holds(t))) await afterCall.build(t);
+    const { koko } = live(t);
+    const desk = await readDesk(t);
+    const run = (call: Promise<KokoResult>) => applied(t, name, call);
+    const inNotes = async (w: KWindow) => workspaceOf(await koko.state(), w.key)?.number === NOTES;
+    // Outside build mode only --seat seats (docs/spec/build-mode-and-templates.md, "Seats").
+    const seat = { seat: true };
+
+    await run(koko.newWorkspace("Notes", desk.MB.key));
+    await run(koko.template("60 / 40", NOTES));
+    const kokobrain = await appWindow(t, name, "kokobrain");
+    if (!(await inNotes(kokobrain))) await run(koko.send(NOTES, kokobrain.key));
+    await run(koko.zone(1, kokobrain.key, seat));
+    const claude = await claudeWindow(t, name);
+    if (!(await inNotes(claude))) await run(koko.send(NOTES, claude.key));
+    await run(koko.zone(2, claude.key, seat));
+    await run(koko.variantAdd("writing", NOTES));
+    // Claude's 60 / 40 seat lands in zone 3 by overlap; the --seat moves it to zone 1.
+    await run(koko.template("e2e Writing", NOTES));
+    await run(koko.zone(1, claude.key, seat));
+    const todoist = await appWindow(t, name, "todoist");
+    if (!(await inNotes(todoist))) await run(koko.send(NOTES, todoist.key));
+    await run(koko.zone(3, todoist.key, seat));
+    const saved = (await koko.templates()).some((x) => !x.builtIn && x.name.toLowerCase() === "writing");
+    await run(koko.save("Writing", NOTES, { overwrite: saved }));
+
+    const v = await afterNotes.holds(t);
+    if (!passed(v)) throw new Error(`could not build afterNotes: ${v.actual}`);
   },
 };
 

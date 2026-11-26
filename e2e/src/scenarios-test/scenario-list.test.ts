@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { midday, twoScreens } from "../../scenarios/fixtures";
+import { afterNotes, midday, SEED_TEMPLATES, twoScreens, WRITING } from "../../scenarios/fixtures";
 import type { Scenario } from "../dsl/scenario";
 import { lintScenarios } from "../dsl/lint";
 import { loadScenarios, main } from "../run";
@@ -15,6 +15,8 @@ const files = {
   "zones-01": "scenarios/zones/zones-01-fiddling-with-the-split.scenario.ts",
   "day-03": "scenarios/day/day-03-a-call.scenario.ts",
   "displays-01": "scenarios/displays/displays-01-two-screens-all-day.scenario.ts",
+  "day-04": "scenarios/day/day-04-notes-on-the-laptop.scenario.ts",
+  "zones-02": "scenarios/zones/zones-02-rearranging-by-hand.scenario.ts",
 } as const;
 
 async function loaded(id: keyof typeof files): Promise<Scenario> {
@@ -401,5 +403,129 @@ describe("day-03 and displays-01", () => {
     expect([...text.matchAll(/"ctrl\+alt\+cmd\+shift\+right"/g)]).toHaveLength(1);
     expect(text).not.toMatch(/"ctrl\+alt\+cmd\+(right|left)"/);
     expect([...text.matchAll(/koko\.swap\(/g)].length).toBeGreaterThan(0);
+  });
+});
+
+describe("day-04 and zones-02", () => {
+  const unchanged = (s: Scenario) =>
+    s.steps.flatMap((st) => st.checks.flatMap((c) => (c.kind === "unchanged" ? [[c.name, c.handledBy instanceof RegExp && !c.handledBy.test("") ? String(c.handledBy) : "none"]] : [])));
+  const asBuilt = (s: Scenario) => s.steps.flatMap((st) => st.checks.filter((c) => c.asBuilt !== undefined).map((c) => [c.name, c.asBuilt]));
+
+  test("--list shows day-04 (tags day, full, after day-03) and zones-02 (tag full, after day-04)", async () => {
+    const out: string[] = [];
+    expect(await main(["--list"], {}, { out: (l) => void out.push(l) })).toBe(0);
+    expect(out.filter((l) => /^(day-04|zones-02)\t/.test(l))).toEqual([
+      "day-04\tNotes on the laptop: KokoBrain and Claude side by side or stacked, Todoist in a corner, saved as a template\ttags: day,full\tstart: after day-03",
+      "zones-02\tRearranging by hand on the laptop: swap sides, a third window arrives, stack it, float it, drop it on the menu bar\ttags: full\tstart: after day-04",
+    ]);
+  });
+
+  test("both scenarios have the Issue's checkpoints in order", async () => {
+    expect(checkpoints(await loaded("day-04"))).toEqual(
+      [
+        "c1 notes-on-laptop", "c2 kokobrain-left", "c3 fetch-claude", "c4 claude-sent", "c5 back-to-notes", "c6 claude-does-not-fit", "c7 writing-priority",
+        "c8 side-by-side-stack", "c9 todoist-corner", "c10 corner-magnet-third", "c11 first-variant-memory", "c12 writing-memory", "c13 todoist-forgotten",
+        "c14 todoist-seat-catches", "c15 template-saved",
+      ].map((n) => `day04.${n}`),
+    );
+    expect(checkpoints(await loaded("zones-02"))).toEqual(
+      [
+        "c1 term-ready", "c2 side-by-side", "c3 stacked-right", "c4 editor-forward", "c5 swapped", "c6 finder-stays-put", "c7 finder-stacked",
+        "c8 cycle-by-key", "c9 shift-floats", "c10 below-the-bar", "c11 notes-glance", "c12 term-back", "c13 back-to-notes",
+      ].map((n) => `zones02.${n}`),
+    );
+  });
+
+  test("every step has the owner's why, in the Issue's words", async () => {
+    expect((await loaded("day-04")).steps.map((st) => [st.driver, st.why])).toEqual([
+      ["menu", "Afternoon writing happens on the laptop; I make its workspace from the menu."],
+      ["hotkey", "KokoBrain's title bar cannot be grabbed, so I use the key."],
+      ["app", "Claude is on the other laptop workspace; switching to it takes me there."],
+      ["hotkey", "Claude comes along to my notes."],
+      ["hotkey", "Back to the notes, with Claude there now."],
+      ["hotkey", "Claude next to my notes."],
+      ["panel", "Side by side does not fit, so I keep a second layout for writing."],
+      ["panel", "In a ↔ stack both fit in the big zone."],
+      ["hotkey", "My task list sits in the bottom-right corner."],
+      ["drag", "The corner is too short for my list, so I drag its top edge up."],
+      ["hotkey", "I look at the plain split again."],
+      ["hotkey", "Back to my writing layout."],
+      ["app", "Todoist stopped syncing, so I restart it."],
+      ["app", "It should go back to its corner by itself."],
+      ["panel", "I want this layout again tomorrow."],
+    ]);
+    expect((await loaded("zones-02")).steps.map((st) => [st.driver, st.why])).toEqual([
+      ["cli", "Setup: a small task needs a terminal and an editor on the laptop."],
+      ["drag", "Terminal on the left, editor on the right."],
+      ["drag", "Today I want the editor on the left."],
+      ["hotkey", "The editor is behind the terminal; I bring it forward."],
+      ["drag", "The editor goes to the left half."],
+      ["app", "I open a folder; the window should stay where macOS put it."],
+      ["drag", "I keep the folder with the editor."],
+      ["hotkey", "I flip between the folder and the editor."],
+      ["drag", "With ⇧ I take it out of the stack and leave it floating."],
+      ["drag", "I let go with the window up at the menu bar; it must not end under the bar."],
+      ["hotkey", "I check my notes for a moment."],
+      ["hotkey", "Back to the task; everything must be where I left it."],
+      ["cli", "The task is done; I close its windows and its workspace."],
+    ]);
+  });
+
+  test("every unchanged check in day-04 and zones-02 has a handledBy line, and every asBuilt resolves", async () => {
+    const day04 = await loaded("day-04");
+    const zones02 = await loaded("zones-02");
+    expect(unchanged(day04)).toEqual([
+      ["day04.c8 side-by-side-stack", String(/^#\d+ putFrontWindowInZone 1\b/)],
+      ["day04.c10 corner-magnet-third", String(/^#\d+ pointer\b/)],
+    ]);
+    expect(unchanged(zones02)).toEqual([
+      ["zones02.c4 editor-forward", String(/^#\d+ cycleZone\b/)],
+      ["zones02.c6 finder-stays-put", String(/^#\d+ observed/)],
+      ["zones02.c8 cycle-by-key", String(/^#\d+ cycleZone\b/)],
+      ["zones02.c9 shift-floats", String(/^#\d+ pointer\b/)],
+      ["zones02.c10 below-the-bar", String(/^#\d+ pointer\b/)],
+    ]);
+    expect(asBuilt(day04)).toEqual([
+      ["day04.c4 claude-sent", "docs/spec/build-mode-and-templates.md#Seats: which app goes in which zone"],
+      ["day04.c11 first-variant-memory", "docs/spec/build-mode-and-templates.md#Variants"],
+    ]);
+    expect(asBuilt(zones02)).toEqual([["zones02.c8 cycle-by-key", "docs/spec/send-and-hotkeys.md#Cycling the windows stacked in a zone"]]);
+    expect(lintScenarios(await loadScenarios(e2eRoot), resolve(e2eRoot, ".."))).toEqual([]);
+  });
+
+  test("day-04 starts after day-03 from afterCall and leaves afterNotes; zones-02 starts after day-04 from afterNotes, moves nothing of the owner's, and its last check is afterNotes.holds()", async () => {
+    const day04 = await loaded("day-04");
+    const zones02 = await loaded("zones-02");
+    expect([day04.start.kind, day04.start.after, zones02.start.kind, zones02.start.after]).toEqual(["after", "day-03", "after", "day-04"]);
+    expect(day04.leaves).toContain("afterNotes");
+    expect(zones02.leaves).toContain("afterNotes");
+    expect(zones02.mayMove).toEqual([]);
+    const last = zones02.steps.at(-1)?.checks.at(-1);
+    expect(last?.name).toBe("zones02.c13 back-to-notes");
+    // On a desk that is afterNotes the check passes; with a Term left, or Todoist out of its corner, it fails.
+    const notesRun = () => {
+      const run = new FakeRun(stateFile("after-notes"));
+      for (const [id, f] of [[101, { x: -242, y: -996, w: 960, h: 996 }], [102, { x: 718, y: -996, w: 960, h: 966 }], [106, { x: 718, y: -966, w: 960, h: 966 }], [104, { x: 0, y: 87, w: 852, h: 803 }], [108, { x: 30, y: 87, w: 852, h: 803 }], [109, { x: 882, y: 354.7, w: 588, h: 535.3 }]] as const) run.frames.set(id, { ...f });
+      run.seedTemplates = [...SEED_TEMPLATES, { name: "Writing", zones: WRITING, accordions: [{ zone: 1, direction: "horizontal" }] }];
+      return run;
+    };
+    const run = notesRun();
+    expect((await last?.judge(run.t(), {}))?.status).toBe("PASS");
+    expect((await afterNotes.holds(run.t())).status).toBe("PASS");
+    const term = notesRun();
+    term.state.workspaces.push({ id: 7, number: 7, name: "Term", windows: [], zones: [], variants: [] });
+    expect(await last?.judge(term.t(), {})).toMatchObject({ status: "FAIL", actual: expect.stringContaining('a workspace named "Term" is left') });
+    const moved = notesRun();
+    Object.assign(moved.state.workspaces[5]?.windows.find((w) => w.key === 9) ?? {}, { zone: 11 });
+    expect(await last?.judge(moved.t(), {})).toMatchObject({ status: "FAIL", actual: expect.stringContaining("todoist is in zone 2, not in zone 3") });
+  });
+
+  test("kitty is quit only through the registry's pid and lstart check, Todoist only after its unsaved-work check", () => {
+    const zones02 = readFileSync(join(e2eRoot, files["zones-02"]), "utf8");
+    expect(zones02).toMatch(/apps\.quitOwned\(/);
+    expect(zones02).not.toMatch(/ensureNotRunning\(|["']kill["']|-TERM/);
+    const day04 = readFileSync(join(e2eRoot, files["day-04"]), "utf8");
+    expect(day04).toMatch(/apps\.ensureNotRunning\("todoist"\)/);
+    expect(day04).not.toMatch(/quitOwned\(|["']kill["']|-TERM/);
   });
 });

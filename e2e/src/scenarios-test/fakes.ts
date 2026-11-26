@@ -1,6 +1,7 @@
 // Test-only: a run's ports for the desk fixtures' self-tests. koko is the real koko driver behind the real
 // guard and proc, on a FakeMac whose koko CLI answers from a mutable schema-6 state that rename, new,
-// template, variant-add, variant, send, zone and switch change; every argv is recorded. kh, the apps driver, desktop and the
+// template, variant-add, variant, send, zone and switch change, and `templates` from the built-in and seeded ones
+// that `save` adds to; every argv is recorded. kh, the apps driver, desktop and the
 // events log are small fakes on the same FakeClock, and the AX frames follow koko's zones.
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -38,12 +39,14 @@ const displayKeyAt = (r: KhRect): string | null => {
 };
 
 const testdata = join(import.meta.dir, "testdata");
-export const stateFile = (name: "fresh" | "morning" | "midday" | "after-call"): KokoState => parseState(readFileSync(join(testdata, `state-${name}.json`), "utf8"));
+export const stateFile = (name: "fresh" | "morning" | "midday" | "after-call" | "after-notes"): KokoState => parseState(readFileSync(join(testdata, `state-${name}.json`), "utf8"));
 
 const inset = 54;
 const builtIn: Record<string, { zones: Fractions[]; accordions: { zone: number; direction: "horizontal" | "vertical" }[] }> = {
   Halves: { zones: [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }], accordions: [] },
   Full: { zones: [{ x: 0, y: 0, w: 1, h: 1 }], accordions: [] },
+  "60 / 40": { zones: [{ x: 0, y: 0, w: 0.6, h: 1 }, { x: 0.6, y: 0, w: 0.4, h: 1 }], accordions: [] },
+  Priority: { zones: [{ x: 0, y: 0, w: 0.6, h: 1 }, { x: 0.6, y: 0, w: 0.4, h: 0.5 }, { x: 0.6, y: 0.5, w: 0.4, h: 0.5 }], accordions: [] },
 };
 const toKh = (r: { x: number; y: number; width: number; height: number }): KhRect => ({ x: r.x, y: r.y, w: r.width, h: r.height });
 type Frac = { x: number; y: number; width: number; height: number };
@@ -82,7 +85,7 @@ export class FakeRun {
   readonly calls: string[] = [];
   /** Where a new window of each app opens; the MacBook when not listed. */
   opensOn: Partial<Record<AppKey, "MB" | "AW">> = {};
-  /** The templates the fake seed holds. */
+  /** The templates the fake seed holds; `koko save` adds the owner's after them. */
   seedTemplates = SEED_TEMPLATES;
   /** The state a fresh start leaves. */
   freshState: () => KokoState = () => stateFile("fresh");
@@ -385,6 +388,15 @@ export class FakeRun {
 
   private reply(args: string[]): { stdout: string; exit: number } | null {
     const [cmd, json, ...rest] = args;
+    if (cmd === "templates" && args.length === 1) {
+      const shape = (builtIn: boolean) => (x: { name: string; zones: Fractions[]; accordions: { zone: number; direction: "horizontal" | "vertical" }[] }) => ({
+        builtIn,
+        name: x.name,
+        zones: x.zones.map((f, i) => ({ accordion: x.accordions.find((m) => m.zone === i + 1)?.direction ?? null, height: f.h, number: i + 1, width: f.w, x: f.x, y: f.y })),
+      });
+      const list = [...Object.entries(builtIn).map(([name, x]) => shape(true)({ name, ...x })), ...this.seedTemplates.map(shape(false))];
+      return { stdout: `${JSON.stringify(list)}\n`, exit: 0 };
+    }
     if (json !== "--json") return null;
     const error = (code: string, msg: string, exit: number) => ({ stdout: `${JSON.stringify({ error: { choices: [], code, message: msg }, ok: false })}\n`, exit });
     const zonesOf = (display: string, fr: Fractions[], marks: { zone: number; direction: "horizontal" | "vertical" }[]) => {
@@ -506,6 +518,18 @@ export class FakeRun {
       // only when that changes: a switch to the shown one focuses no window.
       this.state.focusedDisplay = d.id;
       if (changes) this.focusEffect(d.id);
+    } else if (cmd === "save") {
+      const name = rest[0] ?? "";
+      const ws = this.bySel(rest[rest.indexOf("--workspace") + 1] ?? "");
+      if (ws === undefined) return error("no_such_workspace", "No such workspace", 3);
+      const taken = this.seedTemplates.findIndex((x) => x.name.toLowerCase() === name.toLowerCase());
+      if (taken !== -1 && !rest.includes("--overwrite")) return error("refused", "Another template has this name.", 4);
+      const zones = [...ws.zones].sort((a, b) => a.number - b.number);
+      const tpl = { name, zones: zones.map((z) => ({ x: z.x, y: z.y, w: z.width, h: z.height })), accordions: zones.flatMap((z) => (z.accordion === null ? [] : [{ zone: z.number, direction: z.accordion }])) };
+      this.seedTemplates = taken === -1 ? [...this.seedTemplates, tpl] : this.seedTemplates.map((x, i) => (i === taken ? { ...tpl, name: x.name } : x));
+      // A settings write moves no revision (docs/spec/cli.md, "koko save").
+      const reply = { acted: {}, app: "0.4.0 (57)", changed: true, display: null, dryRun: false, ended: [], focusOnly: false, messages: [], ok: true, protocol: 1, revision: `68444:${this.rev}`, workspace: null };
+      return { stdout: `${JSON.stringify(reply)}\n`, exit: 0 };
     } else if (cmd === "focus-display") {
       const d = this.state.displays.find((x) => x.id === rest[0]);
       if (d === undefined) return error("no_such_display", `No display ${rest[0]}`, 3);

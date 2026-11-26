@@ -14,7 +14,7 @@ Live behaviour is verified in Issue 18. This Issue is verified by self-tests wit
 
 **Blocked by:** 09, 11, 22
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -81,13 +81,13 @@ Test first (each fails before the change):
 - `scenario-list.test.ts`: "--list shows day-04 (tags day, full, after day-03) and zones-02 (tag full, after day-04)"; "every unchanged check in day-04 and zones-02 has a handledBy line, and every asBuilt resolves".
 - `fixtures.test.ts`: "SEED_TEMPLATES holds e2e Writing with the 1/3 line and zone 1 horizontal". "afterNotes.build issues afterCall's calls, then the Notes, template, zone, variant-add, e2e Writing, Todoist and save calls in order, with --display on every display-scoped one". `send 6` for KokoBrain and Todoist appears only when the fake marks them as the owner's, and `--overwrite` only when the fake's templates list Writing. "afterNotes.holds accepts state-after-notes.json and rejects writing inactive, zone 1 without its horizontal mark, Todoist outside zone 3, Ai still seating Claude and a missing Writing template".
 
-- [ ] Test first: every case named under Test first fails before the change and passes after.
-- [ ] `cd e2e && bun test` and `bun run typecheck` pass, the lint included.
-- [ ] `bun run e2e --list` shows day-04 and zones-02 with the spec catalogue titles word for word. The output is pasted in Comments.
-- [ ] Every checkpoint named in Notes exists in that order, with the given `why` per step, and every `asBuilt` resolves.
-- [ ] `afterNotes` and the `"e2e Writing"` seed row are in `fixtures.ts`, and zones-02's last check runs `afterNotes.holds()`.
-- [ ] No step posts Return or Esc, activates or focuses Herdr, or uses `open -a`. kitty is quit only through the registry's pid and lstart check.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named under Test first fails before the change and passes after.
+- [x] `cd e2e && bun test` and `bun run typecheck` pass, the lint included.
+- [x] `bun run e2e --list` shows day-04 and zones-02 with the spec catalogue titles word for word. The output is pasted in Comments.
+- [x] Every checkpoint named in Notes exists in that order, with the given `why` per step, and every `asBuilt` resolves.
+- [x] `afterNotes` and the `"e2e Writing"` seed row are in `fixtures.ts`, and zones-02's last check runs `afterNotes.holds()`.
+- [x] No step posts Return or Esc, activates or focuses Herdr, or uses `open -a`. kitty is quit only through the registry's pid and lstart check.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
@@ -95,3 +95,36 @@ Test first (each fails before the change):
   - It also starts from Issue 11's `afterCall` (`after("day-03", afterCall)`), so it is blocked by 11.
 
 - 2026-11-26, as in Issue 33 (the owner's rule for AX crossings): koko puts back a window that another app moved to the other display (`docs/spec/displays.md`, "A window moved to another display"; crossings-and-rules owner decision 1). So "If it opens on the AW, AX-move it onto the MacBook (a crossing)" (KokoBrain and Todoist) becomes `koko send <ws> --window <id>` to the MacBook's workspace, or a real kh drag, followed by the same focus and zone key. An AX set-frame within one display (k1, v4) is unchanged.
+- 2026-11-26, build (relay): the checks rewritten to koko as built (the seat decision above), each old → new.
+  - day04 step 2 / c2: ⌃⌥⌘F1 after Done → ⌃⌥⌘M, focus KokoBrain, ⌃⌥⌘F1, Done; Notes zone 1 seats KokoBrain.
+  - day04.c4: "Ai zone 1 no longer seats Claude" (asBuilt: a send removes the seat) → Ai zone 1 still seats Claude (asBuilt kept on "Seats: which app goes in which zone": a send never changes a seat). A new Claude window still goes to Ai's left half.
+  - day04 step 6 / c6: ⌃⌥⌘F2 outside build mode → ⌃⌥⌘M, focus Claude, ⌃⌥⌘F2, the HUD and the 5 s loop watch, then Done; Notes zone 2 seats Claude.
+  - day04 step 8 / c8: "↔, Done, then ⌃⌥⌘F1 on Claude" → ↔, ⌃⌥⌘F1 on Claude, then Done, so Claude's seat moves to zone 1 (zone 1 seats both, zone 2 nothing).
+  - day04 step 9 / c9: ⌃⌥⌘F3 outside build mode → ⌃⌥⌘M, focus Todoist, ⌃⌥⌘F3, Done; Notes zone 3 seats Todoist.
+  - day04 step 1 / c1: the status item is off every display (P06) and the suite has no status-menu press, so ⌃⌥⌘N on the MacBook stands in for "New Workspace" (as day01.c1 takes `koko rename`); c1 is CHECK with that reason.
+  - day04.c15: CHECK, not judged, when the 1/3 drag of c10 was not exercised (the zones would still be Priority), or when a Writing template was there before the save (Save stays disabled).
+  - zones02.c2, c3, c5, c7, c9: "zone 1 seats kitty / zone 2 seats VS Code", "[VSCode, kitty]", "VS Code and kitty swapped", "[VSCode, Finder]", "VS Code only" → Term seats nothing in every zone. `koko new` opens no build mode, so no drop or zone key seats.
+  - zones02 step 2: VS Code without a title-bar point gets ⌃⌥⌘F2, as kitty gets ⌃⌥⌘F1; c2 is then CHECK "Visual Studio Code drag not exercised". Steps 3, 5 and 7 take the same zone-key fallback.
+  - zones02.c12: with no menu-bar drop (c10 CHECK) f1 is not judged and c12 is CHECK; the halves still are.
+  - `afterNotes`: Ai's zone 1 is empty and still seats Claude. Its holds test rejects "Ai not seating Claude" in place of "Ai still seating Claude".
+- 2026-11-26, build: what the build adds beyond the Issue's lists.
+  - `fixtures.ts` also gains `SIXTY_FORTY`, `PRIORITY` and `WRITING` (the harness table, which `SEED_TEMPLATES` uses), the `kokobrain` and `todoist` roles, `appWindow` for both, and `templateProblems` (`koko templates` against a template), which `afterNotes.holds` and day04.c15 share.
+  - `fakes.ts` answers `koko templates` and `koko save`, and knows "60 / 40" and "Priority"; `testdata/state-after-notes.json` is new; `safety/seed.test.ts` now expects four seeded templates.
+  - day-04's `mayMove` holds Claude too: the owner's Claude goes from Ai's left half to Notes and its stack, which the desk's "no owner window moved" invariant would otherwise report.
+  - zones-02 deletes Term with `koko delete Term --yes --into 6 --display <MB>`: the CLI requires `--into`, and Term is empty by then.
+  - VS Code's v4 and Finder's f1 open through Issue 05's recipes (`<runTmp>/vscode-v4`, `<runTmp>/finder-f1`).
+- `bun run e2e --list` at the build:
+  ```
+  build-01	koko starts with nothing: two screens, nothing moves	tags: build	start: nothing
+  day-01	Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50	tags: day	start: after build-01
+  day-02	A focus hour with Claude alone, back to 50/50; docs in a second Chrome window on the big screen	tags: day,full	start: after day-01
+  day-03	A call: WhatsApp and the shared Chrome page on the big screen, then everything goes home	tags: day,full	start: after day-02
+  day-04	Notes on the laptop: KokoBrain and Claude side by side or stacked, Todoist in a corner, saved as a template	tags: day,full	start: after day-03
+  displays-01	Two screens all day: each switches on its own, a click on the big screen's desktop, Dev and the docs go down to the laptop and back	tags: full	start: after day-03
+  harness-00	The harness writes its report and touches nothing	tags: harness	start: nothing
+  harness-01	The owner's koko state is backed up, koko starts fresh, and the state comes back	tags: harness	start: fresh
+  zones-01	Fiddling with the split: give Chrome 60 %, overshoot to the edge, resize from the outer edge, ⇧-resize	tags: full	start: after day-02
+  zones-02	Rearranging by hand on the laptop: swap sides, a third window arrives, stack it, float it, drop it on the menu bar	tags: full	start: after day-04
+  ```
+
+- 2026-11-26, branch `issue/12-day-04-and-zones-02-notes-on-the-laptop-and-rearranging-by-hand`: docs(real-e2e): discovery for day-04, zones-02 and afterNotes; feat(e2e): the afterNotes desk and the e2e Writing seed template; test(e2e): the seed carries e2e Writing as its fourth template; feat(e2e): day-04 and zones-02, notes on the laptop and rearranging by hand; docs(real-e2e): Issue 12's rewritten checks, additions and --list output; docs(real-e2e): review of day-04, zones-02 and afterNotes; fix(e2e): day-04 c14 and c15 judge Priority's zones when the 1/3 drag was skipped; docs(real-e2e): re-review of day-04 c14, c15 and the afterNotes test. Deliver: Review round 1: APPROVED (.scratch/real-e2e/work/12/review.md, by claude), with 1 major and 2 minor findings. I fixed all three in commit 5647c8ce. 1. major, fixed: day04.c14 now judges Todoist against Z(MB, PRIORITY[2]) when step 10's drag was not exercised. When the drag ran, it still judges against c10's Todoist frame. The expected text says this too. 2. minor, fixed: the afterNotes.build test in fixtures.test.ts has a new run that starts from state-midday. It checks that afterCall's four calls come before the Notes calls, then the two launches and holds() PASS. I removed fixtures.ts:638 as a check, and the test then fails. 3. minor, fixed: day04.c15 now always judges the save: koko templates, settings.json, the revision and that no Build mode window is left. When step 10's drag was skipped, it compares the zones with PRIORITY and gives CHECK if everything else passes. Any other problem is still a FAIL. The review had no nits, so there are no `not fixed (nit)` lines. Both changed files are `code`, so delivery stops here for a re-review. No `deliver sync` or `deliver merge` was run. The worktree and branch are kept, and the Issue's ticks and comment have not been written. Not verified: neither scenario was run live (that is Issue 18), so the new c14 and c15 branches have only been typechecked and linted. No unit test runs them. Tests: Targeted checks: `bun run typecheck` exit 0; `swift build --build-tests && scripts/lint.sh` exit 0; `bun test src/scenarios-test/fixtures.test.ts src/scenarios-test/scenario-list.test.ts` 48 pass, 0 fail (the scenario lint included). Mutation check: with fixtures.ts:638 (`afterCall.build`) removed, the afterNotes.build test fails (exit 1); restored afterwards. Full suite at 5647c8ce: swift test 443 + 1312 tests passed, e2e bun test 446 pass / 0 fail, typecheck ok, exit=0. Log: /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/real-e2e/12-deliver.log. Reviews: round 1: APPROVED (.scratch/real-e2e/work/12/review.md, by claude); round 2: APPROVED (.scratch/real-e2e/work/12/review-2.md, by claude).

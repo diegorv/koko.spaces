@@ -74,10 +74,12 @@ describe("run", () => {
       "day-01\tMorning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50\ttags: day\tstart: after build-01",
       "day-02\tA focus hour with Claude alone, back to 50/50; docs in a second Chrome window on the big screen\ttags: day,full\tstart: after day-01",
       "day-03\tA call: WhatsApp and the shared Chrome page on the big screen, then everything goes home\ttags: day,full\tstart: after day-02",
+      "day-04\tNotes on the laptop: KokoBrain and Claude side by side or stacked, Todoist in a corner, saved as a template\ttags: day,full\tstart: after day-03",
       "displays-01\tTwo screens all day: each switches on its own, a click on the big screen's desktop, Dev and the docs go down to the laptop and back\ttags: full\tstart: after day-03",
       "harness-00\tThe harness writes its report and touches nothing\ttags: harness\tstart: nothing",
       "harness-01\tThe owner's koko state is backed up, koko starts fresh, and the state comes back\ttags: harness\tstart: fresh",
       "zones-01\tFiddling with the split: give Chrome 60 %, overshoot to the edge, resize from the outer edge, ⇧-resize\ttags: full\tstart: after day-02",
+      "zones-02\tRearranging by hand on the laptop: swap sides, a third window arrives, stack it, float it, drop it on the menu bar\ttags: full\tstart: after day-04",
     ]);
     expect(h.requests).toEqual([]);
     expect(h.builds()).toBe(0);

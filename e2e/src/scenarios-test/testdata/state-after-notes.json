@@ -1,0 +1,589 @@
+{
+  "displays": [
+    {
+      "activeWorkspace": 6,
+      "frame": {
+        "height": 956,
+        "width": 1470,
+        "x": 0,
+        "y": 0
+      },
+      "id": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+      "isMain": true,
+      "name": "Built-in Retina Display",
+      "visibleFrame": {
+        "height": 803,
+        "width": 1470,
+        "x": 0,
+        "y": 87
+      }
+    },
+    {
+      "activeWorkspace": 3,
+      "frame": {
+        "height": 1080,
+        "width": 1920,
+        "x": -242,
+        "y": -1080
+      },
+      "id": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+      "isMain": false,
+      "name": "AW2724HF",
+      "visibleFrame": {
+        "height": 996,
+        "width": 1920,
+        "x": -242,
+        "y": -996
+      }
+    }
+  ],
+  "focusedDisplay": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+  "pid": 68444,
+  "ready": true,
+  "revision": "68444:75",
+  "schemaVersion": 6,
+  "showingAll": false,
+  "source": "live",
+  "trust": "trusted",
+  "workspaces": [
+    {
+      "id": 1,
+      "name": "Ai",
+      "number": 1,
+      "variants": [
+        {
+          "active": true,
+          "name": "Variant 1",
+          "number": 1,
+          "zones": [
+            {
+              "accordion": null,
+              "apps": [
+                "com.anthropic.claudefordesktop"
+              ],
+              "height": 1,
+              "number": 1,
+              "width": 0.5,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "accordion": null,
+              "apps": [
+                "com.google.Chrome"
+              ],
+              "height": 1,
+              "number": 2,
+              "width": 0.5,
+              "x": 0.5,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "active": false,
+          "name": "Focus",
+          "number": 2,
+          "zones": [
+            {
+              "accordion": null,
+              "apps": [
+                "com.anthropic.claudefordesktop",
+                "com.google.Chrome"
+              ],
+              "height": 1,
+              "number": 1,
+              "width": 1,
+              "x": 0,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "windows": [
+        {
+          "app": "Google Chrome",
+          "bundleId": "com.google.Chrome",
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "key": 5,
+          "leftAlone": false,
+          "pid": 53631,
+          "placement": "zone",
+          "title": "koko-e2e-A - Google Chrome",
+          "windowID": 105,
+          "zone": 2
+        }
+      ],
+      "zones": [
+        {
+          "accordion": null,
+          "apps": [
+            "com.anthropic.claudefordesktop"
+          ],
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "height": 1,
+          "id": 1,
+          "number": 1,
+          "width": 0.5,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "accordion": null,
+          "apps": [
+            "com.google.Chrome"
+          ],
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "height": 1,
+          "id": 2,
+          "number": 2,
+          "width": 0.5,
+          "x": 0.5,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Workspace 2",
+      "number": 2,
+      "variants": [
+        {
+          "active": true,
+          "name": "Variant 1",
+          "number": 1,
+          "zones": [
+            {
+              "accordion": null,
+              "apps": [],
+              "height": 1,
+              "number": 1,
+              "width": 0.5,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "accordion": null,
+              "apps": [],
+              "height": 1,
+              "number": 2,
+              "width": 0.5,
+              "x": 0.5,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "windows": [],
+      "zones": [
+        {
+          "accordion": null,
+          "apps": [],
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "height": 1,
+          "id": 3,
+          "number": 1,
+          "width": 0.5,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "accordion": null,
+          "apps": [],
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "height": 1,
+          "id": 4,
+          "number": 2,
+          "width": 0.5,
+          "x": 0.5,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Dev",
+      "number": 3,
+      "variants": [
+        {
+          "active": true,
+          "name": "Variant 1",
+          "number": 1,
+          "zones": [
+            {
+              "accordion": null,
+              "apps": [
+                "dev.herdr.app"
+              ],
+              "height": 1,
+              "number": 1,
+              "width": 0.5,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "accordion": "vertical",
+              "apps": [
+                "com.microsoft.VSCode",
+                "com.github.GitHubClient"
+              ],
+              "height": 1,
+              "number": 2,
+              "width": 0.5,
+              "x": 0.5,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "windows": [
+        {
+          "app": "Herdr",
+          "bundleId": "dev.herdr.app",
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "key": 1,
+          "leftAlone": false,
+          "pid": 60065,
+          "placement": "zone",
+          "title": null,
+          "windowID": 101,
+          "zone": 5
+        },
+        {
+          "app": "GitHub Desktop",
+          "bundleId": "com.github.GitHubClient",
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "key": 2,
+          "leftAlone": false,
+          "pid": 67719,
+          "placement": "zone",
+          "title": null,
+          "windowID": 102,
+          "zone": 6
+        },
+        {
+          "app": "Code",
+          "bundleId": "com.microsoft.VSCode",
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "key": 6,
+          "leftAlone": false,
+          "pid": 70001,
+          "placement": "zone",
+          "title": "vscode-koko-e2e-dev",
+          "windowID": 106,
+          "zone": 6
+        }
+      ],
+      "zones": [
+        {
+          "accordion": null,
+          "apps": [
+            "dev.herdr.app"
+          ],
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "height": 1,
+          "id": 5,
+          "number": 1,
+          "width": 0.5,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "accordion": "vertical",
+          "apps": [
+            "com.microsoft.VSCode",
+            "com.github.GitHubClient"
+          ],
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "height": 1,
+          "id": 6,
+          "number": 2,
+          "width": 0.5,
+          "x": 0.5,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Web",
+      "number": 4,
+      "variants": [
+        {
+          "active": true,
+          "name": "Variant 1",
+          "number": 1,
+          "zones": [
+            {
+              "accordion": null,
+              "apps": [
+                "com.google.Chrome"
+              ],
+              "height": 1,
+              "number": 1,
+              "width": 1,
+              "x": 0,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "windows": [
+        {
+          "app": "Google Chrome",
+          "bundleId": "com.google.Chrome",
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "key": 7,
+          "leftAlone": false,
+          "pid": 53631,
+          "placement": "zone",
+          "title": "koko-e2e-B - Google Chrome",
+          "windowID": 107,
+          "zone": 7
+        }
+      ],
+      "zones": [
+        {
+          "accordion": null,
+          "apps": [
+            "com.google.Chrome"
+          ],
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "height": 1,
+          "id": 7,
+          "number": 1,
+          "width": 1,
+          "x": 0,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Call",
+      "number": 5,
+      "variants": [
+        {
+          "active": true,
+          "name": "Variant 1",
+          "number": 1,
+          "zones": [
+            {
+              "accordion": null,
+              "apps": [],
+              "height": 1,
+              "number": 1,
+              "width": 0.5,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "accordion": null,
+              "apps": [
+                "net.whatsapp.WhatsApp"
+              ],
+              "height": 1,
+              "number": 2,
+              "width": 0.5,
+              "x": 0.5,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "windows": [
+        {
+          "app": "WhatsApp",
+          "bundleId": "net.whatsapp.WhatsApp",
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "key": 3,
+          "leftAlone": false,
+          "pid": 2818,
+          "placement": "zone",
+          "title": null,
+          "windowID": 103,
+          "zone": 9
+        }
+      ],
+      "zones": [
+        {
+          "accordion": null,
+          "apps": [],
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "height": 1,
+          "id": 8,
+          "number": 1,
+          "width": 0.5,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "accordion": null,
+          "apps": [
+            "net.whatsapp.WhatsApp"
+          ],
+          "display": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+          "height": 1,
+          "id": 9,
+          "number": 2,
+          "width": 0.5,
+          "x": 0.5,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Notes",
+      "number": 6,
+      "variants": [
+        {
+          "active": false,
+          "name": "Variant 1",
+          "number": 1,
+          "zones": [
+            {
+              "accordion": null,
+              "apps": [
+                "com.diegorv.kokobrain"
+              ],
+              "height": 1,
+              "number": 1,
+              "width": 0.6,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "accordion": null,
+              "apps": [
+                "com.anthropic.claudefordesktop"
+              ],
+              "height": 1,
+              "number": 2,
+              "width": 0.4,
+              "x": 0.6,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "active": true,
+          "name": "writing",
+          "number": 2,
+          "zones": [
+            {
+              "accordion": "horizontal",
+              "apps": [
+                "com.diegorv.kokobrain",
+                "com.anthropic.claudefordesktop"
+              ],
+              "height": 1,
+              "number": 1,
+              "width": 0.6,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "accordion": null,
+              "apps": [],
+              "height": 0.3333333333333333,
+              "number": 2,
+              "width": 0.4,
+              "x": 0.6,
+              "y": 0
+            },
+            {
+              "accordion": null,
+              "apps": [
+                "com.todoist.mac.Todoist"
+              ],
+              "height": 0.6666666666666666,
+              "number": 3,
+              "width": 0.4,
+              "x": 0.6,
+              "y": 0.3333333333333333
+            }
+          ]
+        }
+      ],
+      "windows": [
+        {
+          "app": "Claude",
+          "bundleId": "com.anthropic.claudefordesktop",
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "key": 4,
+          "leftAlone": false,
+          "pid": 18905,
+          "placement": "zone",
+          "title": null,
+          "windowID": 104,
+          "zone": 10
+        },
+        {
+          "app": "KokoBrain",
+          "bundleId": "com.diegorv.kokobrain",
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "key": 8,
+          "leftAlone": false,
+          "pid": 30108,
+          "placement": "zone",
+          "title": null,
+          "windowID": 108,
+          "zone": 10
+        },
+        {
+          "app": "Todoist",
+          "bundleId": "com.todoist.mac.Todoist",
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "key": 9,
+          "leftAlone": false,
+          "pid": 30109,
+          "placement": "zone",
+          "title": null,
+          "windowID": 109,
+          "zone": 12
+        }
+      ],
+      "zones": [
+        {
+          "accordion": "horizontal",
+          "apps": [
+            "com.diegorv.kokobrain",
+            "com.anthropic.claudefordesktop"
+          ],
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "height": 1,
+          "id": 10,
+          "number": 1,
+          "width": 0.6,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "accordion": null,
+          "apps": [],
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "height": 0.3333333333333333,
+          "id": 11,
+          "number": 2,
+          "width": 0.4,
+          "x": 0.6,
+          "y": 0
+        },
+        {
+          "accordion": null,
+          "apps": [
+            "com.todoist.mac.Todoist"
+          ],
+          "display": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+          "height": 0.6666666666666666,
+          "id": 12,
+          "number": 3,
+          "width": 0.4,
+          "x": 0.6,
+          "y": 0.3333333333333333
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import day01 from "../../scenarios/day/day-01-morning-the-coding-desk.scenario";
-import { afterCall, focusWindow, fresh, midday, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders, twoScreens, workspaceOf } from "../../scenarios/fixtures";
+import { afterCall, afterNotes, focusWindow, fresh, midday, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders, twoScreens, workspaceOf } from "../../scenarios/fixtures";
 import type { KhRect, KhWindow } from "../drivers/kh-types";
 import type { OwnedWindow } from "../drivers/registry";
 import type { KokoState, KWorkspace } from "../oracles/state";
@@ -170,7 +170,7 @@ describe("desk fixtures", () => {
   });
 
   /** A testdata desk with the sanity table's AX frames. */
-  const deskRun = (name: "midday" | "after-call", change: (s: KokoState) => void = () => {}) => {
+  const deskRun = (name: "midday" | "after-call" | "after-notes", change: (s: KokoState) => void = () => {}) => {
     const run = new FakeRun(stateFile(name));
     for (const [role, id] of Object.entries(ids)) run.frames.set(id, { ...(sanity[role] as KhRect) });
     change(run.state);
@@ -255,6 +255,104 @@ describe("desk fixtures", () => {
     owner.frames.set(ids.vscode, { x: -242 + w1, y: -966, w: 1920 - w1, h: 966 });
     expect((await twoScreens.holds(owner.t())).status).toBe("PASS");
     expect((await twoScreens.holds(split(0.45).t())).actual).toContain("workspace 3 zones (0, 0, 0.45, 1)");
+  });
+
+  const writingRow = {
+    name: "e2e Writing",
+    zones: [
+      { x: 0, y: 0, w: 0.6, h: 1 },
+      { x: 0.6, y: 0, w: 0.4, h: 1 / 3 },
+      { x: 0.6, y: 1 / 3, w: 0.4, h: 2 / 3 },
+    ],
+    accordions: [{ zone: 1, direction: "horizontal" as const }],
+  };
+  /** The owner's "Writing" as day-04 step 15 saves it: e2e Writing's zones and mark under another name. */
+  const savedWriting = { ...writingRow, name: "Writing" };
+
+  test("SEED_TEMPLATES holds e2e Writing with the 1/3 line and zone 1 horizontal", () => {
+    expect(SEED_TEMPLATES.find((x) => x.name === "e2e Writing")).toEqual(writingRow);
+  });
+
+  test("afterNotes.build issues afterCall's calls, then the Notes, template, zone, variant-add, e2e Writing, Todoist and save calls in order, with --display on every display-scoped one", async () => {
+    // KokoBrain and Todoist do not run: the suite launches both, and each opens in Notes on the MacBook.
+    const run = deskRun("after-call");
+    await afterNotes.build(run.t());
+    const key = (bundle: string) => run.windows().find((w) => w.bundleId === bundle)?.key;
+    const kb = key("com.diegorv.kokobrain");
+    const td = key("com.todoist.mac.Todoist");
+    const notesCalls = (kbSend: boolean, tdSend: boolean, overwrite: boolean) => [
+      `new --name Notes --display ${MB}`,
+      "template 60 / 40 --workspace 6",
+      ...(kbSend ? [`send 6 --window ${kb}`] : []),
+      // Outside build mode only --seat seats (owner decision on Issue 10).
+      `zone 1 --window ${kb} --seat`,
+      "send 6 --window 4",
+      "zone 2 --window 4 --seat",
+      "variant-add writing --workspace 6",
+      "template e2e Writing --workspace 6",
+      "zone 1 --window 4 --seat",
+      ...(tdSend ? [`send 6 --window ${td}`] : []),
+      `zone 3 --window ${td} --seat`,
+      `save Writing${overwrite ? " --overwrite" : ""} --workspace 6`,
+    ];
+    expect(run.mutations()).toEqual(notesCalls(false, false, false));
+    expect(run.calls).toEqual(["apps launch kokobrain", "apps launch todoist"]);
+    expect(await afterNotes.holds(run.t())).toMatchObject({ status: "PASS", actual: "afterNotes holds" });
+    for (const argv of run.kokoArgv()) {
+      if (["new", "switch"].includes(argv[0] as string)) expect(argv).toContain("--display");
+      if (["variant-add", "template", "save"].includes(argv[0] as string)) expect({ argv, display: argv.includes("--display"), workspace: argv.includes("--workspace") }).toEqual({ argv, display: false, workspace: true });
+    }
+
+    // The owner's KokoBrain and Todoist run, each in Ai: both are sent to Notes, nothing is launched. A Writing
+    // left by an earlier run is overwritten.
+    const own = deskRun("after-call", (s) => {
+      const base = { display: MB, placement: "free" as const, zone: null, title: null, leftAlone: false };
+      s.workspaces[0]?.windows.push(
+        { ...base, app: "KokoBrain", bundleId: "com.diegorv.kokobrain", key: 20, windowID: 120, pid: 30120 },
+        { ...base, app: "Todoist", bundleId: "com.todoist.mac.Todoist", key: 21, windowID: 121, pid: 30121 },
+      );
+    });
+    own.seedTemplates = [...SEED_TEMPLATES, savedWriting];
+    await afterNotes.build(own.t());
+    expect(own.calls).toEqual([]);
+    expect(own.mutations()).toEqual(notesCalls(true, true, true).map((m) => m.replace(`--window ${kb}`, "--window 20").replace(`--window ${td}`, "--window 21")));
+    expect((await afterNotes.holds(own.t())).status).toBe("PASS");
+
+    // A desk that is not afterCall: afterCall is built first, and its calls come before the Notes calls.
+    const bare = deskRun("midday");
+    await afterNotes.build(bare.t());
+    const bareKey = (bundle: string) => bare.windows().find((w) => w.bundleId === bundle)?.key;
+    const callCalls = [`new --name Call --display ${AW}`, "send 5 --window 3", "zone 2 --window 3 --seat", `switch 3 --display ${AW}`];
+    const bareNotes = notesCalls(false, false, false).map((m) => m.replace(`--window ${kb}`, `--window ${bareKey("com.diegorv.kokobrain")}`).replace(`--window ${td}`, `--window ${bareKey("com.todoist.mac.Todoist")}`));
+    expect(bare.mutations()).toEqual([...callCalls, ...bareNotes]);
+    expect(bare.calls).toEqual(["apps launch kokobrain", "apps launch todoist"]);
+    expect((await afterNotes.holds(bare.t())).status).toBe("PASS");
+  });
+
+  test("afterNotes.holds accepts state-after-notes.json and rejects writing inactive, zone 1 without its horizontal mark, Todoist outside zone 3, Ai not seating Claude and a missing Writing template", async () => {
+    // The sanity table's numbers on the MacBook: zone 1 of Writing is (0, 87, 882, 803), its two ↔ windows 852 wide
+    // at x 0 and 30, and the corner below the 1/3 line (882, 354.7, 588, 535.3).
+    const notesRun = (change: (s: KokoState) => void = () => {}, templates = [...SEED_TEMPLATES, savedWriting]) => {
+      const run = deskRun("after-notes", change);
+      run.frames.set(104, { x: 0, y: 87, w: 852, h: 803 });
+      run.frames.set(108, { x: 30, y: 87, w: 852, h: 803 });
+      run.frames.set(109, { x: 882, y: 354.7, w: 588, h: 535.3 });
+      run.seedTemplates = templates;
+      return run;
+    };
+    expect(await afterNotes.holds(notesRun().t())).toMatchObject({ status: "PASS", actual: "afterNotes holds" });
+    const rejects = async (change: (s: KokoState) => void, needle: string, templates?: typeof SEED_TEMPLATES) => {
+      const v = await afterNotes.holds(notesRun(change, templates).t());
+      expect({ status: v.status, names: v.actual.includes(needle), actual: v.actual }).toEqual({ status: "FAIL", names: true, actual: v.actual });
+    };
+    await rejects((s) => {
+      for (const v of s.workspaces[5]?.variants ?? []) v.active = v.name === "Variant 1";
+    }, "workspace 6 active variant Variant 1, not writing");
+    await rejects((s) => void Object.assign(s.workspaces[5]?.zones[0] ?? {}, { accordion: null }), "workspace 6 zone 1 accordion none, not horizontal");
+    await rejects((s) => void Object.assign(s.workspaces[5]?.windows.find((w) => w.key === 9) ?? {}, { zone: 11 }), "todoist is in zone 2, not in zone 3");
+    // A send keeps the seat (owner decision on Issue 10): Ai's zone 1 still seats Claude after it went to Notes.
+    await rejects((s) => void Object.assign(s.workspaces[0]?.zones[0] ?? {}, { apps: [] }), "workspace 1 zone 1 seats [], not [com.anthropic.claudefordesktop]");
+    await rejects(() => {}, "koko templates lists no Writing", SEED_TEMPLATES);
   });
 
   test("holds names a desk it cannot read as such, not as a state that is not live", async () => {
