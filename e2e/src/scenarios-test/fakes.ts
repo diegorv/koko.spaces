@@ -154,15 +154,25 @@ export class FakeRun {
     this.events.emit("#2 observed queued 1 displays same effects 0");
   }
 
-  /** The keys the fake kh posted, each with the display koko had focused: `ctrl+alt+cmd+n on <display key>`. */
+  /**
+   * The keys the fake kh posted, each with the display koko had focused and the window koko's front window there
+   * is (its workspace's most recently focused member): `ctrl+alt+cmd+n on <display key> for <windowID | none>`.
+   */
   readonly posts: string[] = [];
-  /** The window `kh focused` reads: the one kh focused last, none after arming. */
+  /** Workspace id → window key of its most recently focused member, the window ⌃⌥⌘F-n acts on. */
+  private readonly lastFocused = new Map<number, number>();
+  /** What macOS reports a moment after kh raises a window or koko focuses one, applied once the clock reaches `at`. */
+  private landings: { at: number; apply: () => void }[] = [];
+  /** The window `kh focused` reads: the one kh focused or the apps driver opened last, none after arming. */
   private front: number | null = null;
   private armed = false;
   /** The app activation a closed sink leaves pending, applied once the clock reaches `at`. */
   private activation: { at: number; display: string } | null = null;
 
   private activate(now = false): void {
+    const due = this.landings.filter((l) => now || l.at <= this.clock.now());
+    this.landings = this.landings.filter((l) => !due.includes(l));
+    for (const l of due) l.apply();
     if (this.activation === null || (!now && this.clock.now() < this.activation.at)) return;
     this.state.focusedDisplay = this.activation.display;
     this.front = null;
@@ -182,14 +192,28 @@ export class FakeRun {
       if ((await this.kh.ensureArmed()) && "window" in target) await this.kh.focus(target.window.id);
       // The fake's calls take no time, a real post comes well over 15 ms after arming: the activation has landed.
       this.activate(true);
-      this.posts.push(`${combo} on ${this.state.focusedDisplay}`);
+      const shown = this.state.displays.find((d) => d.id === this.state.focusedDisplay)?.activeWorkspace;
+      const key = shown === undefined || shown === null ? undefined : this.lastFocused.get(shown);
+      this.posts.push(`${combo} on ${this.state.focusedDisplay} for ${this.windows().find((w) => w.key === key)?.windowID ?? "none"}`);
       return { ok: true, combo, keyCode: 0, flags: [], via: "hid", postedAt: this.clock.now(), focused: null };
     },
     focus: async (id: number): Promise<KhFocused> => {
       const w = this.windows().find((x) => x.windowID === id);
       if (w === undefined) throw new Error(`fake kh: no window ${id}`);
+      // Raising the window already in front posts no activation and no focus change, so koko's focus stays
+      // (live run 2 run 4: after `koko send`, `#39 observed … effects 0` and no `activated`; Issue 34).
+      if (this.front === id) return { app: w.app, bundle: w.bundleId, pid: w.pid, window: id, element: null };
+      // The window comes in front at once; koko's activation line follows a moment later (live: #20 observed at
+      // 32.241, #21 activated at 32.255) and makes it its workspace's most recently focused member.
       this.front = id;
-      this.state.focusedDisplay = w.display;
+      this.landings.push({
+        at: this.clock.now() + 15,
+        apply: () => {
+          this.state.focusedDisplay = w.display;
+          const home = this.byKey(w.key)?.in;
+          if (home !== undefined) this.lastFocused.set(home.id, w.key);
+        },
+      });
       return { app: w.app, bundle: w.bundleId, pid: w.pid, window: id, element: null };
     },
     focused: async (): Promise<KhFocused> => {
@@ -232,7 +256,10 @@ export class FakeRun {
 
   readonly desktop = {} as Desktop;
 
-  /** A new free window of `app` in the workspace shown where `opensOn` says, centred there. */
+  /**
+   * A new free window of `app` in the workspace shown where `opensOn` says, centred there. It opens in front,
+   * and koko's next observation hands it the keyboard, so its display becomes the focused one.
+   */
   private open(app: AppKey, title: string): OwnedWindow {
     const side = this.opensOn[app] ?? "MB";
     const key = side === "MB" ? MB : AW;
@@ -243,8 +270,25 @@ export class FakeRun {
     ws.windows.push(w);
     const d = khDisplays.find((x) => x.main === (side === "MB")) as KhDisplay;
     this.frames.set(id, { x: d.visible.x + (d.visible.w - 800) / 2, y: d.visible.y + 200, w: 800, h: 600 });
+    this.front = id;
+    this.state.focusedDisplay = key;
+    this.lastFocused.set(ws.id, w.key);
     this.rev++;
     return { app, cg: id, pid, lstart: "Tue Nov 24 10:00:00 2026", title, cameWithLaunch: false };
+  }
+
+  /**
+   * koko's focus of a display: the most recently focused member of the workspace it shows, else the one with the
+   * lowest key, which becomes the most recently focused member. macOS raises it a moment later.
+   */
+  private focusEffect(displayKey: string): void {
+    const ws = this.shownOn(displayKey);
+    const kept = ws.windows.find((w) => w.key === this.lastFocused.get(ws.id));
+    const member = kept ?? [...ws.windows].sort((a, b) => a.key - b.key)[0];
+    if (member === undefined) return;
+    this.lastFocused.set(ws.id, member.key);
+    if (this.front === member.windowID) return;
+    this.landings.push({ at: this.clock.now() + 15, apply: () => void (this.front = member.windowID) });
   }
 
   private shownOn(displayKey: string): KWorkspace {
@@ -338,6 +382,8 @@ export class FakeRun {
       if (found === undefined) return error("no_such_window", `No window ${rest[2]}`, 3);
       if (target === undefined) return error("no_such_workspace", `No workspace ${rest[0]}`, 3);
       found.in.windows.splice(found.in.windows.indexOf(found.w), 1);
+      // `sendWindow` focuses nothing and sets no most recently focused member; the source loses its own.
+      if (this.lastFocused.get(found.in.id) === found.w.key) this.lastFocused.delete(found.in.id);
       const seat = target.zones.find((z) => z.apps.includes(found.w.bundleId));
       found.w.placement = seat === undefined ? "free" : "zone";
       found.w.zone = seat?.id ?? null;
@@ -356,9 +402,17 @@ export class FakeRun {
       const target = this.bySel(rest[0] ?? "");
       const d = this.state.displays.find((x) => x.id === rest[2]);
       if (target === undefined || d === undefined) return error("no_such_workspace", `No workspace ${rest[0]}`, 3);
+      const changes = d.activeWorkspace !== target.id;
       d.activeWorkspace = target.id;
-      // A switch with --display focuses that display, as a re-assert does (R2 §1b).
+      // A switch with --display focuses that display, as a re-assert does (R2 §1b), and the workspace it shows
+      // only when that changes: a switch to the shown one focuses no window.
       this.state.focusedDisplay = d.id;
+      if (changes) this.focusEffect(d.id);
+    } else if (cmd === "focus-display") {
+      const d = this.state.displays.find((x) => x.id === rest[0]);
+      if (d === undefined) return error("no_such_display", `No display ${rest[0]}`, 3);
+      this.state.focusedDisplay = d.id;
+      this.focusEffect(d.id);
     } else return null;
     this.rev++;
     this.layout();

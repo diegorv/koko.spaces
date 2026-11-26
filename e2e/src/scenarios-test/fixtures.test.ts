@@ -4,7 +4,7 @@ import { focusWindow, fresh, morning, postKey, probedFact, readDesk, reassert, S
 import type { KhRect } from "../drivers/kh-types";
 import type { OwnedWindow } from "../drivers/registry";
 import type { KokoState, KWorkspace } from "../oracles/state";
-import { AW, FakeRun, stateFile } from "./fakes";
+import { AW, FakeRun, MB, stateFile } from "./fakes";
 
 // The sanity table's numbers (Issue 08, Notation), written out so the fake desk is checked against them,
 // not against the oracle's own math.
@@ -122,11 +122,11 @@ describe("desk fixtures", () => {
     const desk = await readDesk(t);
     await reassert(t, desk, "AW");
     await postKey(t, desk, "ctrl+alt+cmd+n", { side: "AW" });
-    expect(run.posts).toEqual([`ctrl+alt+cmd+n on ${AW}`]);
+    expect(run.posts).toEqual([`ctrl+alt+cmd+n on ${AW} for none`]);
     // Armed already: the step's focus stands, and no second re-assert goes out.
     const switches = run.mutations().length;
     await postKey(t, desk, "ctrl+alt+cmd+4", { side: "AW" });
-    expect(run.posts.at(-1)).toBe(`ctrl+alt+cmd+4 on ${AW}`);
+    expect(run.posts.at(-1)).toBe(`ctrl+alt+cmd+4 on ${AW} for none`);
     expect(run.mutations()).toHaveLength(switches);
 
     // A key for a window: that window is focused again after arming, on its display.
@@ -135,7 +135,34 @@ describe("desk fixtures", () => {
     const wdesk = await readDesk(wt);
     await focusWindow(wt, wdesk, ids.gh, "AW");
     await postKey(wt, wdesk, "ctrl+alt+cmd+f2", { side: "AW", window: ids.gh });
-    expect(win.posts).toEqual([`ctrl+alt+cmd+f2 on ${AW}`]);
+    expect(win.posts).toEqual([`ctrl+alt+cmd+f2 on ${AW} for ${ids.gh}`]);
+  });
+
+  test("focusing the window already in front makes it koko's front window on its display by focus-display and a second raise, and only then", async () => {
+    // Live run 2 run 4: after `koko send` the window sent is still in front, koko keeps the display sent from
+    // (docs/spec/send-and-hotkeys.md, owner answer 5) and sets no most recently focused member for the window
+    // sent; raising it again posts nothing koko sees, and a same-workspace switch focuses nothing.
+    const run = morningRun();
+    const t = run.t();
+    const desk = await readDesk(t);
+    await run.kh.ensureArmed();
+    run.clock.advance(100);
+    await run.kh.focused();
+    await run.kh.focus(ids.claude);
+    run.clock.advance(100);
+    expect((await run.koko().state()).focusedDisplay).toBe(MB);
+    await run.koko().send(3, 4);
+    await focusWindow(t, desk, ids.claude, "AW");
+    expect(run.state.focusedDisplay).toBe(AW);
+    expect(run.mutations()).toEqual(["send 3 --window 4", `focus-display ${AW}`]);
+    // ⌃⌥⌘F2 acts on the window sent, not on Herdr, which koko focused for the display on the way.
+    await run.kh.press("ctrl+alt+cmd+f2", { window: { id: ids.claude } });
+    expect(run.posts).toEqual([`ctrl+alt+cmd+f2 on ${AW} for ${ids.claude}`]);
+
+    // A window not in front takes the focus by itself: no focus-display.
+    run.state.focusedDisplay = MB;
+    await focusWindow(t, desk, ids.gh, "AW");
+    expect(run.mutations()).toHaveLength(2);
   });
 
   test("a border is a layer-3 window with a size on a display, not koko's 0 × 0 panel below the MacBook", async () => {
@@ -185,10 +212,12 @@ describe("day-01 brings a window to the other display's workspace by koko send",
     run.opensOn = { vscode: "MB" };
     await step("Open the repo in VS Code and snap it right").run(run.t(), {});
     const vs = run.windows().find((w) => /koko-e2e-dev/.test(w.title ?? ""));
-    expect(run.mutations()).toEqual([`send 3 --window ${vs?.key}`]);
+    // The send leaves the keyboard on the MacBook and sets no front window on Dev, and VS Code is already in
+    // front, so koko focuses the AW and VS Code is raised again.
+    expect(run.mutations()).toEqual([`send 3 --window ${vs?.key}`, `focus-display ${AW}`]);
     expect(run.calls).toEqual(["apps newWindow vscode koko-e2e-dev"]);
     expect(workspaceOf(run.state, vs?.key ?? 0)?.number).toBe(3);
-    expect(run.posts).toEqual([`ctrl+alt+cmd+f2 on ${AW}`]);
+    expect(run.posts).toEqual([`ctrl+alt+cmd+f2 on ${AW} for ${vs?.windowID}`]);
   });
 
   test("step 13: Claude on the AW is sent to Ai", async () => {

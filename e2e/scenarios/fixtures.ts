@@ -580,10 +580,32 @@ export async function postKey(t: T, desk: Desk, combo: string, o: { side: Side; 
   await kh.press(combo, { window: { id: o.window } });
 }
 
-/** Focuses a suite or allowed window by AX, then polls until koko's focused display follows (R2 C5). */
+/**
+ * Focuses a suite or allowed window by AX, then polls until koko's focused display follows (R2 C5). Raising the
+ * window already in front posts no activation and no focus change, so koko keeps its focused display and its
+ * workspace's most recently focused member: after a `koko send` of that window both stay as they were
+ * (docs/spec/send-and-hotkeys.md, "The window you type in keeps the hotkeys", owner answer 5; `sendWindow` sets
+ * no most recently focused member). A same-workspace `koko switch` would not help: it focuses nothing. So
+ * `koko focus-display <side>` focuses that workspace's most recently focused member, or its lowest-keyed one,
+ * which macOS raises over the window; raising `id` again is then an activation that names it, and koko makes it
+ * the display's front window, the one a key such as ⌃⌥⌘F2 acts on.
+ */
 export async function focusWindow(t: T, desk: Desk, id: number, side: Side): Promise<void> {
-  await live(t).kh.focus(id);
+  const { kh, koko } = live(t);
+  const inFront = (await kh.focused()).window === id;
+  await kh.focus(id);
+  if (inFront && (await koko.state()).focusedDisplay !== desk[side].key) await handOver(t, desk, id, side);
   if (!(await pollFocus(t, desk, side))) throw new Error(`focus did not move to the ${side} after focusing window ${id}`);
+}
+
+/** `focusWindow`'s hand-over for a window already in front: koko focuses the side, then an activation names `id`. */
+async function handOver(t: T, desk: Desk, id: number, side: Side): Promise<void> {
+  const { kh, koko } = live(t);
+  const r = await koko.focusDisplay(desk[side].key);
+  if (!r.reply.ok) throw new Error(`koko focus-display ${desk[side].key} answered ${r.reply.error?.code}`);
+  // koko's focus lands a moment later. When its member is `id` itself nothing is raised, and koko already holds it.
+  const raised = await until(async () => ((await kh.focused()).window !== id ? true : undefined), { everyMs: 50, capMs: 1_000, what: `another window to come in front of window ${id}`, clock: t.clock });
+  if (raised.ok) await kh.focus(id);
 }
 
 /**
