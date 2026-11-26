@@ -1,0 +1,55 @@
+Work in:
+/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github
+
+Implement these audit-hardening issues using their CURRENT numbering:
+1. .scratch/audit-hardening/issues/06-report-recovery-failure-in-run-result.md
+2. .scratch/audit-hardening/issues/07-resume-only-unfinished-recovery.md
+
+Implement them as a coordinated batch with separate issue tracking. Use one implementation owner for the overlapping runner, report, session, restore and recovery files. Issue 06 can be completed independently of Issue 07; reporting correctness must not wait for granular recovery implementation.
+
+Approved prerequisite and current state
+
+- Issue 05 is approved and resolved. Its policy was delivered locally in f90d2b69, with ledger completion in b7da702d. Read the authoritative contract in .scratch/real-e2e/spec.md, section "Recovery completion and retry", and the Issue 05 approval and review records. The owner has already answered the survey; implement that contract without asking for the same decisions again.
+- Issues 01-04 are delivered. Preserve uncertain-defaults fail-closed behavior, first-abort admission, fatal probe propagation, verified recovery payloads and dependent recovery gates.
+- Product Issues 09-14 were addressed in bac0dc25 and b25a154c. Issues 10, 12, 13 and 14 already have code on main and approved code reviews. Their ready-for-human status and local ledger in-review rows mean owner AFK E2E validation is pending; they do not refer to open PRs. Leave that sign-off pending.
+- Last full runtime verification: 1,775 Swift tests passed; Bun 541 passed, one compiled native selftest skipped; TypeScript, build and lint passed. Issue 05 and this handoff only changed documentation. Re-read the current tree rather than assuming this baseline is unchanged.
+- Nothing was pushed. Preserve unrelated changes and worktrees, including the existing hud-constraint-loop worktree.
+
+Start by reading CLAUDE.md, docs/agents instructions, the audit-hardening ledger, Issues 05-07, relevant domain/spec documents and .agent-relay-lite/config.json. Inspect git status, branches and worktrees before making changes.
+
+Use separate discovery, build, independent review and delivery roles. Hand source ownership between roles sequentially; no parallel workers may edit overlapping recovery files. Keep separate discovery/build/review records and acceptance criteria for 06 and 07.
+
+Use the installed relay instructions where available:
+/Users/diegorv/.claude/plugins/cache/relay-lite/relay-lite/0.8.44
+
+Adapt delivery to local worktrees, independent review, required checks and local squash commits. Update the ledger only through supported relay ledger commands and use ledger commit without --push. Respect overlap locks; record companion work explicitly rather than creating competing implementation workers. Do not use automatic orchestration, remote reconciliation or delivery commands that push. DO NOT PUSH.
+
+Recovery policy to preserve
+
+- Essential: verified owner files and defaults, changed display arrangement and system settings, readiness of previously running Koko and owner apps the suite shut down, owner-window re-homing, and release of suite-held input. Unmatched essential targets remain explicitly unresolved.
+- Optional: cleanup of suite-created apps/windows, caffeinate and temporary files. Keep these leftovers visible, including after retirement.
+- In the main runner, failed or unresolved essential recovery gives FAIL/1 even if scenarios passed. Preserve scenario verdicts/counts separately in Markdown and JSON. Optional leftovers alone retain the baseline scenario result with warnings. Retirement-only failure gives CHECK/1 unless FAIL or ABORTED already takes precedence.
+- Preserve the first abort reason and existing signal semantics, including SIGINT 130 and SIGTERM 143. Recovery failures must not overwrite that reason.
+- Preserve standalone restore behavior: an executed step failure, unresolved essential work or retirement failure returns 1. Its optional-step failures still return nonzero; the main runner's optional-leftover PASS rule does not relax the standalone CLI. Existing usage/preflight refusal codes remain unchanged.
+- Record actual verified completion durably, bound to the run and target. Entering a phase does not prove completion. Track files and defaults separately. Skip completed work on retries and apply drift checks only to unfinished work that is still eligible to run.
+- Retry automatically only when the stage is proven unstarted or without effects and current evidence makes retry safe. Partial effects, interrupted completion recording and legacy ambiguity require input-free refusal, preserved evidence and actionable manual guidance. A generic --yes/force override cannot authorize replay of completed or ambiguous mutations.
+- Manual resolution names the run and stage, records the owner's reason/evidence and distinguishes manual repair from acceptance of the current state. It is bookkeeping, not an automatic restore claim or authorization for unsafe dependent steps. Preserve original run history. Each dependent obligation still requires safe prerequisites or its own explicit resolution.
+- Retire only when every applicable essential obligation is verified complete or explicitly resolved manually. If retirement alone failed, retry only retirement, preserving subsequent owner edits.
+
+Regression-first verification
+
+Use production runner/planner/executor/CLI flows with fake external boundaries and temporary homes. Start with focused failing regressions and verify successful controls.
+
+For 06, assert externally visible Markdown/JSON and exit results for passing scenarios plus failed essential recovery, thrown recovery errors, optional leftovers, retirement failure and abort/signal combinations. Preserve structured outcomes instead of inferring success from diagnostic strings.
+
+For 07, reuse the same temporary home across attempts. Interrupt before and after completion recording, inject transient and partial failures, and make owner edits between attempts. Check actual bytes, command order and absence of repeated mutations. Cover separate files/defaults outcomes, display/settings preservation, already-restored apps/windows, retirement-only retry, legacy refusal and explicit manual resolution. A partially completed re-homing stage may require manual resolution; automatic per-window resumption and historical inference are outside scope.
+
+Keep observations, necessary release and authorized recovery available while experimental admission remains closed. Preserve ownership/protected-target restrictions and recovery isolation. Do not run live E2E, smoke, native input helpers, real defaults operations or owner-app mutations. Do not implement later audit issues or a general transaction/process-management framework.
+
+Read and follow the configured checks. Current full suite:
+swift test && cd e2e && bun test && bun run typecheck
+
+Current build/lint:
+swift build --build-tests && scripts/lint.sh
+
+Use targeted checks during build/review and the full suite for delivery. Carry the batch through independent review, fixes/re-review and all required checks. Keep statuses and checkboxes accurate, preserve owner-only live sign-off, and commit completed work locally. Finish with commit IDs, separate outcomes for 06 and 07, red/green evidence, verification results and any genuinely unresolved requirements.
