@@ -139,8 +139,8 @@ From R1 §2, which consolidated the 56 design scenarios into one day that grows.
 
 | Order | Id | Title | Sources | Min | Profiles |
 |---|---|---|---|---|---|
-| 1 | build-01 | koko starts with nothing: two screens, nothing moves | D2-01, D4-01 C1 | 1 | quick, day, full |
-| 2 | day-01 | Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50 | R1 §2b day-01; D7 S-day-01; D2-02; D3-01, D3-04 s5, D3-05; D5-01 seats; D2-05 menu rename | 6.5 | quick (to "Chrome joins"), day, full |
+| 1 | build-01 | koko starts with nothing: two screens, nothing moves | D2-01, D4-01 C1 | 0.25 | quick, day, full |
+| 2 | day-01 | Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50 | R1 §2b day-01; D7 S-day-01; D2-02; D3-01, D3-04 s5, D3-05; D5-01 seats; D2-05 menu rename | 1.4 (quick cut 1.2) | quick (to "Chrome joins"), day, full |
 | 3 | day-02 | A focus hour with Claude alone, back to 50/50; docs in a second Chrome window on the big screen | D7 S-day-02; D5-03 (no trap), D5-05; D3-07; D6-01; D4-07; D2-05 (⌃⌥⌘N + Esc) | 5.5 | day, full |
 | 4 | zones-01 | Fiddling with the split: give Chrome 60 %, overshoot to the edge, resize from the outer edge, ⇧-resize | D3-02, D3-03 | 3 | full |
 | 5 | day-03 | A call: WhatsApp and the shared Chrome page on the big screen, then everything goes home | D7 S-day-03; D4-04; D4-05 s1–3 | 5 | day, full |
@@ -156,6 +156,8 @@ From R1 §2, which consolidated the 56 design scenarios into one day that grows.
 | 15 | settings-01 | Restore defaults keeps my bar inset and border colour; a koko hotkey never types into an app; a hotkey another app holds is reported | D7 §2 "S-set"; research 09 #16 | 2 | full |
 | 16 | presets-04 | Planning in thirds: Halves → Thirds remap; a variant made before any window spreads them | D2-06, D5-09 | 2.5 | full (corners) |
 | 17 | displays-02 | The main display flipped and back: the first switch after it still works; displays sleep and wake at lunch | D4-10; R1 §3.5 | 3 | full (guarded, decision 9) |
+
+Rows 1–2 re-timed by live run 2 on 2026-11-26 (Issue 09): runs `20261126-020723-065d4d4` and `20261126-021015-065d4d4` (build-01 13.8 s and 13.4 s, day-01 84.2 s and 84.4 s), and `--profile quick` run `20261126-021306-065d4d4` (day-01 to its quick cut 71.6 s). The other rows are Issue 18's to re-time.
 
 Owner variations R1 §3 added, and where they go: a link opening in a Chrome window parked in another workspace (day-02); two Chrome windows in two workspaces on one screen, flipped with ⌘` (day-02); an app replacing another in its zone, then the first returns (apps-01); alternating quickly between two apps in workspaces that are hidden in turn (day-03); displays sleeping and waking (displays-02); the owner's real ~52/48 split where GitHub Desktop just fits (presets-01). A Chrome tab torn out into a window waits until the probe run shows the drag driver is safe on Chrome's tab strip. Spotify is not in the owner's app list and is not used.
 

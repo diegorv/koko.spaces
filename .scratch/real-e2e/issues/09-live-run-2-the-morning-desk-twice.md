@@ -54,10 +54,10 @@ Then run again. Two consecutive runs with no harness-caused FAIL resolve this Is
 
 Test first: none. This Issue builds nothing. Its checks are the live runs below.
 
-- [ ] Run 1 done: report path, sha, verdict, counts and minutes posted in Comments.
-- [ ] Every FAIL and unplanned CHECK of run 1 is triaged in Comments, with a `needs-triage` Issue filed for each.
-- [ ] Teardown of run 1 verified as in step 3. Any miss is filed as a harness bug.
-- [ ] Two consecutive runs (run N and run N+1) have no harness-caused FAIL, each with its report posted and its teardown verified, or the owner closed this Issue in Comments.
+- [x] Run 1 done: report path, sha, verdict, counts and minutes posted in Comments.
+- [x] Every FAIL and unplanned CHECK of run 1 is triaged in Comments, with a `needs-triage` Issue filed for each.
+- [x] Teardown of run 1 verified as in step 3. Any miss is filed as a harness bug.
+- [x] Two consecutive runs (run N and run N+1) have no harness-caused FAIL, each with its report posted and its teardown verified, or the owner closed this Issue in Comments.
 - [ ] `e2e/probed.md` has the "Live run 2" section from step 6, merged.
 - [ ] The spec's catalogue rows 1–2 carry the measured minutes, with the date and runIds.
 - [ ] If Issue 17 is merged before this Issue resolves: one `--profile quick` run ended day-01 at its cut, with its report path in Comments. If it is not merged, tick this box with "not run: Issue 17 not merged", because Issue 18 checks the cut anyway.
@@ -95,3 +95,14 @@ Test first: none. This Issue builds nothing. Its checks are the live runs below.
 - 2026-11-26, run 8 (agent, unattended): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-015023-76e5580/report.md`, git 76e5580 (Issue 37 merged), verdict **FAIL** in 107.0 s. build-01 CHECK (planned c10). Day-01 has one FAIL, step 23: a closed Chrome window stays in the CG list off screen. Harness bug, [Issue 38](38-a-closed-chrome-window-stays-in-the-cg-list-off-screen.md).
   - CHECKs: c1, planned; c21 "drag not exercised: kh refused (window_not_following)"; c25 and c26 "no grab point on Chrome's left edge (P07)". These wait on the owner's P07 decision in [Issue 30](30-probe-answers-change-from-one-run-to-the-next.md).
   - Issue 37 holds live: c8, c18, c19, c22, c27 and c28 pass.
+
+- 2026-11-26, run 9 (agent, unattended): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-020723-065d4d4/report.md`, git 065d4d4 (Issue 38 merged). Verdict **CHECK**, 0 FAIL, in 100.9 s: build-01 CHECK (11 ✔ / 0 ✘ / 1 ?) in 13.8 s, day-01 CHECK (24 ✔ / 0 ✘ / 4 ?) in 84.2 s. Day-01's start: "rebuilt, because build-01 could not be judged" (build-01 ends CHECK on its planned c10). Teardown verified: every Leftovers line "none", the suite's apps quit, no VS Code left, files back by sha256, koko relaunched, windows re-homed.
+- 2026-11-26, run 10: `~/Library/Application Support/koko-spaces-e2e/runs/20261126-021015-065d4d4/report.md`, git 065d4d4. Verdict **CHECK**, 0 FAIL, in 100.6 s: build-01 13.4 s, day-01 84.4 s, the same counts and the same start line. Teardown verified as in run 9.
+  - Both runs' CHECKs, triaged:
+    - build01.c10: planned (Delete's disabled state not readable).
+    - day01.c1: planned (P06, renamed by `koko rename`).
+    - day01.c21: the Chrome drag was refused `window_not_following` and c22 took the zone-key fallback; it waits on the P07 decision in [Issue 30](30-probe-answers-change-from-one-run-to-the-next.md).
+    - day01.c25 and c26: "no grab point on Chrome's left edge (P07)", same decision.
+    - Step 7's GitHub Desktop drag was also refused `window_not_following` and fell back to the zone key.
+- 2026-11-26, `--profile quick` once (Issue 17): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-021306-065d4d4/report.md`. CHECK, 0 FAIL, in 87.8 s. day-01 "Ends here in profile quick" right after `day01.c22 chrome-right-half` (20 ✔ / 0 ✘ / 2 ?), in 71.6 s; build-01 13.3 s.
+- Ready to resolve on the rule above (the ledger row waits for the owner, see below): runs 9 and 10 are two consecutive runs with no harness-caused FAIL. Issues filed on the way: 31, 32, 33, 34, 35, 36, 37 and 38, all merged. No koko bug was found. Left for the owner: Issue 30 (P07 grab points for the drags, P01, which probe run's facts `main` keeps) and Issue 08's open c11 widening.
