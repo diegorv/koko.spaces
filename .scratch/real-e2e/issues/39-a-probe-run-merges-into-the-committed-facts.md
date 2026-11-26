@@ -21,7 +21,7 @@ Test first (`probe.test.ts`, temp-dir root):
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Comments
 
