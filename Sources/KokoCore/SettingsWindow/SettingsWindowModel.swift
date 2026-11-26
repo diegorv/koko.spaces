@@ -180,7 +180,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package let items: [Item]
     /// One row per `HotkeyRow`, in table order.
     package let hotkeys: [HotkeyItem]
-    /// The version and the build, as "Version 0.1.0 (1)".
+    /// The version and commit, as "Version 0.1.0-b25a154", or the build as a fallback.
     package let footer: String
     /// One row per app rule, in settings order.
     package let appRules: [AppRuleItem]

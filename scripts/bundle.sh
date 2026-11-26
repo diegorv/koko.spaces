@@ -7,6 +7,8 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+git_commit=$(git rev-parse --short=7 HEAD)
+
 # Build output goes to stderr so stdout carries only the path, for install.sh.
 swift build -c release --product KokoSpaces >&2
 swift build -c release --product koko >&2
@@ -16,6 +18,7 @@ app=".build/koko.spaces.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "Bundle/Info.plist" "$app/Contents/Info.plist"
+plutil -insert KokoGitCommit -string "$git_commit" "$app/Contents/Info.plist"
 cp "$bin_dir/KokoSpaces" "$app/Contents/MacOS/KokoSpaces"
 cp "$bin_dir/koko" "$app/Contents/MacOS/koko"
 # The Claude Code skill ships in the bundle, so it always matches this koko.
