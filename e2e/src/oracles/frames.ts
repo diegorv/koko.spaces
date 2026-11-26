@@ -49,6 +49,21 @@ export function accordionRect(zone: Rect, index: number, count: number, directio
   return direction === "horizontal" ? { ...zone, x: zone.x + lead, width: length } : { ...zone, y: zone.y + lead, height: length };
 }
 
+/**
+ * A frame from another display mapped proportionally from `from` into `to`, both zone areas `V` (docs/spec/displays.md,
+ * "A frame from another display is mapped onto the display that restores it"). A result whose centre lands off
+ * `to` is centred in `to` at its mapped size, so a window never comes back centred on no display.
+ */
+export function mapFrame(r: Rect, from: Rect, to: Rect): Rect {
+  const sx = to.width / from.width;
+  const sy = to.height / from.height;
+  const m = { x: to.x + (r.x - from.x) * sx, y: to.y + (r.y - from.y) * sy, width: r.width * sx, height: r.height * sy };
+  const cx = m.x + m.width / 2;
+  const cy = m.y + m.height / 2;
+  const on = cx >= to.x && cx < to.x + to.width && cy >= to.y && cy < to.y + to.height;
+  return on ? m : { ...m, x: to.x + (to.width - m.width) / 2, y: to.y + (to.height - m.height) / 2 };
+}
+
 /** Whole numbers as integers, others with one decimal; minus is ASCII. */
 const n = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 const signed = (v: number): string => `${v > 0 ? "+" : ""}${n(v)}`;

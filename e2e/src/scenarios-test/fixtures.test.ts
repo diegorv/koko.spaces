@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import day01 from "../../scenarios/day/day-01-morning-the-coding-desk.scenario";
-import { focusWindow, fresh, midday, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders, workspaceOf } from "../../scenarios/fixtures";
+import { afterCall, focusWindow, fresh, midday, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders, twoScreens, workspaceOf } from "../../scenarios/fixtures";
 import type { KhRect, KhWindow } from "../drivers/kh-types";
 import type { OwnedWindow } from "../drivers/registry";
 import type { KokoState, KWorkspace } from "../oracles/state";
@@ -167,6 +167,94 @@ describe("desk fixtures", () => {
       Object.assign(s.workspaces[0]?.zones[1] ?? {}, { x: 0.45, width: 0.55 });
     }, "workspace 1 zones (0, 0, 0.45, 1) (0.45, 0, 0.55, 1), not (0, 0, 0.5, 1) (0.5, 0, 0.5, 1)");
     await rejects((s) => void Object.assign(s.workspaces[0]?.variants[1]?.zones[0] ?? {}, { apps: ["com.anthropic.claudefordesktop"] }), "workspace 1 variant Focus zone 1 seats [com.anthropic.claudefordesktop], not [com.anthropic.claudefordesktop, com.google.Chrome]");
+  });
+
+  /** A testdata desk with the sanity table's AX frames. */
+  const deskRun = (name: "midday" | "after-call", change: (s: KokoState) => void = () => {}) => {
+    const run = new FakeRun(stateFile(name));
+    for (const [role, id] of Object.entries(ids)) run.frames.set(id, { ...(sanity[role] as KhRect) });
+    change(run.state);
+    return run;
+  };
+  const whatsapp = "net.whatsapp.WhatsApp";
+
+  test("afterCall.build issues midday's calls, then new Call with --display, send and zone for WhatsApp and the switch back, launching WhatsApp only when it is not running", async () => {
+    // WhatsApp runs, free in Ai: no launch.
+    const run = deskRun("midday");
+    await afterCall.build(run.t());
+    const callCalls = [`new --name Call --display ${AW}`, "send 5 --window 3", "zone 2 --window 3 --seat", `switch 3 --display ${AW}`];
+    expect(run.mutations()).toEqual(callCalls);
+    expect(run.calls).toEqual([]);
+    expect(await afterCall.holds(run.t())).toMatchObject({ status: "PASS", actual: "afterCall holds" });
+
+    // WhatsApp not running: the suite launches it, and a desk that is not midday is built first.
+    const own = new FakeRun(stateFile("fresh"));
+    own.opensOn = { vscode: "AW", claude: "MB", chrome: "AW" };
+    own.state.workspaces[0]?.windows.splice(own.state.workspaces[0].windows.findIndex((w) => w.bundleId === whatsapp), 1);
+    await afterCall.build(own.t());
+    const wa = own.windows().find((w) => w.bundleId === whatsapp)?.key;
+    expect(own.calls).toContain("apps launch whatsapp");
+    const all = own.mutations();
+    expect(all[0]).toBe("rename 1 Ai");
+    expect(all.slice(-4)).toEqual(callCalls.map((m) => m.replace("--window 3", `--window ${wa}`)));
+    expect((await afterCall.holds(own.t())).status).toBe("PASS");
+  });
+
+  test("afterCall.holds accepts state-after-call.json and rejects Call zone 1 seating Chrome and Ai zone 2 without its seat", async () => {
+    expect(await afterCall.holds(deskRun("after-call").t())).toMatchObject({ status: "PASS", actual: "afterCall holds" });
+    const rejects = async (change: (s: KokoState) => void, needle: string) => {
+      const v = await afterCall.holds(deskRun("after-call", change).t());
+      expect({ status: v.status, names: v.actual.includes(needle), actual: v.actual }).toEqual({ status: "FAIL", names: true, actual: v.actual });
+    };
+    await rejects((s) => void s.workspaces[4]?.zones[0]?.apps.push("com.google.Chrome"), "workspace 5 zone 1 seats [com.google.Chrome], not []");
+    await rejects((s) => void Object.assign(s.workspaces[0]?.zones[1] ?? {}, { apps: [] }), "workspace 1 zone 2 seats [], not [com.google.Chrome]");
+    // Chrome-A dropped in Call's empty zone 1.
+    await rejects((s) => {
+      const ai = s.workspaces[0];
+      const chrome = ai?.windows.splice(ai.windows.findIndex((w) => w.key === 5), 1)[0];
+      if (chrome !== undefined) s.workspaces[4]?.windows.push({ ...chrome, zone: 8 });
+    }, "workspace 5 zone 1 holds");
+  });
+
+  test("twoScreens.build only switches when the parts are there with the wrong workspaces shown, and rebuilds otherwise", async () => {
+    // The AW shows Web: the parts are there, so two switches put Ai and Dev back.
+    const run = deskRun("after-call", (s) => void Object.assign(s.displays[1] ?? {}, { activeWorkspace: 4 }));
+    expect((await twoScreens.holds(run.t())).status).toBe("FAIL");
+    await twoScreens.build(run.t());
+    expect(run.mutations()).toEqual([`switch 1 --display ${MB}`, `switch 3 --display ${AW}`]);
+    expect(run.calls).toEqual([]);
+    expect(await twoScreens.holds(run.t())).toMatchObject({ status: "PASS", actual: "twoScreens holds" });
+
+    // No Call: afterCall is built, then the same two switches.
+    const bare = deskRun("midday");
+    await twoScreens.build(bare.t());
+    expect(bare.mutations()).toEqual([`new --name Call --display ${AW}`, "send 5 --window 3", "zone 2 --window 3 --seat", `switch 3 --display ${AW}`, `switch 1 --display ${MB}`, `switch 3 --display ${AW}`]);
+    expect((await twoScreens.holds(bare.t())).status).toBe("PASS");
+  });
+
+  test("twoScreens.holds ignores an extra workspace, an extra template and Claude's absence from Ai", async () => {
+    const run = deskRun("after-call", (s) => {
+      s.workspaces.push({ id: 9, number: 6, name: "Notes", windows: [], zones: [], variants: [] });
+      const ai = s.workspaces[0];
+      ai?.windows.splice(ai.windows.findIndex((w) => w.key === 4), 1);
+    });
+    run.seedTemplates = [...SEED_TEMPLATES, { name: "Code split", zones: [{ x: 0, y: 0, w: 0.47, h: 1 }, { x: 0.47, y: 0, w: 0.53, h: 1 }], accordions: [] }];
+    expect(await twoScreens.holds(run.t())).toMatchObject({ status: "PASS", actual: "twoScreens holds" });
+    expect((await afterCall.holds(run.t())).actual).toContain("claude is not in koko state");
+
+    // presets-01's 0.47 split holds, with Dev's windows at that split; any other split does not.
+    const split = (f: number) =>
+      deskRun("after-call", (s) => {
+        Object.assign(s.workspaces[2]?.zones[0] ?? {}, { width: f });
+        Object.assign(s.workspaces[2]?.zones[1] ?? {}, { x: f, width: 1 - f });
+      });
+    const owner = split(0.47);
+    const w1 = 0.47 * 1920;
+    owner.frames.set(ids.herdr, { x: -242, y: -996, w: w1, h: 996 });
+    owner.frames.set(ids.gh, { x: -242 + w1, y: -996, w: 1920 - w1, h: 966 });
+    owner.frames.set(ids.vscode, { x: -242 + w1, y: -966, w: 1920 - w1, h: 966 });
+    expect((await twoScreens.holds(owner.t())).status).toBe("PASS");
+    expect((await twoScreens.holds(split(0.45).t())).actual).toContain("workspace 3 zones (0, 0, 0.45, 1)");
   });
 
   test("holds names a desk it cannot read as such, not as a state that is not live", async () => {

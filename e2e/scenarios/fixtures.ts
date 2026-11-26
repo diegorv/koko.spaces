@@ -117,6 +117,9 @@ export const ROLES = {
   chromeA: { app: "chrome", title: /koko-e2e-A/ },
   /** The docs window of Web (day-02); its 24 tabs keep `koko-e2e-B` in front of their titles. */
   chromeB: { app: "chrome", title: /koko-e2e-B/ },
+  /** The second docs window of Web (displays-01). */
+  chromeC: { app: "chrome", title: /koko-e2e-C/ },
+  whatsapp: { app: "whatsapp" },
 } as const satisfies Record<string, { app: AppKey; title?: RegExp }>;
 export type Role = keyof typeof ROLES;
 
@@ -144,14 +147,20 @@ export const techOf = (app: AppKey): "native" | "electron" => catalog[app].tech;
 export type WorkspaceFacts = {
   number: number;
   name: string;
-  shownOn: Side | "hidden";
+  /** `any`: where it is shown is not checked, and neither are its windows' frames. */
+  shownOn: Side | "hidden" | "any";
   zones: Fractions[];
   /** Zone number → its mark; a zone not listed has none. */
   accordions?: Partial<Record<number, Accordion>>;
-  /** Zone number → its seats (bundle ids, in order); a zone not listed seats nothing. */
+  /** Zone number → its seats (bundle ids, in order); a zone not listed seats nothing, unless `onlyListedSeats`. */
   seats?: Partial<Record<number, string[]>>;
-  variants: string[];
-  activeVariant: string;
+  /** The seats of a zone `seats` does not list are not checked. */
+  onlyListedSeats?: true;
+  /** Zones no window is placed in. */
+  emptyZones?: number[];
+  /** The variant names and the active one; not checked when left out. */
+  variants?: string[];
+  activeVariant?: string;
   /** Variant name → that variant's own zones and seats, for a variant that is not the active one. */
   variantShapes?: Record<string, { zones: Fractions[]; seats?: Partial<Record<number, string[]>> }>;
   /** Role → the zone number it is placed in, or free. */
@@ -178,7 +187,7 @@ const list = (xs: readonly string[]): string => `[${xs.join(", ")}]`;
 const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 const factsText = (name: string, f: DeskFacts): string =>
-  `${name}: ${f.workspaces.map((w) => `${w.number} "${w.name}" ${w.shownOn === "hidden" ? "hidden" : `on ${w.shownOn}`}`).join(", ")}${f.onlyThese ? " and no other workspace" : ""}${f.everyWindowFree ? ", every window free" : ""}; each role window at its zone frame`;
+  `${name}: ${f.workspaces.map((w) => `${w.number} "${w.name}" ${w.shownOn === "hidden" ? "hidden" : w.shownOn === "any" ? "shown anywhere" : `on ${w.shownOn}`}`).join(", ")}${f.onlyThese ? " and no other workspace" : ""}${f.everyWindowFree ? ", every window free" : ""}; each role window at its zone frame`;
 
 /** The facts against live `koko state`, and each role window's AX frame against `Z`/`A`: one Verdict that lists every mismatch. */
 export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<Verdict> {
@@ -213,7 +222,7 @@ export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<
     if (ws.name !== wf.name) problems.push(`workspace ${n} is named "${ws.name}", not "${wf.name}"`);
     const showing = s.displays.find((d) => d.activeWorkspace === ws.id);
     const shownOn = showing === undefined ? "hidden" : (sideOf(desk, showing.id) ?? showing.id);
-    if (shownOn !== wf.shownOn) problems.push(`workspace ${n} is ${shownOn === "hidden" ? "hidden" : `shown on ${shownOn}`}, not ${wf.shownOn === "hidden" ? "hidden" : `shown on ${wf.shownOn}`}`);
+    if (wf.shownOn !== "any" && shownOn !== wf.shownOn) problems.push(`workspace ${n} is ${shownOn === "hidden" ? "hidden" : `shown on ${shownOn}`}, not ${wf.shownOn === "hidden" ? "hidden" : `shown on ${wf.shownOn}`}`);
     const zones = [...ws.zones].sort((a, b) => a.number - b.number);
     if (zones.length !== wf.zones.length || zones.some((z, i) => !sameFrac(z, wf.zones[i] as Fractions))) {
       problems.push(`workspace ${n} zones ${zones.map((z) => fracText({ x: z.x, y: z.y, w: z.width, h: z.height })).join(" ")}, not ${wf.zones.map(fracText).join(" ")}`);
@@ -221,13 +230,18 @@ export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<
     for (const z of zones) {
       const mark = wf.accordions?.[z.number] ?? null;
       if (z.accordion !== mark) problems.push(`workspace ${n} zone ${z.number} accordion ${z.accordion ?? "none"}, not ${mark ?? "none"}`);
-      const seats = wf.seats?.[z.number] ?? [];
-      if (!sameList(z.apps, seats)) problems.push(`workspace ${n} zone ${z.number} seats ${list(z.apps)}, not ${list(seats)}`);
+      const listed = wf.seats?.[z.number];
+      const seats = listed ?? [];
+      if ((listed !== undefined || !wf.onlyListedSeats) && !sameList(z.apps, seats)) problems.push(`workspace ${n} zone ${z.number} seats ${list(z.apps)}, not ${list(seats)}`);
+      if (wf.emptyZones?.includes(z.number)) {
+        const held = ws.windows.filter((w) => w.zone === z.id);
+        if (held.length > 0) problems.push(`workspace ${n} zone ${z.number} holds ${held.map((w) => `window ${w.key} (${w.app ?? w.bundleId})`).join(", ")}, not nothing`);
+      }
     }
     const names = ws.variants.map((v) => v.name);
-    if (!sameList(names, wf.variants)) problems.push(`workspace ${n} variants ${list(names)}, not ${list(wf.variants)}`);
+    if (wf.variants !== undefined && !sameList(names, wf.variants)) problems.push(`workspace ${n} variants ${list(names)}, not ${list(wf.variants)}`);
     const active = activeVariant(ws)?.name ?? "none";
-    if (active !== wf.activeVariant) problems.push(`workspace ${n} active variant ${active}, not ${wf.activeVariant}`);
+    if (wf.activeVariant !== undefined && active !== wf.activeVariant) problems.push(`workspace ${n} active variant ${active}, not ${wf.activeVariant}`);
     for (const [vname, shape] of Object.entries(wf.variantShapes ?? {})) {
       // A variant that is missing is already named by the variants line.
       const vz = [...(ws.variants.find((v) => v.name === vname)?.zones ?? [])].sort((a, b) => a.number - b.number);
@@ -257,7 +271,7 @@ export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<
         problems.push(`${role} is ${w.placement === "zone" ? `in zone ${zones.find((x) => x.id === w.zone)?.number ?? "?"}` : "free"}, not in zone ${place}`);
         continue;
       }
-      if (wf.shownOn === "hidden") continue;
+      if (wf.shownOn === "hidden" || wf.shownOn === "any") continue;
       const screen = desk[wf.shownOn];
       const f = wf.zones[place - 1] as Fractions;
       let want = Z(screen.d, desk.inset, f);
@@ -333,19 +347,23 @@ export async function openTracked(t: T, desk: string, app: AppKey, name: string)
   return k;
 }
 
-/** Claude's window: the owner's when Claude runs, else one the suite launches. */
-export async function claudeWindow(t: T, desk: string): Promise<KWindow> {
+/** The window of a single-window app: the owner's when the app runs, else one the suite launches. */
+export async function appWindow(t: T, desk: string, role: "claude" | "whatsapp"): Promise<KWindow> {
   const { koko, kh, apps } = live(t);
-  const bundle = catalog.claude.bundleId;
-  const known = roleWindow(await koko.state(), "claude");
+  const app = ROLES[role].app;
+  const { bundleId: bundle, name } = catalog[app];
+  const known = roleWindow(await koko.state(), role);
   if (known !== undefined) return known;
   const running = (await kh.appList()).some((a) => a.bundle === bundle);
-  const ids = running ? [] : (await apps.launch("claude")).windows.map((w) => w.cg);
-  const r = await koko.waitState((s) => roleWindow(s, "claude") !== undefined, "koko to track a Claude window", launchCapMs("claude"));
-  const w = r.ok ? roleWindow(r.value, "claude") : undefined;
-  if (w === undefined) throw new Error(`could not build ${desk}: no Claude window in koko state${ids.length > 0 ? ` after the launch (windows ${ids.join(", ")})` : ""}`);
+  const ids = running ? [] : (await apps.launch(app)).windows.map((w) => w.cg);
+  const r = await koko.waitState((s) => roleWindow(s, role) !== undefined, `koko to track a ${name} window`, launchCapMs(app));
+  const w = r.ok ? roleWindow(r.value, role) : undefined;
+  if (w === undefined) throw new Error(`could not build ${desk}: no ${name} window in koko state${ids.length > 0 ? ` after the launch (windows ${ids.join(", ")})` : ""}`);
   return w;
 }
+
+/** Claude's window: the owner's when Claude runs, else one the suite launches. */
+export const claudeWindow = (t: T, desk: string): Promise<KWindow> => appWindow(t, desk, "claude");
 
 /** The window of `role` in live state, or "could not build". */
 async function bound(t: T, desk: string, role: Role): Promise<KWindow> {
@@ -501,6 +519,98 @@ export const midday: DeskFixture = {
 
     const v = await midday.holds(t);
     if (!passed(v)) throw new Error(`could not build midday: ${v.actual}`);
+  },
+};
+
+const callFacts: WorkspaceFacts = {
+  number: 5,
+  name: "Call",
+  shownOn: "hidden",
+  zones: HALVES,
+  seats: { 2: [catalog.whatsapp.bundleId] },
+  emptyZones: [1],
+  variants: ["Variant 1"],
+  activeVariant: "Variant 1",
+  members: { whatsapp: 2 },
+};
+const afterCallFacts: DeskFacts = { workspaces: [...middayFacts.workspaces, callFacts] };
+
+/**
+ * The desk day-03 leaves and day-04 starts from: `midday`, plus 5 "Call" hidden (Halves, zone 1 empty with no
+ * seat, WhatsApp in zone 2 and seated there), so Workspace 2 holds no WhatsApp.
+ */
+export const afterCall: DeskFixture = {
+  name: "afterCall",
+  facts: afterCallFacts,
+  holds: (t) => checkFacts(t, "afterCall", afterCallFacts),
+  async build(t) {
+    const name = "afterCall";
+    if (!passed(await midday.holds(t))) await midday.build(t);
+    const { koko } = live(t);
+    const desk = await readDesk(t);
+    const run = (call: Promise<KokoResult>) => applied(t, name, call);
+
+    const whatsapp = await appWindow(t, name, "whatsapp");
+    await run(koko.newWorkspace("Call", desk.AW.key));
+    // A window never joins a new workspace by itself (R2 B7), and only --seat seats outside build mode.
+    await run(koko.send(5, whatsapp.key));
+    await run(koko.zone(2, whatsapp.key, { seat: true }));
+    await run(koko.switchTo(3, desk.AW.key));
+
+    const v = await afterCall.holds(t);
+    if (!passed(v)) throw new Error(`could not build afterCall: ${v.actual}`);
+  },
+};
+
+/** The two Dev splits the run plans: koko's Halves, and the owner's 0.47 / 0.53 that presets-01 leaves. */
+const DEV_SPLITS = [0.5, 0.47] as const;
+export type DevSplit = (typeof DEV_SPLITS)[number];
+export const splitAt = (f: number): Fractions[] => [
+  { x: 0, y: 0, w: f, h: 1 },
+  { x: f, y: 0, w: 1 - f, h: 1 },
+];
+/** Which planned split Dev's divider sits at; anything but 0.47 is taken as 0.5, which the facts then judge. */
+export function devSplit(s: KokoState): DevSplit {
+  const w = workspaceByNumber(s, 3)?.zones.find((z) => z.number === 1)?.width;
+  return w !== undefined && Math.abs(w - 0.47) < eps ? 0.47 : 0.5;
+}
+
+const twoScreensFacts = (split: DevSplit, shown: boolean): DeskFacts => {
+  const on = (side: Side | "hidden") => (shown ? side : "any");
+  const chrome = [catalog.chrome.bundleId];
+  return {
+    workspaces: [
+      // Claude is not required: day-04 moves it.
+      { number: 1, name: "Ai", shownOn: on("MB"), zones: HALVES, seats: { 2: chrome }, onlyListedSeats: true, members: { chromeA: 2 } },
+      { ...devMorning, shownOn: on("AW"), zones: splitAt(split) },
+      { number: 4, name: "Web", shownOn: on("hidden"), zones: FULL, seats: { 1: chrome }, onlyListedSeats: true, members: { chromeB: 1 } },
+      { number: 5, name: "Call", shownOn: on("hidden"), zones: HALVES, onlyListedSeats: true, emptyZones: [1], members: { whatsapp: 2 } },
+    ],
+  };
+};
+
+/**
+ * The parts of `afterCall` displays-01 uses, which the scenarios run between them in `full` may leave with other
+ * workspaces shown: Ai with Chrome-A seated in zone 2, Dev as `morning` left it (at 0.5, or at presets-01's 0.47),
+ * Web with Chrome-B in its zone, Call with WhatsApp in zone 2 and zone 1 empty; the MacBook shows Ai and the AW Dev.
+ * Other workspaces, seats and templates are not checked.
+ */
+export const twoScreens: DeskFixture = {
+  name: "twoScreens",
+  facts: twoScreensFacts(0.5, true),
+  holds: async (t) => checkFacts(t, "twoScreens", twoScreensFacts(devSplit(await live(t).koko.state()), true)),
+  async build(t) {
+    const name = "twoScreens";
+    const { koko } = live(t);
+    const parts = await checkFacts(t, "twoScreens", twoScreensFacts(devSplit(await koko.state()), false));
+    if (!passed(parts)) await afterCall.build(t);
+    const desk = await readDesk(t);
+    const run = (call: Promise<KokoResult>) => applied(t, name, call);
+    await run(koko.switchTo(1, desk.MB.key));
+    await run(koko.switchTo(3, desk.AW.key));
+
+    const v = await twoScreens.holds(t);
+    if (!passed(v)) throw new Error(`could not build twoScreens: ${v.actual}`);
   },
 };
 
@@ -799,14 +909,14 @@ export type EdgeDrag = { drag?: KhDrag; skip?: string; mark: number; from?: { x:
 /**
  * An edge of window `cg`, 2 pt inside at mid-height (kh's `edge:<side>` grab), dragged as a resize to
  * `x = V.x + frac·V.w` on the display `side`. The window is raised first, so its own edge takes the press. With
- * no grab point or a refused drag, `skip` says why and nothing was dropped.
+ * no grab point or a refused drag, `skip` says why and nothing was dropped. `electron` is kh's `--electron` grab.
  */
-export async function edgeDrag(t: T, desk: Desk, side: Side, cg: number, edge: "left" | "right", frac: number, o: { shift?: "hold"; watchPid?: number } = {}): Promise<EdgeDrag> {
+export async function edgeDrag(t: T, desk: Desk, side: Side, cg: number, edge: "left" | "right", frac: number, o: { shift?: "hold"; watchPid?: number; electron?: true } = {}): Promise<EdgeDrag> {
   const { kh, events } = live(t);
   await kh.focus(cg);
   let from: { x: number; y: number } | null = null;
   try {
-    from = (await kh.grab(cg, `edge:${edge}`)).point;
+    from = (await kh.grab(cg, `edge:${edge}`, o.electron === true)).point;
   } catch (e) {
     t.note(`kh windows grab ${cg} --kind edge:${edge}: ${message(e)}`);
   }

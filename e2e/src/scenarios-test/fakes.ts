@@ -38,7 +38,7 @@ const displayKeyAt = (r: KhRect): string | null => {
 };
 
 const testdata = join(import.meta.dir, "testdata");
-export const stateFile = (name: "fresh" | "morning" | "midday"): KokoState => parseState(readFileSync(join(testdata, `state-${name}.json`), "utf8"));
+export const stateFile = (name: "fresh" | "morning" | "midday" | "after-call"): KokoState => parseState(readFileSync(join(testdata, `state-${name}.json`), "utf8"));
 
 const inset = 54;
 const builtIn: Record<string, { zones: Fractions[]; accordions: { zone: number; direction: "horizontal" | "vertical" }[] }> = {

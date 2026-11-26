@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { FakeClock } from "../core/clock";
 import { liveArrangementA } from "../fixtures/koko-state";
-import { accordionRect, cutInset, displayGeometry, expectFrame, isParked, stableFrames, zoneRect, type Frames, type MacDisplay } from "./frames";
+import { accordionRect, cutInset, displayGeometry, expectFrame, isParked, mapFrame, stableFrames, zoneRect, type Frames, type MacDisplay } from "./frames";
 import { parseState, type Rect } from "./state";
 
 const r = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
@@ -30,6 +30,30 @@ describe("oracles/frames", () => {
     // Two windows stacked ↕ in the AW's right half (D7 day01.c4, c7, c9).
     expect(accordionRect(half, 0, 2, "vertical")).toEqual(r(718, -996, 960, 966));
     expect(accordionRect(half, 1, 2, "vertical")).toEqual(r(718, -966, 960, 966));
+  });
+
+  describe("mapFrame, a frame from another display mapped proportionally (docs/spec/displays.md)", () => {
+    const vMB = cutInset(macBook.visible, 54);
+    const vAW = cutInset(aw.visible, 54);
+    const near = (got: Rect, want: Rect) => {
+      for (const k of ["x", "y", "width", "height"] as const) expect({ k, off: Math.abs(got[k] - want[k]) < 0.5 }).toEqual({ k, off: true });
+    };
+
+    test("an AW zone maps onto the MacBook proportionally", () => {
+      expect(mapFrame(zoneRect(aw, 54, left), vAW, vMB)).toEqual(r(0, 87, 735, 803));
+    });
+
+    test("a 735 × 803 frame at (300,−880) maps to about (415,181,563,647)", () => {
+      near(mapFrame(r(300, -880, 735, 803), vAW, vMB), r(415, 180.5, 562.7, 647.4));
+    });
+
+    test("a centre that lands off the target is centred in it", () => {
+      // A frame in the AW's menu-bar band: its mapped centre is above V(MB), so it is centred at its mapped size.
+      const h = 20 * (803 / 996);
+      near(mapFrame(r(100, -1040, 400, 20), vAW, vMB), r((1470 - 306.25) / 2, 87 + (803 - h) / 2, 306.25, h));
+      // A centre that lands on the target stays where the mapping puts it.
+      expect(mapFrame(vAW, vAW, vMB)).toEqual(vMB);
+    });
   });
 
   test("a koko visibleFrame that differs from the macOS visible frame less the inset fails the display-geometry check", () => {

@@ -15,7 +15,7 @@ Live behaviour is verified in Issue 18. This Issue is verified by self-tests wit
 
 **Blocked by:** 09, 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -91,13 +91,13 @@ Test first (each fails before the change):
 - `frames.test.ts` (only if `mapFrame` is added): "an AW zone maps onto the MacBook proportionally" (`Z(AW, HALVES[0])` → (0,87,735,803) on the sanity frames); "a 735 × 803 frame at (300,−880) maps to about (415,181,563,647)"; "a centre that lands off the target is centred in it".
 - `fixtures.test.ts`: "afterCall.build issues midday's calls, then new Call with --display, send and zone for WhatsApp and the switch back, launching WhatsApp only when it is not running". "afterCall.holds accepts state-after-call.json and rejects Call zone 1 seating Chrome and Ai zone 2 without its seat". "twoScreens.build only switches when the parts are there with the wrong workspaces shown, and rebuilds otherwise". "twoScreens.holds ignores an extra workspace, an extra template and Claude's absence from Ai".
 
-- [ ] Test first: every case named under Test first fails before the change and passes after.
-- [ ] `cd e2e && bun test` and `bun run typecheck` pass, the lint included.
-- [ ] `bun run e2e --list` shows day-03 and displays-01 with the spec catalogue titles word for word. The output is pasted in Comments.
-- [ ] Every checkpoint named in Notes exists in that order, with the given `why` per step, and every `asBuilt` resolves.
-- [ ] `afterCall` and `twoScreens` are exported from `fixtures.ts`, and displays-01's last check runs `twoScreens.holds()`.
-- [ ] No step posts Return or Esc, activates or focuses Herdr, clicks inside an owner window, or uses `open -a`.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: every case named under Test first fails before the change and passes after.
+- [x] `cd e2e && bun test` and `bun run typecheck` pass, the lint included.
+- [x] `bun run e2e --list` shows day-03 and displays-01 with the spec catalogue titles word for word. The output is pasted in Comments.
+- [x] Every checkpoint named in Notes exists in that order, with the given `why` per step, and every `asBuilt` resolves.
+- [x] `afterCall` and `twoScreens` are exported from `fixtures.ts`, and displays-01's last check runs `twoScreens.holds()`.
+- [x] No step posts Return or Esc, activates or focuses Herdr, clicks inside an owner window, or uses `open -a`.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
@@ -116,3 +116,33 @@ Test first (each fails before the change):
      - c6: the ⇧-drop outside build mode keeps Ai zone 2's Chrome seat.
      - c7: the drop on Call zone 1 seats nothing.
      - c8: ⌃⌥⌘⇧1 to Ai, which still seats Chrome, puts Chrome-A in Ai zone 2 at `Z(MB, HALVES[1])`; c10 then only re-checks it.
+
+- 2026-11-26, build (relay): the checks rewritten to koko as built, each old → new.
+  - day03.c5: zone key after Done → ⌃⌥⌘F2 on WhatsApp while building, then Done; Call zone 2 seats WhatsApp.
+  - day03.c6: "Ai zone 2 no longer seats Chrome" (asBuilt: the seat goes) → Ai zone 2 still seats Chrome (asBuilt kept on "Seats: which app goes in which zone": outside build mode no drop changes a seat).
+  - day03.c7: "Call zone 1 seats Chrome" → Call zone 1 seats nothing.
+  - day03.c8: free in Ai at `mapFrame(Z(AW, HALVES[0]), V(AW), V(MB))` → Ai zone 2 at `Z(MB, HALVES[1])` ±2. "Call zone 1 no longer seats Chrome" is kept as "seats nothing".
+  - day03.c9: `kh windows set-frame` up to the AW → `koko send 5 --window <chromeA>` (owner decision 2). On the AW Chrome-A is checked free at `mapFrame(Z(MB, HALVES[1]), V(MB), V(AW))` ±4 (the send's mapped restore); back in Ai it is in zone 2 at `Z(MB, HALVES[1])` ±2, not free at a mapped frame, because the seat stays. The membership check spans the send and the send back.
+  - day03.c10: only re-checks c8's frame and seat.
+  - displays01.c11 (⌃⌥⌘→ → ⌃⌥⌘⇧→ once): "the AW shows Ai, nothing parked, Ai's zoned windows at their zones in V(AW)" → Ai hidden and parked, the AW shows something other than Ai (which one is a fact), no membership changed. Dev's rects use the planned split that held at the start (0.5 or 0.47).
+  - displays01.c15 (⌃⌥⌘← → ⌃⌥⌘⇧→ once from the MacBook, then ⌃⌥⌘B on the MacBook, whose `previous` is Ai since step 11): focus and border on the AW are read after the move, before ⌃⌥⌘B; "no announce within 3 s" → no "doesn't fit" HUD (the move's own "now shows" HUD is expected, its screens are a fact); every window of Ai and Dev back at its frame from before step 11, except a Dev that started at 0.47, which c14 leaves at 0.5 and is judged at Halves.
+  - displays01 steps 19 and 20 (⌃⌥⌘←/→ → `koko swap 4 --display <MB>` and `<AW>`), driver `cli`, why "I read the docs on the laptop for a while; koko swap trades the two screens, because a move there and back is no undo." c20 and c21 stay swap checks.
+  - displays01.c24: a Dev that started at 0.47 is not compared to its start frames (it ends at 0.5, which `twoScreens` accepts).
+- 2026-11-26, fix round 1 (review of the build), rewritten checks, each old → new.
+  - day03.c9: the build's wait for Chrome-A's frames to settle on the AW, with a mapped-frame judgment before ⌃⌥⌘⇧1 → ⌃⌥⌘⇧1 is posted right after the revision wait (`koko send 5`) and the focus, as bug #8's path (D4 S-D4-05) needs. The AW frame is one unwaited read recorded as a fact, not judged. The membership check across the send and the send back, and the Ai zone 2 frame ±2 after, stay.
+  - displays01 step 18 (and so c21): `kh windows set-frame <chromeC> <V.x+142> …` → `<V(AW).x + 342> <V(AW).y + 96> 1500 800`. D4's absolute frame is (100, −900, 1500, 800); on the owner's displays V(AW).x is −242, so +142 gave −100, and after step 19's +50 nudge the right edge was 1450, left of the MacBook's 1470, so c21's "past the right edge" check could never pass. With +342 the edge is 1650 after the nudge.
+  - displays01.c13: when Herdr's minimum width is over the 1/3 zone, the "no announce on the MacBook within 3 s" check is left out; the announced screens are recorded as a fact (Herdr's own announce is INFO).
+  - Needs the owner's confirmation: displays01 step 14 and c15 post ⌃⌥⌘⇧→ from the MacBook and then ⌃⌥⌘B, not `koko swap`, although owner decision 1 lists c15 among the swap round trips. After step 11's hotkey move Ai is hidden, so only ⌃⌥⌘B (the MacBook's `previous`) brings it back; a swap would trade the two shown workspaces and not restore Ai. Owner: confirm this reading, or say step 14 is to be a `koko swap`.
+- What `twoScreens` and day-04 inherit: the MacBook shows Ai and the AW Dev at 0.5 (also when presets-01 left 0.47), Web and Call hidden as `afterCall` left them, Chrome-C closed. The two moves fill the display they leave with a hidden empty workspace or a new one (displays spec, "Moving the shown workspace to the next display"), so after displays-01 up to two extra hidden workspaces may exist (an empty Workspace 2 is reused first); their numbers are facts in c11 and c15. `twoScreens` ignores them, and so does `afterCall`, which is not `onlyThese`. The MacBook's `previous` is the workspace it showed after step 14's move (swaps leave `previous` alone), so ⌃⌥⌘B on the MacBook right after displays-01 shows that filler.
+- `bun run e2e --list` at the build:
+  ```
+  build-01	koko starts with nothing: two screens, nothing moves	tags: build	start: nothing
+  day-01	Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50	tags: day	start: after build-01
+  day-02	A focus hour with Claude alone, back to 50/50; docs in a second Chrome window on the big screen	tags: day,full	start: after day-01
+  day-03	A call: WhatsApp and the shared Chrome page on the big screen, then everything goes home	tags: day,full	start: after day-02
+  displays-01	Two screens all day: each switches on its own, a click on the big screen's desktop, Dev and the docs go down to the laptop and back	tags: full	start: after day-03
+  harness-00	The harness writes its report and touches nothing	tags: harness	start: nothing
+  harness-01	The owner's koko state is backed up, koko starts fresh, and the state comes back	tags: harness	start: fresh
+  zones-01	Fiddling with the split: give Chrome 60 %, overshoot to the edge, resize from the outer edge, ⇧-resize	tags: full	start: after day-02
+  ```
+- 2026-11-26, deliver (relay), branch `issue/11-day-03-and-displays-01-a-call-and-two-screens-all-day`: review round 1 CHANGES_REQUESTED (fixed in round 1: day03.c9, displays01 step 18, c13, private `DEV_SPLITS`); round 2 APPROVED with one minor finding left open: the owner's confirmation that displays01 step 14 and c15 use ⌃⌥⌘⇧→ then ⌃⌥⌘B rather than `koko swap` (the request above). No code changed in deliver; a `koko swap` rewrite was rejected because it would not bring the hidden Ai back. Full suite at 119295e9: `swift test` 443 + 1312 tests passed, `bun test` 437 pass 0 fail, `bun run typecheck` exit 0.

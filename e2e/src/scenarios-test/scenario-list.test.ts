@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { midday } from "../../scenarios/fixtures";
+import { midday, twoScreens } from "../../scenarios/fixtures";
 import type { Scenario } from "../dsl/scenario";
 import { lintScenarios } from "../dsl/lint";
 import { loadScenarios, main } from "../run";
@@ -13,6 +13,8 @@ const files = {
   "day-01": "scenarios/day/day-01-morning-the-coding-desk.scenario.ts",
   "day-02": "scenarios/day/day-02-a-focus-hour-and-a-second-chrome.scenario.ts",
   "zones-01": "scenarios/zones/zones-01-fiddling-with-the-split.scenario.ts",
+  "day-03": "scenarios/day/day-03-a-call.scenario.ts",
+  "displays-01": "scenarios/displays/displays-01-two-screens-all-day.scenario.ts",
 } as const;
 
 async function loaded(id: keyof typeof files): Promise<Scenario> {
@@ -267,5 +269,137 @@ describe("day-02 and zones-01", () => {
     expect([...day02.matchAll(/cmd\+grave/g)]).toHaveLength(1);
     expect(day02).toMatch(/press\("cmd\+grave", \{ pid: chromePid, window: \{ id: from \} \}\)/);
     expect(readFileSync(join(e2eRoot, files["zones-01"]), "utf8")).not.toContain("grave");
+  });
+});
+
+describe("day-03 and displays-01", () => {
+  const unchanged = (s: Scenario) =>
+    s.steps.flatMap((st) => st.checks.flatMap((c) => (c.kind === "unchanged" ? [[c.name, c.handledBy instanceof RegExp && !c.handledBy.test("") ? String(c.handledBy) : "none"]] : [])));
+  const asBuilt = (s: Scenario) => s.steps.flatMap((st) => st.checks.filter((c) => c.asBuilt !== undefined).map((c) => [c.name, c.asBuilt]));
+
+  test("--list shows day-03 (tags day, full, after day-02) and displays-01 (tag full, after day-03)", async () => {
+    const out: string[] = [];
+    expect(await main(["--list"], {}, { out: (l) => void out.push(l) })).toBe(0);
+    expect(out.filter((l) => /^(day-03|displays-01)\t/.test(l))).toEqual([
+      "day-03\tA call: WhatsApp and the shared Chrome page on the big screen, then everything goes home\ttags: day,full\tstart: after day-02",
+      "displays-01\tTwo screens all day: each switches on its own, a click on the big screen's desktop, Dev and the docs go down to the laptop and back\ttags: full\tstart: after day-03",
+    ]);
+  });
+
+  test("both scenarios have the Issue's checkpoints in order", async () => {
+    expect(checkpoints(await loaded("day-03"))).toEqual(
+      [
+        "c1 whatsapp-waiting", "c2 new-follows-keyboard", "c3 named-call", "c4 whatsapp-brought-in", "c5 whatsapp-right-half", "c6 short-drag-stays",
+        "c7 chrome-crossed", "c8 sent-home-keyboard-stays", "c9 tool-move-then-send", "c10 chrome-home", "c11 back-to-dev", "c12 alternation-ends-on-ai",
+      ].map((n) => `day03.${n}`),
+    );
+    expect(checkpoints(await loaded("displays-01"))).toEqual(
+      [
+        "c1 laptop-switches-alone", "c2 laptop-back", "c3 big-screen-switches-alone", "c4 big-screen-back", "c5 focus-only", "c6 border-on-aw",
+        "c7 border-on-macbook", "c8 call-on-aw", "c9 desktop-click-focuses-aw", "c10 code-where-i-clicked", "c11 dev-on-laptop", "c12 gh-does-not-fit",
+        "c13 fits-at-two-thirds", "c14 half-on-laptop", "c15 dev-back-up", "c16 chrome-c-seated", "c17 floated-wide", "c18 no-border-free",
+        "c19 tool-frame-kept", "c20 docs-on-laptop", "c21 docs-back-up", "c22 repark-own-display", "c23 repark-other-display", "c24 desk-as-found",
+      ].map((n) => `displays01.${n}`),
+    );
+  });
+
+  test("every step has the owner's why, in the Issue's words; the koko swap steps name it", async () => {
+    expect((await loaded("day-03")).steps.map((st) => [st.driver, st.why])).toEqual([
+      ["cli", "Like every morning, WhatsApp sits in the other workspace until a call."],
+      ["hotkey", "The call starts; I flick to the big screen and make a workspace in the same breath."],
+      ["panel", "Typing a name must replace the suggested one."],
+      ["app", "I bring WhatsApp in for the call."],
+      ["hotkey", "WhatsApp goes beside the page I will share."],
+      ["drag", "I meant to float the page over the big screen, but let go too early."],
+      ["drag", "The shared page goes on the left of the big screen for the call."],
+      ["hotkey", "After the call the page goes back to the laptop, by its workspace number."],
+      ["hotkey", "A window tool flung the page to the big screen by mistake, and I send it straight back."],
+      ["hotkey", "The page goes back beside Claude."],
+      ["hotkey", "The call is over; back to my code."],
+      ["app", "I answer a message, check Claude, answer again, quickly, four times."],
+    ]);
+    const api = "I look up an API on the big screen.";
+    const border = "Where I type is outlined, on either screen.";
+    const docs = "I read the docs on the laptop for a while; koko swap trades the two screens, because a move there and back is no undo.";
+    const peek = "An app showing a hidden window on its own must not leave it peeking out.";
+    expect((await loaded("displays-01")).steps.map((st) => [st.driver, st.why])).toEqual([
+      ["hotkey", "A message comes in; I look at it on the laptop."],
+      ["hotkey", "Back to what I was reading."],
+      ["hotkey", api],
+      ["hotkey", api],
+      ["hotkey", "I want to type on the laptop; Ai is already there."],
+      ["ax", border],
+      ["ax", border],
+      ["hotkey", "I put the call workspace on the big screen to read the notes."],
+      ["click", "I click the big screen's empty desktop, meaning 'here'."],
+      ["hotkey", "Code on the screen I clicked."],
+      ["hotkey", "For a review I put my code on the laptop and the notes up top."],
+      ["drag", "GitHub Desktop runs off the screen, so I widen its side."],
+      ["drag", "Up on the big screen half is enough."],
+      ["hotkey", "My code goes back up."],
+      ["app", "I open a second page for the docs."],
+      ["drag", "I float the second page wide over the first."],
+      ["ax", "Only windows in a zone are outlined."],
+      ["ax", "A tool put the page where I wanted; switching away must not undo that."],
+      ["cli", docs],
+      ["cli", docs],
+      ["ax", peek],
+      ["ax", peek],
+      ["ax", "I am done with the second page."],
+    ]);
+  });
+
+  test("every unchanged check in day-03 and displays-01 has a handledBy line, and every asBuilt resolves", async () => {
+    const day03 = await loaded("day-03");
+    const displays01 = await loaded("displays-01");
+    expect(unchanged(day03)).toEqual([
+      ["day03.c4 whatsapp-brought-in", String(/^#\d+ activated\b/)],
+      ["day03.c6 short-drag-stays", String(/^#\d+ pointer\b/)],
+    ]);
+    expect(unchanged(displays01)).toEqual([
+      ["displays01.c5 focus-only", String(/^#\d+ switchToNumber 1\b/)],
+      ["displays01.c6 border-on-aw", String(/^#\d+ activated\b/)],
+      ["displays01.c9 desktop-click-focuses-aw", String(/^#\d+ pointer\b/)],
+      ["displays01.c13 fits-at-two-thirds", String(/^#\d+ pointer\b/)],
+      ["displays01.c18 no-border-free", String(/^#\d+ activated\b/)],
+    ]);
+    expect(asBuilt(day03)).toEqual([
+      ["day03.c6 short-drag-stays", "docs/spec/build-mode-and-templates.md#Seats: which app goes in which zone"],
+      ["day03.c12 alternation-ends-on-ai", "docs/spec/switching-and-show-all.md#⌘-Tab to an app whose windows are all elsewhere: the desk follows"],
+    ]);
+    expect(asBuilt(displays01)).toEqual([]);
+    expect(lintScenarios(await loadScenarios(e2eRoot), resolve(e2eRoot, ".."))).toEqual([]);
+  });
+
+  test("day-03 starts after day-02 from midday and leaves afterCall; displays-01 starts after day-03 and its last check is twoScreens.holds()", async () => {
+    const day03 = await loaded("day-03");
+    const displays01 = await loaded("displays-01");
+    expect([day03.start.kind, day03.start.after, displays01.start.kind, displays01.start.after]).toEqual(["after", "day-02", "after", "day-03"]);
+    expect(day03.leaves).toContain("afterCall");
+    expect(displays01.leaves).toContain("twoScreens");
+    const last = displays01.steps.at(-1)?.checks.at(-1);
+    expect(last?.name).toBe("displays01.c24 desk-as-found");
+    // On a desk that is afterCall, with the start frames it had, the check passes; with Chrome-A free it fails as twoScreens.holds does.
+    const run = new FakeRun(stateFile("after-call"));
+    const start = new Map<number, { x: number; y: number; width: number; height: number }>();
+    for (const [id, f] of [[101, { x: -242, y: -996, w: 960, h: 996 }], [102, { x: 718, y: -996, w: 960, h: 966 }], [106, { x: 718, y: -966, w: 960, h: 966 }], [104, { x: 0, y: 87, w: 735, h: 803 }], [105, { x: 735, y: 87, w: 735, h: 803 }]] as const) {
+      run.frames.set(id, { ...f });
+      start.set(id, { x: f.x, y: f.y, width: f.w, height: f.h });
+    }
+    expect((await last?.judge(run.t(), { start }))?.status).toBe("PASS");
+    expect((await twoScreens.holds(run.t())).status).toBe("PASS");
+    run.frames.set(104, { x: 0, y: 117, w: 735, h: 803 });
+    expect(await last?.judge(run.t(), { start })).toMatchObject({ status: "FAIL", actual: expect.stringContaining("window 104 moved") });
+    run.frames.set(104, { x: 0, y: 87, w: 735, h: 803 });
+    Object.assign(run.state.workspaces[0]?.windows.find((w) => w.key === 5) ?? {}, { placement: "free", zone: null });
+    expect(await last?.judge(run.t(), { start })).toMatchObject({ status: "FAIL", actual: expect.stringContaining("chromeA is free, not in zone 2") });
+  });
+
+  test("displays-01 moves a workspace only by ⌃⌥⌘⇧→ and swaps by koko swap, never by koko move-workspace", () => {
+    const text = readFileSync(join(e2eRoot, files["displays-01"]), "utf8");
+    expect(text).not.toMatch(/moveWorkspace\(/);
+    expect([...text.matchAll(/"ctrl\+alt\+cmd\+shift\+right"/g)]).toHaveLength(1);
+    expect(text).not.toMatch(/"ctrl\+alt\+cmd\+(right|left)"/);
+    expect([...text.matchAll(/koko\.swap\(/g)].length).toBeGreaterThan(0);
   });
 });
