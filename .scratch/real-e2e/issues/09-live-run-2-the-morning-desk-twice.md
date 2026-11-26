@@ -91,3 +91,7 @@ Test first: none. This Issue builds nothing. Its checks are the live runs below.
 
 - 2026-11-26, run 7 (agent, unattended): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-012204-831c5b3/report.md`, git 831c5b3 (Issue 36 merged), verdict **FAIL** in 121.4 s. build-01 CHECK (planned c10 only). day-01: c7 and c9–c16 now pass (Issue 36 holds live). It still fails c8, c18, c19, c21, c22, c27 and c28; c25/c26's drags are CHECK. Leftovers: a suite Chrome window did not close within 10 s.
   - The failures are filed as [Issue 37](37-day-01-seats-after-a-panel-layout-and-a-chrome-drag-and-gh-brought-into-the-wrong-workspace.md), to classify. Some may be koko bugs, which are left for the owner.
+
+- 2026-11-26, run 8 (agent, unattended): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-015023-76e5580/report.md`, git 76e5580 (Issue 37 merged), verdict **FAIL** in 107.0 s. build-01 CHECK (planned c10). Day-01 has one FAIL, step 23: a closed Chrome window stays in the CG list off screen. Harness bug, [Issue 38](38-a-closed-chrome-window-stays-in-the-cg-list-off-screen.md).
+  - CHECKs: c1, planned; c21 "drag not exercised: kh refused (window_not_following)"; c25 and c26 "no grab point on Chrome's left edge (P07)". These wait on the owner's P07 decision in [Issue 30](30-probe-answers-change-from-one-run-to-the-next.md).
+  - Issue 37 holds live: c8, c18, c19, c22, c27 and c28 pass.
