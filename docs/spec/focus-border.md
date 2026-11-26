@@ -54,6 +54,8 @@ The step after the scan applies the focus of whichever app is frontmost when the
 
 The scan-then-activate step is tested; the notification wiring has no test.
 
+A scan that confirms a new workspace activation can also cancel a focus call still waiting in another app's queue. AX notifications and ordinary scans continue to update the focused window for the border. [Foreground evidence and pending focus](switching-and-show-all.md#a-newer-foreground-choice-keeps-the-keyboard)
+
 Evidence: `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:23-26`, `Sources/KokoPlatform/Accessibility/AccessibilityWatcher.swift:100-104`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:55-58`, `Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:103-111`, `Sources/KokoPlatform/Engine/Engine+Observing.swift:25-42`, `Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift:59-65`, `:148-152`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:22-29`, `EngineObservingTests.an activation asked with a scan reaches the core after the observation, even when a newer scan replaces it`, `EngineEveryDisplayTests.⌘Tab to a parked window shows its workspace on the focused display whatever app was in front`
 
 ### Activating a parked window

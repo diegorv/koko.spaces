@@ -1,6 +1,47 @@
 import KokoCore
 
 extension Engine {
+    /// A workspace activation captured when the notification reaches the main actor.
+    package struct AppActivationNotice: Sendable {
+        let pid: Int32
+        let order: Int
+        let possibleFeedback: Bool
+        let completedFocusCount: Int
+    }
+
+    /// Take the order and consume any expected native feedback before the trigger is queued.
+    package func appActivationReceived(pid: Int32) -> AppActivationNotice {
+        foregroundOrder += 1
+        latestAppActivationOrder = foregroundOrder
+        return AppActivationNotice(
+            pid: pid, order: foregroundOrder, possibleFeedback: effectDispatcher.consumeFocusFeedback(from: pid),
+            completedFocusCount: effectDispatcher.completedFocusCount)
+    }
+
+    /// Request the scan that can corroborate this workspace notification.
+    package func requestScan(after notice: AppActivationNotice) {
+        activationNoticeAfterScan = notice
+        requestScan(thenActivate: notice.pid)
+    }
+
+    /// An AX-only request may have replaced the scan. Use the original workspace
+    /// notification and the PID and window actually observed by the surviving scan.
+    func acceptForeground(_ notice: AppActivationNotice, from observation: Observation, scanAskedAt: Int?) {
+        guard trust == .trusted, !observation.isSessionLocked, notice.order == latestAppActivationOrder,
+            observation.frontmostPID == notice.pid
+        else { return }
+        effectDispatcher.confirmForeground(of: notice.pid, afterCompletedFocus: notice.completedFocusCount)
+        guard !notice.possibleFeedback, notice.order == foregroundOrder, notice.pid != pid,
+            let id = observation.frontmostWindow,
+            !isReadBeforeKokoParked(.activated(pid: notice.pid, focusedWindow: id), scanAskedAt: scanAskedAt),
+            let window = state.windows.values.first(where: {
+                $0.binding.pid == notice.pid && $0.binding.windowID == id
+            }),
+            case .shown = window.visibility
+        else { return }
+        effectDispatcher.discardPendingFocus(except: window.key)
+    }
+
     /// How often the window-id check runs. A tuning value: the spec asks for
     /// about every 2 s.
     package static let windowListCheckInterval = Duration.seconds(2)
@@ -39,7 +80,8 @@ extension Engine {
             guard !Task.isCancelled else { return }
             isScanInFlight = false
             willSend(observation)
-            send(.observed(observation))
+            send(.observed(observation), scanAskedAt: activationAskedAt, foreground: activationNoticeAfterScan)
+            activationNoticeAfterScan = nil
             if let pid = activationAfterScan {
                 activationAfterScan = nil
                 send(
@@ -80,6 +122,8 @@ extension Engine {
         scanning?.cancel()
         isScanInFlight = false
         activationAfterScan = nil
+        activationNoticeAfterScan = nil
+        latestAppActivationOrder = nil
     }
 
     private func scheduleWindowListCheck() {

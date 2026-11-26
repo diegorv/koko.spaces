@@ -15,7 +15,7 @@ package final class LiveObservationTriggers: Service {
     private enum Trigger: Sendable {
         case scan
         case windowDestroyed(windowID: UInt32)
-        case appActivated(pid: Int32)
+        case appActivated(Engine.AppActivationNotice)
         case focusChanged(pid: Int32, windowID: UInt32?)
     }
 
@@ -52,9 +52,15 @@ package final class LiveObservationTriggers: Service {
         for name in scanNames {
             observe(name, on: workspace) { _ in continuation.yield(.scan) }
         }
-        observe(NSWorkspace.didActivateApplicationNotification, on: workspace) { notification in
+        observe(NSWorkspace.didActivateApplicationNotification, on: workspace) { [weak self] notification in
             let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            if let pid = app?.processIdentifier { continuation.yield(.appActivated(pid: pid)) }
+            guard let pid = app?.processIdentifier else { return }
+            // observe registers this callback on the main queue.
+            MainActor.assumeIsolated {
+                if let notice = self?.engine?.appActivationReceived(pid: pid) {
+                    continuation.yield(.appActivated(notice))
+                }
+            }
         }
         observe(NSApplication.didChangeScreenParametersNotification, on: .default) { _ in
             continuation.yield(.scan)
@@ -105,10 +111,10 @@ package final class LiveObservationTriggers: Service {
             // for one that has just opened.
             engine?.send(.activated(pid: pid, focusedWindow: windowID))
             engine?.requestScan(thenActivate: pid)
-        case .appActivated(let pid):
+        case .appActivated(let notice):
             // NSWorkspace names the app, not its window: the scan reads the
             // frontmost window.
-            engine?.requestScan(thenActivate: pid)
+            engine?.requestScan(after: notice)
         }
     }
 }

@@ -234,7 +234,10 @@ extension WorkspaceState {
     /// restored, shown on `display` or not, and the windows whose display is
     /// `display` and whose workspace no display shows are parked again too
     /// when already parked, since the old displays' park points are gone.
-    mutating func assertDesk(on display: Display, afterDisplayChange: Bool = false) -> [Effect] {
+    /// A relaunch also restores the listed shown members on a resized display.
+    mutating func assertDesk(
+        on display: Display, afterDisplayChange: Bool = false, restoringShown: Set<WindowKey> = []
+    ) -> [Effect] {
         guard let workspace = workspaces.first(where: { $0.id == desk.shown[display.id] }) else { return [] }
         let arrangement = workspace.arrangements[currentConfiguration]
         let members = Dictionary(
@@ -252,7 +255,11 @@ extension WorkspaceState {
             guard let window = windows[key], !window.isLeftAlone else { continue }
             switch (members[key], window.visibility) {
             case (let member?, .parked(let current)), (let member?, .shown(let current)):
-                if !afterDisplayChange, case .shown = window.visibility, window.display == display.id { continue }
+                if !afterDisplayChange, !restoringShown.contains(key), case .shown = window.visibility,
+                    window.display == display.id
+                {
+                    continue
+                }
                 let placement = arrangement?.placements[member]
                 let frame =
                     placement.flatMap { frame(of: $0, window: key, in: workspace, on: display) }

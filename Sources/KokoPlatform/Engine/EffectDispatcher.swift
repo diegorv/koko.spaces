@@ -43,6 +43,12 @@ final class EffectDispatcher: Service {
     private var isRunning = false
     /// By pid; a lane is dropped once it is idle.
     private var lanes: [Int32: Lane] = [:]
+    private enum FocusFeedback {
+        case inFlight
+        case finished(Int)
+    }
+    private var focusFeedback: [Int32: FocusFeedback] = [:]
+    private(set) var completedFocusCount = 0
     /// The lane of koko's activation: no process has this pid.
     nonisolated fileprivate static let kokoLane: Int32 = -1
     /// When each window's recent re-parks were dispatched.
@@ -77,6 +83,7 @@ final class EffectDispatcher: Service {
     /// Drops every pending effect and cancels the calls under way.
     func stop() {
         isRunning = false
+        focusFeedback = [:]
         for lane in lanes.values {
             lane.pending = []
             lane.draining?.cancel()
@@ -162,6 +169,26 @@ final class EffectDispatcher: Service {
         }
     }
 
+    /// Drop older keyboard effects on every lane. The current native call may finish.
+    func discardPendingFocus(except selected: WindowKey? = nil) {
+        for lane in lanes.values {
+            lane.pending.removeAll { $0.requestsKeyboard && (selected == nil || $0.window != selected) }
+        }
+    }
+
+    /// A native focus can deliver an app activation after the focus call returns.
+    func consumeFocusFeedback(from pid: Int32) -> Bool {
+        focusFeedback.removeValue(forKey: pid) != nil
+    }
+
+    /// Keep feedback for calls still running at receipt or issued during the confirming scan.
+    func confirmForeground(of pid: Int32, afterCompletedFocus count: Int) {
+        focusFeedback = focusFeedback.filter { app, feedback in
+            if app != pid, case .finished(let finished) = feedback { return finished > count }
+            return true
+        }
+    }
+
     /// Returns once every lane is idle.
     func finished() async {
         while let draining = lanes.values.lazy.compactMap(\.draining).first {
@@ -179,7 +206,7 @@ final class EffectDispatcher: Service {
         if let window = effect.movedWindow {
             lane.pending.removeAll { $0.window == window }
         } else {
-            for lane in lanes.values { lane.pending.removeAll { $0.movedWindow == nil } }
+            discardPendingFocus()
         }
         lane.pending.append(effect)
         if lane.draining == nil {
@@ -211,6 +238,13 @@ final class EffectDispatcher: Service {
                     landedParks.append(.parkLanded(window: window, topLeft: topLeft))
                 }
             case .focus(_, let binding):
+                focusFeedback[binding.pid] = .inFlight
+                defer {
+                    completedFocusCount += 1
+                    if case .inFlight = focusFeedback[binding.pid] {
+                        focusFeedback[binding.pid] = .finished(completedFocusCount)
+                    }
+                }
                 try await windowSystem.focus(binding)
             case .activateKoko:
                 await windowSystem.activateKoko()
@@ -239,6 +273,12 @@ final class EffectDispatcher: Service {
 }
 
 extension Effect {
+    var requestsKeyboard: Bool {
+        switch self {
+        case .focus, .activateKoko: true
+        case .park, .restore, .announce: false
+        }
+    }
     /// The pid of the lane the effect runs on: its window's app, or the
     /// koko's lane for koko's activation; nil for an announcement.
     fileprivate var lanePID: Int32? {

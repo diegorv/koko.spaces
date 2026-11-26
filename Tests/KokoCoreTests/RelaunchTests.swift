@@ -285,6 +285,31 @@ struct RelaunchTests {
 
     // MARK: Variants
 
+    @Test func `an offline resize uses the edited first variant for exactly one restore per window`() throws {
+        var before = try persisted()
+        _ = before.handle(.setBuildMode(true))
+        _ = before.handle(.addVariant(named: "Other", on: main))
+        #expect(before.workspaces[0].activeVariant == 1)
+        let resized = Display(
+            id: main, frame: Frame(x: 0, y: 0, width: 1800, height: 1200),
+            visibleFrame: Frame(x: 0, y: 50, width: 1800, height: 1150), isMain: true)
+        let edited = VariantDefinition(name: "Variant 1", zones: [ZoneRect(0, 0, 1, 1)])
+        let app = terminal([Fixtures.window(11, terminalFrame), Fixtures.window(12, notesFrame)])
+        var state = WorkspaceState()
+        let effects = state.handle(
+            .launched(
+                persisted: before, observation: Fixtures.observation(displays: [resized], apps: [app]),
+                bootSession: Fixtures.bootSession, variants: [1: [edited]]))
+        let targets = effects.compactMap { effect -> UInt32? in
+            guard case .restore(_, let binding, _) = effect else { return nil }
+            return binding.windowID
+        }
+        #expect(targets.sorted() == [11, 12])
+        #expect(state.workspaces[0].activeVariant == 0)
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .shown(frame: resized.visibleFrame))
+        expectInvariantsHold(state)
+    }
+
     @Test func `a relaunch starts every workspace on its first variant`() throws {
         let leftHalf = Frame(x: 0, y: 33, width: 756, height: 949)
         let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)

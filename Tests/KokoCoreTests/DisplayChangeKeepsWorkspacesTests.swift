@@ -431,6 +431,59 @@ struct DisplayChangeKeepsWorkspacesTests {
         #expect(state.desk.returning == [:])
     }
 
+    @Test(arguments: [false, true])
+    func `the returning display takes its workspace out of build and keeps edits to it`(
+        previousIsShownElsewhere: Bool
+    ) throws {
+        var world = world([21])
+        var state = launch(Fixtures.arrangementA, world)
+        let owners = memberships(state)
+        world.frames[21] = notesMovedOntoTheMacBook
+        _ = observe(&state, macBookAlone, &world)
+        act(&state, .setBuildMode(true), &world)
+        #expect(state.desk.buildDisplay == macBook)
+        #expect(state.desk.held[macBook] == workspace2)
+        act(&state, .rename(workspace2, to: "Code"), &world)
+        if previousIsShownElsewhere {
+            // This new display takes the hidden, empty workspace 1, which the
+            // MacBook would otherwise receive when the AW2724HF takes back 2.
+            _ = observe(&state, macBookAlone + [rightDisplay], &world)
+            #expect(state.desk.shown[rightDisplay.id] == workspace1)
+            #expect(state.desk.view == .building)
+        }
+        let final = Fixtures.arrangementA + (previousIsShownElsewhere ? [rightDisplay] : [])
+        _ = observe(&state, final, &world)
+
+        #expect(state.desk.view == .normal)
+        #expect(state.desk.buildDisplay == nil)
+        #expect(state.desk.shown[macBook] == (previousIsShownElsewhere ? WorkspaceID(rawValue: 3) : workspace1))
+        #expect(state.desk.previous[macBook] == workspace2)
+        #expect(state.desk.held.isEmpty)
+        #expect(state.desk.returning.isEmpty)
+        #expect(state.shownWorkspace(on: external)?.id == workspace2)
+        #expect(state.shownWorkspace(on: external)?.name == "Code")
+        #expect(memberships(state) == owners)
+    }
+
+    @Test func `a change of main display or resolution keeps the same build workspace and its name prompt`() throws {
+        var world = world([11, 21])
+        var state = launch(Fixtures.arrangementA, world)
+        act(&state, .newWorkspace, &world)
+        let built = try #require(state.namePrompt)
+        let id = try #require(state.desk.buildDisplay)
+        var resized = Fixtures.arrangementB
+        let laptop = try #require(resized.firstIndex { $0.id == id })
+        resized[laptop].frame.width += 200
+        resized[laptop].visibleFrame.width += 200
+        for displays in [Fixtures.arrangementB, resized] {
+            _ = observe(&state, displays, &world)
+            #expect(state.desk.view == .building)
+            #expect(state.desk.buildDisplay == id)
+            #expect(state.desk.shown[id] == built)
+            #expect(state.namePrompt == built)
+        }
+    }
+
     /// The replug gives the AW2724HF its returning workspace back while
     /// Notes, a member of it, is held on the MacBook, which shows Workspace
     /// 1 again: until the button is up Notes is on a display that shows

@@ -96,6 +96,7 @@ extension WorkspaceState {
                 let frame = frame(of: placement, window: key, in: workspaces[workspace], on: display)
             else { continue }
             windows[key]?.visibility = .shown(frame: frame)
+            windows[key]?.display = display.id
             restores.append(.restore(window: key, binding: window.binding, frame: frame))
         }
         return restores

@@ -123,6 +123,49 @@ struct EngineEveryDisplayTests {
         #expect(engine.state.windows[terminalKey]?.display == main.id)
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func `taking back the workspace closes build and its prompt even while physical moves wait for mouse up`(
+        isMouseDown: Bool, templatePrompt: Bool
+    ) async throws {
+        let arrangement = Self.arrangements[0]
+        let windows = FakeWindowSystem(apps: [
+            Self.app(pid: 502, "com.apple.Notes", windowID: 21, frame: arrangement.onOther)
+        ])
+        let engine = await launchedEngine(arrangement, windows)
+        let survivor = try #require(arrangement.displays.first { $0.isMain })
+        let external = try #require(arrangement.displays.first { !$0.isMain })
+        let held = try #require(engine.state.desk.shown[external.id])
+        let binding = LiveBinding(pid: 502, processStart: 5020, windowID: 21)
+        windows.move(binding) { $0 = arrangement.onMain }
+        await engine.process(.observed(await windows.observe(displays: [survivor], time: .seconds(1))))
+        await engine.waitForEffects()
+        #expect(engine.state.desk.held[survivor.id] == held)
+        await engine.process(.setBuildMode(true))
+        #expect(BuildModePanelModel(engine.state)?.workspace == held)
+        #expect(ZoneOverlayModel(engine.state).display == survivor.id)
+        if templatePrompt { engine.openSaveTemplate() } else { engine.openNewVariant() }
+        #expect(templatePrompt ? engine.isNamingTemplate : engine.isNamingVariant)
+
+        let calls = windows.calls.count
+        var replug = await windows.observe(displays: arrangement.displays, time: .seconds(2))
+        replug.isLeftMouseDown = isMouseDown
+        await engine.process(.observed(replug))
+        await engine.waitForEffects()
+        #expect(engine.state.desk.shown[external.id] == held)
+        #expect(engine.state.desk.view == .normal)
+        #expect(engine.state.desk.buildDisplay == nil)
+        #expect(BuildModePanelModel(engine.state) == nil)
+        #expect(ZoneOverlayModel(engine.state).display == nil)
+        #expect(!engine.isNamingTemplate && !engine.isNamingVariant)
+        if isMouseDown {
+            #expect(windows.calls.count == calls)
+            await engine.process(.observed(await windows.observe(displays: arrangement.displays, time: .seconds(3))))
+            await engine.waitForEffects()
+        }
+        let restored = try #require(windows.frame(of: 21))
+        #expect(external.frame.rect.contains(restored.center))
+    }
+
     /// Holds ⇧ so that the drop does not snap into the other display's zone.
     @Test(.timeLimit(.minutes(1)), arguments: arrangements)
     func

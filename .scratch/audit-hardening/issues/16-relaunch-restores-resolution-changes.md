@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 **Priority:** P2
 
@@ -20,12 +20,12 @@ Second product round, conditional on resolution changing while Koko is stopped. 
 
 ## Acceptance criteria
 
-- [ ] Persist a desk, change a connected display's resolution while stopped, and relaunch with unchanged physical frames; free windows receive proportional mapping and zoned windows receive new zone frames.
-- [ ] Verify launch effects through a fake window system, then subsequent observations, persistence round-trip and another launch/switch. State-only frame assertions are insufficient.
-- [ ] Compute final launch restores consistently with first-variant selection and settings adoption; no duplicate/obsolete restore overrides the final arrangement.
-- [ ] Preserve ordinary shown-window positions on unchanged-display relaunch, hidden-workspace parking, membership, rescue and bar constraints.
-- [ ] Keep minimized, hidden-app and fullscreen windows left alone, and retain accordion restoration behavior.
-- [ ] Add failing free and ordinary-zoned regressions that cannot be masked by a variant reset independently generating a restore.
+- [x] Persist a desk, change a connected display's resolution while stopped, and relaunch with unchanged physical frames; free windows receive proportional mapping and zoned windows receive new zone frames.
+- [x] Verify launch effects through a fake window system, then subsequent observations, persistence round-trip and another launch/switch. State-only frame assertions are insufficient.
+- [x] Compute final launch restores consistently with first-variant selection and settings adoption; no duplicate/obsolete restore overrides the final arrangement.
+- [x] Preserve ordinary shown-window positions on unchanged-display relaunch, hidden-workspace parking, membership, rescue and bar constraints.
+- [x] Keep minimized, hidden-app and fullscreen windows left alone, and retain accordion restoration behavior.
+- [x] Add failing free and ordinary-zoned regressions that cannot be masked by a variant reset independently generating a restore.
 
 E2E: koko-01
 
@@ -37,3 +37,5 @@ E2E: koko-01
 
 - 2026-11-26: Owner-requested prioritization review; audit-hardening number 16 retained. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
+
+- 2026-11-26, local coordinated delivery of 16/18/20. Offline resolution restoration now emits the final free/zoned placement after variant/settings adoption. Free and zoned regressions went red then green; independent review also reproduced the adjacent-display duplicate restore, fixed and re-approved at 4e6bb82. Owner koko-01 and exact offline-resolution hand check remain pending. Full suite: Swift 1,771; Bun 577 passed, one compiled-native selftest skipped; TypeScript/build/lint passed. Local squash only; no push. Live checks were not run during implementation. See [delivery evidence](../work/16/delivery.md).

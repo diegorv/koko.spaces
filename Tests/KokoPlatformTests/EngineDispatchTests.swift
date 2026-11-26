@@ -59,9 +59,9 @@ struct EngineDispatchTests {
     }
 
     /// A trusted Engine whose launch has been sent but not handled.
-    private func trustedEngine() async -> Engine {
+    private func trustedEngine(displays: [Display]? = nil) async -> Engine {
         let engine = Engine(
-            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: windowSystem,
             runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
             trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [], hud: FakeHUD(), scheduler: scheduler,
@@ -103,6 +103,164 @@ struct EngineDispatchTests {
     }
 
     // MARK: Rapid switches
+
+    enum FocusEvidence: CaseIterable, Sendable {
+        case observation, unrelatedMove, ax, mismatchedPID, olderNotice, replacedByAX, newerNotice, sameTarget,
+            feedback,
+            consumedFeedback, clearedFeedback
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: FocusEvidence.allCases)
+    func `only a newer corroborated foreground choice supersedes the waiting focus`(evidence: FocusEvidence)
+        async throws
+    {
+        var notesApp = notes()
+        if case .answered(var candidates) = notesApp.answer {
+            candidates.append(
+                WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 22, frame: vimFrame))
+            notesApp.answer = .answered(candidates)
+        }
+        windowSystem.apps.append(notesApp)
+        let engine = await trustedEngine()
+        let loop = Task { await engine.run() }
+        defer { engine.finish() }
+        _ = await engine.read { _, _ in true }
+        let terminal = try #require(engine.state.windows.values.first { $0.binding == self.terminal11 }?.key)
+        let notesKey = try #require(engine.state.windows.values.first { $0.binding == self.notes21 }?.key)
+        if [.feedback, .consumedFeedback, .clearedFeedback].contains(evidence) {
+            await engine.process(.focusWindow(notesKey))
+            await engine.waitForEffects()
+            if evidence != .feedback {
+                let prior = evidence == .consumedFeedback ? notes21 : terminal11
+                windowSystem.frontmostWindow = prior.windowID
+                engine.requestScan(after: engine.appActivationReceived(pid: prior.pid))
+                await engine.scanning?.value
+                _ = await engine.read { _, _ in true }
+            }
+        }
+        let old = evidence == .olderNotice ? engine.appActivationReceived(pid: notes21.pid) : nil
+        windowSystem.holdsCalls = true
+        await engine.process(.putWindowInZone(terminal, zone: 1))
+        await yield { windowSystem.heldCallCount == 1 }
+        await engine.process(.focusWindow(terminal))
+        // A focus call for Notes 21 can activate Notes with its other window in front.
+        windowSystem.frontmostWindow = evidence == .sameTarget ? terminal11.windowID : 22
+        switch evidence {
+        case .observation:
+            engine.requestScan()
+        case .unrelatedMove:
+            await engine.process(.putWindowInZone(notesKey, zone: 2))
+            engine.requestScan()
+        case .ax:
+            engine.send(.activated(pid: terminal11.pid, focusedWindow: terminal12.windowID))
+            engine.requestScan(thenActivate: terminal11.pid)
+        case .olderNotice:
+            engine.requestScan(after: try #require(old))
+            engine.requestScan()
+        case .replacedByAX:
+            engine.requestScan(after: engine.appActivationReceived(pid: notes21.pid))
+            engine.requestScan(thenActivate: terminal11.pid)
+        case .newerNotice:
+            engine.requestScan(after: engine.appActivationReceived(pid: terminal11.pid))
+            engine.requestScan(after: engine.appActivationReceived(pid: notes21.pid))
+        case .mismatchedPID, .sameTarget:
+            engine.requestScan(after: engine.appActivationReceived(pid: terminal11.pid))
+        case .feedback, .consumedFeedback, .clearedFeedback:
+            engine.requestScan(after: engine.appActivationReceived(pid: notes21.pid))
+        }
+        await engine.scanning?.value
+        _ = await engine.read { _, _ in true }
+        let before = windowSystem.calls.count
+        windowSystem.releaseCalls()
+        engine.finish()
+        await loop.value
+        let shouldDrop = [.replacedByAX, .newerNotice, .consumedFeedback, .clearedFeedback].contains(evidence)
+        #expect(windowSystem.calls.dropFirst(before).contains(.focus(terminal11)) == !shouldDrop)
+        #expect(windowSystem.frame(of: 11) == Frame(x: 0, y: 33, width: 756, height: 949))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a newer foreground window leaves an already issued native focus to finish`() async throws {
+        windowSystem.apps.append(notes())
+        let engine = await trustedEngine()
+        let loop = Task { await engine.run() }
+        defer { engine.finish() }
+        _ = await engine.read { _, _ in true }
+        let key = try #require(engine.state.windows.values.first { $0.binding == self.terminal11 }?.key)
+        windowSystem.holdsCalls = true
+        await engine.process(.focusWindow(key))
+        await yield { windowSystem.heldCallCount == 1 }
+        #expect(windowSystem.calls == [.focus(terminal11)])
+        windowSystem.frontmostWindow = notes21.windowID
+        engine.requestScan(after: engine.appActivationReceived(pid: notes21.pid))
+        await engine.scanning?.value
+        _ = await engine.read { _, _ in true }
+        #expect(windowSystem.heldCallCount == 1)
+        windowSystem.releaseCalls()
+        engine.finish()
+        await loop.value
+        #expect(windowSystem.calls == [.focus(terminal11)])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a foreground choice drops only the still waiting activation of koko`() async throws {
+        let screen = Frame(x: 1512, y: 0, width: 1000, height: 800)
+        let external = Display(id: OwnerDisplays.externalID, frame: screen, visibleFrame: screen, isMain: false)
+        windowSystem.apps.append(notes())
+        windowSystem.move(notes21) { $0.x = 1600 }
+        let engine = await trustedEngine(displays: [laptop, external])
+        let loop = Task { await engine.run() }
+        defer { engine.finish() }
+        _ = await engine.read { _, _ in true }
+        windowSystem.holdsCalls = true
+        await engine.process(.createWorkspace(name: "Empty", display: laptop.id))
+        await yield { windowSystem.calls.contains(.activateKoko) }
+        #expect(windowSystem.calls.contains(.activateKoko))
+        await engine.process(.focusDisplay(laptop.id))
+        windowSystem.frontmostWindow = notes21.windowID
+        engine.requestScan(after: engine.appActivationReceived(pid: notes21.pid))
+        await engine.scanning?.value
+        _ = await engine.read { _, _ in true }
+        windowSystem.releaseCalls()
+        engine.finish()
+        await loop.value
+        #expect(windowSystem.calls.count { $0 == .activateKoko } == 1)
+        #expect(!windowSystem.calls.contains(.focus(notes21)))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a fresh foreground activation drops queued focus before its confirming observation finishes writing`()
+        async throws
+    {
+        windowSystem.apps.append(notes())
+        let engine = await trustedEngine()
+        let loop = Task { await engine.run() }
+        defer { engine.finish() }
+        let keys = try #require(await engine.read { state, _ in state.windows.values })
+        let terminal = try #require(keys.first { $0.binding == self.terminal11 }?.key)
+        let notes = try #require(keys.first { $0.binding == self.notes21 }?.key)
+        windowSystem.holdsCalls = true
+        await engine.process(.putWindowInZone(terminal, zone: 1))
+        await yield { windowSystem.heldCallCount == 1 }
+        await engine.process(.focusWindow(terminal))
+
+        let writes = file.writeCount
+        file.holdsWrites = true
+        windowSystem.frontmostWindow = notes21.windowID
+        engine.requestScan(after: engine.appActivationReceived(pid: notes21.pid))
+        await engine.scanning?.value
+        await yield { file.writeCount > writes }
+        #expect(file.writeCount > writes)
+        #expect(engine.state.focusedWindow == notes)
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+        #expect(!windowSystem.calls.contains(.focus(terminal11)))
+        #expect(!windowSystem.calls.contains(.focus(notes21)))
+        #expect(windowSystem.frame(of: 11) == Frame(x: 0, y: 33, width: 756, height: 949))
+        file.release()
+        engine.finish()
+        await loop.value
+    }
 
     @Test(.timeLimit(.minutes(1)))
     func

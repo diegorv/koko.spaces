@@ -172,7 +172,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:30-34`, `En
 
 ### A newer foreground choice keeps the keyboard
 
-Audit-hardening Issue 19 defines the following contract for Issue 20. If a switch or explicit focus request still has a focus call waiting, an accepted activation of a different shown window can supersede it. This also applies when a switch to an empty workspace has queued activation of koko.
+If a switch or explicit focus request still has a focus call waiting, an accepted activation of a different shown window can supersede it. This also applies when a switch to an empty workspace has queued activation of koko.
 
 For this rule, the Engine needs both a macOS app-activation notification received **after** the pending focus request and a subsequent observation confirming the notified PID is frontmost with a focused window whose PID and window ID match a tracked, shown member. Apply the existing stale-activation check first. Keep the notification's original order and PID through replacement scans. An ordinary scan or a losing app's AX notification can request another scan without making earlier evidence newer or changing which app supplied it. A newer app-activation notification supersedes the earlier candidate. Accept the qualifying activation even when the preceding observation has already recorded the same focused window.
 
@@ -193,7 +193,7 @@ The following sequences specify the expected fake-window-system calls. A and B a
 | Activation of koko is queued behind a held native call on its lane, then a newer foreground B qualifies | Finish the held call. Never invoke the queued `activateKoko()`. |
 | B qualifies after `focus(A)` has already entered the window system | The existing call may finish. Do not issue a compensating focus call. |
 
-The owner hand check is to use ⌘Tab between two apps with shown windows, then repeat with a focus requested by koko. Check which app supplied the workspace notification, whether the scan confirms its frontmost PID and window, and whether a losing-app notification replaces the scan. Issue 20's deterministic tests cover the controlled queue ordering. The notification sequence for these cases still needs verification on the Mac. [A real ⌘Tab](../manual-checks.md#9-a-real-tab)
+The owner hand check is to use ⌘Tab between two apps with shown windows, then repeat with a focus requested by koko. Check which app supplied the workspace notification, whether the scan confirms its frontmost PID and window, and whether a losing-app notification replaces the scan. The Engine dispatch tests cover the ordering of the notification, confirming observation, runtime-state write and native calls. The notification sequence for these cases still needs verification on the Mac. [A real ⌘Tab](../manual-checks.md#9-a-real-tab)
 
 ### Rapid switches end on the last one
 

@@ -95,7 +95,19 @@ extension WorkspaceState {
             guard workspaces[index].activeVariant != 0 || adopted.keys.contains(id) else { continue }
             activations += activateVariant(0, ofWorkspaceAt: index, outgoing: adopted[id] ?? nil)
         }
-        let moves = activations + rescue(observation) + reassertEveryDisplay()
+        // A display resized while koko was stopped now has mapped placements, but
+        // observe's moves did not run. Apply those placements to re-matched members
+        // after the first variant is selected. Its own restores already place them.
+        var remaining = Set(persisted.windows.keys)
+        for case .restore(let key, _, _) in activations { remaining.remove(key) }
+        let rescued = rescue(observation)
+        let assertion = displays.flatMap { display in
+            let resized = persisted.displays.contains {
+                $0.id == display.id && $0.frame.rect.size != display.frame.rect.size
+            }
+            return assertDesk(on: display, restoringShown: resized ? remaining : [])
+        }
+        let moves = activations + rescued + assertion
         // After the moves, which put their windows below the bar already;
         // restores come first in a batch.
         return keepBelowBar(beingMoved: []) + moves

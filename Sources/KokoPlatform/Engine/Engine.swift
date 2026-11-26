@@ -100,6 +100,11 @@ package final class Engine {
     /// `handledEventCount` when the pending `activationAfterScan` was first
     /// asked for; meaningful only while one is pending.
     @ObservationIgnored var activationAskedAt = 0
+    /// Order of workspace notifications and requests that can change the keyboard.
+    /// Record the request when the reducer returns it, before waiting to write state.
+    @ObservationIgnored var foregroundOrder = 0
+    @ObservationIgnored var latestAppActivationOrder: Int?
+    @ObservationIgnored var activationNoticeAfterScan: AppActivationNotice?
     /// The next tick of the window-id check; nil while the check is stopped.
     @ObservationIgnored var windowListTimer: (any ScheduledCall)?
     /// The window-id check the last tick started.
@@ -166,7 +171,7 @@ package final class Engine {
     /// loop and resumes its caller's continuation, so its payload type
     /// stays out of the stream.
     private enum Queued: Sendable {
-        case event(Event, scanAskedAt: Int?)
+        case event(Event, scanAskedAt: Int?, foreground: AppActivationNotice?)
         case syncRuleSettings
         case request(@MainActor @Sendable () async -> Void)
     }
@@ -241,8 +246,8 @@ package final class Engine {
 
     /// `send(_:)` for a scan's `activated`, with `handledEventCount` from
     /// when that activation was asked for.
-    func send(_ event: Event, scanAskedAt: Int?) {
-        _ = enqueue(.event(event, scanAskedAt: scanAskedAt))
+    func send(_ event: Event, scanAskedAt: Int?, foreground: AppActivationNotice? = nil) {
+        _ = enqueue(.event(event, scanAskedAt: scanAskedAt, foreground: foreground))
     }
 
     /// Resolve the Settings window's rule lists when this turn runs. A pending CLI request
@@ -322,7 +327,8 @@ package final class Engine {
     package func run() async {
         for await queued in events {
             switch queued {
-            case .event(let event, let scanAskedAt): await process(event, scanAskedAt: scanAskedAt)
+            case .event(let event, let scanAskedAt, let foreground):
+                await process(event, scanAskedAt: scanAskedAt, foreground: foreground)
             case .syncRuleSettings: await process(ruleSettingsEvent)
             case .request(let answer): await answer()
             }
@@ -377,7 +383,7 @@ package final class Engine {
 
     /// Returns the effects the core gave for the event.
     @discardableResult
-    private func process(_ event: Event, scanAskedAt: Int?) async -> [Effect] {
+    private func process(_ event: Event, scanAskedAt: Int?, foreground: AppActivationNotice? = nil) async -> [Effect] {
         let index = handledEventCount
         defer { handledEventCount += 1 }
         defer { bumpRevisionIfChanged() }
@@ -394,6 +400,10 @@ package final class Engine {
             isReadBeforeKokoParked(event, scanAskedAt: scanAskedAt)
             ? [] : state.handle(event, acceptedFreePlacement: &placed)
         if let placed { effectDispatcher.discardPendingMove(of: placed) }
+        if let foreground, case .observed(let observation) = event {
+            acceptForeground(foreground, from: observation, scanAskedAt: scanAskedAt)
+        }
+        if effects.contains(where: \.requestsKeyboard) { foregroundOrder += 1 }
         let displaysChanged =
             if case .observed(let observation) = event { !before.hasSameDisplays(as: observation) } else { false }
         let line = EventLogLine.processed(
@@ -518,7 +528,7 @@ package final class Engine {
     /// `handledEventCount` was `scanAskedAt`, of a window the state holds as
     /// parked and that an event handled since then parked, with no event
     /// un-parking it after that park (`parkedByEvent`).
-    private func isReadBeforeKokoParked(_ event: Event, scanAskedAt: Int?) -> Bool {
+    func isReadBeforeKokoParked(_ event: Event, scanAskedAt: Int?) -> Bool {
         guard let scanAskedAt, case .activated(let pid, let windowID?) = event,
             let window = state.windows.values.first(where: {
                 $0.binding.pid == pid && $0.binding.windowID == windowID

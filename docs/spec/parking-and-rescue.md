@@ -88,7 +88,7 @@ Evidence: `Sources/KokoPlatform/Engine/EffectDispatcher.swift:154-170`, `EngineD
 
 ### A foreground activation supersedes waiting focus across apps
 
-Audit-hardening Issue 20 must discard an older waiting focus or activation of koko across all dispatcher lanes as soon as the Engine accepts the qualifying foreground choice. Invalidate the waiting call before the first persistence suspension, since another app's restore can finish during that write and free its lane. Continue every required restore and park in its existing order. An unrelated window move leaves pending focus alone. A focus or activation that already entered the native window system may finish. [Qualification and expected calls](switching-and-show-all.md#a-newer-foreground-choice-keeps-the-keyboard)
+The Engine discards an older waiting focus or activation of koko across all dispatcher lanes as soon as the workspace notification and its observation confirm the new foreground window. Invalidate the waiting call before the first persistence suspension, since another app's restore can finish during that write and free its lane. Continue every required restore and park in its existing order. An unrelated window move leaves pending focus alone. A focus or activation that already entered the native window system may finish. [Qualification and expected calls](switching-and-show-all.md#a-newer-foreground-choice-keeps-the-keyboard)
 
 ### A failed move is logged and not retried
 

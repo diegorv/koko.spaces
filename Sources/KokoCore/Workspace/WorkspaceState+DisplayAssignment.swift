@@ -52,6 +52,9 @@ extension WorkspaceState {
                 lowestHiddenWorkspace(where: { $0.members.isEmpty && !isReturning($0.id) }) ?? mintWorkspace()
         }
         for display in desk.shown.keys { desk.returning[display] = nil }
+        // The build panel belongs to the workspace the survivor was holding.
+        // A returning display took it back, so edits there are finished.
+        if let build = desk.buildDisplay, takenFrom[build] != nil { endBuildMode() }
     }
 
     /// The hidden workspace a display left without one by a workspace move
