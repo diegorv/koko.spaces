@@ -12,7 +12,7 @@
 
 ## Evidence and scope
 
-The P14 divider and final Shift-drag catches swallowed fatal refusals. Fake-process runs continued subsequent drags, returned an answered result and ran the next probe. Issue 22's focus-before-drag and neighbour refusal fixes remain valid and must be preserved. This ticket is independent of Issue 02: propagation and action admission solve different failures.
+The P14 divider and final Shift-drag catches swallowed fatal refusals. Fake-process runs continued subsequent drags, returned an answered result and ran the next probe. real-e2e Issue 22's focus-before-drag and neighbour refusal fixes remain valid and must be preserved. This ticket is independent of Issue 02: propagation and action admission solve different failures.
 
 ## Scheduling and scope limits
 
@@ -30,3 +30,4 @@ Small companion to action-admission hardening; fatal propagation remains indepen
 ## Comments
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 04 to 03. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.

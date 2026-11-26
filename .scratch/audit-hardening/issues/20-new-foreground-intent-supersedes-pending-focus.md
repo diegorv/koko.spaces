@@ -27,6 +27,13 @@ Deferred behind deterministic product bugs; raise priority with observed keyboar
 - [ ] Retain latest-focus coalescing and restore-before-focus ordering. An unrelated window move does not incorrectly cancel legitimate focus.
 - [ ] Exercise Engine and dispatcher integration with deterministic fake services; keep already-issued focus behavior explicitly outside the pending-cancellation guarantee.
 
+E2E: day-02, day-03
+
+## Manual checks
+
+- Use [a real Command-Tab](../../../docs/manual-checks.md#9-a-real-tab) for the platform assumptions identified in Issue 19. The listed scenarios check ordinary focus behavior; controlled pending-focus ordering and ambiguous-notification refusals are proved with fake services.
+
 ## Comments
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 13 to 20. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.

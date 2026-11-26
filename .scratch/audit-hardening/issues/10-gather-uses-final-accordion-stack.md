@@ -27,6 +27,9 @@ Early low-cost product fix: supported Gather and accordion behavior fails withou
 - [ ] Retain one eligible lowest-key window per app, existing-app exclusion, left-alone exclusion and refusal to gather from another shown workspace.
 - [ ] Preserve seats, member identity and source placement memory; gather focuses nothing, variant changes alone gather nothing, and repeated gather remains a no-op.
 
+E2E: presets-01
+
 ## Comments
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 17 to 10. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.

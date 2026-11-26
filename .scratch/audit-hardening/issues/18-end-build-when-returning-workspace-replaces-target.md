@@ -29,6 +29,11 @@ Deferred corner case: automatic held-workspace takeover, build entry, then replu
 - [ ] Keep building when the connected build display retains the same workspace, including resolution/main-display changes and changes on another display.
 - [ ] Preserve explicit owner claims, returning/held rules and previous-workspace bookkeeping. Do not exempt build mode from takeback or add a new confirmation policy.
 
+## Manual checks
+
+- Follow [unplug and replug](../../../docs/manual-checks.md#1-unplug-and-replug-the-aw2724hf) with an empty survivor that automatically takes the disconnected display workspace, enter build, then replug without switching away/back. Check that build ends and its prompts close. Fake Engine tests cover the same sequence before the owner hardware check.
+
 ## Comments
 
-- 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 18 to 18. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Owner-requested prioritization review; audit-hardening number 18 retained. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.

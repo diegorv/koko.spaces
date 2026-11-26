@@ -28,6 +28,9 @@ Implement after the mirror decision. The earlier Gather and seat-boundary patche
 - [ ] Inject interruption between persistence steps and repeated write failure. Verify recovery through real codecs and temporary files, not only recorded save callbacks.
 - [ ] Keep normal first-variant relaunch behavior and write-before-window-effects ordering. Orderly quit follows the bounded policy from Issue 09.
 
+E2E: presets-01, koko-01
+
 ## Comments
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 02 to 12. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.

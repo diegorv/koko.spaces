@@ -27,6 +27,13 @@ Second product round, conditional on resolution changing while Koko is stopped. 
 - [ ] Keep minimized, hidden-app and fullscreen windows left alone, and retain accordion restoration behavior.
 - [ ] Add failing free and ordinary-zoned regressions that cannot be masked by a variant reset independently generating a restore.
 
+E2E: koko-01
+
+## Manual checks
+
+- Using the preparation and restore rules in [manual checks](../../../docs/manual-checks.md#rules-for-every-check), quit Koko, change the connected display resolution, relaunch and inspect one free and one zoned window. The koko-01 scenario covers ordinary relaunch regression, not this offline-resolution trigger; the exact trigger is also covered by fake window-system tests.
+
 ## Comments
 
-- 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 16 to 16. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Owner-requested prioritization review; audit-hardening number 16 retained. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.

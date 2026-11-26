@@ -30,6 +30,11 @@ Second product round: revocation is uncommon but persisted desk divergence is re
 - [ ] Preserve existing CLI trust refusal and report-only regrant behavior. Do not introduce automatic replay or repair on regrant.
 - [ ] Test accepted actions while trusted and refusals while untrusted with fake services, including persistence assertions rather than only checking zero window calls.
 
+## Manual checks
+
+- Follow [Accessibility grant, revocation and re-grant](../../../docs/manual-checks.md#6-the-accessibility-grant-revocation-and-re-grant), adding the open Gather panel and already-open destructive confirmation cases above. This needs the owner to change the macOS permission; fake-service regressions remain the implementation checks.
+
 ## Comments
 
-- 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 15 to 15. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Owner-requested prioritization review; audit-hardening number 15 retained. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.

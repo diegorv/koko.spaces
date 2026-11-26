@@ -29,6 +29,9 @@ Prioritize for CLI/agent workflows. Fix stale rule snapshots without rewriting u
 - [ ] Keep serial, no-op, refused and dry-run controls correct; a refusal or dry-run does not synchronize speculative changes into live state.
 - [ ] Document the retired limitation and run the relevant Engine rule/request regressions without weakening their existing semantics.
 
+E2E: presets-03
+
 ## Comments
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 14 to 13. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.

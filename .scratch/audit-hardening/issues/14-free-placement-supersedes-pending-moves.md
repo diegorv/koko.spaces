@@ -29,6 +29,9 @@ Next product interaction fix. Invalidate pending work only; cancellation of nati
 - [ ] Preserve unrelated windows' effects, current-operation completion, snap/bar-correction replacement effects and pending/current/landed-move observation protections.
 - [ ] Document and test the distinction for an already-started move. Do not silently expand this ticket into corrective convergence for in-flight native operations.
 
+E2E: zones-01, zones-02, displays-01
+
 ## Comments
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 11 to 14. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
+- 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
