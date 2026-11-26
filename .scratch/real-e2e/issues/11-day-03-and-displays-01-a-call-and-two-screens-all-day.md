@@ -103,3 +103,16 @@ Test first (each fails before the change):
 
 - 2026-11-26, owner decision (made on Issue 10, applies here): **follow koko as built for seats.** Outside build mode no drop, zone key (⌃⌥⌘F1–F9), `koko zone` without `--seat`, free placement, send or crossing changes a seat (`docs/spec/build-mode-and-templates.md`, "Seats: which app goes in which zone"; `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:125-127`, `Sources/KokoCore/Workspace/WorkspaceState+Zone.swift:45-47`; `Tests/KokoCoreTests/SeatsTests.swift`). Where this Issue expects a seat to appear or go outside build mode, the builder rewrites the check to koko's behaviour: the seat stays, or none is made. Where the story needs the seat, do the placement inside build mode (enter it, place, Done), and setup builds use `koko zone … --seat`. Each changed check is listed in this Issue's Comments with its old and new expectation. Nothing changes in koko.
   - It also starts from Issue 10's `midday` (`after("day-02", midday)`, `afterCall.build() = midday, then …`), so it is blocked by 10.
+
+- 2026-11-26, owner decisions after the build stopped (blocked, `ae0604ff`; the build's analysis is summed up here, since its discovery file left with the branch):
+  1. **displays-01: test both.** ADR-0014 (2026-11-24) changed the arrows: ⌃⌥⌘→/← renumber workspaces (`Sources/KokoCore/Hotkeys/HotkeySettings.swift:65-66`), and ⌃⌥⌘⇧→/← move a workspace to the other display (:63-64). The move hides the workspace that display showed and fills the source with a hidden or new workspace, so a move there and back is not an undo. A swap is `koko swap`, CLI only.
+     - Steps 11 and 14 do the move **once by the hotkey** ⌃⌥⌘⇧→ (the owner's real gesture), with checks rewritten to the move as built: which workspace each display shows, the hidden one, and ⌃⌥⌘B bringing a hidden one back where the spec says so.
+     - The round trips (steps 19 and 20; c15, c20, c21's "back to the earlier frames") are driven by **`koko swap`**, and their checks stay swap checks.
+     - The `never` that forbids `koko move-workspace` stays. `koko swap` is allowed and named in the steps' `why`.
+     - Say in the Comments what `twoScreens` and day-04 now inherit.
+  2. **day-03 step 9: as in Issue 33.** An AX move to the other display is put back (`docs/spec/displays.md`, "A window moved to another display"; crossings-and-rules owner decision 1). So Chrome-A goes to Call by `koko send <Call> --window <id>` (or a real kh drag), not by `kh windows set-frame`. c9's membership change is checked after that send.
+  3. The seat decision above settles c5–c8 as follows:
+     - c5: ⌃⌥⌘F2 on WhatsApp before Done, so Call zone 2 seats it.
+     - c6: the ⇧-drop outside build mode keeps Ai zone 2's Chrome seat.
+     - c7: the drop on Call zone 1 seats nothing.
+     - c8: ⌃⌥⌘⇧1 to Ai, which still seats Chrome, puts Chrome-A in Ai zone 2 at `Z(MB, HALVES[1])`; c10 then only re-checks it.
