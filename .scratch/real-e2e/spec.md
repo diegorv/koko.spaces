@@ -127,6 +127,43 @@ The full design is `work/design/D1-harness.md` §4. With the review corrections 
 - **Run lock:** one run at a time (`pending/lock`); the live suite refuses to start without `E2E_LIVE=1`, so a relay build can never run it.
 - **Display arrangement and macOS settings** are entries in the restore file (decisions 9 and 10).
 
+### Recovery completion and retry
+
+The owner approved this target contract on 2026-11-26 in audit-hardening Issue 05. Issue 06 implements overall reporting and exit behavior. It can ship before Issue 07, which implements durable completion and retry. Issue 05 records the decision only.
+
+| Work owed by the run | Essential outcome |
+|---|---|
+| Koko files and defaults | Verify restored files, including recorded absences, and record defaults restoration separately. Keep Issue 01’s refusal when defaults absence is unverified and Issue 04’s payload validation and dependent-step gates. |
+| Display arrangement and macOS settings | Restore the saved arrangement if the run changed it. Restore each setting the run modified to its recorded prior value or verified absence. |
+| Koko and owner apps | When Koko was running beforehand, it must be ready again. Each owner app the suite shut down must be available again. An app whose recovery cannot be verified remains pending. |
+| Owner windows | Re-home the recorded owner windows. List every unmatched or unresolved target and keep that stage pending. |
+| Input release | Release any keys, modifiers and mouse buttons held by the suite. The original abort stays latched throughout release and recovery. |
+
+Only cleanup of suite-created apps and windows, caffeinate and temporary files is optional. Keep those leftovers visible as warnings, including after retirement. Input release and scoped recovery retain their existing authorization. A suspended experiment stays blocked after abort. Standalone restore uses no experimental input.
+
+**Run verdict and exit.** Keep the scenario verdicts and counts in both Markdown and JSON. Report recovery outcomes by stage, including failures, skips, pending work, warnings and the next safe action. A thrown recovery error leaves its essential obligation unresolved. Apply the first applicable row:
+
+| Condition | Overall result |
+|---|---|
+| Run aborted | ABORTED with its first reason. SIGINT exits 130, SIGTERM exits 143, owner-input abort exits 1. Report any recovery failure alongside it. |
+| Scenario verdict is FAIL or essential recovery failed or remains unresolved | FAIL, exit 1. Keep failed or unresolved essential recovery pending. |
+| Essential recovery finished, but retiring the pending record failed | CHECK, exit 1. Record retirement as the remaining action. |
+| Otherwise, including optional leftovers alone | Keep the baseline scenario verdict and exit, including PASS/0 and CHECK/1. |
+
+The standalone restore CLI exits 1 when an executed step fails, including optional cleanup, when essential work requires manual recovery, or when retirement fails. Optional leftovers alone do not retain `pending/` after essential work is resolved. A successful retirement-only retry exits 0. Existing usage and preflight refusals exit 2. A later recovery attempt records its own outcome alongside the original run history.
+
+**Retry and retirement.** For each essential stage, bind evidence to its run and target. Mark it complete durably only after verifying the required outcome. A marker written on entry proves that work may have started. Track files and defaults separately even when the same executor restores both. Skip completed work on every retry. Check drift only for unfinished work eligible to run. Retry a stage automatically when the record establishes it never started or its failure had no effect, and current evidence confirms it is safe.
+
+If an interruption, a missing completion record, a partially applied stage or a legacy record leaves the effects uncertain, preserve the backup, displaced originals and pending record. Identify the run, affected stage and targets, available evidence and manual action. An uncertain defaults import or partially completed window re-homing requires this refusal when safe replay cannot be established. A generic override, including `--yes`, never authorizes repeating a completed or ambiguous mutation. Automatic progress tracking for each individual window and inference of legacy write history are outside Issue 07.
+
+The owner may explicitly resolve a specific stage of a specific run by **confirming a manual repair** or **accepting its current state**. Record which choice they made and their reason or evidence. This input-free record resolves only the named obligation and preserves the original run verdict. Each dependent stage still needs its own safety prerequisites or separate manual resolution. Accepting a closed app leaves its unmatched windows pending. Retire only after every applicable essential stage has verified completion or an explicit manual resolution. A failed retirement is retried on its own. Leave completed files, defaults, displays, settings, apps and windows untouched.
+
+| Worked outcome | What the owner sees |
+|---|---|
+| All scenarios pass, but an owner window cannot be matched | Scenario counts still show all passed. The run reports FAIL/1, names the window and keeps re-homing pending. |
+| All scenarios pass, all essential stages finish, and moving `pending/` to `done/` fails | The run reports CHECK/1. Retry only the directory retirement, even if the owner has edited settings since. A pre-existing FAIL or ABORTED retains its precedence. |
+| Recovery stopped during defaults import and the owner edited defaults afterward | The completion record cannot establish what the import changed. Refuse another import, preserve evidence and keep the stage pending. The owner can repair it or accept the current domain, recording that choice and its reason for this run and stage. |
+
 ### Scenario DSL and report
 
 The DSL shape and an example are in D1 §5. Rules: a scenario declares `story`, `catches`, `start` (a `holds()` check of the desk it expects, and a `build()` that makes it by CLI when run alone), `steps` each with an owner-worded `why`, named checkpoints (`day01.c4 chrome-seated-right-half`), `never`, and what it leaves. A scenario carries the desk of the one before it only after `holds()` passes; otherwise it rebuilds.
