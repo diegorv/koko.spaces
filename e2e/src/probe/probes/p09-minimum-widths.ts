@@ -3,7 +3,7 @@
 // WhatsApp and Herdr windows are resized and put back in the same probe.
 import { catalog, type AppKey } from "../../drivers/app-catalog";
 import type { OwnedApp, OwnedWindow } from "../../drivers/registry";
-import { errorText, mainWindow, settledFrame, suiteLaunchable, withOwnerFrame, type CatalogAnswer, type Probe, type ProbeContext } from "../kit";
+import { quitProbeApp, closeProbeWindow, errorText, mainWindow, settledFrame, suiteLaunchable, withOwnerFrame, type CatalogAnswer, type Probe, type ProbeContext } from "../kit";
 
 const askWidth = 300;
 const suiteApps: AppKey[] = ["todoist", "chatgpt", "chrome"];
@@ -55,8 +55,8 @@ export const p09: Probe = {
       } catch (e) {
         facts[app] = `no answer: ${errorText(e)}`;
       } finally {
-        if (opened !== null) await ctx.apps.closeWindow(opened).catch(() => undefined);
-        if (owned !== null) await ctx.apps.quitOwned(owned).catch(() => undefined);
+        if (opened !== null) await closeProbeWindow(ctx, opened).catch(() => undefined);
+        if (owned !== null) await quitProbeApp(ctx, owned).catch(() => undefined);
       }
     }
     for (const app of ownerApps) {

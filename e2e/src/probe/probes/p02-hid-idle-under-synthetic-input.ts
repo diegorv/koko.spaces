@@ -1,6 +1,6 @@
 // P02: what the HID idle time reads after the suite's own input, so the owner watch never takes the suite's
 // keys for the owner's (R3 S2-6). The run stops at the first owner-input alarm, so reaching P02 means none so far.
-import { desk, noAnswer, sinkOn, waitMs, type Probe, type ProbeContext } from "../kit";
+import { closeProbeWindow, desk, noAnswer, sinkOn, waitMs, type Probe, type ProbeContext } from "../kit";
 
 const offsets = [100, 1_000, 3_000];
 
@@ -39,7 +39,7 @@ export const p02: Probe = {
         facts: { afterKey: key, afterMouseMove: move, keyResets: resets(key), moveResets: resets(move), ownerInputAlarms: 0 },
       };
     } finally {
-      await ctx.apps.closeWindow(sink).catch(() => undefined);
+      await closeProbeWindow(ctx, sink).catch(() => undefined);
     }
   },
 };

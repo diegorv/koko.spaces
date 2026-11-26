@@ -3,7 +3,7 @@
 import { until } from "../../core/poll";
 import { catalog, type AppKey } from "../../drivers/app-catalog";
 import type { OwnedApp } from "../../drivers/registry";
-import { displayAt, errorText, frameOn, mainWindow, noAnswer, rectText, settledFrame, suiteLaunchable, type CatalogAnswer, type Probe, type ProbeContext } from "../kit";
+import { quitProbeApp, displayAt, errorText, frameOn, mainWindow, noAnswer, rectText, settledFrame, suiteLaunchable, type CatalogAnswer, type Probe, type ProbeContext } from "../kit";
 
 // Not VS Code: a bare `open -b` runs it on the owner's profile and could restore the owner's recent windows (R3 S4).
 const reopenable: AppKey[] = ["github-desktop", "whatsapp", "claude", "chatgpt", "kokobrain", "todoist", "kitty"];
@@ -37,14 +37,15 @@ async function reopenOne(ctx: ProbeContext, app: AppKey): Promise<{ fact: unknow
     await ctx.apps.quitOwned(first.app);
     const reopenedAt = ctx.clock.now();
     await ctx.apps.reopen(app);
-    // `open -b` started a new process; it is the suite's, registered before anything else touches it.
+    // A new visible pid may belong to an app the owner opened after P10 quit its first instance.
     const pid = await until(
       async () => (await ctx.kh.appList()).find((a) => a.bundle === row.bundleId && a.pid !== first.app.pid)?.pid,
       { everyMs: 250, capMs: 15_000, what: `${row.name} to start again`, clock: ctx.clock },
     );
     if (!pid.ok) return { fact: "no answer: open -b started no new process within 15 s", at: null };
-    // The app driver registers the process a reopen starts after the suite's own quit.
-    second = ctx.apps.owned().find((a) => a.pid === pid.value) ?? (await ctx.registry.registerApp(app, pid.value));
+    // Only the app driver can register a process from its admitted launch.
+    second = ctx.apps.owned().find((a) => a.app === app && a.pid === pid.value) ?? null;
+    if (second === null) return { fact: `no answer: the suite did not launch the observed ${row.name} process`, at: null };
     recordLaunch(ctx, app, await msToState(ctx, pid.value, reopenedAt).catch(() => null));
     const win = await mainWindow(ctx, pid.value);
     if (win === null) return { fact: "no answer: the reopened app showed no main window", at: null };
@@ -53,7 +54,7 @@ async function reopenOne(ctx: ProbeContext, app: AppKey): Promise<{ fact: unknow
     const at = `${on} ${rectText(frame)}`;
     return { fact: { movedTo: rectText(placed), reopenedAt: at, sameFrame: rectText(placed) === rectText(frame) }, at };
   } finally {
-    if (second !== null) await ctx.apps.quitOwned(second).catch(() => undefined);
+    if (second !== null) await quitProbeApp(ctx, second).catch(() => undefined);
   }
 }
 

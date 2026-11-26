@@ -5,7 +5,7 @@ import type { OwnedWindow } from "../../drivers/registry";
 import { KhRefused } from "../../drivers/kh";
 import type { KhDrag, KhGrabKind, KhPoint, KhRect } from "../../drivers/kh-types";
 import { shownWorkspace } from "../../oracles/state";
-import { displayAt, errorText, mainWindow, rectText, sameRect, settledFrame, suiteLaunchable, type Probe, type ProbeContext } from "../kit";
+import { quitProbeApp, closeProbeWindow, displayAt, errorText, mainWindow, rectText, sameRect, settledFrame, suiteLaunchable, type Probe, type ProbeContext } from "../kit";
 
 const titlebarApps: AppKey[] = ["herdr", "github-desktop", "vscode", "chrome", "kitty", "claude", "kokobrain", "whatsapp"];
 const edgeApps: AppKey[] = ["kitty", "todoist"];
@@ -149,8 +149,8 @@ export const p07: Probe = {
       for (const app of titlebarApps) facts[`${app} titlebar`] = await grabOne(ctx, app, "titlebar", made).catch((e: unknown) => `no answer: ${errorText(e)}`);
       for (const app of edgeApps) facts[`${app} edge:right`] = await grabOne(ctx, app, "edge:right", made).catch((e: unknown) => `no answer: ${errorText(e)}`);
     } finally {
-      for (const w of made) if (!w.cameWithLaunch) await ctx.apps.closeWindow(w).catch(() => undefined);
-      for (const a of ctx.apps.owned()) if (made.some((w) => w.pid === a.pid)) await ctx.apps.quitOwned(a).catch(() => undefined);
+      for (const w of made) if (!w.cameWithLaunch) await closeProbeWindow(ctx, w).catch(() => undefined);
+      for (const a of ctx.apps.owned()) if (made.some((w) => w.pid === a.pid)) await quitProbeApp(ctx, a).catch(() => undefined);
     }
     return { answered: Object.keys(facts).length > 0, summary: summary(facts), facts };
   },

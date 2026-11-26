@@ -4,7 +4,7 @@
 import { catalog } from "../../drivers/app-catalog";
 import { AppStepFailed } from "../../drivers/apps";
 import type { OwnedWindow } from "../../drivers/registry";
-import { displayAt, errorText, noAnswer, rectText, type Probe } from "../kit";
+import { quitProbeApp, closeProbeWindow, displayAt, errorText, noAnswer, rectText, type Probe } from "../kit";
 import { msToState, recordLaunch } from "./p10-where-apps-reopen";
 
 const withinMs = 10_000;
@@ -53,8 +53,8 @@ export const p11: Probe = {
         catalog: { chrome: { newWindowWithin10s: within, ...(sees === null ? {} : { appleScriptSees: sees }) } },
       };
     } finally {
-      await ctx.apps.closeWindow(w).catch(() => undefined);
-      if (launched !== undefined) await ctx.apps.quitOwned(launched).catch(() => undefined);
+      await closeProbeWindow(ctx, w).catch(() => undefined);
+      if (launched !== undefined) await quitProbeApp(ctx, launched).catch(() => undefined);
     }
   },
 };

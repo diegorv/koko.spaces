@@ -1,5 +1,7 @@
 // What every probe of `bun run e2e:probe` shares (Issue 07): its types, and the helpers that keep the probe
 // rules (only suite-launched apps are quit, an owner window gets its frame back in the same probe).
+import { recover, withCleanup } from "../safety/recovery-scope";
+import { Aborted } from "../safety/owner";
 import type { Clock } from "../core/clock";
 import { stable, until } from "../core/poll";
 import type { Proc } from "../core/proc";
@@ -7,10 +9,10 @@ import type { AppKey, ProbedApp } from "../drivers/app-catalog";
 import { catalog } from "../drivers/app-catalog";
 import { isProtected, type Apps } from "../drivers/apps";
 import type { Desktop } from "../drivers/desktop";
-import type { Kh } from "../drivers/kh";
+import { isFatalKhRefusal, type Kh } from "../drivers/kh";
 import type { KhDisplay, KhRect, KhWindow } from "../drivers/kh-types";
-import type { Koko } from "../drivers/koko";
-import type { Registry, StartApp } from "../drivers/registry";
+import { KokoAbort, type Koko } from "../drivers/koko";
+import type { OwnedApp, OwnedWindow, StartApp } from "../drivers/registry";
 import type { Events } from "../oracles/events";
 import type { KDisplay, KokoState } from "../oracles/state";
 
@@ -26,11 +28,12 @@ export type Answer = { answered: boolean; summary: string; facts: Record<string,
 
 export type ProbeContext = {
   kh: Kh;
+  /** Recheck before enrolling a new owner window for temporary changes and local recovery. */
+  assertActive?: () => void;
   apps: Apps;
   desktop: Desktop;
   koko: Koko;
   events: Events;
-  registry: Registry;
   clock: Clock;
   proc: Proc;
   /** The apps running when the run started: the suite launches only the others. */
@@ -69,6 +72,9 @@ export type Probe = {
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 export const errorText = message;
 
+/** These errors end the whole run even inside a measurement that tolerates ordinary targeting refusals. */
+export const isFatalProbeError = (e: unknown): e is Error => e instanceof Aborted || e instanceof KokoAbort || isFatalKhRefusal(e);
+
 export const noAnswer = (summary: string, facts: Record<string, unknown> = {}): Answer => ({ answered: false, summary, facts });
 
 /**
@@ -87,15 +93,15 @@ export function suiteLaunchable(ctx: Pick<ProbeContext, "startApps">, keys: read
  * Runs `fn` on an owner window and puts its frame back before returning, even when `fn` throws; the move
  * and the frame it was put back to go into `ctx.ownerMoves`.
  */
-export async function withOwnerFrame<T>(ctx: Pick<ProbeContext, "kh" | "ownerMoves">, id: number, label: string, fn: () => Promise<T>): Promise<T> {
+export async function withOwnerFrame<T>(ctx: Pick<ProbeContext, "kh" | "ownerMoves" | "assertActive">, id: number, label: string, fn: () => Promise<T>): Promise<T> {
+  ctx.assertActive?.();
   const before = (await ctx.kh.frame(id)).frame;
-  try {
-    return await fn();
-  } finally {
+  ctx.assertActive?.();
+  return withCleanup(fn, async () => {
     const back = await ctx.kh.setFrame(id, before);
     const same = sameRect(back, before);
     ctx.ownerMoves.push(`${label} (window ${id}): changed and put back to ${rectText(before)}${same ? "" : `, but it settled at ${rectText(back)}`}`);
-  }
+  });
 }
 
 export const rectText = (r: KhRect): string => `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.w)}×${Math.round(r.h)}`;
@@ -195,6 +201,10 @@ export function* axWalk(n: AxNode): Generator<AxNode> {
 
 /** A node as one short line: role, name and ref. */
 export const axLine = (n: AxNode): string => `${n.role ?? "?"} "${n.name ?? ""}"${n.ref_id === undefined ? "" : ` ${n.ref_id}`}`;
+
+/** Input-free cleanup in a probe's finally block. Experimental closes and quits use the ordinary drivers. */
+export const closeProbeWindow = (ctx: Pick<ProbeContext, "apps">, w: OwnedWindow) => recover(() => ctx.apps.closeWindow(w));
+export const quitProbeApp = (ctx: Pick<ProbeContext, "apps">, a: OwnedApp) => recover(() => ctx.apps.quitOwned(a));
 
 /** A KokoE2EWindow on `d` for a probe to focus, drag or close; the suite owns it. */
 export const sinkOn = (ctx: Pick<ProbeContext, "apps">, d: KhDisplay, name: string, size = { w: 400, h: 300 }) =>

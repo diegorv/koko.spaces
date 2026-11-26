@@ -1,6 +1,8 @@
 // The harness's only way to call `kh`, the Swift hands (e2e/native/kh): it builds the argv, parses the one
 // JSON object kh prints, and turns kh's exit into a typed outcome. It also holds the "hotkeys armed" gate
 // (spec, Safety, third layer): no key is posted after a koko launch until a canary hotkey reached koko.
+import { withCleanup } from "../safety/recovery-scope";
+import type { OwnerWatch } from "../safety/owner";
 import { join, resolve } from "node:path";
 import { realClock, type Clock } from "../core/clock";
 import type { Proc, RunResult } from "../core/proc";
@@ -50,6 +52,9 @@ export class KhRefused extends Error {
     this.name = "KhRefused";
   }
 }
+export const isFatalKhRefusal = (e: unknown): e is KhRefused =>
+  e instanceof KhRefused && (e.code === "owner_input" || e.code === "hotkeys_not_armed" || e.code === "screen_locked");
+
 /** kh tried and it did not work, or the window was not there (exit 1); `timedOut` when kh was killed. */
 export class KhFailed extends Error {
   constructor(
@@ -128,7 +133,7 @@ const promptArgv = (p: KhPrompt): string[] => ["--koko-pid", String(p.kokoPid), 
 export type Kh = ReturnType<typeof createKh>;
 
 /** `arming` is null until Issue 05 wires the real one; every `press` then refuses with `hotkeys_not_armed`. */
-export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: HotkeyArming | null }) {
+export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: HotkeyArming | null; owner?: Pick<OwnerWatch, "abort" | "assertMayPost" | "assertActive"> }) {
   const clock = o.clock ?? realClock;
   const bin = o.bin ?? khBin;
   // The koko pid the canary last passed for; a koko relaunch gives a new pid, which disarms the hotkeys.
@@ -148,6 +153,12 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
     }
   }
 
+  function refusal(code: string, detail: unknown): KhRefused {
+    const e = new KhRefused(code, detail);
+    if (isFatalKhRefusal(e)) o.owner?.abort(e.message);
+    return e;
+  }
+
   /** kh's exit as a typed outcome: the JSON for 0, a throw for anything else. */
   function outcome<T>(r: RunResult): T {
     const what = `kh ${r.argv.slice(1).join(" ")}`;
@@ -164,7 +175,7 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
         throw new KhFailed(`${what} failed: ${String(out.error)}`, out.detail ?? null);
       case 3:
         if (typeof out.refused !== "string") throw new KhHarnessBug(`${what} exited 3 without a refusal code`);
-        throw new KhRefused(out.refused, out.detail ?? null);
+        throw refusal(out.refused, out.detail ?? null);
       case 64:
         throw new KhHarnessBug(`${what} is a usage error: ${String(out.detail)}`);
       default:
@@ -176,11 +187,15 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
 
   /** A call that posts or writes: in flight while it runs, and followed by `release-all` unless it exited 0. */
   async function input<T>(args: string[], timeoutMs: number): Promise<T> {
+    if (o.owner) await o.owner.assertMayPost();
     inFlight++;
     try {
       const r = await o.proc.run([bin, ...args], { timeoutMs });
-      if (r.exit !== 0 || r.timedOut) await releaseAll().catch(() => undefined);
-      return outcome<T>(r);
+      try {
+        return outcome<T>(r);
+      } finally {
+        if (r.exit !== 0 || r.timedOut) await releaseAll().catch(() => undefined);
+      }
     } finally {
       inFlight--;
       lastOwnInputEnd = clock.now();
@@ -206,7 +221,7 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
   const post = (combo: string, target: string[], mode: ModifierEvents = modEvents): Promise<KhPost> =>
     input<KhPost>(["keys", "post", combo, ...target, "--mod-events", mode], keysMs);
 
-  const notArmed = (reason: string): KhRefused => new KhRefused("hotkeys_not_armed", { reason });
+  const notArmed = (reason: string): KhRefused => refusal("hotkeys_not_armed", { reason });
 
   /**
    * The canary: focus the suite's sink window, post the ⌃⌥⌘ digit of the workspace its display already
@@ -215,7 +230,7 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
    */
   async function arm(arming: HotkeyArming, pid: number): Promise<void> {
     const sink = await arming.sink();
-    try {
+    await withCleanup(async () => {
       await focus(sink.id);
       const at = await frame(sink.id);
       const display = displayOf(at.frame, await displays());
@@ -229,14 +244,14 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
       }
       if (!seen) throw notArmed(`koko logged no ${reassert.line.source} within ${lineCapMs} ms of either of two posts: its hotkeys may not be registered`);
       armedFor = pid;
-    } finally {
-      await sink.close();
-    }
+    }, () => sink.close());
   }
 
   /** Arms unless the canary passed for the koko that runs now; true when it armed, which moved the focus. */
   async function armedNow(arming: HotkeyArming): Promise<boolean> {
+    o.owner?.assertActive();
     const pid = await arming.kokoPid();
+    o.owner?.assertActive();
     if (armedFor === pid) return false;
     armedFor = null;
     await arm(arming, pid);

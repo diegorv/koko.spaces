@@ -3,7 +3,7 @@
 import type { DisplaySel } from "../../drivers/koko";
 import type { KhDrag, KhDragPlan, KhRect } from "../../drivers/kh-types";
 import { shownWorkspace } from "../../oracles/state";
-import { desk, errorText, keyOf, linesSince, noAnswer, settledFrame, sinkOn, type Probe, type ProbeContext } from "../kit";
+import { closeProbeWindow, desk, errorText, isFatalProbeError, keyOf, linesSince, noAnswer, settledFrame, sinkOn, type Probe, type ProbeContext } from "../kit";
 
 const targets = [0.4, 0.49, 0.345];
 const pacings: { name: string; stepMs?: number }[] = [{ name: "default" }, { name: "step-ms 8", stepMs: 8 }];
@@ -78,6 +78,7 @@ export const p14: Probe = {
               pointerLines: lines,
             });
           } catch (e) {
+            if (isFatalProbeError(e)) throw e;
             drags.push({ pacing: pacing.name, target, answer: `no answer: ${errorText(e)}` });
           }
         }
@@ -95,12 +96,13 @@ export const p14: Probe = {
         const placement = (await ctx.koko.state()).workspaces.flatMap((w) => w.windows).find((w) => w.key === k2)?.placement ?? null;
         ctx.shared.set("x1", { placement, endsFree: placement === "free", pointerLines: pointerLines(ctx, mark) });
       } catch (e) {
+        if (isFatalProbeError(e)) throw e;
         ctx.shared.set("x1", `no answer: ${errorText(e)}`);
       }
       return { answered: true, summary: drags.map((d) => `${d.pacing} ${d.target} → ${d.kokoFraction ?? d.answer}`).join("; "), facts };
     } finally {
-      await ctx.apps.closeWindow(w1).catch(() => undefined);
-      await ctx.apps.closeWindow(w2).catch(() => undefined);
+      await closeProbeWindow(ctx, w1).catch(() => undefined);
+      await closeProbeWindow(ctx, w2).catch(() => undefined);
     }
   },
 };

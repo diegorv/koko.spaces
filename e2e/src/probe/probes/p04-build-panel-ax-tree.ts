@@ -2,7 +2,7 @@
 import { until } from "../../core/poll";
 import type { DisplaySel } from "../../drivers/koko";
 import { shownWorkspace } from "../../oracles/state";
-import { axLine, axRoot, axWalk, desk, desktopCall, errorText, noAnswer, sinkOn, type AxNode, type Probe } from "../kit";
+import { closeProbeWindow, axLine, axRoot, axWalk, desk, desktopCall, errorText, noAnswer, sinkOn, type AxNode, type Probe } from "../kit";
 
 const controls = ["New variant…", "Save as template…", "Done"];
 
@@ -74,7 +74,7 @@ export const p04: Probe = {
       if (workspace !== null) Object.assign(facts, await deleteAlert(ctx, workspace).catch((e: unknown) => ({ deleteAlert: `no answer: ${errorText(e)}` })));
       return { answered: true, summary: `Build mode panel: ${pickers.length} zone pickers, ${others.length} other named controls, Done ${closed.ok ? "closed it" : "did not close it"}`, facts };
     } finally {
-      await ctx.apps.closeWindow(sink).catch(() => undefined);
+      await closeProbeWindow(ctx, sink).catch(() => undefined);
     }
   },
 };

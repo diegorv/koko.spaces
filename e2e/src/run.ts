@@ -15,6 +15,7 @@ import type { OwnerPollRecord, OwnerWatch } from "./safety/owner";
 import type { Paths } from "./safety/paths";
 import type { SessionProbe } from "./safety/preflight";
 import type { RunnerHooks } from "./safety/session";
+import { inFinalReplay } from "./safety/recovery-scope";
 import type { SignalName } from "./safety/signals";
 import { listLines } from "./dsl/select";
 import { parseArgs, planLines, planOf, UsageError, withNotWritten, type Args, type Plan } from "./selection";
@@ -141,13 +142,6 @@ export async function liveRun(o: {
   const guard = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null as string[] | null };
   // Built after the session, which owns the restore file the registry writes to; read lazily per spawn.
   let drivers!: Drivers;
-  const guardContext = (): GuardContext => ({
-    ...guard,
-    ...drivers?.registry.guardFacts(),
-    ownerStateLive: ownerStateLive(paths),
-    ...(o.probeMode === true ? { probeMode: true } : {}),
-  });
-  const proc = deps.proc?.(log, guardContext) ?? makeProc({ guardContext, clock, log });
   // Issue 04's `kh session`, unless a self-test gives its own; a display asleep anywhere counts.
   const probe: SessionProbe | null =
     deps.sessionProbe !== undefined
@@ -160,9 +154,6 @@ export async function liveRun(o: {
         };
 
   const startedAt = clock.now();
-  const git = await gitFacts(proc, repoRoot);
-  const runId = runIdOf(startedAt, git.sha);
-  const koko = makeKokoLife({ proc, paths, clock });
   const owner = createOwnerWatch({
     session: probe,
     clock: deps.watchClock ?? clock,
@@ -170,7 +161,25 @@ export async function liveRun(o: {
     input: () => ({ inFlight: drivers?.kh.inFlight ?? 0, lastEnd: drivers?.kh.lastOwnInputEnd ?? null }),
     log,
   });
-  const kokoCli = createKoko({ proc, clock, paths });
+  const guardContext = (): GuardContext => ({
+    ...guard,
+    abortReason: owner.aborting,
+    ...drivers?.registry.guardFacts(),
+    ownerStateLive: ownerStateLive(paths),
+    ...(o.probeMode === true ? { probeMode: true } : {}),
+  });
+  const proc = deps.proc?.(log, guardContext) ?? makeProc({ guardContext, clock, log });
+  const git = await gitFacts(proc, repoRoot);
+  const runId = runIdOf(startedAt, git.sha);
+  const koko = makeKokoLife({ proc, paths, clock });
+  const inputSafety = {
+    assertActive: owner.assertActive,
+    assertMayPost: owner.assertMayPost,
+    abort(reason: string) {
+      if (!inFinalReplay()) owner.abort(reason);
+    },
+  };
+  const kokoCli = createKoko({ proc, clock, paths, onFatal: inputSafety.abort });
   const events = createEvents({ proc, clock });
   // Started once preflight passed, before any input, and awaited before the body.
   let eventsUp: Promise<void> | null = null;
@@ -224,7 +233,7 @@ export async function liveRun(o: {
     },
   });
 
-  drivers = makeDrivers({ run: { proc, clock, runsDir: paths.runs }, runId, restore: session, koko: kokoCli, events });
+  drivers = makeDrivers({ run: { proc, clock, runsDir: paths.runs }, runId, restore: session, koko: kokoCli, events, owner: inputSafety });
 
   // A signal's exit waits until the replay has run and the report is written.
   let reported!: () => void;
@@ -311,6 +320,7 @@ export async function main(argv: string[], env: Record<string, string | undefine
         freshStart: c.hooks.freshStart,
         // Trust lost or koko quitting ends the run rather than failing every later scenario (D1 §2a).
         shouldStop: () => c.hooks.shouldStop() ?? c.koko.aborted(),
+        abortReason: () => c.owner.aborting,
         afterEachStep: c.hooks.afterEachStep,
         unmet: (needs) => c.koko.unmet(needs?.cli),
         onScenarioStart: (id) => void begun.push({ id, from: c.events.mark() }),

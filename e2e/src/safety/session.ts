@@ -9,6 +9,7 @@ import { until } from "../core/poll";
 import type { Proc } from "../core/proc";
 import type { Ports, Scenario, T, Verdict } from "../dsl/scenario";
 import type { RunReport, ScenarioResult } from "../report/model";
+import { recover } from "./recovery-scope";
 import { backup } from "./backup";
 import { moveAside, removeKokoFile, writeAtomic } from "./fs";
 import type { KokoLife } from "./koko-life";
@@ -136,8 +137,10 @@ export function createSession(d: SessionDeps): {
 
   /** koko quit, the run's state removed, the seed written while koko is quit (it reads settings once), then koko ready unless `launch` is false. */
   async function freshStart(o: { launch: boolean } = { launch: true }): Promise<void> {
+    owner.assertActive();
     if (settings === null) throw new Error("no backup is held: a fresh start needs the session's backup (a scenario that resets koko itself declares needs.backup)");
     await koko.quit();
+    owner.assertActive();
     for (const name of ["state.json", "snapshot.json"]) if (existsSync(join(paths.kokoFolder, name))) removeKokoFile(paths, name, d.runId);
     writeAtomic(join(paths.kokoFolder, "settings.json"), JSON.stringify(settings, null, 2));
     if (o.launch) await launch();
@@ -159,8 +162,8 @@ export function createSession(d: SessionDeps): {
     const lock = await takeLock({ paths, proc, runId: d.runId, pid: d.harnessPid, clock });
     const file = RestoreFile.open(paths, d.runId, clock);
     restoreFile = file;
-    const caffeinate = proc.start(["caffeinate", "-d", "-i", "-w", String(d.harnessPid)]);
-    await file.add({ kind: "caffeinate", pid: caffeinate.pid, lstart: (await lstartOf(proc, caffeinate.pid)) ?? "" });
+    const caffeinate = owner.aborting === null ? proc.start(["caffeinate", "-d", "-i", "-w", String(d.harnessPid)]) : null;
+    if (caffeinate !== null) await file.add({ kind: "caffeinate", pid: caffeinate.pid, lstart: (await lstartOf(proc, caffeinate.pid)) ?? "" });
     const watching = new AbortController();
     // Not awaited: the poll ends by itself at its next read after `watching` aborts.
     void owner.watch(() => {}, watching.signal);
@@ -180,6 +183,7 @@ export function createSession(d: SessionDeps): {
         const record = kokoWasRunning && d.recordDesk !== undefined ? await d.recordDesk() : null;
         await koko.quit();
         quitOwnersKoko = kokoWasRunning;
+        owner.assertActive();
         await readBaselines(paths.baselineAfter);
         await boundary("quit");
         const extra = record === null ? [] : [{ name: rehomeFile, data: JSON.stringify(record, null, 2) }];
@@ -187,6 +191,7 @@ export function createSession(d: SessionDeps): {
         await file.add({ kind: "koko-files", backup: paths.backup, kokoWasRunning });
         guard.backupHeld = true;
         await boundary("backup");
+        owner.assertActive();
         const seeded = seedSettings(ownerSettings(), templates);
         settings = seeded.settings;
         seed = seeded.seed;
@@ -206,7 +211,7 @@ export function createSession(d: SessionDeps): {
             launch,
             ping: () => koko.pingRaw(),
             state: () => koko.stateJson(),
-            persist: (e) => file.add(e),
+            persist: (e) => { owner.assertActive(); return file.add(e); },
           },
         };
         scenarios = await d.runScenarios({
@@ -248,7 +253,8 @@ export function createSession(d: SessionDeps): {
     const plan = restorePlan(file.doc, { manifest }, mode);
     // With no backup the owner's files were never touched, so the plan has no koko-files step and no relaunch.
     if (quitOwnersKoko && manifest === null) plan.splice(plan.length - 1, 0, { kind: "relaunch-koko", text: "relaunch koko and wait until it is ready and trusted" });
-    const lines = await runPlan(plan, makeExecutor({ paths, proc, koko, guard, sink, restoreFile: file, releaseInput: d.releaseInput, caffeinate, closeWindow: d.closeWindow, quitApp: d.quitApp, relaunchApp: d.relaunchApp, chromeTitles: d.chromeTitles, rehome: d.rehome }));
+    const execute = makeExecutor({ paths, proc, koko, guard, sink, restoreFile: file, releaseInput: d.releaseInput, caffeinate, closeWindow: d.closeWindow, quitApp: d.quitApp, relaunchApp: d.relaunchApp, chromeTitles: d.chromeTitles, rehome: d.rehome });
+    const lines = await recover(() => runPlan(plan, execute), "replay");
     guard.backupHeld = false;
     return {
       kind: "ran",

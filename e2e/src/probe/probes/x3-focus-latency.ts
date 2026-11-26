@@ -1,5 +1,5 @@
 // X3 (R2 C5): how long koko's `focusedDisplay` takes to follow each way the suite moves the focus.
-import { desk, keyOf, noAnswer, sinkOn, type Probe, type ProbeContext } from "../kit";
+import { closeProbeWindow, desk, keyOf, noAnswer, sinkOn, type Probe, type ProbeContext } from "../kit";
 
 async function follows(ctx: ProbeContext, display: string, act: () => Promise<unknown>): Promise<number | string> {
   const started = ctx.clock.now();
@@ -28,8 +28,8 @@ export const x3: Probe = {
       facts["koko focus"] = mainKey === null ? "no answer: koko did not track the window" : await follows(ctx, main.k.id, () => ctx.koko.focus(mainKey));
       return { answered: true, summary: Object.entries(facts).map(([k, v]) => `${k} ${typeof v === "number" ? `${v} ms` : v}`).join(", "), facts };
     } finally {
-      await ctx.apps.closeWindow(onAw).catch(() => undefined);
-      await ctx.apps.closeWindow(onMain).catch(() => undefined);
+      await closeProbeWindow(ctx, onAw).catch(() => undefined);
+      await closeProbeWindow(ctx, onMain).catch(() => undefined);
     }
   },
 };

@@ -1,10 +1,11 @@
 // P05: whether AX can read koko's HUD text ("No zone 5", "Doesn't fit"), and how to tell the HUD from the
 // overlay at layer 1000; when it cannot, the spec's fallback (a screenshot and the `announce on` line) applies.
+import { withCleanup } from "../../safety/recovery-scope";
 import type { KhTexts } from "../../drivers/kh-types";
 import { shownWorkspace } from "../../oracles/state";
 import { catalog } from "../../drivers/app-catalog";
 import { parseMessage } from "../../oracles/events";
-import { desk, errorText, keyOf, linesSince, noAnswer, sinkOn, suiteLaunchable, waitMs, type Probe, type ProbeContext } from "../kit";
+import { quitProbeApp, closeProbeWindow, desk, errorText, keyOf, linesSince, noAnswer, sinkOn, suiteLaunchable, waitMs, type Probe, type ProbeContext } from "../kit";
 
 /**
  * Watches koko's texts for 3 s while `act` runs 300 ms in, and what the events log says over the same time:
@@ -75,13 +76,12 @@ export async function doesNotFitOnOwnerWindow(
   if (home.number === null) return "no answer: GitHub Desktop's workspace has no number to send it back to";
   const zoneBack = win.zone === null ? null : (home.zones.find((z) => z.id === win.zone)?.number ?? null);
   await ctx.koko.send(target, win.key);
-  try {
-    return await watchFit(() => ctx.koko.zone(2, win.key));
-  } finally {
-    await ctx.koko.send(home.number, win.key);
+  const homeNumber = home.number;
+  return withCleanup(() => watchFit(() => ctx.koko.zone(2, win.key)), async () => {
+    await ctx.koko.send(homeNumber, win.key);
     if (zoneBack !== null) await ctx.koko.zone(zoneBack, win.key);
     ctx.ownerMoves.push(`GitHub Desktop (key ${win.key}): sent to workspace ${target} for "Doesn't fit", then back to workspace ${home.number}${zoneBack === null ? "" : `, zone ${zoneBack}`}`);
-  }
+  });
 }
 
 export const p05: Probe = {
@@ -106,7 +106,7 @@ export const p05: Probe = {
     } catch (e) {
       facts.noZone5 = `no answer: ${errorText(e)}`;
     } finally {
-      await ctx.apps.closeWindow(sink).catch(() => undefined);
+      await closeProbeWindow(ctx, sink).catch(() => undefined);
     }
     const zone2 = /putWindowInZone \d+ zone 2\b/;
     // GitHub Desktop is 960 pt at least, so zone 2 of the MacBook's Halves (735 pt) cannot hold it.
@@ -129,7 +129,7 @@ export const p05: Probe = {
       } catch (e) {
         facts.doesNotFit = `no answer: ${errorText(e)}`;
       } finally {
-        await ctx.apps.quitOwned(gh.app).catch(() => undefined);
+        await quitProbeApp(ctx, gh.app).catch(() => undefined);
       }
     }
     return {

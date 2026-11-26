@@ -1,6 +1,7 @@
 // Builds the drivers together, and gives Issue 04's hotkeys-armed gate its real parts: koko's pid from
 // `ping`, the events oracle's line wait, a KokoE2EWindow sink on the focused display, and the ⌃⌥⌘ digit of
 // the workspace that display already shows (a re-assert that moves no window, R3 S1-1).
+import type { OwnerWatch } from "../safety/owner";
 import type { Clock } from "../core/clock";
 import type { Proc } from "../core/proc";
 import type { EventsPort } from "../dsl/runner";
@@ -43,6 +44,7 @@ export type Drivers = ReturnType<typeof makeDrivers>;
 export function makeDrivers<K extends { ping(): Promise<Ping>; state(): Promise<KokoState> }>(o: {
   run: { proc: Proc; clock: Clock; runsDir: string; tmpRoot?: string };
   runId: string;
+  owner?: Pick<OwnerWatch, "abort" | "assertActive" | "assertMayPost">;
   restore: { putRegistry(entries: Entry[]): Promise<void> };
   koko: K;
   events: EventsPort;
@@ -72,9 +74,9 @@ export function makeDrivers<K extends { ping(): Promise<Ping>; state(): Promise<
       return { combo: `ctrl+alt+cmd+${n}`, line: new RegExp(`^hotkey switchToNumber ${n}\\b`) };
     },
   };
-  const kh = createKh({ proc, clock, arming });
-  const registry = createRegistry({ proc, kh, persist: (entries) => o.restore.putRegistry(entries), runId: o.runId, clock, tmpRoot: o.run.tmpRoot });
-  const apps = createApps({ proc, kh, registry, clock });
+  const kh = createKh({ proc, clock, arming, owner: o.owner });
+  const registry = createRegistry({ proc, kh, persist: (entries) => o.restore.putRegistry(entries), runId: o.runId, clock, tmpRoot: o.run.tmpRoot, assertActive: o.owner?.assertActive });
+  const apps = createApps({ proc, kh, registry, clock, assertActive: o.owner?.assertActive });
   const desktop = createDesktop({ proc, runsDir: o.run.runsDir, runId: o.runId });
   return { koko: o.koko, kh, apps, desktop, registry };
 }

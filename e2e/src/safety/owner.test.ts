@@ -207,6 +207,7 @@ describe("owner input", () => {
     h.clock.advance(20_000);
     // kh posted a key that is still in flight: the reset HID idle is the suite's.
     kh.inFlight = 1;
+    expect(h.watch.inFlight).toBe(1); // The abort replay waits for the real driver.
     await h.watch.assertMayPost();
     // kh's key ended 0.4 s ago; HID idle 0.3 s is that key, not the owner.
     kh.inFlight = 0;
@@ -243,3 +244,14 @@ describe("owner input", () => {
     expect(quiet.watch.aborting).toBeNull();
   });
 });
+
+for (const locked of [true, false]) {
+  test(`a signal during the awaited admission sample wins over the later locked=${locked} reading`, async () => {
+    const h = setup({ locked });
+    // read() has returned a Promise, but its result has not yet been consumed by assertMayPost.
+    const admission = h.watch.assertMayPost();
+    h.watch.abort("received SIGTERM");
+    await expect(admission).rejects.toThrow("the run is stopping: received SIGTERM");
+    expect(h.watch.aborting).toBe("received SIGTERM");
+  });
+}

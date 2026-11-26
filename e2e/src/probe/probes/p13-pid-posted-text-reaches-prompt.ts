@@ -2,7 +2,7 @@
 // front (R2 F5), and both ways out (Cancel by AX, Esc by pid) leave no workspace behind.
 import { until } from "../../core/poll";
 import type { KhPrompt } from "../../drivers/kh-types";
-import { desk, errorText, noAnswer, sinkOn, type Probe, type ProbeContext } from "../kit";
+import { closeProbeWindow, desk, errorText, noAnswer, sinkOn, type Probe, type ProbeContext } from "../kit";
 
 const title = "New workspace";
 
@@ -70,7 +70,7 @@ export const p13: Probe = {
         facts,
       };
     } finally {
-      await ctx.apps.closeWindow(sink).catch(() => undefined);
+      await closeProbeWindow(ctx, sink).catch(() => undefined);
     }
   },
 };

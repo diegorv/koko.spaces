@@ -177,7 +177,7 @@ function named(cmd: string): string {
   return `\`koko ${cmd}\` (${/^\d/.test(issue) ? `cli-evolution Issue ${issue}` : issue})`;
 }
 
-export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "kokoCli" | "kokoApp"> }) {
+export function createKoko(d: { proc: Proc; clock?: Clock; onFatal?: (reason: string) => void; paths: Pick<Paths, "kokoCli" | "kokoApp"> }) {
   const clock = d.clock ?? realClock;
   let binary: string | null = null;
   let present: Map<string, boolean> | null = null;
@@ -247,6 +247,7 @@ export function createKoko(d: { proc: Proc; clock?: Clock; paths: Pick<Paths, "k
       case "shutting_down": {
         const e = new KokoAbort(code, message);
         abort ??= e;
+        d.onFatal?.(abort.message);
         throw e;
       }
       case "not_running":

@@ -35,6 +35,7 @@ export type OwnerWatch = {
   beginInput(): () => void;
   /** The screen-lock check hook: Issue 04 calls it before every posted event. */
   assertMayPost(): Promise<void>;
+  assertActive(): void;
   /** The first reason wins; from then on nothing is posted. */
   abort(reason: string): void;
   /** What is running, as "<scenario> step <n>", for the owner-input reason; null between steps. */
@@ -67,6 +68,10 @@ export function createOwnerWatch(o: {
   let first: OwnerPollRecord | null = null;
 
   const abort = (reason: string): void => void (aborting ??= reason);
+
+  function assertActive(): void {
+    if (aborting !== null) throw new Aborted(aborting);
+  }
 
   /** The reason to stop now, or null. */
   async function seen(): Promise<string | null> {
@@ -110,7 +115,7 @@ export function createOwnerWatch(o: {
       return aborting;
     },
     get inFlight() {
-      return inFlight;
+      return inFlight + (o.input?.().inFlight ?? 0);
     },
     abort,
     setPlace(p) {
@@ -128,12 +133,15 @@ export function createOwnerWatch(o: {
       };
     },
 
+    assertActive,
     async assertMayPost() {
-      if (aborting !== null) throw new Aborted(aborting);
-      const reason = await seen();
-      if (reason === null) return;
-      abort(reason);
-      throw new Aborted(reason);
+      assertActive();
+      try {
+        const reason = await seen();
+        if (reason !== null) abort(reason);
+      } finally {
+        assertActive();
+      }
     },
 
     async watch(onOwnerInput, signal) {
@@ -144,7 +152,7 @@ export function createOwnerWatch(o: {
           const reason = await seen().catch(() => null);
           if (reason === null) return undefined;
           abort(reason);
-          onOwnerInput(reason);
+          onOwnerInput(aborting ?? reason);
           return true;
         },
         { everyMs: 500, capMs: Number.POSITIVE_INFINITY, what: "owner input", clock, signal },

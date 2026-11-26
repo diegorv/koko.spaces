@@ -5,6 +5,8 @@ import { catalog } from "../drivers/app-catalog";
 
 export type GuardContext = {
   backupHeld: boolean;
+  /** The run's first latched reason, used for final admission at both process entry points. */
+  abortReason?: string | null;
   /** `<e2eRoot>/pending`: the only folder `defaults import` of koko's domain may read from. */
   pendingDir?: string;
   /** The `displayplacer` arguments of the restore file's `arrangement` entry, or null before one is saved. */
@@ -105,6 +107,39 @@ function verbOf(args: readonly string[], skipValueOf: readonly string[] = []): s
     else if (!a.startsWith("-")) return a;
   }
   return undefined;
+}
+
+/** The observation and release forms the harness actually uses; any other command needs admission. */
+export function observedOrReleased(argv: readonly string[]): boolean {
+  const [program, ...args] = argv;
+  const [verb, sub] = args;
+  switch (basename(program ?? "")) {
+    case "kh":
+      if (verb === "release-all" || verb === "session" || verb === "displays") return true;
+      if (verb === "app") return sub === "list" || sub === "unsaved";
+      return verb === "windows" && (["list", "frame", "title", "focused", "controls", "texts"].includes(sub ?? "") || (sub === "grab" && !args.includes("--electron")));
+    case "koko":
+      return kokoReads.has(verb ?? "") || sub === "--help" || verb === "--version" ||
+        (sub === "--json" && (args[2] === "--dry-run" || (args[2] === "--if-rev" && args[4] === "--dry-run")));
+    case "agent-desktop":
+      return ["snapshot", "find", "screenshot", "status", "list-displays"].includes(verb ?? "");
+    case "osascript":
+      return (args.length === 2 && verb === "-e" && sub === `application id "${kokoDomain}" is running`) ||
+        Bun.deepEquals(args, ["-e", `tell application id "${chromeId}" to set titles to title of every window`, "-e", "set text item delimiters to linefeed", "-e", "titles as text"]);
+    case "defaults":
+      return verb === "read" || (verb === "-currentHost" && sub === "read");
+    case "displayplacer":
+      return args.length === 1 && verb === "list";
+    case "ps":
+    case "pgrep":
+      return true;
+    case "plutil":
+      return args.length === 6 && verb === "-extract" && args[2] === "raw" && args[3] === "-o" && args[4] === "-";
+    case "log":
+      return verb === "stream";
+    default:
+      return false;
+  }
 }
 
 export function classify(argv: readonly string[], ctx: GuardContext): Classification {

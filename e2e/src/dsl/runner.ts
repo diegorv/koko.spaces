@@ -22,6 +22,8 @@ export type RunnerDeps = {
   unmet?(needs: ScenarioDef<object>["needs"]): string | null;
   /** A reason to stop the whole run (owner input, a signal), or null. */
   shouldStop?(): string | null;
+  /** Only an already latched abort, without polling a step-boundary STOP file. */
+  abortReason?(): string | null;
   /** Each scenario the runner reaches, before its needs are read; one the stopped run skips is not reached. */
   onScenarioStart?(id: string): void;
   /** Before each step runs. */
@@ -230,7 +232,9 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
         return r;
       };
       const failed = (why: string): StepResult => {
-        skipReason = `because step ${n} failed`;
+        const abort = deps.abortReason?.();
+        if (abort != null) skipReason = reason = stopPrefix + abort;
+        else skipReason = `because step ${n} failed`;
         return result("FAIL", st.checks.map((c) => skippedCheck(c, "the step did not finish")), why);
       };
 
@@ -240,8 +244,10 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
         await st.run(t, ctx);
       } catch (e) {
         if (cutReached) return result("SKIP", []);
-        return failed(message(e));
+        return failed(deps.abortReason?.() ?? message(e));
       }
+      const interrupted = deps.abortReason?.();
+      if (interrupted != null) return failed(interrupted);
       if (cutReached) return result("SKIP", []);
 
       const checks: CheckResult[] = [];

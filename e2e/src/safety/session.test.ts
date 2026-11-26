@@ -319,3 +319,25 @@ describe("session", () => {
     expect(existsSync(mac.paths.e2eRoot)).toBe(false);
   });
 });
+
+for (const at of ["entry", "awaited quit"]) {
+  test(`freshStart leaves the current state and seed alone on abort at ${at}`, async () => {
+    const mac = new FakeMac();
+    let during: unknown;
+    const s = sessionOn(mac, { runScenarios: async (h) => {
+      mac.writeOwnerFiles();
+      const quits = mac.koko.quits;
+      if (at === "entry") s.session.abort("first");
+      else mac.onArgv = (argv) => {
+        if (argv[2]?.endsWith(" to quit")) s.session.abort("first");
+      };
+      const result = await h.ports.safety!.freshStart({ launch: false }).then(() => "ran", (e: Error) => e.message);
+      during = [result, mac.koko.quits - quits, mac.file("state.json"), mac.file("settings.json"), mac.file("snapshot.json")];
+      return [];
+    } });
+    const outcome = ran(await s.session.run());
+    expect(during).toEqual(["the run is stopping: first", at === "entry" ? 0 : 1, ownerState, ownerSettings, ownerSnapshot]);
+    expect(outcome.abortReason).toBe("first");
+    expectOwnerFilesBack(mac);
+  });
+}

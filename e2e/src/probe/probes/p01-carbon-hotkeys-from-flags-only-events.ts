@@ -2,7 +2,7 @@
 // that works 3 of 3 is used for the rest of the probe run, and becomes KEY_MODIFIER_EVENTS in kh.ts.
 import type { ModifierEvents } from "../../drivers/kh";
 import { shownWorkspace } from "../../oracles/state";
-import { desk, linesSince, noAnswer, sinkOn, type Probe } from "../kit";
+import { closeProbeWindow, desk, linesSince, noAnswer, sinkOn, type Probe } from "../kit";
 
 const perMode = 3;
 // kh.ts's `lineCapMs`: a line later than this is a miss for the run.
@@ -61,7 +61,7 @@ export const p01: Probe = {
       }
       return { answered: true, summary: `neither mode reached koko 3 of 3: ${JSON.stringify(tries)}`, facts: { workspace: n, ...tries, keyModifierEvents: null, presses } };
     } finally {
-      await ctx.apps.closeWindow(sink).catch(() => undefined);
+      await closeProbeWindow(ctx, sink).catch(() => undefined);
     }
   },
 };

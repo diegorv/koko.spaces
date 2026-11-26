@@ -5,10 +5,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fresh, scenario, type Scenario } from "../dsl/scenario";
-import { KhRefused } from "../drivers/kh";
-import { KokoAbort, KokoDown } from "../drivers/koko";
+import { KokoDown } from "../drivers/koko";
 import type { ScenarioResult, StepResult } from "../report/model";
-import { Aborted } from "../safety/owner";
+import { isFatalProbeError } from "./kit";
 import { liveRun, type MainDeps } from "../run";
 import { errorText, noAnswer, probes as table, type Answer, type Probe, type ProbeContext } from "./probes";
 import { renderCatalog, renderProbedMd } from "./render";
@@ -33,12 +32,10 @@ export type ProbeHooks = {
 
 const e2eRoot = resolve(import.meta.dir, "../..");
 const gateMessage = "koko e2e:probe: the probe run drives this Mac's desk. Set E2E_LIVE=1 to run it; a relay build never does.";
-const runFatal = new Set(["owner_input", "hotkeys_not_armed", "screen_locked"]);
 
 /** The reason a probe's error stops the whole run, or null when only that probe has no answer. */
 function runStopper(e: unknown, kokoDowns: number): string | null {
-  if (e instanceof Aborted || e instanceof KokoAbort) return e.message;
-  if (e instanceof KhRefused && runFatal.has(e.code)) return e.message;
+  if (isFatalProbeError(e)) return e.message;
   if (e instanceof KokoDown && kokoDowns >= 2) return `koko stopped answering twice: ${e.message}`;
   return null;
 }
@@ -75,11 +72,13 @@ export async function runProbes(list: Probe[], ctx: ProbeContext, hooks: ProbeHo
       const stop = runStopper(e, kokoDowns);
       answer = noAnswer(`no answer: ${errorText(e)}`);
       if (stop !== null) {
-        stopped = stop;
         hooks.abort(stop);
-        answer = noAnswer(`no answer: ${stop}`);
+        stopped = hooks.shouldStop() ?? stop;
       }
     }
+    // A probe may have caught the refusal, or its cleanup may have thrown a secondary error.
+    stopped ??= hooks.shouldStop();
+    if (stopped !== null) answer = noAnswer(`no answer: ${stopped}`);
     answers.set(probe.id, answer);
     byId.set(probe.id, { probe, answer, ms: ctx.clock.now() - started });
     if (probe.last !== true) await boundary(`after ${probe.id}`);
@@ -154,11 +153,11 @@ export async function probeMain(env: Record<string, string | undefined>, deps: P
       const startApps = c.drivers.registry.startSnapshot;
       const ctx: ProbeContext = {
         kh: c.drivers.kh,
+        assertActive: c.owner.assertActive,
         apps: c.drivers.apps,
         desktop: c.drivers.desktop,
         koko: c.koko,
         events: c.events,
-        registry: c.drivers.registry,
         clock: c.clock,
         proc: c.proc,
         startApps,

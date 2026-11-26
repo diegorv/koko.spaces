@@ -92,7 +92,7 @@ function descendantsOf(pid: number, ps: string): string[] {
 export type AppsKh = Pick<Kh, "appList" | "windows" | "close" | "appActivate" | "appUnsaved">;
 export type Apps = ReturnType<typeof createApps>;
 
-export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; clock?: Clock; windowApp?: string; which?: (cmd: string) => string | null }) {
+export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; clock?: Clock; assertActive?: () => void; windowApp?: string; which?: (cmd: string) => string | null }) {
   const { proc, kh, registry } = d;
   const clock = d.clock ?? realClock;
   const which = d.which ?? ((cmd: string) => Bun.which(cmd));
@@ -118,6 +118,7 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
 
   /** The folders a VS Code or Finder window opens exist before the window is asked for. */
   function makeFolder(row: AppRow, runTmp: string, name: string): void {
+    d.assertActive?.();
     if (row.key === "vscode") mkdirSync(join(runTmp, `vscode-${name}`), { recursive: true });
     if (row.key === "finder") mkdirSync(join(runTmp, `finder-${name}`), { recursive: true });
   }
@@ -238,6 +239,8 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       const row = catalog[w.app];
       refuseProtected(row, "closed");
       if (w.cameWithLaunch) throw new AppRefused(`window ${w.cg} came with the launch of ${row.name}; it goes only when the suite quits the app`);
+      const registered = registry.entries().some((e) => e.kind === "window" && !e.cameWithLaunch && e.app === w.app && e.pid === w.pid && e.lstart === w.lstart && e.cg === w.cg);
+      if (!registered) throw new AppRefused(`window ${w.cg} is not registered as a window the suite created`);
       const listed = async () => (await kh.windows({ pid: w.pid })).find((x) => x.id === w.cg);
       // Live run 2, run 8: Chrome orders a closed window out and drops it from AX at once, but keeps it in the CG
       // list for minutes. A minimized window is off screen too, and stays in AX.
@@ -321,6 +324,7 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
     /** The suite's link page, a file in the run's temp folder, opened in Chrome through LaunchServices as a clicked link is. */
     async openLink(): Promise<string> {
       const file = join(await registry.runTmp(), `${linkTitle}.html`);
+      d.assertActive?.();
       writeFileSync(file, `<!doctype html><title>${linkTitle}</title>\n`);
       const url = `file://${file}`;
       await runRecipe(catalog.chrome, ["open", "-b", chromeBundle, url]);
@@ -350,6 +354,7 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
         if ("cannotTell" in v) return { check: `left ${row.name} running: ${v.cannotTell}` };
         if ("dirty" in v) return { check: `left ${row.name} running: ${v.dirty}` };
       }
+      d.assertActive?.();
       await registry.registerRelaunch(app);
       const r = await quitByAppleEvent(row);
       if (r.exit !== 0 && /-1743\b/.test(r.stderr)) return { check: `Automation not granted for ${row.name}` };
@@ -373,6 +378,9 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
     async quitOwned(a: OwnedApp): Promise<"quit" | "already gone"> {
       const row = catalog[a.app];
       refuseProtected(row, "quit");
+      if (!registry.entries().some((e) => e.kind === "pid" && e.app === a.app && e.pid === a.pid && e.lstart === a.lstart)) {
+        throw new AppRefused(`pid ${a.pid} is not registered as an instance of ${row.name} the suite launched`);
+      }
       const forget = (): void => {
         const i = owned.findIndex((x) => x.pid === a.pid && x.lstart === a.lstart);
         if (i !== -1) owned.splice(i, 1);

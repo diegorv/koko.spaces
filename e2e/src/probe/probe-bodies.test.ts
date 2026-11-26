@@ -181,17 +181,15 @@ function run1dDesk(o: { running: AppKey[]; owner?: { app: AppKey; frame: KhRect 
     },
     reopen: async (app: AppKey) => {
       calls.push(`reopen ${app}`);
-      const pid = nextPid++;
-      running.set(pid, app);
-      open(app, pid);
+      const reopened = start(app);
+      open(app, reopened.pid);
       return "reopened";
     },
     owned: () => owned.filter((a) => running.has(a.pid)),
   };
-  const registry = { registerApp: async (app: AppKey, pid: number) => ({ app, pid, lstart: "suite", launchedBySuite: true }) };
   // koko tracks a launched app's window 300 ms after the launch.
   const koko = { waitState: async () => (clock.advance(300), { ok: true, value: { workspaces: [] } }) };
-  const ctx = { kh, apps, registry, koko, clock, startApps, ownerMoves: [] as string[], shared: new Map(), answers: new Map() } as unknown as ProbeContext;
+  const ctx = { kh, apps, koko, clock, startApps, ownerMoves: [] as string[], shared: new Map(), answers: new Map() } as unknown as ProbeContext;
   return { ctx, calls };
 }
 

@@ -1,7 +1,7 @@
 // P08: whether `open -b` (the suite's reopen) gives koko the same events as a Dock click, in normal and in
 // build mode. Only an app the suite launched itself is reopened, activated and quit.
 import { catalog, type AppKey } from "../../drivers/app-catalog";
-import { axRoot, axWalk, desk, desktopCall, errorText, linesSince, noAnswer, sinkOn, suiteLaunchable, waitMs, type Probe, type ProbeContext } from "../kit";
+import { quitProbeApp, closeProbeWindow, axRoot, axWalk, desk, desktopCall, errorText, linesSince, noAnswer, sinkOn, suiteLaunchable, waitMs, type Probe, type ProbeContext } from "../kit";
 
 const candidates: AppKey[] = ["claude", "chatgpt", "todoist", "kokobrain", "whatsapp", "github-desktop"];
 
@@ -59,13 +59,13 @@ export const p08: Probe = {
           facts.buildMode = await ways(ctx, app);
           await ctx.desktop.press("Done", "Build mode");
         } finally {
-          await ctx.apps.closeWindow(sink).catch(() => undefined);
+          await closeProbeWindow(ctx, sink).catch(() => undefined);
         }
       } catch (e) {
         facts.buildMode = `no answer: ${errorText(e)}`;
       }
     } finally {
-      await ctx.apps.quitOwned(launched.app).catch(() => undefined);
+      await quitProbeApp(ctx, launched.app).catch(() => undefined);
     }
     const n = facts.normal as Record<string, unknown>;
     const same = kinds(n["open -b"]) === kinds(n["Dock click"]);

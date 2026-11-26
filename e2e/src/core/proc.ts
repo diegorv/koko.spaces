@@ -1,7 +1,9 @@
 // The only place the harness spawns a process (static/no-spawn.test.ts). Every argv goes through
 // core/guard.ts first; a refusal throws and never reaches the spawner.
 import { realClock, type Clock } from "./clock";
-import { classify, type GuardContext } from "./guard";
+import { Aborted } from "../safety/owner";
+import { isRecovering } from "../safety/recovery-scope";
+import { classify, observedOrReleased, type GuardContext } from "./guard";
 import { until } from "./poll";
 
 export type RunResult = {
@@ -111,7 +113,12 @@ export function makeProc(o: { guardContext: () => GuardContext; spawn?: Spawner;
   let spawned = 0;
 
   function guard(argv: string[]): void {
-    const verdict = classify(argv, o.guardContext());
+    const ctx = o.guardContext();
+    if (ctx.abortReason != null && !isRecovering() && !observedOrReleased(argv)) {
+      log({ argv, exit: null, ms: 0, timedOut: false, refused: "run-aborted" });
+      throw new Aborted(ctx.abortReason);
+    }
+    const verdict = classify(argv, ctx);
     if (verdict.allow) return;
     log({ argv, exit: null, ms: 0, timedOut: false, refused: verdict.rule });
     throw new Refused(argv, verdict.rule, verdict.reason);

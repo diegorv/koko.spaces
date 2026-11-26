@@ -2,55 +2,16 @@ import { describe, expect, test } from "bun:test";
 import { envelope } from "./fixtures/events";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { makeProc, type ProcLogRecord, type SpawnRequest } from "./core/proc";
+import type { ProcLogRecord } from "./core/proc";
 import type { RunReport } from "./report/model";
 import { fresh, nothing, pass, scenario } from "./dsl/scenario";
-import { liveRun, main, type MainDeps } from "./run";
+import { liveRun, main } from "./run";
 import { FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
 import { FakeDesk, mainKey } from "./safety/fake-desk";
-import { calmProbe, stillClock } from "./safety/session-harness";
+import { runDir, setup } from "./safety/run-harness";
+import { calmProbe } from "./safety/session-harness";
 
 const gate = "koko e2e: the live suite drives this Mac's desk. Set E2E_LIVE=1 to run it; a relay build never does. --list works without it.";
-
-/** A fake Mac (git, koko, defaults…) behind the real proc and guard, and captured output. */
-function setup(mac = new FakeMac()) {
-  const requests: SpawnRequest[] = [];
-  const out: string[] = [];
-  const err: string[] = [];
-  let procs = 0;
-  let builds = 0;
-  let spawned = () => 0;
-  const deps: MainDeps = {
-    clock: mac.clock,
-    watchClock: stillClock(mac.clock),
-    proc: (log: (r: ProcLogRecord) => void, guard) => {
-      procs++;
-      const proc = makeProc({
-        guardContext: guard,
-        log,
-        clock: mac.clock,
-        spawn: (req) => {
-          requests.push(req);
-          return mac.spawner(req);
-        },
-      });
-      spawned = () => proc.spawned;
-      return proc;
-    },
-    home: mac.home,
-    latestLink: join(mac.home, "out", "latest"),
-    repoRoot: "/repo",
-    harnessPid,
-    sessionProbe: calmProbe,
-    installSignals: () => {},
-    ensureNative: async () => void builds++,
-    out: (l) => void out.push(l),
-    err: (l) => void err.push(l),
-  };
-  return { mac, deps, requests, out, err, procs: () => procs, builds: () => builds, spawned: () => spawned() };
-}
-
-const runDir = (mac: FakeMac) => join(mac.paths.runs, "20261124-101500-abc1234");
 
 describe("run", () => {
   test("without E2E_LIVE=1 the run refuses with exit 2 and spawns nothing", async () => {

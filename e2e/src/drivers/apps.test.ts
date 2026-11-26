@@ -815,3 +815,16 @@ describe("drivers/apps", () => {
     }
   });
 });
+
+test("cleanup rejects a forged owner process and a launch-restored window labelled suite-created by the caller", async () => {
+  const h = desk({ owner: ["chrome"] });
+  await h.start();
+  const w = await h.apps.newWindow("chrome", "proof");
+  const owner = { app: w.app, pid: w.pid, lstart: w.lstart, launchedBySuite: true as const };
+  const restored = await h.registry.registerWindow(owner, w.cg + 1, "from launch", true);
+  expect(await thrown(h.apps.quitOwned(owner))).toBeInstanceOf(AppRefused);
+  expect(await thrown(h.apps.closeWindow({ ...restored, cameWithLaunch: false }))).toBeInstanceOf(AppRefused);
+  expect(h.closed).toEqual([]);
+  expect(sent(h.order, "to quit")).toEqual([]);
+  expect(await h.apps.closeWindow(w)).toBe("closed");
+});

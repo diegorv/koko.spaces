@@ -43,7 +43,6 @@ function fakeCtx(over: Partial<Record<keyof ProbeContext, unknown>> = {}): Probe
     desktop: {},
     koko: {},
     events: {},
-    registry: {},
     clock: new FakeClock(0),
     proc: {},
     startApps: [],
@@ -447,4 +446,26 @@ describe("probe run", () => {
       for (const app of quit) expect(`${probe.id} quit ${app}`).toBe(`${probe.id} quit ${launched.includes(app as AppKey) ? app : "an app it did not launch"}`);
     }
   });
+});
+
+test("a probe swallowing a real Koko fatal cannot publish an answered experiment or run the next probe", async () => {
+  const h = setup();
+  const message = "trust lost at the first experiment";
+  h.mac.koko.reply = (a) => a[0] === "show-all" ? { exit: 4, stdout: JSON.stringify({ ok: false, error: { code: "not_trusted", message, choices: [] } }) } : null;
+  let next = 0;
+  h.deps.probes = [
+    fakeProbe("P01", async (ctx) => {
+      await ctx.koko.showAll().catch(() => undefined);
+      await ctx.koko.showAll().catch(() => undefined);
+      return answer("incorrect success");
+    }),
+    fakeProbe("P02", async () => { next++; return answer("next"); }),
+  ];
+  expect(await probeMain({ E2E_LIVE: "1" }, h.deps)).toBe(1);
+  const report: RunReport = JSON.parse(readFileSync(join(h.mac.paths.runs, "20261124-101500-abc1234", "report.json"), "utf8"));
+  const reason = "koko cannot go on (not_trusted): " + message;
+  expect(report.abortReason).toBe(reason);
+  expect(report.probeFacts).toEqual(["P01: no answer: " + reason, "P02: no answer: the run stopped before this probe (" + reason + ")"]);
+  expect(next).toBe(0);
+  expect(h.requests.filter((r) => r.cmd[1] === "show-all" && r.cmd[2] === "--json")).toHaveLength(1);
 });

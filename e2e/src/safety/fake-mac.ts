@@ -15,7 +15,7 @@ import { pathsOf, type Paths } from "./paths";
 
 const body = (text: string) => new Response(text).body as ReadableStream<Uint8Array>;
 
-function answered(stdout: string, exit = 0, stderr = ""): Spawned {
+export function answered(stdout: string, exit = 0, stderr = ""): Spawned {
   return { pid: 9000, stdout: body(stdout), stderr: body(stderr), exited: Promise.resolve(exit), exitCode: exit, signalCode: null, kill: () => {} };
 }
 

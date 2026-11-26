@@ -48,6 +48,7 @@ export function createRegistry(o: {
   persist(entries: Entry[]): Promise<void>;
   runId: string;
   clock?: Clock;
+  assertActive?: () => void;
   tmpRoot?: string;
 }) {
   const clock = o.clock ?? realClock;
@@ -137,9 +138,11 @@ export function createRegistry(o: {
 
     /** `<os.tmpdir()>/koko-e2e-<runId>/`, registered before it is created; one per run. */
     async runTmp(): Promise<string> {
+      o.assertActive?.();
       if (tmp !== null) return tmp;
       const path = `${join(o.tmpRoot ?? tmpdir(), `koko-e2e-${o.runId}`)}/`;
       await add({ kind: "tmpdir", path });
+      o.assertActive?.();
       mkdirSync(path, { recursive: true });
       tmp = path;
       return path;
