@@ -29,7 +29,7 @@ Then Issue 09 runs again, and the next probe run answers P05 "No zone 5".
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Comments
 
