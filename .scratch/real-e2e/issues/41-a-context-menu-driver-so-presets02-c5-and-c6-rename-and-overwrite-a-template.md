@@ -10,7 +10,7 @@ Until this Issue is done, c5 and c6 are checks only a person can run. Steps for 
 - Open the build panel on the MacBook (⌃⌥⌘M), open the context menu on "Code split", choose "Rename…", type "Two pane", Rename. Expected: the prompt offers "Code split"; "Two pane" sits where "Code split" was, still 0.47 | 0.53 with zone 2 vertical.
 - Drag the divider of a workspace using "Two pane" to the 2/3 magnet, open the context menu on "Two pane", choose "Overwrite with These Zones…", Overwrite. Expected: the alert reads "Overwrite “Two pane” with these zones?"; "Two pane" takes 2/3 | 1/3 with zone 2 vertical at the same place, the count unchanged, no window moved.
 
-**Files:** e2e/src/drivers/kh.ts, e2e/src/drivers/desktop.ts, e2e/native/kh, e2e/src/probe/probes/p04-*.ts, e2e/scenarios/presets/presets-02-my-own-templates.scenario.ts
+**Files:** e2e/src/drivers/kh.ts, e2e/src/drivers/desktop.ts, e2e/native/kh, e2e/src/probe/probes/p04-build-panel-ax-tree.ts, e2e/scenarios/presets/presets-02-my-own-templates.scenario.ts
 
 **Blocked by:** none
 
