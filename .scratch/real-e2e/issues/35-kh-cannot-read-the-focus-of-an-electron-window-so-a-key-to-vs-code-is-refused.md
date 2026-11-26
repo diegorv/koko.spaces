@@ -17,7 +17,7 @@ Then Issue 09 runs again.
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Comments
 
