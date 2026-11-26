@@ -696,7 +696,7 @@ package enum CommandResolver {
         let name = workspace.variants[variant].name
         let index = state.workspaces.firstIndex { $0.id == workspace.id }
         let zones = index.flatMap { state.variantZones(ofWorkspaceAt: $0, variant: variant) } ?? []
-        guard zones.indices.contains(number - 1) else {
+        guard number > 0, number <= zones.count else {
             return .failure(
                 CommandReply.Failure(
                     code: .noSuchZone, message: "No zone \(number) in variant \(name)",

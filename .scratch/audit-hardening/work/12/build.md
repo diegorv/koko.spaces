@@ -1,0 +1,13 @@
+# Issue 12 build
+
+At regression commit `4155f645`, a real temporary runtime file recorded the rename to Code. An actual settings write failed. On relaunch the old Dev definition replaced Code, the disconnected configuration's arrangement disappeared, and the next persisted mirror remained Dev. All three post-relaunch assertions failed.
+
+The approved Issue 09 rule is implemented at `b8cdb3ba`. Each runtime write records its intended generation and last confirmed projection with workspace identities. The atomic settings mirror carries a receipt. Runtime and settings writes observe their predecessors. Recovery uses the confirmed evidence, retains runtime-only arrangements and archives both original files before reconciling offline or ambiguous definitions. Repeated failure remains pending across a bounded retry, later settings saves and orderly quit.
+
+Temporary-file controls cover B landing, B failing before replacement and B landing with an uncertain result while C waits. They verify C after a failed write and relaunch. Other cases check edits to a confirmed or pending rename, successful and failed legacy archives, numbered exchanges, an unnumbered workspace taking a number, independent edits on an ambiguous number, the retry count and a held final write reaching the termination deadline. `f4d5c4ba` verifies a stale mirror after add and delete through a second launch and checks preservation when a Settings edit was already queued at startup.
+
+Final integrated Swift verification passed 576 tests in 21 affected suites. The separate Gather memory run passed 81 tests including the Core and Engine random sequence suites. The configured Swift build with tests, lint, TypeScript and diff checks passed. Owner sign-off uses presets-01 and koko-01.
+
+Review fixes: the two real-file regressions at `ec99be86` failed three assertions before `6d6c37a1`. A further offline-edit control at `602b3b7f` passed through an ordinary settings save but failed during quit. The final publication guard at `f6ce932a` requires every published mirror to match the current durable intent. All 586 targeted Swift tests across 23 suites passed, along with Swift build, lint, TypeScript and diff checks.
+
+The first delivery run at `3483a674` failed four Engine template cases (eight assertions). The expected settings now include the independently recorded runtime intent. A deterministic temporary-file test in `3819f62c` also reproduced a stale receipt being written through the whole-file fallback and an offline rename being lost on the next launch. The writer fix at `3323cec3` passed confirmed and uncertain writes, including a newer accepted intent. The affected suite run passed 605 Swift tests across 24 suites, plus build, lint, TypeScript and diff checks.

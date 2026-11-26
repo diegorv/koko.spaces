@@ -57,7 +57,7 @@ struct KokoSpacesApp: App {
             scheduler: scheduler, barSnapshotFile: LiveBarSnapshotFile(bundleID: bundleID),
             deskChangeNotifier: LiveDeskChangeNotifier(), pid: ProcessInfo.processInfo.processIdentifier,
             appName: AppDisplayName.of, displayNames: LiveDisplayProvider.names, settings: settings,
-            saveSettings: { await settingsFile.save($0, fields: $1) })
+            variantRecoveryFiles: settingsFile, saveSettings: { try await settingsFile.save($0, fields: $1) })
         triggers.engine = engine
         hotkeys.engine = engine
         pointer.connect(to: engine)

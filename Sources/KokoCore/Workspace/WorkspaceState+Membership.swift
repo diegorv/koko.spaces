@@ -31,12 +31,15 @@ extension WorkspaceState {
         return key
     }
 
+    enum SourcePlacements {
+        case forget
+        case rememberOthers
+        case rememberAll
+    }
+
     /// Moves the member `id` from the workspace at `source` to the one at
-    /// `target`, keeping its member id: its placements in `source` go, in
-    /// every variant and configuration, or, `keepingOtherPlacements` (a
-    /// crossing, crossings-and-rules owner decision 2), only the active
-    /// variant's for the current configuration goes and `source` remembers
-    /// the others (`Workspace.remember`). `source` no longer remembers it as
+    /// `target`, keeping its member id: a send forgets its source placements, a crossing remembers the
+    /// other arrangements, and a gather remembers all its source arrangements. `source` no longer remembers it as
     /// its most recently focused member. In `target` it gets back what
     /// `target` remembers of it (`Workspace.recall`), and it is placed at
     /// `placement` in `target`'s current configuration, in its active
@@ -46,14 +49,14 @@ extension WorkspaceState {
     /// bring-in. No seat changes, in either workspace.
     mutating func moveMember(
         _ id: MemberID, from source: Int, to target: Int, placement: Placement, display: DisplayID,
-        keepingOtherPlacements: Bool = false
+        sourcePlacements: SourcePlacements = .forget
     ) {
         guard let member = workspaces[source].members[id] else { return }
         workspaces[source].members[id] = nil
-        if keepingOtherPlacements {
-            workspaces[source].remember(id, except: currentConfiguration)
-        } else {
-            workspaces[source].forgetPlacements(of: id)
+        switch sourcePlacements {
+        case .forget: workspaces[source].forgetPlacements(of: id)
+        case .rememberOthers: workspaces[source].remember(id, except: currentConfiguration)
+        case .rememberAll: workspaces[source].remember(id)
         }
         if workspaces[source].lastFocused == id { workspaces[source].lastFocused = nil }
         workspaces[target].members[id] = member
@@ -91,7 +94,7 @@ extension WorkspaceState {
         } else {
             moveMember(
                 member, from: source, to: target, placement: placement, display: display.id,
-                keepingOtherPlacements: true)
+                sourcePlacements: .rememberOthers)
         }
         if focusedWindow == key {
             markFocused(key)

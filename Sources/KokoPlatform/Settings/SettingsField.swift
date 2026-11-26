@@ -30,7 +30,9 @@ extension UserSettings {
             case .accordionPadding: accordionPadding = other.accordionPadding
             case .templates: templates = other.templates
             case .hotkeys: hotkeys = other.hotkeys
-            case .variants: variants = other.variants
+            case .variants:
+                variants = other.variants
+                variantMirrorReceipt = other.variantMirrorReceipt
             case .appRules: appRules = other.appRules
             case .preferredDisplays: preferredDisplays = other.preferredDisplays
             }

@@ -116,7 +116,8 @@ package final class Engine {
     @ObservationIgnored package internal(set) var snapshotWriting: Task<Void, Never>?
     /// Writes the given fields of the settings to `settings.json`; the
     /// composition root's writes the live file.
-    @ObservationIgnored let saveSettings: @MainActor (UserSettings, Set<SettingsField>) async -> Void
+    @ObservationIgnored let saveSettings: @MainActor (UserSettings, Set<SettingsField>) async throws -> Void
+    @ObservationIgnored let mirrors: VariantMirrorPersistence
     /// The last settings write started; each waits for the one before it, so
     /// a field ends with the latest value written for it. Never cancelled.
     @ObservationIgnored package internal(set) var settingsWriting: Task<Void, Never>?
@@ -166,6 +167,7 @@ package final class Engine {
     /// stays out of the stream.
     private enum Queued: Sendable {
         case event(Event, scanAskedAt: Int?)
+        case syncRuleSettings
         case request(@MainActor @Sendable () async -> Void)
     }
 
@@ -184,9 +186,11 @@ package final class Engine {
         pid: Int32 = 0, appName: @escaping @MainActor (BundleID) -> String? = { _ in nil },
         displayNames: @escaping @MainActor () -> [DisplayID: String] = { [:] },
         settings: UserSettings = UserSettings(),
-        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async -> Void = { _, _ in }
+        variantRecoveryFiles: LiveSettingsFile? = nil,
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async throws -> Void = { _, _ in }
     ) {
         self.settings = settings
+        mirrors = VariantMirrorPersistence(settings: settings, files: variantRecoveryFiles)
         self.saveSettings = saveSettings
         self.leftAtParkPoint =
             leftAtParkPoint ?? { window in
@@ -239,6 +243,12 @@ package final class Engine {
     /// when that activation was asked for.
     func send(_ event: Event, scanAskedAt: Int?) {
         _ = enqueue(.event(event, scanAskedAt: scanAskedAt))
+    }
+
+    /// Resolve the Settings window's rule lists when this turn runs. A pending CLI request
+    /// or number exchange can update those lists between enqueue and execution.
+    func sendAppRules() {
+        _ = enqueue(.syncRuleSettings)
     }
 
     /// Queues a mutation behind every event and request sent before it and
@@ -298,6 +308,13 @@ package final class Engine {
         await writing?.value
         await snapshotWriting?.value
         await settingsWriting?.value
+        mirrors.retry?.cancel()
+        mirrors.retry = nil
+        await retryVariantMirror()
+    }
+
+    func enqueueMirrorRetry() {
+        _ = enqueue(.request { await self.retryVariantMirror() })
     }
 
     /// The serial event loop. It runs until `finish()`, then returns once
@@ -306,6 +323,7 @@ package final class Engine {
         for await queued in events {
             switch queued {
             case .event(let event, let scanAskedAt): await process(event, scanAskedAt: scanAskedAt)
+            case .syncRuleSettings: await process(ruleSettingsEvent)
             case .request(let answer): await answer()
             }
             queuedEventCount -= 1
@@ -371,7 +389,11 @@ package final class Engine {
             event = .observed(observation)
         }
         let before = state
-        let effects = isReadBeforeKokoParked(event, scanAskedAt: scanAskedAt) ? [] : state.handle(event)
+        var placed: WindowKey?
+        let effects =
+            isReadBeforeKokoParked(event, scanAskedAt: scanAskedAt)
+            ? [] : state.handle(event, acceptedFreePlacement: &placed)
+        if let placed { effectDispatcher.discardPendingMove(of: placed) }
         let displaysChanged =
             if case .observed(let observation) = event { !before.hasSameDisplays(as: observation) } else { false }
         let line = EventLogLine.processed(
@@ -409,13 +431,14 @@ package final class Engine {
         if renamingVariant != nil, Self.buildVariantNames(before) != Self.buildVariantNames(state) {
             renamingVariant = nil
         }
-        writeVariantsIfChanged()
+        let mirrorChanged = updateVariantDefinitions()
         // The settings keep the rules and preferred displays by number, so a
         // reorder or a renumber renumbers the settings' own lists, not the core's
         // copy, which may be empty before the launch or behind a Settings-window
         // change, and a delete removes the deleted number's entries from them.
         switch event {
-        case .reorderWorkspace, .renumberWorkspace, .delete: renumberRuleSettings(before: before)
+        case .reorderWorkspace, .renumberWorkspace, .delete:
+            if renumberRuleSettings(before: before) { _ = state.handle(ruleSettingsEvent) }
         default: break
         }
         didHandle?(event, effects)
@@ -427,6 +450,7 @@ package final class Engine {
             return effects
         }
         await persist(after: event, from: unwritten)
+        if mirrorChanged { writeSettings([.variants]) }
         if case .observed(let observation) = event {
             let isSettled = before.hasSameDisplays(as: observation) && !before.isDeskReassertPending
             let wereParked = before.windows.values.filter {

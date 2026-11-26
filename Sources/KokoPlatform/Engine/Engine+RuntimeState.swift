@@ -13,7 +13,7 @@ extension Engine {
     /// The runtime state at launch, nil when there is none. A file that
     /// cannot be read or decoded (an unknown newer schema version included)
     /// is set aside under the `.bad` name, and koko launches fresh (story 83).
-    func readRuntimeState() async -> WorkspaceState? {
+    func readRuntimeState() async -> (WorkspaceState, VariantMirrorIntent?)? {
         do {
             guard let data = try await runtimeStateFile.read() else { return nil }
             return try await Self.decode(data)
@@ -76,10 +76,19 @@ extension Engine {
         cancelTitleWrite()
         let previous = writing
         let state = state
+        let previousSettings = settingsWriting
         let write = Task { () -> Bool in
             await previous?.value
+            await previousSettings?.value
+            guard !mirrors.blocked, await settleUncertainMirror() else { return false }
+            let desired = VariantMirror(state)
+            let id = mirrors.durable == desired ? (mirrors.intentID ?? UUID()) : UUID()
+            let base = mirrors.confirmed.definitions == desired.definitions ? desired : mirrors.confirmed
             do {
-                try await runtimeStateFile.write(Self.encode(state))
+                try await runtimeStateFile.write(Self.encode(state, intent: VariantMirrorIntent(base: base, id: id)))
+                mirrors.durable = desired
+                mirrors.intentID = id
+                mirrors.confirmed = base
                 return true
             } catch {
                 // Writing goes on with the next change; koko keeps running (SW-27).
@@ -135,15 +144,19 @@ extension Engine {
     }
 
     /// JSON coding is CPU work, so it runs off the main actor (SW-45).
-    @concurrent private nonisolated static func encode(_ state: WorkspaceState) async throws -> Data {
-        try RuntimeStateCodec.encode(state)
+    @concurrent private nonisolated static func encode(_ state: WorkspaceState, intent: VariantMirrorIntent)
+        async throws -> Data
+    {
+        try RuntimeStateCodec.encode(state, variantMirrorIntent: intent)
     }
 
     @concurrent private nonisolated static func encode(_ snapshot: BarSnapshot) async throws -> Data {
         try snapshot.encoded()
     }
 
-    @concurrent private nonisolated static func decode(_ data: Data) async throws -> WorkspaceState {
-        try RuntimeStateCodec.decode(data)
+    @concurrent private nonisolated static func decode(_ data: Data) async throws -> (
+        WorkspaceState, VariantMirrorIntent?
+    ) {
+        try (RuntimeStateCodec.decode(data), RuntimeStateCodec.variantMirrorIntent(in: data))
     }
 }

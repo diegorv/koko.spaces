@@ -22,6 +22,8 @@ package struct UserSettings: Equatable, Sendable {
     /// The variants of each numbered workspace, by number, in order: a copy
     /// of the runtime state's, which koko writes and reads back at launch.
     package var variants: [Int: [VariantDefinition]]
+    /// The runtime intent that wrote the current mirror. A hand edit may change its definitions later.
+    package var variantMirrorReceipt: UUID?
     /// The app rules, in the order they were added, at most one per app.
     package var appRules: [AppRule]
     /// The display each numbered workspace prefers, by number: a hidden
@@ -59,9 +61,11 @@ package struct UserSettings: Equatable, Sendable {
     /// bar top inset, your templates (their accordions too), the variants,
     /// the app rules and the preferred displays kept.
     package var withDefaultsRestored: UserSettings {
-        UserSettings(
+        var restored = UserSettings(
             focusBorderColor: focusBorderColor, barTopInset: barTopInset, templates: templates, variants: variants,
             appRules: appRules, preferredDisplays: preferredDisplays)
+        restored.variantMirrorReceipt = variantMirrorReceipt
+        return restored
     }
 
     /// The first-launch copy of the `focusBorderColor`, `focusBorderWidth`

@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 **Priority:** P2
 
@@ -22,12 +22,12 @@ Prioritize for CLI/agent workflows. Fix stale rule snapshots without rewriting u
 
 ## Acceptance criteria
 
-- [ ] Force a queued number-changing event followed by a CLI rule mutation through the real Engine with a gated boundary; after all derived work drains, core, Settings and decoded temporary settings agree.
-- [ ] Cover reorder, renumber, delete cleanup, rule-set, rule-remove and preferred-display edits, including a Settings-window mutation interleaved with a CLI request.
-- [ ] Assert the next observed window's actual membership, switch/focus behavior and connected preferred-display selection. Eventual list agreement alone is insufficient.
-- [ ] No stale intermediate snapshot may misroute a newcomer before a later corrective event. Preserve unrelated settings and legitimate number-following rules.
-- [ ] Keep serial, no-op, refused and dry-run controls correct; a refusal or dry-run does not synchronize speculative changes into live state.
-- [ ] Document the retired limitation and run the relevant Engine rule/request regressions without weakening their existing semantics.
+- [x] Force a queued number-changing event followed by a CLI rule mutation through the real Engine with a gated boundary; after all derived work drains, core, Settings and decoded temporary settings agree.
+- [x] Cover reorder, renumber, delete cleanup, rule-set, rule-remove and preferred-display edits, including a Settings-window mutation interleaved with a CLI request.
+- [x] Assert the next observed window's actual membership, switch/focus behavior and connected preferred-display selection. Eventual list agreement alone is insufficient.
+- [x] No stale intermediate snapshot may misroute a newcomer before a later corrective event. Preserve unrelated settings and legitimate number-following rules.
+- [x] Keep serial, no-op, refused and dry-run controls correct; a refusal or dry-run does not synchronize speculative changes into live state.
+- [x] Document the retired limitation and run the relevant Engine rule/request regressions without weakening their existing semantics.
 
 E2E: presets-03
 
@@ -35,3 +35,5 @@ E2E: presets-03
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 14 to 13. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
+- 2026-11-26, regression and review. The regression at `33d245e5` exposed nine incorrect routing and state assertions across reorder, renumber and delete. The corrected Engine passed all three interleavings and routed the next window according to the latest settings. All three independent review rounds approved the change.
+- 2026-11-26, local delivery. The first batch suite stopped on the Issue 12 template receipt checks. After the receipt fix, the complete suite passed at `4042f459` with 1,775 Swift tests and 541 Bun tests. Bun skipped the compiled native selftest. TypeScript, the configured Swift build and repository lint passed. Owner AFK verification is pending for presets-03. [Full suite log](/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/audit-hardening/10-14-deliver-2.log).

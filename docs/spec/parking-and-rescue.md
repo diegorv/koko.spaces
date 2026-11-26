@@ -80,6 +80,8 @@ Evidence: `Sources/KokoPlatform/Engine/EffectDispatcher.swift:9-17`, `Sources/Ko
 
 `core` · `tested` · `hand-checked`
 
+A free placement accepted from a drag also supersedes a waiting restore or park of that window. Its app's current native call can complete. Focus, other windows' moves and the protection against observations taken before a move landed retain their usual ordering.
+
 When you switch several times quickly, a newer restore or park of a window replaces that window's moves that have not started yet, its pending focus included, so the desk ends on the last workspace chosen without replaying every step. Across all apps only the latest focus stays pending. A move already under way finishes first.
 
 Evidence: `Sources/KokoPlatform/Engine/EffectDispatcher.swift:154-170`, `EngineDispatchTests."switches 1, 2, 1, 2 back to back end on workspace 2's desk, only each window's latest pending move runs, and the last focus is workspace 2's"`, `EngineDispatchTests."a newer focus in one app drops the pending focus of another app"`. Hand check: release gate item 4 (`.scratch/mvp-01-one-display/spec.md:400`), recorded as passed in `.scratch/mvp-01-one-display/ledger.md:131`; ten fast switches on the main display in `.scratch/mvp-01-hardening/issues/05-parked-positions-on-this-mac.md` Comments (re-check)

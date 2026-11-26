@@ -19,7 +19,8 @@ extension Engine {
     /// session and the variants of the settings, so the launch lays out
     /// accordion stacks with that padding, then the settings' app rules.
     private func launch() async {
-        let persisted = await readRuntimeState()
+        let launch = await prepareVariantLaunch()
+        guard !mirrors.blocked else { return }
         guard trust == .trusted else {
             launching = nil
             return
@@ -29,9 +30,10 @@ extension Engine {
         send(.setAccordionPadding(settings.accordionPadding))
         send(
             .launched(
-                persisted: persisted, observation: observation, bootSession: bootSession, variants: settings.variants))
+                persisted: launch.state, observation: observation, bootSession: bootSession, variants: launch.edits))
         // Queued right behind the launch, so no observation comes between
         // them and the launch itself applies no rule.
         sendAppRules()
+        mirrors.preparation = nil
     }
 }

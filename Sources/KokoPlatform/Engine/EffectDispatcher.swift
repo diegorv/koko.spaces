@@ -47,7 +47,7 @@ final class EffectDispatcher: Service {
     nonisolated fileprivate static let kokoLane: Int32 = -1
     /// When each window's recent re-parks were dispatched.
     private var reparkTimes: [WindowKey: [Duration]] = [:]
-    /// When each window's last restore or park was carried out.
+    /// When the latest move landed, including a free placement that superseded a queued move.
     private var landings: [WindowKey: Duration] = [:]
     /// The `parkLanded` events of the parks carried out since the Engine
     /// last took them, in the order they landed.
@@ -150,6 +150,16 @@ final class EffectDispatcher: Service {
     func takeLandedParks() -> [Event] {
         defer { landedParks = [] }
         return landedParks
+    }
+
+    /// A drag already placed this window. Drop just its older waiting move before the Engine
+    /// suspends for persistence. Keep the in-flight call and pending focus in their original order.
+    func discardPendingMove(of window: WindowKey) {
+        for lane in lanes.values where lane.pending.contains(where: { $0.movedWindow == window }) {
+            lane.pending.removeAll { $0.movedWindow == window }
+            // A scan taken while this move was pending can arrive after the free placement.
+            landings[window] = scheduler.now
+        }
     }
 
     /// Returns once every lane is idle.

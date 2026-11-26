@@ -1,0 +1,136 @@
+import Foundation
+import KokoCore
+import os
+
+@MainActor
+final class VariantMirrorPersistence {
+    struct Launch: Sendable {
+        let state: WorkspaceState?
+        let edits: [Int: [VariantDefinition]]
+    }
+
+    let files: LiveSettingsFile?
+    let initialSettings: UserSettings
+    var confirmed: VariantMirror
+    var confirmedReceipt: UUID?
+    var durable: VariantMirror?
+    var intentID: UUID?
+    var needsRetry = false
+    var uncertain = false
+    var blocked = false
+    var prepared = false
+    var preparation: Task<Launch, Never>?
+    var retry: (any ScheduledCall)?
+    var retryForID: UUID?
+
+    init(settings: UserSettings, files: LiveSettingsFile?) {
+        initialSettings = settings
+        confirmed = VariantMirror(definitions: settings.variants)
+        confirmedReceipt = settings.variantMirrorReceipt
+        self.files = files
+    }
+}
+
+extension Engine {
+    private static let mirrorLogger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "variant-recovery")
+
+    func reportMirrorProblem(_ action: String, _ error: any Error) {
+        let code = (error as NSError).code
+        Self.mirrorLogger.error("\(action, privacy: .public) (error \(code, privacy: .public))")
+    }
+
+    /// The first settings write or trusted launch prepares reconciliation once. A failure to protect the
+    /// original pair leaves the Engine unlaunched and the writers closed, including during quit.
+    func prepareVariantLaunch() async -> VariantMirrorPersistence.Launch {
+        if let preparation = mirrors.preparation { return await preparation.value }
+        let preparation = Task {
+            defer { mirrors.prepared = true }
+            let disk = mirrors.initialSettings
+            guard let (state, intent) = await readRuntimeState() else {
+                return VariantMirrorPersistence.Launch(state: nil, edits: disk.variants)
+            }
+            let desired = VariantMirror(state)
+            let receiptMatches = intent != nil && disk.variantMirrorReceipt == intent?.id
+            let base = receiptMatches ? desired : intent?.base
+            let reconciliation = desired.reconcile(base: base, settings: disk.variants)
+            if reconciliation.archive, let files = mirrors.files {
+                do {
+                    let url = try await files.archiveVariantFiles()
+                    let conflicts = reconciliation.ambiguousNumbers.map(String.init).joined(separator: ", ")
+                    let detail =
+                        conflicts.isEmpty ? "" : " Reapply independent edits for workspace numbers \(conflicts)."
+                    hud.announce("Variant recovery copies: \(url.path).\(detail)")
+                    Self.mirrorLogger.notice(
+                        "Variant recovery copies: \(url.path, privacy: .private).\(detail, privacy: .public)")
+                } catch {
+                    mirrors.blocked = true
+                    let action =
+                        "Could not archive state.json and settings.json. Check the application support folder and relaunch."
+                    hud.announce(action)
+                    reportMirrorProblem(action, error)
+                }
+            }
+            mirrors.confirmed = VariantMirror(owners: base?.owners ?? desired.owners, definitions: disk.variants)
+            mirrors.durable = desired
+            mirrors.intentID = intent?.id
+            return VariantMirrorPersistence.Launch(state: state, edits: reconciliation.edits)
+        }
+        mirrors.preparation = preparation
+        return await preparation.value
+    }
+
+    /// Keep the receipt with the definitions it confirms, including when a queued preference save
+    /// needs to recreate the whole file after this write finishes.
+    func confirmVariantMirror(_ projection: VariantMirror, receipt: UUID?) {
+        mirrors.confirmed = projection
+        mirrors.confirmedReceipt = receipt
+        if settings.variants == projection.definitions { settings.variantMirrorReceipt = receipt }
+    }
+
+    /// A writer can report failure after an atomic replacement. Inspect its outcome before a later
+    /// runtime or settings write supersedes the evidence for that write.
+    func settleUncertainMirror() async -> Bool {
+        guard mirrors.uncertain else { return true }
+        guard let files = mirrors.files, let desired = mirrors.durable else { return false }
+        do {
+            let disk = try await files.readVariantMirror()
+            if disk.definitions == desired.definitions {
+                confirmVariantMirror(desired, receipt: disk.receipt)
+                if VariantMirror(state) == desired { mirrors.needsRetry = false }
+            } else if disk.definitions == mirrors.confirmed.definitions {
+                confirmVariantMirror(mirrors.confirmed, receipt: disk.receipt)
+            } else {
+                hud.announce("Variant settings changed during recovery. Relaunch to reconcile the two files.")
+                return false
+            }
+            mirrors.uncertain = false
+            return true
+        } catch {
+            reportMirrorProblem("Cannot verify the variant mirror. Check settings.json and relaunch.", error)
+            return false
+        }
+    }
+
+    func scheduleMirrorRetry() {
+        guard let id = mirrors.intentID, mirrors.retryForID != id, !state.cleanShutdown else { return }
+        mirrors.retryForID = id
+        guard mirrors.retry == nil else { return }
+        mirrors.retry = scheduler.schedule(after: .seconds(1)) { [weak self] in
+            self?.mirrors.retry = nil
+            self?.enqueueMirrorRetry()
+        }
+    }
+
+    /// One retry per timer or quit. If a prior uncertain write held a later runtime intent back, make
+    /// that intent durable before attempting its settings copy.
+    func retryVariantMirror() async {
+        guard state.isLaunched, !mirrors.blocked else { return }
+        await settingsWriting?.value
+        guard await settleUncertainMirror() else { return }
+        let desired = VariantMirror(state)
+        if mirrors.durable != desired { await writeRuntimeState() }
+        guard mirrors.durable == desired, desired != mirrors.confirmed else { return }
+        writeSettings([.variants], schedulesRetry: false)
+        await settingsWriting?.value
+    }
+}

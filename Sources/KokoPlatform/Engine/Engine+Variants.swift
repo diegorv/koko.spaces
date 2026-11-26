@@ -8,12 +8,12 @@ extension Engine {
     /// workspace created or deleted), `settings.variants` takes the new
     /// definitions and they are written. Nothing is written before the
     /// launch, so the copy is read back before koko ever replaces it.
-    func writeVariantsIfChanged() {
-        guard state.isLaunched else { return }
+    func updateVariantDefinitions() -> Bool {
+        guard state.isLaunched else { return false }
         let definitions = state.variantDefinitions
-        guard definitions != settings.variants else { return }
+        guard definitions != settings.variants else { return false }
         settings.variants = definitions
-        writeSettings([.variants])
+        return true
     }
 
     /// The workspace shown on the build display and that display; nil

@@ -20,7 +20,7 @@ extension WorkspaceState {
     /// with no layout here or a number past its zones changes nothing.
     mutating func seat(_ app: BundleID, inZone number: Int, ofVariant variant: Int, in id: WorkspaceID) -> [Effect] {
         guard let index = workspaces.firstIndex(where: { $0.id == id }),
-            let zones = variantZones(ofWorkspaceAt: index, variant: variant), zones.indices.contains(number - 1)
+            let zones = variantZones(ofWorkspaceAt: index, variant: variant), number > 0, number <= zones.count
         else { return [] }
         workspaces[index].variants[variant].arrangements[currentConfiguration]?.seat(app, in: zones[number - 1].id)
         return []
@@ -209,14 +209,16 @@ extension WorkspaceState {
             return []
         }
         let targets = zones(on: display)
-        var restores: [Effect] = []
+        // A snap computes its frame from every member already in the stack.
         for window in gathered {
-            guard let source = workspaces.firstIndex(where: { $0.id == window.source }),
-                let target = targets.first(where: { $0.id == window.zone })
-            else { continue }
+            guard let source = workspaces.firstIndex(where: { $0.id == window.source }) else { continue }
             moveMember(
                 window.member, from: source, to: index, placement: .zone(id: window.zone, display: display),
-                display: display)
+                display: display, sourcePlacements: .rememberAll)
+        }
+        var restores: [Effect] = []
+        for window in gathered {
+            guard let target = targets.first(where: { $0.id == window.zone }) else { continue }
             restores += snap(
                 window.window, member: window.member, ofWorkspaceAt: index, to: target, on: display, seatsApp: false)
         }

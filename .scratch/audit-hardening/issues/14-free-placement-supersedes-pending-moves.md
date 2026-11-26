@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 **Priority:** P2
 
@@ -22,12 +22,12 @@ Next product interaction fix. Invalidate pending work only; cancellation of nati
 
 ## Acceptance criteria
 
-- [ ] Start with a regression proving the target's old move is pending, not executing, behind a gated call; accept a free drop through Engine pointer handling, drain and assert the old target move never reaches the window system.
-- [ ] Supersede obsolete pending work before the accepted intent's persistence await can let that work escape. Keep physical replacement effects ordered after required persistence.
-- [ ] Preserve the dropped physical frame, recorded shown frame and free placement; subsequent observations and an away/back switch retain the accepted placement.
-- [ ] Cover effect-free free resize and cross-display free placement where they use the same acceptance contract; unaccepted gestures do not invalidate work.
-- [ ] Preserve unrelated windows' effects, current-operation completion, snap/bar-correction replacement effects and pending/current/landed-move observation protections.
-- [ ] Document and test the distinction for an already-started move. Do not silently expand this ticket into corrective convergence for in-flight native operations.
+- [x] Start with a regression proving the target's old move is pending, not executing, behind a gated call; accept a free drop through Engine pointer handling, drain and assert the old target move never reaches the window system.
+- [x] Supersede obsolete pending work before the accepted intent's persistence await can let that work escape. Keep physical replacement effects ordered after required persistence.
+- [x] Preserve the dropped physical frame, recorded shown frame and free placement; subsequent observations and an away/back switch retain the accepted placement.
+- [x] Cover effect-free free resize and cross-display free placement where they use the same acceptance contract; unaccepted gestures do not invalidate work.
+- [x] Preserve unrelated windows' effects, current-operation completion, snap/bar-correction replacement effects and pending/current/landed-move observation protections.
+- [x] Document and test the distinction for an already-started move. Do not silently expand this ticket into corrective convergence for in-flight native operations.
 
 E2E: zones-01, zones-02, displays-01
 
@@ -35,3 +35,5 @@ E2E: zones-01, zones-02, displays-01
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 11 to 14. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
+- 2026-11-26, regression and review. The regression at `01819509` reproduced an older queued restore undoing a later free placement. The corrected dispatch checks cover move, resize and crossing, including a native operation already in flight. All three independent review rounds approved the change.
+- 2026-11-26, local delivery. The first batch suite stopped on the Issue 12 template receipt checks. After the receipt fix, the complete suite passed at `4042f459` with 1,775 Swift tests and 541 Bun tests. Bun skipped the compiled native selftest. TypeScript, the configured Swift build and repository lint passed. Owner AFK verification is pending for zones-01, zones-02, displays-01. [Full suite log](/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/audit-hardening/10-14-deliver-2.log).

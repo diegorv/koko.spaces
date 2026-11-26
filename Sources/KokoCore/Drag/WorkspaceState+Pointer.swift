@@ -8,7 +8,7 @@ extension WorkspaceState {
     /// mouse-down, over a window or the bare desktop, makes the display under
     /// it the focused display, and one over the bare desktop is remembered
     /// (`desktopClickDisplay`); one on no display leaves both.
-    mutating func track(_ pointer: PointerEvent) -> [Effect] {
+    mutating func track(_ pointer: PointerEvent, acceptedFreePlacement: inout WindowKey?) -> [Effect] {
         switch pointer {
         case .down(let location, let window):
             if let display = displays.first(where: { $0.frame.rect.contains(location) }) {
@@ -38,7 +38,7 @@ extension WorkspaceState {
         case .up(let location, let frame):
             follow(to: location, frame: frame)
             defer { drag = .idle }
-            return drop()
+            return drop(acceptedFreePlacement: &acceptedFreePlacement)
         }
     }
 
@@ -78,7 +78,7 @@ extension WorkspaceState {
     /// tall window dropped freely with the cursor on another display and
     /// its centre on its own changes nothing, and the next observation
     /// records it there; with its centre on no display, nothing changes.
-    private mutating func drop() -> [Effect] {
+    private mutating func drop(acceptedFreePlacement: inout WindowKey?) -> [Effect] {
         switch drag {
         case .idle, .armed: return []
         case .moving, .resizing: break
@@ -107,6 +107,7 @@ extension WorkspaceState {
             guard destination.frame.rect.contains(grab.frame.center) else { return [] }
             let placed = destination.keptBelowBar(grab.frame)
             cross(grab.window, to: destination, at: placed)
+            acceptedFreePlacement = grab.window
             return placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)]
         }
         if !grab.isShiftDown, case .resizing = drag,
@@ -118,6 +119,7 @@ extension WorkspaceState {
             guard let holder = displays.first(where: { $0.frame.rect.contains(grab.frame.center) }) else { return [] }
             let placed = holder.keptBelowBar(grab.frame)
             cross(grab.window, to: holder, at: placed)
+            acceptedFreePlacement = grab.window
             return placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)]
         }
         let placed = own.keptBelowBar(grab.frame)
@@ -126,6 +128,7 @@ extension WorkspaceState {
             reseat(app, ofWorkspaceAt: workspace)
         }
         windows[grab.window]?.visibility = .shown(frame: placed)
+        acceptedFreePlacement = grab.window
         return placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)]
     }
 

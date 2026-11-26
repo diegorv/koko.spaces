@@ -67,7 +67,7 @@ package struct Workspace: Codable, Equatable, Identifiable, Sendable {
     /// For a member that leaves by a crossing: its placement in the active
     /// variant for `configuration` goes, and every other one, in every
     /// variant and configuration, is remembered for its return (`recall`).
-    package mutating func remember(_ member: MemberID, except configuration: DisplayConfigurationID) {
+    package mutating func remember(_ member: MemberID, except configuration: DisplayConfigurationID? = nil) {
         for variant in variants.indices {
             for key in variants[variant].arrangements.keys {
                 let placement = variants[variant].arrangements[key]?.placements.removeValue(forKey: member)

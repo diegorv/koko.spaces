@@ -41,10 +41,30 @@ package enum RuntimeStateCodec {
     /// The version this build writes: one more than the number of steps.
     package static var currentSchemaVersion: Int { migrations.count + 1 }
 
-    package static func encode(_ state: WorkspaceState) throws -> Data {
+    /// Optional schema-6 metadata alongside the state. The desired definitions and their owners are
+    /// already represented by the workspaces and display configuration in these same atomic bytes.
+    private struct MirrorHeader: Codable {
+        var variantMirrorIntent: VariantMirrorIntent?
+    }
+
+    private struct Record: Encodable {
+        let state: WorkspaceState
+        let intent: VariantMirrorIntent?
+        func encode(to encoder: Encoder) throws {
+            try state.encode(to: encoder)
+            try MirrorHeader(variantMirrorIntent: intent).encode(to: encoder)
+        }
+    }
+
+    package static func variantMirrorIntent(in data: Data) -> VariantMirrorIntent? {
+        try? JSONDecoder().decode(MirrorHeader.self, from: data).variantMirrorIntent
+    }
+
+    package static func encode(_ state: WorkspaceState, variantMirrorIntent: VariantMirrorIntent? = nil) throws -> Data
+    {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(state)
+        return try encoder.encode(Record(state: state, intent: variantMirrorIntent))
     }
 
     /// Decodes a runtime state. A version older than the current one goes

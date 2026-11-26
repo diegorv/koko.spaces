@@ -1,5 +1,6 @@
 # Windows that come and go
 
+
 After the first launch, koko keeps each workspace's membership in step with the desk on its own: a window you open joins the workspace you are in, a window you close or whose app quits is dropped from its workspace, and windows that are minimized, hidden or in native fullscreen keep their workspace while koko leaves them alone. There is no "remember the app" today: when an app quits, koko forgets its windows, and when the app opens again its windows are treated as new ones. This file covers what happens between launches; the first launch and the eligibility rule are in [Eligibility and first launch](eligibility-and-first-launch.md), koko's own restart in [Persistence and recovery](persistence-and-recovery.md), and parking in [Parking and rescue](parking-and-rescue.md).
 
 ## Behaviors
@@ -13,6 +14,8 @@ When a new managed window appears with its centre on a display, it becomes a mem
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:116-136`, `:217-219`, `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-21`, `ObservedTests.a new managed main-display window joins the active workspace with a free placement at its frame and no effects`, `ObservedTests.a free window moved on the main display stays a member, shown at its new frame, which its placement follows`, `ShowAllTests.a window opened during show all joins the active workspace, which show all returns to`, `NewWorkspaceTests.a window that joined the new workspace before the cancel becomes a shown member of the previous one`, `BelowTheBarTests.a new window under the menu bar is moved below the bar, keeping its x and width, and only once`, `BelowTheBarTests.a window taller than the space below the bar is moved down and shortened to the visible frame's bottom`, `.scratch/mvp-01-hardening/issues/06-how-real-apps-open-in-the-background.md` (Comments, "koko joined" column), `Sources/KokoCore/Workspace/WorkspaceState+Seats.swift` (`seatNewcomer`), `SeatsTests."in build mode a drop on a zone of the build display seats its app there, and the app's next window opening on that display is restored to the zone"`, `SeatsTests."a window of an app no zone seats joins as today, free where it opened, and nothing moves"`, `SeatsTests."a new window of a seated app that opens minimized gets the zone and no effect"`, `SeatsTests."a relaunch and a first launch seat nothing: windows that join there keep free placements and get no effect"`, `SeatsTests."a window rescued while koko runs is restored to its app's seat, not centred"`, `SeatsTests."a seated app's launch panel that closes as its next window opens leaves that window in the zone, restored to the zone's frame"` (in one scan and in two), `GatherTests."a window first seen at a relaunch that returns a workspace to its first variant goes to its seat"`
 
 ### A ruled app's new window opens in its workspace
+
+New windows follow the current app rules and preferred displays, including when a workspace number changes while Settings and CLI edits are queued.
 
 `core` · `tested` · `multi-display`
 

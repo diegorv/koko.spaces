@@ -137,6 +137,113 @@ struct EngineDispatchTests {
         #expect(calls(of: 502) == [.park(notes21, parkPoint), .restore(notes21, notesFrame), .focus(notes21)])
     }
 
+    enum FreeGesture: CaseIterable, Sendable { case shiftMove, resize, crossing, overBar }
+
+    @Test(.timeLimit(.minutes(1)), arguments: FreeGesture.allCases)
+    func `an accepted free placement cancels an older waiting restore before its state write finishes`(
+        gesture: FreeGesture
+    ) async throws {
+        let engine = await launchedEngine()
+        var displays = [laptop]
+        var destination = laptop.id
+        if gesture == .crossing {
+            let external = Display(
+                id: OwnerDisplays.externalID, frame: Frame(x: 1512, y: 0, width: 1500, height: 950),
+                visibleFrame: Frame(x: 1512, y: 30, width: 1500, height: 920), isMain: false)
+            displays.append(external)
+            destination = external.id
+            await engine.process(.observed(await windowSystem.observe(displays: displays, time: scheduler.now)))
+        }
+        if gesture == .overBar {
+            displays[0].barTopInset = 20
+            displays[0].visibleFrame.y += 20
+            displays[0].visibleFrame.height -= 20
+            await engine.process(.observed(await windowSystem.observe(displays: displays, time: scheduler.now)))
+        }
+        await engine.waitForEffects()
+        let key = try #require(engine.state.windows.values.first { $0.binding == terminal12 }?.key)
+        windowSystem.holdsCalls = true
+        await engine.process(.createWorkspace(name: "Waiting", display: laptop.id))
+        await yield { calls(of: 501).contains { if case .park(terminal11, _) = $0 { true } else { false } } }
+        #expect(calls(of: 501).contains { if case .park(terminal11, _) = $0 { true } else { false } })
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1), display: laptop.id))
+        let queuedAt = windowSystem.calls.count
+        let to = Frame(
+            x: gesture == .crossing ? 1660 : 500, y: gesture == .overBar ? 30 : 150,
+            width: gesture == .resize ? 700 : vimFrame.width, height: vimFrame.height)
+        let expected = gesture == .overBar ? displays[0].keptBelowBar(to) : to
+        scheduler.advance(by: .seconds(1))
+        let precedingScan = await windowSystem.observe(displays: displays, time: scheduler.now)
+        scheduler.advance(by: .seconds(1))
+        await engine.process(
+            .pointer(
+                .down(
+                    location: vimFrame.center,
+                    window: WindowListEntry(windowID: 12, pid: 501, layer: 0, bounds: vimFrame))))
+        await engine.process(.pointer(.dragged(location: to.center, frame: to)))
+        if gesture != .resize { await engine.process(.pointer(.shiftChanged(isShiftDown: true))) }
+        windowSystem.move(terminal12) { $0 = to }
+        file.holdsWrites = true
+        let writes = file.writeCount
+        let drop = Task { await engine.process(.pointer(.up(location: to.center, frame: to))) }
+        await yield { file.writeCount > writes }
+        #expect(file.writeCount > writes)
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+        #expect(!windowSystem.calls[queuedAt...].contains(.restore(terminal12, vimFrame)))
+        #expect(windowSystem.frame(of: 12) == to)
+        #expect(windowSystem.frame(of: 11) == terminalFrame)
+        file.release()
+        await drop.value
+        await engine.waitForEffects()
+        await engine.process(.observed(precedingScan))
+        #expect(engine.state.windows[key]?.visibility == .shown(frame: expected))
+        scheduler.advance(by: .seconds(1))
+        await engine.process(.observed(await windowSystem.observe(displays: displays, time: scheduler.now)))
+        let owner = try #require(engine.state.shownWorkspace(on: destination))
+        let member = try #require(owner.members.values.first { $0.window == key })
+        #expect(
+            owner.arrangements[engine.state.currentConfiguration]?.placements[member.id]
+                == .free(frame: expected, display: destination))
+        #expect(engine.state.windows[key]?.visibility == .shown(frame: expected))
+        await engine.process(.createWorkspace(name: "Away", display: destination))
+        await engine.process(.switchTo(owner.id, display: destination))
+        await engine.waitForEffects()
+        #expect(windowSystem.frame(of: 12) == expected)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a click keeps the waiting move and a free drop leaves the already started move running`() async throws {
+        let engine = await launchedEngine()
+        let keys = engine.state.windows.keys.sorted { $0.rawValue < $1.rawValue }
+        let first = try #require(keys.first)
+        let second = try #require(keys.last)
+        windowSystem.holdsCalls = true
+        await engine.process(.putWindowInZone(first, zone: 1))
+        await yield { windowSystem.heldCallCount > 0 }
+        await engine.process(.putWindowInZone(second, zone: 2))
+        for (binding, frame) in [(terminal12, vimFrame), (terminal11, terminalFrame)] {
+            await engine.process(
+                .pointer(
+                    .down(
+                        location: frame.center,
+                        window:
+                            WindowListEntry(windowID: binding.windowID, pid: binding.pid, layer: 0, bounds: frame))))
+            var to = frame
+            if binding == terminal11 {
+                to.x += 80
+                await engine.process(.pointer(.shiftChanged(isShiftDown: true)))
+                await engine.process(.pointer(.dragged(location: to.center, frame: to)))
+                windowSystem.move(binding) { $0 = to }
+            }
+            await engine.process(.pointer(.up(location: to.center, frame: to)))
+        }
+        windowSystem.releaseCalls()
+        await engine.waitForEffects()
+        #expect(windowSystem.frame(of: 11) == Frame(x: 0, y: 33, width: 756, height: 949))
+        #expect(windowSystem.frame(of: 12) == Frame(x: 756, y: 33, width: 756, height: 949))
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func `a newer focus in one app drops the pending focus of another app`() async {
         let engine = await launchedEngine()

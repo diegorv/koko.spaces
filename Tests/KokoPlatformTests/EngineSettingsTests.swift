@@ -85,7 +85,7 @@ struct EngineSettingsTests {
             trustSource: FakeTrustSource(initial: false),
             nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [], hud: FakeHUD(), scheduler: FakeScheduler(), settings: file.load { _ in nil },
-            saveSettings: { await file.save($0, fields: $1) })
+            saveSettings: { try await file.save($0, fields: $1) })
         try SettingsCodec.encode(Self.handEdited).write(to: file.url)
 
         switch change {

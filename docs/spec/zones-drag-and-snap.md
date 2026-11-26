@@ -30,6 +30,8 @@ Evidence: `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:75-90`, `SeatsTest
 
 ### ⇧-drag places the window freely
 
+An accepted free drop or resize supersedes any older move still waiting for that window. The Engine discards the waiting move before persisting the drop, and dispatches any required bar correction after persistence. A rejected gesture leaves the queue intact.
+
 `core` · `tested` · `hand-checked`
 
 Hold ⇧ while you drag and the zones go away. When you drop, the window stays exactly where you left it and koko records a free placement at that frame. koko sends the window no move, unless its top is over the bar's band: it is then recorded and restored just below the bar (see [No window sits over the bar](bar-bridge.md#no-window-sits-over-the-bar)). Pressing or releasing ⇧ takes effect at once, without moving the mouse: the zones hide or come back, and a drop then follows the current ⇧ state. A ⇧ already held when the drag starts counts from the first move. In build mode, on the build display, a ⇧-drop, like a drop outside every zone, removes the app's seat in the workspace being built unless another window of the app still sits in a zone there, whose zone then takes the seat; outside build mode it changes no seat.
@@ -53,6 +55,8 @@ You can drop any number of windows on the same zone. Each one fills the zone and
 Evidence: `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:64-71`, `Sources/KokoCore/Workspace/WorkspaceState+Cycle.swift:1-29`, `DropTests.two windows dropped on one zone both keep it`, `PutInZoneTests."a window put in a zone that holds another stacks there and ⌃⌥⌘C then goes to the other"`, `CycleZoneTests.in a zone of three each press focuses the next window by key and wraps around`
 
 ### An accordion zone
+
+Gather completes the destination membership before restoring each window to its place in the accordion stack.
 
 `core` · `tested`
 

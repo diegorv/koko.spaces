@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import KokoCore
 import KokoPlatform
 import Testing
@@ -21,6 +22,13 @@ struct EngineTemplatesTests {
     /// The settings each save was handed, and the fields it was to write, in order.
     @MainActor
     private final class SavedSettings {
+        let runtime = FakeRuntimeStateFile()
+
+        func durableReceipt() throws -> UUID {
+            let bytes = try #require(runtime.contents)
+            return try #require(RuntimeStateCodec.variantMirrorIntent(in: bytes)?.id)
+        }
+
         var all: [UserSettings] = []
         var fields: [Set<SettingsField>] = []
     }
@@ -36,7 +44,7 @@ struct EngineTemplatesTests {
     ) async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: FakeWindowSystem(),
-            runtimeStateFile: FakeRuntimeStateFile(), bootSession: BootSessionID(rawValue: 1),
+            runtimeStateFile: saved.runtime, bootSession: BootSessionID(rawValue: 1),
             trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [], hud: FakeHUD(), scheduler: FakeScheduler(), settings: settings,
             saveSettings: { settings, fields in
@@ -64,18 +72,20 @@ struct EngineTemplatesTests {
 
     @Test
     func `saving keeps the zones under the typed name after the other settings, writes them and closes the prompt`()
-        async
+        async throws
     {
         let saved = SavedSettings()
         let engine = await launchedEngine(settings: UserSettings(barTopInset: 54), saved: saved)
 
+        let receipt = try saved.durableReceipt()
         engine.openSaveTemplate()
         #expect(prompt(of: engine)?.kind == .saveTemplate)
         engine.confirmSaveTemplate(named: " Mine ")
         await engine.settingsWriting?.value
 
-        let expected = UserSettings(
+        var expected = UserSettings(
             barTopInset: 54, templates: [Template(name: "Mine", zones: halves)], variants: launchVariants)
+        expected.variantMirrorReceipt = receipt
         #expect(engine.settings == expected)
         #expect(saved.all == [expected])
         #expect(saved.fields == [[.templates]])
@@ -178,20 +188,22 @@ struct EngineTemplatesTests {
     }
 
     @Test func `renaming one of yours keeps its zones under the typed name, writes the settings and closes the prompt`()
-        async
+        async throws
     {
         let saved = SavedSettings()
         let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
         let engine = await launchedEngine(settings: UserSettings(barTopInset: 54, templates: [mine]), saved: saved)
 
+        let receipt = try saved.durableReceipt()
         engine.openRenameTemplate(named: "Mine")
         #expect(prompt(of: engine)?.kind == .renameTemplate)
         #expect(prompt(of: engine)?.text == "Mine")
         engine.confirmRenameTemplate(to: " Focus ")
         await engine.settingsWriting?.value
 
-        let expected = UserSettings(
+        var expected = UserSettings(
             barTopInset: 54, templates: [Template(name: "Focus", zones: mine.zones)], variants: launchVariants)
+        expected.variantMirrorReceipt = receipt
         #expect(engine.settings == expected)
         #expect(saved.all == [expected])
         #expect(saved.fields == [[.templates]])
@@ -241,7 +253,7 @@ struct EngineTemplatesTests {
 
     @Test
     func `with the build display on the AW2724HF, Save and Overwrite write the zones of the workspace shown there`()
-        async
+        async throws
     {
         let saved = SavedSettings()
         let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
@@ -256,6 +268,7 @@ struct EngineTemplatesTests {
             engine.state.shownWorkspace(on: OwnerDisplays.macBookID)?.arrangements[engine.state.currentConfiguration]?
                 .zoneLayout?.zones.map(\.rect) == halves)
 
+        let receipt = try saved.durableReceipt()
         engine.openSaveTemplate()
         #expect(prompt(of: engine)?.display == external)
         engine.confirmSaveTemplate(named: "Tall here")
@@ -263,12 +276,13 @@ struct EngineTemplatesTests {
         engine.overwriteTemplate(named: "Mine")
         await engine.settingsWriting?.value
 
-        let expected = UserSettings(
+        var expected = UserSettings(
             templates: [Template(name: "Mine", zones: tall), Template(name: "Tall here", zones: tall)],
             variants: [
                 1: [VariantDefinition(name: "Variant 1", zones: halves)],
                 2: [VariantDefinition(name: "Variant 1", zones: tall)],
             ])
+        expected.variantMirrorReceipt = receipt
         #expect(engine.settings == expected)
         #expect(saved.all.last == expected)
     }
@@ -314,7 +328,7 @@ struct EngineTemplatesTests {
     }
 
     @Test func `overwriting one of yours keeps its name and place with the zones on the main display, and writes them`()
-        async
+        async throws
     {
         let saved = SavedSettings()
         let yours = [Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)]), Template(name: "Other", zones: halves)]
@@ -322,12 +336,14 @@ struct EngineTemplatesTests {
         let tall = [ZoneRect(0, 0, 1, 0.5), ZoneRect(0, 0.5, 1, 0.5)]
         await engine.process(.chooseTemplate(Template(name: "Tall", zones: tall), on: laptop.id))
 
+        let receipt = try saved.durableReceipt()
         engine.overwriteTemplate(named: "Mine")
         await engine.settingsWriting?.value
 
-        let expected = UserSettings(
+        var expected = UserSettings(
             templates: [Template(name: "Mine", zones: tall), yours[1]],
             variants: [1: [VariantDefinition(name: "Variant 1", zones: tall)]])
+        expected.variantMirrorReceipt = receipt
         #expect(engine.settings == expected)
         // The template choice wrote the variants copy first.
         #expect(saved.all.last == expected)

@@ -174,6 +174,71 @@ struct GatherTests {
         #expect(state.windows[key(2)]?.visibility == .shown(frame: leftHalf))
     }
 
+    @Test(arguments: [AccordionDirection.horizontal, .vertical], [false, true])
+    func `gather restores every member using the completed accordion in key order`(
+        direction: AccordionDirection, occupied: Bool
+    ) throws {
+        let notes = BundleID(rawValue: "com.apple.Notes")
+        var apps = [chromeApp([Fixtures.window(61, chromeFrame)]), spotifyApp([Fixtures.window(81, notesFrame)])]
+        if occupied {
+            apps.append(Fixtures.app(pid: 901, bundleID: notes.rawValue, windows: [Fixtures.window(91, otherFrame)]))
+        }
+        var state = Fixtures.launchedState(apps: apps)
+        addWorkspace2(&state)
+        send(&state, pid: 601, window: 61)
+        send(&state, pid: 801, window: 81)
+        _ = state.handle(.setBuildMode(true))
+        let zone = try zones(state)[0]
+        _ = state.handle(.setAccordion(direction, zone: zone, on: main))
+        _ = state.handle(.setAccordionPadding(20))
+        if occupied {
+            _ = state.handle(.activated(pid: 901, focusedWindow: 91))
+            _ = state.handle(.putFrontWindowInZone(1))
+        }
+        // Visit key 2 before key 1. An existing member has key 3 and must also move.
+        for app in [spotify, chrome] { _ = state.handle(.seatApp(app, zone: 1, variant: 0, in: workspace1)) }
+        let effects = state.handle(.gather(on: main))
+        let count = occupied ? 3 : 2
+        #expect(effects.count == count)
+        for (index, id) in [binding(601, 61), binding(801, 81), binding(901, 91)].prefix(count).enumerated() {
+            let offset = Double(index * 20)
+            let inset = Double((count - 1) * 20)
+            let frame =
+                direction == .horizontal
+                ? Frame(x: offset, y: 33, width: 756 - inset, height: 949)
+                : Frame(x: 0, y: 33 + offset, width: 756, height: 949 - inset)
+            #expect(effects.contains(.restore(window: key(index + 1), binding: id, frame: frame)))
+            #expect(state.windows[key(index + 1)]?.visibility == .shown(frame: frame))
+        }
+        expectInvariantsHold(state)
+        #expect(state.handle(.gather(on: main)).isEmpty)
+    }
+
+    @Test func `a gathered member keeps its source variant and display placements for a return`() throws {
+        var state = try desk(seats: [0: [spotify]])
+        let id = member(2)
+        let configuration = state.currentConfiguration
+        let disconnected = DisplayConfigurationID(displays: Fixtures.arrangementA.map(\.id))
+        let original = try #require(state.workspaces[1].arrangements[configuration])
+        let activePlacement = try #require(original.placements[id])
+        let alternate = Placement.free(frame: otherFrame, display: main)
+        var remembered = original
+        remembered.placements[id] = alternate
+        state.workspaces[1].variants.append(
+            Variant(name: "Other", arrangements: [configuration: remembered, disconnected: original]))
+        _ = state.handle(.chooseVariant(0, on: main))
+        _ = state.handle(.gather(on: main))
+        let source = state.workspaces[1]
+        #expect(source.members[id] == nil)
+        #expect(source.arrangements[configuration]?.remembered[id] == activePlacement)
+        #expect(source.variants[1].arrangements[configuration]?.remembered[id] == alternate)
+        #expect(source.variants[1].arrangements[disconnected]?.remembered[id] == activePlacement)
+        _ = state.handle(.sendWindow(key(2), to: workspace2))
+        #expect(state.workspaces[1].variants[1].arrangements[configuration]?.placements[id] == alternate)
+        #expect(state.workspaces[1].variants[1].arrangements[disconnected]?.placements[id] == activePlacement)
+        expectInvariantsHold(state)
+    }
+
     @Test func `a gather keeps the seats of both workspaces, the hidden one it takes the window from too`() throws {
         var state = try desk(seats: [0: [spotify]])
         let zones2 = try #require(arrangement(state, of: workspace2)?.zoneLayout).zones.map(\.id)

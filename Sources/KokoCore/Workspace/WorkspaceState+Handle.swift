@@ -15,6 +15,14 @@ extension WorkspaceState {
     /// is compared with the frame koko asked for, not with the frame seen
     /// before the restore.
     package mutating func handle(_ event: Event) -> [Effect] {
+        var placed: WindowKey?
+        return handle(event, acceptedFreePlacement: &placed)
+    }
+
+    /// Also identifies a window whose physical free placement the pointer rule accepted,
+    /// even when the drop requires no window-system effect.
+    package mutating func handle(_ event: Event, acceptedFreePlacement: inout WindowKey?) -> [Effect] {
+        acceptedFreePlacement = nil
         if !isLaunched {
             switch event {
             case .launched, .setAccordionPadding: break
@@ -24,7 +32,7 @@ extension WorkspaceState {
         let before = accordionLayouts()
         let barMovedBefore = windows.mapValues(\.barMovedFrom)
         let wasShowingAll = desk.view == .showingAll
-        var applied = apply(event)
+        var applied = apply(event, acceptedFreePlacement: &acceptedFreePlacement)
         if wasShowingAll, desk.view != .showingAll, announcesShowAllEnded(event) { applied.append(Self.showAllEnded) }
         let effects = relayoutAccordions(since: before, effects: applied)
         // A move below the bar in this event changed the value; keep that one.
@@ -37,7 +45,7 @@ extension WorkspaceState {
         return effects
     }
 
-    private mutating func apply(_ event: Event) -> [Effect] {
+    private mutating func apply(_ event: Event, acceptedFreePlacement: inout WindowKey?) -> [Effect] {
         switch event {
         case .launched(let persisted, let observation, let bootSession, let variants):
             // A damaged state without its active workspace is no state to resume.
@@ -161,7 +169,7 @@ extension WorkspaceState {
             let connected = display.flatMap { id in displays.contains { $0.id == id } ? id : nil }
             return (connected ?? targetDisplay).map { delete(workspace, into: into, on: $0) } ?? []
         case .pointer(let pointer):
-            return track(pointer)
+            return track(pointer, acceptedFreePlacement: &acceptedFreePlacement)
         case .quit:
             return quit()
         }

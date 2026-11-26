@@ -6,7 +6,7 @@ import Foundation
 extension UserSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, accordionPadding, templates, hotkeys,
-            variants, appRules, preferredDisplays
+            variants, variantMirrorReceipt, appRules, preferredDisplays
     }
 
     package init(from decoder: any Decoder) throws {
@@ -37,6 +37,7 @@ extension UserSettings: Codable {
             appRules: AppRule.decode(from: container, forKey: .appRules),
             preferredDisplays: Self.preferredDisplays(
                 (try? container.decodeIfPresent([String: String].self, forKey: .preferredDisplays)) ?? [:]))
+        variantMirrorReceipt = try? container.decodeIfPresent(UUID.self, forKey: .variantMirrorReceipt)
     }
 
     /// The preferred displays of the file's `preferredDisplays` object, from
@@ -62,6 +63,7 @@ extension UserSettings: Codable {
         try container.encode(templates, forKey: .templates)
         try container.encode(hotkeys, forKey: .hotkeys)
         try container.encode(variants, forKey: .variants)
+        try container.encodeIfPresent(variantMirrorReceipt, forKey: .variantMirrorReceipt)
         try container.encode(appRules, forKey: .appRules)
         try container.encode(
             Dictionary(uniqueKeysWithValues: preferredDisplays.map { (String($0.key), $0.value.key) }),

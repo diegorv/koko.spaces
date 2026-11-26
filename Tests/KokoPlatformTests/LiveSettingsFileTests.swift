@@ -150,7 +150,7 @@ struct LiveSettingsFileTests {
         var saved = file.load { _ in nil }
         saved.templates = [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])]
 
-        await file.save(saved, fields: [.templates])
+        try await file.save(saved, fields: [.templates])
 
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == saved)
         #expect(try SettingsCodec.decodeReportingHotkeys(Data(contentsOf: settingsURL)).hotkeysError == nil)
@@ -164,7 +164,7 @@ struct LiveSettingsFileTests {
         var saved = file.load { _ in nil }
         saved.templates = [Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])]
 
-        await file.save(saved, fields: [.templates])
+        try await file.save(saved, fields: [.templates])
 
         #expect(LiveSettingsFile(folder: folder).load { _ in "#000000" } == saved)
     }
@@ -178,7 +178,7 @@ struct LiveSettingsFileTests {
         var withTemplate = atLaunch
         withTemplate.templates = [wide]
 
-        await file.save(withTemplate, fields: [.templates])
+        try await file.save(withTemplate, fields: [.templates])
 
         let expected = UserSettings(focusBorderColor: orange, barTopInset: 30, templates: [wide])
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
@@ -193,7 +193,7 @@ struct LiveSettingsFileTests {
         var withVariants = atLaunch
         withVariants.variants = variants
 
-        await file.save(withVariants, fields: [.variants])
+        try await file.save(withVariants, fields: [.variants])
 
         let expected = UserSettings(focusBorderColor: orange, barTopInset: 30, variants: variants)
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
@@ -209,7 +209,7 @@ struct LiveSettingsFileTests {
         var withTemplate = atLaunch
         withTemplate.templates = [wide]
 
-        await file.save(withTemplate, fields: [.templates])
+        try await file.save(withTemplate, fields: [.templates])
 
         #expect(
             try SettingsCodec.decode(Data(contentsOf: settingsURL)) == UserSettings(templates: [wide], appRules: rules))
@@ -230,12 +230,12 @@ struct LiveSettingsFileTests {
         withRule.appRules = rules
         withRule.preferredDisplays = displays
 
-        await file.save(withRule, fields: [.appRules])
+        try await file.save(withRule, fields: [.appRules])
         #expect(
             try SettingsCodec.decode(Data(contentsOf: settingsURL))
                 == UserSettings(barTopInset: 30, appRules: rules, preferredDisplays: handDisplays))
 
-        await file.save(withRule, fields: [.preferredDisplays])
+        try await file.save(withRule, fields: [.preferredDisplays])
         #expect(
             try SettingsCodec.decode(Data(contentsOf: settingsURL))
                 == UserSettings(barTopInset: 30, appRules: rules, preferredDisplays: displays))
@@ -297,7 +297,7 @@ struct LiveSettingsFileTests {
         _ = file.load { _ in nil }
         try writeFile(SettingsCodec.encode(Self.handEdited))
 
-        await file.save(Self.koko, fields: fields)
+        try await file.save(Self.koko, fields: fields)
 
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
         #expect(LiveSettingsFile(folder: folder).load { _ in nil } == expected)
@@ -310,7 +310,7 @@ struct LiveSettingsFileTests {
         try writeFile(Data("not json".utf8))
         let saved = UserSettings(barTopInset: 30, templates: [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])])
 
-        await file.save(saved, fields: [.templates])
+        try await file.save(saved, fields: [.templates])
 
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == saved)
     }

@@ -119,21 +119,20 @@ extension Engine {
     /// names the change, since the rule is the same from either side; a
     /// deleted workspace's number goes to nil, which drops its entries. One
     /// that renumbered or deleted nothing touches neither.
-    func renumberRuleSettings(before: WorkspaceState) {
+    func renumberRuleSettings(before: WorkspaceState) -> Bool {
         let moved = before.workspaces.lazy.compactMap { workspace -> (old: Int?, new: Int?)? in
             let after = self.state.workspaces.first { $0.id == workspace.id }?.number
             guard after != workspace.number else { return nil }
             return (workspace.number, after)
         }.first
-        guard let (old, new) = moved else { return }
+        guard let (old, new) = moved else { return false }
         let renumbered = AppRule.renumbered(settings.appRules, settings.preferredDisplays, from: old, to: new)
         takeRuleSettings(rules: renumbered.rules, preferredDisplays: renumbered.preferredDisplays)
-        sendAppRules()
+        return true
     }
 
-    /// Hands the settings' app rules and preferred displays to the core.
-    func sendAppRules() {
-        send(.appRulesChanged(rules: settings.appRules, preferredDisplays: settings.preferredDisplays))
+    var ruleSettingsEvent: Event {
+        .appRulesChanged(rules: settings.appRules, preferredDisplays: settings.preferredDisplays)
     }
 
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
@@ -162,12 +161,52 @@ extension Engine {
 
     /// Writes the `fields` of the settings as they are now, after any write
     /// still in flight; the file keeps its own value of the other fields.
-    func writeSettings(_ fields: Set<SettingsField>) {
-        let settings = settings
+    func writeSettings(_ fields: Set<SettingsField>, schedulesRetry: Bool = true) {
+        let value = settings
+        let afterLaunch = state.isLaunched
         let previous = settingsWriting
-        settingsWriting = Task { [saveSettings] in
+        let runtime = writing
+        settingsWriting = Task {
             await previous?.value
-            await saveSettings(settings, fields)
+            await runtime?.value
+            // Settings may be edited before Accessibility is granted. Protect any startup conflict first.
+            if mirrors.files != nil, !mirrors.prepared { _ = await prepareVariantLaunch() }
+            guard !mirrors.blocked, await settleUncertainMirror() else { return }
+            var output = value
+            let durable = mirrors.durable
+            // The preceding runtime write may have made a rename durable after its original
+            // write failed. This save can publish that intent even if no mirror write was attempted.
+            let currentIntent = afterLaunch ? VariantMirror(state) : nil
+            var fields = fields.subtracting([.variants])
+            // An uncertain B write can hold runtime intent C back. A later Settings save retries
+            // through the event loop so C reaches runtime before its mirror can be published.
+            let newerIntent = afterLaunch && mirrors.needsRetry && currentIntent != durable
+            if newerIntent && schedulesRetry { enqueueMirrorRetry() }
+            if let durable, currentIntent == durable, durable != mirrors.confirmed {
+                fields.insert(.variants)
+                output.variants = durable.definitions
+                output.variantMirrorReceipt = mirrors.intentID
+            } else {
+                output.variants = mirrors.confirmed.definitions
+                output.variantMirrorReceipt = mirrors.confirmedReceipt
+            }
+            guard !fields.isEmpty else { return }
+            do {
+                try await saveSettings(output, fields)
+                if fields.contains(.variants), let durable {
+                    confirmVariantMirror(durable, receipt: output.variantMirrorReceipt)
+                    mirrors.needsRetry = false
+                }
+            } catch {
+                let preparationFailure = error as? SettingsWritePreparationFailure
+                reportMirrorProblem(
+                    "Settings write failed. Check settings.json access and retry.", preparationFailure?.cause ?? error)
+                if fields.contains(.variants) {
+                    mirrors.needsRetry = true
+                    mirrors.uncertain = preparationFailure == nil
+                    if schedulesRetry { scheduleMirrorRetry() }
+                }
+            }
         }
     }
 }

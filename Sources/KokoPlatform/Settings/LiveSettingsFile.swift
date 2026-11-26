@@ -2,6 +2,11 @@ import Foundation
 import KokoCore
 import os
 
+/// Reading, preparing or encoding a settings update failed before atomic replacement was attempted.
+struct SettingsWritePreparationFailure: Error {
+    let cause: any Error
+}
+
 /// `settings.json` next to `state.json`, in the folder named after the bundle
 /// id in Application Support (SW-32, SW-34). Read once at launch, so a change
 /// made outside koko needs a relaunch; koko writes it on each template or
@@ -83,16 +88,52 @@ package struct LiveSettingsFile: Sendable {
     /// Writes koko's value of `fields` atomically, off the caller's actor
     /// (SW-45). Every other entry is what the file holds now, so a hand edit
     /// made since launch survives (keys koko does not know are still dropped,
-    /// and hotkeys that do not decode are written as the default hotkeys);
-    /// a file that cannot be read or decoded gets `settings` whole. A
-    /// failure is logged and koko runs on with `settings`.
-    @concurrent package func save(_ settings: UserSettings, fields: Set<SettingsField>) async {
-        guard let data = try? Data(contentsOf: url), var onDisk = try? SettingsCodec.decode(data) else {
-            write(settings)
-            return
+    /// and invalid hotkeys take the defaults). A missing or undecodable file
+    /// gets the supplied settings. Other read errors, along with directory or
+    /// encoding failures, are reported before the atomic write begins.
+    @concurrent package func save(_ settings: UserSettings, fields: Set<SettingsField>) async throws {
+        let bytes: Data
+        do {
+            var output = settings
+            do {
+                let existing = try Data(contentsOf: url)
+                if var onDisk = try? SettingsCodec.decode(existing) {
+                    onDisk.take(fields, from: settings)
+                    output = onDisk
+                }
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+                // The Engine supplies the last safe variant projection for a whole-file write.
+            }
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            bytes = try SettingsCodec.encode(output)
+        } catch {
+            throw SettingsWritePreparationFailure(cause: error)
         }
-        onDisk.take(fields, from: settings)
-        write(onDisk)
+        try bytes.write(to: url, options: .atomic)
+    }
+
+    /// Re-read a write whose result is uncertain before the runtime file can supersede its durable intent.
+    @concurrent package func readVariantMirror() async throws -> (
+        definitions: [Int: [VariantDefinition]], receipt: UUID?
+    ) {
+        let decoded = try SettingsCodec.decodeReportingHotkeys(Data(contentsOf: url))
+        if let error = decoded.variantsError { throw error }
+        return (decoded.settings.variants, decoded.settings.variantMirrorReceipt)
+    }
+
+    /// Each conflict keeps its own exact pair of files. Partial copies remain available if the second copy fails.
+    @concurrent package func archiveVariantFiles() async throws -> URL {
+        let folder = url.deletingLastPathComponent()
+        let archive = folder.appending(path: "variant-recovery").appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        for source in [folder.appending(path: "state.json"), url] {
+            let bytes = try Data(contentsOf: source)
+            let target = archive.appending(path: source.lastPathComponent)
+            try bytes.write(to: target, options: .atomic)
+            guard try Data(contentsOf: target) == bytes else { throw CocoaError(.fileWriteUnknown) }
+        }
+        return archive
     }
 
     /// Keeps the file's bytes under the `.bad` name, replacing an older copy,

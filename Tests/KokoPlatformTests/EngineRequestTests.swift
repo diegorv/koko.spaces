@@ -46,7 +46,7 @@ struct EngineRequestTests {
     private func makeEngine(
         displays: [Display]? = nil, trustSource: FakeTrustSource = FakeTrustSource(initial: true),
         settings: UserSettings = UserSettings(),
-        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async -> Void = { _, _ in }
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async throws -> Void = { _, _ in }
     ) -> Engine {
         Engine(
             displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: windowSystem,
@@ -61,7 +61,7 @@ struct EngineRequestTests {
     private func launchedEngine(
         displays: [Display]? = nil, trustSource: FakeTrustSource = FakeTrustSource(initial: true),
         settings: UserSettings = UserSettings(),
-        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async -> Void = { _, _ in }
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async throws -> Void = { _, _ in }
     ) async -> Engine {
         let engine = makeEngine(
             displays: displays, trustSource: trustSource, settings: settings, saveSettings: saveSettings)
@@ -1824,6 +1824,77 @@ struct EngineRequestTests {
         #expect(!hud.announcements.contains(gathered))
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func `the gather request restores two arriving apps once each at their final accordion frames`() async throws {
+        let notes = BundleID(rawValue: "com.apple.Notes")
+        let notesBinding = LiveBinding(pid: 601, processStart: 6010, windowID: 21)
+        windowSystem.apps.append(
+            ObservedApp(
+                bundleID: notes, pid: 601, processStart: 6010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 21, frame: terminalFrame)
+                ])))
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        engine.send(.newWorkspace)
+        engine.send(.switchTo(WorkspaceID(rawValue: 1)))
+        for w in engine.state.windows.keys { engine.send(.sendWindow(w, to: WorkspaceID(rawValue: 2))) }
+        engine.send(.setBuildMode(true))
+        let shown = try #require(await engine.read { state, _ in state.workspaces.first })
+        let zone = try #require(shown?.arrangements[engine.state.currentConfiguration]?.zoneLayout?.zones.first)
+        engine.send(.setAccordion(.horizontal, zone: zone.id, on: laptop.id))
+        engine.send(.setAccordionPadding(20))
+        for app in [notes, BundleID(rawValue: "com.apple.Terminal")] {
+            engine.send(.seatApp(app, zone: 1, variant: 0, in: WorkspaceID(rawValue: 1)))
+        }
+        _ = await engine.read { _, _ in 0 }
+        await engine.waitForEffects()
+        let before = windowSystem.calls.count
+        _ = await engine.reply(
+            to: .variant(variant: "1", workspace: "1", gathers: true, isDryRun: false, ifRevision: nil), app: app)
+        await engine.waitForEffects()
+        let calls = moves(windowSystem.calls[before...])
+        #expect(calls.count == 2)
+        #expect(calls.contains(.restore(terminal11, Frame(x: 0, y: 33, width: 736, height: 949))))
+        #expect(calls.contains(.restore(notesBinding, Frame(x: 20, y: 33, width: 736, height: 949))))
+    }
+
+    @Test(arguments: [Int.min, -1, 0, 3, Int.max], [true, false])
+    func `an invalid seat zone returns the variant zones without changing state, files or windows`(
+        zone: Int, dryRun: Bool
+    ) async throws {
+        let saved = SavedSettings()
+        let engine = await launchedEngine(saveSettings: { settings, _ in saved.all.append(settings) })
+        defer { engine.finish() }
+        await engine.settingsWriting?.value
+        await engine.waitForEffects()
+        let state = engine.state
+        let calls = windowSystem.calls
+        let writes = file.writeCount
+        let saves = saved.all.count
+        let seat = CommandRequest.seat(
+            app: "com.apple.Notes", zone: zone, variant: nil, workspace: "1",
+            isDryRun: dryRun, ifRevision: nil)
+        guard case .request(let decoded) = CommandRequest.decode(line: try seat.line()) else {
+            Issue.record("seat request did not decode")
+            return
+        }
+        let reply = await engine.reply(to: decoded, app: app)
+        guard case .failure(let failure, _) = reply.outcome else {
+            Issue.record("expected a no-such-zone reply")
+            return
+        }
+        #expect(failure.code == .noSuchZone)
+        #expect(failure.choices == ["1", "2"])
+        await engine.settingsWriting?.value
+        await engine.waitForEffects()
+        #expect(engine.state == state)
+        #expect(file.writeCount == writes)
+        #expect(saved.all.count == saves)
+        #expect(windowSystem.calls == calls)
+    }
+
     /// The settings each save was handed, and the fields it was to write, in order.
     @MainActor
     private final class SavedSettings {
@@ -1990,6 +2061,88 @@ struct EngineRequestTests {
         saved.all = []
         saved.fields = []
         return engine
+    }
+
+    enum NumberChange: CaseIterable, Sendable { case reorder, renumber, delete }
+
+    @Test(.timeLimit(.minutes(1)), arguments: NumberChange.allCases)
+    func `a queued number change and CLI and Settings edits route the next window using the saved rules`(
+        change: NumberChange
+    ) async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let disk = LiveSettingsFile(folder: folder)
+        let external = OwnerDisplays.externalID
+        let mac = OwnerDisplays.macBookID
+        let three = WorkspaceID(rawValue: 3)
+        let settings = UserSettings(
+            appRules: [AppRule(app: chrome, workspace: 3, switch: true)],
+            preferredDisplays: [3: change == .delete ? mac : external])
+        let engine = await launchedEngine(
+            displays: OwnerDisplays.arrangementA, settings: settings,
+            saveSettings: { try await disk.save($0, fields: $1) })
+        defer { engine.finish() }
+        engine.send(.createWorkspace(name: "Hidden", display: external))
+        engine.send(.createWorkspace(name: "Spare", display: external))
+        engine.send(.switchTo(WorkspaceID(rawValue: 2), display: external))
+        engine.send(.focusDisplay(mac))
+        _ = await engine.read { _, _ in 0 }
+        await engine.waitForEffects()
+        let writes = file.writeCount
+        file.holdsWrites = true
+        engine.send(.rename(WorkspaceID(rawValue: 1), to: "Desk"))
+        await yield { file.writeCount > writes }
+        #expect(file.writeCount > writes)
+
+        let request: CommandRequest
+        switch change {
+        case .reorder:
+            engine.send(.reorderWorkspace(.right))
+            request = .ruleSet(app: chrome.rawValue, workspace: "3", switches: true, isDryRun: false, ifRevision: nil)
+        case .renumber:
+            engine.send(.renumberWorkspace(WorkspaceID(rawValue: 1), to: 2))
+            request = .ruleRemove(app: chrome.rawValue, isDryRun: false, ifRevision: nil)
+        case .delete:
+            engine.send(.delete(WorkspaceID(rawValue: 4), display: external, into: WorkspaceID(rawValue: 2)))
+            request = .prefer(workspace: "3", display: external.key, isDryRun: false, ifRevision: nil)
+        }
+        let queued = engine.queuedEventCount
+        let command = Task { await engine.reply(to: request, app: app) }
+        await yield { engine.queuedEventCount > queued }
+        engine.setAppRule(for: BundleID(rawValue: "com.apple.Notes"), workspace: 3)
+        if change == .reorder { engine.setAppRule(for: chrome, workspace: 1) }
+        windowSystem.apps.append(
+            ObservedApp(
+                bundleID: chrome, pid: 601, processStart: 6010,
+                activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(
+                        role: "AXWindow", subrole: "AXStandardWindow", windowID: 31,
+                        frame: Frame(x: 200, y: 100, width: 800, height: 500))
+                ])))
+        engine.send(.observed(await observation(displays: OwnerDisplays.arrangementA)))
+        file.release()
+        let reply = await command.value
+        guard case .mutation = reply.outcome else {
+            Issue.record("request was refused: \(reply)")
+            return
+        }
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+        await engine.waitForEffects()
+        let persisted = try SettingsCodec.decode(Data(contentsOf: disk.url))
+        #expect(persisted.appRules == engine.settings.appRules)
+        #expect(persisted.appRules == engine.state.appRules)
+        #expect(persisted.preferredDisplays == engine.state.preferredDisplays)
+        #expect(persisted.preferredDisplays[3] == external)
+        let key = try #require(engine.state.windows.values.first { $0.binding.windowID == 31 }?.key)
+        let owner = engine.state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id
+        let shouldSwitch = change != .renumber
+        #expect(owner == (shouldSwitch ? three : engine.state.desk.shown[mac]))
+        #expect((engine.state.desk.shown[external] == three) == shouldSwitch)
+        #expect(
+            windowSystem.calls.contains(.focus(LiveBinding(pid: 601, processStart: 6010, windowID: 31))) == shouldSwitch
+        )
     }
 
     @Test func `rule-set writes the app rules once and the core has them when the reply returns`() async throws {
@@ -2248,8 +2401,6 @@ struct EngineRequestTests {
 
         engine.send(.reorderWorkspace(.left))
         engine.setAppRule(for: spotify, workspace: 2)
-        _ = await engine.read { _, _ in 0 }
-        // The reorder's own `appRulesChanged` is queued behind the first read.
         let state = try #require(await engine.read { state, _ in state })
         await engine.settingsWriting?.value
 
@@ -2268,8 +2419,6 @@ struct EngineRequestTests {
 
         engine.send(.reorderWorkspace(.right))
         engine.setAppRule(for: spotify, workspace: 2)
-        _ = await engine.read { _, _ in 0 }
-        // The reorder's own `appRulesChanged` is queued behind the first read.
         let state = try #require(await engine.read { state, _ in state })
         await engine.settingsWriting?.value
 
