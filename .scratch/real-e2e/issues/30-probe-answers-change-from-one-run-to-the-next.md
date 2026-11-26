@@ -21,6 +21,12 @@ What to decide (owner):
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** resolved
 
 ## Comments
+
+- 2026-11-26, owner decisions:
+  1. Merge: a probe run replaces a fact only with an answer, never with "no answer". [Issue 39](39-a-probe-run-merges-into-the-committed-facts.md).
+  2. A lost scenario key still stops the run, as now (a lost key may have reached an app, D1 §4). No change; the canary's extra re-assert from Issue 29 stays. Since Issue 36 no key was lost in live run 2's last runs.
+  3. P07: investigate and fix the drags. [Issue 40](40-the-p07-drags-move-github-desktop-chrome-and-the-divider.md).
+  4. P05 "Doesn't fit": nothing to decide now. Issue 36 showed that the F-key hotkeys never reached koko, which explains "No zone 5". "Doesn't fit" passed in live run 2 (day01.c11).
