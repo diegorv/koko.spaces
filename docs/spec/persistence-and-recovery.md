@@ -180,6 +180,25 @@ Unnumbered workspaces keep their variants in `state.json` only. A `variants` ent
 
 Evidence: `Sources/KokoCore/Settings/VariantDefinition.swift`, `Sources/KokoCore/Settings/UserSettings+Codable.swift`, `Sources/KokoCore/Settings/SettingsCodec.swift`, `Sources/KokoCore/Workspace/WorkspaceState+VariantDefinitions.swift`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift`, `Sources/KokoPlatform/Engine/Engine+Variants.swift`, `Sources/KokoPlatform/Engine/Engine+Launch.swift`, `SettingsCodecTests."the variants are written by workspace number, each a name and its zones as fractions, in order"`, `SettingsCodecTests."variants that do not decode are none, the rest of the file read and the error reported"`, `VariantDefinitionsTests` (every case), `SettingsCodecTests."a variant definition's accordions round-trip, and one without the key has none"`, `SettingsCodecTests."a variant definition's seats round-trip as zone numbers and apps in order, and none leaves the key out"`, `SettingsCodecTests."a seat past the variant's zones, one with no apps and an app named twice are dropped, the first naming winning"`, `Sources/KokoCore/Settings/VariantSeat.swift`, `RelaunchTests."a relaunch starts every workspace on its first variant"`, `EngineVariantsTests."New, Rename and Delete, a template choice and a divider move each write exactly the variants"`, `EngineVariantsTests."nothing is written before the launch"`, `EngineVariantsTests."restoring defaults keeps the variants and does not write them"`, `LiveSettingsFileTests."a hand edit to another field made after launch survives a variants write"`, `EngineRuntimeStateTests."a runtime state with no variants, schema 3, is set aside and koko runs a first launch"`. The manual check after install (daily-workflow-gaps Issue 01, steps 5 to 7) is still open.
 
+### Recovering a variant mirror after an interrupted write
+
+Owner-approved contract for audit-hardening Issues 09 and 12. The runtime file records, by workspace identity and number, the last confirmed settings definitions and the latest intended definitions. Definitions include variant order, names, zones, accordion marks and seats. Compare decoded definitions so formatting and unrelated preferences cannot turn a stale mirror into an offline edit. On relaunch, keep first-variant selection.
+
+| Entry found in settings | Recovery |
+|---|---|
+| Matches the intended definition | Confirm it and retain all runtime arrangements. |
+| Matches the last confirmed definition, with a newer intent pending | Retain the runtime arrangement and repair the settings copy. |
+| Differs independently, with the same workspace holding the number | Archive both originals, then apply that entry using the supported offline-edit rules. Unedited entries keep their runtime memory. |
+| Differs independently and the number changed owners during the pending write | Archive both originals, retain each workspace's runtime arrangements, and report the number and recovery copies for manual reapplication. |
+
+If Dev was renamed Code and the settings write failed, a settings copy still named Dev is stale. Code keeps its placements on the disconnected ultrawide. If the owner independently changed Dev to Design with koko closed, Design wins for that same workspace after both files have been preserved. Use the whole edited entry for a deletion, reordered list, zone, accordion or seat edit. On an exchange of numbers 1 and 2, rewrite stale copies to match the new owners. Runtime arrangements follow workspace identity, including a workspace that loses its number.
+
+For existing files without reconciliation evidence, matching definitions establish a baseline. On disagreement preserve byte-for-byte copies of both originals in a new recovery location, report that location and apply the supported offline-edit behavior. If preservation fails, report the failure and leave both originals intact, including during delayed saves and quit. A first launch with settings alone uses those settings.
+
+Serialize mirror-changing runtime and settings writes. Persist the intent in runtime before writing its settings mirror. If A was confirmed, B was issued and C arrives, settle B before replacing its durable evidence with C. After confirmed B, C uses B as its base. After a definite failure without a write, C uses A. For an uncertain outcome, compare disk against the recorded definitions before advancing. Every settings write path, including retry and quit, observes this ordering and preserves unrelated fields.
+
+A failed mirror receives one coalesced delayed retry. Subsequent opportunities are the next settings save, next launch and one final attempt within the existing quit deadline. Repeated failure leaves durable pending evidence and reports the affected mirror. Normal write-before-window-effects ordering continues to apply.
+
 ### A second copy of koko never touches the file
 
 `safety` · `tested`

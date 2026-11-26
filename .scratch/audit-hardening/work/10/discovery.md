@@ -1,0 +1,6 @@
+# Issue 10 discovery
+
+- `WorkspaceState+Seats.swift:176` already selects eligible hidden members. At line 206, gather moves and snaps each immediately. The first restore can describe an incomplete stack. `WorkspaceState+Accordion.swift:26,81` sorts by window key and skips windows whose restore is already emitted.
+- Preserve selection and membership transfer through `moveMember`. Complete the destination membership/zone placements before calculating any gathered window's restore. Use the existing final stack geometry for each gathered window and the accordion pass for the affected existing members. Inspect visibility eligibility before computing frames for parked arrivals.
+- Start with two apps gathered into one accordion, seat order reversed relative to key order. Assert the expected final frames and restore count per key, then check vertical/horizontal and insertion before an already shown member. Retain ordinary-zone, repeat-gather, exclusions, single arrival, constrained padding and size-refusal controls.
+- Extend `GatherTests.swift:154,242,287` and the Engine request fixture in `EngineRequestTests.swift:1769` with a fake window-system assertion. Panel Gather and the CLI both submit the same event. Update gather/accordion behavior docs. Owner sign-off uses `presets-01`.
