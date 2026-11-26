@@ -82,3 +82,6 @@ Test first: none. This Issue builds nothing. Its checks are the live runs below.
 - 2026-11-26, run 4 (agent, unattended): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-002531-351f537/report.md`, git 351f537 (Issue 33 merged), verdict **FAIL** in 45.1 s. build-01 CHECK (planned c10 only); day-01 FAIL at step 5.
   - Day-01 step 5: `koko send 3 --window 8` moved VS Code to Dev, but `kh windows focus` on it left the MacBook focused. Filed as [Issue 34](34-after-koko-send-focusing-vs-code-on-the-aw-leaves-the-macbook-focused.md), to classify.
   - This run's VS Code (pid 1578) was left running again ([Issue 32](32-a-vs-code-the-suite-opened-stays-after-a-failed-run.md), being fixed); the agent quit it.
+
+- 2026-11-26, run 5 (agent, unattended): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-004411-a0be800/report.md`, git a0be800 (Issues 32 and 34 merged), verdict **FAIL** in 35.5 s. build-01 CHECK (planned c10 only); day-01 FAIL at step 5. Teardown: "the apps the suite launched: 1 quit, 2 already gone", every Leftovers line "none", no VS Code left (Issue 32 holds live).
+  - Day-01 step 5: the hand-over to the AW worked (Issue 34 holds), but the zone key to VS Code was refused `focus_unreadable`: harness bug, [Issue 35](35-kh-cannot-read-the-focus-of-an-electron-window-so-a-key-to-vs-code-is-refused.md).
