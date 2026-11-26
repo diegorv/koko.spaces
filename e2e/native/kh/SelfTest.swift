@@ -57,6 +57,8 @@ private let paceRule =
     "drag step i ends at i+1 step-ms from the first step: its window reads start that read cost before its end, and an overrun step sleeps nothing"
 private let followRule =
     "the window follows when its origin moved by the cursor's delta, give or take the last step and 2 pt, after 3 steps, and an edge drag needs a size change over 2 pt"
+private let edgeCheckRule =
+    "an edge drag checks its resize at the first step from step 3 that ends 48 ms (3 default steps) after the first dragged step, else at the last step"
 private let neighbourRule =
     "an edge drag's neighbours are the other layer-0 windows within 6 pt of the press, and one listed before the target is in front of it"
 private let ownerRule =
@@ -239,6 +241,15 @@ func runSelfTest() -> [String: Any] {
     t.expect("\(followRule): resized by 3", true, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 803, height: 600)))
     t.expect("\(followRule): taller by 3", true, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 800, height: 597)))
     t.expect("\(followRule): resized by 2", false, edgeResized(startSize: CGSize(width: 800, height: 600), size: CGSize(width: 802, height: 598)))
+
+    // Probe run 1d (2026-11-25), P14 at --step-ms 8: checked at step 3, about 15 ms after the cursor started to
+    // move, window 1 had not resized yet; the default pacing's drags (checked at 48 ms) resized.
+    t.expect("\(edgeCheckRule): default pacing, step 3", 2, edgeCheckStep(followAfter: 3, stepMs: 16, stepCount: 24))
+    t.expect("\(edgeCheckRule): step-ms 8, step 6", 5, edgeCheckStep(followAfter: 3, stepMs: 8, stepCount: 24))
+    t.expect("\(edgeCheckRule): step-ms 32, still step 3", 2, edgeCheckStep(followAfter: 3, stepMs: 32, stepCount: 24))
+    t.expect("\(edgeCheckRule): follow-after 5 at step-ms 8 waits 80 ms", 9, edgeCheckStep(followAfter: 5, stepMs: 8, stepCount: 24))
+    t.expect("\(edgeCheckRule): a drag too short for 48 ms checks its last step", 3, edgeCheckStep(followAfter: 3, stepMs: 8, stepCount: 4))
+    t.expect("\(edgeCheckRule): step-ms 0 checks the last step", 23, edgeCheckStep(followAfter: 3, stepMs: 0, stepCount: 24))
 
     // Probe run 1c (2026-11-25), P14: window 1 ends at x 718, window 2 sits flush from there and was zoned last,
     // koko's border (layer 3) outlines window 2, and the press is 2 pt inside window 1's right edge.

@@ -6,8 +6,14 @@ import { doesNotFitOnOwnerWindow, hudAnswer, watch } from "./probes/p05-hud-text
 import { p06, statusItems } from "./probes/p06-status-item-per-display";
 import { p11 } from "./probes/p11-chrome-new-window-in-owners-chrome";
 import { AppRefused, AppStepFailed } from "../drivers/apps";
-import { dividerDrag } from "./probes/p14-drag-pacing-near-divider";
-import type { KhDragPlan } from "../drivers/kh-types";
+import { dividerDrag, p14 } from "./probes/p14-drag-pacing-near-divider";
+import type { KhDragPlan, KhGrabKind, KhRect } from "../drivers/kh-types";
+import { catalog, type AppKey } from "../drivers/app-catalog";
+import type { OwnedApp, OwnedWindow } from "../drivers/registry";
+import { displayAt, mainWindow } from "./kit";
+import { p07 } from "./probes/p07-grab-points-per-app";
+import { p09 } from "./probes/p09-minimum-widths";
+import { p10 } from "./probes/p10-where-apps-reopen";
 
 // The shape `agent-desktop snapshot --app koko.spaces --surface menu-bar-extras -i --include-bounds` returned on
 // the owner's Mac (live run 1, 2026-11-24): the item under a root menu, and every menu row with bounds too.
@@ -62,6 +68,133 @@ function p06Ctx(bar: AxNode, menu: AxNode, clickFails = false) {
   const koko = { ping: async () => ({ pid: 19491 }) };
   return { calls, ctx: { proc, kh, koko, clock: new FakeClock(0) } as unknown as ProbeContext };
 }
+
+type FakeWin = { id: number; pid: number; app: AppKey; title: string | null; frame: KhRect; from: number; until: number; strip?: boolean };
+
+/**
+ * The desk as probe run 1d (2026-11-25) left it for P07, P09 and P10. A launch reads the windows it sees at once
+ * and registers them for 250 ms. A launched ChatGPT shows a titled 1920×30 strip at the AW's top-left, listed
+ * before its window and alive as long as the app (P10 read it as ChatGPT's frame, which AX does not resize); its
+ * window comes 100 ms in; an Electron app replaces its first window 200 ms in. So the id a launch read
+ * is gone when a probe moves it. An app reopens its window where it last was; AX keeps ChatGPT at 480 pt and Chrome
+ * at 500 pt. `owner` windows are there from the start, in apps the owner runs.
+ */
+function run1dDesk(o: { running: AppKey[]; owner?: { app: AppKey; frame: KhRect }[] }) {
+  const clock = new FakeClock(0);
+  const calls: string[] = [];
+  const wins: FakeWin[] = [];
+  const saved = new Map<AppKey, KhRect>();
+  const minW: Partial<Record<AppKey, number>> = { chatgpt: 480, chrome: 500 };
+  const running = new Map<number, AppKey>();
+  const owned: OwnedApp[] = [];
+  let nextId = 428_590;
+  let nextPid = 30;
+  const live = (w: FakeWin) => clock.now() >= w.from && clock.now() < w.until;
+  const add = (app: AppKey, pid: number, title: string, frame: KhRect, from: number, until = Infinity) => {
+    const w: FakeWin = { id: nextId++, pid, app, title, frame, from, until };
+    wins.push(w);
+    return w;
+  };
+  const startApps = o.running.map((app) => {
+    const pid = nextPid++;
+    running.set(pid, app);
+    return { bundleId: catalog[app].bundleId, pid, lstart: "owner" };
+  });
+  const pidOf = (app: AppKey) => [...running].find(([, a]) => a === app)?.[0];
+  for (const w of o.owner ?? []) add(w.app, pidOf(w.app) as number, catalog[w.app].name, w.frame, 0);
+  const open = (app: AppKey, pid: number) => {
+    const t = clock.now();
+    const at = saved.get(app) ?? { x: 100, y: 100, w: 1200, h: 800 };
+    const name = catalog[app].name;
+    if (app === "chatgpt") {
+      add(app, pid, name, { x: -242, y: -1080, w: 1920, h: 30 }, t).strip = true;
+      add(app, pid, name, at, t + 100);
+    } else if (catalog[app].tech === "electron") {
+      add(app, pid, name, at, t, t + 200);
+      add(app, pid, name, at, t + 200);
+    } else add(app, pid, name, at, t);
+  };
+  const start = (app: AppKey): OwnedApp => {
+    const a: OwnedApp = { app, pid: nextPid++, lstart: "suite", launchedBySuite: true };
+    running.set(a.pid, app);
+    owned.push(a);
+    return a;
+  };
+  const find = (id: number, what: string) => {
+    const w = wins.find((x) => x.id === id && live(x));
+    if (w === undefined) throw new Error(`kh windows ${what} failed: not found`);
+    return w;
+  };
+  const kh = {
+    displays: async () => displays,
+    appList: async () => [...running].map(([pid, app]) => ({ pid, bundle: catalog[app].bundleId, name: catalog[app].name, activationPolicy: "regular" })),
+    windows: async (q: { pid?: number; titles?: boolean } = {}) =>
+      wins
+        .filter((w) => live(w) && (q.pid === undefined || w.pid === q.pid))
+        .map((w) => ({ id: w.id, pid: w.pid, bundle: catalog[w.app].bundleId, layer: 0, onscreen: true, alpha: 1, frame: w.frame, ...(q.titles === true ? { title: w.title } : {}) })),
+    frame: async (id: number) => ({ id, frame: find(id, `frame ${id}`).frame, minimized: false, axFound: true }),
+    setFrame: async (id: number, r: { x: number; y: number; w?: number; h?: number }) => {
+      const w = find(id, `set-frame ${id} ${r.x} ${r.y} ${r.w} ${r.h}`);
+      if (w.strip === true) return w.frame;
+      w.frame = { x: r.x, y: r.y, w: Math.max(r.w ?? w.frame.w, minW[w.app] ?? 0), h: r.h ?? w.frame.h };
+      saved.set(w.app, w.frame);
+      return w.frame;
+    },
+    // A hit test at a point on no display finds nothing.
+    grab: async (id: number, kind: KhGrabKind, electron: boolean) => {
+      const w = find(id, `grab ${id} --kind ${kind}${electron ? " --electron" : ""}`);
+      const on = displayAt(displays, w.frame) !== undefined;
+      return { point: on ? { x: w.frame.x + w.frame.w / 2, y: w.frame.y + 12 } : null, role: on ? "AXWindow" : null, subrole: null, tried: [], manualAccessibilitySet: electron };
+    },
+    drag: async (plan: KhDragPlan) => ({ ok: true, followed: true, timeline: [], droppedFrame: find(plan.window, "drag").frame, shiftPhases: [] }),
+  };
+  const end = (pid: number) => {
+    for (const w of wins) if (w.pid === pid && live(w)) w.until = clock.now();
+  };
+  const apps = {
+    launch: async (app: AppKey) => {
+      calls.push(`launch ${app}`);
+      const a = start(app);
+      open(app, a.pid);
+      const seen = wins.filter((w) => w.pid === a.pid && live(w));
+      clock.advance(250);
+      return { app: a, windows: seen.map((w) => ({ app, cg: w.id, pid: a.pid, lstart: a.lstart, title: w.title ?? "", cameWithLaunch: true })) };
+    },
+    newWindow: async (app: AppKey, name: string): Promise<OwnedWindow> => {
+      calls.push(`newWindow ${app}`);
+      const pid = pidOf(app) ?? start(app).pid;
+      const w = add(app, pid, `koko-e2e-${name}`, { x: -182, y: -995, w: 900, h: 700 }, clock.now());
+      return { app, cg: w.id, pid, lstart: "x", title: w.title ?? "", cameWithLaunch: false };
+    },
+    closeWindow: async (w: OwnedWindow) => {
+      calls.push(`close ${w.app} ${w.cg}`);
+      find(w.cg, "close").until = clock.now();
+      return "closed";
+    },
+    quitOwned: async (a: OwnedApp) => {
+      calls.push(`quit ${a.app}`);
+      end(a.pid);
+      running.delete(a.pid);
+      return "quit";
+    },
+    reopen: async (app: AppKey) => {
+      calls.push(`reopen ${app}`);
+      const pid = nextPid++;
+      running.set(pid, app);
+      open(app, pid);
+      return "reopened";
+    },
+    owned: () => owned.filter((a) => running.has(a.pid)),
+  };
+  const registry = { registerApp: async (app: AppKey, pid: number) => ({ app, pid, lstart: "suite", launchedBySuite: true }) };
+  // koko tracks a launched app's window 300 ms after the launch.
+  const koko = { waitState: async () => (clock.advance(300), { ok: true, value: { workspaces: [] } }) };
+  const ctx = { kh, apps, registry, koko, clock, startApps, ownerMoves: [] as string[], shared: new Map(), answers: new Map() } as unknown as ProbeContext;
+  return { ctx, calls };
+}
+
+const reopenableBut = (...launched: AppKey[]): AppKey[] =>
+  (["github-desktop", "whatsapp", "kokobrain", "todoist", "kitty", "claude", "chatgpt", "chrome"] as AppKey[]).filter((a) => !launched.includes(a));
 
 describe("probe bodies", () => {
   test("P06 presses the item the snapshot lists even off every display, and records its bounds and display as read", async () => {
@@ -190,6 +323,56 @@ describe("probe bodies", () => {
     expect(calls).toEqual(["focus 41", "drag 41 edge from 716 step-ms 8"]);
   });
 
+  test("P14 reads koko's fraction from zone 1's width, which koko gives as a fraction of the display", async () => {
+    // Probe run 1d (2026-11-25): the 0.40 drag left zone 1 at width 0.4010 and AX at 0.401, yet the answer said 0.
+    const widths: Record<number, number> = { 0.4: 0.401, 0.49: 0.5, 0.345: 0.3333 };
+    let zone1 = 0.5;
+    const vis = displays[1]?.visible as KhRect;
+    const state = () => ({
+      displays: [
+        { id: "MB#1", isMain: true, name: "Built-in Retina Display", activeWorkspace: 1, visibleFrame: { x: 0, y: 33, width: 1470, height: 923 } },
+        { id: "AW#1", isMain: false, name: "AW2724HF", activeWorkspace: 9, visibleFrame: { x: -242, y: -1055, width: 1920, height: 1055 } },
+      ],
+      workspaces: [
+        {
+          id: 9,
+          number: 3,
+          windows: [{ key: 71, windowID: 501, placement: "zone" }, { key: 72, windowID: 502, placement: "zone" }],
+          zones: [{ number: 1, display: "AW#1", x: 0, width: zone1 }, { number: 2, display: "AW#1", x: zone1, width: 1 - zone1 }],
+        },
+      ],
+    });
+    const frameOf = (id: number): KhRect => (id === 501 ? { x: vis.x, y: -996, w: zone1 * vis.w, h: 929 } : { x: vis.x + zone1 * vis.w, y: -996, w: (1 - zone1) * vis.w, h: 929 });
+    const koko = {
+      state: async () => state(),
+      newWorkspace: async () => undefined,
+      ping: async () => ({ pid: 900 }),
+      waitState: async () => ({ ok: true, value: state() }),
+      template: async () => (zone1 = 0.5),
+      zone: async () => undefined,
+    };
+    const kh = {
+      displays: async () => displays,
+      frame: async (id: number) => ({ id, frame: frameOf(id), minimized: false, axFound: true }),
+      focus: async () => undefined,
+      drag: async (plan: KhDragPlan) => {
+        const target = Object.keys(widths).map(Number).find((t) => Math.abs(vis.x + t * vis.w - plan.to.x) < 1) as number;
+        zone1 = widths[target] as number;
+        return { ok: true, followed: true, timeline: [], droppedFrame: frameOf(501), shiftPhases: [] };
+      },
+      grab: async () => ({ point: null, role: null, subrole: null, tried: [], manualAccessibilitySet: false }),
+    };
+    let cg = 500;
+    const apps = { newWindow: async (app: string) => ({ app, cg: ++cg, pid: 77, lstart: "x", title: "", cameWithLaunch: false }), closeWindow: async () => "closed" };
+    const events = { mark: () => 0, slice: () => [] };
+    const ctx = { koko, kh, apps, events, clock: new FakeClock(0), shared: new Map() } as unknown as ProbeContext;
+    const a = await p14.run(ctx);
+    const drags = a.facts.drags as { pacing: string; target: number; kokoFraction: number; axFraction: number }[];
+    expect(drags[0]).toMatchObject({ pacing: "default", target: 0.4, kokoFraction: 0.401, axFraction: 0.401 });
+    expect(drags.map((d) => d.kokoFraction)).toEqual([0.401, 0.5, 0.333, 0.401, 0.5, 0.333]);
+    expect(a.summary.startsWith("default 0.4 → 0.401; default 0.49 → 0.5; default 0.345 → 0.333; step-ms 8 0.4 → 0.401")).toBe(true);
+  });
+
   test("P11 opens one window in the owner's Chrome, records its id, display and whether AppleScript sees it, and closes only it", async () => {
     const clock = new FakeClock(1_000);
     const calls: string[] = [];
@@ -252,5 +435,71 @@ describe("probe bodies", () => {
     expect(a.facts).toMatchObject({ chromeWasRunning: false, ms: 2_000 });
     expect(calls).toEqual(["newWindow", "close 7002", "quit 93"]);
     expect(shared.get("launchToStateMs")).toEqual({ chrome: [2_000] });
+  });
+
+  test("P10 moves and reads each app's main window, not the first window the launch or the reopen showed", async () => {
+    // Run 1d: ChatGPT "reopened at AW2724HF -242,-1080 1920×30" (its strip); Claude's set-frame "failed: not found".
+    const { ctx, calls } = run1dDesk({ running: reopenableBut("claude", "chatgpt") });
+    const a = await p10.run(ctx);
+    const there = { movedTo: "-182,-995 800×600", reopenedAt: "AW2724HF -182,-995 800×600", sameFrame: true };
+    expect(a.facts).toEqual({ claude: there, chatgpt: there });
+    expect(a.summary).toBe("Claude at AW2724HF -182,-995 800×600; ChatGPT at AW2724HF -182,-995 800×600");
+    expect(calls).toEqual(["launch claude", "quit claude", "reopen claude", "quit claude", "launch chatgpt", "quit chatgpt", "reopen chatgpt", "quit chatgpt"]);
+  });
+
+  test("mainWindow picks the largest titled window of a pid, whatever the order, and follows a replaced id", async () => {
+    const clock = new FakeClock(0);
+    const win = (id: number, title: string | null, w: number, h: number) => ({ id, pid: 5, bundle: "x", layer: 0, onscreen: true, alpha: 1, frame: { x: 0, y: 0, w, h }, ...(title === null ? {} : { title }) });
+    const strip = win(1, "ChatGPT", 1920, 30);
+    const untitledBig = win(2, null, 2000, 1200);
+    // The main window has id 3 on the first read, then the app replaces it with id 4.
+    let reads = 0;
+    const kh = { windows: async () => [strip, untitledBig, win(reads++ === 0 ? 3 : 4, "ChatGPT", 1200, 800)] };
+    // The strip is listed first and stays; an untitled window is larger than the main one; neither is picked.
+    expect((await mainWindow({ kh, clock } as never, 5))?.id).toBe(4);
+    // An untitled window alone is no main window.
+    const only = { windows: async () => [untitledBig] };
+    expect(await mainWindow({ kh: only, clock } as never, 5, 1_000)).toBeNull();
+  });
+
+  test("P09 measures ChatGPT's main window and a window it opens in the owner's Chrome, then closes only that window", async () => {
+    // Run 1d: Chrome "not measured: the owner's Google Chrome was running at the start"; ChatGPT's set-frame on its
+    // 30 pt strip "failed: not found". Run 1c read ChatGPT 480 and Chrome 500.
+    const { ctx, calls } = run1dDesk({ running: reopenableBut("chatgpt") });
+    const a = await p09.run(ctx);
+    expect(a.facts).toMatchObject({ chatgpt: 480, chrome: 500 });
+    expect(a.catalog).toEqual({ apps: { chatgpt: { minWidth: 480 }, chrome: { minWidth: 500 } } });
+    // The owner's Chrome is never quit.
+    expect(calls).toEqual(["launch chatgpt", "quit chatgpt", "newWindow chrome", "close chrome 428592"]);
+  });
+
+  test("P09 quits the Chrome its new window started", async () => {
+    const { ctx, calls } = run1dDesk({ running: reopenableBut("chrome") });
+    const a = await p09.run(ctx);
+    expect(a.facts).toMatchObject({ chrome: 500 });
+    expect(calls).toEqual(["newWindow chrome", "close chrome 428590", "quit chrome"]);
+  });
+
+  test("P07 grabs a window it opens in the owner's Chrome, the replaced VS Code window, and records an owner window off every display as off screen", async () => {
+    // Run 1d: Chrome, WhatsApp and KokoBrain answered `point: null`; VS Code's grab "failed: not found".
+    const { ctx, calls } = run1dDesk({
+      running: ["herdr", "github-desktop", "chrome", "kokobrain", "whatsapp", "todoist", "claude"],
+      owner: [
+        { app: "herdr", frame: { x: -242, y: -996, w: 960, h: 929 } },
+        { app: "chrome", frame: { x: 1677, y: -900, w: 1200, h: 800 } },
+        { app: "whatsapp", frame: { x: 1677, y: -900, w: 900, h: 700 } },
+        { app: "whatsapp", frame: { x: 100, y: 120, w: 900, h: 700 } },
+        { app: "kokobrain", frame: { x: 1677, y: -900, w: 800, h: 600 } },
+      ],
+    });
+    const a = await p07.run(ctx);
+    expect(a.facts["chrome titlebar"]).toMatchObject({ window: "suite", role: "AXWindow", followed: true });
+    expect(a.facts["vscode titlebar"]).toMatchObject({ window: "suite", role: "AXWindow", followed: true });
+    expect(a.facts["herdr titlebar"]).toMatchObject({ window: "owner (read only)", role: "AXWindow" });
+    // An owner window on a display is read before one off screen.
+    expect(a.facts["whatsapp titlebar"]).toMatchObject({ window: "owner (read only)", role: "AXWindow" });
+    expect(a.facts["kokobrain titlebar"]).toBe("off screen: the owner's KokoBrain window is at 1677,-900 800×600, on no display (koko parks a hidden workspace's windows there), so a hit test finds nothing there");
+    // Only the suite's Chrome window is closed; the VS Code and kitty the probe started are quit.
+    expect(calls.filter((c) => c.startsWith("close") || c.startsWith("quit"))).toEqual([expect.stringMatching(/^close chrome /), expect.stringMatching(/^close kitty /), "quit vscode", "quit kitty"]);
   });
 });

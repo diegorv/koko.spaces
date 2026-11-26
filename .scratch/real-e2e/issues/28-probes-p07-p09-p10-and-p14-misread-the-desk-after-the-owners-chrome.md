@@ -26,3 +26,7 @@ Then run `E2E_LIVE=1 bun run e2e:probe` on the owner's Mac. If P07, P09, P10 and
 **Status:** ready-for-agent
 
 ## Comments
+
+- 2026-11-25, deliver, branch `issue/28-probes-p07-p09-p10-and-p14-misread-the-desk-after-the-owners-chrome`. P07 grabs suite windows in Chrome and VS Code and names off-screen owner windows; P09 measures ChatGPT's main window and a window in the owner's Chrome; P10 moves and reads each app's main window; P14 reads koko's fraction as zone 1's width; kh's edge drag checks its resize after 48 ms. The fake desk keeps ChatGPT's 1920x30 strip alive with the app, and a direct `mainWindow` test covers the strip rule. Reviews: round 1 CHANGES_REQUESTED, a fix round ran, round 2 APPROVED. Round 2's minor (Todoist strip in the fake) was rejected: no test launches Todoist in the fake. Full suite at 7984632e: exit 0 (Swift 443 and 1312 tests passed, bun 332 pass 0 fail, typecheck clean). `relay review-ticks` exited 1 ("no acceptance criteria in this file"), so nothing was ticked and the status line was left as it was. Still the owner's: run `E2E_LIVE=1 bun run e2e:probe` live and commit the regenerated `probed.md` and `app-catalog.probed.ts`.
+  - not fixed (nit): the Issue has no `- [ ]` criteria, so the checklist above is empty, and `relay review-lint` on this file prints `relay: no acceptance criteria in .scratch/real-e2e/issues/28-probes-p07-p09-p10-and-p14-misread-the-desk-after-the-owners-chrome.md` (exit 1). Fix: none for delivery. Later Issues should list their criteria as `- [ ]` lines.
+  - These nits are not tracked further.

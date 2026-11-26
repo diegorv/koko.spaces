@@ -69,7 +69,8 @@ export const p14: Probe = {
               pacing: pacing.name,
               target,
               zone1: z1 ?? null,
-              kokoFraction: z1 === undefined ? null : Math.round((z1.width / aw.k.visibleFrame.width) * 1000) / 1000,
+              // koko's zone widths are already fractions of the display.
+              kokoFraction: z1 === undefined ? null : Math.round(z1.width * 1000) / 1000,
               axFraction: Math.round(((after.x + after.w - vis.x) / vis.w) * 1000) / 1000,
               droppedEdge: d.droppedFrame === null ? null : d.droppedFrame.x + d.droppedFrame.w,
               plannedEdge: to.x,

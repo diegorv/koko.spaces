@@ -112,6 +112,16 @@ func edgeResized(startSize: CGSize, size: CGSize) -> Bool {
     abs(size.width - startSize.width) > 2 || abs(size.height - startSize.height) > 2
 }
 
+/// `--step-ms`'s default, the pacing `--follow-after` counts its steps in.
+let defaultStepMs = 16
+
+/// The step (0-based) at which an edge drag checks its resize: the first one, not before step `followAfter`, that
+/// ends as long after the first dragged step as `followAfter` default steps do, else the last step. A window
+/// needs that time to start resizing: at --step-ms 8, step 3 came too soon (probe run 1d, P14).
+func edgeCheckStep(followAfter: Int, stepMs: Int, stepCount: Int) -> Int {
+    (0..<stepCount).first { $0 >= followAfter - 1 && ($0 + 1) * stepMs >= followAfter * defaultStepMs } ?? stepCount - 1
+}
+
 /// How far past its bounds a window may take a press as a resize: koko's `DragTuning.resizeMargin`.
 let resizeMargin: CGFloat = 6
 
@@ -171,7 +181,7 @@ func parseDrag(_ argv: [String]) throws -> DragOptions {
         guard n >= 0 else { throw KhExit.usage("--\(name) cannot be negative") }
         return n
     }
-    let stepMs = try ms("step-ms", 16)
+    let stepMs = try ms("step-ms", defaultStepMs)
     let dwellMs = try ms("dwell-ms", 250)
     let followAfter = try ms("follow-after", 3)
     guard firstStep > 4, maxStep > 0, followAfter > 0 else {

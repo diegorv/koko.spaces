@@ -3,7 +3,7 @@
 import { until } from "../../core/poll";
 import { catalog, type AppKey } from "../../drivers/app-catalog";
 import type { OwnedApp } from "../../drivers/registry";
-import { displayAt, errorText, frameOn, noAnswer, rectText, settledFrame, suiteLaunchable, type CatalogAnswer, type Probe, type ProbeContext } from "../kit";
+import { displayAt, errorText, frameOn, mainWindow, noAnswer, rectText, settledFrame, suiteLaunchable, type CatalogAnswer, type Probe, type ProbeContext } from "../kit";
 
 // Not VS Code: a bare `open -b` runs it on the owner's profile and could restore the owner's recent windows (R3 S4).
 const reopenable: AppKey[] = ["github-desktop", "whatsapp", "claude", "chatgpt", "kokobrain", "todoist", "kitty"];
@@ -31,9 +31,9 @@ async function reopenOne(ctx: ProbeContext, app: AppKey): Promise<{ fact: unknow
   recordLaunch(ctx, app, await msToState(ctx, first.app.pid, started).catch(() => null));
   let second: OwnedApp | null = null;
   try {
-    const w = first.windows[0];
-    if (w === undefined) return { fact: "no answer: the launch showed no window", at: null };
-    const placed = await ctx.kh.setFrame(w.cg, frameOn(aw, 800, 600));
+    const w = await mainWindow(ctx, first.app.pid);
+    if (w === null) return { fact: "no answer: the launch showed no main window", at: null };
+    const placed = await ctx.kh.setFrame(w.id, frameOn(aw, 800, 600));
     await ctx.apps.quitOwned(first.app);
     const reopenedAt = ctx.clock.now();
     await ctx.apps.reopen(app);
@@ -45,9 +45,9 @@ async function reopenOne(ctx: ProbeContext, app: AppKey): Promise<{ fact: unknow
     if (!pid.ok) return { fact: "no answer: open -b started no new process within 15 s", at: null };
     second = await ctx.registry.registerApp(app, pid.value);
     recordLaunch(ctx, app, await msToState(ctx, pid.value, reopenedAt).catch(() => null));
-    const win = await until(async () => (await ctx.kh.windows({ pid: pid.value })).find((x) => x.layer === 0), { everyMs: 250, capMs: 15_000, what: `a ${row.name} window`, clock: ctx.clock });
-    if (!win.ok) return { fact: "no answer: the reopened app showed no window", at: null };
-    const frame = await settledFrame(ctx, win.value.id);
+    const win = await mainWindow(ctx, pid.value);
+    if (win === null) return { fact: "no answer: the reopened app showed no main window", at: null };
+    const frame = await settledFrame(ctx, win.id);
     const on = displayAt(displays, frame)?.name ?? "no display";
     const at = `${on} ${rectText(frame)}`;
     return { fact: { movedTo: rectText(placed), reopenedAt: at, sameFrame: rectText(placed) === rectText(frame) }, at };
@@ -59,7 +59,8 @@ async function reopenOne(ctx: ProbeContext, app: AppKey): Promise<{ fact: unknow
 export const p10: Probe = {
   id: "P10",
   question: "Where each app reopens",
-  records: "For each app the suite launched itself: AX-move its window to the AW, quit it, `open -b` it. Record which display and frame it reopens at",
+  records:
+    "For each app the suite launched itself: AX-move its main window (the largest titled one, once it holds still) to the AW, quit it, `open -b` it. Record which display and frame its main window reopens at",
   consumers: ["14", "10", "12", "15"],
   touches: ["suite-windows", "koko-state"],
   async run(ctx) {

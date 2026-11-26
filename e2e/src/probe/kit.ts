@@ -8,7 +8,7 @@ import { catalog } from "../drivers/app-catalog";
 import { isProtected, type Apps } from "../drivers/apps";
 import type { Desktop } from "../drivers/desktop";
 import type { Kh } from "../drivers/kh";
-import type { KhDisplay, KhRect } from "../drivers/kh-types";
+import type { KhDisplay, KhRect, KhWindow } from "../drivers/kh-types";
 import type { Koko } from "../drivers/koko";
 import type { Registry, StartApp } from "../drivers/registry";
 import type { Events } from "../oracles/events";
@@ -100,6 +100,21 @@ export const sameRect = (a: KhRect, b: KhRect, tol = 1): boolean =>
 export async function settledFrame(ctx: Pick<ProbeContext, "kh" | "clock">, id: number): Promise<KhRect> {
   const r = await stable(async () => (await ctx.kh.frame(id)).frame, { reads: 3, everyMs: 150, capMs: 2_000, same: (a, b) => sameRect(a, b), what: `window ${id}'s frame to settle`, clock: ctx.clock });
   return r.ok ? r.value : (r.last ?? (await ctx.kh.frame(id)).frame);
+}
+
+/**
+ * The app's main window: its largest titled layer-0 window, once the same window holds the same frame over three
+ * reads 150 ms apart, or null at the cap. Not the first window a launch reads: ChatGPT first shows a 1920×30
+ * strip, and an Electron app replaces its first window, whose id is gone by the time a probe moves it (run 1d).
+ */
+export async function mainWindow(ctx: Pick<ProbeContext, "kh" | "clock">, pid: number, capMs = 15_000): Promise<KhWindow | null> {
+  const read = async () =>
+    (await ctx.kh.windows({ pid, titles: true }))
+      .filter((w) => w.layer === 0 && (w.title ?? "") !== "")
+      .reduce<KhWindow | null>((best, w) => (best === null || w.frame.w * w.frame.h > best.frame.w * best.frame.h ? w : best), null);
+  const same = (a: KhWindow | null, b: KhWindow | null) => a !== null && b !== null && a.id === b.id && sameRect(a.frame, b.frame);
+  const r = await stable(read, { reads: 3, everyMs: 150, capMs, same, what: `pid ${pid}'s main window`, clock: ctx.clock });
+  return r.ok ? r.value : null;
 }
 
 /** The external AW2724HF in koko's state, or the first display that is not main. */

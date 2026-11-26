@@ -112,7 +112,10 @@ private func mouseDrag(_ o: DragOptions) throws -> [String: Any] {
     sleepMs(o.downMs)
     if o.shift == .hold { try setShift(true) }
     try post(mouseEvent(.leftMouseDown, at: o.from, flags: flags))
-    let checkAt = min(o.followAfter, o.steps.count) - 1
+    let checkAt =
+        o.kind == .edge
+        ? edgeCheckStep(followAfter: o.followAfter, stepMs: o.stepMs, stepCount: o.steps.count)
+        : min(o.followAfter, o.steps.count) - 1
     let pacedFrom = monotonicMs()
     // The reads run at the end of each step, so the window has had the step to follow; they start what the
     // last ones cost before the step ends, and the step still takes step-ms.

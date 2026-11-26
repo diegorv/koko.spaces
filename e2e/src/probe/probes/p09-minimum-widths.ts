@@ -1,8 +1,9 @@
-// P09: the width each app settles on when AX asks for 300 pt. Todoist, ChatGPT and Chrome are read on windows
-// the suite launched; the owner's WhatsApp and Herdr windows are resized and put back in the same probe.
+// P09: the width each app settles on when AX asks for 300 pt. Todoist and ChatGPT are read on the main window of
+// an app the suite launched, Chrome on a window the suite opened (in the owner's Chrome when it runs); the owner's
+// WhatsApp and Herdr windows are resized and put back in the same probe.
 import { catalog, type AppKey } from "../../drivers/app-catalog";
-import type { OwnedApp } from "../../drivers/registry";
-import { errorText, settledFrame, suiteLaunchable, withOwnerFrame, type CatalogAnswer, type Probe, type ProbeContext } from "../kit";
+import type { OwnedApp, OwnedWindow } from "../../drivers/registry";
+import { errorText, mainWindow, settledFrame, suiteLaunchable, withOwnerFrame, type CatalogAnswer, type Probe, type ProbeContext } from "../kit";
 
 const askWidth = 300;
 const suiteApps: AppKey[] = ["todoist", "chatgpt", "chrome"];
@@ -19,7 +20,7 @@ export const p09: Probe = {
   id: "P09",
   question: "Minimum widths of Todoist, ChatGPT, Chrome, WhatsApp and Herdr",
   records:
-    "AX-set the width to 300 and read the width the app settles on (after `stable`). Suite windows for Todoist, ChatGPT and Chrome. The owner's WhatsApp and Herdr windows are resized and put back at once (moves the owner decisions allow)",
+    "AX-set the width to 300 and read the width the app settles on (after `stable`). Suite windows for Todoist, ChatGPT and Chrome (a window the suite opens in the owner's Chrome, closed after). The owner's WhatsApp and Herdr windows are resized and put back at once (moves the owner decisions allow)",
   consumers: ["05", "11", "12", "13"],
   touches: ["suite-windows", "owner-window-move"],
   async run(ctx) {
@@ -27,21 +28,34 @@ export const p09: Probe = {
     const apps: NonNullable<CatalogAnswer["apps"]> = {};
     for (const app of suiteApps) {
       const row = catalog[app];
-      if (suiteLaunchable(ctx, [app]).length === 0) {
+      // The owner's Chrome is a test app: the new-window call opens the suite's window in it (Issue 27).
+      if (app !== "chrome" && suiteLaunchable(ctx, [app]).length === 0) {
         facts[app] = `not measured: the owner's ${row.name} was running at the start`;
         continue;
       }
       let owned: OwnedApp | null = null;
+      let opened: OwnedWindow | null = null;
       try {
-        const w = app === "chrome" ? await ctx.apps.newWindow(app, "probe-p09") : (await ctx.apps.launch(app, "probe-p09")).windows[0];
-        if (w === undefined) throw new Error(`${row.name} showed no window`);
-        owned = ctx.apps.owned().find((a) => a.pid === w.pid) ?? null;
-        const width = await minWidthOf(ctx, w.cg);
+        let id: number;
+        if (app === "chrome") {
+          const w = await ctx.apps.newWindow(app, "probe-p09");
+          opened = w;
+          // Quit after only when the call started Chrome.
+          owned = ctx.apps.owned().find((a) => a.pid === w.pid) ?? null;
+          id = w.cg;
+        } else {
+          owned = (await ctx.apps.launch(app, "probe-p09")).app;
+          const w = await mainWindow(ctx, owned.pid);
+          if (w === null) throw new Error(`${row.name} showed no main window`);
+          id = w.id;
+        }
+        const width = await minWidthOf(ctx, id);
         facts[app] = width;
         apps[app] = { minWidth: width };
       } catch (e) {
         facts[app] = `no answer: ${errorText(e)}`;
       } finally {
+        if (opened !== null) await ctx.apps.closeWindow(opened).catch(() => undefined);
         if (owned !== null) await ctx.apps.quitOwned(owned).catch(() => undefined);
       }
     }
