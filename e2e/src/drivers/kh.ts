@@ -204,6 +204,7 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
   /**
    * The canary: focus the suite's sink window, post the ⌃⌥⌘ digit of the workspace its display already
    * shows (a re-assert that moves no window, R3 S1-1), and wait for koko's `hotkey switchToNumber` line.
+   * A re-assert moves nothing, so a lost one is posted once more (probe run 1e lost a press in each mode, P01).
    */
   async function arm(arming: HotkeyArming, pid: number): Promise<void> {
     const sink = await arming.sink();
@@ -213,11 +214,13 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
       const display = displayOf(at.frame, await displays());
       const reassert = display === null ? null : await arming.reassert(display);
       if (reassert === null) throw notArmed("the sink's display shows no numbered workspace to re-assert");
-      const mark = clock.now();
-      await post(reassert.combo, ["--global"]);
-      if (!(await arming.waitLine(reassert.line, mark, lineCapMs))) {
-        throw notArmed(`koko logged no ${reassert.line.source} within ${lineCapMs} ms: its hotkeys may not be registered`);
+      let seen = false;
+      for (let i = 0; i < 2 && !seen; i++) {
+        const mark = clock.now();
+        await post(reassert.combo, ["--global"]);
+        seen = await arming.waitLine(reassert.line, mark, lineCapMs);
       }
+      if (!seen) throw notArmed(`koko logged no ${reassert.line.source} within ${lineCapMs} ms of either of two posts: its hotkeys may not be registered`);
       armedFor = pid;
     } finally {
       await sink.close();

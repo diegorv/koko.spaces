@@ -313,7 +313,22 @@ describe("drivers/kh", () => {
     expect(posts.map((x) => x.at(-1))).toEqual(["flags-changed", "flags-changed"]);
   });
 
-  test("arming focuses the sink, posts the re-assert digit of the workspace the sink's display shows, waits for its hotkey line and closes the sink; no line throws hotkeys_not_armed", async () => {
+  test("the canary posts its re-assert once more when koko logged no line for the first, and arms when the second is seen", async () => {
+    // Probe run 1e: a re-assert press in each modifier-event mode reached no `hotkey switchToNumber` line within 2 s.
+    const a = fakeArming({ lines: [false, true] });
+    const h = setup({ arming: a.arming, answer: armingAnswers });
+    await h.kh.press("cmd+n", { window: { id: 5 } });
+    expect(h.args()).toEqual([...armingArgv, postArgv("ctrl+alt+cmd+2", "--global"), ...refocusArgv, postArgv("cmd+n", "--expect-window", "5")]);
+    // The second wait starts from the moment before the second post.
+    expect(a.waits).toEqual([
+      { line: "^hotkey switchToNumber 2\\b", afterMs: 1_030, capMs: 2_000 },
+      { line: "^hotkey switchToNumber 2\\b", afterMs: 1_040, capMs: 2_000 },
+    ]);
+    expect(a.log).toEqual(["sink", "close"]);
+    expect(h.kh.armedFor).toBe(4242);
+  });
+
+  test("arming focuses the sink, posts the re-assert digit of the workspace the sink's display shows, waits for its hotkey line and closes the sink; no line for two posts throws hotkeys_not_armed", async () => {
     const a = fakeArming();
     const h = setup({ arming: a.arming, answer: armingAnswers });
     await h.kh.press("cmd+n", { window: { id: 5 } });
@@ -328,7 +343,8 @@ describe("drivers/kh", () => {
     const e = await thrown(s.kh.press("cmd+n", { window: { id: 5 } }));
     expect((e as KhRefused).code).toBe("hotkeys_not_armed");
     expect(silent.log).toEqual(["sink", "close"]);
-    expect(s.args()).toEqual(armingArgv);
+    expect(s.args()).toEqual([...armingArgv, postArgv("ctrl+alt+cmd+2", "--global")]);
+    expect(silent.waits).toHaveLength(2);
     expect(s.kh.armedFor).toBeNull();
 
     const unnumbered = fakeArming({ reassert: null });

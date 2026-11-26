@@ -16,6 +16,23 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
+
+## Acceptance criteria
+
+- [x] P07 records, for a grab that finds no point (GitHub Desktop, KokoBrain, WhatsApp), the window's frame, every candidate kh tried with its verdict, and koko's workspace for the window.
+- [x] P07 records, for a drag that does not follow (Chrome, VS Code), the point's role, how the window trailed the cursor, and what moved (the window, or a torn-off tab window), then drags again with the follow checked at the last step.
+- [x] P07 closes a torn-off tab window kh reports as `tear_off`.
+- [x] VS Code's refusal is checked against Issue 22's one-step-behind rule.
+- [x] P01 records, for each press, whether its hotkey line came in time, late or never, with the events-log lines around the press.
+- [x] The hotkey canary posts its re-assert once more before `hotkeys_not_armed`; a lost scenario press still stops the run.
+- [ ] The probes run again on the owner's Mac (`E2E_LIVE=1 bun run e2e:probe`): owner only.
 
 ## Comments
+
+- P07 "pick a point that moves the window" waits for the facts from the live run: the probe records the point, its role, how the window trailed and whether a drag with the follow checked at step 10 followed. Which point or `followAfter` Issue 08 uses is the owner's call after that run.
+- P01: the canary's part is built (one more re-assert before `hotkeys_not_armed`). The choice for scenario presses (retry, or report the miss rate) waits for the owner after the live run shows whether a key is lost.
+
+### 2026-11-25 deliver (branch issue/29-p07-misses-github-desktop-and-chrome-and-p01-misses-a-hotkey-in-both-modes)
+
+P07 records why a grab found no point and how a refused drag trailed, checks the follow at the drag's end and closes kh's `tear_off` windows; P01 records whether each hotkey line came in time, late or never; the hotkey canary re-asserts once more before `hotkeys_not_armed`. Reviews: round 1 CHANGES_REQUESTED, fix round ran, round 2 APPROVED with no findings. Full suite passed: swift 1312 tests, bun 337 pass 1 skip 0 fail, typecheck clean. The live probe re-run stays with the owner.

@@ -6,11 +6,13 @@ import { doesNotFitOnOwnerWindow, hudAnswer, watch } from "./probes/p05-hud-text
 import { p06, statusItems } from "./probes/p06-status-item-per-display";
 import { p11 } from "./probes/p11-chrome-new-window-in-owners-chrome";
 import { AppRefused, AppStepFailed } from "../drivers/apps";
+import { KhRefused } from "../drivers/kh";
 import { dividerDrag, p14 } from "./probes/p14-drag-pacing-near-divider";
 import type { KhDragPlan, KhGrabKind, KhRect } from "../drivers/kh-types";
 import { catalog, type AppKey } from "../drivers/app-catalog";
 import type { OwnedApp, OwnedWindow } from "../drivers/registry";
 import { displayAt, mainWindow } from "./kit";
+import { p01 } from "./probes/p01-carbon-hotkeys-from-flags-only-events";
 import { p07 } from "./probes/p07-grab-points-per-app";
 import { p09 } from "./probes/p09-minimum-widths";
 import { p10 } from "./probes/p10-where-apps-reopen";
@@ -501,5 +503,172 @@ describe("probe bodies", () => {
     expect(a.facts["kokobrain titlebar"]).toBe("off screen: the owner's KokoBrain window is at 1677,-900 800×600, on no display (koko parks a hidden workspace's windows there), so a hit test finds nothing there");
     // Only the suite's Chrome window is closed; the VS Code and kitty the probe started are quit.
     expect(calls.filter((c) => c.startsWith("close") || c.startsWith("quit"))).toEqual([expect.stringMatching(/^close chrome /), expect.stringMatching(/^close kitty /), "quit vscode", "quit kitty"]);
+  });
+
+  /**
+   * Probe run 1e for P07: GitHub Desktop's owner window sits on the MacBook, yet its grab found no point; the drag of
+   * the suite's Chrome window refused `window_not_following` with the window still at step 2 and −7,+1 at step 3
+   * (the cursor at −17.2,+11.5). Like kh's giveUp, a refusal puts the window back where it started before it throws.
+   * With `followAfter` set, the fake drag follows; `tearOff` opens a new Chrome window and refuses `tear_off`, as kh does.
+   */
+  async function p07Run1e(o: { tearOff: boolean }) {
+    const { ctx, calls } = run1dDesk({
+      running: ["herdr", "github-desktop", "chrome", "kokobrain", "whatsapp", "todoist", "claude"],
+      owner: [{ app: "github-desktop", frame: { x: 600, y: 87, w: 870, h: 700 } }],
+    });
+    const kh = ctx.kh as unknown as Record<string, unknown>;
+    const grab = kh.grab as typeof ctx.kh.grab;
+    const ghd = (await ctx.kh.windows({})).find((w) => w.bundle === catalog["github-desktop"].bundleId)?.id;
+    kh.grab = async (id: number, kind: KhGrabKind, electron: boolean) =>
+      id === ghd
+        ? {
+            point: null,
+            role: null,
+            subrole: null,
+            tried: [
+              { x: 1035, y: 103, role: "AXWindow", subrole: "AXStandardWindow", topWindow: 415135, verdict: "window 415135 on top" },
+              { x: 904.5, y: 93, role: null, subrole: null, topWindow: null, verdict: "no window on top" },
+            ],
+            manualAccessibilitySet: true,
+          }
+        : grab(id, kind, electron);
+    const plans: KhDragPlan[] = [];
+    const drag = kh.drag as typeof ctx.kh.drag;
+    kh.drag = async (plan: KhDragPlan) => {
+      const chrome = (await ctx.kh.windows({ titles: true })).find((w) => w.bundle === catalog.chrome.bundleId && w.title === "koko-e2e-probe-p07");
+      if (plan.window !== chrome?.id) return drag(plan);
+      plans.push(plan);
+      const start = chrome.frame;
+      if (plan.followAfter !== undefined) return { ok: true, followed: true, timeline: [], droppedFrame: { ...start, x: start.x - 60, y: start.y + 40 }, shiftPhases: [] };
+      const moved = { ...start, x: start.x - 7, y: start.y + 1 };
+      await ctx.kh.setFrame(chrome.id, moved);
+      const at = (t: number, dx: number, dy: number, frame: KhRect) => ({ t, x: plan.from.x + dx, y: plan.from.y + dy, frame, shift: false, koko: null });
+      const timeline = [at(193, -4.992301766027, 3.32820117735137, start), at(195, -11.1042682364684, 7.402845490979, start), at(223, -17.21623470691, 11.47748980460662, moved)];
+      if (o.tearOff) {
+        const torn = await ctx.apps.newWindow("chrome", "torn-off tab");
+        await ctx.kh.setFrame(chrome.id, start);
+        throw new KhRefused("tear_off", { window: torn.cg, timeline: timeline.slice(0, 1) });
+      }
+      await ctx.kh.setFrame(chrome.id, start);
+      throw new KhRefused("window_not_following", { cursorDelta: { dx: -17.216234706909972, dy: 11.47748980460662 }, start, timeline });
+    };
+    const k = ctx.koko as unknown as Record<string, unknown>;
+    k.state = async () => ({
+      displays: [{ id: "MB#1", isMain: true, activeWorkspace: 11, name: "Built-in Retina Display" }],
+      workspaces: [
+        { id: 11, number: 1, windows: [] },
+        { id: 12, number: 2, windows: [{ windowID: ghd, display: "MB#1", key: 4 }] },
+      ],
+    });
+    return { a: await p07.run(ctx), calls, plans };
+  }
+
+  test("P07 keeps the grab of a drag that did not follow, records how the window trailed, what moved, and whether it followed by the drag's last step", async () => {
+    const { a, plans } = await p07Run1e({ tearOff: false });
+    expect(a.facts["chrome titlebar"]).toMatchObject({
+      window: "suite",
+      role: "AXWindow",
+      followed: false,
+      refused: "window_not_following",
+      lag: ["t 193 ms: window 0,0, cursor -5,3.3", "t 195 ms: window 0,0, cursor -11.1,7.4", "t 223 ms: window -7,1, cursor -17.2,11.5"],
+      moved: "the window, behind the cursor",
+      late: { followAfter: 10, followed: true },
+      tabTearOff: "no: the drag did not tear a tab off",
+    });
+    // The second drag starts from the frame the first one found, at the same point.
+    expect(plans.map((p) => p.followAfter)).toEqual([undefined, 10]);
+    expect(plans[1]?.from).toEqual(plans[0]?.from);
+  });
+
+  test("P07 keeps the grab of a drag kh refused as tear_off, records the torn-off window, closes it, and does not drag again", async () => {
+    const { a, calls, plans } = await p07Run1e({ tearOff: true });
+    expect(a.facts["chrome titlebar"]).toMatchObject({
+      window: "suite",
+      role: "AXWindow",
+      followed: false,
+      refused: "tear_off",
+      moved: expect.stringMatching(/^a new window \d+ \(a torn-off tab\)$/),
+      tabTearOff: expect.stringMatching(/^yes: window \d+$/),
+    });
+    expect(a.facts["chrome titlebar"]).toHaveProperty("point");
+    expect(plans).toHaveLength(1);
+    expect(calls.filter((c) => c.startsWith("close chrome"))).toHaveLength(2);
+  });
+
+  test("P07 records, for a grab that found no point, the window's frame, every candidate kh tried, and koko's workspace for it", async () => {
+    const { a } = await p07Run1e({ tearOff: false });
+    expect(a.facts["github-desktop titlebar"]).toEqual({
+      window: "owner (read only)",
+      point: null,
+      role: null,
+      subrole: null,
+      manualAccessibilitySet: true,
+      frame: "600,87 870×700",
+      tried: ["1035,103 AXWindow, top window 415135: window 415135 on top", "905,93 no role, top window none: no window on top"],
+      koko: { workspace: 2, shown: false },
+    });
+  });
+
+  test("P07 keeps the facts of a grab that found no point when koko gives no state", async () => {
+    const { ctx } = run1dDesk({ running: ["github-desktop"], owner: [{ app: "github-desktop", frame: { x: 600, y: 87, w: 870, h: 700 } }] });
+    const kh = ctx.kh as unknown as Record<string, unknown>;
+    kh.grab = async () => ({ point: null, role: null, subrole: null, tried: [{ x: 1035, y: 103, role: null, subrole: null, topWindow: null, verdict: "no window on top" }], manualAccessibilitySet: true });
+    (ctx.koko as unknown as Record<string, unknown>).state = async () => {
+      throw new Error("koko did not answer");
+    };
+    const a = await p07.run(ctx);
+    expect(a.facts["github-desktop titlebar"]).toMatchObject({ point: null, frame: "600,87 870×700", tried: ["1035,103 no role, top window none: no window on top"], koko: "no answer: koko did not answer" });
+  });
+
+  test("P01 records, for each press, whether its hotkey line came in time, came late or never came, and the events-log lines around it", async () => {
+    // Probe run 1e: flags [74, 101, null], flags-changed [null, 52, 49]. Per press: when koko logged the line and
+    // when the log stream gave it to the harness, ms after the press, or null for no line.
+    const script: ({ logged: number; read: number } | null)[] = [
+      { logged: 74, read: 74 },
+      { logged: 101, read: 101 },
+      { logged: 60, read: 2_500 },
+      null,
+      { logged: 52, read: 52 },
+      { logged: 49, read: 49 },
+    ];
+    const clock = new FakeClock(10_000);
+    const log: { at: number; read: number; message: string }[] = [{ at: 9_500, read: 9_500, message: "#40 observed queued 1 displays same effects 0" }];
+    const posted: string[] = [];
+    const kh = {
+      displays: async () => displays,
+      // `kh windows focus` took about 100 ms in run 1e.
+      focus: async () => (clock.advance(100), {}),
+      postGlobalWith: async (combo: string, mode: string) => {
+        posted.push(`${combo} ${mode}`);
+        const s = script[posted.length - 1];
+        if (s !== null && s !== undefined) log.push({ at: clock.now() + s.logged, read: clock.now() + s.read, message: "hotkey switchToNumber 1" });
+        return {};
+      },
+      useModifierEvents: () => undefined,
+    };
+    const readable = () => log.filter((l) => l.read <= clock.now());
+    const events = {
+      mark: () => clock.now(),
+      slice: (from: number, to: number) => readable().filter((l) => l.at >= from && l.at < to),
+      waitFor: async (p: RegExp, w: { after: number; capMs: number }) => {
+        const end = clock.now() + w.capMs;
+        const hit = log.filter((l) => l.at >= w.after && l.read <= end && p.test(l.message)).sort((a, b) => a.read - b.read)[0];
+        clock.advance((hit === undefined ? end : Math.max(clock.now(), hit.read)) - clock.now());
+        return hit !== undefined;
+      },
+    };
+    const state = { displays: [{ id: "MB#1", isMain: true, activeWorkspace: 11, name: "Built-in Retina Display" }], focusedDisplay: "MB#1", workspaces: [{ id: 11, number: 1, windows: [] }] };
+    const apps = { newWindow: async () => ({ cg: 7 }), closeWindow: async () => "closed" };
+    const ctx = { kh, events, apps, clock, koko: { state: async () => state } } as unknown as ProbeContext;
+    const a = await p01.run(ctx);
+    expect(posted).toEqual([...Array(3).fill("ctrl+alt+cmd+1 flags"), ...Array(3).fill("ctrl+alt+cmd+1 flags-changed")]);
+    expect(a.facts).toMatchObject({ workspace: 1, flags: [74, 101, null], "flags-changed": [null, 52, 49], keyModifierEvents: null });
+    const presses = a.facts.presses as Record<string, { came: string; lines: string[] }[]>;
+    expect(presses.flags?.map((p) => p.came)).toEqual(["in time", "in time", "logged at 60 ms, read after 2 s"]);
+    expect(presses["flags-changed"]?.map((p) => p.came)).toEqual(["never within 3 s", "in time", "in time"]);
+    // The lines from 1 s before the press: the first press sees the observed line 600 ms before it.
+    expect(presses.flags?.[0]?.lines).toEqual(["-600 ms #40 observed queued 1 displays same effects 0", "74 ms hotkey switchToNumber 1"]);
+    expect(presses.flags?.[2]?.lines.at(-1)).toBe("60 ms hotkey switchToNumber 1");
+    expect(presses["flags-changed"]?.[0]?.lines).toEqual([]);
   });
 });
