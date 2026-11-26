@@ -9,7 +9,7 @@ import type { Child, Proc } from "../core/proc";
 import { catalog } from "../drivers/app-catalog";
 import type { Entry, OwnedApp, OwnedWindow } from "../drivers/registry";
 import type { RunReport } from "../report/model";
-import { sha256OfFile, type Manifest } from "./backup";
+import { captureDefaults, sha256OfFile, type Manifest } from "./backup";
 import { copyFile, moveAside, trashRunTemp, writeAtomic } from "./fs";
 import type { KokoLife } from "./koko-life";
 import { lstartOf } from "./lock";
@@ -300,6 +300,9 @@ export function makeExecutor(d: ExecDeps): Execute {
   }
 
   async function kokoFiles(m: Manifest): Promise<{ ok: boolean; line: string }> {
+    if (!("sha256" in m.defaults)) {
+      throw new Error("the backup's defaults absence was not verified; legacy absence records cannot authorize deletion. Keep pending/ and inspect the original defaults before recovering manually");
+    }
     // Before the first file moves: from here the owner's real state is what koko will run on.
     if (d.restoreFile === undefined) markFilesRestored(paths);
     else d.restoreFile.markFilesRestored();
@@ -315,23 +318,12 @@ export function makeExecutor(d: ExecDeps): Execute {
     }
     d.sink.leftovers.restoreMismatch.push(...attempt.mismatches);
 
-    // The run's defaults go aside with its files; then the owner's domain comes back.
-    await proc.run(["defaults", "export", kokoBundleId, join(attempt.displaced, "defaults.plist")], { timeoutMs: 10_000 });
-    let defaultsLine: string;
-    let defaultsOk = true;
-    if ("sha256" in m.defaults) {
-      const r = await proc.run(["defaults", "import", kokoBundleId, join(paths.backup, "defaults.plist")], { timeoutMs: 10_000 });
-      defaultsOk = r.exit === 0;
-      defaultsLine = defaultsOk ? "the defaults domain imported" : `the defaults domain not imported: ${r.stderr.trim()}`;
-    } else {
-      const now = await proc.run(["defaults", "export", kokoBundleId, "-"], { timeoutMs: 10_000 });
-      if (now.exit !== 0) defaultsLine = "the defaults domain still absent";
-      else {
-        const r = await proc.run(["defaults", "delete", kokoBundleId], { timeoutMs: 10_000 });
-        defaultsOk = r.exit === 0;
-        defaultsLine = defaultsOk ? "the run's defaults domain removed (it was absent)" : `the run's defaults domain not removed: ${r.stderr.trim()}`;
-      }
-    }
+    // Capture must succeed before replacing the current domain. A failed/unknown capture throws, so the
+    // replay keeps pending/ and a later retry gets a new displaced directory. Absence is not inferred.
+    await captureDefaults(proc, join(attempt.displaced, "defaults.plist"));
+    const r = await proc.run(["defaults", "import", kokoBundleId, join(paths.backup, "defaults.plist")], { timeoutMs: 10_000 });
+    const defaultsOk = r.exit === 0 && r.signal === null && !r.timedOut;
+    const defaultsLine = defaultsOk ? "the defaults domain imported" : `the defaults domain not imported: ${r.stderr.trim()}`;
     if (!defaultsOk) d.sink.leftovers.other.push(defaultsLine);
 
     const ok = attempt.mismatches.length === 0 && defaultsOk;

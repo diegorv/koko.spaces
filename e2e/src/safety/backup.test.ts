@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { join } from "node:path";
 import { copyFile, moveAside } from "./fs";
 import { backup, type Manifest } from "./backup";
-import { FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
+import { defaultsExportFailures, FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
 import type { RehomeRecord } from "./rehome";
 import { sessionOn } from "./session-harness";
 
@@ -38,16 +38,29 @@ describe("backup", () => {
     expect(mac.calls).toContainEqual(["defaults", "export", "dev.diegorv.koko-spaces", join(mac.paths.backupTmp, "defaults.plist")]);
   });
 
-  test("an absent state.json, settings.json or snapshot.json is recorded as absent, and so is a missing defaults domain", async () => {
+  test("an absent state.json, settings.json or snapshot.json is recorded as absent, independently of a successfully captured defaults domain", async () => {
     const mac = new FakeMac();
     const f = mac.paths.kokoFolder;
     moveAside(join(f, "state.json"), join(mac.home, "aside"));
     moveAside(join(f, "snapshot.json"), join(mac.home, "aside"));
-    mac.kokoDefaults = null;
     const m = await backedUp(mac);
     expect(m.absent).toEqual(["state.json", "snapshot.json"]);
-    expect(m.defaults).toEqual({ absent: true, stderr: "Domain dev.diegorv.koko-spaces does not exist" });
+    expect(m.defaults).toEqual({ sha256: sha(ownerDefaults) });
   });
+
+  for (const fault of [...defaultsExportFailures, "absent"] as const) {
+    test(`a ${fault} defaults capture is uncertain and never publishes a completed backup`, async () => {
+      const mac = new FakeMac();
+      if (fault === "absent") mac.kokoDefaults = null;
+      else mac.defaultsExportFailure = fault;
+      await expect(backedUp(mac)).rejects.toThrow("cannot safely capture defaults");
+      expect(existsSync(mac.paths.backup)).toBe(false);
+      expect(existsSync(join(mac.paths.backupTmp, "manifest.json"))).toBe(false);
+      if (fault === "unreadable") expect(() => readFileSync(join(mac.paths.backupTmp, "defaults.plist"))).toThrow("EACCES");
+      expect(mac.file("state.json")).toBe(ownerState);
+      expect(mac.calls.filter((c) => c[0] === "defaults").map((c) => c[1])).toEqual(["export"]);
+    });
+  }
 
   test("the backup is renamed from backup.tmp to backup only after the manifest is written and every copy reads back with its sha256", async () => {
     const mac = new FakeMac();

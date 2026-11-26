@@ -24,11 +24,31 @@ export type Manifest = {
   /** Paths that are neither a regular file nor a folder (a link, a socket), left out of the copy. */
   skipped: string[];
   absent: string[];
+  /** Legacy absence records are readable, but contain no trustworthy evidence authorizing deletion. */
   defaults: { sha256: string } | { absent: true; stderr: string };
 };
 
 export const sha256 = (data: Uint8Array | string): string => createHash("sha256").update(data).digest("hex");
 export const sha256OfFile = (path: string): string => sha256(readFileSync(path));
+
+/**
+ * Preserve a domain only after a clean export and a readable regular output. Neither a generic nonzero exit
+ * nor "does not exist" on stderr discriminates absence from failure. Until absence evidence is verified,
+ * absence is unsupported: refuse rather than publishing an absent record or replacing current defaults.
+ */
+export async function captureDefaults(proc: Proc, plist: string): Promise<{ sha256: string }> {
+  try {
+    const result = await proc.run(["defaults", "export", kokoBundleId, plist], { timeoutMs: 10_000 });
+    if (result.exit !== 0 || result.signal !== null || result.timedOut) {
+      throw new Error(`export exit=${result.exit}, signal=${result.signal ?? "none"}, timedOut=${result.timedOut}: ${result.stderr.trim()}`);
+    }
+    if (!lstatSync(plist).isFile()) throw new Error("export output is not a regular file");
+    return { sha256: sha256OfFile(plist) };
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    throw new Error(`cannot safely capture defaults for ${kokoBundleId} at ${plist}: ${reason}; domain absence is unverified. Check the export error and destination access, then retry; no defaults replacement or deletion is authorized`);
+  }
+}
 
 const knownFiles = ["state.json", "settings.json", "snapshot.json"];
 
@@ -90,8 +110,7 @@ export async function backup(o: {
   });
 
   const plist = join(tmp, "defaults.plist");
-  const exported = await proc.run(["defaults", "export", kokoBundleId, plist], { timeoutMs: 10_000 });
-  const defaults: Manifest["defaults"] = exported.exit === 0 ? { sha256: sha256OfFile(plist) } : { absent: true, stderr: exported.stderr.trim() };
+  const defaults = await captureDefaults(proc, plist);
 
   const extra = (o.extra ?? []).map((x) => {
     writeAtomic(join(tmp, x.name), x.data);

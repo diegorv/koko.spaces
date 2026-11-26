@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
+import { defaultsExportFailures, FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
 import { moveAside } from "./fs";
 import { SEED_TEMPLATES } from "../../scenarios/fixtures";
 import { sessionOn, testScenario } from "./session-harness";
@@ -268,6 +268,46 @@ describe("session", () => {
     expect(mac.koko.running).toBe(true);
     expect(outcome.teardown.some((l) => l.startsWith("✔ koko relaunched"))).toBe(true);
   });
+
+  for (const fault of [...defaultsExportFailures, "absent"] as const) {
+    test(`a ${fault} defaults capture prevents fresh removal, seed and scenarios, then permits a successful retry`, async () => {
+      const mac = new FakeMac();
+      if (fault === "absent") mac.kokoDefaults = null;
+      else mac.defaultsExportFailure = fault;
+      let bodies = 0;
+      let seeds = 0;
+      const boundaries: string[] = [];
+      mac.onArgv = () => { if (existsSync(join(mac.paths.pending, "seed.json"))) seeds++; };
+      const rejected = sessionOn(mac, {
+        selected: [testScenario({ steps: [{ run: async () => { bodies++; } }] })],
+        boundary: async (b) => { boundaries.push(b); },
+      });
+      const result = ran(await rejected.session.run());
+      expect(result.abortReason).toContain("cannot safely capture defaults");
+      expect(result.scenarios).toEqual([]);
+      expect(bodies).toBe(0);
+      expect(seeds).toBe(0);
+      expect(boundaries).not.toContain("fresh-start");
+      expect(rejected.guard.backupHeld).toBe(false);
+      expect(mac.file("state.json")).toBe(ownerState);
+      expect(mac.file("settings.json")).toBe(ownerSettings);
+      expect(mac.file("snapshot.json")).toBe(ownerSnapshot);
+      expect(mac.koko.running).toBe(true);
+      expect(mac.koko.launches).toBe(1);
+      expect(existsSync(done(mac, "backup"))).toBe(false);
+      expect(existsSync(done(mac, "seed.json"))).toBe(false);
+      expect(mac.calls.filter((c) => c[0] === "defaults").map((c) => c[1])).toEqual(["export"]);
+      expect(mac.caffeinates.every((c) => c.stopped)).toBe(true);
+
+      mac.defaultsExportFailure = null;
+      mac.kokoDefaults = ownerDefaults;
+      const retry = ran(await sessionOn(mac, { selected: [testScenario({ steps: [{ run: async () => { bodies++; } }] })] }).session.run());
+      expect(retry.abortReason).toBeNull();
+      expect(retry.scenarios.map((r) => r.status)).toEqual(["PASS"]);
+      expect(bodies).toBe(1);
+      expectOwnerFilesBack(mac);
+    });
+  }
 
   test("a refused preflight changes nothing", async () => {
     const mac = new FakeMac();

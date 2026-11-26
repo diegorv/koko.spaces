@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import type { GuardContext } from "../core/guard";
 import { backup, type Manifest } from "./backup";
-import { FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
+import { defaultsExportFailures, FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
 import { moveAside } from "./fs";
 import { main as restoreCli } from "../restore-cli";
 import { makeKokoLife } from "./koko-life";
@@ -210,22 +210,47 @@ describe("restoring koko's files", () => {
     expect(readFileSync(join(r.mac.paths.displaced, "2", "state.json"), "utf8")).toBe(ownerState);
   });
 
-  test("an owner domain that was absent is removed again, and an import that fails is a leftover", async () => {
-    const mac = new FakeMac();
-    mac.kokoDefaults = null;
-    const guard: GuardContext = { backupHeld: true, pendingDir: mac.paths.pending };
-    const proc = mac.proc(() => guard);
-    const koko = makeKokoLife({ proc, paths: mac.paths, clock: mac.clock });
-    await koko.quit();
-    mkdirSync(mac.paths.pending, { recursive: true });
-    const manifest = await backup({ paths: mac.paths, proc, runId: "run-1", git: { sha: "x", dirty: false }, kokoWasRunning: false, clock: mac.clock });
-    mac.kokoDefaults = "<plist>run</plist>";
-    const s = sink();
-    const result = await makeExecutor({ paths: mac.paths, proc, koko, guard, sink: s })(step(manifest));
-    expect(result.line).toContain("removed (it was absent)");
-    expect(mac.kokoDefaults).toBeNull();
-    expect(mac.calls).toContainEqual(["defaults", "delete", "dev.diegorv.koko-spaces"]);
+  test("legacy absent-domain records do not authorize deleting current defaults", async () => {
+    for (const current of ["<plist>run</plist>", null]) {
+      const r = await afterARun();
+      r.manifest.defaults = { absent: true, stderr: "Domain dev.diegorv.koko-spaces does not exist" };
+      r.mac.kokoDefaults = current;
+      const callsBefore = r.mac.calls.length;
+      const lines = await runPlan(restorePlan(null, { manifest: r.manifest }, "restore-cli"), r.execute);
+      expect(lines.find((l) => l.step.kind === "koko-files")).toMatchObject({ ok: false });
+      expect(lines.find((l) => l.step.kind === "koko-files")?.line).toContain("absence was not verified");
+      expect(lines.find((l) => l.step.kind === "retire")).toMatchObject({ ok: false });
+      expect(existsSync(r.mac.paths.pending)).toBe(true);
+      expect(r.mac.kokoDefaults).toBe(current);
+      expect(r.mac.calls.slice(callsBefore).filter((c) => c[0] === "defaults" && ["import", "delete"].includes(c[1] ?? ""))).toEqual([]);
+    }
   });
+
+  for (const fault of [...defaultsExportFailures, "absent"] as const) {
+    test(`a ${fault} current defaults capture prevents import and deletion, retains pending and permits retry`, async () => {
+      const r = await afterARun();
+      const current = fault === "absent" ? null : r.mac.kokoDefaults;
+      r.mac.kokoDefaults = current;
+      if (fault !== "absent") r.mac.defaultsExportFailure = fault;
+      const callsBefore = r.mac.calls.length;
+      const plan = restorePlan(null, { manifest: r.manifest }, "restore-cli");
+      const lines = await runPlan(plan, r.execute);
+      expect(lines.find((l) => l.step.kind === "koko-files")).toMatchObject({ ok: false });
+      expect(lines.find((l) => l.step.kind === "koko-files")?.line).toContain("cannot safely capture defaults");
+      expect(lines.find((l) => l.step.kind === "retire")).toMatchObject({ ok: false });
+      expect(existsSync(r.mac.paths.pending)).toBe(true);
+      expect(r.mac.kokoDefaults).toBe(current);
+      expect(r.mac.calls.slice(callsBefore).filter((c) => c[0] === "defaults" && ["import", "delete"].includes(c[1] ?? ""))).toEqual([]);
+
+      r.mac.defaultsExportFailure = null;
+      r.mac.kokoDefaults = "<plist>retry current</plist>";
+      const retry = await runPlan(plan, r.execute);
+      expect(retry.every((l) => l.ok)).toBe(true);
+      expect(existsSync(r.mac.paths.pending)).toBe(false);
+      expect(r.mac.kokoDefaults).toBe(ownerDefaults);
+      expect(readFileSync(join(r.mac.paths.done, "run-1", "displaced", "2", "defaults.plist"), "utf8")).toBe("<plist>retry current</plist>");
+    });
+  }
 
   test("koko found running again before a rename is quit and the files are copied once more", async () => {
     const r = await afterARun();

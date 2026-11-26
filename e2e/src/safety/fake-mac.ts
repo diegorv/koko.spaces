@@ -1,7 +1,7 @@
 // Test-only: a Mac the safety self-tests drive through the real proc and guard. It plays koko, `defaults`,
 // `plutil`, `ps`, `pgrep`, `displayplacer`, `caffeinate`, `log stream`, `git` and kh's `app list` and
 // `windows frame` on a temp home, so no test touches the real desk.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { FakeClock } from "../core/clock";
@@ -63,6 +63,9 @@ export const ownerSnapshot = '{"bar":"owner"}\n';
 export const ownerDefaults = "<plist>owner defaults</plist>\n";
 export const harnessPid = 4242;
 
+export const defaultsExportFailures = ["exit", "timeout", "timeout-zero", "signal", "spawn", "missing", "non-regular", "unreadable"] as const;
+export type DefaultsExportFailure = (typeof defaultsExportFailures)[number];
+
 export class FakeMac {
   readonly home = mkdtempSync(join(tmpdir(), "koko-e2e-mac-"));
   readonly paths: Paths = pathsOf(this.home);
@@ -96,6 +99,8 @@ export class FakeMac {
   git = { head: "abc1234" as string | null, status: "" };
   /** koko's exported defaults domain; null when the domain does not exist. */
   kokoDefaults: string | null = ownerDefaults;
+  /** Injected children/filesystem output, still handled by production makeProc and capture code. */
+  defaultsExportFailure: DefaultsExportFailure | null = null;
   readonly wm = new Map<string, string>();
   displayplacer = { current: ['id:A res:1470x956 origin:(0,0) degree:0', 'id:B res:1920x1080 origin:(-242,-1080) degree:0'], applies: true };
   /** pid → `ps -o lstart=`. */
@@ -320,6 +325,24 @@ export class FakeMac {
     const [verb, domain, key, type, value] = args;
     if (domain === "dev.diegorv.koko-spaces") {
       if (verb === "export") {
+        switch (this.defaultsExportFailure) {
+          case "exit": return answered("", 1, "export destination failed\n");
+          case "timeout": return lingering(9002, () => {});
+          case "timeout-zero":
+            this.clock.advance(10_000);
+            writeFileSync(key as string, this.kokoDefaults ?? "<plist/>");
+            return answered("");
+          case "signal": return { ...answered("", 143, "interrupted"), signalCode: "SIGTERM" };
+          case "spawn": throw new Error("defaults spawn failed: EACCES");
+          case "missing": return answered("");
+          case "non-regular":
+            mkdirSync(key as string);
+            return answered("");
+          case "unreadable":
+            writeFileSync(key as string, this.kokoDefaults ?? "<plist/>");
+            chmodSync(key as string, 0o000);
+            return answered("");
+        }
         if (this.kokoDefaults === null) return answered("", 1, "Domain dev.diegorv.koko-spaces does not exist\n");
         if (key === "-") return answered(this.kokoDefaults);
         writeFileSync(key as string, this.kokoDefaults);
