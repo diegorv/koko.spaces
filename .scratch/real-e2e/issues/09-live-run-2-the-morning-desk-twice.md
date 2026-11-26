@@ -12,7 +12,7 @@ This Issue is resolved when two consecutive runs have no harness-caused FAIL, or
 
 **Blocked by:** 08
 
-**Status:** ready-for-human
+**Status:** resolved
 
 **Notes:**
 
@@ -105,4 +105,4 @@ Test first: none. This Issue builds nothing. Its checks are the live runs below.
     - day01.c25 and c26: "no grab point on Chrome's left edge (P07)", same decision.
     - Step 7's GitHub Desktop drag was also refused `window_not_following` and fell back to the zone key.
 - 2026-11-26, `--profile quick` once (Issue 17): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-021306-065d4d4/report.md`. CHECK, 0 FAIL, in 87.8 s. day-01 "Ends here in profile quick" right after `day01.c22 chrome-right-half` (20 ✔ / 0 ✘ / 2 ?), in 71.6 s; build-01 13.3 s.
-- Ready to resolve on the rule above (the ledger row waits for the owner, see below): runs 9 and 10 are two consecutive runs with no harness-caused FAIL. Issues filed on the way: 31, 32, 33, 34, 35, 36, 37 and 38, all merged. No koko bug was found. Left for the owner: Issue 30 (P07 grab points for the drags, P01, which probe run's facts `main` keeps) and Issue 08's open c11 widening.
+- Resolved on the rule above, the ledger row closed with the owner's leave (2026-11-26): runs 9 and 10 are two consecutive runs with no harness-caused FAIL. Issues filed on the way: 31, 32, 33, 34, 35, 36, 37 and 38, all merged. No koko bug was found. Left for the owner: Issue 30 (P07 grab points for the drags, P01, which probe run's facts `main` keeps) and Issue 08's open c11 widening.
