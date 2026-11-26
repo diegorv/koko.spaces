@@ -23,7 +23,7 @@ Then run `E2E_LIVE=1 bun run e2e:probe` on the owner's Mac. If P07, P09, P10 and
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Comments
 
