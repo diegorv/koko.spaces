@@ -51,6 +51,11 @@ func keysCommand(_ argv: [String]) throws -> [String: Any] {
     }
 }
 
+/// The key-down and key-up that `keys post` posts for `combo`. Creating them posts nothing, so the selftest reads them.
+func keyEvents(_ combo: Combo) -> [CGEvent?] {
+    [true, false].map { keyEvent(combo.keyCode, down: $0, flags: combo.keyFlags) }
+}
+
 private func keysPost(_ o: KeysPost) throws -> [String: Any] {
     var route = PostRoute.hid
     var pidBundle: String?
@@ -88,8 +93,7 @@ private func keysPost(_ o: KeysPost) throws -> [String: Any] {
         }
     }
     let postedAt = epochMs()
-    try post(keyEvent(o.combo.keyCode, down: true, flags: o.combo.flags), route)
-    try post(keyEvent(o.combo.keyCode, down: false, flags: o.combo.flags), route)
+    for e in keyEvents(o.combo) { try post(e, route) }
     if o.modifierEvents == .flagsChanged {
         for m in o.combo.modifiers.reversed() {
             flags.remove(m.flag)

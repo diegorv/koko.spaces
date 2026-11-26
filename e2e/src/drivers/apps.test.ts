@@ -76,6 +76,17 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
     onOpen: (argv: string[]): void => defaultOpen(argv),
     onQuit: (_bundle: string): QuitReaction => "quit",
     closeBlocks: new Set<number>(),
+    /** Window id → how long after `kh close` it is gone; Infinity never. */
+    closeLagMs: new Map<number, number>(),
+  };
+  // Closes in flight: each window goes once the clock reaches `at`.
+  const closing: { id: number; at: number }[] = [];
+  const landClosing = () => {
+    for (const c of closing.filter((x) => x.at <= clock.now())) {
+      closing.splice(closing.indexOf(c), 1);
+      const i = wins.findIndex((w) => w.id === c.id);
+      if (i !== -1) wins.splice(i, 1);
+    }
   };
 
   function titleOf(argv: string[], bundle: string): string {
@@ -170,6 +181,7 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
       return procs.filter((p) => p.bundle !== null).map((p) => ({ pid: p.pid, bundle: p.bundle, name: rowOfBundle(p.bundle as string)?.name ?? null, activationPolicy: "regular" }));
     },
     async windows(w: { pid?: number; titles?: boolean } = {}): Promise<KhWindow[]> {
+      landClosing();
       return wins
         .filter((x) => w.pid === undefined || x.pid === w.pid)
         .map((x) => ({
@@ -182,7 +194,9 @@ function desk(o: { owner?: AppKey[]; ownerWindows?: Partial<Record<AppKey, Parti
       closed.push(id);
       const w = wins.find((x) => x.id === id);
       if (w === undefined) return;
+      const lag = state.closeLagMs.get(id);
       if (state.closeBlocks.has(id)) w.sheet = true;
+      else if (lag !== undefined) closing.push({ id, at: clock.now() + lag });
       else wins.splice(wins.indexOf(w), 1);
     },
     async appActivate(pid: number) {
@@ -502,6 +516,25 @@ describe("drivers/apps", () => {
     const launched = await n.apps.launch("chrome", "c0");
     expect(launched.windows.every((w) => w.cameWithLaunch)).toBe(true);
     expect(restorePlan({ schema: 1, runId: "r1", createdAt: "", entries: n.registry.entries() }, { manifest: null }, "teardown").map((s) => s.kind)).not.toContain("close-windows");
+  });
+
+  test("a Chrome window the suite opened gets 10 s to close and is named when it stays; other apps keep 3 s", async () => {
+    // Live run 2, run 6: a suite Chrome window was still there 3 s after its close, and gone a few minutes later.
+    const h = desk({ owner: ["chrome", "finder"] });
+    await h.start();
+    const slow = await h.apps.newWindow("chrome", "c1");
+    h.state.closeLagMs.set(slow.cg, 5_000);
+    expect(await h.apps.closeWindow(slow)).toBe("closed");
+
+    const stuck = await h.apps.newWindow("chrome", "c2");
+    h.state.closeLagMs.set(stuck.cg, Number.POSITIVE_INFINITY);
+    const from = h.clock.now();
+    expect((await thrown(h.apps.closeWindow(stuck))).message).toBe(`window ${stuck.cg} of Google Chrome did not close within 10 s`);
+    expect(h.clock.now() - from).toBeGreaterThanOrEqual(10_000);
+
+    const finder = await h.apps.newWindow("finder", "f1");
+    h.state.closeLagMs.set(finder.cg, 5_000);
+    expect((await thrown(h.apps.closeWindow(finder))).message).toBe(`window ${finder.cg} of Finder did not close within 3 s`);
   });
 
   test("a VS Code opened with `code -n` in a step that then fails is quit by the teardown, and Leftovers names it if the quit fails", async () => {

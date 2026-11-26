@@ -43,6 +43,7 @@ private struct Table {
 }
 
 private let combos = "combos parse to the ANSI key code and flags: digits by position, F1–F9 by key code, arrows and grave"
+private let fnFlag = "an F-key combo posts with the secondary-fn flag; a letter or digit combo does not"
 private let badCombos = "a combo with an unknown key, a repeated modifier or no key is a usage error"
 private let globals = "--global accepts a combo only when it carries ctrl, alt and cmd"
 private let returnEsc = "keys post refuses return and esc, and prompt-key accepts only them"
@@ -144,6 +145,13 @@ func runSelfTest() -> [String: Any] {
     }
     for (n, code) in [122, 120, 99, 118, 96, 97, 98, 100, 101].enumerated() {
         t.expect("\(combos): f\(n + 1)", "\(code) ctrl+alt+cmd", combo("ctrl+alt+cmd+f\(n + 1)"))
+    }
+    let fnKeys = (1...9).map { "ctrl+alt+cmd+f\($0)" }
+    for text in fnKeys + ["ctrl+alt+cmd+2", "ctrl+alt+cmd+0", "ctrl+alt+cmd+f", "ctrl+alt+cmd+c", "cmd+n", "ctrl+alt+cmd+right"] {
+        let c = try? parseCombo(text)
+        let fn = fnKeys.contains(text)
+        let want = c.map { $0.flags.union(fn ? .maskSecondaryFn : []) }
+        t.expect("\(fnFlag): \(text)", [want, want], c.map { keyEvents($0).map { $0?.flags } } ?? [])
     }
 
     for text in ["ctrl+alt+cmd+f10", "ctrl+ctrl+1", "cmd+", "hyper+1", "", "ctrl+alt+cmd", "Ctrl+1", "ctrl+alt+cmd+1+2"] {

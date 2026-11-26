@@ -40,6 +40,12 @@ struct Combo: Equatable {
         modifiers.reduce(into: CGEventFlags()) { $0.insert($1.flag) }
     }
 
+    /// The flags of the key-down and key-up: F1–F9 add the secondary-fn flag, as a hardware F key's events carry
+    /// it. Posted without it, ⌃⌥⌘F-n never reached koko (live run 2, run 6; Issue 36).
+    var keyFlags: CGEventFlags {
+        functionKeys.contains(key) ? flags.union(.maskSecondaryFn) : flags
+    }
+
     /// koko's global hotkeys all carry ⌃⌥⌘.
     var isGlobal: Bool {
         modifiers.contains(.ctrl) && modifiers.contains(.alt) && modifiers.contains(.cmd)
@@ -69,6 +75,8 @@ private let namedCodes: [String: CGKeyCode] = [
     "left": 123, "right": 124, "down": 125, "up": 126,
     "grave": 50, "tab": 48, "space": 49, "esc": 53, "return": 36,
 ]
+
+private let functionKeys: Set<String> = Set((1...9).map { "f\($0)" })
 
 func keyCode(of key: String) -> CGKeyCode? {
     digitCodes[key] ?? namedCodes[key] ?? letterCodes[key].map { CGKeyCode($0) }

@@ -82,6 +82,13 @@ const dragDefaults = { downMs: 150, firstStep: 6, maxStep: 8, stepMs: 16, dwellM
 
 const point = (p: KhPoint): string => `${p.x},${p.y}`;
 const isReturnOrEsc = (combo: string): boolean => /(^|\+)(return|esc)$/.test(combo);
+/** koko's global hotkeys all carry ⌃⌥⌘ (kh's `Combo.isGlobal`). */
+const isKokoHotkey = (combo: string): boolean => {
+  const mods = combo.split("+").slice(0, -1);
+  return mods.includes("ctrl") && (mods.includes("alt") || mods.includes("opt")) && mods.includes("cmd");
+};
+/** koko's `hotkey <name>` line, whatever binding fired (EventLogLine.swift `hotkey`). */
+const anyHotkeyLine = /^hotkey \S+/;
 
 /** The display holding the centre of `frame`, or null. */
 function displayOf(frame: KhRect, displays: KhDisplay[]): KhDisplay | null {
@@ -314,6 +321,12 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
         // The key may have reached an app instead of koko (D1 §4), so the run stops.
         armedFor = null;
         throw notArmed(`koko logged no ${target.expectLine.source} within ${lineCapMs} ms after ${combo}`);
+      }
+      // A koko hotkey to a window that koko never logged fails here, not as a seat missing steps later
+      // (live run 2, run 6: ⌃⌥⌘F2 exited 0 and koko logged nothing).
+      if ("window" in target && isKokoHotkey(combo) && !(await arming.waitLine(anyHotkeyLine, mark, lineCapMs))) {
+        armedFor = null;
+        throw notArmed(`koko logged no hotkey line for ${combo} within ${lineCapMs / 1000} s`);
       }
       return r;
     },

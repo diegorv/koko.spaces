@@ -36,7 +36,8 @@ const quitMs = 10_000;
 const psMs = 5_000;
 const pidCapMs = 10_000;
 const exitCapMs = 10_000;
-const closeCapMs = 3_000;
+// Live run 2, run 6: a suite Chrome window was still there 3 s after its close and gone a few minutes later.
+const closeCapMs = (row: AppRow): number => (row.key === "chrome" ? 10_000 : 3_000);
 const relaunchCapMs = 30_000;
 const everyMs = 200;
 const windowCapMs = (row: AppRow): number => (row.settle === "slow" ? 30_000 : 15_000);
@@ -235,11 +236,11 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       const there = async () => (await kh.windows({ pid: w.pid })).some((x) => x.id === w.cg);
       if (!(await there()) || !(await registry.stillSame(w))) return "already gone";
       await kh.close(w.cg);
-      const gone = await wait(async () => ((await there()) ? undefined : true), closeCapMs, `window ${w.cg} to close`);
+      const gone = await wait(async () => ((await there()) ? undefined : true), closeCapMs(row), `window ${w.cg} to close`);
       if (gone.ok) return "closed";
       const sheet = (await kh.appUnsaved(w.pid)).windows.some((x) => x.id === w.cg && (x.sheet || x.dialog));
       if (sheet) return "blocked";
-      throw new AppStepFailed(`window ${w.cg} of ${row.name} did not close within ${closeCapMs / 1000} s`);
+      throw new AppStepFailed(`window ${w.cg} of ${row.name} did not close within ${closeCapMs(row) / 1000} s`);
     },
 
     /** `NSRunningApplication.activate`: the suite's only "⌘Tab to an app" (no synthesized ⌘Tab, R2 F2). */

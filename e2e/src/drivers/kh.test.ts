@@ -406,6 +406,22 @@ describe("drivers/kh", () => {
     expect(h.kh.armedFor).toBeNull();
   });
 
+  test("a koko hotkey pressed to a window waits for koko's hotkey line and stops the step when it never comes; an app shortcut waits for nothing", async () => {
+    // Live run 2, run 6 (Issue 09): ⌃⌥⌘F2 to VS Code exited 0, koko logged nothing, and the step went on.
+    const a = fakeArming({ lines: [true, true, false] });
+    const h = setup({ arming: a.arming, answer: armingAnswers });
+    await h.kh.press("ctrl+alt+cmd+f2", { window: { id: 5 } });
+    // The wait starts from the moment before the post.
+    expect(a.waits[1]).toEqual({ line: "^hotkey \\S+", afterMs: h.clock.now() - 10, capMs: 2_000 });
+    await h.kh.press("cmd+n", { window: { id: 5 } });
+    expect(a.waits).toHaveLength(2);
+    const e = await thrown(h.kh.press("ctrl+alt+cmd+f2", { window: { id: 5 } }));
+    expect(e).toBeInstanceOf(KhRefused);
+    expect((e as KhRefused).code).toBe("hotkeys_not_armed");
+    expect((e as KhRefused).detail).toEqual({ reason: "koko logged no hotkey line for ctrl+alt+cmd+f2 within 2 s" });
+    expect(h.kh.armedFor).toBeNull();
+  });
+
   test("every input call sets inFlight while it runs and stamps lastOwnInputEnd when it returns", async () => {
     const a = fakeArming();
     const h = setup({ arming: a.arming, answer: armingAnswers });
