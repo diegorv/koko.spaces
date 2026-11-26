@@ -14,7 +14,7 @@ Live behaviour is verified in Issue 09. This Issue is verified by self-tests wit
 
 **File notes:** Every file is new. `scenarios-test/` holds the tests of `scenarios/fixtures.ts`, because bun's test root is `src` (Issue 01). `fakes.ts` holds a fake koko driver (it records every argv and returns canned replies and states), a fake `kh`, a fake apps driver and a fake clock, all built on the interfaces Issues 03–05 shipped. Two files may change if needed. The seed writer of Issue 02 gains a `templates` parameter if it has none (`SEED_TEMPLATES` is passed where the run wires the fresh start). Issue 02's fresh start gains a "no launch" option if it has none (build-01 owns the launch). Find both by name.
 
-**Blocked by:** 07, 24, 27
+**Blocked by:** 07, 24, 27, 28
 
 **Status:** ready-for-agent
 
