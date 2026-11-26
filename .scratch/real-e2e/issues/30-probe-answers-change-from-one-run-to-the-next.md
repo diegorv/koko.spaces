@@ -21,7 +21,7 @@ What to decide (owner):
 
 **Blocked by:** none
 
-**Status:** resolved
+**Status:** ready-for-human
 
 ## Comments
 
