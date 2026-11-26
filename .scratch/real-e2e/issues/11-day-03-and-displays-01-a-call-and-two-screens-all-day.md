@@ -146,3 +146,5 @@ Test first (each fails before the change):
   zones-01	Fiddling with the split: give Chrome 60 %, overshoot to the edge, resize from the outer edge, ⇧-resize	tags: full	start: after day-02
   ```
 - 2026-11-26, deliver (relay), branch `issue/11-day-03-and-displays-01-a-call-and-two-screens-all-day`: review round 1 CHANGES_REQUESTED (fixed in round 1: day03.c9, displays01 step 18, c13, private `DEV_SPLITS`); round 2 APPROVED with one minor finding left open: the owner's confirmation that displays01 step 14 and c15 use ⌃⌥⌘⇧→ then ⌃⌥⌘B rather than `koko swap` (the request above). No code changed in deliver; a `koko swap` rewrite was rejected because it would not bring the hidden Ai back. Full suite at 119295e9: `swift test` 443 + 1312 tests passed, `bun test` 437 pass 0 fail, `bun run typecheck` exit 0.
+
+- 2026-11-26, owner confirmation: displays-01 step 14 and c15 use ⌃⌥⌘⇧→ and then ⌃⌥⌘B, not `koko swap`: after step 11's move Ai is hidden, and a swap only exchanges shown workspaces. Checked on the owner's Mac: a ⌃⌥⌘B posted by kh logs `hotkey switchToPrevious` and brings the display's previous workspace back. No other app takes the combo.
