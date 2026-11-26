@@ -7,7 +7,13 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-git_commit=$(git rev-parse --short=7 HEAD)
+# Pin both values to the same commit, even if HEAD moves during the build.
+git_revision=$(git rev-parse HEAD)
+git_commit=$(git rev-parse --short=7 "$git_revision")
+commit_count=$(git rev-list --count "$git_revision")
+# Major and minor stay in the source plist; the patch is the total commit count.
+base_version=$(plutil -extract CFBundleShortVersionString raw Bundle/Info.plist)
+version="${base_version%.*}.$commit_count"
 
 # Build output goes to stderr so stdout carries only the path, for install.sh.
 swift build -c release --product KokoSpaces >&2
@@ -18,6 +24,7 @@ app=".build/koko.spaces.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "Bundle/Info.plist" "$app/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 plutil -insert KokoGitCommit -string "$git_commit" "$app/Contents/Info.plist"
 cp "$bin_dir/KokoSpaces" "$app/Contents/MacOS/KokoSpaces"
 cp "$bin_dir/koko" "$app/Contents/MacOS/koko"
