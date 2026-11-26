@@ -26,7 +26,6 @@ import {
   launchCapMs,
   live,
   morning,
-  moveOnto,
   padding,
   pollFocus,
   postKey,
@@ -178,6 +177,12 @@ async function openWindow(t: T, desk: Desk, app: "vscode" | "chrome", name: stri
 /** The window's workspace number, once it is `n`, within `capMs`. */
 async function joins(t: T, cg: number, n: number, capMs: number): Promise<boolean> {
   return (await live(t).koko.waitState((s) => s.workspaces.some((w) => w.number === n && w.windows.some((x) => x.windowID === cg)), `window ${cg} in workspace ${n}`, capMs)).ok;
+}
+
+/** `koko send <n> --window <key>`, or the step fails with koko's answer. */
+async function sendTo(t: T, n: number, key: number): Promise<void> {
+  const r = await live(t).koko.send(n, key);
+  if (!r.reply.ok) throw new Error(`koko send ${n} --window ${key} answered ${r.reply.error?.code}: ${r.reply.error?.message}`);
 }
 
 /** The front window once it is not `from`. */
@@ -424,15 +429,16 @@ export default scenario<Ctx>({
     {
       text: "Open the repo in VS Code and snap it right",
       driver: "hotkey",
-      why: "The right half is for my code tools; I put the editor there with the zone key.",
+      why: "The right half is for my code tools; I put the editor there with the zone key. If it opens on the laptop, I send it to Dev with koko send first.",
       async run(t, ctx) {
         const desk = await readDesk(t);
         const vs = await openWindow(t, desk, "vscode", "koko-e2e-dev");
         ctx.vscodeOpenedOn = vs.on;
         if (vs.on !== "AW") {
-          // A stand-in for where macOS put it: a crossing, so it joins Dev free.
-          await moveOnto(t, desk, vs.owned.cg, "AW");
-          if (!(await joins(t, vs.owned.cg, 3, 3_000))) throw new Error("VS Code did not join Dev after it was moved onto the AW");
+          // Only the owner's own drag moves a window to another display's workspace; an AX move alone is put
+          // back (docs/spec/displays.md, "A window moved to another display"). The story is the zone key, so the CLI.
+          await sendTo(t, 3, vs.k.key);
+          if (!(await joins(t, vs.owned.cg, 3, 3_000))) throw new Error("VS Code did not join Dev after koko send");
         }
         await focusWindow(t, desk, vs.owned.cg, "AW");
         await postKey(t, desk, "ctrl+alt+cmd+f2", { side: "AW", window: vs.owned.cg });
@@ -450,7 +456,7 @@ export default scenario<Ctx>({
             if (!inZone(s, vs, 3, 2)) problems.push(`VS Code is ${placeOf(s, vs)}`);
             problems.push(...seatProblem(ws(s, 3), 2, [vscodeBundle]));
             if (vs !== undefined) problems.push(...frameProblem(await axFrame(t, vs.windowID), Z(desk.AW.d, desk.inset, half(1)), 4, "VS Code"));
-            return verdictOf(problems, { expected: `VS Code in Dev zone 2 at Z(AW, Halves 2) ±4, zone 2 seats [${vscodeBundle}]`, ok: "VS Code on the right, seated", seenBy, tolerance: "±4 pt", facts: [`VS Code opened on ${ctx.vscodeOpenedOn ?? "no display"}`] });
+            return verdictOf(problems, { expected: `VS Code in Dev zone 2 at Z(AW, Halves 2) ±4, zone 2 seats [${vscodeBundle}]`, ok: "VS Code on the right, seated", seenBy, tolerance: "±4 pt", facts: [`VS Code opened on ${ctx.vscodeOpenedOn ?? "no display"}${ctx.vscodeOpenedOn === "AW" ? "" : "; sent to Dev by koko send"}`] });
           },
         },
       ],
@@ -799,7 +805,7 @@ export default scenario<Ctx>({
     {
       text: "Claude opens on the laptop",
       driver: "app",
-      why: "On the laptop I read with Claude.",
+      why: "On the laptop I read with Claude. If it is on the big screen, I send it to Ai with koko send.",
       async run(t, ctx) {
         const { koko, kh, apps, events } = live(t);
         const desk = await readDesk(t);
@@ -819,13 +825,13 @@ export default scenario<Ctx>({
         const mark = events.mark();
         if (!shown) {
           // A parked window has no display to move it from; setup only, by CLI.
-          const r = await koko.send(1, w.key);
-          if (!r.reply.ok) throw new Error(`koko send 1 --window ${w.key} answered ${r.reply.error?.code}`);
+          await sendTo(t, 1, w.key);
           ctx.claudeHow += `; it was in hidden workspace ${holder?.number ?? holder?.name}, sent to Ai by koko send`;
         } else if (displayAt(desk, ctx.claudeFirst) === "AW") {
-          await moveOnto(t, desk, w.windowID, "MB");
-          if (!(await joins(t, w.windowID, 1, 3_000))) throw new Error("Claude did not join Ai after it was moved onto the MacBook");
-          ctx.claudeHow += "; it was on the AW and was moved onto the MacBook by AX";
+          // An AX move onto the MacBook would be put back (docs/spec/displays.md, "A window moved to another display").
+          await sendTo(t, 1, w.key);
+          if (!(await joins(t, w.windowID, 1, 3_000))) throw new Error("Claude did not join Ai after koko send");
+          ctx.claudeHow += "; it was on the AW and was sent to Ai by koko send";
         }
         await events.waitFor(/^#\d+ observed\b/, { after: mark, capMs: 3_000 });
       },
@@ -927,15 +933,16 @@ export default scenario<Ctx>({
     {
       text: "A Chrome window opens for the docs",
       driver: "app",
-      why: "I open the docs in Chrome.",
+      why: "I open the docs in Chrome. If it opens on the big screen, I send it to Ai with koko send.",
       async run(t, ctx) {
         const desk = await readDesk(t);
         const w = await openWindow(t, desk, "chrome", "A");
         ctx.chromeA = w.owned;
         ctx.chromeFirst = { frame: w.first, on: w.on };
         if (w.on !== "MB") {
-          await moveOnto(t, desk, w.owned.cg, "MB");
-          if (!(await joins(t, w.owned.cg, 1, 3_000))) throw new Error("Chrome did not join Ai after it was moved onto the MacBook");
+          // An AX move onto the MacBook would be put back (docs/spec/displays.md, "A window moved to another display").
+          await sendTo(t, 1, w.k.key);
+          if (!(await joins(t, w.owned.cg, 1, 3_000))) throw new Error("Chrome did not join Ai after koko send");
         }
         // A stand-in for how it opened: unmaximized, so its tab strip has room (D3-01).
         const v = V(desk.MB.d, desk.inset);
@@ -962,7 +969,7 @@ export default scenario<Ctx>({
             if (first !== undefined) {
               facts.push(`first seen on ${first.on ?? "no display"} at ${rectText(first.frame)}`);
               if (first.on === "MB" && first.frame.y < top - 1) problems.push(`its first-seen top ${first.frame.y} is above ${top}`);
-              if (first.on !== "MB") facts.push("moved onto the MacBook by AX");
+              if (first.on !== "MB") facts.push("sent to Ai by koko send");
             }
             await waitMs(t, 2_000);
             if (cg !== undefined && ctx.chromeSet !== undefined) problems.push(...frameProblem(await axFrame(t, cg), ctx.chromeSet, 2, "Chrome-A 2 s after the set"));

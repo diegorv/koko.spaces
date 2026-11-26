@@ -624,15 +624,6 @@ export async function borderProblems(t: T, id: number, what: string): Promise<st
 export const shownBorders = (desk: Desk, windows: KhWindow[]): KhWindow[] =>
   windows.filter((w) => w.layer === 3 && w.frame.w > 1 && w.frame.h > 1 && displayAt(desk, rectOf(w.frame)) !== null);
 
-/** AX-moves a window so its centre is on `side`, keeping its size within the zone area (a stand-in for where macOS put it). */
-export async function moveOnto(t: T, desk: Desk, id: number, side: Side): Promise<void> {
-  const f = await axFrame(t, id);
-  const v = V(desk[side].d, desk.inset);
-  const w = Math.min(f.width, v.width);
-  const h = Math.min(f.height, v.height);
-  await live(t).kh.setFrame(id, { x: v.x + (v.width - w) / 2, y: v.y + (v.height - h) / 2, w, h });
-}
-
 /** A screenshot of one display for the report; a failed shot is a note, never the step's failure. */
 export async function shotOf(t: T, name: string, desk: Desk, side: Side): Promise<string | undefined> {
   try {

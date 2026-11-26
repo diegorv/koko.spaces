@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { focusWindow, fresh, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders } from "../../scenarios/fixtures";
+import day01 from "../../scenarios/day/day-01-morning-the-coding-desk.scenario";
+import { focusWindow, fresh, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders, workspaceOf } from "../../scenarios/fixtures";
 import type { KhRect } from "../drivers/kh-types";
-import type { KokoState } from "../oracles/state";
+import type { OwnedWindow } from "../drivers/registry";
+import type { KokoState, KWorkspace } from "../oracles/state";
 import { AW, FakeRun, stateFile } from "./fakes";
 
 // The sanity table's numbers (Issue 08, Notation), written out so the fake desk is checked against them,
@@ -157,5 +159,68 @@ describe("desk fixtures", () => {
     expect(probedFact("P04", "display")).toBe("AW2724HF");
     expect(probedFact("P04", "nope")).toBeUndefined();
     expect(probedFact("P99", "seeded")).toBeUndefined();
+  });
+});
+
+describe("day-01 brings a window to the other display's workspace by koko send", () => {
+  // The fake kh puts back an AX move onto another display, as koko does (docs/spec/displays.md, "A window moved
+  // to another display"; Issue 33).
+  const step = (text: string) => {
+    const st = day01.steps.find((x) => x.text === text);
+    if (st === undefined) throw new Error(`day-01 has no step "${text}"`);
+    return st;
+  };
+  const take = (w: KWorkspace | undefined, key: number) => {
+    const i = w?.windows.findIndex((x) => x.key === key) ?? -1;
+    const [out] = w?.windows.splice(i, 1) ?? [];
+    if (i === -1 || out === undefined) throw new Error(`no window ${key}`);
+    return out;
+  };
+
+  test("step 5: VS Code that opens on the MacBook is sent to Dev, then gets the zone key on the AW", async () => {
+    const run = morningRun((s) => {
+      take(s.workspaces[2], 6);
+      Object.assign(s.workspaces[2]?.zones[1] ?? {}, { apps: ["com.github.GitHubClient"] });
+    });
+    run.opensOn = { vscode: "MB" };
+    await step("Open the repo in VS Code and snap it right").run(run.t(), {});
+    const vs = run.windows().find((w) => /koko-e2e-dev/.test(w.title ?? ""));
+    expect(run.mutations()).toEqual([`send 3 --window ${vs?.key}`]);
+    expect(run.calls).toEqual(["apps newWindow vscode koko-e2e-dev"]);
+    expect(workspaceOf(run.state, vs?.key ?? 0)?.number).toBe(3);
+    expect(run.posts).toEqual([`ctrl+alt+cmd+f2 on ${AW}`]);
+  });
+
+  test("step 13: Claude on the AW is sent to Ai", async () => {
+    const run = morningRun((s, f) => {
+      const claude = take(s.workspaces[0], 4);
+      Object.assign(claude, { placement: "free", zone: null, display: AW });
+      s.workspaces[2]?.windows.push(claude);
+      f.set(ids.claude, { x: 200, y: -800, w: 800, h: 600 });
+    });
+    const ctx: { claudeHow?: string } = {};
+    await step("Claude opens on the laptop").run(run.t(), ctx);
+    expect(run.mutations()).toEqual(["send 1 --window 4"]);
+    expect(run.calls).toEqual([]);
+    expect(workspaceOf(run.state, 4)?.number).toBe(1);
+    expect(ctx.claudeHow).toBe("the owner's Claude window was bound; it was on the AW and was sent to Ai by koko send");
+  });
+
+  test("step 15: a Chrome window that opens on the AW is sent to Ai, then set on the MacBook", async () => {
+    const run = morningRun((s) => {
+      take(s.workspaces[0], 5);
+      Object.assign(s.workspaces[0]?.zones[1] ?? {}, { apps: [] });
+    });
+    run.opensOn = { chrome: "AW" };
+    const ctx: { chromeA?: OwnedWindow; chromeFirst?: { on: string | null } } = {};
+    await step("A Chrome window opens for the docs").run(run.t(), ctx);
+    const cg = ctx.chromeA?.cg ?? 0;
+    const ch = run.windows().find((w) => w.windowID === cg);
+    expect(ctx.chromeFirst?.on).toBe("AW");
+    expect(run.mutations()).toEqual([`send 1 --window ${ch?.key}`]);
+    expect(run.calls).toEqual(["apps newWindow chrome A", `kh setFrame ${cg}`]);
+    expect(workspaceOf(run.state, ch?.key ?? 0)?.number).toBe(1);
+    // V(MB) is y 87 (33 + the 54 pt inset); the set frame holds, on the MacBook.
+    expect(run.frames.get(cg)).toEqual({ x: 200, y: 207, w: 900, h: 600 });
   });
 });

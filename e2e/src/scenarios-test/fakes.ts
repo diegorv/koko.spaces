@@ -29,6 +29,14 @@ export const khDisplays: KhDisplay[] = [
   { cgId: 2, uuid: AW.slice(0, -2), main: false, name: "AW2724HF", frame: { x: -242, y: -1080, w: 1920, h: 1080 }, visible: { x: -242, y: -1050, w: 1920, h: 1050 } },
 ];
 
+/** koko's key of the display whose frame holds the centre of `r`, or null. */
+const displayKeyAt = (r: KhRect): string | null => {
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2;
+  const d = khDisplays.find((x) => cx >= x.frame.x && cx < x.frame.x + x.frame.w && cy >= x.frame.y && cy < x.frame.y + x.frame.h);
+  return d === undefined ? null : `${d.uuid}#0`;
+};
+
 const testdata = join(import.meta.dir, "testdata");
 export const stateFile = (name: "fresh" | "morning"): KokoState => parseState(readFileSync(join(testdata, `state-${name}.json`), "utf8"));
 
@@ -194,6 +202,19 @@ export class FakeRun {
         .filter((w) => o.pid === undefined || w.pid === o.pid)
         .map((w) => ({ id: w.windowID, pid: w.pid, bundle: w.bundleId, layer: 0, onscreen: true, alpha: 1, frame: this.frames.get(w.windowID) ?? { x: 0, y: 0, w: 0, h: 0 }, ...(o.titles ? { title: w.title } : {}) })),
     frame: async (id: number): Promise<KhFrame> => ({ id, frame: this.frames.get(id) ?? { x: 0, y: 0, w: 0, h: 0 }, minimized: false, axFound: this.frames.has(id) }),
+    /**
+     * An AX move. One that centres a tracked window on another display than its own is put back, as koko does
+     * with a move that is not its own drag (docs/spec/displays.md, "A window moved to another display").
+     */
+    setFrame: async (id: number, r: { x: number; y: number; w?: number; h?: number }): Promise<KhRect> => {
+      this.calls.push(`kh setFrame ${id}`);
+      const was = this.frames.get(id) ?? { x: 0, y: 0, w: 0, h: 0 };
+      const next = { x: r.x, y: r.y, w: r.w ?? was.w, h: r.h ?? was.h };
+      const own = this.windows().find((w) => w.windowID === id)?.display;
+      if (own !== undefined && displayKeyAt(next) !== own) return was;
+      this.frames.set(id, next);
+      return next;
+    },
     appList: async (): Promise<KhApp[]> => [...new Map(this.windows().map((w) => [w.pid, { pid: w.pid, bundle: w.bundleId, name: w.app, activationPolicy: "regular" as const }])).values()],
   } as unknown as Kh;
 
