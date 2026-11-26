@@ -1,4 +1,5 @@
 // The one model a run's report.md and report.json are both rendered from (D1 §6), so the two never disagree.
+import type { Cut, Profile } from "../catalogue";
 import type { Driver } from "../dsl/scenario";
 
 export type Status = "PASS" | "FAIL" | "CHECK" | "SKIP" | "INFO";
@@ -46,6 +47,19 @@ export type ScenarioResult = {
   steps: StepResult[];
   leaves: string;
   events: string | null;
+  /** Set when the run ends the scenario at its cut: the cut's step and the later ones are neither run nor listed. */
+  cut?: Cut;
+};
+
+/** What the run was asked for: `scenarios` in run order, `cut` null for a scenario run in full. */
+export type Selection = {
+  kind: "profile" | "issue" | "only" | "all";
+  profile: Profile | null;
+  /** The Issue file, relative to the repo root when it is under it. */
+  issue: string | null;
+  /** The Issue's `E2E:` line, as written. */
+  line: string | null;
+  scenarios: { id: string; cut: Cut | null }[];
 };
 
 export type AsBuiltLine = { scenario: string; check: string; expect: string; actual: string; ref: string; status: Status };
@@ -66,6 +80,8 @@ export type RunReport = {
   };
   /** Scenario statuses. */
   counts: Record<Status, number>;
+  /** Null in a run that selects no catalogue scenarios, such as the probe run. */
+  selection: Selection | null;
   scenarios: ScenarioResult[];
   asBuilt: AsBuiltLine[];
   leftovers: {
@@ -120,6 +136,7 @@ export function makeReport(o: {
       facts: [],
     },
     counts,
+    selection: null,
     scenarios: o.scenarios,
     asBuilt,
     leftovers: { ownerWindowsNotRehomed: [], appsNotRelaunched: [], settingsNotRestored: [], restoreMismatch: [], other: [] },

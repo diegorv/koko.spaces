@@ -26,9 +26,16 @@ export type RunnerDeps = {
   onScenarioStart?(id: string): void;
   /** Before each step runs. */
   onStepStart?(id: string, n: number): void;
+  /** The scenarios this run ends at their quick cut (`t.cut("quick")`). */
+  cuts?: ReadonlySet<string>;
 };
 
+/** Thrown by an active `t.cut`, so the step's remaining code does not run. */
+class CutReached extends Error {}
+
 const handledCapMs = 3_000;
+/** A step whose code calls `t.cut("quick")`, found in its source so a run that never reaches it still knows where it is. */
+const cutCall = /\.cut\(\s*["']quick["']\s*\)/;
 const stopPrefix = "run stopped: ";
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -84,14 +91,28 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
 
   for (const s of selected) {
     const startedAt = deps.clock.now();
-    const base = { id: s.id, title: s.title, story: s.story, catches: s.catches, tags: s.tags, never: s.never.map((n) => n.text), leaves: s.leaves, events: null };
+    const cutHere = deps.cuts?.has(s.id) === true;
+    const cutAt = cutHere ? s.steps.findIndex((st) => cutCall.test(String(st.run))) : -1;
+    // In a run that cuts the scenario, the cut's step and every later one are neither run nor listed.
+    const listed = cutAt === -1 ? s.steps : s.steps.slice(0, cutAt);
+    const base = {
+      id: s.id,
+      title: s.title,
+      story: s.story,
+      catches: s.catches,
+      tags: s.tags,
+      never: s.never.map((n) => n.text),
+      leaves: s.leaves,
+      events: null,
+      ...(cutHere ? { cut: "quick" as const } : {}),
+    };
     const skipAll = (reason: string, start: ScenarioResult["start"]): ScenarioResult => ({
       ...base,
       status: "SKIP",
       ms: 0,
       start,
       reason,
-      steps: s.steps.map((st, i) => skippedStep(st, i + 1, reason)),
+      steps: listed.map((st, i) => skippedStep(st, i + 1, reason)),
     });
     const notStarted = {
       kind: s.start.kind === "fresh" ? "fresh" : "nothing",
@@ -117,6 +138,7 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
     // Notes and settles land on the step that is running; the start's notes go to step 1.
     let notes: string[] = [];
     let settle: StepResult["settle"];
+    let cutReached = false;
     const t: T = {
       clock: deps.clock,
       ports: deps.ports,
@@ -124,6 +146,11 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
       spawns: () => deps.spawns(),
       note: (line) => void notes.push(line),
       settled: (x) => void (settle = x),
+      cut(profile) {
+        if (deps.cuts?.has(s.id) !== true) return;
+        cutReached = true;
+        throw new CutReached(`${s.id} ends at its ${profile} cut`);
+      },
     };
     const ctx = s.context();
 
@@ -166,7 +193,7 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
         ms: deps.clock.now() - startedAt,
         start,
         reason: startFailure,
-        steps: s.steps.map((st, i) => skippedStep(st, i + 1, "the start was not built")),
+        steps: listed.map((st, i) => skippedStep(st, i + 1, "the start was not built")),
       });
       continue;
     }
@@ -174,7 +201,7 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
     const steps: StepResult[] = [];
     let skipReason: string | null = null;
     let reason: string | null = null;
-    for (const [i, st] of s.steps.entries()) {
+    for (const [i, st] of listed.entries()) {
       const n = i + 1;
       if (skipReason === null) {
         const stop = stopNow();
@@ -184,7 +211,10 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
         steps.push(skippedStep(st, n, skipReason));
         continue;
       }
-      steps.push(await runStep(st, n));
+      const r = await runStep(st, n);
+      // A cut its source scan missed still ends the scenario where the step reaches it.
+      if (cutReached) break;
+      steps.push(r);
     }
 
     async function runStep(st: Step<object>, n: number): Promise<StepResult> {
@@ -209,8 +239,10 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
       try {
         await st.run(t, ctx);
       } catch (e) {
+        if (cutReached) return result("SKIP", []);
         return failed(message(e));
       }
+      if (cutReached) return result("SKIP", []);
 
       const checks: CheckResult[] = [];
       for (const c of st.checks) {

@@ -70,7 +70,7 @@ Titles are copied word for word from the spec's catalogue. `--list` sums the tab
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -104,13 +104,81 @@ Test first (each fails before the change):
 - `scenario-lint.test.ts` "every scenario file's id is a catalogue id": a scenario no catalogue row names fails, so the catalogue cannot fall behind.
 - `report/*.test.ts` "the report header and report.json name the selection": one model fixture for a profile and one for an Issue, Markdown and JSON.
 
-- [ ] Test first: every case above fails before the change and passes after.
-- [ ] `e2e/src/catalogue.ts` holds the seventeen rows of the spec's Scenario catalogue, with the titles copied word for word, and is the only place the order, the profiles and the minutes live.
-- [ ] `bun run e2e --profile quick --list`, `--profile day --list` and `--profile full --list` print the three plans above with the 10, 32.5 and 63.5 min totals. Rows not written yet are marked. The outputs are pasted in Comments.
-- [ ] `bun run e2e --issue .scratch/real-e2e/issues/17-run-profiles-issue-and-the-e2e-line.md --list` fails with exit 2 and "no E2E: line" (this Issue has none, on purpose). A temp file with `E2E: quick, day-01` prints build-01, day-01 in full and koko-01 to its cut, or SKIP if koko-01 has no file yet. The outputs are pasted in Comments.
-- [ ] day-01 has its `t.cut("quick")` after the Chrome-joins checkpoint, and koko-01 has one after the relaunch checkpoint if its file exists.
-- [ ] `docs/agents/issue-tracker.md` has the "E2E sign-off for Issues that touch the desk" section with the four rules above and the Comment format.
-- [ ] Guard: Issue 01's no-spawn, no-sleep and scenario-lint tests pass unchanged apart from the two lint cases added here, and `bun test` never imports a `*.scenario.ts` through bun's test globs.
-- [ ] `cd e2e && bun test && bun run typecheck` pass, and the typecheck check and the full suite pass.
+- [x] Test first: every case above fails before the change and passes after.
+- [x] `e2e/src/catalogue.ts` holds the seventeen rows of the spec's Scenario catalogue, with the titles copied word for word, and is the only place the order, the profiles and the minutes live.
+- [x] `bun run e2e --profile quick --list`, `--profile day --list` and `--profile full --list` print the three plans above with the 10, 32.5 and 63.5 min totals. Rows not written yet are marked. The outputs are pasted in Comments.
+- [x] `bun run e2e --issue .scratch/real-e2e/issues/17-run-profiles-issue-and-the-e2e-line.md --list` fails with exit 2 and "no E2E: line" (this Issue has none, on purpose). A temp file with `E2E: quick, day-01` prints build-01, day-01 in full and koko-01 to its cut, or SKIP if koko-01 has no file yet. The outputs are pasted in Comments.
+- [x] day-01 has its `t.cut("quick")` after the Chrome-joins checkpoint, and koko-01 has one after the relaunch checkpoint if its file exists.
+- [x] `docs/agents/issue-tracker.md` has the "E2E sign-off for Issues that touch the desk" section with the four rules above and the Comment format.
+- [x] Guard: Issue 01's no-spawn, no-sleep and scenario-lint tests pass unchanged apart from the two lint cases added here, and `bun test` never imports a `*.scenario.ts` through bun's test globs.
+- [x] `cd e2e && bun test && bun run typecheck` pass, and the typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-26, relay build: the `--list` outputs, run from `e2e/` without `E2E_LIVE` (columns are tab-separated). koko-01 has no scenario file yet (Issue 15), so it is a SKIP.
+
+```
+$ bun run e2e --profile quick --list
+Selection: profile quick
+preflight and backup		1.5 min
+build-01	koko starts with nothing: two screens, nothing moves	1 min
+day-01	Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50	4.5 min	ends at the quick cut
+koko-01	Next morning and a crash: the desk comes back, seats still catch apps	1.5 min	ends at the quick cut	SKIP not written yet (catalogue row 14)
+restore		1.5 min
+total		10 min
+(exit 0)
+
+$ bun run e2e --profile day --list
+Selection: profile day
+preflight and backup		1.5 min
+build-01	koko starts with nothing: two screens, nothing moves	1 min
+day-01	Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50	6.5 min
+day-02	A focus hour with Claude alone, back to 50/50; docs in a second Chrome window on the big screen	5.5 min	SKIP not written yet (catalogue row 3)
+day-03	A call: WhatsApp and the shared Chrome page on the big screen, then everything goes home	5 min	SKIP not written yet (catalogue row 5)
+day-04	Notes on the laptop: KokoBrain and Claude side by side or stacked, Todoist in a corner, saved as a template	5 min	SKIP not written yet (catalogue row 6)
+day-05	Evening: find everything, minimize and hide, tidy up the call workspace, quit the day's apps and koko	4 min	SKIP not written yet (catalogue row 13)
+koko-01	Next morning and a crash: the desk comes back, seats still catch apps	2.5 min	SKIP not written yet (catalogue row 14)
+restore		1.5 min
+total		32.5 min
+(exit 0)
+
+$ bun run e2e --profile full --list
+Selection: profile full
+preflight and backup		1.5 min
+build-01	koko starts with nothing: two screens, nothing moves	1 min
+day-01	Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50	6.5 min
+day-02	A focus hour with Claude alone, back to 50/50; docs in a second Chrome window on the big screen	5.5 min	SKIP not written yet (catalogue row 3)
+zones-01	Fiddling with the split: give Chrome 60 %, overshoot to the edge, resize from the outer edge, ⇧-resize	3 min	SKIP not written yet (catalogue row 4)
+day-03	A call: WhatsApp and the shared Chrome page on the big screen, then everything goes home	5 min	SKIP not written yet (catalogue row 5)
+day-04	Notes on the laptop: KokoBrain and Claude side by side or stacked, Todoist in a corner, saved as a template	5 min	SKIP not written yet (catalogue row 6)
+zones-02	Rearranging by hand on the laptop: swap sides, a third window arrives, stack it, float it, drop it on the menu bar	3 min	SKIP not written yet (catalogue row 7)
+presets-01	The coding desk gets a review layout that pulls Chrome in, then goes back	3.5 min	SKIP not written yet (catalogue row 8)
+presets-02	My own templates: save the code split, use it on the laptop, rename, overwrite	2.5 min	SKIP not written yet (catalogue row 9)
+presets-03	VS Code always opens in Dev on the big screen; a rule beats an old seat	3 min	SKIP not written yet (catalogue row 10)
+apps-01	Apps quit and come back at awkward moments: evening quit, morning reopen, a reopen on the other screen, an app replacing another in its zone	3.5 min	SKIP not written yet (catalogue row 11)
+displays-01	Two screens all day: each switches on its own, a click on the big screen's desktop, Dev and the docs go down to the laptop and back	5 min	SKIP not written yet (catalogue row 12)
+day-05	Evening: find everything, minimize and hide, tidy up the call workspace, quit the day's apps and koko	4 min	SKIP not written yet (catalogue row 13)
+koko-01	Next morning and a crash: the desk comes back, seats still catch apps	2.5 min	SKIP not written yet (catalogue row 14)
+settings-01	Restore defaults keeps my bar inset and border colour; a koko hotkey never types into an app; a hotkey another app holds is reported	2 min	SKIP not written yet (catalogue row 15)
+presets-04	Planning in thirds: Halves → Thirds remap; a variant made before any window spreads them	2.5 min	SKIP not written yet (catalogue row 16)
+displays-02	The main display flipped and back: the first switch after it still works; displays sleep and wake at lunch	3 min	SKIP not written yet (catalogue row 17)
+restore		1.5 min
+total		63.5 min
+(exit 0)
+
+$ bun run e2e --issue .scratch/real-e2e/issues/17-run-profiles-issue-and-the-e2e-line.md --list
+koko e2e: .scratch/real-e2e/issues/17-run-profiles-issue-and-the-e2e-line.md has no E2E: line above ## Comments.
+(exit 2)
+
+$ bun run e2e --issue <tmp>/e2e-line.md --list   # the file holds "E2E: quick, day-01"
+Selection: Issue <tmp>/e2e-line.md (E2E: quick, day-01)
+preflight and backup		1.5 min
+build-01	koko starts with nothing: two screens, nothing moves	1 min
+day-01	Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50	6.5 min
+koko-01	Next morning and a crash: the desk comes back, seats still catch apps	1.5 min	ends at the quick cut	SKIP not written yet (catalogue row 14)
+restore		1.5 min
+total		12 min
+(exit 0)
+```
+
+- 2026-11-26, branch `issue/17-run-profiles-issue-and-the-e2e-line`: docs(real-e2e): discovery for run profiles and the E2E line; feat(e2e): the scenario catalogue with its profiles and minutes; feat(e2e): t.cut ends a scenario at its quick cut, and the report names the selection; feat(e2e): --profile and --issue select catalogue scenarios, and day-01 has its quick cut; docs(agents): the E2E sign-off convention for Issues that touch the desk; docs(real-e2e): the --list outputs in Issue 17's Comments; docs(real-e2e): review of run profiles and the E2E line; fix(e2e): a cut scenario lists only the steps before its cut, and --issue on a directory is a usage error; docs(real-e2e): re-review of run profiles and the E2E line. Deliver: Review round 1: APPROVED (claude), with 3 minor findings. I fixed all 3 in commit a0cdae68 and wrote a Resolution section in .scratch/real-e2e/work/17/review.md. 1. A cut scenario now lists only the steps before its cut (e2e/src/dsl/runner.ts). - Before any step runs, the runner finds the cut's step by looking for `t.cut("quick")` in each step's run function source. - It lists only the steps before that one on every path: steps run, a failed start, unmet needs and a stopped run. - It sets `cut: "quick"` whenever the run cuts the scenario, so report.md says "Ends here in profile quick" even when a step before the cut fails. - The check made while steps run is kept as a fallback. - New runner test for a failure before the cut: it failed before the fix and passes now. 2. New run.test.ts case: it drives `main` live (E2E_LIVE=1, fake Mac) with `--profile quick` on fake build-01 and day-01, where day-01 has its cut in step 2. - It checks report.json's selection, day-01's cut with its one listed step, the koko-01 SKIP row "not written yet (catalogue row 14)" and report.md's Selection line. - Removing the finish hook, the cuts pass-through or the withNotWritten wrap now fails this test. I tried each one separately. 3. `--issue` on a path that is not a file now gives the usage error `koko e2e: --issue <path>: not a file.` with exit 2 (e2e/src/selection.ts uses statSync().isFile()). A selection.test.ts case covers it. There were no nits. The `relay after-review` list has `code` entries, so this needs a re-review before delivery. No `deliver sync` or `deliver merge` was run. The worktree is kept. Risk: finding 1 depends on Bun keeping `t.cut("quick")` in the function source. A probe on the real day-01 file found the cut at step index 18 only. A step whose source mentions the cut without calling it would be cut there too. Tests: All targeted checks and the full suite passed after the fixes. - Typecheck: `swift build --build-tests && scripts/lint.sh` exit 0, and `bun run typecheck` exit 0. - Targeted bun batch (selection, catalogue, run, dsl, report, static, harness-01, scenarios-test, probe, drivers/koko, safety/session): 143 pass, 0 fail across 17 files, exit 0. - Full suite at a0cdae68: swift test ran 1312 tests in 85 suites and all passed. bun test had 380 pass, 1 skip (the kh selftest, because the kh binary is not built) and 0 fail across 45 files. tsc passed. exit=0. Log: /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/real-e2e/17-deliver.log - The bounded runner stopped no command.. Reviews: round 1: APPROVED (.scratch/real-e2e/work/17/review.md, by claude); round 2: APPROVED (.scratch/real-e2e/work/17/review-2.md, by claude).

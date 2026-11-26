@@ -70,8 +70,8 @@ describe("run", () => {
     const h = setup();
     expect(await main(["--list"], {}, h.deps)).toBe(0);
     expect(h.out).toEqual([
-      "build-01\tkoko starts with nothing: two screens, nothing moves\ttags: quick,day,full\tstart: nothing",
-      "day-01\tMorning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50\ttags: quick,day,full\tstart: after build-01",
+      "build-01\tkoko starts with nothing: two screens, nothing moves\ttags: build\tstart: nothing",
+      "day-01\tMorning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50\ttags: day\tstart: after build-01",
       "harness-00\tThe harness writes its report and touches nothing\ttags: harness\tstart: nothing",
       "harness-01\tThe owner's koko state is backed up, koko starts fresh, and the state comes back\ttags: harness\tstart: fresh",
     ]);
@@ -308,6 +308,57 @@ describe("run", () => {
     };
     await expect(main(["--only", "harness-00"], { E2E_LIVE: "1" }, h.deps)).rejects.toThrow("exists without a lock");
     expect(h.mac.logStreams.map((s) => s.stopped)).toEqual([true]);
+  });
+
+  test("with E2E_LIVE=1 --profile quick runs the profile's scenarios to their cuts and report.json names the selection", async () => {
+    const h = setup();
+    const ran: string[] = [];
+    const fake = (id: string, cutInStep2: boolean) => {
+      const step = (text: string) => ({ text, driver: "none" as const, why: "w", run: async () => void ran.push(`${id} ${text}`), checks: [] });
+      const two = step("two");
+      const cutTwo = {
+        ...two,
+        run: async (t: { cut(p: "quick"): void }) => {
+          t.cut("quick");
+          ran.push(`${id} two`);
+        },
+      };
+      return scenario({
+        id,
+        title: `title of ${id}`,
+        story: "s",
+        catches: "c",
+        tags: [],
+        start: nothing(),
+        mayMove: [],
+        context: () => ({}),
+        steps: [step("one"), cutInStep2 ? cutTwo : two, step("three")],
+        never: [],
+        leaves: "l",
+      });
+    };
+    h.deps.loadScenarios = async () => [
+      { scenario: fake("build-01", false), file: "b.scenario.ts" },
+      { scenario: fake("day-01", true), file: "d.scenario.ts" },
+    ];
+    await main(["--profile", "quick"], { E2E_LIVE: "1" }, h.deps);
+    expect(ran).toEqual(["build-01 one", "build-01 two", "build-01 three", "day-01 one"]);
+    const json = JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8")) as RunReport;
+    expect(json.selection).toMatchObject({
+      kind: "profile",
+      profile: "quick",
+      scenarios: [
+        { id: "build-01", cut: null },
+        { id: "day-01", cut: "quick" },
+        { id: "koko-01", cut: "quick" },
+      ],
+    });
+    expect(json.scenarios.map((s) => [s.id, s.status, s.cut ?? null, s.steps.length, s.reason])).toEqual([
+      ["build-01", "PASS", null, 3, null],
+      ["day-01", "PASS", "quick", 1, null],
+      ["koko-01", "SKIP", null, 0, "not written yet (catalogue row 14)"],
+    ]);
+    expect(readFileSync(join(runDir(h.mac), "report.md"), "utf8")).toContain("- Selection: profile quick");
   });
 
   test("a koko that lacks a hard requirement refuses the run with the cli-evolution Issue that adds it", async () => {

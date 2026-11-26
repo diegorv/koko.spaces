@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { lintScenarios } from "../dsl/lint";
+import { cutProblems, lintScenarios, uncatalogued } from "../dsl/lint";
 import { after, nothing, pass, scenario, type Scenario, type ScenarioDef } from "../dsl/scenario";
 import { loadScenarios } from "../run";
 import { e2eRoot } from "./scan";
@@ -98,6 +98,29 @@ describe("scenario lint", () => {
     expect(cycle.some((p) => p.includes("cycle"))).toBe(true);
     const dup = lintScenarios([{ scenario: scenario(good()), file }, { scenario: scenario(good()), file: "scenarios/zones/zones-01-again.scenario.ts" }], root);
     expect(dup.some((p) => p.includes("zones-01") && p.includes("unique"))).toBe(true);
+  });
+
+  test("a scenario file has a t.cut('quick') exactly when its catalogue row is partial in quick", async () => {
+    const files = (await loadScenarios(e2eRoot)).map((e) => ({ id: e.scenario.id, file: e.file, text: readFileSync(join(e2eRoot, e.file), "utf8") }));
+    expect(files.map((f) => f.id)).toContain("day-01");
+    expect(cutProblems(files)).toEqual([]);
+
+    const cut = 'async run(t) {\n  t.cut("quick");\n}';
+    const one = (id: string, text: string) => cutProblems([{ id, file: `scenarios/x/${id}-x.scenario.ts`, text }]);
+    expect(one("day-01", "no cut here")).toEqual(["day-01: catalogue row 2 is partial in quick, so scenarios/x/day-01-x.scenario.ts needs one t.cut(\"quick\"), not 0."]);
+    expect(one("day-01", `${cut}\n${cut}`)).toEqual(["day-01: catalogue row 2 is partial in quick, so scenarios/x/day-01-x.scenario.ts needs one t.cut(\"quick\"), not 2."]);
+    expect(one("koko-01", cut)).toEqual([]);
+    expect(one("build-01", cut)).toEqual(['build-01: scenarios/x/build-01-x.scenario.ts has a t.cut("quick"), but quick runs this scenario in full or not at all.']);
+    expect(one("harness-00", cut)).toHaveLength(1);
+    expect(one("day-02", "t.cut( 'quick' )")).toHaveLength(1);
+  });
+
+  test("every scenario file's id is a catalogue id", async () => {
+    expect(uncatalogued((await loadScenarios(e2eRoot)).map((e) => e.scenario.id))).toEqual([]);
+    expect(uncatalogued(["day-01", "day-99", "harness-00", "zones-07"])).toEqual([
+      "day-99: no row of the spec's Scenario catalogue (src/catalogue.ts) names this scenario.",
+      "zones-07: no row of the spec's Scenario catalogue (src/catalogue.ts) names this scenario.",
+    ]);
   });
 
   test("no file under scenarios has a name bun collects as a test", () => {

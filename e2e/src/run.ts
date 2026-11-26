@@ -16,7 +16,8 @@ import type { Paths } from "./safety/paths";
 import type { SessionProbe } from "./safety/preflight";
 import type { RunnerHooks } from "./safety/session";
 import type { SignalName } from "./safety/signals";
-import { listLines, select, type Filters } from "./dsl/select";
+import { listLines } from "./dsl/select";
+import { parseArgs, planLines, planOf, UsageError, withNotWritten, type Args, type Plan } from "./selection";
 
 export type ScenarioEntry = { scenario: Scenario; file: string };
 
@@ -45,7 +46,6 @@ const e2eRoot = resolve(import.meta.dir, "..");
 
 const gateMessage =
   "koko e2e: the live suite drives this Mac's desk. Set E2E_LIVE=1 to run it; a relay build never does. --list works without it.";
-const usage = "usage: bun run e2e [--only <glob>]... [--tag <tag>]... [--list]";
 /** How long the crash drill's pause waits for its `kill -9` before the run goes on. */
 const pauseCapMs = 120_000;
 
@@ -59,23 +59,6 @@ export async function loadScenarios(root: string): Promise<ScenarioEntry[]> {
     entries.push({ scenario: mod.default, file: relative(root, join(root, file)) });
   }
   return entries;
-}
-
-function parseArgs(argv: string[]): { list: boolean; filters: Filters; shown: string[] } | null {
-  const filters: Filters = { only: [], tags: [] };
-  const shown: string[] = [];
-  let list = false;
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "--list") list = true;
-    else if (a === "--only" || a === "--tag") {
-      const value = argv[++i];
-      if (value === undefined) return null;
-      (a === "--only" ? filters.only : filters.tags).push(value);
-      shown.push(`${a} ${value}`);
-    } else return null;
-  }
-  return { list, filters, shown };
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");
@@ -279,15 +262,21 @@ export async function liveRun(o: {
 export async function main(argv: string[], env: Record<string, string | undefined>, deps: MainDeps = {}): Promise<number> {
   const out = deps.out ?? ((l: string) => console.log(l));
   const err = deps.err ?? ((l: string) => console.error(l));
-  const args = parseArgs(argv);
-  if (args === null) {
-    err(usage);
+  // Usage errors come before the gate and the preflight: nothing is spawned, backed up or touched.
+  let args: Args;
+  let plan: Plan;
+  try {
+    args = parseArgs(argv);
+    const all = (await (deps.loadScenarios ?? (() => loadScenarios(e2eRoot)))()).map((e) => e.scenario);
+    plan = planOf(args, all, deps.repoRoot ?? resolve(e2eRoot, ".."));
+  } catch (e) {
+    if (!(e instanceof UsageError)) throw e;
+    err(e.message);
     return 2;
   }
-  const load = deps.loadScenarios ?? (() => loadScenarios(e2eRoot));
 
   if (args.list) {
-    for (const line of listLines(select((await load()).map((e) => e.scenario), args.filters))) out(line);
+    for (const line of plan.rows === null ? listLines(plan.scenarios) : planLines(plan)) out(line);
     return 0;
   }
   // The gate comes before the runner is loaded or anything is spawned (spec §Safety, Run lock; R3 S1-2).
@@ -302,12 +291,13 @@ export async function main(argv: string[], env: Record<string, string | undefine
   }
 
   const { runScenarios } = await import("./dsl/runner");
-  const selected = select((await load()).map((e) => e.scenario), args.filters);
+  const selected = plan.scenarios;
   return liveRun({
     deps,
     selected,
     filters: args.shown,
     pauseAfterBackup: pause === "backup",
+    finish: (model) => void (model.selection = plan.selection),
     async body(c) {
       // Each scenario the runner reached, with the events-log mark it started at.
       const begun: { id: string; from: number }[] = [];
@@ -324,10 +314,11 @@ export async function main(argv: string[], env: Record<string, string | undefine
         unmet: (needs) => c.koko.unmet(needs?.cli),
         onScenarioStart: (id) => void begun.push({ id, from: c.events.mark() }),
         onStepStart: (id, n) => c.owner.setPlace(`${id} step ${n}`),
+        cuts: plan.cuts,
       });
       c.owner.setPlace(null);
       writeSlices(c, begun, results);
-      return results;
+      return plan.rows === null ? results : withNotWritten(plan.rows, results);
     },
   });
 }

@@ -116,6 +116,7 @@ export class FakeRun {
       settled: () => {},
       spawns: () => 0,
       runDir: this.mac.home,
+      cut: () => {},
     };
   }
 

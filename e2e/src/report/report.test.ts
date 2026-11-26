@@ -108,6 +108,41 @@ describe("report", () => {
     expect(m.counts).toEqual({ PASS: 1, FAIL: 1, CHECK: 0, SKIP: 0, INFO: 0 });
   });
 
+  test("the report header and report.json name the selection", () => {
+    const byProfile = model([passing]);
+    byProfile.selection = {
+      kind: "profile",
+      profile: "quick",
+      issue: null,
+      line: null,
+      scenarios: [
+        { id: "build-01", cut: null },
+        { id: "day-01", cut: "quick" },
+      ],
+    };
+    expect(renderMarkdown(byProfile)).toContain("\n- Selection: profile quick\n");
+    expect(JSON.parse(renderJson(byProfile)).selection).toEqual({
+      kind: "profile",
+      profile: "quick",
+      issue: null,
+      line: null,
+      scenarios: [
+        { id: "build-01", cut: null },
+        { id: "day-01", cut: "quick" },
+      ],
+    });
+
+    const byIssue = model([passing]);
+    const issue = ".scratch/real-e2e/issues/10-day-02.md";
+    byIssue.selection = { kind: "issue", profile: null, issue, line: "E2E: quick, day-02", scenarios: [{ id: "day-02", cut: null }] };
+    expect(renderMarkdown(byIssue)).toContain(`\n- Selection: Issue ${issue} (E2E: quick, day-02)\n`);
+    expect(JSON.parse(renderJson(byIssue)).selection).toEqual({ kind: "issue", profile: null, issue, line: "E2E: quick, day-02", scenarios: [{ id: "day-02", cut: null }] });
+    expect(byIssue.schema).toBe(1);
+
+    // A report with no selection (the probe run's) has no Selection line.
+    expect(renderMarkdown(model([passing]))).not.toContain("Selection:");
+  });
+
   test("the Markdown report opens with the verdict and the summary table, then one section per scenario", () => {
     const md = renderMarkdown(model([passing, failing]));
     const lines = md.split("\n");

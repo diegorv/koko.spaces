@@ -214,7 +214,7 @@ export default scenario<Ctx>({
     "The owner's morning, from koko's first launch: name the laptop's workspace Ai, make Dev on the big screen with Herdr on the left and VS Code with GitHub Desktop stacked top to bottom on the right, then read with Claude alone on the laptop until Chrome joins it half and half. Every placement is seated, so a window that comes back finds its zone.",
   catches:
     "A rename or new-workspace prompt on the wrong screen or with the wrong text, a typed name appended to the suggested one, a zone key or drop that misses its zone, an accordion that does not stack or loops when an app is too wide, seats not kept without Save, a cycle that moves windows, an activation that switches, a divider that does not move or snap, a closed window left as a member, and a seat that does not catch a new Chrome window.",
-  tags: ["quick", "day", "full"],
+  tags: ["day"],
   start: after("build-01", fresh),
   // ⌃⌥⌘N parks Workspace 2, and Herdr and GitHub Desktop move into Dev.
   mayMove: Object.values(catalog).map((r) => r.bundleId),
@@ -1046,6 +1046,8 @@ export default scenario<Ctx>({
       driver: "app",
       why: "I go back and forth between Claude and the editor; nothing may move.",
       async run(t, ctx) {
+        // The quick profile ends day-01 once Chrome joins 50/50 (day01.c22; R1 §2b day-01 step 8).
+        t.cut("quick");
         ctx.allBefore = await windowFrames(t);
         ctx.revBefore = await revision(t);
         ctx.markActivate = live(t).events.mark();

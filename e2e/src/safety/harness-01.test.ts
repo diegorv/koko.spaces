@@ -37,7 +37,7 @@ async function canned(o: { state?: string; settings?: Record<string, unknown> } 
     state: async () => o.state ?? freshState,
     persist: async () => {},
   };
-  const t: T = { clock: mac.clock, ports: { safety }, note: () => {}, settled: () => {}, spawns: () => 0, runDir: mac.home };
+  const t: T = { clock: mac.clock, ports: { safety }, note: () => {}, settled: () => {}, spawns: () => 0, runDir: mac.home, cut: () => {} };
   return { mac, settings, t };
 }
 

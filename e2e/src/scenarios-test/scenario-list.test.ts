@@ -20,12 +20,12 @@ async function loaded(id: keyof typeof files): Promise<Scenario> {
 const checkpoints = (s: Scenario) => s.steps.flatMap((st) => st.checks.map((c) => c.name));
 
 describe("build-01 and day-01", () => {
-  test("--list shows build-01 and day-01 with tags quick, day, full, build-01 starting from nothing and day-01 after build-01", async () => {
+  test("--list shows build-01 and day-01 with their family tags, build-01 starting from nothing and day-01 after build-01", async () => {
     const out: string[] = [];
     expect(await main(["--list"], {}, { out: (l) => void out.push(l) })).toBe(0);
     expect(out.slice(0, 2)).toEqual([
-      "build-01\tkoko starts with nothing: two screens, nothing moves\ttags: quick,day,full\tstart: nothing",
-      "day-01\tMorning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50\ttags: quick,day,full\tstart: after build-01",
+      "build-01\tkoko starts with nothing: two screens, nothing moves\ttags: build\tstart: nothing",
+      "day-01\tMorning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50\ttags: day\tstart: after build-01",
     ]);
     // build-01 resets koko itself, so the session must back up and seed even though its start is nothing.
     expect((await loaded("build-01")).needs).toEqual({ backup: true });

@@ -1,10 +1,24 @@
 // report.md, the run as the owner reads it (spec §Scenario DSL and report; D1 §5 and §6).
-import type { CheckResult, RunReport, ScenarioResult, StepResult } from "./model";
+import type { CheckResult, RunReport, ScenarioResult, Selection, StepResult } from "./model";
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 const none = "None in this run.";
 const cell = (text: string): string => text.replaceAll("|", "\\|");
+
+/** The header's Selection line, also the first line of `--list` for a profile or an Issue. */
+export function selectionText(s: Selection): string {
+  switch (s.kind) {
+    case "profile":
+      return `profile ${s.profile ?? ""}`;
+    case "issue":
+      return `Issue ${s.issue ?? ""} (${s.line ?? ""})`;
+    case "only":
+      return `only ${s.scenarios.map((x) => x.id).join(", ")}`;
+    case "all":
+      return "all scenarios";
+  }
+}
 
 function checkLines(c: CheckResult): string[] {
   const lines: string[] = [];
@@ -56,6 +70,7 @@ function scenarioSection(s: ScenarioResult): string[] {
     "",
     ...s.steps.flatMap(stepLines),
     "",
+    ...(s.cut === undefined ? [] : [`Ends here in profile ${s.cut}.`, ""]),
   ];
   if (s.events !== null) lines.push(`Events: [${s.events}](${s.events})`, "");
   lines.push(`Leaves: ${s.leaves}`, "");
@@ -82,6 +97,7 @@ export function renderMarkdown(m: RunReport): string {
     `- Date: ${m.header.startedAt}`,
     `- Git: ${m.header.git.sha} (${m.header.git.dirty ? "dirty" : "clean"})`,
     `- Filters: ${m.header.filters.length === 0 ? "none" : m.header.filters.join(" ")}`,
+    ...(m.selection === null ? [] : [`- Selection: ${selectionText(m.selection)}`]),
     ...m.header.facts.map((f) => `- ${f}`),
     "",
     "## Summary",

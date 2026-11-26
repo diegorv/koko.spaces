@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { FakeClock } from "../core/clock";
-import type { ScenarioResult } from "../report/model";
+import { renderMarkdown } from "../report/markdown";
+import { makeReport, type ScenarioResult } from "../report/model";
 import { runScenarios, type EventsPort, type RunnerDeps } from "./runner";
 import { after, fail, fresh, info, nothing, pass, scenario, unsure, type Check, type ScenarioDef, type Step, type Verdict } from "./scenario";
 
@@ -337,6 +338,67 @@ describe("runner", () => {
     ]);
     expect(r?.steps.map((s) => s.status)).toEqual(["PASS", "PASS"]);
     expect(r?.status).toBe("PASS");
+  });
+
+  test("t.cut('quick') ends a scenario run as a quick cut and does nothing in a full run", async () => {
+    const cutScenario = (log: string[]) =>
+      def({
+        id: "x-01",
+        context: () => ({ log }),
+        steps: [
+          step("one", [check("x01.c1 a", () => unsure({ expected: "e", actual: "?", seenBy: "s" }))]),
+          step("two", [check("x01.c2 b", () => bad())], async (t, ctx) => {
+            t.cut("quick");
+            ctx.log.push("two");
+          }),
+          step("three", [check("x01.c3 c", () => ok())]),
+        ],
+      });
+
+    const quickLog: string[] = [];
+    const [quick] = await run([cutScenario(quickLog)], { cuts: new Set(["x-01"]) });
+    expect(quickLog).toEqual(["one"]);
+    expect(quick?.status).toBe("CHECK");
+    expect(quick?.cut).toBe("quick");
+    expect(statuses(quick!)).toEqual([["CHECK", [["x01.c1 a", "CHECK", "?"]]]]);
+    const md = renderMarkdown(makeReport({ runId: "r", startedAt: 0, finishedAt: 1, git: { sha: "abc1234", dirty: false }, filters: [], scenarios: [quick!], abortReason: null }));
+    expect(md).toContain("1. one (cli: why one), CHECK");
+    expect(md).toContain("Ends here in profile quick.");
+    expect(md).not.toContain("2. two");
+
+    const fullLog: string[] = [];
+    const [whole] = await run([cutScenario(fullLog)], { cuts: new Set(["x-02"]) });
+    expect(fullLog).toEqual(["one", "two", "three"]);
+    expect(whole?.status).toBe("FAIL");
+    expect(whole?.cut).toBeUndefined();
+    expect(whole?.steps.map((s) => s.status)).toEqual(["CHECK", "FAIL", "PASS"]);
+    const [noCuts] = await run([cutScenario([])]);
+    expect(noCuts?.steps).toHaveLength(3);
+  });
+
+  test("a scenario cut in this run lists only the steps before its cut, even when a step before the cut fails", async () => {
+    const steps = [
+      step("one", [check("x01.c1 a", () => ok())], async () => {
+        throw new Error("boom");
+      }),
+      step("two", [check("x01.c2 b", () => ok())]),
+      step("three", [check("x01.c3 c", () => ok())], async (t) => t.cut("quick")),
+      step("four", [check("x01.c4 d", () => ok())]),
+    ];
+    const cuts = new Set(["x-01"]);
+    const [failed] = await run([def({ id: "x-01", steps })], { cuts });
+    expect(failed?.status).toBe("FAIL");
+    expect(failed?.cut).toBe("quick");
+    expect(failed?.steps.map((s) => [s.n, s.status])).toEqual([
+      [1, "FAIL"],
+      [2, "SKIP"],
+    ]);
+    const md = renderMarkdown(makeReport({ runId: "r", startedAt: 0, finishedAt: 1, git: { sha: "abc1234", dirty: false }, filters: [], scenarios: [failed!], abortReason: null }));
+    expect(md).toContain("Ends here in profile quick.");
+    expect(md).not.toContain("3. three");
+
+    const [unmet] = await run([def({ id: "x-01", steps })], { cuts, unmet: () => "no koko" });
+    expect([unmet?.status, unmet?.cut, unmet?.steps.length]).toEqual(["SKIP", "quick", 2]);
   });
 
   test("an unknown driver fails the step at run time", async () => {

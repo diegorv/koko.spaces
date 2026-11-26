@@ -79,7 +79,7 @@ export default scenario<Ctx>({
   title: "koko starts with nothing: two screens, nothing moves",
   story: "Day zero: koko has no saved desk at all. The owner's windows are already open on the MacBook and the AW when koko starts; it makes one workspace per screen, takes every window in where it sits, and moves only a window that sits over the bar.",
   catches: "A first launch that moves windows, snaps them into zones, puts a window in the other screen's workspace, makes one workspace instead of two, cuts the wrong inset, or rewrites the seeded settings.",
-  tags: ["quick", "day", "full"],
+  tags: ["build"],
   // It starts from nothing and runs the reset and the launch as its own steps, so the session must back up and seed first.
   needs: { backup: true },
   start: nothing(),

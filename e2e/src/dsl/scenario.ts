@@ -1,6 +1,7 @@
 // The scenario shape the owner reads (spec §Scenario DSL and report; D1 §5). A scenario is data: its
 // steps and checks are declared in arrays, so the lint and `--list` work without running anything.
 // A scenario module calls `scenario(...)` at the top level, exports it as `default`, and does nothing else.
+import type { Cut } from "../catalogue";
 import type { Clock } from "../core/clock";
 
 export type Verdict = {
@@ -36,6 +37,11 @@ export type T = {
   /** Processes the harness has spawned so far. */
   spawns(): number;
   runDir: string;
+  /**
+   * Where a profile that runs this scenario only in part stops: the first call of the step right after the
+   * checkpoint that ends that part. It does nothing in a run that names the scenario in full.
+   */
+  cut(profile: Cut): void;
 };
 
 export const drivers = ["cli", "hotkey", "drag", "click", "panel", "menu", "app", "ax", "none"] as const;

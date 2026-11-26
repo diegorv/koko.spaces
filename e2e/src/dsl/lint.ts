@@ -1,6 +1,7 @@
 // The scenario lint (D1 §5 rules; R3 §2.2 and §2.3). Each problem is one sentence naming the scenario and the field.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { catalogue } from "../catalogue";
 import { drivers, type Scenario } from "./scenario";
 
 const idPattern = /^[a-z]+-\d{2}$/;
@@ -88,3 +89,19 @@ export function lintScenarios(entries: { scenario: Scenario; file: string }[], r
   }
   return problems;
 }
+
+const cutCall = /\bt\.cut\(\s*["']quick["']\s*\)/g;
+
+/** A scenario file has one `t.cut("quick")` exactly when its catalogue row is partial in quick. */
+export function cutProblems(files: { id: string; file: string; text: string }[]): string[] {
+  return files.flatMap(({ id, file, text }) => {
+    const cuts = text.match(cutCall)?.length ?? 0;
+    const row = catalogue.find((r) => r.id === id);
+    if (row?.quickMin !== undefined) return cuts === 1 ? [] : [`${id}: catalogue row ${row.order} is partial in quick, so ${file} needs one t.cut("quick"), not ${cuts}.`];
+    return cuts === 0 ? [] : [`${id}: ${file} has a t.cut("quick"), but quick runs this scenario in full or not at all.`];
+  });
+}
+
+/** Every scenario is a catalogue row, except the harness family: the harness's own self-checks (Issues 01 and 02). */
+export const uncatalogued = (ids: string[]): string[] =>
+  ids.filter((id) => !id.startsWith("harness-") && !catalogue.some((r) => r.id === id)).map((id) => `${id}: no row of the spec's Scenario catalogue (src/catalogue.ts) names this scenario.`);
