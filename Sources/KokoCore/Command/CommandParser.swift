@@ -34,6 +34,16 @@ package enum CommandParser {
     }
 
     package static func parse(_ arguments: [String]) -> Parsed {
+        if arguments.first == "help", arguments.count > 1 {
+            guard arguments.count == 2 else {
+                return .usage(problem: "help takes one command or topic")
+            }
+            let topic = arguments[1]
+            guard topic == "--help" || topic == "-h" || KokoCommandHelp.topic(topic) != nil else {
+                return .usage(problem: "unknown help topic: \(topic)")
+            }
+            return .help
+        }
         switch arguments.first {
         case "switch": return parseSwitch(Array(arguments.dropFirst()))
         case "move-workspace": return parseMoveWorkspace(Array(arguments.dropFirst()))

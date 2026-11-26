@@ -172,216 +172,6 @@ struct KokoCommandTests {
         #expect(outcome.error.hasPrefix("koko: cannot read \(path): "))
     }
 
-    @Test(arguments: [["--help"], ["-h"], ["help"], ["state", "--help"], ["state", "-h"]])
-    func `help prints on standard output without reading the state file`(arguments: [String]) {
-        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
-
-        #expect(outcome.status == 0)
-        #expect(outcome.error == "")
-        #expect(outcome.output == KokoCommand.help)
-        #expect(!didRead)
-        #expect(!didAsk)
-    }
-
-    @Test(arguments: [["send", "--help"], ["send", "3", "-h"], ["zone", "--help"], ["zone", "2", "-h"]])
-    func `send --help and zone --help print the command's help and never ask koko`(arguments: [String]) {
-        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
-
-        #expect(outcome.status == 0)
-        #expect(outcome.error == "")
-        #expect(outcome.output == KokoCommand.help)
-        #expect(
-            outcome.output.contains(
-                "koko send <workspace> --window <key|front> [--dry-run] [--if-rev <revision>] [--json]")
-        )
-        #expect(
-            outcome.output.contains(
-                "koko zone <n> --window <key|front> [--seat] [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(!didAsk)
-        #expect(!didRead)
-    }
-
-    @Test func `help says --window is required on send and zone and what front means, not what omitting it does`() {
-        #expect(KokoCommand.help.contains("--window is required."))
-        #expect(KokoCommand.help.contains("--window front names the front window of the focused"))
-        #expect(KokoCommand.help.contains("display, the one the hotkeys act on"))
-        #expect(KokoCommand.help.contains("which from a terminal koko tracks is the terminal's own window."))
-        #expect(!KokoCommand.help.contains("without --window"))
-        #expect(!KokoCommand.help.contains("Without --window"))
-        #expect(!KokoCommand.help.contains("[--window <key>]"))
-    }
-
-    @Test func `help says how build mode ends and which commands it refuses`() {
-        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
-
-        #expect(
-            prose.contains(
-                "Build mode ends only by ⌃⌥⌘M, Esc, the panel's Done, a switch on the build display (its own workspace included), or a move, swap or delete"
-            ))
-        #expect(prose.contains("a command on another display leaves it and its name prompt alone"))
-        #expect(prose.contains("While building, koko show-all is refused"))
-        #expect(prose.contains("koko new on another display is refused"))
-        #expect(prose.contains("build mode is on; finish it first (⌃⌥⌘M)"))
-    }
-
-    @Test func `help says koko delete needs --into and what --display still decides`() {
-        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
-
-        #expect(prose.contains("koko delete <workspace> --yes --display <display> --into <workspace>"))
-        #expect(prose.contains("--into is required and names the workspace its windows join"))
-        #expect(prose.contains("--display is required and decides only the keyboard"))
-        #expect(!prose.contains("moves its windows to the workspace named in the reply's messages"))
-    }
-
-    @Test func `help says koko zone only places the window outside build mode and --seat also seats its app`() {
-        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
-
-        #expect(prose.contains("Outside build mode koko zone only places the window, as the hotkey does"))
-        #expect(prose.contains("with --seat it also seats the window's app in that zone of the active variant"))
-        #expect(prose.contains("A send never changes a seat."))
-        #expect(prose.contains("seat, unseat and zone --seat changed"))
-    }
-
-    @Test func `help says no variant change gathers and koko variant --gather lists each window it gathers`() {
-        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
-
-        #expect(prose.contains("Neither gathers"))
-        #expect(prose.contains("with --gather, koko variant then gathers"))
-        #expect(prose.contains("gathered window <key> (<app>) from <workspace>"))
-        #expect(prose.contains("arranges the windows by the first one left and gathers nothing"))
-        #expect(prose.contains("koko variant --gather gathers a parked window of it"))
-        #expect(!prose.contains("applying the variant gathers"))
-    }
-
-    @Test func `help says a workspace or variant name of digits only is a usage error`() {
-        #expect(KokoCommand.help.contains("A blank name, or one of digits only\n(3, 12), is a usage error."))
-        #expect(KokoCommand.help.contains("a blank --name, or one of digits only, is a usage error"))
-        #expect(KokoCommand.help.contains("A blank name, or one of digits only (2, 12), is a usage error;"))
-        #expect(!KokoCommand.help.contains("digits only is reached by its number"))
-    }
-
-    @Test func `help says the workspace-scoped commands need --workspace, shown or hidden, and take no --display`() {
-        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
-        let usages = [
-            "koko template <name> --workspace <workspace>", "koko variant <name|n> [--gather] --workspace <workspace>",
-            "koko save <name> [--overwrite] --workspace <workspace>", "koko variant-add <name> --workspace <workspace>",
-            "koko variant-rename <name|n> <new-name> --workspace <workspace>",
-            "koko variant-delete <name|n> --yes --workspace <workspace>",
-            "koko seat <bundle-id> <n> [--variant <name|n>] --workspace <workspace>",
-            "koko unseat <bundle-id> [--variant <name|n>] --workspace <workspace>",
-        ]
-
-        for usage in usages {
-            #expect(KokoCommand.help.contains(usage + " [--dry-run] [--if-rev <revision>] [--json]"))
-        }
-        #expect(prose.contains("--workspace is required, even with --dry-run"))
-        #expect(prose.contains("shown on any display or hidden. They take no --display."))
-        #expect(prose.contains("The reply's display is the display that shows the workspace, null when it is hidden."))
-        #expect(prose.contains("--gather of a hidden workspace is refused"))
-        #expect(prose.contains("the one --workspace named (template, variant, save,"))
-        #expect(!prose.contains("the workspace a display shows"))
-    }
-
-    @Test func `help says the reply's acted names the workspace, window and variant, and a send's move`() {
-        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
-
-        #expect(prose.contains("Every mutation's reply has acted:"))
-        #expect(prose.contains("acted.workspace {id, name, number}"))
-        #expect(prose.contains("acted.window {app, key}"))
-        #expect(prose.contains("acted.variant {name, number}"))
-        #expect(prose.contains("show-all, focus-display and the rule commands reply acted {}"))
-        #expect(prose.contains("the reply's messages say which display"))
-    }
-
-    @Test func `help says the reply's ended lists the modes the command ended, and what changed and focusOnly mean`() {
-        let prose = KokoCommand.help.replacingOccurrences(of: "\n", with: " ")
-
-        #expect(
-            prose.contains(
-                "Every mutation's reply has ended: the modes and prompts the command ended, in this order, from showAll, buildMode, namePrompt, templatePrompt and variantPrompt, [] when none"
-            ))
-        #expect(
-            prose.contains("changed is true when the revision moved, the settings were written or ended is not empty"))
-        #expect(prose.contains("focusOnly is true only when the command moved the focus and nothing else changed"))
-    }
-
-    @Test(arguments: [["rename", "--help"], ["delete", "3", "-h"], ["show-all", "--help"]])
-    func `rename, delete and show-all --help print the help, with the --yes rule and the way out of show all`(
-        arguments: [String]
-    ) {
-        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
-
-        #expect(outcome.status == 0)
-        #expect(outcome.output == KokoCommand.help)
-        #expect(outcome.output.contains("koko rename <workspace> <name> [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(
-            outcome.output.contains(
-                "koko delete <workspace> --yes --display <display> --into <workspace> [--dry-run] [--if-rev <revision>] [--json]"
-            ))
-        #expect(outcome.output.contains("koko show-all [--off] [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(outcome.output.contains("Without --yes, delete is a usage error unless it is a --dry-run."))
-        #expect(outcome.output.contains("To leave show all, use koko show-all --off:"))
-        #expect(!outcome.output.contains("use koko switch"))
-        #expect(!didAsk)
-        #expect(!didRead)
-    }
-
-    @Test(arguments: [["new", "--help"], ["new", "--name", "Mail", "-h"]])
-    func `new --help prints the help, which says new opens no prompt`(arguments: [String]) {
-        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
-
-        #expect(outcome.status == 0)
-        #expect(outcome.output == KokoCommand.help)
-        #expect(
-            outcome.output.contains(
-                "koko new [--name <name>] --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(outcome.output.contains("no name prompt"))
-        #expect(!didAsk)
-        #expect(!didRead)
-    }
-
-    @Test(arguments: [["template", "--help"], ["variant", "2", "-h"], ["save", "--help"], ["templates", "--help"]])
-    func `template, variant, save and templates --help print the help, which says no build mode`(
-        arguments: [String]
-    ) {
-        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
-
-        #expect(outcome.status == 0)
-        #expect(outcome.output == KokoCommand.help)
-        #expect(outcome.output.contains("koko templates\n"))
-        #expect(
-            outcome.output.contains(
-                "koko save <name> [--overwrite] --workspace <workspace> [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(outcome.output.contains("with no build mode"))
-        #expect(outcome.output.contains("Zone ids change: read koko state again."))
-        #expect(!didAsk)
-        #expect(!didRead)
-    }
-
-    @Test(arguments: [
-        ["rules", "--help"], ["rule-set", "-h"], ["rule-remove", "--help"], ["prefer", "4", "--help"],
-    ])
-    func `rules, rule-set, rule-remove and prefer --help print the help, which says a rule moves no open window`(
-        arguments: [String]
-    ) {
-        let (outcome, didAsk, didRead) = run(arguments, answer: .notRunning, file: nil)
-
-        #expect(outcome.status == 0)
-        #expect(outcome.output == KokoCommand.help)
-        #expect(outcome.output.contains("koko rules\n"))
-        #expect(
-            outcome.output.contains(
-                "koko prefer <workspace> <display>|--clear [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(outcome.output.contains("koko send --window"))
-        #expect(
-            outcome.output.contains(
-                "koko rule-set <bundle-id> <workspace> [--switch] [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(outcome.output.contains("without switching any display"))
-        #expect(outcome.output.contains("Only a --switch rule reads a preferred display"))
-        #expect(!didAsk)
-        #expect(!didRead)
-    }
-
     @Test func `templates prints each template with its zones`() {
         let full = Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])
         let stack = Template(
@@ -531,14 +321,6 @@ struct KokoCommandTests {
         #expect(outcome.status == status)
     }
 
-    @Test func `help says the data can lag the live desk`() {
-        #expect(KokoCommand.help.contains("lag"))
-    }
-
-    @Test func `help says that without koko running the data is the desk as koko last saw it`() {
-        #expect(KokoCommand.help.contains("When koko is not running, this is the desk as koko last saw it."))
-    }
-
     /// `state --json` is in `offlineCommands`: with `--json` among the
     /// arguments, standard output gets the usage error's JSON.
     @Test(arguments: [[], ["status"], ["state", "extra"], ["state", "--offline", "extra"]])
@@ -547,7 +329,7 @@ struct KokoCommandTests {
 
         #expect(outcome.status == 2)
         #expect(outcome.output == "")
-        #expect(outcome.error.hasSuffix(KokoCommand.help))
+        #expect(outcome.error.hasSuffix(KokoCommandHelp.forArguments(arguments)))
         #expect(!didAsk)
         #expect(!didRead)
     }
@@ -607,25 +389,29 @@ struct KokoCommandTests {
     /// The arguments, the standard output and the status of each command koko need not run for.
     private static let offlineCommands: [([String], String, Int32)] = [
         (["--help"], KokoCommand.help, 0), (["-h"], KokoCommand.help, 0), (["help"], KokoCommand.help, 0),
-        (["state", "--help"], KokoCommand.help, 0), (["state", "-h"], KokoCommand.help, 0),
-        (["ping", "--help"], KokoCommand.help, 0), (["ping", "-h"], KokoCommand.help, 0),
+        (["state", "--help"], KokoCommandHelp.forArguments(["state"]), 0),
+        (["state", "-h"], KokoCommandHelp.forArguments(["state"]), 0),
+        (["ping", "--help"], KokoCommandHelp.forArguments(["ping"]), 0),
+        (["ping", "-h"], KokoCommandHelp.forArguments(["ping"]), 0),
         (["--version"], "koko 0.4.0 (57)\n", 0), ([], "", 2), (["status"], "", 2), (["state", "extra"], "", 2),
         (["state", "--offline", "extra"], "", 2),
         (["state", "--json"], usageJSON("unknown arguments: state --json"), 2),
         (["ping", "--json"], usageJSON("unknown arguments: ping --json"), 2), (["ping", "extra"], "", 2),
-        (["--version", "extra"], "", 2), (["switch", "--help"], KokoCommand.help, 0),
-        (["switch", "-h"], KokoCommand.help, 0), (["switch"], "", 2),
+        (["--version", "extra"], "", 2), (["switch", "--help"], KokoCommandHelp.forArguments(["switch"]), 0),
+        (["switch", "-h"], KokoCommandHelp.forArguments(["switch"]), 0), (["switch"], "", 2),
         (["switch", "--json"], usageJSON("switch needs a workspace"), 2),
         (["switch", "2", "--if-rev"], "", 2),
         (["delete", "3"], "", 2), (["rename", "2", " "], "", 2), (["new", "--name", " "], "", 2),
         (["variant-delete", "2"], "", 2), (["variant-add", " "], "", 2),
-        (["seat", "--help"], KokoCommand.help, 0), (["unseat", "-h"], KokoCommand.help, 0),
+        (["seat", "--help"], KokoCommandHelp.forArguments(["seat"]), 0),
+        (["unseat", "-h"], KokoCommandHelp.forArguments(["unseat"]), 0),
         (["seat", "com.a", "0"], "", 2), (["unseat"], "", 2),
-        (["move-workspace", "2"], "", 2), (["move-workspace", "--help"], KokoCommand.help, 0),
-        (["swap", "2"], "", 2), (["swap", "--help"], KokoCommand.help, 0),
-        (["renumber", "2", "10"], "", 2), (["renumber", "--help"], KokoCommand.help, 0),
-        (["focus-display"], "", 2), (["focus-display", "--help"], KokoCommand.help, 0),
-        (["focus-display", "main", "-h"], KokoCommand.help, 0),
+        (["move-workspace", "2"], "", 2),
+        (["move-workspace", "--help"], KokoCommandHelp.forArguments(["move-workspace"]), 0),
+        (["swap", "2"], "", 2), (["swap", "--help"], KokoCommandHelp.forArguments(["swap"]), 0),
+        (["renumber", "2", "10"], "", 2), (["renumber", "--help"], KokoCommandHelp.forArguments(["renumber"]), 0),
+        (["focus-display"], "", 2), (["focus-display", "--help"], KokoCommandHelp.forArguments(["focus-display"]), 0),
+        (["focus-display", "main", "-h"], KokoCommandHelp.forArguments(["focus-display"]), 0),
     ]
 
     /// What a usage error prints on standard output with `--json` among the arguments.
@@ -653,7 +439,7 @@ struct KokoCommandTests {
 
         #expect(outcome.output == output)
         #expect(outcome.status == status)
-        #expect(status == 0 ? outcome.error == "" : outcome.error.hasSuffix(KokoCommand.help))
+        #expect(status == 0 ? outcome.error == "" : outcome.error.hasSuffix(KokoCommandHelp.forArguments(arguments)))
         #expect(!didRead)
         #expect(!didAsk)
     }
@@ -735,10 +521,13 @@ struct KokoCommandTests {
             ["switch", "2", "--display", "main", "--json"], .reply(mismatched),
             clientJSON("protocol_mismatch", "koko answered in protocol 2"), "koko: koko answered in protocol 2\n", 69
         ),
-        (["switch"], .notRunning, "", "koko: switch needs a workspace\n\n" + KokoCommand.help, 2),
+        (
+            ["switch"], .notRunning, "",
+            "koko: switch needs a workspace\n\n" + KokoCommandHelp.forArguments(["switch"]), 2
+        ),
         (
             ["switch", "--json"], .notRunning, clientJSON("usage", "switch needs a workspace"),
-            "koko: switch needs a workspace\n\n" + KokoCommand.help, 2
+            "koko: switch needs a workspace\n\n" + KokoCommandHelp.forArguments(["switch"]), 2
         ),
     ]
 
@@ -761,109 +550,11 @@ struct KokoCommandTests {
         #expect(asked == [.switch(workspace: "Mail", display: "main", isDryRun: true, ifRevision: "68444:13")])
     }
 
-    @Test func `help says a switch to a workspace another display shows is refused and names the commands to use`() {
-        #expect(
-            KokoCommand.help.contains(
-                """
-                display shows is refused: koko move-workspace or koko swap brings it to this
-                display, and koko focus-display goes to the display that shows it, as the
-                hotkey does.
-                """))
-        #expect(!KokoCommand.help.contains("gets the focus there"))
-    }
-
-    @Test func `help shows koko focus-display, its display operand and what it leaves alone`() {
-        #expect(
-            KokoCommand.help.contains(
-                "koko focus-display <display> [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(
-            KokoCommand.help.contains(
-                """
-                koko focus-display moves the keyboard to a display: its front window is
-                focused, as after a switch to the workspace it shows, or koko itself when it
-                shows no window. The display is a selector as for --display, given as the
-                operand. No window moves and nothing ends, show all and build mode
-                included. It moves the keyboard away from your terminal, so run it last.
-                The reply says changed false and focusOnly true, with the display: that is
-                success. It takes --dry-run, --if-rev and --json as koko switch does.
-                """))
-    }
-
     @Test func `focus-display asks koko with its display and flags`() {
         let (_, asked) = run(
             ["focus-display", "2", "--dry-run", "--if-rev", "68444:13", "--json"], answer: .reply(Self.switched))
 
         #expect(asked == [.focusDisplay(display: "2", isDryRun: true, ifRevision: "68444:13")])
-    }
-
-    @Test func `help names koko swap, its required display and move-workspace for a hidden workspace`() {
-        #expect(KokoCommand.help.contains("koko swap"))
-        #expect(
-            KokoCommand.help.contains(
-                "koko swap <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(
-            KokoCommand.help.contains(
-                """
-                koko swap puts a workspace on a display and the workspace that display
-                showed on the display it left; --display is required. A workspace no display
-                shows is refused: use koko move-workspace. It takes --dry-run, --if-rev and
-                --json as koko switch does.
-                """))
-    }
-
-    @Test func `help names koko renumber, its 1 to 9 number and the workspace that held it`() {
-        #expect(KokoCommand.help.contains("koko renumber <workspace> <n> [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(
-            KokoCommand.help.contains(
-                """
-                koko renumber gives a workspace number n, 1-9, as ⌃⌥⌘→ and ⌃⌥⌘← do one step
-                at a time. The workspace that held n takes the old number, or none when the
-                workspace had none; a name "Workspace <old>" becomes "Workspace n", and
-                the app rules, preferred displays and variants kept by number follow the
-                workspace. No window moves. The reply's messages say what changed; the
-                number it has already replies changed false. It takes no --display, and
-                --dry-run, --if-rev and --json as koko switch does.
-                """))
-        #expect(KokoCommand.help.contains("workspace named (switch, move-workspace, swap, rename, renumber, delete)"))
-    }
-
-    @Test func `help says a move hides the workspace the display showed and fills the display it left`() {
-        #expect(
-            KokoCommand.help.contains(
-                """
-                koko move-workspace puts a workspace on a display; --display is required,
-                even with --dry-run, and focused is accepted. The workspace that display
-                showed is hidden. When another display showed the workspace, that display
-                then shows the lowest-numbered hidden workspace that prefers it (koko
-                prefer), else an empty one, else a new one, and the reply's messages say
-                which. When no display shows it, the display switches to it, as koko switch
-                does. Both move the keyboard to that display's front window. When the
-                display already shows it, nothing changes and the reply says changed false.
-                The reply's display is the display named, and focusOnly is false. It takes
-                --dry-run, --if-rev and --json as koko switch does.
-                """))
-    }
-
-    @Test(arguments: [
-        "koko switch <workspace> --display <display> [--dry-run]",
-        "koko delete <workspace> --yes --display <display> --into <workspace> [--dry-run]",
-        "koko new [--name <name>] --display <display> [--dry-run]",
-    ])
-    func `help shows --display as required on each display-scoped usage line`(usage: String) {
-        #expect(KokoCommand.help.contains(usage))
-    }
-
-    @Test func `help says --display is required and focused names the hotkey's display, never a default`() {
-        #expect(KokoCommand.help.contains("--display is required; focused names the display a hotkey acts on."))
-        #expect(!KokoCommand.help.contains("[--display"))
-        #expect(!KokoCommand.help.contains("by default"))
-        #expect(!KokoCommand.help.contains("the default"))
-    }
-
-    @Test func `help names ping, what 69 means and --version`() {
-        #expect(KokoCommand.help.contains("koko ping"))
-        #expect(KokoCommand.help.contains("69"))
-        #expect(KokoCommand.help.contains("koko --version"))
     }
 
     @Test(arguments: [

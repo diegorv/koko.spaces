@@ -756,9 +756,9 @@ struct CommandParserTests {
             })
 
         #expect(outcome.status == 0)
-        #expect(outcome.output == KokoCommand.help)
-        #expect(outcome.output.contains("koko focus <window-key> [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(outcome.output.contains("koko focus raises"))
+        #expect(outcome.output == KokoCommandHelp.topic("focus"))
+        #expect(outcome.output.contains("koko focus <window-key> [options]"))
+        #expect(outcome.output.contains("Raise the window"))
         #expect(!didAsk)
     }
 
@@ -868,11 +868,11 @@ struct CommandParserTests {
             })
 
         #expect(outcome.status == 0)
-        #expect(outcome.output == KokoCommand.help)
+        #expect(outcome.output == KokoCommandHelp.topic("move-workspace"))
         #expect(
             outcome.output.contains(
-                "koko move-workspace <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
-        #expect(outcome.output.contains("--display is required"))
+                "koko move-workspace <workspace> --display <display> [options]"))
+        #expect(outcome.output.replacingOccurrences(of: "\n", with: " ").contains("--display is required"))
         #expect(!didAsk)
     }
 
@@ -937,10 +937,10 @@ struct CommandParserTests {
             })
 
         #expect(outcome.status == 0)
-        #expect(outcome.output == KokoCommand.help)
+        #expect(outcome.output == KokoCommandHelp.topic("swap"))
         #expect(
             outcome.output.contains(
-                "koko swap <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]"))
+                "koko swap <workspace> --display <display> [options]"))
         #expect(!didAsk)
     }
 
