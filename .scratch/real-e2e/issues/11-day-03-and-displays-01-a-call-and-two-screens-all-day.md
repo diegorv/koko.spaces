@@ -13,7 +13,7 @@ Live behaviour is verified in Issue 18. This Issue is verified by self-tests wit
 
 **File notes:** The two scenario files and `state-after-call.json` are new. `fixtures.ts` gains `afterCall` and `twoScreens` only. `frames.ts` gains `mapFrame` only if Issue 03 shipped no equivalent; if it did, use that one and leave the file alone.
 
-**Blocked by:** 09
+**Blocked by:** 09, 10
 
 **Status:** ready-for-agent
 
@@ -100,3 +100,6 @@ Test first (each fails before the change):
 - [ ] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-26, owner decision (made on Issue 10, applies here): **follow koko as built for seats.** Outside build mode no drop, zone key (⌃⌥⌘F1–F9), `koko zone` without `--seat`, free placement, send or crossing changes a seat (`docs/spec/build-mode-and-templates.md`, "Seats: which app goes in which zone"; `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:125-127`, `Sources/KokoCore/Workspace/WorkspaceState+Zone.swift:45-47`; `Tests/KokoCoreTests/SeatsTests.swift`). Where this Issue expects a seat to appear or go outside build mode, the builder rewrites the check to koko's behaviour: the seat stays, or none is made. Where the story needs the seat, do the placement inside build mode (enter it, place, Done), and setup builds use `koko zone … --seat`. Each changed check is listed in this Issue's Comments with its old and new expectation. Nothing changes in koko.
+  - It also starts from Issue 10's `midday` (`after("day-02", midday)`, `afterCall.build() = midday, then …`), so it is blocked by 10.

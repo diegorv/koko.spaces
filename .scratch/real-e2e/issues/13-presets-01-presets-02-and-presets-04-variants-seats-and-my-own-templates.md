@@ -111,3 +111,5 @@ Test first (each fails before the change):
 - [ ] `cd e2e && bun test && bun run typecheck` passes, and `bun run e2e --list` prints the three ids.
 
 ## Comments
+
+- 2026-11-26, owner decision (made on Issue 10, applies here): **follow koko as built for seats.** Outside build mode no drop, zone key (⌃⌥⌘F1–F9), `koko zone` without `--seat`, free placement, send or crossing changes a seat (`docs/spec/build-mode-and-templates.md`, "Seats: which app goes in which zone"; `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:125-127`, `Sources/KokoCore/Workspace/WorkspaceState+Zone.swift:45-47`; `Tests/KokoCoreTests/SeatsTests.swift`). Where this Issue expects a seat to appear or go outside build mode, the builder rewrites the check to koko's behaviour: the seat stays, or none is made. Where the story needs the seat, do the placement inside build mode (enter it, place, Done), and setup builds use `koko zone … --seat`. Each changed check is listed in this Issue's Comments with its old and new expectation. Nothing changes in koko.
