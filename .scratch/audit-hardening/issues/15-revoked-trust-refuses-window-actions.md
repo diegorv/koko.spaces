@@ -16,6 +16,10 @@ Gather remains available after revocation and can mark a parked window shown whi
 
 Related contracts: permissions/setup and mvp-01-hardening Issue 03. The ordinary Delete controls are already disabled when untrusted; the missing execution-time check is essential.
 
+## Scheduling and scope limits
+
+Second product round: revocation is uncommon but persisted desk divergence is real. Keep report-only regrant; no replay or repair project.
+
 ## Acceptance criteria
 
 - [ ] Reproduce Gather with a seated app in a hidden workspace, revoke trust, invoke the action and verify membership, visibility, placements and persisted desk remain unchanged.
@@ -25,3 +29,7 @@ Related contracts: permissions/setup and mvp-01-hardening Issue 03. The ordinary
 - [ ] Preserve harmless naming/storage edits, reads, Done and the existing explicit Quit policy. Settings edits that cause movement must not silently mutate the desk through the same bypass.
 - [ ] Preserve existing CLI trust refusal and report-only regrant behavior. Do not introduce automatic replay or repair on regrant.
 - [ ] Test accepted actions while trusted and refusals while untrusted with fake services, including persistence assertions rather than only checking zero window calls.
+
+## Comments
+
+- 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 15 to 15. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.

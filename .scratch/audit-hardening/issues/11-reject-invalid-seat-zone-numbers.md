@@ -1,8 +1,8 @@
-# 20: Invalid seat zone numbers return an error instead of crashing
+# 11: Invalid seat zone numbers return an error instead of crashing
 
 **What to build:** A raw seat request with an invalid zone number receives a controlled no-such-zone reply without terminating Koko, including during dry-run.
 
-**Files:** .scratch/audit-hardening/issues/20-reject-invalid-seat-zone-numbers.md, Sources/KokoCore/Command/CommandResolver.swift, Tests/KokoCoreTests/CommandResolverTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, docs/spec/cli.md
+**Files:** .scratch/audit-hardening/issues/11-reject-invalid-seat-zone-numbers.md, Sources/KokoCore/Command/CommandResolver.swift, Tests/KokoCoreTests/CommandResolverTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, docs/spec/cli.md
 
 **Blocked by:** none
 
@@ -16,6 +16,10 @@ Production decoding and resolution reproduced an arithmetic trap for the smalles
 
 Archived cli-evolution Issue 05 fixed the analogous zone request. This ticket covers the sibling seat path.
 
+## Scheduling and scope limits
+
+Early low-cost robustness fix. The trigger is an extreme raw same-user socket request; do not characterize it as a remote security vulnerability.
+
 ## Acceptance criteria
 
 - [ ] Decode raw requests and resolve them against a normally launched workspace/variant; the smallest signed integer, negative values, zero and out-of-range positives return no-such-zone without a trap.
@@ -23,3 +27,7 @@ Archived cli-evolution Issue 05 fixed the analogous zone request. This ticket co
 - [ ] Preserve successful seating, named inactive-variant validation and existing workspace/variant lookup errors.
 - [ ] Keep existing CLI input validation and the safe zone-command boundary; do not alter the same-user socket trust model.
 - [ ] Add regression tests using production decoding/resolution, not merely arithmetic duplicated in a test or mocked resolver output.
+
+## Comments
+
+- 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 20 to 11. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.

@@ -1,8 +1,8 @@
-# 06: Verify recovery inputs before installing owner state
+# 04: Verify recovery inputs before installing owner state
 
 **What to build:** Recovery validates its backup payloads before replacing files or importing defaults, and does not launch Koko against state it knows was restored incorrectly.
 
-**Files:** .scratch/audit-hardening/issues/06-verify-recovery-inputs-before-installing.md, e2e/src/safety/restore.ts, e2e/src/safety/restore.test.ts, e2e/src/restore-cli.test.ts, e2e/src/safety/session.test.ts, e2e/src/safety/fake-mac.ts, .scratch/real-e2e/spec.md, .scratch/real-e2e/issues/02-backup-restore-and-preflight-protect-the-owners-state.md
+**Files:** .scratch/audit-hardening/issues/04-verify-recovery-inputs-before-installing.md, e2e/src/safety/restore.ts, e2e/src/safety/restore.test.ts, e2e/src/restore-cli.test.ts, e2e/src/safety/session.test.ts, e2e/src/safety/fake-mac.ts, .scratch/real-e2e/spec.md, .scratch/real-e2e/issues/02-backup-restore-and-preflight-protect-the-owners-state.md
 
 **Blocked by:** none
 
@@ -14,6 +14,10 @@
 
 The audit installed a corrupted settings backup before reporting its checksum mismatch and still requested relaunch. A changed defaults backup was imported without checking its recorded checksum. Displaced files can remain recoverable, but do not justify installing known-invalid state. This tightens real-e2e Issue 02's restore ordering rather than duplicating its original implementation.
 
+## Scheduling and scope limits
+
+Complete with backup hardening. Validate before replacement and gate dependent recovery; no general-purpose transaction engine.
+
 ## Acceptance criteria
 
 - [ ] Reject missing or mismatching backup payloads, including defaults, before displacing current files or importing/deleting defaults; preserve current bytes on prevalidation failure.
@@ -23,3 +27,7 @@ The audit installed a corrupted settings backup before reporting its checksum mi
 - [ ] Preserve the successful recovery path, including domains/files genuinely absent at backup and existing byte-preservation guarantees.
 - [ ] Use production planner/executor paths with temporary files and fake processes; assert command ordering and unchanged bytes, not just a failure flag.
 - [ ] Update the restore contract and tests that previously expected relaunch after failed file restoration. Do not weaken unrelated recovery criteria.
+
+## Comments
+
+- 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 06 to 04. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.

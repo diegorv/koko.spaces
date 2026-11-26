@@ -8,13 +8,17 @@
 
 **Status:** ready-for-agent
 
-**Priority:** P2
+**Priority:** P3
 
 ## Evidence and scope
 
 The build-context check runs before held-workspace takeback. The valid scenario uses an empty survivor that automatically holds the disconnected display's workspace, then enters build mode before replug. Manually switching away/back clears the hold and is not an equivalent reproduction.
 
 Follow-up to mvp-03-multi-display Issue 14 and the archived modes audit. It does not depend on the planned zone layout editor and does not change intentional free Shift-drop ownership during replug.
+
+## Scheduling and scope limits
+
+Deferred corner case: automatic held-workspace takeover, build entry, then replug. Recheck final build target identity and use existing Done cleanup; no new replug policy.
 
 ## Acceptance criteria
 
@@ -24,3 +28,7 @@ Follow-up to mvp-03-multi-display Issue 14 and the archived modes audit. It does
 - [ ] Cover previous-workspace replacement and fallback assignment while preserving all workspaces and completed edits.
 - [ ] Keep building when the connected build display retains the same workspace, including resolution/main-display changes and changes on another display.
 - [ ] Preserve explicit owner claims, returning/held rules and previous-workspace bookkeeping. Do not exempt build mode from takeback or add a new confirmation policy.
+
+## Comments
+
+- 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 18 to 18. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.

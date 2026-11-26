@@ -1,8 +1,8 @@
-# 19: Subprocess timeout also bounds output drainage
+# 17: Subprocess timeout also bounds output drainage
 
 **What to build:** A process call finishes within its documented total bound even when a descendant keeps stdout or stderr open after the direct child exits or times out.
 
-**Files:** .scratch/audit-hardening/issues/19-bound-subprocess-output-drain.md, e2e/src/core/proc.ts, e2e/src/core/proc.test.ts, e2e/src/core/proc-drain.test.ts, e2e/test-support/proc-drain/fixture.ts
+**Files:** .scratch/audit-hardening/issues/17-bound-subprocess-output-drain.md, e2e/src/core/proc.ts, e2e/src/core/proc.test.ts, e2e/src/core/proc-drain.test.ts, e2e/test-support/proc-drain/fixture.ts
 
 **Blocked by:** none
 
@@ -14,6 +14,10 @@
 
 The audit used the production process wrapper, unchanged guard and real inert child/grandchild processes. With a 200 ms timeout, the direct child terminated around 203 ms but the call remained pending until a retained pipe closed around two seconds. The existing code has no drain deadline. This is separate from real-e2e Issue 26's pre-drain logging fix, which must remain intact.
 
+## Scheduling and scope limits
+
+Second harness round; raise priority if unattended runs hang. Bound owned readers/output without building general process-tree management.
+
 ## Acceptance criteria
 
 - [ ] Start with bounded, self-cleaning real subprocess fixtures separately retaining stdout and stderr, plus a normal closed-stream control; exercise the production wrapper without bypassing its guard.
@@ -22,3 +26,7 @@ The audit used the production process wrapper, unchanged guard and real inert ch
 - [ ] Bound accumulated output so a drain limit is not defeated by unlimited buffering; specify the limit and test its controlled result without an OOM stress test.
 - [ ] Preserve exit/signal/timeout information and accurate pre-drain log timing. Consumers can report timeout instead of waiting indefinitely for EOF.
 - [ ] Ensure fixture descendants self-terminate and verify cleanup. Do not launch native input helpers or owner apps for these regressions.
+
+## Comments
+
+- 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 19 to 17. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.

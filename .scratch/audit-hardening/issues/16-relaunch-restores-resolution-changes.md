@@ -14,6 +14,10 @@
 
 Production-core probes showed runtime observation emitting the required restores while relaunch discarded them. A later observation overwrote a mapped free placement with the unmoved physical frame; a zoned window recovered only after switching away/back. Follow-up to mvp-03-multi-display Issue 07, not a change to the established resolution policy.
 
+## Scheduling and scope limits
+
+Second product round, conditional on resolution changing while Koko is stopped. Reuse existing exclusion coverage instead of multiplying the entire launch matrix.
+
 ## Acceptance criteria
 
 - [ ] Persist a desk, change a connected display's resolution while stopped, and relaunch with unchanged physical frames; free windows receive proportional mapping and zoned windows receive new zone frames.
@@ -22,3 +26,7 @@ Production-core probes showed runtime observation emitting the required restores
 - [ ] Preserve ordinary shown-window positions on unchanged-display relaunch, hidden-workspace parking, membership, rescue and bar constraints.
 - [ ] Keep minimized, hidden-app and fullscreen windows left alone, and retain accordion restoration behavior.
 - [ ] Add failing free and ordinary-zoned regressions that cannot be masked by a variant reset independently generating a restore.
+
+## Comments
+
+- 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 16 to 16. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
