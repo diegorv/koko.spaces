@@ -74,3 +74,7 @@ Test first: none. This Issue builds nothing. Its checks are the live runs below.
   - build01.c10 and day01.c1: CHECK, planned (as in run 1).
   - day01.c3–c6 now pass (Issue 31 holds live).
   - Day-01 step 5: harness bug. "The owner's Visual Studio Code runs" was run 1's own VS Code, never quit, while run 1's Leftovers said "none". Filed as [Issue 32](32-a-vs-code-the-suite-opened-stays-after-a-failed-run.md). Run 1's teardown is therefore not verified after all: a suite-launched app stayed. The agent quit that VS Code by hand.
+
+- 2026-11-26, run 3 (agent, unattended, after the agent quit run 1's leftover VS Code): `~/Library/Application Support/koko-spaces-e2e/runs/20261126-000652-071547f/report.md`, git 071547f, verdict **FAIL**. build-01 CHECK (11 ✔ / 0 ✘ / 1 ?) in 14.1 s; day-01 FAIL (5 ✔ / 0 ✘ / 1 ?) in 26.1 s. Every Leftovers line reads "none", but this run's VS Code (pid 81731) was again left running, as in [Issue 32](32-a-vs-code-the-suite-opened-stays-after-a-failed-run.md).
+  - build01.c10 and day01.c1: CHECK, planned.
+  - Day-01 step 5: drift. The scenario AX-moves VS Code onto the AW and expects it to join Dev, but since crossings-and-rules decision 1 (2026-11-25) koko puts such a window back. Filed as [Issue 33](33-day-01-moves-windows-across-displays-by-ax-which-koko-now-puts-back.md), which blocks the next run.
