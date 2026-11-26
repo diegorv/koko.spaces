@@ -19,7 +19,7 @@ const ok = json({ ok: true });
 const mainDisplay: KhDisplay = { cgId: 1, uuid: "MAIN-UUID", main: true, name: "Built-in", frame: { x: 0, y: 0, w: 1470, h: 956 }, visible: { x: 0, y: 33, w: 1470, h: 923 } };
 const aw: KhDisplay = { cgId: 2, uuid: "AW-UUID", main: false, name: "AW2724HF", frame: { x: -242, y: -1080, w: 1920, h: 1080 }, visible: { x: -242, y: -1050, w: 1920, h: 1050 } };
 const element = { pid: 50, bundle: "dev.diegorv.koko-e2e-window", role: "AXWindow", subrole: null, window: 77, windowTitle: "sink" };
-const posted = (combo: string) => json({ ok: true, combo, keyCode: 19, flags: ["ctrl", "alt", "cmd"], via: "hid", postedAt: 1, focused: element });
+const posted = (combo: string) => json({ ok: true, combo, keyCode: 19, flags: ["ctrl", "alt", "cmd"], via: "hid", postedAt: 1, focused: element, manualAccessibilitySet: false, focusRead: "ax" });
 
 /** A kh whose every answer comes from `answer(args)`, the argv after the binary. */
 function setup(o: { answer?: (args: string[]) => Answer; arming?: HotkeyArming | null } = {}) {
@@ -190,6 +190,29 @@ describe("drivers/kh", () => {
       postArgv("cmd+w", "--expect-window", "5"),
     ]);
     expect(KEY_MODIFIER_EVENTS).toBe("flags-changed");
+  });
+
+  test("a press to an Electron window returns how kh read the focus, and a focus_unreadable refusal keeps it in the detail", async () => {
+    // Live run 2, run 5 (Issue 09): AX named no focus for VS Code until kh set AXManualAccessibility.
+    const vscode = { pid: 600, bundle: "com.microsoft.VSCode", role: null, subrole: null, window: 5, windowTitle: null };
+    const standIn = { ok: true, combo: "ctrl+alt+cmd+f2", keyCode: 120, flags: ["ctrl", "alt", "cmd"], via: "hid", postedAt: 1, focused: vscode, manualAccessibilitySet: true, focusRead: "cg" };
+    const unreadable = { combo: "ctrl+alt+cmd+f2", focused: null, pidBundle: null, manualAccessibilitySet: true, focusRead: null };
+    let refuse = false;
+    const a = fakeArming();
+    const h = setup({
+      arming: a.arming,
+      answer: (args) => {
+        if (args[0] !== "keys" || args[1] !== "post" || args[2] !== "ctrl+alt+cmd+f2") return armingAnswers(args);
+        return refuse ? { exit: 3, stdout: `${JSON.stringify({ ok: false, refused: "focus_unreadable", detail: unreadable })}\n` } : json(standIn);
+      },
+    });
+    const r = await h.kh.press("ctrl+alt+cmd+f2", { window: { id: 5 } });
+    expect(r).toEqual(standIn as never);
+    expect([r.manualAccessibilitySet, r.focusRead]).toEqual([true, "cg"]);
+    refuse = true;
+    const e = await thrown(h.kh.press("ctrl+alt+cmd+f2", { window: { id: 5 } }));
+    expect((e as KhRefused).code).toBe("focus_unreadable");
+    expect((e as KhRefused).detail).toEqual(unreadable);
   });
 
   test("arming took the focus to the sink, so a press to a window right after it focuses that window again", async () => {

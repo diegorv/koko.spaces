@@ -195,7 +195,7 @@ export class FakeRun {
       const shown = this.state.displays.find((d) => d.id === this.state.focusedDisplay)?.activeWorkspace;
       const key = shown === undefined || shown === null ? undefined : this.lastFocused.get(shown);
       this.posts.push(`${combo} on ${this.state.focusedDisplay} for ${this.windows().find((w) => w.key === key)?.windowID ?? "none"}`);
-      return { ok: true, combo, keyCode: 0, flags: [], via: "hid", postedAt: this.clock.now(), focused: null };
+      return { ok: true, combo, keyCode: 0, flags: [], via: "hid", postedAt: this.clock.now(), focused: null, manualAccessibilitySet: false, focusRead: null };
     },
     focus: async (id: number): Promise<KhFocused> => {
       const w = this.windows().find((x) => x.windowID === id);

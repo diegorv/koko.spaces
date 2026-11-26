@@ -81,7 +81,7 @@ function setup(
         return json(argv, { id: Number(args[2]), frame: w?.frame, minimized: false, axFound: true });
       }
       if (key === "displays") return json(argv, { displays: [main, aw] });
-      if (key === "keys post") return json(argv, { ok: true, combo: args[2], keyCode: 19, flags: ["ctrl", "alt", "cmd"], via: "hid", postedAt: 1, focused: null });
+      if (key === "keys post") return json(argv, { ok: true, combo: args[2], keyCode: 19, flags: ["ctrl", "alt", "cmd"], via: "hid", postedAt: 1, focused: null, manualAccessibilitySet: false, focusRead: null });
       if (key === "windows close") {
         const w = wins.find((x) => x.id === Number(args[2]));
         if (w !== undefined) {

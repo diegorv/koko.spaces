@@ -54,18 +54,31 @@ func keysCommand(_ argv: [String]) throws -> [String: Any] {
 private func keysPost(_ o: KeysPost) throws -> [String: Any] {
     var route = PostRoute.hid
     var pidBundle: String?
-    if case .pid(let pid, _) = o.target {
+    let targetPid: pid_t?
+    switch o.target {
+    case .global:
+        targetPid = nil
+    case .window(let id):
+        targetPid = cgWindow(id)?.pid
+    case .pid(let pid, _):
         route = .pid(pid)
         pidBundle = bundleOf(pid)
+        targetPid = pid
     }
     // The re-check runs here, in the same process right before the post, so no other process gets a turn
-    // between the check and the event (D1 §2b).
-    let focused = readFocused()?.0
+    // between the check and the event (D1 §2b). The AXManualAccessibility write, as `windows grab --electron`
+    // makes it, shows only as `manualAccessibilitySet` in this post's JSON.
+    let read = postFocus(
+        combo: o.combo, target: o.target, pidBundle: pidBundle, targetPid: targetPid, targetBundle: targetPid.flatMap(bundleOf),
+        readAX: { readFocused()?.0 }, setManualAccessibility: { setAttr(appElement($0), "AXManualAccessibility", kCFBooleanTrue) },
+        cgStandIn: readCGFocus)
+    let focused = read.focused
+    let reads: [String: Any] = ["manualAccessibilitySet": read.manualAccessibilitySet, "focusRead": orNull(read.read)]
     switch postVerdict(combo: o.combo, target: o.target, focused: focused, pidBundle: pidBundle) {
     case .allow: break
     case .usage(let detail): throw KhExit.usage(detail)
     case .refuse(let code):
-        throw KhExit.refused(code, detail: ["combo": o.combo.text, "focused": orNull(focused?.json), "pidBundle": orNull(pidBundle)])
+        throw KhExit.refused(code, detail: ["combo": o.combo.text, "focused": orNull(focused?.json), "pidBundle": orNull(pidBundle)].merging(reads) { a, _ in a })
     }
     var flags = CGEventFlags()
     if o.modifierEvents == .flagsChanged {
@@ -86,7 +99,7 @@ private func keysPost(_ o: KeysPost) throws -> [String: Any] {
     return [
         "ok": true, "combo": o.combo.text, "keyCode": Int(o.combo.keyCode), "flags": o.combo.modifiers.map(\.rawValue),
         "via": route.name, "postedAt": postedAt, "focused": orNull(focused?.json),
-    ]
+    ].merging(reads) { a, _ in a }
 }
 
 private struct Prompt {

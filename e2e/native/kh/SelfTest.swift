@@ -48,6 +48,12 @@ private let globals = "--global accepts a combo only when it carries ctrl, alt a
 private let returnEsc = "keys post refuses return and esc, and prompt-key accepts only them"
 private let focusRule =
     "a focused element of a protected bundle refuses a non-global key, an unreadable focused element refuses it too, and a global key passes either way"
+private let manualRule =
+    "an unreadable focus turns on the target app's AX tree (Electron) once, never for a readable focus, a global key or a protected app"
+private let cgFocusRule =
+    "with no AX focus, the expected window stands in when it is the front app's first visible layer-0 window in CG order, and never otherwise"
+private let postFocusRule =
+    "keys post reads AX, writes AXManualAccessibility only when an unreadable focus alone refuses the post and reads AX again, then lets the CG stand-in in only for an expected window"
 private let promptRule = "the prompt check passes only for an AXTextField of koko's pid in a window with the given title"
 private let pidRule = "a pid-posted combo is refused for a protected pid and for any combo with ctrl, alt and cmd"
 private let grabRule =
@@ -85,6 +91,31 @@ private func combo(_ text: String) -> String {
 private func verdict(_ text: String, _ target: KeyTarget, focused: FocusedElement?, pidBundle: String? = nil) -> Verdict {
     guard let c = try? parseCombo(text) else { return .usage("combo") }
     return postVerdict(combo: c, target: target, focused: focused, pidBundle: pidBundle)
+}
+
+/// `postFocus` with scripted reads: the calls in order, then the read label and whether the write was set.
+private func focusRun(
+    _ text: String, _ target: KeyTarget, pidBundle: String? = nil, targetPid: pid_t? = 600, targetBundle: String? = "com.microsoft.VSCode",
+    ax: [FocusedElement?], cg: FocusedElement? = nil
+) -> String {
+    guard let c = try? parseCombo(text) else { return "usage" }
+    var calls: [String] = []
+    var axReads = ax
+    let r = postFocus(
+        combo: c, target: target, pidBundle: pidBundle, targetPid: targetPid, targetBundle: targetBundle,
+        readAX: {
+            calls.append("ax")
+            return axReads.isEmpty ? nil : axReads.removeFirst()
+        },
+        setManualAccessibility: {
+            calls.append("write \($0)")
+            return true
+        },
+        cgStandIn: {
+            calls.append("cg \($0)")
+            return cg
+        })
+    return "\(calls.joined(separator: ",")) -> \(r.read ?? "none") set=\(r.manualAccessibilitySet) window=\(r.focused?.window.map { "\($0)" } ?? "none")"
 }
 
 private func steps(_ from: CGPoint, _ to: CGPoint) -> (first: Double, maxRest: Double, endsOnTarget: Bool) {
@@ -167,6 +198,47 @@ func runSelfTest() -> [String: Any] {
     let herdrWindow = FocusedElement(pid: 77, bundle: "dev.herdr.app", role: "AXWindow", subrole: "AXStandardWindow", window: 42, windowTitle: "Herdr")
     t.expect("\(focusRule): Herdr's window with no element still refuses", .refuse("protected_focus"), verdict("a", .window(42), focused: effectiveFocus(element: nil, frontWindow: herdrWindow)))
     t.expect("\(focusRule): nothing at all stays unreadable", .refuse("focus_unreadable"), verdict("a", .window(42), focused: effectiveFocus(element: nil, frontWindow: nil)))
+
+    // Live run 2, run 5 (Issue 09): VS Code's window was in front, yet AX named no focus until Chromium's tree is on.
+    t.expect("\(manualRule): unreadable, the target's app", 600, manualAccessibilityPid(targetPid: 600, bundle: "com.microsoft.VSCode", focused: nil))
+    t.expect("\(manualRule): a readable focus writes nothing", nil, manualAccessibilityPid(targetPid: 600, bundle: "com.microsoft.VSCode", focused: plain))
+    t.expect("\(manualRule): a global key has no target app", nil, manualAccessibilityPid(targetPid: nil, bundle: nil, focused: nil))
+    for bundle in ["dev.herdr.app", "dev.herdr.core", "com.t3tools.t3code"] {
+        t.expect("\(manualRule): never \(bundle)", nil, manualAccessibilityPid(targetPid: 77, bundle: bundle, focused: nil))
+    }
+
+    let code = { (id: CGWindowID, pid: pid_t, layer: Int, alpha: Double) in
+        CGWin(id: id, pid: pid, layer: layer, onscreen: true, alpha: alpha, frame: CGRect(x: -242, y: -1050, width: 1920, height: 1050))
+    }
+    let vscode = code(42, 600, 0, 1)
+    let kokoBorder = code(3, 900, 3, 1)
+    let standIn = cgFocus(expected: 42, frontPid: 600, frontBundle: "com.microsoft.VSCode", windows: [kokoBorder, vscode, code(43, 600, 0, 1)])
+    t.expect("\(cgFocusRule): the front app's front window", FocusedElement(pid: 600, bundle: "com.microsoft.VSCode", role: nil, subrole: nil, window: 42, windowTitle: nil), standIn)
+    t.expect("\(cgFocusRule): it takes a window key", .allow, verdict("ctrl+alt+cmd+f2", .window(42), focused: standIn))
+    t.expect("\(cgFocusRule): it takes a pid key with that window", .allow, verdict("cmd+n", .pid(600, window: 42), focused: standIn, pidBundle: "com.microsoft.VSCode"))
+    t.expect("\(cgFocusRule): another window of the front app in front", nil, cgFocus(expected: 42, frontPid: 600, frontBundle: "com.microsoft.VSCode", windows: [code(43, 600, 0, 1), vscode]))
+    t.expect("\(cgFocusRule): another app's window in front still leaves the front app's", 42, cgFocus(expected: 42, frontPid: 600, frontBundle: "com.microsoft.VSCode", windows: [code(9, 500, 0, 1), vscode])?.window)
+    t.expect("\(cgFocusRule): the expected window of an app not in front", nil, cgFocus(expected: 42, frontPid: 500, frontBundle: "com.google.Chrome", windows: [vscode, code(9, 500, 0, 1)]))
+    t.expect("\(cgFocusRule): a transparent window is skipped", 42, cgFocus(expected: 42, frontPid: 600, frontBundle: nil, windows: [code(43, 600, 0, 0), vscode])?.window)
+    t.expect("\(cgFocusRule): an off-screen window is skipped", 42, cgFocus(expected: 42, frontPid: 600, frontBundle: nil, windows: [CGWin(id: 43, pid: 600, layer: 0, onscreen: false, alpha: 1, frame: .zero), vscode])?.window)
+    t.expect("\(cgFocusRule): no expected window", nil, cgFocus(expected: nil, frontPid: 600, frontBundle: nil, windows: [vscode]))
+    t.expect("\(cgFocusRule): no front app", nil, cgFocus(expected: 42, frontPid: nil, frontBundle: nil, windows: [vscode]))
+    let herdrFront = cgFocus(expected: 42, frontPid: 77, frontBundle: "dev.herdr.app", windows: [code(42, 77, 0, 1)])
+    t.expect("\(cgFocusRule): Herdr standing in still refuses", .refuse("protected_focus"), verdict("a", .window(42), focused: herdrFront))
+    t.expect("\(cgFocusRule): not front by any read stays unreadable", .refuse("focus_unreadable"), verdict("a", .window(43), focused: cgFocus(expected: 43, frontPid: 600, frontBundle: nil, windows: [vscode, code(43, 600, 0, 1)])))
+
+    let vscodeAX = FocusedElement(pid: 600, bundle: "com.microsoft.VSCode", role: "AXTextArea", subrole: nil, window: 42, windowTitle: "x")
+    t.expect("\(postFocusRule): a readable focus reads AX once", "ax -> ax set=false window=42", focusRun("ctrl+alt+cmd+f2", .window(42), ax: [vscodeAX]))
+    t.expect("\(postFocusRule): the write, then AX names the focus", "ax,write 600,ax -> ax set=true window=42", focusRun("ctrl+alt+cmd+f2", .window(42), ax: [nil, vscodeAX]))
+    t.expect("\(postFocusRule): AX still blank, the CG stand-in", "ax,write 600,ax,cg 42 -> cg set=true window=42", focusRun("ctrl+alt+cmd+f2", .window(42), ax: [nil, nil], cg: standIn))
+    t.expect("\(postFocusRule): not front by any read", "ax,write 600,ax,cg 42 -> none set=true window=none", focusRun("ctrl+alt+cmd+f2", .window(42), ax: [nil, nil]))
+    t.expect("\(postFocusRule): a pid post with its window", "ax,write 600,ax,cg 42 -> cg set=true window=42", focusRun("cmd+n", .pid(600, window: 42), pidBundle: "com.microsoft.VSCode", ax: [nil, nil], cg: standIn))
+    t.expect("\(postFocusRule): a pid post with no window has no stand-in", "ax,write 600,ax -> none set=true window=none", focusRun("cmd+n", .pid(600, window: nil), pidBundle: "com.microsoft.VSCode", ax: [nil, nil]))
+    t.expect("\(postFocusRule): return is refused anyway, so no write", "ax,cg 42 -> cg set=false window=42", focusRun("return", .window(42), ax: [nil], cg: standIn))
+    t.expect("\(postFocusRule): a pid-posted ctrl+alt+cmd combo is a usage error anyway, so no write", "ax -> none set=false window=none", focusRun("ctrl+alt+cmd+x", .pid(600, window: nil), pidBundle: "com.microsoft.VSCode", ax: [nil]))
+    t.expect("\(postFocusRule): a protected pid is refused anyway, so no write", "ax -> none set=false window=none", focusRun("cmd+n", .pid(77, window: nil), pidBundle: "com.t3tools.t3code", targetPid: 77, targetBundle: "com.t3tools.t3code", ax: [nil]))
+    t.expect("\(postFocusRule): a global key writes nothing and has no stand-in", "ax -> none set=false window=none", focusRun("ctrl+alt+cmd+f2", .global, targetPid: nil, targetBundle: nil, ax: [nil]))
+    t.expect("\(postFocusRule): a window of T3 Code is never written to", "ax,cg 42 -> none set=false window=none", focusRun("a", .window(42), targetPid: 77, targetBundle: "com.t3tools.t3code", ax: [nil]))
 
     t.expect("\(pidRule): protected pid", .refuse("protected_pid"), verdict("cmd+n", .pid(77, window: nil), focused: plain, pidBundle: "dev.herdr.app"))
     t.expect("\(pidRule): T3 Code pid", .refuse("protected_pid"), verdict("cmd+h", .pid(77, window: nil), focused: plain, pidBundle: "com.t3tools.t3code"))

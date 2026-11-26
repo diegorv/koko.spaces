@@ -82,8 +82,21 @@ export type KhSession = {
   wm: Record<string, number | null>;
 };
 
-/** `kh keys post`. */
-export type KhPost = { ok: true; combo: string; keyCode: number; flags: string[]; via: "hid" | "pid"; postedAt: number; focused: KhElement | null };
+/**
+ * `kh keys post`. `manualAccessibilitySet`: kh set AXManualAccessibility on the target's app (a write to it) because
+ * AX named no focus first. `focusRead`: "cg" when the CG list's front window stood in for the AX focus.
+ */
+export type KhPost = {
+  ok: true;
+  combo: string;
+  keyCode: number;
+  flags: string[];
+  via: "hid" | "pid";
+  postedAt: number;
+  focused: KhElement | null;
+  manualAccessibilitySet: boolean;
+  focusRead: "ax" | "cg" | null;
+};
 
 export type KhControls = { title: string; frame: KhRect | null; fields: { value: string; selected: string; focused: boolean }[]; buttons: string[] };
 

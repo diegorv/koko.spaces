@@ -151,6 +151,12 @@ private func focusRead(_ focused: AXUIElement) -> (FocusedElement, AXUIElement)?
     return (info, focused)
 }
 
+/// `cgFocus` over the on-screen CG list and NSWorkspace's front app.
+func readCGFocus(expected: CGWindowID) -> FocusedElement? {
+    let front = NSWorkspace.shared.frontmostApplication
+    return cgFocus(expected: expected, frontPid: front?.processIdentifier, frontBundle: front?.bundleIdentifier, windows: cgWindows(onScreenOnly: true))
+}
+
 /// The front app and its focused window, as `ax focused` read them.
 private func frontApp() -> (app: NSRunningApplication?, window: CGWindowID?) {
     let front = NSWorkspace.shared.frontmostApplication
