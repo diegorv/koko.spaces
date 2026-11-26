@@ -5,7 +5,7 @@ import { withCleanup } from "../safety/recovery-scope";
 import type { OwnerWatch } from "../safety/owner";
 import { join, resolve } from "node:path";
 import { realClock, type Clock } from "../core/clock";
-import type { Proc, RunResult } from "../core/proc";
+import { IncompleteOutputError, type Proc, type RunResult } from "../core/proc";
 import type {
   HotkeyArming,
   KhActivated,
@@ -189,14 +189,16 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
   async function input<T>(args: string[], timeoutMs: number): Promise<T> {
     if (o.owner) await o.owner.assertMayPost();
     inFlight++;
+    let needsRelease = false;
     try {
       const r = await o.proc.run([bin, ...args], { timeoutMs });
-      try {
-        return outcome<T>(r);
-      } finally {
-        if (r.exit !== 0 || r.timedOut) await releaseAll().catch(() => undefined);
-      }
+      needsRelease = r.exit !== 0 || r.timedOut;
+      return outcome<T>(r);
+    } catch (e) {
+      if (e instanceof IncompleteOutputError) needsRelease = true;
+      throw e;
     } finally {
+      if (needsRelease) await releaseAll().catch(() => undefined);
       inFlight--;
       lastOwnInputEnd = clock.now();
     }

@@ -18,7 +18,7 @@ export async function until<T>(
     if (value !== undefined) return { ok: true, value, ms };
     last = value;
     if (ms >= o.capMs || o.signal?.aborted) return { ok: false, last, ms, what: o.what };
-    await clock.sleep(Math.min(o.everyMs, o.capMs - ms));
+    await clock.sleep(Math.min(o.everyMs, o.capMs - ms), o.signal);
     if (o.signal?.aborted) return { ok: false, last, ms: clock.now() - start, what: o.what };
   }
 }

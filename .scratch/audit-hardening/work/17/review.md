@@ -1,0 +1,18 @@
+VERDICT: CHANGES_REQUESTED
+
+## Acceptance criteria
+
+- [met] Start with bounded, self-cleaning real subprocess fixtures separately retaining stdout and stderr, plus a normal closed-stream control; exercise the production wrapper without bypassing its guard. — The red transcript shows both inherited-pipe regressions failing while the closed-pipe control passes. All three now pass with the real spawner and guard.
+- [met] Define and enforce a total completion bound covering child termination and output drainage, preserving the full existing one-second release opportunity after SIGTERM before SIGKILL escalation. — Execution has its configured timeout, then a full 1,000 ms grace, then a shared 250 ms budget for exit acknowledgement and both readers. Fake-clock escalation tests and the retained-pipe tests cover these paths.
+- [met] Stop/cancel owned readers and timers on expiry instead of merely racing a promise and leaving work behind; retain available output and explicitly report incomplete/truncated collection. — Pending reads are cancelled and release their locks even when cancellation acknowledgement stalls. Poll cancellation clears its real timer. The result names the incomplete pipe and preserves its prefix.
+- [met] Bound accumulated output so a drain limit is not defeated by unlimited buffering; specify the limit and test its controlled result without an OOM stress test. — Each buffer grows to at most 4 MiB. The tests verify an exact-limit split UTF-8 character, both oversized pipe prefixes and a typed failure that cannot satisfy a desktop driver with a parseable JSON prefix.
+- [not met] Preserve exit/signal/timeout information and accurate pre-drain log timing. Consumers can report timeout instead of waiting indefinitely for EOF. — Process results preserve the direct child's status and the log's pre-drain ms. Two production consumers still treat an explicitly incomplete stdout as authoritative success, including recovery readiness. See finding 1.
+- [met] Ensure fixture descendants self-terminate and verify cleanup. Do not launch native input helpers or owner apps for these regressions. — Each worker has a fixed lifetime. Each test waits for its receipt and confirms its PID has exited before deleting the temporary directory. The original guard remains in effect.
+
+## Findings
+
+1. **Major** — `e2e/src/core/proc.ts:247`, `e2e/src/safety/koko-life.ts:89` and `e2e/src/probe/kit.ts:186`. A pipe deadline with direct exit zero now returns the collected prefix. `KokoLife.waitReady` and the probe's `desktopCall` accept a parseable prefix even when the process result marks stdout incomplete. An independent fake-spawner probe through the actual `makeProc` returned `exit=0`, `timedOut=true` and `incompleteOutput.stdout="deadline"` on both calls. `waitReady(1,false)` resolved from `{"ready":true,"trust":"trusted"}` and `desktopCall` returned `"partial"`. The recovery executor uses the former to verify an essential stage. Ensure success decisions that consume these replies require a complete successful result, preserving the direct process status and available diagnostics. Cover the drain-deadline path at a real readiness consumer as well as the existing byte-limit test.
+
+## Verification
+
+Reviewed `51137bec`. Relay reported no existing test receipt for this tree. I ran eight files (`core/{proc,proc-drain,poll}`, `static/{no-sleep,no-spawn}`, `abort-admission`, `safety/backup`, `drivers/desktop`), with 63 passing tests and no failures. I also ran TypeScript, the configured Swift build/lint check and `git diff --check`. The independent reproducer is `/tmp/koko-17-independent-probe.ts` and the test transcript is `/tmp/koko-17-independent-tests.log`. The full suite is the delivery check.

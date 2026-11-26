@@ -1,0 +1,7 @@
+# Issue 17 local delivery
+
+Separate discovery, build, independent review and delivery completed. Real inert stdout/stderr fixtures and byte-limit regressions failed before implementation and passed afterward. Independent review reproduced a parseable partial reply being accepted by Koko readiness and the desktop probe. The boundary now raises IncompleteOutputError carrying the original process result; ordinary fully drained timeouts retain their behavior and required input release remains attempted. Re-review approved all six criteria with no open findings at `ce2acd7` (rebased to `ec5f3b0a`).
+
+The configured full suite passed at `ec5f3b0a`: 1,761 Swift tests (461 platform and 1,300 core), 577 Bun tests, one compiled-native selftest skipped, zero failures, and TypeScript passed. Command: `swift test && cd e2e && bun test && bun run typecheck`; log `/tmp/koko-17-suite.log`. Configured build/lint also passed during independent review. Focused fix verification passed 173 tests with one native skip. No source changed after the verified tree; only delivery records and issue metadata changed.
+
+The local fixture descendants self-terminate and tests check their cleanup. No native input helper, live E2E, smoke, real defaults, owner-app mutation or push was run. The long-lived streaming API remains outside the one-shot output collection change. Unrelated worktrees and pending owner sign-offs remain intact.

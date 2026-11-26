@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { makeKokoLife } from "../safety/koko-life";
+import { pathsOf } from "../safety/paths";
+import { desktopCall } from "../probe/kit";
+import { createKh } from "../drivers/kh";
+import { createDesktop } from "../drivers/desktop";
 import { FakeClock } from "./clock";
-import { makeProc, Refused, type ProcLogRecord, type SpawnRequest, type Spawned, type Spawner } from "./proc";
+import { makeProc, IncompleteOutputError, Refused, type ProcLogRecord, type SpawnRequest, type Spawned, type Spawner } from "./proc";
 
 type Signal = "SIGTERM" | "SIGKILL";
 
@@ -218,5 +223,97 @@ describe("proc", () => {
     const r = await proc.run(["/bin/echo", "hello", "koko"], { timeoutMs: 5_000 });
     expect(r).toMatchObject({ exit: 0, signal: null, stdout: "hello koko\n", stderr: "", timedOut: false });
     expect(proc.spawned).toBe(1);
+  });
+});
+
+describe("bounded output", () => {
+  const cap = 4 * 1024 * 1024;
+  for (const pipe of ["stdout", "stderr"] as const) {
+    test(`${pipe} exceeding 4 MiB fails with its bounded prefix and the child's actual status`, async () => {
+      const clock = new FakeClock();
+      const bytes = "x".repeat(cap + 1);
+      const h = harness(() => fakeChild({ clock, stdout: [pipe === "stdout" ? bytes : "ok"], stderr: pipe === "stderr" ? bytes : "", exit: 0 }).child);
+      const error = await h.proc.run(["git", "status"], { timeoutMs: 1000 }).catch((e: unknown) => e);
+      expect(error instanceof IncompleteOutputError).toBe(true);
+      if (!(error instanceof IncompleteOutputError)) throw new Error("expected capped output");
+      const { result } = error;
+      expect(result).toMatchObject({ incompleteOutput: { [pipe]: "byte-limit" }, exit: 0, signal: null, timedOut: false });
+      expect(result[pipe].length).toBe(cap);
+      expect(result[pipe].startsWith("xx")).toBe(true);
+      expect(result[pipe].endsWith("xx")).toBe(true);
+    });
+  }
+  test("a parseable truncated JSON prefix cannot satisfy a driver call", async () => {
+    const bytes = '{"ok":true,"data":"stale"}'.padEnd(cap, " ") + "!";
+    const h = harness(() => fakeChild({ clock: new FakeClock(), stdout: [bytes], exit: 0 }).child);
+    const desktop = createDesktop({ proc: h.proc, runsDir: "", runId: "test" });
+    await expect(desktop.find({ role: "window" })).rejects.toBeInstanceOf(IncompleteOutputError);
+  });
+
+  test("an exact-limit UTF-8 stream split inside a character is complete", async () => {
+    const bytes = new TextEncoder().encode("x".repeat(cap - 3) + "☃");
+    const h = harness(() => ({
+      ...fakeChild({ clock: new FakeClock(), exit: 0 }).child,
+      stdout: new ReadableStream({ start(c) { c.enqueue(bytes.subarray(0, -1)); c.enqueue(bytes.subarray(-1)); c.close(); } }),
+    }));
+    const r = await h.proc.run(["git", "status"], { timeoutMs: 1000 });
+    expect(r.stdout.length).toBe(cap - 2);
+    expect(r.stdout.endsWith("☃")).toBe(true);
+    expect(r.incompleteOutput).toBeUndefined();
+  });
+
+  test("both readers unlock when their source acknowledgements and post-kill exit never settle", async () => {
+    const clock = new FakeClock();
+    const signals: string[] = [];
+    const canceled: string[] = [];
+    const openPipe = (pipe: string) => new ReadableStream<Uint8Array>({
+      start(c) { c.enqueue(new TextEncoder().encode(pipe)); },
+      cancel() { canceled.push(pipe); return new Promise<void>(() => {}); },
+    });
+    const stdout = openPipe("stdout");
+    const stderr = openPipe("stderr");
+    const proc = makeProc({
+      clock, guardContext: () => ({ backupHeld: false }),
+      spawn: () => ({ pid: 42, stdout, stderr, exitCode: null, signalCode: null,
+        exited: new Promise<number>(() => {}), kill: (signal) => { signals.push(signal); } }),
+    });
+    const start = performance.now();
+    const error = await proc.run(["git", "status"], { timeoutMs: 100 }).catch((e: unknown) => e);
+    if (!(error instanceof IncompleteOutputError)) throw new Error("expected a drain deadline");
+    const r = error.result;
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(signals).toEqual(["SIGKILL"]);
+    expect(canceled.sort()).toEqual(["stderr", "stdout"]);
+    expect([stdout.locked, stderr.locked]).toEqual([false, false]);
+    expect(r).toMatchObject({ stdout: "stdout", stderr: "stderr", exit: null, signal: null, timedOut: true,
+      incompleteOutput: { stdout: "deadline", stderr: "deadline" } });
+  });
+});
+
+describe("a pipe deadline cannot verify a partial reply", () => {
+  function prefix(text: string) {
+    return {
+      ...fakeChild({ clock: new FakeClock(), exit: 0 }).child,
+      stdout: new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode(text)); } }),
+    };
+  }
+
+  test("Koko readiness and the desktop probe both reject a complete-looking JSON prefix", async () => {
+    const h = harness((req) => prefix(req.cmd[1] === "ping" ? '{"ready":true,"trust":"trusted"}' : '{"ok":true,"data":"partial"}'));
+    const life = makeKokoLife({ paths: pathsOf("/fixture"), clock: h.clock, proc: h.proc });
+    for (const operation of [() => life.waitReady(1, false), () => desktopCall({ proc: h.proc }, ["status"])]) {
+      await expect(operation()).rejects.toMatchObject({
+        result: { exit: 0, signal: null, timedOut: true, incompleteOutput: { stdout: "deadline" } },
+      });
+    }
+  });
+
+  test("an input call with an incomplete receipt still releases input", async () => {
+    const h = harness((req) => req.cmd[1] === "release-all"
+      ? fakeChild({ clock: new FakeClock(), exit: 0, stdout: ['{"released":["ctrl","alt","cmd","shift","mouse"]}'] }).child
+      : prefix('{"ok":true}'));
+    const kh = createKh({ proc: h.proc, clock: h.clock, arming: null });
+    await expect(kh.clickDesktop({ x: 10, y: 10 })).rejects.toMatchObject({ result: { incompleteOutput: { stdout: "deadline" } } });
+    expect(h.requests.map((r) => r.cmd[1])).toEqual(["mouse", "release-all"]);
   });
 });
