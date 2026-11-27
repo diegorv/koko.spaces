@@ -583,8 +583,14 @@ package enum KokoCommandHelp {
 
         Revisions:
           Read koko state or koko ping, then pass its exact revision to --if-rev.
-          A conflict exits 5. This guards the desk revision, not inferred focus or
-          every settings change. Prefer window keys, workspace ids and display keys.
+          It holds while the desk is the one that revision saw, also after a change
+          undone since; otherwise the reply is revision_conflict, exit 5. This guards
+          the desk, not inferred focus or every settings change. Prefer window keys,
+          workspace ids and display keys.
+          conflict.changed lists what differs, as "displays", "showingAll",
+          "ready", "workspaces", "workspace:id:<id>" and that with .windows,
+          .zones or .variants; null when koko cannot tell (another run's
+          revision, a malformed one, or one older than the last 32).
 
         Output:
           Mutations print nothing on success unless --json is present. With --json,

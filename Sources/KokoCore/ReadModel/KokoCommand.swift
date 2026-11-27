@@ -113,10 +113,10 @@ package enum KokoCommand {
                 return pretty(rules, named: "rules", warning: warning, status: status)
             case .mutation:
                 return Outcome(output: json ? line : "", error: warning, status: status)
-            case .failure(let failure, _) where reply.protocolVersion != CommandProtocol.version:
+            case .failure(let failure, _, _) where reply.protocolVersion != CommandProtocol.version:
                 // Its shape is not this client's, so it is not printed as a reply.
                 return decidedHere(failure.code.rawValue, failure.message, warning: warning)
-            case .failure(let failure, _):
+            case .failure(let failure, _, _):
                 return Outcome(output: json ? line : "", error: warning + "koko: \(failure.message)\n", status: status)
             }
         }

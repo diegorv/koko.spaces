@@ -28,18 +28,19 @@ struct EngineRequestTests {
         windowSystem = FakeWindowSystem(apps: [Self.terminal(title: "~")])
     }
 
-    /// Terminal with windows 11 and 12; 11 has `title`.
-    private static func terminal(title: String) -> ObservedApp {
+    /// Terminal with windows 11 and 12; 11 has `title`. With `isHidden`, the
+    /// owner has hidden Terminal (⌘H).
+    private static func terminal(title: String, isHidden: Bool = false) -> ObservedApp {
         ObservedApp(
             bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010,
             activationPolicy: .regular, isKoko: false,
             answer: .answered([
                 WindowCandidate(
                     role: "AXWindow", subrole: "AXStandardWindow", windowID: 11,
-                    frame: Frame(x: 40, y: 60, width: 800, height: 500), title: title),
+                    frame: Frame(x: 40, y: 60, width: 800, height: 500), isAppHidden: isHidden, title: title),
                 WindowCandidate(
                     role: "AXWindow", subrole: "AXStandardWindow", windowID: 12,
-                    frame: Frame(x: 600, y: 200, width: 800, height: 500)),
+                    frame: Frame(x: 600, y: 200, width: 800, height: 500), isAppHidden: isHidden),
             ]))
     }
 
@@ -218,6 +219,10 @@ struct EngineRequestTests {
 
     // MARK: If-revision
 
+    /// What a `newWorkspace` from the launched desk changes: it is shown in
+    /// workspace 1's place, which hides 1's windows and zones.
+    private let switchedToANewWorkspace = ["displays", "workspaces", "workspace:id:1.windows", "workspace:id:1.zones"]
+
     @Test func `a stale if-revision is refused with the current revision and the events are not handled`() async {
         let engine = await launchedEngine()
         defer { engine.finish() }
@@ -230,7 +235,11 @@ struct EngineRequestTests {
         let reply = await engine.perform(mutation([.switchToPrevious], ifRevision: "68444:1"))
         await engine.waitForEffects()
 
-        #expect(reply == EngineReply(revision: "68444:2", result: .failure(.revisionConflict(current: "68444:2"))))
+        #expect(
+            reply
+                == EngineReply(
+                    revision: "68444:2",
+                    result: .failure(.revisionConflict(current: "68444:2", changed: switchedToANewWorkspace))))
         #expect(handled == [])
         #expect(file.writeCount == writes)
         #expect(windowSystem.calls == calls)
@@ -245,7 +254,77 @@ struct EngineRequestTests {
         let reply = await engine.perform(mutation([.switchToPrevious], ifRevision: revision))
 
         #expect(revision == "68444:1")
-        #expect(reply == EngineReply(revision: "68444:2", result: .failure(.revisionConflict(current: "68444:2"))))
+        #expect(
+            reply
+                == EngineReply(
+                    revision: "68444:2",
+                    result: .failure(.revisionConflict(current: "68444:2", changed: switchedToANewWorkspace))))
+    }
+
+    /// Hides Terminal, then shows it again, each seen by an observation.
+    private func hideAndShowTerminal(_ engine: Engine) async {
+        for isHidden in [true, false] {
+            windowSystem.apps = [Self.terminal(title: "~", isHidden: isHidden)]
+            engine.send(.observed(await observation()))
+        }
+    }
+
+    @Test func `a change undone before the request keeps an if-revision that saw the same desk`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+        await hideAndShowTerminal(engine)
+        let undone = try #require(await engine.read { $1 })
+
+        let reply = await engine.perform(mutation([.newWorkspace], ifRevision: revision))
+
+        #expect(revision == "68444:1")
+        #expect(undone == "68444:3")
+        #expect(reply == changed(true, revision: "68444:4"))
+    }
+
+    @Test func `an if-revision whose desk differs is refused, naming the part that changed`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+        var handled: [Event] = []
+        windowSystem.apps = [Self.terminal(title: "~", isHidden: true)]
+        engine.send(.observed(await observation()))
+        _ = await engine.read { _, _ in 0 }
+        engine.didHandle = { event, _ in handled.append(event) }
+
+        let reply = await engine.perform(mutation([.newWorkspace], ifRevision: revision))
+
+        #expect(
+            reply
+                == EngineReply(
+                    revision: "68444:2",
+                    result: .failure(.revisionConflict(current: "68444:2", changed: ["workspace:id:1.windows"]))))
+        #expect(handled == [])
+    }
+
+    /// 32 changes, alternating hidden and shown, end on the desk revision 1
+    /// saw; the Engine keeps the keys of the last 32 revisions only.
+    @Test func `an if-revision from another run, or older than the last 32 revisions, is refused naming nothing`()
+        async throws
+    {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        for _ in 0..<16 { await hideAndShowTerminal(engine) }
+        let current = try #require(await engine.read { $1 })
+        let unknown = EngineReply<Int>(
+            revision: current, result: .failure(.revisionConflict(current: current, changed: nil)))
+
+        let third = await engine.perform(mutation([.newWorkspace], ifRevision: "68444:3", isDryRun: true))
+        let first = await engine.perform(mutation([.newWorkspace], ifRevision: "68444:1"))
+        let otherRun = await engine.perform(mutation([.newWorkspace], ifRevision: "501:33"))
+        let malformed = await engine.perform(mutation([.newWorkspace], ifRevision: "68444:+33"))
+
+        #expect(current == "68444:33")
+        #expect(third == changed(true, revision: "68444:33"))
+        #expect(first == unknown)
+        #expect(otherRun == unknown)
+        #expect(malformed == unknown)
     }
 
     // MARK: Dry run
@@ -729,7 +808,7 @@ struct EngineRequestTests {
 
         let reply = await engine.reply(to: switching("3", ifRevision: "68444:2"), app: app)
 
-        guard case .failure(let failure, let revision) = reply.outcome else {
+        guard case .failure(let failure, let revision, _) = reply.outcome else {
             Issue.record("not refused: \(reply)")
             return
         }
@@ -1881,7 +1960,7 @@ struct EngineRequestTests {
             return
         }
         let reply = await engine.reply(to: decoded, app: app)
-        guard case .failure(let failure, _) = reply.outcome else {
+        guard case .failure(let failure, _, _) = reply.outcome else {
             Issue.record("expected a no-such-zone reply")
             return
         }
@@ -2290,11 +2369,12 @@ struct EngineRequestTests {
             to: .moveWorkspace(
                 workspace: "1", display: OwnerDisplays.externalID.key, isDryRun: false, ifRevision: before),
             app: app)
-        guard case .failure(let failure, _) = moved.outcome else {
+        guard case .failure(let failure, _, let conflict) = moved.outcome else {
             Issue.record("the move was not refused: \(moved)")
             return
         }
         #expect(failure.code == .revisionConflict)
+        #expect(conflict == CommandReply.Conflict(changed: ["workspace:id:1"]))
     }
 
     @Test func `rule-set and rule-remove keep the revision, with a preferred display set`() async throws {
@@ -2861,7 +2941,7 @@ struct EngineRequestTests {
                         CommandReply.Failure(
                             code: .revisionConflict, message: "the desk changed: its revision is now \(revision)",
                             choices: []),
-                        revision: revision)))
+                        revision: revision, conflict: CommandReply.Conflict(changed: nil))))
         #expect(saved.fields == [])
         #expect(engine.settings == before)
     }

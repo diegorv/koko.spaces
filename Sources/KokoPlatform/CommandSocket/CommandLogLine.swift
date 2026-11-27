@@ -206,7 +206,7 @@ package enum CommandLogLine {
             ["ok"] + (mutation.changed ? ["changed"] : []) + ["rev", mutation.revision]
                 + pair("display", mutation.display) + acted(mutation.acted)
                 + ["ended", "[\(mutation.ended.joined(separator: " "))]"]
-        case .failure(let failure, let revision): [failure.code.rawValue] + pair("rev", revision)
+        case .failure(let failure, let revision, _): [failure.code.rawValue] + pair("rev", revision)
         }
     }
 
@@ -225,7 +225,7 @@ package enum CommandLogLine {
             (mutation.messages.isEmpty ? [] : ["message", mutation.messages.joined(separator: " / ")])
                 + pair("created", mutation.workspace?.name) + pair("ws name", mutation.acted.workspace?.name)
                 + pair("window app", mutation.acted.window?.app) + pair("variant name", mutation.acted.variant?.name)
-        case .failure(let failure, _):
+        case .failure(let failure, _, _):
             pair("message", failure.message)
                 + (failure.choices.isEmpty ? [] : ["choices", failure.choices.joined(separator: ", ")])
         }

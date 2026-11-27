@@ -1067,4 +1067,44 @@ struct ReadModelTests {
                 == [nil, side.id.key, nil])
         #expect(ReadModel.revisionKey(of: preferring) != ReadModel.revisionKey(of: state))
     }
+
+    /// The side display shows the hidden "Overflow", then "Empty" again: the
+    /// desk is back as it was, so an if-revision that saw it still holds.
+    @Test func `the revision key of a desk equals its key once a change is undone`() {
+        let before = state
+        var changed = before
+        _ = changed.handle(.switchTo(WorkspaceID(rawValue: 2), display: side.id))
+        expectInvariantsHold(changed)
+        var undone = changed
+        _ = undone.handle(.switchTo(WorkspaceID(rawValue: 3), display: side.id))
+        expectInvariantsHold(undone)
+
+        #expect(ReadModel.revisionKey(of: changed) != ReadModel.revisionKey(of: before))
+        #expect(ReadModel.revisionKey(of: undone) == ReadModel.revisionKey(of: before))
+    }
+
+    @Test func `the changed parts of two keys name what differs, coarsely, and nothing for the same desk`() {
+        let key = ReadModel.revisionKey(of: state)
+        var switched = state
+        _ = switched.handle(.switchTo(WorkspaceID(rawValue: 2), display: side.id))
+        var renamed = state
+        renamed.workspaces[0].name = "Work"
+        var added = state
+        added.workspaces.append(Workspace(id: WorkspaceID(rawValue: 9), number: nil, name: "Spare", arrangements: [:]))
+        var showingAll = state
+        showingAll.desk.view = .showingAll
+        var retitled = state
+        retitled.windows[WindowKey(rawValue: 1)]?.fingerprint.title = "Shopping"
+
+        #expect(key.changedParts(since: key) == [])
+        #expect(ReadModel.revisionKey(of: retitled).changedParts(since: key) == [])
+        #expect(
+            ReadModel.revisionKey(of: switched).changedParts(since: key) == [
+                "displays", "workspace:id:3.zones", "workspace:id:2.windows", "workspace:id:2.zones",
+            ])
+        #expect(ReadModel.revisionKey(of: renamed).changedParts(since: key) == ["workspace:id:1"])
+        #expect(ReadModel.revisionKey(of: added).changedParts(since: key) == ["workspaces"])
+        #expect(key.changedParts(since: ReadModel.revisionKey(of: added)) == ["workspaces"])
+        #expect(ReadModel.revisionKey(of: showingAll).changedParts(since: key) == ["showingAll"])
+    }
 }

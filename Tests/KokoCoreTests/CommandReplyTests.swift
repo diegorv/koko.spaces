@@ -177,6 +177,33 @@ struct CommandReplyTests {
         #expect(try CommandReply.decode(line: line) == reply)
     }
 
+    @Test func `a revision conflict says what changed, or null when koko cannot tell`() throws {
+        let failure = CommandReply.Failure(
+            code: .revisionConflict, message: "the desk changed: its revision is now 68444:14", choices: [])
+        let named = CommandReply(
+            app: "0.4.0 (57)",
+            outcome: .failure(
+                failure, revision: "68444:14",
+                conflict: CommandReply.Conflict(changed: ["displays", "workspace:id:3.windows"])))
+        let unknown = CommandReply(
+            app: "0.4.0 (57)",
+            outcome: .failure(failure, revision: "68444:14", conflict: CommandReply.Conflict(changed: nil)))
+
+        let namedLine = try named.line()
+        let unknownLine = try unknown.line()
+
+        #expect(
+            text(namedLine)
+                == #"{"app":"0.4.0 (57)","conflict":{"changed":["displays","workspace:id:3.windows"]},"error":{"choices":[],"code":"revision_conflict","message":"the desk changed: its revision is now 68444:14"},"ok":false,"protocol":1,"revision":"68444:14"}"#
+        )
+        #expect(
+            text(unknownLine)
+                == #"{"app":"0.4.0 (57)","conflict":{"changed":null},"error":{"choices":[],"code":"revision_conflict","message":"the desk changed: its revision is now 68444:14"},"ok":false,"protocol":1,"revision":"68444:14"}"#
+        )
+        #expect(try CommandReply.decode(line: namedLine) == named)
+        #expect(try CommandReply.decode(line: unknownLine) == unknown)
+    }
+
     /// The app and the client ship in one bundle, so a code this client
     /// does not know means they do not speak the same protocol.
     @Test func `an error code the client does not know decodes as a protocol mismatch`() throws {
@@ -186,7 +213,7 @@ struct CommandReplyTests {
 
         let reply = try CommandReply.decode(line: line)
 
-        guard case .failure(let failure, _) = reply.outcome else {
+        guard case .failure(let failure, _, _) = reply.outcome else {
             Issue.record("not a failure: \(reply.outcome)")
             return
         }

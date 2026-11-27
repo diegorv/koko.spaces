@@ -49,7 +49,11 @@ extension Engine {
                 ended: ended)
             return CommandReply(app: app, outcome: .mutation(mutation))
         case .failure(let refusal):
-            return CommandReply(app: app, outcome: .failure(Self.failure(for: refusal), revision: reply.revision))
+            var conflict: CommandReply.Conflict?
+            if case .revisionConflict(_, let changed) = refusal { conflict = CommandReply.Conflict(changed: changed) }
+            return CommandReply(
+                app: app,
+                outcome: .failure(Self.failure(for: refusal), revision: reply.revision, conflict: conflict))
         }
     }
 
@@ -78,7 +82,7 @@ extension Engine {
                 code: .notTrusted, message: "koko does not have the Accessibility permission", choices: [])
         case .notReady:
             CommandReply.Failure(code: .notReady, message: "koko has not finished launching", choices: [])
-        case .revisionConflict(let current):
+        case .revisionConflict(let current, _):
             CommandReply.Failure(
                 code: .revisionConflict, message: "the desk changed: its revision is now \(current)", choices: [])
         case .shuttingDown:

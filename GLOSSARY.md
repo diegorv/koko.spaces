@@ -277,7 +277,7 @@ What `koko state` prints for agents and scripts: a pure projection of the runtim
 _Avoid_: state dump, snapshot (that is the bar's)
 
 **Revision**:
-An opaque token, `<pid>:<n>`, that counts changes of the read model the CLI sees, leaving out titles, app names, window ids, app rules and the live-only values (the focused display, trust, pid and display names). Preferred displays are in it. It is per app run and is never written to disk.
+An opaque token, `<pid>:<n>`, that counts changes of the read model the CLI sees, leaving out titles, app names, window ids, app rules and the live-only values (the focused display, trust, pid and display names). Preferred displays are in it. It is per app run and is never written to disk. An `--if-rev` that koko accepts means "the same desk": the desk the token saw is the desk now, though it may have changed and changed back in between (an app hidden and shown, a switch there and back). koko remembers the desk of its last 32 revisions; a token from another run or older than that is refused.
 _Avoid_: version, generation, rev number
 
 **Dry run**:

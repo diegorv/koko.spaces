@@ -26,7 +26,10 @@ Words: a **workspace** is a numbered, named group of windows; each **display** s
    - `showingAll: true` means every command that would move windows (`switch`, `move-workspace`, `swap`, `new`, `delete`, `send`, `zone`, and `template` or `variant` on a shown workspace) is refused with "show all is on; run koko show-all --off first". Run `koko show-all --off` first, not a `switch`.
 4. Check the plan: run each command with `--dry-run --json`. The reply's `changed` and `display` say what it would do, and `acted` names the workspace (`id`, `name`, `number`), window (`key`, `app`) and variant (`number`, `name`) it would act on, each only when the command has one. Check that `acted` names the target you meant; if not, change the command before acting.
 5. Act: run it with `--if-rev <revision> --json`, the revision just read. Check `acted` in the reply again. Each reply carries a new `revision`; pass that one to the next command.
-6. On `revision_conflict` (exit 5), go back to step 2: read `koko state` and plan again from the new state. Never resend the same command unchanged.
+6. On `revision_conflict` (exit 5), read `conflict.changed` in the reply. When it names nothing your plan uses, retry with the reply's new `revision`. Otherwise, or when it is `null` (koko cannot tell what changed), go back to step 2: read `koko state` and plan again. Never resend a command with the revision that was refused.
+   - `"displays"`: a display's frame or the workspace it shows; `"showingAll"`; `"workspaces"`: a workspace was created, deleted or reordered.
+   - `"workspace:id:<id>"`: that workspace's number, name or preferred display; with `.windows`, `.zones` or `.variants`, that list. `<id>` is `workspaces[].id`, not the number.
+   - An `--if-rev` holds while the desk is the one it saw, also after a change undone since (an app hidden and shown, a switch there and back), so a conflict always means something differs now.
 7. Verify: read `koko state` again and check each window's workspace, `placement`, `zoneNumber` and `visibility`.
 
 ## Commands
@@ -101,7 +104,7 @@ To put several apps in the zones of one workspace, shown or hidden:
 3. `koko send <workspace> --window <key>` for each window. A window whose app the workspace seats lands in its seat's zone, also in a hidden workspace, where it takes that zone once the workspace is shown.
 4. Show the workspace on the display the owner wants: `koko switch` when it is hidden, `koko move-workspace` when another display shows it.
 
-Pass each command the previous reply's `revision`. On a `revision_conflict` mid-plan, read `koko state` again: when the workspaces, windows and zones the rest of the plan uses are unchanged, go on with the new revision; otherwise plan again.
+Pass each command the previous reply's `revision`. On a `revision_conflict` mid-plan, read `conflict.changed` (step 6): when it names none of the workspaces, windows and zones the rest of the plan uses, go on with the new revision; otherwise, or when it is `null`, read `koko state` and plan again.
 
 ## When the screen differs
 
@@ -132,7 +135,7 @@ With `--json` every outcome is one JSON object on stdout. An error is `{"ok":fal
 | 2 | usage: fix the command line | `usage` |
 | 3 | a selector matches nothing, or a name matches several | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | koko will not do it; `message` says why | `not_trusted`, `not_ready`, `refused`, `shutting_down` |
-| 5 | the desk changed since your revision: back to step 2 | `revision_conflict` |
+| 5 | the desk differs from the one your revision saw: read `conflict.changed` (step 6) | `revision_conflict` |
 | 69 | koko is not running, not responding, or another build | `not_running`, `not_responding`, `protocol_mismatch`, `path_too_long` |
 
 ## Settings

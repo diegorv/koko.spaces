@@ -374,6 +374,36 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         return ReadModel(state: state, appName: { _ in nil })
     }
 
+    /// What a `revision_conflict` reply's `conflict.changed` lists: the parts
+    /// of this revision key that differ from `earlier`, coarsely, with no
+    /// title or name in them, so the list is safe to log. `"displays"`,
+    /// `"showingAll"` and `"ready"` name those keys; `"workspaces"` a
+    /// workspace created, deleted or moved in the order; for a workspace in
+    /// both, `"workspace:id:<id>"` its number, name or preferred display, and
+    /// that label with `.windows`, `.zones` or `.variants` the list that
+    /// changed. A workspace is named by its id, in the `id:<n>` selector
+    /// form: its number may be missing or differ between the two keys.
+    package func changedParts(since earlier: ReadModel) -> [String] {
+        var parts: [String] = []
+        if displays != earlier.displays { parts.append("displays") }
+        if showingAll != earlier.showingAll { parts.append("showingAll") }
+        if ready != earlier.ready { parts.append("ready") }
+        if workspaces.map(\.id) != earlier.workspaces.map(\.id) { parts.append("workspaces") }
+        for workspace in workspaces {
+            guard let old = earlier.workspaces.first(where: { $0.id == workspace.id }) else { continue }
+            let label = "workspace:id:\(workspace.id)"
+            if (workspace.number, workspace.name, workspace.preferredDisplay)
+                != (old.number, old.name, old.preferredDisplay)
+            {
+                parts.append(label)
+            }
+            if workspace.windows != old.windows { parts.append("\(label).windows") }
+            if workspace.zones != old.zones { parts.append("\(label).zones") }
+            if workspace.variants != old.variants { parts.append("\(label).variants") }
+        }
+        return parts
+    }
+
     package func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(schemaVersion, forKey: .schemaVersion)

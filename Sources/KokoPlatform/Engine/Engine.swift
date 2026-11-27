@@ -148,6 +148,10 @@ package final class Engine {
     /// The revision key when `revisionCounter` last moved; at first the key
     /// of the empty state, so the first `launched` moves the counter to 1.
     @ObservationIgnored var lastRevisionKey = ReadModel.revisionKey(of: WorkspaceState())
+    /// The revision key of each of the last `keptRevisions` counters, the
+    /// current one included, so an if-revision is checked against the desk
+    /// it saw (`revisionConflict(for:)`).
+    @ObservationIgnored var recentRevisionKeys = [0: ReadModel.revisionKey(of: WorkspaceState())]
     /// Told of each event and the effects the core returned for it, before
     /// the runtime state is written; nil in the app. A test seam: it lets a
     /// test check that each event's write lands before its effects (ADR-0005).
@@ -490,7 +494,8 @@ package final class Engine {
     }
 
     /// Answers a mutation between events, in this order: trust, then ready,
-    /// then the if-revision, then `resolve` against the current state. A dry
+    /// then the if-revision (`revisionConflict(for:)`: the desk it saw must
+    /// be the current one), then `resolve` against the current state. A dry
     /// run handles the events on a copy (SW-13), so it writes nothing,
     /// dispatches nothing and moves no revision. A real run sends each event
     /// through the loop's own step, one after the other, so the reply comes
@@ -501,8 +506,8 @@ package final class Engine {
         }
         guard trust == .trusted else { return refused(.notTrusted) }
         guard state.isLaunched else { return refused(.notReady) }
-        if let ifRevision = mutation.ifRevision, ifRevision != revision {
-            return refused(.revisionConflict(current: revision))
+        if let ifRevision = mutation.ifRevision, let conflict = revisionConflict(for: ifRevision) {
+            return refused(conflict)
         }
         let resolution: EngineResolution<Payload>
         switch mutation.resolve(state) {

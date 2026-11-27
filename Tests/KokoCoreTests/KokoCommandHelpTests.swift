@@ -134,7 +134,10 @@ struct KokoCommandHelpTests {
         let result = run(["help", "protocol"])
         #expect(result.status == 0)
         #expect(result.error.isEmpty)
-        for field in ["acted.workspace", "acted.window", "acted.variant", "ended", "changed", "focusOnly", "--if-rev"] {
+        for field in [
+            "acted.workspace", "acted.window", "acted.variant", "ended", "changed", "focusOnly", "--if-rev",
+            "conflict.changed",
+        ] {
             #expect(result.output.contains(field))
         }
         for code in ["0", "1", "2", "3", "4", "5", "69"] {

@@ -55,8 +55,10 @@ package enum EngineRefusal: Error, Equatable, Sendable {
     case notTrusted
     /// The first `launched` has not been handled, so there is no workspace yet.
     case notReady
-    /// The request's if-revision is not the current one.
-    case revisionConflict(current: String)
+    /// The request's if-revision names a desk other than the current one.
+    /// `changed` is what differs (`ReadModel.changedParts(since:)`), nil
+    /// when the if-revision is not one the Engine keeps.
+    case revisionConflict(current: String, changed: [String]?)
     /// The Engine's stream has finished.
     case shuttingDown
     /// What a resolver returns for a request it cannot carry out, with the

@@ -32,7 +32,8 @@ package struct CommandReply: Equatable, Sendable {
         case mutation(Mutation)
         /// A refused or failed request: `ok` is false. `revision` is the
         /// Engine's when it refused the request, nil for a reply made without it.
-        case failure(Failure, revision: String? = nil)
+        /// `conflict` comes with a `revision_conflict` only.
+        case failure(Failure, revision: String? = nil, conflict: Conflict? = nil)
     }
 
     package struct Ping: Equatable, Sendable {
@@ -258,6 +259,28 @@ package struct CommandReply: Equatable, Sendable {
         }
     }
 
+    /// The `conflict` object of a `revision_conflict`: `{"changed":[…]}`.
+    package struct Conflict: Equatable, Sendable, Codable {
+        /// What differs between the desk the if-revision saw and the desk
+        /// now (`ReadModel.changedParts(since:)`); nil, encoded as `null`,
+        /// when koko cannot tell: the token is from another run, malformed,
+        /// or older than the revisions koko keeps.
+        package let changed: [String]?
+
+        package init(changed: [String]?) {
+            self.changed = changed
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case changed
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(changed, forKey: .changed)
+        }
+    }
+
     package init(app: String, protocolVersion: Int = CommandProtocol.version, outcome: Outcome) {
         self.app = app
         self.protocolVersion = protocolVersion
@@ -294,8 +317,8 @@ package struct CommandReply: Equatable, Sendable {
 
 extension CommandReply: Codable {
     private enum CodingKeys: String, CodingKey {
-        case acted, app, changed, display, ended, error, messages, ok, pid, ready, revision, rules, state, templates,
-            trust, workspace
+        case acted, app, changed, conflict, display, ended, error, messages, ok, pid, ready, revision, rules, state,
+            templates, trust, workspace
         case isDryRun = "dryRun"
         case isFocusOnly = "focusOnly"
         case protocolVersion = "protocol"
@@ -383,7 +406,9 @@ extension CommandReply: Codable {
                         message: "koko answered with the error code \(wire.code), which this client does not know",
                         choices: [])
                 }
-            outcome = .failure(failure, revision: try container.decodeIfPresent(String.self, forKey: .revision))
+            outcome = .failure(
+                failure, revision: try container.decodeIfPresent(String.self, forKey: .revision),
+                conflict: try container.decodeIfPresent(Conflict.self, forKey: .conflict))
         }
         self.init(app: app, protocolVersion: version, outcome: outcome)
     }
@@ -419,10 +444,11 @@ extension CommandReply: Codable {
             try container.encode(mutation.workspace, forKey: .workspace)
             try container.encode(mutation.acted, forKey: .acted)
             try container.encode(mutation.ended, forKey: .ended)
-        case .failure(let failure, let revision):
+        case .failure(let failure, let revision, let conflict):
             try container.encode(false, forKey: .ok)
             try container.encode(failure, forKey: .error)
             try container.encodeIfPresent(revision, forKey: .revision)
+            try container.encodeIfPresent(conflict, forKey: .conflict)
         }
     }
 }
