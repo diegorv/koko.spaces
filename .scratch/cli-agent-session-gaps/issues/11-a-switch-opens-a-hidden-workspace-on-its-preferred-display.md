@@ -16,13 +16,14 @@ With this Issue (if the owner agrees), a switch that names no display opens a hi
 
 **Files:** Sources/KokoCore/Workspace/WorkspaceState+Handle.swift, Sources/KokoCore/Workspace/WorkspaceState+Activated.swift, Sources/KokoCore/Command/CommandResolver.swift, Tests/KokoCoreTests/PreferredDisplaySwitchTests.swift, Tests/KokoPlatformTests/EngineEveryDisplayTests.swift, docs/adr/0011-a-workspace-may-prefer-a-display.md, GLOSSARY.md, docs/spec/displays.md, docs/spec/switching-and-show-all.md, skills/koko/SKILL.md
 
-**Blocked by:** 05, 14
+**Blocked by:** 05
 
 **Status:** ready-for-agent
 
 **Notes:**
 
-- Blocked by: 05 (so a client can read the preference in `koko state`) and 14 (a preference names a role; this Issue reads the role, not a display key).
+- Blocked by: 05 (so a client can read the preference in `koko state`).
+- It reads the preference as stored today, a display key. `.scratch/display-profiles/` later moves preferences to slots of a profile; that feature adapts the read then.
 - Proposed rule: when `display == nil` and the workspace is hidden, act on its preferred display if that display is connected, else on `targetDisplay`. This mirrors `followAppRules`. A shown workspace keeps the focus-only move, and the preference never moves a shown workspace.
 - Edge cases:
   - The preferred display is disconnected (lid closed, unplugged): the focused display switches, as the rules path already does.
@@ -42,7 +43,7 @@ With this Issue (if the owner agrees), a switch that names no display opens a hi
 **Owner decision, 2026-11-27 (triage of Issue 14), amending the list above:**
 
 - A window of a hidden workspace that gets the focus (`activated`, a ⌘Tab comeback included) opens its workspace on the workspace's connected preferred display, not on the display the window is parked on. This replaces "⌘Tab comebacks are not steered". Seen that day: an `activated` at 19:20:32 UTC showed workspace 3 on the MacBook though the owner wanted it on the external display.
-- Issue 14 ships first; this Issue resolves the preference as a role (built-in, external, main).
+- This Issue no longer waits for Issue 14 (`wontfix`, replaced by `.scratch/display-profiles/`).
 
 **Questions that were asked:**
 
