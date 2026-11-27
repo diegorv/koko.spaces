@@ -1,12 +1,14 @@
 # 06: `koko state` shows each workspace's preferred display
 
+Merged into Issue 05 on 2026-11-27: the preferred display lands in the same schema 7 bump.
+
 **What to build:** Preferred displays exist only in `koko rules`. They are not in `koko state` and not in the revision, so `--if-rev` does not guard what a `move-workspace` will put on the display it leaves (`docs/spec/cli.md:128`, ADR-0014). On 2026-11-27 the agent had to read `koko rules` separately to check the owner's "2, 3 and 5 on the Dell". With this Issue, each workspace in `koko state` gives `preferredDisplay` (a display key or `null`), and it is part of the revision.
 
 **Files:** Sources/KokoCore/ReadModel/ReadModel.swift, Sources/KokoCore/Workspace/WorkspaceState.swift, Tests/KokoCoreTests/ReadModelTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, docs/spec/koko-state.md, docs/spec/cli.md, GLOSSARY.md, skills/koko/SKILL.md, e2e/src/oracles/state.ts
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Notes:**
 
@@ -35,3 +37,4 @@
 
 - 2026-11-27: opened from the CLI session review (ownership analysis).
 - 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `ready-for-agent`.
+- 2026-11-27: Merged into Issue 05 on 2026-11-27: the preferred display lands in the same schema 7 bump.
