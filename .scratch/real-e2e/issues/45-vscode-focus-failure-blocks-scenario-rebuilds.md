@@ -1,0 +1,36 @@
+# 45: VS Code focus failure blocks later scenario starts
+
+**What to build:** Diagnose the failed native focus of the suite-created VS Code window and the subsequent inability to acquire a new test window during fresh scenario rebuilds. Preserve strict window/process ownership and report distinct failures rather than guessing a candidate.
+
+**Files:** .scratch/real-e2e/issues/45-vscode-focus-failure-blocks-scenario-rebuilds.md, e2e/native/kh/Windows.swift, e2e/src/drivers/kh.ts, e2e/src/drivers/kh.test.ts, e2e/src/drivers/apps.ts, e2e/src/drivers/apps.test.ts, e2e/scenarios/fixtures.ts, e2e/src/scenarios-test/fixtures.test.ts
+
+**Blocked by:** none
+
+**Status:** needs-triage
+
+**Priority:** P2
+
+## Observed evidence
+
+- Class: to classify; harness/native app interaction. Do not claim a Koko product defect without a discriminating reproduction.
+- Owner-authorized run `20261126-223342-f30f979`, harness `f30f9795`, app `0.1.940-2820375`, unchanged AW-main layout. Report: `~/Library/Application Support/koko-spaces-e2e/runs/20261126-223342-f30f979/report.md`.
+- Build-01's geometry, physical roles, initial numbering and seed checks passed. Day-01 reached step 5, then `kh windows focus 435404 --cap-ms 2000` exited 1 after 2,096 ms at `2026-11-27T01:34:26.468Z`. The process did not time out. The narrative contains `failed: failed`, but not the native focused-window detail.
+- The restore registry identifies VS Code pid 17741, lstart `Thu Nov 26 22:34:19 2026`, and suite window 435404. The process was launched by this run. The corresponding event slice is `logs/day-01.events.ndjson`; the process record is in `logs/harness.ndjson`.
+- Nine later scenario starts reported zero new VS Code windows titled `vscode-koko-e2e-dev`. The new-window driver requires a new CG ID relative to its pre-open snapshot. Reuse of the surviving folder/window is a hypothesis, not yet a proven cause. The driver refused to guess and closed nothing.
+- Recovery quit one suite app, found two already gone, restored files/defaults/windows and retired pending with empty leftovers. No new live operation was performed for diagnosis after the owner was told the PC was free.
+
+## Related evidence
+
+Issue 34 concerned a successful native focus followed by wrong focusedDisplay. Issue 35 concerned a key refused after focus because Electron AX focus was unreadable. This run failed inside native windows focus itself. Inspect those fixes without assuming either cause recurred.
+
+## Acceptance criteria
+
+- [ ] Establish a bounded, owned-window reproduction of the native focus failure, recording AX and CG focus, front PID, target identity and any window replacement; distinguish wrong focus from unreadable focus and product-generated focus changes.
+- [ ] Retain useful failed-focus diagnostics in the report without exposing unrelated owner content or treating an unverified window as focused.
+- [ ] Reproduce the next scenario's acquisition after an earlier failed attempt using the production app/registry/fixture flow; determine whether reuse, window replacement or another cause explains zero new candidates.
+- [ ] Make the justified fix with successful and failing controls, preserving exact ownership, protected-app restrictions, fail-closed ambiguous candidates and cleanup. Do not remove identity checks, close arbitrary windows or merely lengthen a timeout without evidence.
+- [ ] Verify any live change only during a separately authorized AFK run; preserve this report and keep later story checks unapproved until they actually execute.
+
+## Comments
+
+- 2026-11-26: Recorded after the AW-main validation. See [the run summary](../work/live-aw-main-20261126/report.md). No runtime fix applied yet.

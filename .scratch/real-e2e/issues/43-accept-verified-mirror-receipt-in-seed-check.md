@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** resolved
 
 **Priority:** P2
 
@@ -22,10 +22,12 @@
 - [x] Add a regression through `seedDrift` for a valid current-format receipt with otherwise unchanged seeded settings.
 - [x] Specify and validate the known metadata shape; do not blanket-ignore arbitrary new settings keys.
 - [x] Keep changed seeded values, malformed metadata and unrelated additions failing with actionable diagnostics.
-- [ ] Re-run build01.c11 live only in a separately authorized AFK run with valid display preparation; retain the original failed report.
+- [x] Re-run build01.c11 live only in a separately authorized AFK run with valid display preparation; retain the original failed report.
 
 ## Comments
 
 - 2026-11-26: Found during the owner-authorized audit-hardening validation. Recovery completed with no leftovers and no pending record. See [the live-run record](../work/live-20261126/report.md). No runtime fix applied yet.
 
 - 2026-11-26: Local coordinated code delivery of 42/43, independently approved at 9cddc11. The seeded-settings oracle accepts only a canonical, case-insensitive UUID for the known optional variantMirrorReceipt field. Malformed values, changed seeded settings and unrelated additions still fail. The archived displaced settings from the failed live run now pass the production oracle. Full suite: Swift 1,771; Bun 580 passed, one compiled-native selftest skipped; TypeScript/build/lint and native Swift typecheck passed. No push or live desktop operation during this implementation. Live build01.c11 remains unticked and pending a separately authorized run with supported display preparation; the original failed report is retained. See [delivery evidence](../work/43/delivery.md).
+
+- 2026-11-26, owner-authorized live run `20261126-223342-f30f979`: `build01.c11 seed-kept` PASS on the supported AW-main layout. The overall run failed later at VS Code focus/acquisition, so this closes only the receipt-oracle criterion. Recovery completed, leftovers empty, no pending record. Original failed report retained. See [live evidence](../work/live-aw-main-20261126/report.md).
