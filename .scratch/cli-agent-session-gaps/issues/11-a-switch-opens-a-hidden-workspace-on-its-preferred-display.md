@@ -14,15 +14,15 @@ Building the owner's wish therefore amends ADR-0011 and the glossary first.
 
 With this Issue (if the owner agrees), a switch that names no display opens a hidden workspace on its connected preferred display. A display that is named always wins.
 
-**Files:** Sources/KokoCore/Workspace/WorkspaceState+Handle.swift, Sources/KokoCore/Command/CommandResolver.swift, Tests/KokoCoreTests/PreferredDisplaySwitchTests.swift, Tests/KokoPlatformTests/EngineEveryDisplayTests.swift, docs/adr/0011-a-workspace-may-prefer-a-display.md, GLOSSARY.md, docs/spec/displays.md, docs/spec/switching-and-show-all.md, skills/koko/SKILL.md
+**Files:** Sources/KokoCore/Workspace/WorkspaceState+Handle.swift, Sources/KokoCore/Workspace/WorkspaceState+Activated.swift, Sources/KokoCore/Command/CommandResolver.swift, Tests/KokoCoreTests/PreferredDisplaySwitchTests.swift, Tests/KokoPlatformTests/EngineEveryDisplayTests.swift, docs/adr/0011-a-workspace-may-prefer-a-display.md, GLOSSARY.md, docs/spec/displays.md, docs/spec/switching-and-show-all.md, skills/koko/SKILL.md
 
-**Blocked by:** 05
+**Blocked by:** 05, 14
 
 **Status:** ready-for-agent
 
 **Notes:**
 
-- Blocked by: 05 (so a client can read the preference in `koko state`).
+- Blocked by: 05 (so a client can read the preference in `koko state`) and 14 (a preference names a role; this Issue reads the role, not a display key).
 - Proposed rule: when `display == nil` and the workspace is hidden, act on its preferred display if that display is connected, else on `targetDisplay`. This mirrors `followAppRules`. A shown workspace keeps the focus-only move, and the preference never moves a shown workspace.
 - Edge cases:
   - The preferred display is disconnected (lid closed, unplugged): the focused display switches, as the rules path already does.
@@ -38,6 +38,11 @@ With this Issue (if the owner agrees), a switch that names no display opens a hi
 - The keyboard follows to the preferred display. A workspace shown on the other display keeps the focus-only move.
 - Not steered: menu rows, ⌃⌥⌘B, ⌘Tab comebacks and `koko switch` without `--display` (the owner chose "only hotkey and URL"). Assumed, not asked: a new workspace does not inherit a preference.
 - ADR-0011 and the glossary are amended first, in this Issue.
+
+**Owner decision, 2026-11-27 (triage of Issue 14), amending the list above:**
+
+- A window of a hidden workspace that gets the focus (`activated`, a ⌘Tab comeback included) opens its workspace on the workspace's connected preferred display, not on the display the window is parked on. This replaces "⌘Tab comebacks are not steered". Seen that day: an `activated` at 19:20:32 UTC showed workspace 3 on the MacBook though the owner wanted it on the external display.
+- Issue 14 ships first; this Issue resolves the preference as a role (built-in, external, main).
 
 **Questions that were asked:**
 

@@ -12,7 +12,7 @@ The owner's intent is a role, not a device: "this workspace belongs on the exter
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -29,8 +29,37 @@ The owner's intent is a role, not a device: "this workspace belongs on the exter
 
 **Owner decisions, 2026-11-27:**
 
-- A preference names a role (built-in, external, main) instead of a display key, and resolves to a connected display at use time. Still open for triage: which of two external displays, and what "main" means when the menu-bar display changes.
-- The triage still starts by reading the rule that crossed the two workspaces at the display change.
+- A preference names a role (built-in, external, main) instead of a display key, and resolves to a connected display at use time.
+- The Mac's own panel is always `built-in`; every other display is `external`. There may be zero, one or several externals.
+- `main` is the display that carries the menu bar at that moment, so it follows the arrangement (A or B, `displays.md:203`).
+- With several externals connected, `external` resolves to the one that is main; when no external is main (the MacBook carries the menu bar), the leftmost external. The leftmost fallback is assumed, not asked.
+- A role with no connected display (for example `external` with only the MacBook) is inactive: ignored, and `koko rules` and `koko state` say it is inactive.
+- No rewriting of a preference when a monitor changes: a role does not name a device.
+- The crossing of workspaces at a display change is a bug of its own. Reproduce it first; if the cause needs a decision, set `needs-info` and name it.
+- Switches steered by a preference are Issue 11's. This Issue ships first, and Issue 11 reads the role.
+
+**Triage findings, 2026-11-27:**
+
+- Today's code reads a preference only as a display key (`WorkspaceState+DisplayAssignment.swift:66-75`, `+AppRules.swift`). A monitor with a new UUID has no `returning` entry (keyed by `DisplayID`), so the replug gives it the lowest empty hidden workspace through the fill rule; the old key in `preferredDisplays` matches nothing and is ignored with no sign.
+- The core does not know which display is built-in: `Display` has `isMain` and `name` only. Reading it needs `CGDisplayIsBuiltin` in `LiveDisplayProvider`, as an observed field that is not saved (like `name`).
+- The exact steps that crossed the two workspaces are not traced. The local event log (`koko log`) held 30 lines on 2026-11-27 and no display change; events `#2600` and `#2602` were not in it.
+- In that log the Dell is `54E9D74A…#0`, the key this Issue calls the old one, so which unit is "new" is not confirmed.
+
+**Questions that were asked:**
+
+1. Should a preference name a role (main, built-in, external) or stay a device key?
+2. With a new monitor and the old one gone, should koko rewrite the preference to the new display on its own, ask, or leave it dead?
+3. Should the crossing of the two workspaces at the display change be treated as a bug of its own?
+4. With several externals, which one is `external`? What does `main` mean when the menu bar moves? (asked in triage; see Owner decisions)
+
+- [ ] Test first, with a core display model: a preference `external` resolves to the one external display on fixture A, and a workspace that prefers it opens there after a replug with a different UUID.
+- [ ] Test first: with two externals, `external` is the main one when an external is main, else the leftmost; `built-in` is always the Mac's panel; `main` follows the menu bar when the arrangement changes.
+- [ ] Test first: a role with no connected display is inactive, nothing moves because of it, and `koko rules` / `koko state` mark it inactive.
+- [ ] Test first: the crossing. Unplug the Dell, plug another with a new UUID, and assert no workspace with members is shown on a display that did not hold it, unless a preference names that display. If it cannot be reproduced, say what was tried.
+- [ ] Existing preferences saved as display keys keep working (a key that is connected still resolves), or are migrated to a role; say which in the Comments.
+- [ ] `koko prefer` accepts `built-in`, `external` and `main` as the display; `koko rules`, `koko state` and the Settings Displays page show the role.
+- [ ] ADR-0011, the glossary, `displays.md`, `cli.md` and the skill updated.
+- [ ] The typecheck check and the full suite pass.
 
 **Questions that were asked:**
 
@@ -45,3 +74,4 @@ The owner's intent is a role, not a device: "this workspace belongs on the exter
 
 - 2026-11-27: opened from a question the owner asked after changing desks: "os workspaces nao deveriam ter voltado para as preferencias dos monitores?".
 - 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `needs-triage`.
+- 2026-11-27: triage with the owner: the roles, the several-externals rule and the inactive role are decided (see Owner decisions). Status set to `ready-for-agent`.
