@@ -34,6 +34,7 @@ In [`issues/`](issues/).
 | 11 | A switch opens a hidden workspace on its preferred display | 06 | needs-info |
 | 12 | `koko renumber --order` sets every number in one command | none | needs-info |
 | 13 | `koko send --zone` places the window on arrival | none | needs-info |
+| 14 | A preferred display survives a change of monitor | none | needs-triage |
 
 Order proposed: 01 first (text only, fixes most agent mistakes at once), then 02 → 03 (the log), 05 and 08 (read model and revision), then the Issues that wait for owner decisions.
 
