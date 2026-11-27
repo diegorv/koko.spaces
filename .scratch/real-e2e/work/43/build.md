@@ -1,0 +1,3 @@
+The production seed comparison rejected the archived mirror receipt with otherwise intact preferences. The regression reproduced the failure for a UUID emitted by Koko. It now accepts the optional receipt when it is a full 36-character hexadecimal UUID in the format Foundation writes. Both letter cases pass. Numbers, null, objects, whitespace and malformed strings produce a diagnostic. Unknown own keys and changes to seeded or built-in preferences still report drift. The build01.c11 checkpoint describes the accepted metadata.
+
+The seed suite went from one failure to six passing tests. Logs are in /tmp/koko43-seed-red.log and /tmp/koko43-seed-green.log. Live confirmation belongs to the next prepared AFK run.

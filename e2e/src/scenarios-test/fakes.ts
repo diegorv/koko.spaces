@@ -26,8 +26,8 @@ export const AW = "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0";
 
 /** macOS's view of arrangement A: the sanity table's frames before koko's 54 pt inset. */
 export const khDisplays: KhDisplay[] = [
-  { cgId: 1, uuid: MB.slice(0, -2), main: true, name: "Built-in Retina Display", frame: { x: 0, y: 0, w: 1470, h: 956 }, visible: { x: 0, y: 33, w: 1470, h: 857 } },
-  { cgId: 2, uuid: AW.slice(0, -2), main: false, name: "AW2724HF", frame: { x: -242, y: -1080, w: 1920, h: 1080 }, visible: { x: -242, y: -1050, w: 1920, h: 1050 } },
+  { cgId: 1, uuid: MB.slice(0, -2), main: true, builtIn: true, name: "Built-in Retina Display", frame: { x: 0, y: 0, w: 1470, h: 956 }, visible: { x: 0, y: 33, w: 1470, h: 857 } },
+  { cgId: 2, uuid: AW.slice(0, -2), main: false, builtIn: false, name: "AW2724HF", frame: { x: -242, y: -1080, w: 1920, h: 1080 }, visible: { x: -242, y: -1050, w: 1920, h: 1050 } },
 ];
 
 /** koko's key of the display whose frame holds the centre of `r`, or null. */

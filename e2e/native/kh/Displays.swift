@@ -24,6 +24,7 @@ func displaysCommand() -> [String: Any] {
         let uuid = id.flatMap { CGDisplayCreateUUIDFromDisplayID($0)?.takeRetainedValue() }.flatMap { CFUUIDCreateString(nil, $0) as String? }
         return [
             "cgId": orNull(id.map { Int($0) }), "uuid": orNull(uuid), "main": i == 0, "name": s.localizedName,
+            "builtIn": id.map { CGDisplayIsBuiltin($0) != 0 } ?? false,
             "frame": rectJSON(cgRect(fromAppKit: s.frame, mainHeight: mainHeight)),
             "visible": rectJSON(cgRect(fromAppKit: s.visibleFrame, mainHeight: mainHeight)),
         ]

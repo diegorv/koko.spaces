@@ -10,7 +10,7 @@ import { KokoDown, type DisplaySel, type KokoResult } from "../src/drivers/koko"
 import type { OwnedWindow } from "../src/drivers/registry";
 import { accordionRect, cutInset, expectFrame, isParked, misses, rectText, stableFrames, zoneRect, type Fractions, type Frames, type MacDisplay } from "../src/oracles/frames";
 import { activeVariant, workspaceByName, workspaceByNumber, type Accordion, type KDisplay, type KokoState, type KWindow, type KWorkspace, type Rect } from "../src/oracles/state";
-import { awDisplay, khDisplayOf, mainDisplay } from "../src/probe/kit";
+import { arrangementA } from "../src/safety/preflight";
 import type { SeedTemplate } from "../src/safety/seed";
 
 /** Zone fractions of koko's built-in templates (`BuiltInTemplates.all`). */
@@ -117,12 +117,7 @@ export type Desk = { state: KokoState; displays: KhDisplay[]; MB: Screen; AW: Sc
 export async function readDesk(t: T, state?: KokoState): Promise<Desk> {
   const { koko, kh } = live(t);
   const [s, displays] = await Promise.all([state ?? koko.state(), kh.displays()]);
-  const screen = (k: KDisplay | undefined, what: string): Screen => {
-    const d = k === undefined ? undefined : khDisplayOf(displays, k);
-    if (k === undefined || d === undefined) throw new Error(`koko and kh agree on no ${what}`);
-    return { key: k.id as DisplaySel, k, d };
-  };
-  return { state: s, displays, MB: screen(mainDisplay(s), "main display"), AW: screen(awDisplay(s), "second display"), inset: seededInset(t) };
+  return { state: s, displays, ...arrangementA(s.displays, displays), inset: seededInset(t) };
 }
 
 export const sideOf = (desk: Desk, displayKey: string | null): Side | null => (displayKey === desk.MB.key ? "MB" : displayKey === desk.AW.key ? "AW" : null);

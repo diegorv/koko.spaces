@@ -4,7 +4,7 @@ import { afterCall, afterNotes, focusWindow, fresh, midday, morning, postKey, pr
 import type { KhRect, KhWindow } from "../drivers/kh-types";
 import type { OwnedWindow } from "../drivers/registry";
 import type { KokoState, KWorkspace } from "../oracles/state";
-import { AW, FakeRun, MB, stateFile } from "./fakes";
+import { AW, FakeRun, khDisplays, MB, stateFile } from "./fakes";
 
 // The sanity table's numbers (Issue 08, Notation), written out so the fake desk is checked against them,
 // not against the oracle's own math.
@@ -360,7 +360,7 @@ describe("desk fixtures", () => {
     Object.assign(noSeed.safety, { seed: () => null });
     expect((await morning.holds(noSeed.t())).actual).toBe("could not read the desk: no seed: the fresh start has not run");
     const oneScreen = morningRun((s) => void s.displays.splice(1));
-    expect((await morning.holds(oneScreen.t())).actual).toBe("could not read the desk: koko and kh agree on no second display");
+    expect((await morning.holds(oneScreen.t())).actual).toContain("koko and kh agree on no second display");
   });
 
   test("a global hotkey that arms the hotkeys first still goes to the display the step named", async () => {
@@ -590,4 +590,30 @@ describe("day-01 seats only in build mode", () => {
     (run.kokoWindows[0] as KhWindow).onscreen = true;
     expect(await check("day01.c21 overlay-on-macbook").judge(run.t(), { drag18 })).toMatchObject({ status: "FAIL", actual: "1 overlay window(s) on screen 300 ms after Done" });
   });
+});
+
+
+test("readDesk rejects changed physical display roles before returning a scenario target", async () => {
+  const run = new FakeRun(stateFile("fresh"));
+  const laptop = khDisplays[0]!;
+  const external = khDisplays[1]!;
+  const invalid = [
+    [external],
+    [{ ...laptop, builtIn: false }, external],
+    [{ ...laptop, main: false }, { ...external, main: true }],
+    [laptop, { ...external, main: true }],
+    [laptop, { ...external, uuid: laptop.uuid }],
+    [laptop, { ...external, name: "Other monitor" }],
+    [laptop, { ...external, builtIn: true }],
+    [laptop, { ...external, frame: { ...external.frame, y: 0 } }],
+  ];
+  const t = run.t();
+  for (const topology of invalid) {
+    t.ports.kh = { ...run.kh, displays: async () => topology };
+    await expect(readDesk(t)).rejects.toThrow("arrangement A");
+  }
+  t.ports.kh = run.kh;
+  expect((await readDesk(t)).MB.key).toBe(MB);
+  expect((await readDesk(t)).AW.key).toBe(AW);
+  expect(run.mutations()).toEqual([]);
 });

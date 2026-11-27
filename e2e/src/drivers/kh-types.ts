@@ -5,7 +5,7 @@ export type KhRect = { x: number; y: number; w: number; h: number };
 export type KhPoint = { x: number; y: number };
 
 /** `kh displays`: macOS's own frames, without koko's `barTopInset`. */
-export type KhDisplay = { cgId: number | null; uuid: string | null; main: boolean; name: string; frame: KhRect; visible: KhRect };
+export type KhDisplay = { cgId: number | null; uuid: string | null; main: boolean; builtIn?: boolean; name: string; frame: KhRect; visible: KhRect };
 
 /** `kh windows list`; `title` only with `titles: true`. */
 export type KhWindow = {

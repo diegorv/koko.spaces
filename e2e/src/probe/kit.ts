@@ -131,7 +131,9 @@ export async function mainWindow(ctx: Pick<ProbeContext, "kh" | "clock">, pid: n
 
 /** The external AW2724HF in koko's state, or the first display that is not main. */
 export function awDisplay(state: KokoState): KDisplay | undefined {
-  return state.displays.find((d) => /AW2724HF/i.test(d.name ?? "")) ?? state.displays.find((d) => !d.isMain);
+  const named = state.displays.find((d) => /AW2724HF/i.test(d.name ?? ""));
+  const external = named ?? state.displays.find((d) => !d.isMain);
+  return external?.id === mainDisplay(state)?.id ? undefined : external;
 }
 export const mainDisplay = (state: KokoState): KDisplay | undefined => state.displays.find((d) => d.isMain);
 

@@ -3,6 +3,9 @@
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Proc } from "../core/proc";
+import type { KhDisplay } from "../drivers/kh-types";
+import type { DisplaySel } from "../drivers/koko";
+import type { KDisplay } from "../oracles/state";
 import type { PreflightLine } from "../drivers/apps";
 import { installedBuild } from "./backup";
 import { describeHolder, inspectLock } from "./lock";
@@ -50,6 +53,30 @@ export function wmChanges(wm: Record<string, number | null | undefined>): { key:
 const ok = (fact?: string): PreflightResult => (fact === undefined ? { ok: true } : { ok: true, fact });
 const no = (refusal: string, fix: string): PreflightResult => ({ ok: false, refusal, fix });
 const restoreFix = "run `bun run e2e:restore`";
+
+/** The catalogue's arrangement A. The display UUID joins the independent macOS and Koko readings. */
+export function arrangementA(koko: KDisplay[], mac: KhDisplay[]) {
+  const primary = mac.filter((d) => d.main);
+  const mb = primary[0];
+  const aw = mac.find((d) => !d.main && /AW2724HF/i.test(d.name));
+  const actual = primary.map((d) => d.name).join(", ") || "unknown";
+  const preparation = "Use arrangement A: set the MacBook built-in display as main with the AW2724HF above it.";
+  const above = mb && aw && aw.frame.y + aw.frame.h === mb.frame.y &&
+    aw.frame.x < mb.frame.x + mb.frame.w && mb.frame.x < aw.frame.x + aw.frame.w;
+  if (mac.length !== 2 || primary.length !== 1 || mb?.builtIn !== true || !mb.uuid ||
+      !aw?.uuid || aw.builtIn === true || mb.uuid === aw.uuid || !above) {
+    throw new Error(`main display: ${actual}. ${preparation}`);
+  }
+  function joinDisplay(d: KhDisplay, role: string) {
+    const matches = koko.filter((k) => k.id.startsWith(`${d.uuid}#`) && k.isMain === d.main);
+    if (matches.length !== 1) throw new Error(`koko and kh agree on no ${role} (main display: ${actual}). ${preparation}`);
+    const k = matches[0]!;
+    return { key: k.id as DisplaySel, k, d };
+  }
+  const roles = { MB: joinDisplay(mb, "main display"), AW: joinDisplay(aw, "second display") };
+  if (koko.length !== 2) throw new Error(`Koko reports ${koko.length} displays (main display: ${actual}). ${preparation}`);
+  return roles;
+}
 
 /** With the app driver wired, the skipped quits become a header fact. A running Chrome is the owner's test app (owner decision 12). */
 export function defaultChecks(o: { paths: Paths; proc: Proc; session: SessionProbe | null; apps?: AppsPreflight }): PreflightCheck[] {

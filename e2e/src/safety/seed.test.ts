@@ -65,6 +65,20 @@ describe("seed", () => {
     ]);
   });
 
+  test("the current mirror receipt is metadata, while changed preferences and unknown keys still drift", () => {
+    const { settings } = seedSettings({ barTopInset: 54 }, []);
+    for (const receipt of ["FCF586A6-DDDC-4EA8-814F-1BC1CDB1B774", "fcf586a6-dddc-4ea8-814f-1bc1cdb1b774"]) {
+      const rewritten = { ...settings, variantMirrorReceipt: receipt };
+      expect(seedDrift(settings, rewritten)).toEqual([]);
+      expect(seedDrift(settings, { ...rewritten, barTopInset: 0, unexpected: true })).toEqual([
+        "barTopInset is 0, seeded 54", "koko added unexpected true",
+      ]);
+    }
+    for (const receipt of [null, 3, {}, "", "invalid", "FCF586A6-DDDC-4EA8-814F-1BC1CDB1B774\n"]) {
+      expect(seedDrift(settings, { ...settings, variantMirrorReceipt: receipt })[0]).toContain("variantMirrorReceipt");
+    }
+  });
+
   test("the template list is a parameter", () => {
     const one = [{ name: "e2e X", zones: [{ x: 0, y: 0, w: 1, h: 1 }], accordions: [] }];
     expect(seedSettings({ barTopInset: 54 }, one).settings.templates).toEqual(one);

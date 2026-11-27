@@ -8,11 +8,19 @@ import { fresh, nothing, pass, scenario } from "./dsl/scenario";
 import { liveRun, main } from "./run";
 import type { SafetyPort } from "./safety/session";
 import { answered, FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
-import { FakeDesk, mainKey } from "./safety/fake-desk";
+import { khDisplays } from "./scenarios-test/fakes";
+import { deskState, FakeDesk, mainKey } from "./safety/fake-desk";
 import { runDir, setup } from "./safety/run-harness";
 import { calmProbe } from "./safety/session-harness";
 
 const gate = "koko e2e: the live suite drives this Mac's desk. Set E2E_LIVE=1 to run it; a relay build never does. --list works without it.";
+
+/** A runner fixture that meets the daily catalogue's display precondition. */
+function setupCatalogue() {
+  const mac = new FakeMac();
+  mac.koko.state = () => JSON.stringify(deskState());
+  return setup(mac, (a) => a[1] === "displays" ? answered(JSON.stringify({ displays: khDisplays })) : undefined);
+}
 
 describe("run", () => {
   test("without E2E_LIVE=1 the run refuses with exit 2 and spawns nothing", async () => {
@@ -281,8 +289,31 @@ describe("run", () => {
     expect(h.mac.logStreams.map((s) => s.stopped)).toEqual([true]);
   });
 
+  test("the catalogue refuses the captured AW-main desk before the run touches it", async () => {
+    const mac = new FakeMac();
+    const desk = deskState();
+    const [mb, aw] = desk.displays;
+    Object.assign(mb!, { isMain: false, name: "Built-in Retina Display" });
+    Object.assign(aw!, { isMain: true, name: "AW2724HF" });
+    mac.koko.state = () => JSON.stringify(desk);
+    const displays = khDisplays.map((d) => ({ ...d, main: !d.main, frame: { ...d.frame, x: d.main ? -1470 : 0, y: d.main ? 711 : 0 } }));
+    const h = setup(mac, (a) => a[1] === "displays" ? answered(JSON.stringify({ displays })) : undefined);
+    let entered = false;
+    h.deps.loadScenarios = async () => [{ file: "fixture", scenario: scenario({
+      id: "build-01", title: "Catalogue fixture", tags: [], story: "", catches: "", start: fresh(), never: [], leaves: "", mayMove: [], context: () => ({}),
+      steps: [{ text: "enter", driver: "none", why: "", run: async () => { entered = true; }, checks: [] }],
+    }) }];
+    expect(await main(["--only", "build-01"], { E2E_LIVE: "1" }, h.deps)).toBe(2);
+    expect(h.err.join("\n")).toContain("AW2724HF");
+    expect(h.err.join("\n")).toContain("MacBook");
+    expect(entered).toBe(false);
+    expect(mac.koko.quits).toBe(0);
+    expect(existsSync(mac.paths.e2eRoot)).toBe(false);
+    expect(h.requests.some(({ cmd }) => ["caffeinate", "log", "open", "displayplacer"].includes(cmd[0]!) || ["release-all", "keys", "mouse", "export", "import"].includes(cmd[1] ?? ""))).toBe(false);
+  });
+
   test("with E2E_LIVE=1 --profile quick runs the profile's scenarios to their cuts and report.json names the selection", async () => {
-    const h = setup();
+    const h = setupCatalogue();
     const ran: string[] = [];
     const fake = (id: string, cutInStep2: boolean) => {
       const step = (text: string) => ({ text, driver: "none" as const, why: "w", run: async () => void ran.push(`${id} ${text}`), checks: [] });
@@ -333,7 +364,7 @@ describe("run", () => {
   });
 
   test("a koko that lacks a hard requirement refuses the run with the cli-evolution Issue that adds it", async () => {
-    const h = setup();
+    const h = setupCatalogue();
     h.mac.koko.missing = ["zone"];
     expect(await main([], { E2E_LIVE: "1" }, h.deps)).toBe(2);
     expect(h.err).toEqual([
@@ -343,7 +374,7 @@ describe("run", () => {
   });
 
   test("a scenario whose needs.cli names a command the installed koko lacks is SKIP with the sentence that says so", async () => {
-    const h = setup();
+    const h = setupCatalogue();
     h.mac.koko.missing = ["seat"];
     const seats = scenario({
       id: "presets-02",
@@ -418,7 +449,7 @@ describe("run", () => {
   });
 
   test("a refused preflight prints every refusal with its fix, exits 2 and writes no report", async () => {
-    const h = setup();
+    const h = setupCatalogue();
     // The owner's running Chrome is a test app, never a refusal.
     h.mac.chromeRunning = true;
     h.deps.sessionProbe = null;

@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** resolved
 
 **Priority:** P2
 
@@ -19,11 +19,13 @@
 
 ## Acceptance criteria
 
-- [ ] Exercise the production preflight/role resolution with the captured AW-main topology and a supported arrangement-A control.
-- [ ] Refuse unsupported or aliased roles before backup, fresh-state removal, window movement or input; identify the actual main display and the required preparation.
-- [ ] Require MB and AW to be distinct; do not silently reinterpret one physical display as both roles.
-- [ ] Do not rearrange the owner's displays automatically as a workaround, relax scenario assertions or claim later scenarios ran when their start failed.
+- [x] Exercise the production preflight/role resolution with the captured AW-main topology and a supported arrangement-A control.
+- [x] Refuse unsupported or aliased roles before backup, fresh-state removal, window movement or input; identify the actual main display and the required preparation.
+- [x] Require MB and AW to be distinct; do not silently reinterpret one physical display as both roles.
+- [x] Do not rearrange the owner's displays automatically as a workaround, relax scenario assertions or claim later scenarios ran when their start failed.
 
 ## Comments
 
 - 2026-11-26: Found during the owner-authorized audit-hardening validation. Recovery completed with no leftovers and no pending record. Diagnosis and report are in [the live-run record](../work/live-20261126/report.md). No runtime fix applied yet.
+
+- 2026-11-26: Local coordinated code delivery of 42/43, independently approved at 9cddc11. Catalogue preflight now rejects unsupported, unknown or aliased display roles before session creation, backup, reset or input. The native read-only display reply identifies the built-in panel; readDesk shares the checked mapping. Supported arrangement A remains required; ordinary preflight never rearranges owner displays. Full suite: Swift 1,771; Bun 580 passed, one compiled-native selftest skipped; TypeScript/build/lint and native Swift typecheck passed. No push or live desktop operation during this implementation. All issue criteria met. See [delivery evidence](../work/42/delivery.md).

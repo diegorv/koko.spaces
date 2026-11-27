@@ -68,8 +68,15 @@ export function seedDrift(seeded: Record<string, unknown>, now: Record<string, u
   }
   const builtIn: Record<string, unknown> = KOKO_BUILT_IN;
   for (const [k, v] of Object.entries(now)) {
-    if (k in seeded || k === "variants") continue;
-    if (!(k in builtIn)) problems.push(`koko added ${k} ${JSON.stringify(v)}`);
+    if (Object.hasOwn(seeded, k) || k === "variants") continue;
+    if (k === "variantMirrorReceipt") {
+      // Foundation encodes the mirror write's UUID as a hyphenated hexadecimal string.
+      if (typeof v !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v) || v.length !== 36) {
+        problems.push(`variantMirrorReceipt must be a UUID, got ${JSON.stringify(v)}`);
+      }
+      continue;
+    }
+    if (!Object.hasOwn(builtIn, k)) problems.push(`koko added ${k} ${JSON.stringify(v)}`);
     else if (!Bun.deepEquals(v, builtIn[k])) problems.push(`koko added ${k} ${JSON.stringify(v)}, not its built-in ${JSON.stringify(builtIn[k])}`);
   }
   return problems;

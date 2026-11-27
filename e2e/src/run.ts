@@ -17,6 +17,7 @@ import type { SessionProbe } from "./safety/preflight";
 import type { RunnerHooks } from "./safety/session";
 import { inFinalReplay } from "./safety/recovery-scope";
 import type { SignalName } from "./safety/signals";
+import { catalogue } from "./catalogue";
 import { listLines } from "./dsl/select";
 import { parseArgs, planLines, planOf, UsageError, withNotWritten, type Args, type Plan } from "./selection";
 
@@ -118,7 +119,7 @@ export async function liveRun(o: {
   const { pathsOf } = await import("./safety/paths");
   const { makeKokoLife } = await import("./safety/koko-life");
   const { createOwnerWatch } = await import("./safety/owner");
-  const { defaultChecks } = await import("./safety/preflight");
+  const { arrangementA, defaultChecks } = await import("./safety/preflight");
   const { createSession } = await import("./safety/session");
   const { installSignals, signalExitCodes } = await import("./safety/signals");
   const { createKoko, kokoPreflight } = await import("./drivers/koko");
@@ -226,6 +227,14 @@ export async function liveRun(o: {
         },
       }),
       ...kokoPreflight(kokoCli),
+      ...(o.selected.some((s) => catalogue.some((entry) => entry.id === s.id)) ? [{
+        name: "display-arrangement",
+        async run() {
+          const [state, displays] = await Promise.all([kokoCli.state(), drivers.kh.displays()]);
+          arrangementA(state.displays, displays);
+          return { ok: true as const, fact: "arrangement A: MacBook main, AW2724HF above" };
+        },
+      }] : []),
     ],
     koko,
     owner,

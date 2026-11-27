@@ -318,13 +318,13 @@ export default scenario<Ctx>({
         },
         {
           name: "build01.c11 seed-kept",
-          expect: "every seeded settings.json key keeps its value, and koko added only variants and keys at its built-in values",
+          expect: "every seeded settings.json key keeps its value, and additions are variants, a valid mirror receipt or built-in defaults",
           async judge(t) {
             const { safety } = live(t);
             const seeded = safety.seeded() ?? {};
             const path = join(safety.paths.kokoFolder, "settings.json");
             const now = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-            return verdictOf(seedDrift(seeded, now), { expected: `${Object.keys(seeded).join(", ")} as seeded; nothing added but variants and keys at koko's built-in values`, ok: "as seeded", seenBy: path });
+            return verdictOf(seedDrift(seeded, now), { expected: `${Object.keys(seeded).join(", ")} as seeded; additions limited to variants, a valid mirror receipt and built-in defaults`, ok: "as seeded", seenBy: path });
           },
         },
       ],
