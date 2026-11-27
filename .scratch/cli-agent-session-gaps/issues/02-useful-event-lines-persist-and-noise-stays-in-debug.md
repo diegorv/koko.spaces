@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -45,3 +45,4 @@
 ## Comments
 
 - 2026-11-27: opened from the CLI session review (log persistence analysis).
+- 2026-11-27: delivered by hand, merged as 64ad455 after the full suite passed on the worktree (Swift 1303 tests, bun 597 tests, typecheck with bun 1.4.5). The deliver run had failed only on the typecheck, because the bun on this Mac was 1.3.14.
