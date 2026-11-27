@@ -300,7 +300,16 @@ private func windowsFocus(_ argv: [String]) throws -> [String: Any] {
         if front?.processIdentifier == info.pid && window == info.id { return ["ok": true, "focused": focusedJSON()] }
         usleep(50_000)
     } while Date() < deadline
-    throw KhExit.failed("failed", detail: ["focused": focusedJSON(), "capMs": capMs])
+    // Record only the identities needed to explain the failure. Titles and focused text are private.
+    let (front, axWindow) = frontApp()
+    let windows = cgWindows()
+    let currentTarget = windows.first { $0.id == info.id }
+    let frontCG = windows.first { $0.pid == front?.processIdentifier && $0.layer == 0 && $0.onscreen && $0.alpha > 0 }
+    throw KhExit.failed("failed", detail: [
+        "targetPID": Int(info.pid), "currentTargetPID": orNull(currentTarget.map { Int($0.pid) }),
+        "frontPID": orNull(front.map { Int($0.processIdentifier) }), "axWindow": orNull(axWindow.map { Int($0) }),
+        "cgWindow": orNull(frontCG.map { Int($0.id) }), "capMs": capMs,
+    ])
 }
 
 private func controlsOf(_ w: AXUIElement) -> [String: Any] {

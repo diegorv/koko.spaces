@@ -153,6 +153,16 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
     }
   }
 
+  function focusFailure(detail: unknown): string {
+    if (!detail || typeof detail !== "object" || !("targetPID" in detail)) return "";
+    // Only numeric observations enter the report, even if a helper adds other fields.
+    const id = (key: string) => {
+      const value = (detail as Record<string, unknown>)[key];
+      return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : "unknown";
+    };
+    return ` (target PID ${id("targetPID")}, current target PID ${id("currentTargetPID")}, front PID ${id("frontPID")}, AX window ${id("axWindow")}, front app CG window ${id("cgWindow")})`;
+  }
+
   function refusal(code: string, detail: unknown): KhRefused {
     const e = new KhRefused(code, detail);
     if (isFatalKhRefusal(e)) o.owner?.abort(e.message);
@@ -171,8 +181,10 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
     switch (r.exit) {
       case 0:
         return out as T;
-      case 1:
-        throw new KhFailed(`${what} failed: ${String(out.error)}`, out.detail ?? null);
+      case 1: {
+        const focus = r.argv[1] === "windows" && r.argv[2] === "focus" ? focusFailure(out.detail) : "";
+        throw new KhFailed(`${what} failed: ${String(out.error)}${focus}`, out.detail ?? null);
+      }
       case 3:
         if (typeof out.refused !== "string") throw new KhHarnessBug(`${what} exited 3 without a refusal code`);
         throw refusal(out.refused, out.detail ?? null);

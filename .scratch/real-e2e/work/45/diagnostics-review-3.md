@@ -1,0 +1,7 @@
+VERDICT: APPROVED (diagnostic instrumentation and offline reproduction only)
+
+The remaining ownership finding is resolved at `b9339e15`. Both the VS Code window and the hotkey canary must have exactly one window registration for their CG ID in the current run. The collector checks the catalogue bundle against the live CG record, then requires the registered PID and process start time to match the process registration and the current process. A window restored at launch remains ineligible. Every native focus command during the diagnostic body passes through this check before reaching the guarded process runner.
+
+The positive canary control now creates its entries through the production registry and uses the actual `dev.diegorv.koko-e2e.window` bundle. The negative controls show zero forwarded focus calls for missing registration, an unknown Finder window, a changed bundle or PID, a reused process start time and a prior run. The exact-tree relay receipts confirm passing observer tests, strict TypeScript checks covering the diagnostic, all kh native Swift sources typechecked, and offline `--list` verification. Independent diff inspection and `git diff --check` passed. All three instrumentation review findings are closed.
+
+The live experiment is still needed to distinguish possible causes of the original focus failure and to establish what happened during the second VS Code folder open. The review used offline evidence only. Issue 45 remains open.

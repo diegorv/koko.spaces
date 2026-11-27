@@ -329,6 +329,26 @@ describe("drivers/apps", () => {
     expect(sent(h.order, "kh close")).toEqual([]);
   });
 
+  test("a second open of the same VS Code folder can yield zero new candidates while the original window remains registered", async () => {
+    const h = desk({ codeOnPath: true });
+    await h.start();
+    const first = await h.apps.newWindow("vscode", "koko-e2e-dev");
+    const entries = h.registry.entries();
+    h.state.onOpen = () => {}; // VS Code brings the already-open folder forward, keeping its existing window.
+    const retry = await thrown(h.apps.newWindow("vscode", "koko-e2e-dev"));
+    expect(retry.message).toContain("0 new Visual Studio Code windows");
+    expect(h.wins.filter(w => w.pid === first.pid).map(w => w.id)).toEqual([first.cg]);
+    expect(h.registry.entries()).toEqual(entries);
+    expect(h.closed).toEqual([]);
+    expect(h.order.filter(cmd => cmd.startsWith("code -n "))).toEqual(Array(2).fill(`code -n ${join(h.tmpRoot, "koko-e2e-r1", "vscode-koko-e2e-dev")}`));
+
+    h.state.onOpen = () => { h.addWin(first.pid, "vscode-koko-e2e-dev — Visual Studio Code"); };
+    const fresh = await h.apps.newWindow("vscode", "koko-e2e-dev");
+    expect(fresh.cg).not.toBe(first.cg);
+    expect(fresh.pid).toBe(first.pid);
+    expect(h.closed).toEqual([]);
+  });
+
   test("a window the suite opened is closed by its CG id while pid and lstart still match, and a sheet blocks the close", async () => {
     const h = desk({ owner: ["finder"] });
     await h.start();

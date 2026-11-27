@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
+import { runScenarios } from "../dsl/runner";
+import { nothing, scenario } from "../dsl/scenario";
 import { FakeClock } from "../core/clock";
 import { makeProc, type Proc, type RunResult } from "../core/proc";
 import { sources } from "../static/scan";
@@ -264,6 +266,18 @@ describe("drivers/kh", () => {
     // A new koko pid arms again.
     expect(await h.kh.ensureArmed()).toBe(true);
     expect(h.kh.armedFor).toBe(5151);
+  });
+
+  test("a failed focus publishes only numeric target and foreground evidence in the scenario result", async () => {
+    const detail = { targetPID: 101, currentTargetPID: 101, frontPID: 101, axWindow: null, cgWindow: 77, ownerTitle: "private document" };
+    const h = setup({ answer: () => ({ exit: 1, stdout: JSON.stringify({ error: "failed", detail }) }) });
+    const [result] = await runScenarios([scenario({
+      id: "focus", title: "Focus an owned window", story: "", catches: "", tags: [], start: nothing(),
+      mayMove: [], context: () => ({}), never: [], leaves: "",
+      steps: [{ text: "Focus the registered window", why: "Verify focus", driver: "cli", run: async () => { await h.kh.focus(77); }, checks: [] }],
+    })], { clock: h.clock, ports: {}, spawns: () => 0, runDir: "/tmp" });
+    expect(result?.steps[0]?.reason).toContain("target PID 101, current target PID 101, front PID 101, AX window unknown, front app CG window 77");
+    expect(JSON.stringify(result)).not.toContain("private document");
   });
 
   test("exit 3 throws KhRefused with the code, exit 1 KhFailed, exit 64 and bad JSON a harness bug", async () => {
