@@ -47,7 +47,7 @@ package final class LiveHUD: HUD {
         panel.setContentSize(size)
         let screen = Self.placeInCorner(panel)
         let line = EventLogLine.announced(on: screen?.localizedName)
-        EventLogLine.logger.info("\(line, privacy: .public): \(EventLogLine.oneLine(text), privacy: .private)")
+        EventLogLine.logger.notice("\(line, privacy: .public): \(EventLogLine.oneLine(text), privacy: .private)")
         panel.alphaValue = 1
         panel.orderFrontRegardless()
 

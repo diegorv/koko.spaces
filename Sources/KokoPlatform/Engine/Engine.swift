@@ -410,7 +410,10 @@ package final class Engine {
             event, index: index, queued: queuedEventCount, shownBefore: before.desk.shown,
             shownAfter: state.desk.shown, connected: before.displays.map(\.id), displaysChanged: displaysChanged,
             effects: effects.count)
-        EventLogLine.logger.info("\(line, privacy: .public)")
+        let shownChanged = before.desk.shown != state.desk.shown
+        EventLogLine.logger.log(
+            level: EventLogLine.level(for: event, shownChanged: shownChanged, displaysChanged: displaysChanged),
+            "\(line, privacy: .public)")
         parkedByEvent = parkedByEvent.filter {
             if case .parked = state.windows[$0.key]?.visibility { true } else { false }
         }

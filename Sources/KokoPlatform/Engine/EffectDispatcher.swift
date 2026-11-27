@@ -125,12 +125,12 @@ final class EffectDispatcher: Service {
             }
             if let pid = effect.lanePID, lanes[pid]?.hasMove(of: window) == true {
                 let line = EventLogLine.droppedPark(window, reason: .movePending)
-                EventLogLine.logger.info("\(line, privacy: .public)")
+                EventLogLine.logger.notice("\(line, privacy: .public)")
                 continue
             }
             if let landing = landings[window], landing >= observed {
                 let line = EventLogLine.droppedPark(window, reason: .landedAfterObservation)
-                EventLogLine.logger.info("\(line, privacy: .public)")
+                EventLogLine.logger.notice("\(line, privacy: .public)")
                 continue
             }
             let times = reparkTimes[window, default: []]

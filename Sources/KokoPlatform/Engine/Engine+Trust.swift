@@ -17,7 +17,7 @@ extension Engine {
         guard isTrusted != (trust == .trusted) else { return }
         if isTrusted {
             trust = .trusted
-            Self.trustLogger.info("Accessibility granted; services start")
+            Self.trustLogger.notice("Accessibility granted; services start")
             for service in services { service.start() }
             startWindowListCheck()
             // Launching already trusted is not a grant, so it shows no tip.
@@ -25,7 +25,7 @@ extension Engine {
             launchOnce()
         } else {
             trust = .revoked
-            Self.trustLogger.info("Accessibility revoked; services stop")
+            Self.trustLogger.notice("Accessibility revoked; services stop")
             for service in services { service.stop() }
             stopWindowListCheck()
         }

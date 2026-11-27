@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             let event = Event.switchToNumber(number, display: SwitchURL.display(in: url))
             let line = EventLogLine.url(event)
-            EventLogLine.logger.info("\(line, privacy: .public)")
+            EventLogLine.logger.notice("\(line, privacy: .public)")
             engine.send(event)
         }
     }

@@ -134,7 +134,7 @@ package final class HotkeyService: Service {
         guard let hotkey = Hotkey(binding.keys) else { return nil }
         return try? registry.register(hotkey) { [weak self] in
             let line = EventLogLine.hotkey(binding.event)
-            EventLogLine.logger.info("\(line, privacy: .public)")
+            EventLogLine.logger.notice("\(line, privacy: .public)")
             self?.engine?.send(binding.event)
         }
     }

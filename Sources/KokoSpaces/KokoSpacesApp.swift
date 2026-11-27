@@ -79,7 +79,7 @@ struct KokoSpacesApp: App {
         // Story 89: a second copy hands over to this one; it shows the setup window while untrusted.
         showRequests = systemCenter.addObserver(forName: LiveInstanceDetector.showRequest) {
             [engine, setupWindow, logger] in
-            logger.info("another copy asked koko to show itself")
+            logger.notice("another copy asked koko to show itself")
             if engine.trust != .trusted { setupWindow.show() }
         }
         engine.start()
@@ -94,7 +94,7 @@ struct KokoSpacesApp: App {
         setupWindow.watchTrust()
         buildModePanel.watchBuildMode()
         namePrompt.watchPrompt()
-        logger.info("launched")
+        logger.notice("launched")
     }
 
     var body: some Scene {
@@ -105,7 +105,7 @@ struct KokoSpacesApp: App {
                 openSettings: { [settingsWindow] page in settingsWindow.show(page: page) },
                 rename: { [engine] in engine.openRename() }
             ) { [logger] in
-                logger.info("quit from the menu")
+                logger.notice("quit from the menu")
                 // AppDelegate holds termination back until every window is unparked.
                 NSApplication.shared.terminate(nil)
             }

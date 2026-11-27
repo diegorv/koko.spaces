@@ -116,7 +116,7 @@ export function createEvents(o: { proc: Proc; clock: Clock }): Events {
 
   return {
     async start() {
-      const c = proc.start(["log", "stream", "--level", "info", "--style", "ndjson", "--predicate", 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"']);
+      const c = proc.start(["log", "stream", "--level", "debug", "--style", "ndjson", "--predicate", 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"']);
       child = c;
       void pump(c).catch(() => undefined);
       // The stream takes a moment to start (research 10 §5).

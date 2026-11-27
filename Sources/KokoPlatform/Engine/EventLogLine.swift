@@ -50,6 +50,27 @@ package enum EventLogLine {
         return line + " effects \(effects)"
     }
 
+    /// The level of a `processed` line. `.default` (Logger's `notice`) persists
+    /// to disk; `.debug` shows only while streaming. A line where `shown` or the
+    /// displays changed is kept, and so is every event but the launch, an
+    /// activation, a pointer event, an observation or a landed park.
+    /// `displaysChanged` is read only for an `observed` event.
+    package static func level(for event: Event, shownChanged: Bool, displaysChanged: Bool) -> OSLogType {
+        if shownChanged { return .default }
+        switch event {
+        case .observed: return displaysChanged ? .default : .debug
+        case .launched, .parkLanded, .activated, .pointer: return .debug
+        case .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
+            .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace, .createWorkspace,
+            .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion,
+            .setAccordionPadding, .appRulesChanged, .cycleVariant, .moveShownWorkspace, .reorderWorkspace,
+            .renumberWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces, .chooseVariant, .applyVariant,
+            .gather, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant, .removeVariant,
+            .seatApp, .unseatApp, .rename, .showAll, .delete, .quit:
+            return .default
+        }
+    }
+
     /// The public part of a HUD line: the screen named `screen` showed a text;
     /// nil when the HUD found no screen.
     package static func announced(on screen: String?) -> String {

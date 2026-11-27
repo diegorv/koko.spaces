@@ -1,3 +1,4 @@
+import CoreGraphics
 import KokoCore
 import KokoPlatform
 import Testing
@@ -205,5 +206,75 @@ struct EventLogLineTests {
         #expect(
             EventLogLine.droppedPark(WindowKey(rawValue: 7), reason: .landedAfterObservation)
                 == "dropped park of window 7: landed after the observation")
+    }
+
+    @Test func `a switch is kept at notice even when it changes nothing`() {
+        #expect(
+            EventLogLine.level(for: .switchToNumber(9, display: above), shownChanged: false, displaysChanged: false)
+                == .default)
+    }
+
+    @Test func `an observation with the same displays and shown unchanged is debug`() {
+        #expect(
+            EventLogLine.level(for: .observed(Observation(displays: [])), shownChanged: false, displaysChanged: false)
+                == .debug)
+    }
+
+    @Test func `an observation that saw the displays change is kept at notice`() {
+        #expect(
+            EventLogLine.level(for: .observed(Observation(displays: [])), shownChanged: false, displaysChanged: true)
+                == .default)
+    }
+
+    @Test func `an activation that changes shown is kept at notice`() {
+        #expect(
+            EventLogLine.level(
+                for: .activated(pid: 412, focusedWindow: 31), shownChanged: true, displaysChanged: false)
+                == .default)
+    }
+
+    @Test func `an activation or a pointer event that changes nothing is debug`() {
+        #expect(
+            EventLogLine.level(
+                for: .activated(pid: 412, focusedWindow: 31), shownChanged: false, displaysChanged: false)
+                == .debug)
+        #expect(
+            EventLogLine.level(
+                for: .pointer(.down(location: CGPoint(x: 10, y: 10), window: nil)), shownChanged: false,
+                displaysChanged: false) == .debug)
+    }
+
+    @Test func `a park that landed is debug`() {
+        #expect(
+            EventLogLine.level(
+                for: .parkLanded(window: WindowKey(rawValue: 7), topLeft: CGPoint(x: 0, y: 0)), shownChanged: false,
+                displaysChanged: false) == .debug)
+    }
+
+    @Test func `a renumber and an app rule change are kept at notice`() {
+        #expect(
+            EventLogLine.level(
+                for: .renumberWorkspace(WorkspaceID(rawValue: 4), to: 2), shownChanged: false, displaysChanged: false)
+                == .default)
+        #expect(
+            EventLogLine.level(
+                for: .appRulesChanged(rules: [], preferredDisplays: [:]), shownChanged: false, displaysChanged: false)
+                == .default)
+    }
+
+    @Test func `a launch is debug and a quit is kept at notice`() {
+        #expect(
+            EventLogLine.level(
+                for: .launched(
+                    persisted: nil, observation: Observation(displays: []), bootSession: BootSessionID(rawValue: 1)),
+                shownChanged: false, displaysChanged: false) == .debug)
+        #expect(EventLogLine.level(for: .quit, shownChanged: false, displaysChanged: false) == .default)
+    }
+
+    @Test func `displays changed counts only for an observation`() {
+        #expect(
+            EventLogLine.level(
+                for: .activated(pid: 412, focusedWindow: 31), shownChanged: false, displaysChanged: true)
+                == .debug)
     }
 }

@@ -12,7 +12,7 @@ package enum SingleInstance {
     @discardableResult
     package static func launch(detector: any InstanceDetector, start: () -> Void) -> Bool {
         guard !detector.isAnotherInstanceRunning() else {
-            logger.info("another instance is running; asked it to show itself")
+            logger.notice("another instance is running; asked it to show itself")
             detector.askRunningInstanceToShow()
             return false
         }

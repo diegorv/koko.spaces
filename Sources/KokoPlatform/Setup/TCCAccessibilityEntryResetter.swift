@@ -16,7 +16,7 @@ package final class TCCAccessibilityEntryResetter: AccessibilityEntryResetter {
         do {
             // Not waited for: the trust source sees the result on its next read (SW-3).
             _ = try Process.run(URL(filePath: "/usr/bin/tccutil"), arguments: ["reset", "Accessibility", bundleID])
-            logger.info("reset the Accessibility entry")
+            logger.notice("reset the Accessibility entry")
         } catch {
             logger.error("tccutil could not run: \(error.localizedDescription, privacy: .public)")
         }

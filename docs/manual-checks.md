@@ -334,7 +334,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 6; [MVP 03 Issue 18](../.scratch/mvp-03-multi-display/issues/18-cmd-tab-to-a-parked-window-with-the-other-display-focused.md); [D4 Manual checks](../.scratch/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 7; [⌘-Tab to an app whose windows are all elsewhere: the desk follows](spec/switching-and-show-all.md#-tab-to-an-app-whose-windows-are-all-elsewhere-the-desk-follows) ("the hand check after install (arrangement A) is still open"); [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance) ("⌘Tab to a window on the other display").
 
-**Setup:** arrangement A, with apps the check launched: one with all its windows parked in a hidden workspace; one with its focused window shown on the MacBook; one with its focused window shown on the AW2724HF; one with its focused window parked while another of its windows is shown. Note the number of the workspace the AW2724HF shows. In a terminal that is not the Herdr session, run `log stream --level info --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`.
+**Setup:** arrangement A, with apps the check launched: one with all its windows parked in a hidden workspace; one with its focused window shown on the MacBook; one with its focused window shown on the AW2724HF; one with its focused window parked while another of its windows is shown. Note the number of the workspace the AW2724HF shows. In a terminal that is not the Herdr session, run `log stream --level debug --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`.
 
 **Steps:**
 

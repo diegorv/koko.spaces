@@ -233,7 +233,7 @@ The bar's `snapshot.json` is written right after each successful state write; se
 
 `corner case` · `tested`
 
-koko writes one log line at each step a switch passes through, so a switch that is lost can be traced to where it stops. The lines are `.info` in subsystem `dev.diegorv.koko-spaces`, category `events`; `.info` is not kept by default, so they show only while streaming or with `log show --info`. Read them with `log stream --level info --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`. The lines:
+koko writes one log line at each step a switch passes through, so a switch that is lost can be traced to where it stops. The lines are in subsystem `dev.diegorv.koko-spaces`, category `events`, at one of two levels. `.notice` is kept on disk up to macOS's storage limit: a switch, a send, a zone, a focus, a workspace, template, variant, build-mode or seat change, the URL, hotkey, HUD and dropped-park lines, and any line where `shown` or the displays changed. `.debug` is noise and is not kept: the launch, an activation, a pointer event, an observation or a landed park that changed nothing. Read the kept lines after the fact with `/usr/bin/log show --last 2h --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`, and every line live with `log stream --level debug --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`. The e2e events oracle (`e2e/src/oracles/events.ts`) reads the live stream at `--level debug` too. The lines:
 
 - A switch URL that is sent: `url switchToNumber 9 display <uuid>#0` (the number and the display key it names, not the URL). A dropped URL keeps its own private line in category `url`.
 - A hotkey press: `hotkey switchToNumber 3`, the binding's event.
@@ -243,7 +243,7 @@ koko writes one log line at each step a switch passes through, so a switch that 
 
 Every line is public and holds only event kinds, workspace numbers, display and window keys, and a screen name: no window title or frame. The HUD text is the one private part, because a text can name an app (the zone-size report) or a workspace. A lost switch still shows: after `koko://switch?number=9` a working Engine writes its `#n switchToNumber 9` line and an `announce` line. The failed-move lines are in category `effects`; see [A failed move is logged and not retried](parking-and-rescue.md#a-failed-move-is-logged-and-not-retried).
 
-Evidence: `Sources/KokoPlatform/Engine/EventLogLine.swift:10-120`, `Sources/KokoSpaces/AppDelegate.swift:37-39`, `Sources/KokoPlatform/Hotkeys/HotkeyService.swift:136-137`, `Sources/KokoPlatform/Engine/Engine.swift:311-316`, `Sources/KokoPlatform/HUD/LiveHUD.swift:35-37`, `Sources/KokoPlatform/Engine/EffectDispatcher.swift:119-128`, `EventLogLineTests` (every case; the text of each line, no test reads the log itself). The manual check after install (daily-workflow-gaps Issue 23) is still open.
+Evidence: `Sources/KokoPlatform/Engine/EventLogLine.swift:10-194`, `Sources/KokoSpaces/AppDelegate.swift:37-43`, `Sources/KokoPlatform/Hotkeys/HotkeyService.swift:136-137`, `Sources/KokoPlatform/Engine/Engine.swift:407-416`, `Sources/KokoPlatform/HUD/LiveHUD.swift:49-50`, `Sources/KokoPlatform/Engine/EffectDispatcher.swift:126-133`, `EventLogLineTests` (every case and its text, and the level of a switch, an observation, an activation, a pointer event, a landed park, a launch, a quit, a renumber and an app rule change; no test reads the log itself). The manual check after install (daily-workflow-gaps Issue 23) is still open.
 
 ## Not covered
 

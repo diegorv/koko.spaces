@@ -96,7 +96,7 @@ package final class LiveCommandSocketServer {
         wakeFD = ends[1]
         self.thread = thread
         self.continuation = continuation
-        Self.logger.info("listening")
+        Self.logger.notice("listening")
         return true
     }
 
@@ -117,7 +117,7 @@ package final class LiveCommandSocketServer {
         continuation = nil
         task?.cancel()
         task = nil
-        Self.logger.info("stopped listening")
+        Self.logger.notice("stopped listening")
     }
 
     private func failed(_ call: String) -> Bool {
