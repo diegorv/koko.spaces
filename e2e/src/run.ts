@@ -119,7 +119,7 @@ export async function liveRun(o: {
   const { pathsOf } = await import("./safety/paths");
   const { makeKokoLife } = await import("./safety/koko-life");
   const { createOwnerWatch } = await import("./safety/owner");
-  const { arrangementA, defaultChecks } = await import("./safety/preflight");
+  const { catalogueDisplays, defaultChecks } = await import("./safety/preflight");
   const { createSession } = await import("./safety/session");
   const { installSignals, signalExitCodes } = await import("./safety/signals");
   const { createKoko, kokoPreflight } = await import("./drivers/koko");
@@ -207,6 +207,7 @@ export async function liveRun(o: {
   // Started once preflight passed, before any input, and awaited before the body.
   let eventsUp: Promise<void> | null = null;
   let runDir = "";
+  let preparedDisplays: ReturnType<typeof catalogueDisplays> | undefined;
   const session = createSession({
     paths,
     proc,
@@ -231,8 +232,8 @@ export async function liveRun(o: {
         name: "display-arrangement",
         async run() {
           const [state, displays] = await Promise.all([kokoCli.state(), drivers.kh.displays()]);
-          arrangementA(state.displays, displays);
-          return { ok: true as const, fact: "arrangement A: MacBook main, AW2724HF above" };
+          preparedDisplays = catalogueDisplays(state.displays, displays);
+          return { ok: true as const, fact: `MacBook and AW2724HF: ${preparedDisplays.main} main; initial workspaces MB ${preparedDisplays.ai}, AW ${preparedDisplays.spare}` };
         },
       }] : []),
     ],
@@ -260,6 +261,10 @@ export async function liveRun(o: {
     },
     async runScenarios(hooks) {
       await eventsUp;
+      if (preparedDisplays) {
+        hooks.ports.catalogueDisplays = preparedDisplays;
+        hooks.ports.onDisplayMismatch = owner.abort;
+      }
       return o.body({ hooks, drivers, koko: kokoCli, events, owner, clock, proc, paths, runDir, runId });
     },
   });

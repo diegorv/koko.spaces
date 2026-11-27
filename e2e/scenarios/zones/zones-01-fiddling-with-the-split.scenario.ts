@@ -105,12 +105,12 @@ async function claudeFit(t: T, desk: Desk, f: number, mark: number, hud: KhTexts
     return { problems, facts };
   }
   if (claude === undefined) return { problems: ["no Claude window"], facts };
-  if (!inZone(s, claude, 1, 1)) problems.push(`Claude is ${placeOf(s, claude)}`);
+  if (!inZone(s, claude, desk.ai, 1)) problems.push(`Claude is ${placeOf(s, claude)}`);
   const kept = await axFrame(t, claude.windowID);
   if (Math.abs(kept.x - v.x) > 4) problems.push(`Claude x ${kept.x}, not ${v.x} ±4`);
   if (Math.abs(kept.width - minW) > 1) problems.push(`Claude width ${kept.width}, not its minimum ${minW} ±1`);
   // The HUD names the zone koko asked for, from its own width, which the dropped edge only matches ±0.003.
-  const asked = wsNumber(s, 1).zones.find((z) => z.number === 1)?.width ?? f;
+  const asked = wsNumber(s, desk.ai).zones.find((z) => z.number === 1)?.width ?? f;
   const line = hudLine(catalog.claude.name, kept, Z(desk.MB.d, desk.inset, left(asked)));
   const screens = announcedSince(t, mark);
   if (!screens.includes(desk.MB.d.name)) problems.push(`announce on ${screens.join(", ") || "no screen"}, not ${desk.MB.d.name}`);
@@ -132,7 +132,7 @@ async function claudeFit(t: T, desk: Desk, f: number, mark: number, hud: KhTexts
 /** Ai's split is exactly `f` (a magnet or a clamp), Claude and Chrome-A at their zone frames. */
 async function exactSplit(t: T, desk: Desk, f: number): Promise<string[]> {
   const s = await stateNow(t);
-  const problems = zoneWidthProblem(wsNumber(s, 1), 1, f);
+  const problems = zoneWidthProblem(wsNumber(s, desk.ai), 1, f);
   const claude = roleWindow(s, "claude");
   const chromeA = roleWindow(s, "chromeA", await titlesOf(t));
   if (chromeA !== undefined) problems.push(...frameProblem(await axFrame(t, chromeA.windowID), Z(desk.MB.d, desk.inset, right(f)), 2, "Chrome-A"));
@@ -165,7 +165,8 @@ async function floats(t: T, ctx: Ctx, d: EdgeDrag | undefined, what: string): Pr
     await waitMs(t, 1_000);
     problems.push(...frameProblem(await axFrame(t, chromeA.windowID), dropped, 1, "Chrome-A 1 s later"));
   }
-  const ai = wsNumber(s, 1);
+  const desk = await readDesk(t, s);
+  const ai = wsNumber(s, desk.ai);
   problems.push(...zoneWidthProblem(ai, 1, 0.5), ...seatProblem(ai, 2, [chromeBundle]));
   const claude = roleWindow(s, "claude");
   if (claude !== undefined && ctx.claudeBefore !== undefined) problems.push(...frameProblem(await axFrame(t, claude.windowID), ctx.claudeBefore, 1, "Claude"));
@@ -191,7 +192,7 @@ export default scenario<Ctx>({
       async run(t, ctx) {
         const { kh } = live(t);
         const desk = await readDesk(t);
-        const ai = wsNumber(desk.state, 1);
+        const ai = wsNumber(desk.state, desk.ai);
         const zones = [...ai.zones].sort((a, b) => a.number - b.number);
         ctx.zoneIds = zones.map((z) => z.id);
         ctx.seatsBefore = zones.map((z) => [...z.apps]);
@@ -204,7 +205,7 @@ export default scenario<Ctx>({
         ctx.hud1 = await hud();
         if (ctx.d1.drag !== undefined) {
           await settle(t, ctx.d1);
-          ctx.split1 = fractionsOf(await stateNow(t), 1);
+          ctx.split1 = fractionsOf(await stateNow(t), desk.ai);
         }
       },
       checks: [
@@ -231,7 +232,7 @@ export default scenario<Ctx>({
             const f = droppedFraction(desk, "MB", ctx.d1);
             if (f === null) return unsure({ expected, actual: ctx.d1?.skip ?? "the drag reported no dropped frame", seenBy: "kh mouse drag" });
             const s = desk.state;
-            const ai = wsNumber(s, 1);
+            const ai = wsNumber(s, desk.ai);
             const zones = [...ai.zones].sort((a, b) => a.number - b.number);
             const problems: string[] = [];
             const z1 = zones[0];
@@ -267,7 +268,7 @@ export default scenario<Ctx>({
         const desk = await readDesk(t);
         await focusWindow(t, desk, (await bindRole(t, "chromeA")).windowID, "MB");
         const awBefore = framesOn(desk, await windowFrames(t), "AW");
-        const aiIds = wsNumber(desk.state, 1).windows.map((w) => w.windowID);
+        const aiIds = wsNumber(desk.state, desk.ai).windows.map((w) => w.windowID);
         await postKey(t, desk, "ctrl+alt+cmd+4", { side: "MB" });
         const web = wsNumber(desk.state, 4).id;
         const shown = await koko.waitState((s) => s.displays.find((d) => d.id === desk.MB.key)?.activeWorkspace === web, "Web shown on the MacBook", 3_000);
@@ -291,7 +292,7 @@ export default scenario<Ctx>({
         ctx.mark5 = events.mark();
         const hud = await hudWatch(t, 6_000);
         await postKey(t, desk, "ctrl+alt+cmd+b", { side: "MB" });
-        const ai = wsNumber(desk.state, 1).id;
+        const ai = wsNumber(desk.state, desk.ai).id;
         await koko.waitState((x) => x.displays.find((d) => d.id === desk.MB.key)?.activeWorkspace === ai, "Ai shown on the MacBook again", 3_000);
         ctx.hud5 = await hud();
       },
@@ -312,13 +313,13 @@ export default scenario<Ctx>({
             const desk = await readDesk(t);
             const s = desk.state;
             const problems: string[] = [];
-            const now = fractionsOf(s, 1);
+            const now = fractionsOf(s, desk.ai);
             if (!sameFractions(now, ctx.split1)) problems.push(`Ai's zones are ${now.map((z) => `${z.x}+${z.w}`).join(", ")}, not ${ctx.split1.map((z) => `${z.x}+${z.w}`).join(", ")}`);
             const f = ctx.split1[0]?.w ?? 0.5;
             const chromeA = roleWindow(s, "chromeA", await titlesOf(t));
             if (chromeA !== undefined) problems.push(...frameProblem(await axFrame(t, chromeA.windowID), Z(desk.MB.d, desk.inset, right(f)), 2, "Chrome-A"));
             problems.push(...zoneWidthProblem(wsNumber(s, 3), 1, 0.5));
-            const focus = wsNumber(s, 1).variants.find((v) => v.name === "Focus");
+            const focus = wsNumber(s, desk.ai).variants.find((v) => v.name === "Focus");
             const full = FULL[0] as Fractions;
             if (focus?.zones.length !== 1 || !sameFractions(focus.zones.map((z) => ({ x: z.x, y: z.y, w: z.width, h: z.height })), [full])) problems.push("the Focus variant is not Full");
             // Every restore reports a window that does not fit, so the switch back reports Claude again.
@@ -368,7 +369,7 @@ export default scenario<Ctx>({
         if (first.drag === undefined) ctx.c7a = { problems: [first.skip ?? "no drag"], facts: [] };
         else {
           const r = await claudeFit(t, desk, 1 / 3, first.mark, texts);
-          ctx.c7a = { problems: [...zoneWidthProblem(wsNumber(await stateNow(t), 1), 1, 1 / 3), ...r.problems], facts: r.facts };
+          ctx.c7a = { problems: [...zoneWidthProblem(wsNumber(await stateNow(t), desk.ai), 1, 1 / 3), ...r.problems], facts: r.facts };
         }
         ctx.d4 = await dropAt(t, 0.49);
       },
@@ -401,7 +402,7 @@ export default scenario<Ctx>({
         if (first.drag === undefined) ctx.c8a = { problems: [first.skip ?? "no drag"], facts: [] };
         else {
           const s = await stateNow(t);
-          const problems = [...zoneWidthProblem(wsNumber(s, 1), 1, 0.1), ...zoneWidthProblem(wsNumber(s, 1), 2, 0.9)];
+          const problems = [...zoneWidthProblem(wsNumber(s, desk.ai), 1, 0.1), ...zoneWidthProblem(wsNumber(s, desk.ai), 2, 0.9)];
           const chromeA = roleWindow(s, "chromeA", await titlesOf(t));
           if (chromeA !== undefined) problems.push(...frameProblem(await axFrame(t, chromeA.windowID), Z(desk.MB.d, desk.inset, right(0.1)), 2, "Chrome-A"));
           const r = await claudeFit(t, desk, 0.1, first.mark, texts);
@@ -523,13 +524,13 @@ async function snapBack(t: T): Promise<void> {
 
 /** zones01.c10: Chrome-A at Z(MB, Halves 2) ±2 in zone 2, which still seats Chrome. */
 async function halfAgain(t: T): Promise<Verdict> {
-  await live(t).koko.waitState((s) => inZone(s, roleWindow(s, "chromeA", new Map()), 1, 2), "Chrome-A in Ai zone 2", 3_000);
+  await live(t).koko.waitState((s) => inZone(s, roleWindow(s, "chromeA", new Map()), desk.ai, 2), "Chrome-A in Ai zone 2", 3_000);
   const desk = await readDesk(t);
   const s = desk.state;
   const chromeA = roleWindow(s, "chromeA", await titlesOf(t));
   const problems: string[] = [];
-  if (!inZone(s, chromeA, 1, 2)) problems.push(`Chrome-A is ${placeOf(s, chromeA)}`);
+  if (!inZone(s, chromeA, desk.ai, 2)) problems.push(`Chrome-A is ${placeOf(s, chromeA)}`);
   else if (chromeA !== undefined) problems.push(...frameProblem(await axFrame(t, chromeA.windowID), Z(desk.MB.d, desk.inset, half(1)), 2, "Chrome-A"));
-  problems.push(...seatProblem(wsNumber(s, 1), 2, [chromeBundle]));
+  problems.push(...seatProblem(wsNumber(s, desk.ai), 2, [chromeBundle]));
   return verdictOf(problems, { expected: `Chrome-A in Ai zone 2 at Z(MB, Halves 2) ±2; zone 2 seats [${chromeBundle}]`, ok: "back in its half", seenBy, tolerance: "±2 pt" });
 }

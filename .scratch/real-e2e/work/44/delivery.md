@@ -1,0 +1,9 @@
+# Issue 44 local delivery
+
+Separate discovery, implementation, independent review and delivery completed. The owner explicitly chose to keep the AW main. The implementation preserves physical MB/AW roles independently of main, resolves the initial Ai/spare workspace numbers from the main-first contract, and retains raw product replies. All eleven implemented catalogue starts are rebuilt and checked under both layouts. Actual command/hotkey/checkpoint controls cover the changed paths, both possible Dock targets under both main choices, and the lateral drag geometry. Malformed identities, unexpected numbering and changed topology remain failures or refusals.
+
+The production AW-main admission, fresh/morning and first-launch/body regressions failed before the changes and passed afterward. Independent review `096261d` approved all six implementation criteria with no findings, including reversed display-list order and inconsistent frame/role controls. The targeted build matrix passed 170 tests; independent review ran 103 further targeted tests/probes and verified TypeScript/build/lint.
+
+The full configured suite passed at `096261d`: 1,771 Swift tests (468 platform, 1,303 core), 596 Bun tests, one compiled-native selftest skipped, zero failures, and TypeScript passed. Log: `/tmp/koko-44-suite.log`. Only delivery metadata and records changed afterward. No display rearrangement, native input helper, owner-app operation, live test or push was performed during implementation.
+
+The issue remains ready-for-human for the named live scenarios. The six unavailable catalogue scenarios and hands-only checks remain outside this change. Issue 43's live receipt checkpoint is also still pending; the original failed report is retained. Current AFK readiness was requested before starting another live run.

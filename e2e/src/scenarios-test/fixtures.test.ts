@@ -1,10 +1,11 @@
+import build01 from "../../scenarios/build/build-01-koko-starts-with-nothing.scenario";
 import { describe, expect, test } from "bun:test";
 import day01 from "../../scenarios/day/day-01-morning-the-coding-desk.scenario";
 import { afterCall, afterNotes, focusWindow, fresh, midday, morning, postKey, probedFact, readDesk, reassert, SEED_TEMPLATES, shownBorders, twoScreens, workspaceOf } from "../../scenarios/fixtures";
 import type { KhRect, KhWindow } from "../drivers/kh-types";
 import type { OwnedWindow } from "../drivers/registry";
 import type { KokoState, KWorkspace } from "../oracles/state";
-import { AW, FakeRun, khDisplays, MB, stateFile } from "./fakes";
+import { awMainState, awMainDisplays, AW, FakeRun, khDisplays, MB, stateFile } from "./fakes";
 
 // The sanity table's numbers (Issue 08, Notation), written out so the fake desk is checked against them,
 // not against the oracle's own math.
@@ -360,7 +361,7 @@ describe("desk fixtures", () => {
     Object.assign(noSeed.safety, { seed: () => null });
     expect((await morning.holds(noSeed.t())).actual).toBe("could not read the desk: no seed: the fresh start has not run");
     const oneScreen = morningRun((s) => void s.displays.splice(1));
-    expect((await morning.holds(oneScreen.t())).actual).toContain("koko and kh agree on no second display");
+    expect((await morning.holds(oneScreen.t())).actual).toContain("Unsupported catalogue displays");
   });
 
   test("a global hotkey that arms the hotkeys first still goes to the display the step named", async () => {
@@ -610,10 +611,36 @@ test("readDesk rejects changed physical display roles before returning a scenari
   const t = run.t();
   for (const topology of invalid) {
     t.ports.kh = { ...run.kh, displays: async () => topology };
-    await expect(readDesk(t)).rejects.toThrow("arrangement A");
+    await expect(readDesk(t)).rejects.toThrow("Unsupported catalogue displays");
   }
   t.ports.kh = run.kh;
   expect((await readDesk(t)).MB.key).toBe(MB);
   expect((await readDesk(t)).AW.key).toBe(AW);
   expect(run.mutations()).toEqual([]);
+});
+
+test("AW-main rebuilds Ai on the physical laptop as workspace 2 and Dev on AW as workspace 3", async () => {
+  const run = new FakeRun(awMainState(stateFile("fresh")), awMainDisplays);
+  expect((await fresh.holds(run.t())).status).toBe("PASS");
+  run.opensOn = { vscode: "MB", claude: "MB", chrome: "AW" };
+  await morning.build(run.t());
+  expect(run.mutations()).toContain("rename 2 Ai");
+  expect(run.mutations()).toContain(`new --name Dev --display ${AW}`);
+  const page = run.windows().find(w => w.title?.includes("koko-e2e-A"))!;
+  expect(run.mutations()).toContain(`send 2 --window ${page.key}`);
+  expect(run.mutations()).toContain(`zone 2 --window ${page.key} --seat`);
+  expect((await morning.holds(run.t())).status).toBe("PASS");
+  const wrong = awMainState(stateFile("fresh"));
+  for (const ws of wrong.workspaces) { ws.number = ws.number === 1 ? 2 : 1; ws.name = `Workspace ${ws.number}`; }
+  expect((await fresh.holds(new FakeRun(wrong, awMainDisplays).t())).status).toBe("FAIL");
+});
+
+test("build-01 checks main-first numbering on the physical screens and day-01 renames the laptop", async () => {
+  const run = new FakeRun(awMainState(stateFile("fresh")), awMainDisplays);
+  const t = run.t(), desk = await readDesk(t);
+  const c4 = build01.steps.flatMap(s => s.checks).find(c => c.name.startsWith("build01.c4 "))!;
+  expect((await c4.judge(t, { f0: [], desk })).status).toBe("PASS");
+  await day01.steps[0]!.run(t, day01.context());
+  expect(run.mutations()).toContain("rename 2 Ai");
+  expect(run.mutations()).not.toContain("rename 1 Ai");
 });

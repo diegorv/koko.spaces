@@ -50,14 +50,17 @@ type Ctx = {
 const sha256 = (text: string): string => new Bun.CryptoHasher("sha256").update(text).digest("hex");
 /** koko's own launch has no probed time (P12 measured apps); the cap is koko-life's ready wait. */
 const readyCapMs = 15_000;
-const sanityV: Record<Side, Rect> = { MB: { x: 0, y: 87, width: 1470, height: 803 }, AW: { x: -242, y: -996, width: 1920, height: 996 } };
+const sanityV: Record<Side, Record<Side, Rect>> = {
+  AW: { MB: { x: -1470, y: 798, width: 1470, height: 869 }, AW: { x: 0, y: 84, width: 1920, height: 930 } },
+  MB: { MB: { x: 0, y: 87, width: 1470, height: 803 }, AW: { x: -242, y: -996, width: 1920, height: 996 } },
+};
 
-/** Which display holds the centre of `r`, by macOS's frames: the main one is the MacBook. */
+/** Which display holds the centre of `r`, by macOS's frames: the built-in panel is the MacBook. */
 function sideOf(displays: KhDisplay[], r: Rect): { side: Side; d: KhDisplay } | null {
   const cx = r.x + r.width / 2;
   const cy = r.y + r.height / 2;
   const d = displays.find((x) => cx >= x.frame.x && cx < x.frame.x + x.frame.w && cy >= x.frame.y && cy < x.frame.y + x.frame.h);
-  return d === undefined ? null : { side: d.main ? "MB" : "AW", d };
+  return d === undefined ? null : { side: d.builtIn ? "MB" : "AW", d };
 }
 const appName = (bundle: string | null): string => (bundle === null ? "an app without a bundle id" : (rowOfBundle(bundle)?.name ?? bundle));
 const sameFrac = (z: { x: number; y: number; width: number; height: number }, f: Fractions | undefined) =>
@@ -182,14 +185,14 @@ export default scenario<Ctx>({
             const macs = desk.displays.map((d) => ({ uuid: d.uuid ?? "", cgId: d.cgId ?? 0, main: d.main, name: d.name, frame: rectOf(d.frame), visible: rectOf(d.visible) }));
             const v = displayGeometry(s, macs, desk.inset);
             if (v.status !== "PASS") return v;
-            const drift = (["MB", "AW"] as const).filter((side) => rectText(V(desk[side].d, desk.inset)) !== rectText(sanityV[side]));
+            const drift = (["MB", "AW"] as const).filter((side) => rectText(V(desk[side].d, desk.inset)) !== rectText(sanityV[desk.main][side]));
             if (drift.length === 0) return v;
-            return unsure({ ...v, actual: `${v.actual}; desk changed: ${drift.map((side) => `${side} V is ${rectText(V(desk[side].d, desk.inset))}, the sanity table ${rectText(sanityV[side])}`).join("; ")}` });
+            return unsure({ ...v, actual: `${v.actual}; desk changed: ${drift.map((side) => `${side} V is ${rectText(V(desk[side].d, desk.inset))}, the sanity table ${rectText(sanityV[desk.main][side])}`).join("; ")}` });
           },
         },
         {
           name: "build01.c4 two-workspaces",
-          expect: 'exactly workspace 1 "Workspace 1" shown on the MacBook and workspace 2 "Workspace 2" shown on the AW',
+          expect: "exactly the two default workspaces, numbered from the main screen",
           async judge(t, ctx) {
             const desk = ctx.desk as Desk;
             const s = await stateOf(t);
@@ -197,9 +200,9 @@ export default scenario<Ctx>({
             const text = (w: KokoState["workspaces"][number] | undefined) => (w === undefined ? "nothing" : `${w.number} "${w.name}"`);
             const problems: string[] = [];
             if (s.workspaces.length !== 2) problems.push(`${s.workspaces.length} workspaces`);
-            if (text(shown("MB")) !== '1 "Workspace 1"') problems.push(`the MacBook shows ${text(shown("MB"))}`);
-            if (text(shown("AW")) !== '2 "Workspace 2"') problems.push(`the AW shows ${text(shown("AW"))}`);
-            return verdictOf(problems, { expected: '2 workspaces: 1 "Workspace 1" on the MacBook, 2 "Workspace 2" on the AW', ok: "as expected", seenBy: "koko state" });
+            if (text(shown("MB")) !== `${desk.ai} "Workspace ${desk.ai}"`) problems.push(`the MacBook shows ${text(shown("MB"))}`);
+            if (text(shown("AW")) !== `${desk.spare} "Workspace ${desk.spare}"`) problems.push(`the AW shows ${text(shown("AW"))}`);
+            return verdictOf(problems, { expected: `MacBook: ${desk.ai} "Workspace ${desk.ai}"; AW: ${desk.spare} "Workspace ${desk.spare}"`, ok: "as expected", seenBy: "koko state" });
           },
         },
         {
@@ -271,7 +274,7 @@ export default scenario<Ctx>({
         },
         {
           name: "build01.c8 no-border-yet",
-          expect: "koko shows no focus border yet, and the focused display is the MacBook",
+          expect: "koko shows no focus border yet, and the focused display is the main screen",
           async judge(t, ctx) {
             const desk = ctx.desk as Desk;
             const mine = await live(t).kh.windows({ pid: await kokoPid(t) });
@@ -279,8 +282,8 @@ export default scenario<Ctx>({
             const problems: string[] = [];
             const borders = shownBorders(desk, mine);
             if (borders.length > 0) problems.push(`koko has ${borders.length} layer-3 window(s) with a size on a display: ${borders.map((w) => rectText(rectOf(w.frame))).join("; ")}`);
-            if (s.focusedDisplay !== desk.MB.key) problems.push(`focusedDisplay ${s.focusedDisplay ?? "null"}`);
-            return verdictOf(problems, { expected: `no koko layer-3 window over 1 × 1 pt on a display; focusedDisplay ${desk.MB.key}`, ok: "no border, the MacBook focused", seenBy: "kh windows list and koko state" });
+            if (s.focusedDisplay !== desk[desk.main].key) problems.push(`focusedDisplay ${s.focusedDisplay ?? "null"}`);
+            return verdictOf(problems, { expected: `no koko layer-3 window over 1 × 1 pt on a display; focusedDisplay ${desk[desk.main].key}`, ok: "no border, main screen focused", seenBy: "kh windows list and koko state" });
           },
         },
         {
@@ -289,7 +292,7 @@ export default scenario<Ctx>({
           async judge(t) {
             const s = await stateOf(t);
             const desk = await readDesk(t, s);
-            const shown = (["MB", "AW"] as const).flatMap((side) => s.workspaces.filter((w) => w.id === s.displays.find((d) => d.id === desk[side].key)?.activeWorkspace));
+            const shown = ([desk.main, desk.main === "MB" ? "AW" : "MB"] as const).flatMap((side) => s.workspaces.filter((w) => w.id === s.displays.find((d) => d.id === desk[side].key)?.activeWorkspace));
             const want = `koko.spaces, ${statusLabel(shown)}`;
             const labels = (await live(t).desktop.menu()).labels;
             const seenBy = "agent-desktop menu-bar-extras snapshot";
@@ -395,5 +398,5 @@ export default scenario<Ctx>({
     { name: "no-window-gesture", text: "no click or drag on any window" },
     { name: "no-app-launch-or-quit", text: "no app is launched or quit other than koko" },
   ],
-  leaves: `the ${fresh.name} desk: koko on its first launch, Workspace 1 on the MacBook and Workspace 2 on the AW, every window free where it was`,
+  leaves: `the ${fresh.name} desk: koko on its first launch, one numbered workspace on each physical screen, every window free where it was`,
 });

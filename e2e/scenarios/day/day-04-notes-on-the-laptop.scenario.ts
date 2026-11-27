@@ -35,6 +35,7 @@ import {
   probedFact,
   processedSince,
   readDesk,
+  expectedLabel,
   reassert,
   rectOf,
   revision,
@@ -123,7 +124,7 @@ async function parkedProblems(t: T, desk: Desk, ids: number[], what: string): Pr
   return out;
 }
 
-/** The status item's label for the workspaces shown, MacBook first (P06 may hide it). */
+/** The status item's label for the workspaces shown, main display first (P06 may hide it). */
 async function labelProblems(t: T, want: string): Promise<{ problems: string[]; fact?: string }> {
   const labels = (await live(t).desktop.menu()).labels;
   if (labels.length === 0) return { problems: [], fact: "the status item's label is not readable (P06)" };
@@ -315,7 +316,7 @@ export default scenario<Ctx>({
         // An AXPress picks no display: the re-assert does (R2 §1b).
         await reassert(t, desk, "MB");
         ctx.awBefore = framesOn(desk, await windowFrames(t), "AW");
-        ctx.aiIds = wsNumber(desk.state, 1).windows.map((w) => w.windowID);
+        ctx.aiIds = wsNumber(desk.state, desk.ai).windows.map((w) => w.windowID);
         const reached = probedFact("P06", "renameReached");
         ctx.via1 =
           reached === undefined
@@ -335,7 +336,7 @@ export default scenario<Ctx>({
       checks: [
         {
           name: "day04.c1 notes-on-laptop",
-          expect: 'workspace 6 "Notes" shows on the laptop at 60 / 40, not on the big screen; Ai is parked, the big screen does not move, and the menu bar reads 6 | 3',
+          expect: 'workspace 6 "Notes" shows on the laptop at 60 / 40, not on the big screen; Ai is parked, the big screen does not move, and the menu bar lists Notes and Dev in display order',
           async judge(t, ctx) {
             await live(t).koko.waitState((s) => s.workspaces.some((w) => w.number === NOTES && s.displays.some((d) => d.activeWorkspace === w.id)), "Notes shown", 3_000);
             const s = await stateNow(t);
@@ -350,10 +351,10 @@ export default scenario<Ctx>({
             problems.push(...(await parkedProblems(t, desk, ctx.aiIds ?? [], "Ai")));
             problems.push(...framesHeld(ctx.awBefore ?? new Map(), framesOn(desk, await windowFrames(t), "AW"), 1));
             // "6 Notes | 3 Dev" is 15 characters, so numbers only (R2 B10).
-            const label = await labelProblems(t, "koko.spaces, 6 | 3");
+            const label = await labelProblems(t, expectedLabel(desk, [6, "Notes"], [3, "Dev"]));
             problems.push(...label.problems);
             const facts = [ctx.typing1, label.fact].filter((x): x is string => typeof x === "string");
-            const v = verdictOf(problems, { expected: '6 "Notes" shown on the MB, zones 60 / 40; Ai\'s windows parked; AW frames ±1; "koko.spaces, 6 | 3"', ok: "Notes on the laptop", seenBy: "koko state, kh windows frame and the status item", tolerance: "±1 pt", facts });
+            const v = verdictOf(problems, { expected: '6 "Notes" shown on the MB, zones 60 / 40; Ai\'s windows parked; AW frames ±1; the main-first status label', ok: "Notes on the laptop", seenBy: "koko state, kh windows frame and the status item", tolerance: "±1 pt", facts });
             return withFallback(v, ctx.via1);
           },
         },
@@ -396,9 +397,9 @@ export default scenario<Ctx>({
         ctx.mark3 = events.mark();
         t.note(await apps.activate("claude"));
         await events.waitFor(/^#\d+ activated\b/, { after: ctx.mark3, capMs: 3_000 });
-        const ai = wsNumber(desk.state, 1).id;
+        const ai = wsNumber(desk.state, desk.ai).id;
         await koko.waitState((s) => s.displays.find((d) => d.id === desk.MB.key)?.activeWorkspace === ai, "Ai shown on the MacBook", 3_000);
-        await settledFrames(t, wsNumber(await stateNow(t), 1).windows.map((w) => w.windowID), "electron");
+        await settledFrames(t, wsNumber(await stateNow(t), desk.ai).windows.map((w) => w.windowID), "electron");
       },
       checks: [
         {
@@ -411,7 +412,7 @@ export default scenario<Ctx>({
             const problems: string[] = [];
             if (sw.line === null) problems.push("koko logged no #n activated line");
             else if (!Bun.deepEquals(sw.changed, [desk.MB.key])) problems.push(`the activation changed shown on ${sw.changed.join(", ") || "no display"}`);
-            problems.push(...showsProblem(s, desk, "MB", 1), ...(await aiHalves(t, desk)), ...(await parkedProblems(t, desk, ctx.notesIds ?? [], "Notes")));
+            problems.push(...showsProblem(s, desk, "MB", desk.ai), ...(await aiHalves(t, desk)), ...(await parkedProblems(t, desk, ctx.notesIds ?? [], "Notes")));
             problems.push(...framesHeld(ctx.awBefore ?? new Map(), framesOn(desk, await windowFrames(t), "AW"), 1));
             return verdictOf(problems, {
               expected: "the #n activated line changes only the MB's shown entry; MB shows Ai at afterCall's frames ±2/±4; Notes parked; AW frames ±1",
@@ -448,7 +449,7 @@ export default scenario<Ctx>({
             const problems: string[] = [];
             if (claude === undefined || workspaceOf(s, claude.key)?.number !== NOTES) problems.push(`Claude is ${placeOf(s, claude)}, not in Notes`);
             else problems.push(...(await parkedProblems(t, desk, [claude.windowID], "Claude")));
-            problems.push(...seatProblem(wsNumber(s, 1), 1, [claudeBundle]));
+            problems.push(...seatProblem(wsNumber(s, desk.ai), 1, [claudeBundle]));
             const chromeA = roleWindow(s, "chromeA", await titlesOf(t));
             const front = await live(t).kh.focused();
             if (chromeA === undefined || front.window !== chromeA.windowID) problems.push(`window ${front.window ?? "none"} has the keyboard, not Chrome-A`);
@@ -484,7 +485,7 @@ export default scenario<Ctx>({
             const claude = roleWindow(s, "claude");
             if (claude === undefined || workspaceOf(s, claude.key)?.number !== NOTES || claude.placement !== "free") problems.push(`Claude is ${placeOf(s, claude)}, not free in Notes`);
             else problems.push(...frameProblem(await axFrame(t, claude.windowID), Z(desk.MB.d, desk.inset, half(0)), 4, "Claude"));
-            problems.push(...(await parkedProblems(t, desk, wsNumber(s, 1).windows.map((w) => w.windowID), "Ai")));
+            problems.push(...(await parkedProblems(t, desk, wsNumber(s, desk.ai).windows.map((w) => w.windowID), "Ai")));
             return verdictOf(problems, { expected: "MB shows Notes; KokoBrain at c2's frame ±4; Claude free on the MB at its last shown frame Z(MB, Halves 1) ±4; Ai parked", ok: "back to the notes", seenBy, tolerance: "±4 pt" });
           },
         },

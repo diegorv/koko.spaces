@@ -54,28 +54,40 @@ const ok = (fact?: string): PreflightResult => (fact === undefined ? { ok: true 
 const no = (refusal: string, fix: string): PreflightResult => ({ ok: false, refusal, fix });
 const restoreFix = "run `bun run e2e:restore`";
 
-/** The catalogue's arrangement A. The display UUID joins the independent macOS and Koko readings. */
-export function arrangementA(koko: KDisplay[], mac: KhDisplay[]) {
-  const primary = mac.filter((d) => d.main);
-  const mb = primary[0];
-  const aw = mac.find((d) => !d.main && /AW2724HF/i.test(d.name));
-  const actual = primary.map((d) => d.name).join(", ") || "unknown";
-  const preparation = "Use arrangement A: set the MacBook built-in display as main with the AW2724HF above it.";
-  const above = mb && aw && aw.frame.y + aw.frame.h === mb.frame.y &&
-    aw.frame.x < mb.frame.x + mb.frame.w && mb.frame.x < aw.frame.x + aw.frame.w;
-  if (mac.length !== 2 || primary.length !== 1 || mb?.builtIn !== true || !mb.uuid ||
-      !aw?.uuid || aw.builtIn === true || mb.uuid === aw.uuid || !above) {
-    throw new Error(`main display: ${actual}. ${preparation}`);
-  }
-  function joinDisplay(d: KhDisplay, role: string) {
-    const matches = koko.filter((k) => k.id.startsWith(`${d.uuid}#`) && k.isMain === d.main);
-    if (matches.length !== 1) throw new Error(`koko and kh agree on no ${role} (main display: ${actual}). ${preparation}`);
-    const k = matches[0]!;
+/** The physical screens, their actual primary flag and first-launch workspace numbers. */
+export function catalogueDisplays(koko: KDisplay[], mac: KhDisplay[]) {
+  const panels = mac.filter(d => d.builtIn === true);
+  const externals = mac.filter(d => d.builtIn === false && /AW2724HF/i.test(d.name));
+  const mb = panels[0], aw = externals[0];
+  const actual = mac.filter(d => d.main).map(d => d.name).join(", ") || "unknown";
+  const refuse = () => new Error(`Unsupported catalogue displays (main display: ${actual}). Connect the MacBook built-in display and AW2724HF as two separate, extended screens.`);
+  if (mac.length !== 2 || koko.length !== 2 || panels.length !== 1 || externals.length !== 1 ||
+      !mb?.uuid || !aw?.uuid || mb.uuid === aw.uuid || mb.main === aw.main) throw refuse();
+
+  // Mirrored or overlapping frames cannot identify the screen under a physical click.
+  if (!mac.every(({frame: f}) => [f.x, f.y, f.w, f.h].every(Number.isFinite) && f.w > 0 && f.h > 0)) throw refuse();
+  const a = mb.frame, b = aw.frame;
+  if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) throw refuse();
+
+  function screen(d: KhDisplay) {
+    const matches = koko.filter(k => k.id.startsWith(`${d.uuid}#`) && k.isMain === d.main);
+    const k = matches[0];
+    if (matches.length !== 1 || !k || k.frame.x !== d.frame.x || k.frame.y !== d.frame.y ||
+        k.frame.width !== d.frame.w || k.frame.height !== d.frame.h) throw refuse();
     return { key: k.id as DisplaySel, k, d };
   }
-  const roles = { MB: joinDisplay(mb, "main display"), AW: joinDisplay(aw, "second display") };
-  if (koko.length !== 2) throw new Error(`Koko reports ${koko.length} displays (main display: ${actual}). ${preparation}`);
-  return roles;
+  const main: "MB" | "AW" = mb.main ? "MB" : "AW";
+  return { MB: screen(mb), AW: screen(aw), main, ai: mb.main ? 1 : 2, spare: aw.main ? 1 : 2 };
+}
+
+export type CatalogueDisplays = ReturnType<typeof catalogueDisplays>;
+
+declare module "../dsl/scenario" {
+  interface Ports {
+    /** The run's preflight identity: never silently retarget an ongoing scenario. */
+    catalogueDisplays?: CatalogueDisplays;
+    onDisplayMismatch?: (reason: string) => void;
+  }
 }
 
 /** With the app driver wired, the skipped quits become a header fact. A running Chrome is the owner's test app (owner decision 12). */

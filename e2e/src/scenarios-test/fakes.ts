@@ -30,11 +30,37 @@ export const khDisplays: KhDisplay[] = [
   { cgId: 2, uuid: AW.slice(0, -2), main: false, builtIn: false, name: "AW2724HF", frame: { x: -242, y: -1080, w: 1920, h: 1080 }, visible: { x: -242, y: -1050, w: 1920, h: 1050 } },
 ];
 
+/** Captured owner geometry. These readings are independent of the catalogue's layout resolver. */
+export const awMainDisplays: KhDisplay[] = [
+  { cgId: 2, uuid: AW.slice(0, -2), main: true, builtIn: false, name: "AW2724HF", frame: { x: 0, y: 0, w: 1920, h: 1080 }, visible: { x: 0, y: 30, w: 1920, h: 984 } },
+  { cgId: 1, uuid: MB.slice(0, -2), main: false, builtIn: true, name: "Built-in Retina Display", frame: { x: -1470, y: 711, w: 1470, h: 956 }, visible: { x: -1470, y: 744, w: 1470, h: 923 } },
+];
+
+/** A fake schema-6 reply with the two original workspaces numbered as in AW-main first launch. */
+export function awMainState(base: KokoState): KokoState {
+  const s = structuredClone(base);
+  for (const k of s.displays) {
+    const d = awMainDisplays.find(x => k.id === `${x.uuid}#0`)!;
+    k.isMain = d.main;
+    k.frame = { x: d.frame.x, y: d.frame.y, width: d.frame.w, height: d.frame.h };
+    k.visibleFrame = { x: d.visible.x, y: d.visible.y + 54, width: d.visible.w, height: d.visible.h - 54 };
+  }
+  s.displays.reverse();
+  for (const ws of s.workspaces) {
+    if (ws.number === 1 || ws.number === 2) {
+      const n = ws.number === 1 ? 2 : 1;
+      if (ws.name === `Workspace ${ws.number}`) ws.name = `Workspace ${n}`;
+      ws.number = n;
+    }
+  }
+  return s;
+}
+
 /** koko's key of the display whose frame holds the centre of `r`, or null. */
-const displayKeyAt = (r: KhRect): string | null => {
+const displayKeyAt = (displays: KhDisplay[], r: KhRect): string | null => {
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
-  const d = khDisplays.find((x) => cx >= x.frame.x && cx < x.frame.x + x.frame.w && cy >= x.frame.y && cy < x.frame.y + x.frame.h);
+  const d = displays.find((x) => cx >= x.frame.x && cx < x.frame.x + x.frame.w && cy >= x.frame.y && cy < x.frame.y + x.frame.h);
   return d === undefined ? null : `${d.uuid}#0`;
 };
 
@@ -88,14 +114,14 @@ export class FakeRun {
   /** The templates the fake seed holds; `koko save` adds the owner's after them. */
   seedTemplates = SEED_TEMPLATES;
   /** The state a fresh start leaves. */
-  freshState: () => KokoState = () => stateFile("fresh");
+  freshState: () => KokoState = () => this.displays === awMainDisplays ? awMainState(stateFile("fresh")) : stateFile("fresh");
   readonly events: FakeEvents;
   private rev: number;
   private nextId = 900;
   private readonly guard;
   private readonly bin: string;
 
-  constructor(start: KokoState) {
+  constructor(start: KokoState, readonly displays = khDisplays) {
     this.state = start;
     this.rev = Number(start.revision?.split(":")[1] ?? 1);
     this.events = new FakeEvents(this.clock);
@@ -242,7 +268,7 @@ export class FakeRun {
       this.activate();
       return { app: null, bundle: null, pid: null, window: this.front, element: null };
     },
-    displays: async () => khDisplays,
+    displays: async () => this.displays,
     windows: async (o: { pid?: number; titles?: boolean } = {}): Promise<KhWindow[]> =>
       this.windows()
         .filter((w) => o.pid === undefined || w.pid === o.pid)
@@ -258,7 +284,7 @@ export class FakeRun {
       const was = this.frames.get(id) ?? { x: 0, y: 0, w: 0, h: 0 };
       const next = { x: r.x, y: r.y, w: r.w ?? was.w, h: r.h ?? was.h };
       const own = this.windows().find((w) => w.windowID === id)?.display;
-      if (own !== undefined && displayKeyAt(next) !== own) return was;
+      if (own !== undefined && displayKeyAt(this.displays, next) !== own) return was;
       this.frames.set(id, next);
       return next;
     },
@@ -320,7 +346,7 @@ export class FakeRun {
     const pid = pidOf[app] ?? 80000 + id;
     const w: KWindow = { app: catalog[app].name, bundleId: catalog[app].bundleId, display: key, title, placement: "free", zone: null, key: Math.max(0, ...this.windows().map((x) => x.key)) + 1, windowID: id, pid, leftAlone: false };
     ws.windows.push(w);
-    const d = khDisplays.find((x) => x.main === (side === "MB")) as KhDisplay;
+    const d = this.displays.find((x) => x.builtIn === (side === "MB")) as KhDisplay;
     this.frames.set(id, { x: d.visible.x + (d.visible.w - 800) / 2, y: d.visible.y + 200, w: 800, h: 600 });
     this.front = id;
     this.state.focusedDisplay = key;
@@ -367,7 +393,7 @@ export class FakeRun {
   private layout(): void {
     for (const d of this.state.displays) {
       const ws = this.state.workspaces.find((w) => w.id === d.activeWorkspace);
-      const mac = khDisplays.find((x) => d.id.startsWith(`${x.uuid}#`));
+      const mac = this.displays.find((x) => d.id.startsWith(`${x.uuid}#`));
       if (ws === undefined || mac === undefined) continue;
       const display = { uuid: mac.uuid ?? "", cgId: mac.cgId ?? 0, main: mac.main, name: mac.name, frame: { x: mac.frame.x, y: mac.frame.y, width: mac.frame.w, height: mac.frame.h }, visible: { x: mac.visible.x, y: mac.visible.y, width: mac.visible.w, height: mac.visible.h } };
       for (const z of ws.zones) {

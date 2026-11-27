@@ -1,3 +1,4 @@
+import { statusLabel } from "../src/oracles/ui";
 // The named desks every scenario starts from or leaves (spec §Scenario DSL; R3 §2.5), the template table
 // the harness computes zones from, and the step kit the scenarios share. Issues 10–15 add their desks here.
 import { readFileSync } from "node:fs";
@@ -10,7 +11,7 @@ import { KokoDown, type DisplaySel, type KokoResult } from "../src/drivers/koko"
 import type { OwnedWindow } from "../src/drivers/registry";
 import { accordionRect, cutInset, expectFrame, isParked, misses, rectText, stableFrames, zoneRect, type Fractions, type Frames, type MacDisplay } from "../src/oracles/frames";
 import { activeVariant, workspaceByName, workspaceByNumber, type Accordion, type KDisplay, type KokoState, type KWindow, type KWorkspace, type Rect } from "../src/oracles/state";
-import { arrangementA } from "../src/safety/preflight";
+import { catalogueDisplays, type CatalogueDisplays } from "../src/safety/preflight";
 import type { SeedTemplate } from "../src/safety/seed";
 
 /** Zone fractions of koko's built-in templates (`BuiltInTemplates.all`). */
@@ -111,13 +112,30 @@ export const A = (zone: Rect, n: number, i: number, dir: Accordion, p: number): 
 export type Side = "MB" | "AW";
 /** `key` is koko's stable `<uuid>#<index>` display key. */
 export type Screen = { key: DisplaySel; k: KDisplay; d: KhDisplay };
-export type Desk = { state: KokoState; displays: KhDisplay[]; MB: Screen; AW: Screen; inset: number };
+export type Desk = CatalogueDisplays & { state: KokoState; displays: KhDisplay[]; inset: number };
 
-/** koko's and kh's view of the MacBook (main) and the AW, read together. */
+/** koko's and kh's view of the built-in MacBook screen and external AW, read together. */
 export async function readDesk(t: T, state?: KokoState): Promise<Desk> {
   const { koko, kh } = live(t);
   const [s, displays] = await Promise.all([state ?? koko.state(), kh.displays()]);
-  return { state: s, displays, ...arrangementA(s.displays, displays), inset: seededInset(t) };
+  try {
+    const roles = catalogueDisplays(s.displays, displays);
+    const prepared = t.ports.catalogueDisplays;
+    if (prepared && (prepared.main !== roles.main || (["MB", "AW"] as const).some(side =>
+      prepared[side].key !== roles[side].key || !Bun.deepEquals(prepared[side].d.frame, roles[side].d.frame)))) {
+      throw new Error("Catalogue display roles or frames changed after preflight");
+    }
+    return { state: s, displays, ...roles, inset: seededInset(t) };
+  } catch (e) {
+    t.ports.onDisplayMismatch?.(message(e));
+    throw e;
+  }
+}
+
+/** Expected status item from the story's two workspace targets, in main-first order. */
+export function expectedLabel(desk: Desk, mb: [number, string], aw: [number, string]): string {
+  const ordered = desk.main === "MB" ? [mb, aw] : [aw, mb];
+  return `koko.spaces, ${statusLabel(ordered.map(([number, name]) => ({ number, name })))}`;
 }
 
 export const sideOf = (desk: Desk, displayKey: string | null): Side | null => (displayKey === desk.MB.key ? "MB" : displayKey === desk.AW.key ? "AW" : null);
@@ -173,7 +191,7 @@ export const techOf = (app: AppKey): "native" | "electron" => catalog[app].tech;
 // ---- Desk facts ----
 
 export type WorkspaceFacts = {
-  number: number;
+  number: number | "ai" | "spare";
   name: string;
   /** `any`: where it is shown is not checked, and neither are its windows' frames. */
   shownOn: Side | "hidden" | "any";
@@ -225,7 +243,7 @@ const factsText = (name: string, f: DeskFacts): string =>
 /** The facts against live `koko state`, and each role window's AX frame against `Z`/`A`: one Verdict that lists every mismatch. */
 export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<Verdict> {
   const seenBy = "koko state, kh displays and kh windows frame";
-  const expected = factsText(name, facts);
+  let expected = factsText(name, facts);
   let desk: Desk;
   try {
     desk = await readDesk(t);
@@ -233,6 +251,11 @@ export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<
     // The koko driver throws KokoDown for a state that fell back to state.json, as for a koko that stopped answering.
     return fail({ expected, actual: `${e instanceof KokoDown ? "source is not live" : "could not read the desk"}: ${message(e)}`, seenBy });
   }
+  const workspaces = facts.workspaces.map(wf => {
+    const number = typeof wf.number === "number" ? wf.number : desk[wf.number];
+    return { ...wf, number, name: wf.name === "initial" ? `Workspace ${number}` : wf.name };
+  });
+  expected = factsText(name, { ...facts, workspaces });
   const s = desk.state;
   const problems: string[] = [];
   if (s.source !== "live") problems.push(`source ${s.source}`);
@@ -246,7 +269,7 @@ export async function checkFacts(t: T, name: string, facts: DeskFacts): Promise<
   const titles = await titlesOf(t);
   /** `slack`: the points koko's zone sits off the plan, within the workspace's `zoneTolerance`. */
   const frameChecks: { role: Role; w: KWindow; want: Rect; app: AppKey; where: string; slack: number }[] = [];
-  for (const wf of facts.workspaces) {
+  for (const wf of workspaces) {
     const ws = workspaceByNumber(s, wf.number);
     if (ws === undefined) {
       problems.push(`no workspace ${wf.number}`);
@@ -423,8 +446,8 @@ const freshFacts: DeskFacts = {
   onlyThese: true,
   everyWindowFree: true,
   workspaces: [
-    { number: 1, name: "Workspace 1", shownOn: "MB", zones: HALVES, variants: ["Variant 1"], activeVariant: "Variant 1" },
-    { number: 2, name: "Workspace 2", shownOn: "AW", zones: HALVES, variants: ["Variant 1"], activeVariant: "Variant 1" },
+    { number: "ai", name: "initial", shownOn: "MB", zones: HALVES, variants: ["Variant 1"], activeVariant: "Variant 1" },
+    { number: "spare", name: "initial", shownOn: "AW", zones: HALVES, variants: ["Variant 1"], activeVariant: "Variant 1" },
   ],
 };
 
@@ -448,7 +471,7 @@ export const fresh: DeskFixture = {
 const morningFacts: DeskFacts = {
   workspaces: [
     {
-      number: 1,
+      number: "ai",
       name: "Ai",
       shownOn: "MB",
       zones: HALVES,
@@ -457,7 +480,7 @@ const morningFacts: DeskFacts = {
       activeVariant: "Variant 1",
       members: { claude: 1, chromeA: 2 },
     },
-    { number: 2, name: "Workspace 2", shownOn: "hidden", zones: HALVES, variants: ["Variant 1"], activeVariant: "Variant 1" },
+    { number: "spare", name: "initial", shownOn: "hidden", zones: HALVES, variants: ["Variant 1"], activeVariant: "Variant 1" },
     {
       number: 3,
       name: "Dev",
@@ -487,7 +510,7 @@ export const morning: DeskFixture = {
     // Outside build mode only `--seat` seats (docs/spec/build-mode-and-templates.md, "Seats").
     const seat = { seat: true };
 
-    await run(koko.rename(1, "Ai"));
+    await run(koko.rename(desk.ai, "Ai"));
     await run(koko.newWorkspace("Dev", desk.AW.key));
     // `template` names its workspace; it takes no --display since explicit-cli Issue 07 (drivers/koko.ts).
     await run(koko.template("e2e Dev ↕", 3));
@@ -501,10 +524,10 @@ export const morning: DeskFixture = {
     await run(koko.zone(2, vscode.key, seat));
     await run(koko.zone(2, gh.key, seat));
     const claude = await claudeWindow(t, name);
-    if (!(await inWorkspace(claude, 1))) await run(koko.send(1, claude.key));
+    if (!(await inWorkspace(claude, desk.ai))) await run(koko.send(desk.ai, claude.key));
     await run(koko.zone(1, claude.key, seat));
     const chrome = await openTracked(t, name, "chrome", "A");
-    if (!(await inWorkspace(chrome, 1))) await run(koko.send(1, chrome.key));
+    if (!(await inWorkspace(chrome, desk.ai))) await run(koko.send(desk.ai, chrome.key));
     await run(koko.zone(2, chrome.key, seat));
 
     const v = await morning.holds(t);
@@ -544,9 +567,9 @@ export const midday: DeskFixture = {
     const run = (call: Promise<KokoResult>) => applied(t, name, call);
 
     // The variant commands name their workspace and take no --display (explicit-cli Issue 07).
-    await run(koko.variantAdd("Focus", 1));
-    await run(koko.template("Full", 1));
-    await run(koko.variant("Variant 1", 1));
+    await run(koko.variantAdd("Focus", desk.ai));
+    await run(koko.template("Full", desk.ai));
+    await run(koko.variant("Variant 1", desk.ai));
     await run(koko.newWorkspace("Web", desk.AW.key));
     await run(koko.template("Full", 4));
     const chromeB = await openTracked(t, name, "chrome", "B");
@@ -575,7 +598,7 @@ const afterCallFacts: DeskFacts = { workspaces: [...middayFacts.workspaces, call
 
 /**
  * The desk day-03 leaves and day-04 starts from: `midday`, plus 5 "Call" hidden (Halves, zone 1 empty with no
- * seat, WhatsApp in zone 2 and seated there), so Workspace 2 holds no WhatsApp.
+ * seat, WhatsApp in zone 2 and seated there), so the AW’s original workspace holds no WhatsApp.
  */
 export const afterCall: DeskFixture = {
   name: "afterCall",
@@ -708,7 +731,7 @@ const twoScreensFacts = (split: DevSplit, shown: boolean): DeskFacts => {
   return {
     workspaces: [
       // Claude is not required: day-04 moves it.
-      { number: 1, name: "Ai", shownOn: on("MB"), zones: HALVES, seats: { 2: chrome }, onlyListedSeats: true, members: { chromeA: 2 } },
+      { number: "ai", name: "Ai", shownOn: on("MB"), zones: HALVES, seats: { 2: chrome }, onlyListedSeats: true, members: { chromeA: 2 } },
       { ...devMorning, shownOn: on("AW"), zones: splitAt(split), zoneTolerance: SPLIT_TOLERANCE },
       { number: 4, name: "Web", shownOn: on("hidden"), zones: FULL, seats: { 1: chrome }, onlyListedSeats: true, members: { chromeB: 1 } },
       { number: 5, name: "Call", shownOn: on("hidden"), zones: HALVES, onlyListedSeats: true, emptyZones: [1], members: { whatsapp: 2 } },
@@ -733,7 +756,7 @@ export const twoScreens: DeskFixture = {
     if (!passed(parts)) await afterCall.build(t);
     const desk = await readDesk(t);
     const run = (call: Promise<KokoResult>) => applied(t, name, call);
-    await run(koko.switchTo(1, desk.MB.key));
+    await run(koko.switchTo(desk.ai, desk.MB.key));
     await run(koko.switchTo(3, desk.AW.key));
 
     const v = await twoScreens.holds(t);
@@ -762,7 +785,7 @@ function withMore(v: Verdict, expected: string, more: string[], seenBy: string):
 
 const codingFacts = (split: DevSplit, web: number): DeskFacts => ({
   workspaces: [
-    { number: 1, name: "Ai", shownOn: "MB", zones: HALVES, onlyListedSeats: true, members: { chromeA: 2 } },
+    { number: "ai", name: "Ai", shownOn: "MB", zones: HALVES, onlyListedSeats: true, members: { chromeA: 2 } },
     { ...devMorning, zones: splitAt(split), zoneTolerance: SPLIT_TOLERANCE },
     { number: web, name: "Web", shownOn: "hidden", zones: FULL, seats: { 1: [catalog.chrome.bundleId] }, members: { chromeB: 1 } },
   ],
@@ -813,7 +836,7 @@ export const coding: DeskFixture = {
 const OWNER_SPLIT = 0.47;
 const ownerSplitFacts = (split: number): DeskFacts => ({
   workspaces: [
-    { number: 1, name: "Ai", shownOn: "MB", zones: HALVES, onlyListedSeats: true },
+    { number: "ai", name: "Ai", shownOn: "MB", zones: HALVES, onlyListedSeats: true },
     { number: 3, name: "Dev", shownOn: "AW", zones: splitAt(split), accordions: { 2: "vertical" }, onlyListedSeats: true, zoneTolerance: SPLIT_TOLERANCE },
   ],
 });

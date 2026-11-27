@@ -35,6 +35,7 @@ import {
   postKey,
   processedSince,
   readDesk,
+  expectedLabel,
   rectOf,
   revision,
   roleWindow,
@@ -92,6 +93,8 @@ type Ctx = {
   c16?: { into: "Chrome-A" | "Chrome-B" | "another window" | "no window"; found: Found };
   c17?: Found;
   skip15?: string;
+  dockSide?: Side;
+  dockPeerFrames?: Map<number, Rect>;
 };
 
 const seenBy = "koko state and kh windows frame";
@@ -133,11 +136,17 @@ async function devFrames(t: T, desk: Desk, side: Side): Promise<string[]> {
   const dev = wsNumber(s, 3);
   const problems: string[] = [];
   const herdr = roleWindow(s, "herdr");
-  if (herdr !== undefined) problems.push(...frameProblem(await axFrame(t, herdr.windowID), Z(desk[side].d, desk.inset, half(0)), 2, "Herdr"));
+  if (!herdr) problems.push("no Herdr window in Dev");
+  else problems.push(...frameProblem(await axFrame(t, herdr.windowID), Z(desk[side].d, desk.inset, half(0)), 2, "Herdr"));
   const z2 = dev.zones.find((z) => z.number === 2);
   const stack = dev.windows.filter((w) => w.zone === z2?.id).sort((a, b) => a.key - b.key);
   const zone = Z(desk[side].d, desk.inset, half(1));
-  for (const [i, m] of stack.entries()) problems.push(...frameProblem(await axFrame(t, m.windowID), A(zone, stack.length, i, "vertical", padding(t)), 4, `${m.app ?? m.bundleId} (key ${m.key})`));
+  if (!stack.some(w => w.bundleId === ghBundle)) problems.push("GitHub Desktop missing from Dev's right stack");
+  for (const [i, m] of stack.entries()) {
+    const want = A(zone, stack.length, i, "vertical", padding(t));
+    if (m.bundleId === ghBundle) want.width = Math.max(want.width, spec("github-desktop").minWidth ?? 0);
+    problems.push(...frameProblem(await axFrame(t, m.windowID), want, 4, `${m.app ?? m.bundleId} (key ${m.key})`));
+  }
   return problems;
 }
 
@@ -156,7 +165,7 @@ async function parkedProblems(t: T, desk: Desk, ids: number[], what: string): Pr
 const switchesSince = (t: T, mark: number): string[] =>
   processedSince(t, mark, /^#\d+ activated\b/).flatMap((l) => (l.event.type === "processed" && l.event.shownBefore !== undefined && !Bun.deepEquals(l.event.shownBefore, l.event.shownAfter) ? [l.message] : []));
 
-/** The status item's label for the workspaces shown, MacBook first, against koko's (P06 may hide it). */
+/** The status item's label for the workspaces shown, main display first, against koko's (P06 may hide it). */
 async function labelProblems(t: T, want: string): Promise<{ problems: string[]; fact?: string }> {
   const labels = (await live(t).desktop.menu()).labels;
   if (labels.length === 0) return { problems: [], fact: "the status item's label is not readable (P06)" };
@@ -194,7 +203,7 @@ export default scenario<Ctx>({
     "A variant that is not kept or not restored, a cycle that moves windows, a restarted app that takes its old size instead of what is left of its zone, a cancelled workspace that leaves its number taken, a maximized window over the bar, a second Chrome window that moves the first, ⌘` or a link that switches a desk while a window of the app is shown, an activation with the big screen focused that does not bring the code back, and a Dock click that shows its workspace on the wrong screen.",
   tags: ["day", "full"],
   start: after("day-01", morning),
-  // The Dock click of step 15 shows Dev, Herdr included, on the MacBook; step 17 puts it back.
+  // The Dock click shows Dev on the display containing the clicked tile; the final hotkey returns Dev to the AW.
   mayMove: Object.values(catalog).map((r) => r.bundleId),
   context: () => ({}),
   steps: [
@@ -215,7 +224,7 @@ export default scenario<Ctx>({
         ctx.prefill = prompt.value.fields[0]?.value;
         ctx.typing1 = await typeInto(t, "Focus", "New variant");
         await kh.pressButton(await kokoPid(t), "New variant", "Add");
-        if (!(await koko.waitState((s) => wsNumber(s, 1).variants.some((v) => v.name === "Focus" && v.active), "the Focus variant active", 3_000)).ok) throw new Error("no active Focus variant after Add");
+        if (!(await koko.waitState((s) => wsNumber(s, desk.ai).variants.some((v) => v.name === "Focus" && v.active), "the Focus variant active", 3_000)).ok) throw new Error("no active Focus variant after Add");
         await desktop.press("Full", "Build mode");
         await desktop.press("Done", "Build mode");
       },
@@ -224,10 +233,10 @@ export default scenario<Ctx>({
           name: "day02.c1 focus-variant-full",
           expect: "Ai has a second variant, Focus, active and Full, Claude and Chrome both fill the laptop and are seated there, and Variant 1 still holds the 50/50",
           async judge(t, ctx) {
-            await live(t).koko.waitState((s) => wsNumber(s, 1).zones.length === 1, "Ai at one zone", 3_000);
+            const desk = await readDesk(t);
+            await live(t).koko.waitState((s) => wsNumber(s, desk.ai).zones.length === 1, "Ai at one zone", 3_000);
             const s = await stateNow(t);
-            const desk = await readDesk(t, s);
-            const ai = wsNumber(s, 1);
+            const ai = wsNumber(s, desk.ai);
             const problems: string[] = [];
             const names = ai.variants.map((v) => v.name);
             if (!Bun.deepEquals(names, ["Variant 1", "Focus"])) problems.push(`Ai's variants are [${names.join(", ")}]`);
@@ -322,13 +331,13 @@ export default scenario<Ctx>({
           name: "day02.c3 back-to-halves",
           expect: "Variant 1 is active again and Claude and Chrome are each back on their own side; the big screen does not move",
           async judge(t, ctx) {
-            await live(t).koko.waitState((s) => wsNumber(s, 1).variants.find((v) => v.active)?.name === "Variant 1", "Variant 1 active", 3_000);
+            const desk = await readDesk(t);
+            await live(t).koko.waitState((s) => wsNumber(s, desk.ai).variants.find((v) => v.active)?.name === "Variant 1", "Variant 1 active", 3_000);
             const s = await stateNow(t);
-            const desk = await readDesk(t, s);
             const problems: string[] = [];
-            const active = wsNumber(s, 1).variants.find((v) => v.active)?.name;
+            const active = wsNumber(s, desk.ai).variants.find((v) => v.active)?.name;
             if (active !== "Variant 1") problems.push(`the active variant is ${active ?? "none"}`);
-            const settled = await settledFrames(t, wsNumber(s, 1).windows.map((w) => w.windowID), "electron");
+            const settled = await settledFrames(t, wsNumber(s, desk.ai).windows.map((w) => w.windowID), "electron");
             if (!settled.still) problems.push(`Ai's windows still moving after ${settled.ms} ms`);
             problems.push(...(await aiHalves(t, desk)));
             problems.push(...framesHeld(ctx.awBefore ?? new Map(), framesOn(desk, await windowFrames(t), "AW"), 1));
@@ -342,6 +351,7 @@ export default scenario<Ctx>({
       driver: "app",
       why: "Claude hung; while it restarts I give the docs more room, and Claude should fill what is left of its half, not its old size.",
       async run(t, ctx) {
+        const desk = await readDesk(t);
         const { apps, koko, kh, events } = live(t);
         const ran = (await kh.appList()).some((a) => a.bundle === claudeBundle);
         // Owner decision 2: an owner Claude cannot pass its unsaved-work check, so nothing is quit. A Claude the
@@ -354,9 +364,8 @@ export default scenario<Ctx>({
         }
         const gone = await koko.waitState((s) => roleWindow(s, "claude") === undefined, "no Claude window in koko state", 3_000);
         const s = await stateNow(t);
-        ctx.c4 = { problems: [...(gone.ok ? [] : ["a Claude window is still in koko state 3 s after the quit"]), ...seatProblem(wsNumber(s, 1), 1, [claudeBundle])], facts: [] };
+        ctx.c4 = { problems: [...(gone.ok ? [] : ["a Claude window is still in koko state 3 s after the quit"]), ...seatProblem(wsNumber(s, desk.ai), 1, [claudeBundle])], facts: [] };
 
-        const desk = await readDesk(t, s);
         const chromeA = await bindRole(t, "chromeA");
         ctx.d4 = await edgeDrag(t, desk, "MB", chromeA.windowID, "left", 0.45);
         const f = droppedFraction(desk, "MB", ctx.d4);
@@ -365,7 +374,7 @@ export default scenario<Ctx>({
           await events.waitFor(/^#\d+ pointer\b/, { after: ctx.d4.mark, capMs: 3_000 });
           await settledFrames(t, [chromeA.windowID], "native");
           const now = await stateNow(t);
-          const ai = wsNumber(now, 1);
+          const ai = wsNumber(now, desk.ai);
           const problems: string[] = [];
           const z1 = ai.zones.find((z) => z.number === 1);
           if (z1 === undefined || Math.abs(z1.width - f) > 0.003) problems.push(`zone 1 width ${z1?.width}, the drop ${f.toFixed(4)}`);
@@ -409,13 +418,13 @@ export default scenario<Ctx>({
           name: "day02.c6 claude-reseated",
           expect: "the new Claude window goes to Ai's left half by itself and fills what is left of it, not its old half",
           async judge(t, ctx) {
+            const desk = await readDesk(t);
             const expected = "within the P12 cap, Claude in Ai zone 1 at Z(MB, (0, 0, f, 1)) ±4; from the AW also focusedDisplay MB; a Claude HUD only when round(f·V.w) < minW(claude) − 4";
             if (ctx.claudeSkip !== undefined) return info({ expected, actual: ctx.claudeSkip, seenBy: "the unsaved-work check" });
             const f = ctx.f4;
             if (f === undefined) return unsure({ expected, actual: ctx.d4?.skip ?? "no split to judge against", seenBy: "kh mouse drag" });
-            const seated = await live(t).koko.waitState((s) => inZone(s, roleWindow(s, "claude"), 1, 1), "Claude in Ai zone 1", launchCapMs("claude"));
+            const seated = await live(t).koko.waitState((s) => inZone(s, roleWindow(s, "claude"), desk.ai, 1), "Claude in Ai zone 1", launchCapMs("claude"));
             const s = await stateNow(t);
-            const desk = await readDesk(t, s);
             const claude = roleWindow(s, "claude");
             const problems: string[] = [];
             if (!seated.ok || claude === undefined) problems.push(`Claude is ${placeOf(s, claude)}`);
@@ -449,8 +458,8 @@ export default scenario<Ctx>({
             const expected = "zone 1 width exactly 0.5; Claude at Z(MB, Halves 1) ±4, Chrome-A at Z(MB, Halves 2) ±2 (c3's frames)";
             if (ctx.d5?.drag === undefined) return unsure({ expected, actual: ctx.d5?.skip ?? "no drag", seenBy: "kh mouse drag" });
             const desk = await readDesk(t);
-            await settledFrames(t, wsNumber(desk.state, 1).windows.map((w) => w.windowID), "electron");
-            const problems = [...zoneWidthProblem(wsNumber(desk.state, 1), 1, 0.5), ...(await aiHalves(t, desk))];
+            await settledFrames(t, wsNumber(desk.state, desk.ai).windows.map((w) => w.windowID), "electron");
+            const problems = [...zoneWidthProblem(wsNumber(desk.state, desk.ai), 1, 0.5), ...(await aiHalves(t, desk))];
             return verdictOf(problems, { expected, ok: "exactly half", seenBy, tolerance: "|Δ| < 1e-6 for the magnet" });
           },
         },
@@ -464,7 +473,7 @@ export default scenario<Ctx>({
         const desk = await readDesk(t);
         await focusWindow(t, desk, (await bindRole(t, "claude")).windowID, "MB");
         ctx.awBefore = framesOn(desk, await windowFrames(t), "AW");
-        ctx.aiIds = wsNumber(desk.state, 1).windows.map((w) => w.windowID);
+        ctx.aiIds = wsNumber(desk.state, desk.ai).windows.map((w) => w.windowID);
         await postKey(t, desk, "ctrl+alt+cmd+n", { side: "MB" });
         const prompt = await waitFor(t, () => kokoWindow(t, "New workspace"), 3_000, "the New workspace prompt");
         if (prompt.ok) ctx.prompt6 = prompt.value;
@@ -513,7 +522,7 @@ export default scenario<Ctx>({
             const desk = await readDesk(t, s);
             const problems: string[] = [];
             if (s.workspaces.some((w) => w.number === 4)) problems.push("workspace 4 is still there");
-            problems.push(...showsProblem(s, desk, "MB", 1));
+            problems.push(...showsProblem(s, desk, "MB", desk.ai));
             await settledFrames(t, ctx.aiIds ?? [], "electron");
             problems.push(...(await aiHalves(t, desk)));
             problems.push(...framesHeld(ctx.awBefore ?? new Map(), framesOn(desk, await windowFrames(t), "AW"), 1));
@@ -556,10 +565,10 @@ export default scenario<Ctx>({
             problems.push(...showsProblem(s, desk, "AW", 4));
             problems.push(...(await parkedProblems(t, desk, ctx.devIds ?? [], "Dev")));
             problems.push(...framesHeld(ctx.mbBefore ?? new Map(), framesOn(desk, await windowFrames(t), "MB"), 1));
-            const label = await labelProblems(t, "koko.spaces, 1 Ai | 4 Web");
+            const label = await labelProblems(t, expectedLabel(desk, [desk.ai, "Ai"], [4, "Web"]));
             problems.push(...label.problems);
             const facts = [ctx.typing8, label.fact].filter((x): x is string => typeof x === "string");
-            return verdictOf(problems, { expected: '4 "Web" on the AW, Full; Dev\'s windows parked; MB frames ±1; "koko.spaces, 1 Ai | 4 Web"', ok: "Web on the big screen", seenBy: "koko state, kh windows frame and the status item", tolerance: "±1 pt", facts });
+            return verdictOf(problems, { expected: '4 "Web" on the AW, Full; Dev\'s windows parked; MB frames ±1; the main-first status label', ok: "Web on the big screen", seenBy: "koko state, kh windows frame and the status item", tolerance: "±1 pt", facts });
           },
         },
       ],
@@ -603,7 +612,7 @@ export default scenario<Ctx>({
         } else {
           // Ai seats Chrome, so the window opened on the MacBook is stacked on Chrome-A (R2 B4).
           const s = await stateNow(t);
-          ctx.stacked9 = inZone(s, s.workspaces.flatMap((w) => w.windows).find((w) => w.windowID === owned.cg), 1, 2) ? "stacked on Chrome-A in Ai zone 2" : placeOf(s, s.workspaces.flatMap((w) => w.windows).find((w) => w.windowID === owned.cg));
+          ctx.stacked9 = inZone(s, s.workspaces.flatMap((w) => w.windows).find((w) => w.windowID === owned.cg), desk.ai, 2) ? "stacked on Chrome-A in Ai zone 2" : placeOf(s, s.workspaces.flatMap((w) => w.windows).find((w) => w.windowID === owned.cg));
           let from: { x: number; y: number } | null = null;
           try {
             from = (await kh.grab(owned.cg, "titlebar")).point;
@@ -657,9 +666,9 @@ export default scenario<Ctx>({
             else problems.push(...frameProblem(await axFrame(t, cg), Z(desk.AW.d, desk.inset, full), 2, "Chrome-B"));
             problems.push(...seatProblem(wsNumber(s, 4), 1, [chromeBundle]));
             const a = roleWindow(s, "chromeA", await titlesOf(t));
-            if (!inZone(s, a, 1, 2) || a === undefined) problems.push(`Chrome-A is ${placeOf(s, a)}`);
+            if (!inZone(s, a, desk.ai, 2) || a === undefined) problems.push(`Chrome-A is ${placeOf(s, a)}`);
             else problems.push(...frameProblem(await axFrame(t, a.windowID), Z(desk.MB.d, desk.inset, half(1)), 2, "Chrome-A"));
-            problems.push(...seatProblem(wsNumber(s, 1), 2, [chromeBundle]));
+            problems.push(...seatProblem(wsNumber(s, desk.ai), 2, [chromeBundle]));
             const facts = [`Chrome-B opened on ${ctx.chromeBOn ?? "no display"}`, ...(ctx.stacked9 === undefined ? [] : [`on the MacBook it was ${ctx.stacked9}`]), ...(ctx.grab9 === undefined ? [] : [`grab diagnostic: ${ctx.grab9}`])];
             const v = verdictOf(problems, { expected: `Chrome-B in Web zone 1 at Z(AW, Full) ±2, Web zone 1 seats [${chromeBundle}]; Chrome-A in Ai zone 2 ±2, Ai zone 2 seats [${chromeBundle}]`, ok: "the docs Chrome fills Web", seenBy, tolerance: "±2 pt", facts });
             return withFallback(v, ctx.fallback9);
@@ -767,9 +776,9 @@ export default scenario<Ctx>({
             problems.push(...framesHeld(ctx.mbBefore ?? new Map(), framesOn(desk, await windowFrames(t), "MB"), 1));
             const front = (await live(t).kh.focused()).bundle;
             if (front !== ghBundle) problems.push(`${front ?? "nothing"} has the keyboard, not GitHub Desktop`);
-            const label = await labelProblems(t, "koko.spaces, 1 Ai | 3 Dev");
+            const label = await labelProblems(t, expectedLabel(desk, [desk.ai, "Ai"], [3, "Dev"]));
             problems.push(...label.problems);
-            return verdictOf(problems, { expected: 'AW shows Dev at morning\'s frames ±2/±4; Chrome-B parked; MB frames ±1; GitHub Desktop has the keyboard; "koko.spaces, 1 Ai | 3 Dev" (bug #7; D4-07)', ok: "the code came back on the big screen", seenBy: "koko state, kh windows frame, kh windows focused and the status item", tolerance: "±4 pt", facts: label.fact === undefined ? [] : [label.fact] });
+            return verdictOf(problems, { expected: 'AW shows Dev at morning\'s frames ±2/±4; Chrome-B parked; MB frames ±1; GitHub Desktop has the keyboard; the main-first status label (bug #7; D4-07)', ok: "the code came back on the big screen", seenBy: "koko state, kh windows frame, kh windows focused and the status item", tolerance: "±4 pt", facts: label.fact === undefined ? [] : [label.fact] });
           },
         },
       ],
@@ -892,67 +901,70 @@ export default scenario<Ctx>({
           ctx.skip15 = `Dock click not exercised: ${why}`;
           t.note(ctx.skip15);
         };
-        // Owner decision 15 is about the focus moving from the AW to the MacBook on the Dock's mouse-down.
+        // The pointer chooses the display containing the Dock tile, even when focus was on the AW.
         if (!(await pollFocus(t, desk, "AW", 500))) {
           await kh.focus((await bindRole(t, "chromeB")).windowID);
           if (!(await pollFocus(t, desk, "AW"))) return skip("the big screen did not have the focus before the click");
         }
-        ctx.awBefore = framesOn(desk, await windowFrames(t), "AW");
+        const before = await windowFrames(t);
         // Read right before the click: the Dock's items move as apps come and go.
         const name = catalog["github-desktop"].name;
         const item = await desktop.dockItem(name);
         if (item === null) return skip("the Dock shows no GitHub Desktop item with bounds");
         const at = { x: item.x + item.w / 2, y: item.y + item.h / 2 };
-        if (displayAt(desk, { x: at.x, y: at.y, width: 0, height: 0 }) !== "MB") return skip("the GitHub Desktop Dock item is not on the MacBook");
+        const side = displayAt(desk, { ...at, width: 0, height: 0 });
+        if (!side) return skip("the GitHub Desktop Dock item is outside both known displays");
+        ctx.dockSide = side;
+        ctx.dockPeerFrames = framesOn(desk, before, side === "MB" ? "AW" : "MB");
         ctx.mark = events.mark();
         await kh.clickDock(at, name);
       },
       checks: [
         {
-          name: "day02.c19 dock-click-shows-dev-on-macbook",
-          expect: "the click on the laptop's Dock focuses the laptop, which then shows Dev with Herdr on the left, while the big screen keeps the docs",
+          name: "day02.c19 dock-click-shows-dev",
+          expect: "the display under the Dock click takes focus and shows Dev, while the other display keeps its workspace and frames",
           asBuilt: ".scratch/real-e2e/spec.md#Owner decisions",
           async judge(t, ctx) {
-            const expected = "a #n pointer line, then an activated line that switches the MacBook; focusedDisplay MB; MB shows Dev, Herdr at Z(MB, Halves 1) ±2; AW still Web ±1";
-            if (ctx.skip15 !== undefined) return unsure({ expected, actual: ctx.skip15, seenBy: "agent-desktop snapshot --surface dock" });
+            if (!ctx.dockSide || ctx.skip15) return unsure({ expected: "click the GitHub Desktop Dock item", actual: ctx.skip15 ?? "no click recorded", seenBy: "agent-desktop snapshot --surface dock" });
+            const side = ctx.dockSide, peer = side === "AW" ? "MB" : "AW";
             await live(t).koko.waitState((s) => s.displays.some((d) => d.activeWorkspace === wsNumber(s, 3).id), "Dev shown", 3_000);
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
             const problems: string[] = [];
             const pointer = processedSince(t, ctx.mark ?? 0, /^#\d+ pointer\b/)[0];
-            const activated = processedSince(t, ctx.mark ?? 0, /^#\d+ activated\b/).find((l) => l.event.type === "processed" && l.event.shownAfter?.[desk.MB.key] !== l.event.shownBefore?.[desk.MB.key]);
-            if (pointer === undefined) problems.push("no #n pointer line after the click");
-            if (activated === undefined) problems.push("no activated line that switched the MacBook");
-            else if (pointer !== undefined && pointer.at > activated.at) problems.push("the activated switch came before the pointer line");
-            if (s.focusedDisplay !== desk.MB.key) problems.push(`focusedDisplay ${s.focusedDisplay}, not the MacBook`);
-            problems.push(...showsProblem(s, desk, "MB", 3), ...showsProblem(s, desk, "AW", 4));
-            const herdr = roleWindow(s, "herdr");
-            if (herdr !== undefined) problems.push(...frameProblem((await settledFrames(t, [herdr.windowID], "native")).frames.get(herdr.windowID), Z(desk.MB.d, desk.inset, half(0)), 2, "Herdr"));
-            problems.push(...framesHeld(ctx.awBefore ?? new Map(), framesOn(desk, await windowFrames(t), "AW"), 1));
-            // GitHub Desktop's spill on the MacBook is displays-01's to judge.
-            return verdictOf(problems, { expected, ok: "the laptop's Dock took the desk to the laptop, as built (owner decision 15)", seenBy: "koko's events log, koko state and kh windows frame", tolerance: "±2 pt" });
+            const activated = processedSince(t, ctx.mark ?? 0, /^#\d+ activated\b/).find((l) => l.event.type === "processed" && l.event.shownAfter?.[desk[side].key] !== l.event.shownBefore?.[desk[side].key]);
+            if (!pointer) problems.push("no pointer line after the click");
+            if (!activated) problems.push(`no activation switched ${side}`);
+            else if (pointer && pointer.at > activated.at) problems.push("the activation preceded the pointer");
+            if (s.focusedDisplay !== desk[side].key) problems.push(`the ${side} did not take focus`);
+            problems.push(...showsProblem(s, desk, side, 3), ...showsProblem(s, desk, peer, peer === "AW" ? 4 : desk.ai));
+            await settledFrames(t, wsNumber(s, 3).windows.map(w => w.windowID), "electron");
+            problems.push(...await devFrames(t, desk, side));
+            problems.push(...framesHeld(ctx.dockPeerFrames!, framesOn(desk, await windowFrames(t), peer), 1));
+            return verdictOf(problems, { expected: `pointer then activation on ${side}; Dev and Herdr there, ${peer} unchanged`, ok: `the ${side} Dock click selected Dev`, seenBy: "koko events and state, kh frames", tolerance: "±2 pt" });
           },
         },
       ],
     },
     {
-      text: "Laptop back to Ai",
+      text: "Back on the screen where I clicked the Dock",
       driver: "hotkey",
-      why: "I wanted Dev on the big screen, so the laptop goes back to Claude and Chrome.",
-      async run(t) {
-        await postKey(t, await readDesk(t), "ctrl+alt+cmd+b", { side: "MB" });
+      why: "I want the workspace I was using before I clicked GitHub Desktop.",
+      async run(t, ctx) {
+        if (ctx.dockSide) await postKey(t, await readDesk(t), "ctrl+alt+cmd+b", { side: ctx.dockSide });
       },
       checks: [
         {
-          name: "day02.c20 laptop-back",
-          expect: "the laptop shows Ai at 50/50 again and Dev is hidden",
-          async judge(t) {
-            await live(t).koko.waitState((s) => s.displays.some((d) => d.activeWorkspace === wsNumber(s, 1).id), "Ai shown", 3_000);
+          name: "day02.c20 back-after-dock",
+          expect: "Back on the clicked screen restores Ai on the laptop and Web on the big screen, with Dev hidden",
+          async judge(t, ctx) {
+            if (!ctx.dockSide) return unsure({ expected: "Back after the Dock click", actual: ctx.skip15 ?? "no click recorded", seenBy: "the Dock step" });
+            const desk = await readDesk(t);
+            await live(t).koko.waitState((s) => shownOn(s, desk, "MB")?.number === desk.ai && shownOn(s, desk, "AW")?.number === 4, "Ai and Web shown", 3_000);
             const s = await stateNow(t);
-            const desk = await readDesk(t, s);
-            await settledFrames(t, wsNumber(s, 1).windows.map((w) => w.windowID), "electron");
-            const problems = [...showsProblem(s, desk, "MB", 1), ...hiddenProblem(s, 3), ...(await aiHalves(t, desk))];
-            return verdictOf(problems, { expected: "MB shows Ai with c7's frames ±2/±4; Dev hidden", ok: "Ai on the laptop", seenBy, tolerance: "±4 pt" });
+            await settledFrames(t, wsNumber(s, desk.ai).windows.map((w) => w.windowID), "electron");
+            const problems = [...showsProblem(s, desk, "MB", desk.ai), ...showsProblem(s, desk, "AW", 4), ...hiddenProblem(s, 3), ...(await aiHalves(t, desk))];
+            return verdictOf(problems, { expected: `Back on ${ctx.dockSide}: Ai at 50/50 on MB, Web on AW, Dev hidden`, ok: "the previous workspace returned", seenBy, tolerance: "±4 pt" });
           },
         },
       ],
@@ -972,7 +984,7 @@ export default scenario<Ctx>({
       checks: [
         {
           name: "day02.c21 dev-back-on-aw",
-          expect: "the big screen shows Dev with every window where it was this morning, mapped back from the laptop, and Web is hidden",
+          expect: "the big screen shows Dev with every window where it was this morning, back at their AW placements, and Web is hidden",
           async judge(t) {
             await live(t).koko.waitState((s) => s.displays.find((d) => d.activeWorkspace === wsNumber(s, 3).id) !== undefined, "Dev shown", 3_000);
             const s = await stateNow(t);
@@ -991,5 +1003,5 @@ export default scenario<Ctx>({
     { name: "cmd-grave-chrome-only", text: "only Chrome gets ⌘`, posted to its pid" },
     { name: "never-quit", text: "GitHub Desktop, T3 Code and Herdr are never quit" },
   ],
-  leaves: `the ${midday.name} desk: Ai on the MacBook at 50/50 with its Focus variant, 2 hidden, Dev on the AW, 4 "Web" hidden with Chrome-B seated`,
+  leaves: `the ${midday.name} desk: Ai on the MacBook at 50/50 with its Focus variant, the initial AW workspace hidden, Dev on the AW, 4 "Web" hidden with Chrome-B seated`,
 });

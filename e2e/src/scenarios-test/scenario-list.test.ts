@@ -174,7 +174,7 @@ describe("day-02 and zones-01", () => {
       [
         "c1 focus-variant-full", "c2 peek-raises-only", "c3 back-to-halves", "c4 claude-forgotten", "c5 split-while-closed", "c6 claude-reseated", "c7 half-again",
         "c8 accidental-new", "c9 cancelled", "c10 web-on-aw", "c11 below-the-bar", "c12 chrome-b-full", "c13 two-chromes-nothing-moves", "c14 cmd-grave-shown-sibling",
-        "c15 desk-follows-on-aw", "c16 link-into-parked-chrome", "c17 cmd-grave-parked-sibling", "c18 back-to-docs", "c19 dock-click-shows-dev-on-macbook", "c20 laptop-back",
+        "c15 desk-follows-on-aw", "c16 link-into-parked-chrome", "c17 cmd-grave-parked-sibling", "c18 back-to-docs", "c19 dock-click-shows-dev", "c20 back-after-dock",
         "c21 dev-back-on-aw",
       ].map((n) => `day02.${n}`),
     );
@@ -203,7 +203,7 @@ describe("day-02 and zones-01", () => {
       ["app", "I click a link in Claude, then flip Chrome windows with ⌘`."],
       ["hotkey", "Back to the docs on the big screen."],
       ["click", "While reading the docs I click GitHub Desktop in the Dock."],
-      ["hotkey", "I wanted Dev on the big screen, so the laptop goes back to Claude and Chrome."],
+      ["hotkey", "I want the workspace I was using before I clicked GitHub Desktop."],
       ["hotkey", "Code goes back where it lives."],
     ]);
     const back = "The keyboard puts it back in its half.";
@@ -240,7 +240,7 @@ describe("day-02 and zones-01", () => {
       ["day02.c4 claude-forgotten", "docs/spec/windows-come-and-go.md#An app that quits: every window is forgotten"],
       ["day02.c16 link-into-parked-chrome", parked],
       ["day02.c17 cmd-grave-parked-sibling", parked],
-      ["day02.c19 dock-click-shows-dev-on-macbook", ".scratch/real-e2e/spec.md#Owner decisions"],
+      ["day02.c19 dock-click-shows-dev", ".scratch/real-e2e/spec.md#Owner decisions"],
     ]);
     expect(asBuilt(zones01)).toEqual([["zones01.c9 outer-edge-floats", "docs/spec/zone-resize.md#Resizing by an outer edge makes the window free"]]);
     // The lint resolves each one against the spec's headings.
@@ -359,7 +359,7 @@ describe("day-03 and displays-01", () => {
       ["day03.c6 short-drag-stays", String(/^#\d+ pointer\b/)],
     ]);
     expect(unchanged(displays01)).toEqual([
-      ["displays01.c5 focus-only", String(/^#\d+ switchToNumber 1\b/)],
+      ["displays01.c5 focus-only", String(/^#\d+ switchToNumber [12]\b/)],
       ["displays01.c6 border-on-aw", String(/^#\d+ activated\b/)],
       ["displays01.c9 desktop-click-focuses-aw", String(/^#\d+ pointer\b/)],
       ["displays01.c13 fits-at-two-thirds", String(/^#\d+ pointer\b/)],

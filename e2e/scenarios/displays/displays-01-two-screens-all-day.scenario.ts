@@ -181,9 +181,9 @@ async function aiProblems(t: T, desk: Desk, side: Side): Promise<string[]> {
   const s = await stateNow(t);
   const problems: string[] = [];
   const claude = roleWindow(s, "claude");
-  if (claude !== undefined && workspaceOf(s, claude.key)?.number === 1 && claude.placement === "zone") problems.push(...frameProblem(await axFrame(t, claude.windowID), Z(desk[side].d, desk.inset, half(0)), 4, "Claude"));
+  if (claude !== undefined && workspaceOf(s, claude.key)?.number === desk.ai && claude.placement === "zone") problems.push(...frameProblem(await axFrame(t, claude.windowID), Z(desk[side].d, desk.inset, half(0)), 4, "Claude"));
   const a = roleWindow(s, "chromeA", await titlesOf(t));
-  if (!inZone(s, a, 1, 2) || a === undefined) problems.push(`Chrome-A is ${placeOf(s, a)}`);
+  if (!inZone(s, a, desk.ai, 2) || a === undefined) problems.push(`Chrome-A is ${placeOf(s, a)}`);
   else problems.push(...frameProblem(await axFrame(t, a.windowID), Z(desk[side].d, desk.inset, half(1)), 2, "Chrome-A"));
   return problems;
 }
@@ -269,12 +269,12 @@ export default scenario<Ctx>({
   id: "displays-01",
   title: "Two screens all day: each switches on its own, a click on the big screen's desktop, Dev and the docs go down to the laptop and back",
   story:
-    "With the call desk: each screen switches on its own and back; ⌃⌥⌘1 only moves the keyboard; the border follows the keyboard; a click on the big screen's empty desktop makes it the screen a number switches; Dev moves down to the laptop by ⌃⌥⌘⇧→ for a review, where GitHub Desktop does not fit until the divider moves, and goes back up; a second docs window is floated, resized by a tool, swapped down to the laptop and back by koko swap, and re-parked when it shows itself while hidden.",
+    "With the call desk: each screen switches on its own and back; the Ai workspace hotkey only moves the keyboard; the border follows the keyboard; a click on the big screen's empty desktop makes it the screen a number switches; Dev moves down to the laptop by ⌃⌥⌘⇧→ for a review, where GitHub Desktop does not fit until the divider moves, and goes back up; a second docs window is floated, resized by a tool, swapped down to the laptop and back by koko swap, and re-parked when it shows itself while hidden.",
   catches:
-    "A switch on one screen that moves the other, ⌃⌥⌘1 that switches when it should only focus, a border on the wrong screen or around a free window, a desktop click that does not set the focused display, a workspace move that changes members or loses the keyboard, a window that does not fit and loops, a divider that misses its magnet, a tool's frame lost on a switch, a swap that cuts a wide window at the MacBook's edge, and a hidden window left peeking out.",
+    "A switch on one screen that moves the other, the Ai workspace hotkey that switches when it should only focus, a border on the wrong screen or around a free window, a desktop click that does not set the focused display, a workspace move that changes members or loses the keyboard, a window that does not fit and loops, a divider that misses its magnet, a tool's frame lost on a switch, a swap that cuts a wide window at the MacBook's edge, and a hidden window left peeking out.",
   tags: ["full"],
   start: after("day-03", twoScreens),
-  // Herdr, GitHub Desktop and WhatsApp move with the switches, and so does whatever the owner keeps in Workspace 2.
+  // Herdr, GitHub Desktop and WhatsApp move with the switches, and so does whatever the owner keeps in the AW’s initial workspace.
   mayMove: Object.values(catalog).map((r) => r.bundleId),
   context: () => ({}),
   steps: [
@@ -288,7 +288,7 @@ export default scenario<Ctx>({
         ctx.split = devSplit(desk.state);
         await focusWindow(t, desk, (await bindRole(t, "chromeA")).windowID, "MB");
         ctx.awBefore = framesOn(desk, await windowFrames(t), "AW");
-        ctx.ids = wsNumber(desk.state, 1).windows.map((w) => w.windowID);
+        ctx.ids = wsNumber(desk.state, desk.ai).windows.map((w) => w.windowID);
         ctx.mark = live(t).events.mark();
         await postKey(t, desk, "ctrl+alt+cmd+5", { side: "MB" });
       },
@@ -332,11 +332,11 @@ export default scenario<Ctx>({
           name: "displays01.c2 laptop-back",
           expect: "Ai is back on the laptop where it started, Call is parked, and the big screen did not move",
           async judge(t, ctx) {
-            await live(t).koko.waitState((s) => s.displays.some((d) => d.activeWorkspace === wsNumber(s, 1).id), "Ai shown", 3_000);
+            const desk = await readDesk(t);
+            await live(t).koko.waitState((s) => s.displays.some((d) => d.activeWorkspace === wsNumber(s, desk.ai).id), "Ai shown", 3_000);
             const s = await stateNow(t);
-            const desk = await readDesk(t, s);
-            await settledFrames(t, wsNumber(s, 1).windows.map((w) => w.windowID), "electron");
-            const problems = [...showsProblem(s, desk, "MB", 1), ...(await backAt(t, 1, ctx.start ?? new Map())), ...(await parkedProblems(t, desk, ctx.ids ?? [], "Call"))];
+            await settledFrames(t, wsNumber(s, desk.ai).windows.map((w) => w.windowID), "electron");
+            const problems = [...showsProblem(s, desk, "MB", desk.ai), ...(await backAt(t, desk.ai, ctx.start ?? new Map())), ...(await parkedProblems(t, desk, ctx.ids ?? [], "Call"))];
             problems.push(...framesHeld(ctx.awBefore ?? new Map(), framesOn(desk, await windowFrames(t), "AW"), 1));
             return verdictOf(problems, { expected: "MB shows Ai at its start frames ±2/±4; Call parked; AW frames ±1", ok: "the page is back", seenBy, tolerance: "±4 pt" });
           },
@@ -405,21 +405,21 @@ export default scenario<Ctx>({
         ctx.allBefore = await windowFrames(t);
         ctx.rev = await revision(t);
         ctx.mark = live(t).events.mark();
-        await postKey(t, desk, "ctrl+alt+cmd+1", { side: "AW" });
+        await postKey(t, desk, `ctrl+alt+cmd+${desk.ai}`, { side: "AW" });
         await pollFocus(t, desk, "MB");
       },
       checks: [
         {
           name: "displays01.c5 focus-only",
-          expect: "⌃⌥⌘1 for the workspace the laptop shows only moves the keyboard there: nothing switches or moves, and Chrome-A has the keyboard",
+          expect: "the Ai workspace hotkey for the workspace the laptop shows only moves the keyboard there: nothing switches or moves, and Chrome-A has the keyboard",
           kind: "unchanged",
-          handledBy: /^#\d+ switchToNumber 1\b/,
+          handledBy: /^#\d+ switchToNumber [12]\b/,
           async judge(t, ctx) {
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
-            const sw = shownChange(t, ctx.mark ?? 0, /^#\d+ switchToNumber 1\b/);
+            const sw = shownChange(t, ctx.mark ?? 0, new RegExp(`^#\\d+ switchToNumber ${desk.ai}\\b`));
             const problems: string[] = [];
-            if (sw.line === null) problems.push("no #n switchToNumber 1 line");
+            if (sw.line === null) problems.push(`no switchToNumber ${desk.ai} line`);
             else if (sw.changed.length > 0) problems.push(`the switch changed shown on ${sw.changed.join(", ")}`);
             problems.push(...framesHeld(ctx.allBefore ?? new Map(), await windowFrames(t), 1));
             const rev = await revision(t);
@@ -578,7 +578,7 @@ export default scenario<Ctx>({
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
             await settledFrames(t, wsNumber(s, 3).windows.map((w) => w.windowID), "electron");
-            const problems = [...showsProblem(s, desk, "AW", 3), ...showsProblem(s, desk, "MB", 1), ...(await backAt(t, 3, ctx.start ?? new Map()))];
+            const problems = [...showsProblem(s, desk, "AW", 3), ...showsProblem(s, desk, "MB", desk.ai), ...(await backAt(t, 3, ctx.start ?? new Map()))];
             problems.push(...framesHeld(ctx.mbBefore ?? new Map(), framesOn(desk, await windowFrames(t), "MB"), 1));
             return verdictOf(problems, { expected: "AW shows Dev at its start frames ±2/±4; MB shows Ai, frames ±1", ok: "code where I clicked", seenBy, tolerance: "±4 pt" });
           },
@@ -596,9 +596,9 @@ export default scenario<Ctx>({
         if (!(await pollFocus(t, desk, "AW"))) await focusWindow(t, desk, (await bindRole(t, "vscode")).windowID, "AW");
         const s = await stateNow(t);
         ctx.members11 = memberships(s);
-        ctx.ids = wsNumber(s, 1).windows.map((w) => w.windowID);
+        ctx.ids = wsNumber(s, desk.ai).windows.map((w) => w.windowID);
         ctx.before11 = new Map();
-        for (const n of [1, 3]) for (const w of wsNumber(s, n).windows) ctx.before11.set(w.windowID, await axFrame(t, w.windowID));
+        for (const n of [desk.ai, 3]) for (const w of wsNumber(s, n).windows) ctx.before11.set(w.windowID, await axFrame(t, w.windowID));
         const v = V(desk.MB.d, desk.inset);
         await kh.movePointer({ x: v.x + v.width / 2, y: v.y + v.height / 2 });
         const hud = await hudWatch(t, 4_000);
@@ -617,8 +617,8 @@ export default scenario<Ctx>({
             const desk = await readDesk(t, s);
             await settledFrames(t, wsNumber(s, 3).windows.map((w) => w.windowID), "electron");
             // A move is never a swap: what the MacBook showed is hidden, and the AW shows a hidden empty or a new workspace.
-            const problems = [...showsProblem(s, desk, "MB", 3), ...hiddenProblem(s, 1)];
-            if (shownOn(s, desk, "AW")?.number === 1) problems.push("the AW shows Ai");
+            const problems = [...showsProblem(s, desk, "MB", 3), ...hiddenProblem(s, desk.ai)];
+            if (shownOn(s, desk, "AW")?.number === desk.ai) problems.push("the AW shows Ai");
             problems.push(...membershipChanges(ctx.members11 ?? new Map(), memberships(s)).map((c) => `a membership changed: ${c}`));
             problems.push(...(await parkedProblems(t, desk, ctx.ids ?? [], "Ai")));
             problems.push(...(await devProblems(t, desk, "MB", ctx.split ?? 0.5)));
@@ -752,7 +752,7 @@ export default scenario<Ctx>({
         facts.push(`announced on: ${announcedSince(t, mark).join(", ") || "no screen"}`);
         // The MacBook's previous is Ai since step 11's move, so ⌃⌥⌘B there brings it back (displays spec, "Moving the shown workspace").
         await postKey(t, desk, "ctrl+alt+cmd+b", { side: "MB" });
-        await koko.waitState((x) => x.displays.find((d) => d.id === desk.MB.key)?.activeWorkspace === wsNumber(x, 1).id, "Ai shown on the MacBook", 3_000);
+        await koko.waitState((x) => x.displays.find((d) => d.id === desk.MB.key)?.activeWorkspace === wsNumber(x, desk.ai).id, "Ai shown on the MacBook", 3_000);
         ctx.c15 = { problems, facts };
       },
       checks: [
@@ -762,8 +762,8 @@ export default scenario<Ctx>({
           async judge(t, ctx) {
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
-            await settledFrames(t, [...wsNumber(s, 1).windows, ...wsNumber(s, 3).windows].map((w) => w.windowID), "electron");
-            const problems = [...(ctx.c15?.problems ?? ["not run"]), ...showsProblem(s, desk, "AW", 3), ...showsProblem(s, desk, "MB", 1), ...(await backAt(t, 1, ctx.before11 ?? new Map()))];
+            await settledFrames(t, [...wsNumber(s, desk.ai).windows, ...wsNumber(s, 3).windows].map((w) => w.windowID), "electron");
+            const problems = [...(ctx.c15?.problems ?? ["not run"]), ...showsProblem(s, desk, "AW", 3), ...showsProblem(s, desk, "MB", desk.ai), ...(await backAt(t, desk.ai, ctx.before11 ?? new Map()))];
             const facts = [...(ctx.c15?.facts ?? [])];
             // c14 left the divider at exactly 0.5: a Dev that started at 0.47 comes back at Halves, not at its old frames.
             if (ctx.split === 0.47) {
@@ -973,7 +973,7 @@ export default scenario<Ctx>({
           async judge(t, ctx) {
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
-            const problems = [...showsProblem(s, desk, "MB", WEB), ...showsProblem(s, desk, "AW", 1)];
+            const problems = [...showsProblem(s, desk, "MB", WEB), ...showsProblem(s, desk, "AW", desk.ai)];
             const cg = ctx.chromeC?.cg;
             const vMB = V(desk.MB.d, desk.inset);
             if (cg === undefined || ctx.trip === undefined) problems.push("no frame from before the trip");
@@ -1001,22 +1001,22 @@ export default scenario<Ctx>({
       checks: [
         {
           name: "displays01.c21 docs-back-up",
-          expect: "the second page is back where it was, past the laptop's right edge and not cut there, and Ai is back on the laptop",
+          expect: "the second page is back at its wide-screen frame, beyond the width of the laptop and not clipped, and Ai is back on the laptop",
           async judge(t, ctx) {
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
-            const problems = [...showsProblem(s, desk, "AW", WEB), ...showsProblem(s, desk, "MB", 1)];
+            const problems = [...showsProblem(s, desk, "AW", WEB), ...showsProblem(s, desk, "MB", desk.ai)];
             const cg = ctx.chromeC?.cg;
             if (cg === undefined || ctx.trip === undefined) problems.push("no frame from before the trip");
             else {
               const f = (await settledFrames(t, [cg], "native")).frames.get(cg);
               problems.push(...frameProblem(f, ctx.trip, 2, "Chrome-C"));
-              const right = desk.MB.d.frame.x + desk.MB.d.frame.w;
-              if (f !== undefined && f.x + f.width <= right) problems.push(`Chrome-C's right edge ${f.x + f.width} is not past the MacBook's ${right}: cut there (DWG-15, bug #19)`);
+              const laptopWidth = desk.MB.d.frame.w;
+              if (f && f.x + f.width - desk.AW.d.frame.x <= laptopWidth) problems.push(`Chrome-C's right edge on the AW does not extend beyond the laptop width ${laptopWidth} (DWG-15, bug #19)`);
             }
-            await settledFrames(t, wsNumber(s, 1).windows.map((w) => w.windowID), "electron");
+            await settledFrames(t, wsNumber(s, desk.ai).windows.map((w) => w.windowID), "electron");
             problems.push(...(await aiProblems(t, desk, "MB")));
-            return verdictOf(problems, { expected: "Chrome-C at its frame from before the trip ±2, its right edge past the MacBook's; Ai back on the MacBook ±2/±4", ok: "the docs are back up", seenBy, tolerance: "±2 pt" });
+            return verdictOf(problems, { expected: "Chrome-C at its frame from before the trip ±2, its right edge on the AW beyond the laptop width; Ai back on the MacBook ±2/±4", ok: "the docs are back up", seenBy, tolerance: "±2 pt" });
           },
         },
       ],

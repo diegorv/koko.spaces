@@ -26,6 +26,7 @@ import {
   postKey,
   processedSince,
   readDesk,
+  expectedLabel,
   rectOf,
   roleWindow,
   ROLES,
@@ -103,7 +104,7 @@ async function parkedProblems(t: T, desk: Desk, ids: number[], what: string): Pr
 const switchesSince = (t: T, mark: number): string[] =>
   processedSince(t, mark, /^#\d+ /).flatMap((l) => (l.event.type === "processed" && l.event.shownBefore !== undefined && !Bun.deepEquals(l.event.shownBefore, l.event.shownAfter) ? [l.message] : []));
 
-/** The status item's label for the workspaces shown, MacBook first (P06 may hide it). */
+/** The status item's label for the workspaces shown, main display first (P06 may hide it). */
 async function labelProblems(t: T, want: string): Promise<{ problems: string[]; fact?: string }> {
   const labels = (await live(t).desktop.menu()).labels;
   if (labels.length === 0) return { problems: [], fact: "the status item's label is not readable (P06)" };
@@ -176,13 +177,16 @@ async function tabStrip(t: T, cg: number): Promise<{ x: number; y: number } | nu
   }
 }
 
-/** x clamped into the span the MacBook and the AW share, so a drag crosses their common edge (D4 driver needs). */
-function sharedX(desk: Desk, x: number): number {
-  const mb = desk.MB.d.frame;
-  const aw = desk.AW.d.frame;
-  const lo = Math.max(mb.x, aw.x) + 20;
-  const hi = Math.min(mb.x + mb.w, aw.x + aw.w) - 20;
-  return Math.min(Math.max(x, lo), hi);
+/** Place Chrome's title near the laptop's top edge so the dropped window still belongs to Ai.
+ * With an AW above, its screen can receive the pointer beyond that edge. With the AW beside
+ * the laptop, stay on the panel and let the bar clamp the window after mouse-up. */
+function shortDragTarget(desk: Desk, from: { x: number; y: number }, frame: Rect) {
+  const mb = desk.MB.d.frame, aw = desk.AW.d.frame;
+  const overlapLeft = Math.max(mb.x, aw.x), overlapRight = Math.min(mb.x + mb.w, aw.x + aw.w);
+  const acrossTop = aw.y + aw.h === mb.y && overlapRight - overlapLeft > 40;
+  const x = acrossTop ? Math.min(Math.max(from.x, overlapLeft + 20), overlapRight - 20) : from.x;
+  const y = acrossTop ? Math.max(mb.y - 150, mb.y + from.y - frame.y - frame.height / 2 + 2) : mb.y + 1;
+  return { x, y };
 }
 
 export default scenario<Ctx>({
@@ -194,30 +198,30 @@ export default scenario<Ctx>({
     "A new workspace on the display the keyboard is not on, a typed name that does not replace the suggestion, a window brought in while building that is left behind, a short drag that leaves Chrome over the bar or changes its seat, a cross-display drop that misses the zone, a send home that does not take the seat or moves the keyboard, a send back that loses the window's size, and fast alternation that leaves a window of a hidden workspace on screen or the keyboard on a parked window.",
   tags: ["day", "full"],
   start: after("day-02", midday),
-  // WhatsApp, Herdr and GitHub Desktop move with the switches, and so does whatever the owner keeps in Workspace 2.
+  // WhatsApp, Herdr and GitHub Desktop move with the switches, and so does whatever the owner keeps in the AW’s initial workspace.
   mayMove: Object.values(catalog).map((r) => r.bundleId),
   context: () => ({}),
   steps: [
     {
-      text: "WhatsApp waits in workspace 2",
+      text: "WhatsApp waits in the AW’s initial workspace",
       driver: "cli",
       why: "Like every morning, WhatsApp sits in the other workspace until a call.",
       async run(t, ctx) {
+        const desk = await readDesk(t);
         ctx.start = await startFrames(t);
         const wa = await appWindow(t, "day-03", "whatsapp");
         const s = await stateNow(t);
         const home = workspaceOf(s, wa.key);
-        const hidden = home !== undefined && !s.displays.some((d) => d.activeWorkspace === home.id);
-        if (!hidden) {
-          await sent(t, 2, wa.key);
-          ctx.sent1 = `WhatsApp was in workspace ${home?.number ?? home?.name}, sent to 2 by koko send`;
+        if (home?.number !== desk.spare) {
+          await sent(t, desk.spare, wa.key);
+          ctx.sent1 = `WhatsApp was in workspace ${home?.number ?? home?.name}, sent to ${desk.spare} by koko send`;
           t.note(ctx.sent1);
         }
       },
       checks: [
         {
           name: "day03.c1 whatsapp-waiting",
-          expect: "WhatsApp is in workspace 2, which is hidden, and its window is parked",
+          expect: "WhatsApp is in the AW’s initial workspace, which is hidden, and its window is parked",
           async judge(t, ctx) {
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
@@ -225,10 +229,10 @@ export default scenario<Ctx>({
             const problems: string[] = [];
             if (wa === undefined) problems.push("no WhatsApp window in koko state");
             else {
-              if (workspaceOf(s, wa.key)?.number !== 2) problems.push(`WhatsApp is ${placeOf(s, wa)}`);
-              problems.push(...hiddenProblem(s, 2), ...(await parkedProblems(t, desk, [wa.windowID], "WhatsApp")));
+              if (workspaceOf(s, wa.key)?.number !== desk.spare) problems.push(`WhatsApp is ${placeOf(s, wa)}`);
+              problems.push(...hiddenProblem(s, desk.spare), ...(await parkedProblems(t, desk, [wa.windowID], "WhatsApp")));
             }
-            return verdictOf(problems, { expected: "WhatsApp a member of workspace 2; 2 hidden; WhatsApp parked", ok: "waiting in 2", seenBy, facts: ctx.sent1 === undefined ? [] : [ctx.sent1] });
+            return verdictOf(problems, { expected: "WhatsApp a member of the hidden initial AW workspace; WhatsApp parked", ok: "waiting in the spare workspace", seenBy, facts: ctx.sent1 === undefined ? [] : [ctx.sent1] });
           },
         },
       ],
@@ -297,7 +301,7 @@ export default scenario<Ctx>({
       checks: [
         {
           name: "day03.c3 named-call",
-          expect: 'workspace 5 is "Call", the build panel is at the top of the big screen, and the menu bar reads "1 | 5"',
+          expect: 'workspace 5 is "Call", the build panel is at the top of the big screen, and the menu bar lists Ai and Call in display order',
           async judge(t, ctx) {
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
@@ -308,10 +312,10 @@ export default scenario<Ctx>({
             if (panel?.frame === null || panel === undefined) problems.push("no Build mode window with a frame");
             else problems.push(...placementMisses(rectOf(panel.frame), K(desk.AW.d), "panel"));
             // "1 Ai | 5 Call" is 13 characters, so numbers only (R2 B10).
-            const label = await labelProblems(t, "koko.spaces, 1 | 5");
+            const label = await labelProblems(t, expectedLabel(desk, [desk.ai, "Ai"], [5, "Call"]));
             problems.push(...label.problems);
             const facts = [ctx.typing3, label.fact].filter((x): x is string => typeof x === "string");
-            return verdictOf(problems, { expected: '5 "Call"; "Build mode" at panelTop(K(AW)) centred ±2; "koko.spaces, 1 | 5"', ok: "named Call, the panel open", seenBy: "koko state, kh windows controls and the status item", tolerance: "±2 pt", facts });
+            return verdictOf(problems, { expected: '5 "Call"; "Build mode" at panelTop(K(AW)) centred ±2; the main-first status label', ok: "named Call, the panel open", seenBy: "koko state, kh windows controls and the status item", tolerance: "±2 pt", facts });
           },
         },
       ],
@@ -330,7 +334,7 @@ export default scenario<Ctx>({
       checks: [
         {
           name: "day03.c4 whatsapp-brought-in",
-          expect: "no display switches; WhatsApp is a free member of Call on the big screen, almost all inside it, and workspace 2 no longer lists it",
+          expect: "no display switches; WhatsApp is a free member of Call on the big screen, almost all inside it, and the AW’s initial workspace no longer lists it",
           kind: "unchanged",
           handledBy: /^#\d+ activated\b/,
           async judge(t, ctx) {
@@ -347,8 +351,8 @@ export default scenario<Ctx>({
               const inside = (Math.max(0, Math.min(f.x + f.width, v.x + v.width) - Math.max(f.x, v.x)) * Math.max(0, Math.min(f.y + f.height, v.y + v.height) - Math.max(f.y, v.y))) / (f.width * f.height);
               if (!(inside >= 0.95)) problems.push(`only ${(inside * 100).toFixed(1)} % of WhatsApp is inside V(AW)`);
             }
-            if (wsNumber(s, 2).windows.some((w) => w.bundleId === whatsappBundle)) problems.push("workspace 2 still lists WhatsApp");
-            return verdictOf(problems, { expected: "no shown change; WhatsApp free in Call, display AW, ≥ 95 % inside V(AW); not in workspace 2", ok: "brought in", seenBy: "koko's events log, koko state and kh windows frame" });
+            if (wsNumber(s, desk.spare).windows.some((w) => w.bundleId === whatsappBundle)) problems.push("the AW’s initial workspace still lists WhatsApp");
+            return verdictOf(problems, { expected: "no shown change; WhatsApp free in Call, display AW, ≥ 95 % inside V(AW); not in the AW’s initial workspace", ok: "brought in", seenBy: "koko's events log, koko state and kh windows frame" });
           },
         },
       ],
@@ -407,13 +411,9 @@ export default scenario<Ctx>({
           return;
         }
         ctx.grab6 = from;
-        // 150 pt above the MacBook's top, or less, so the window's centre stays on the MacBook.
-        const f = await axFrame(t, chromeA.windowID);
-        const top = desk.MB.d.frame.y;
-        const offset = from.y - f.y;
-        const y = Math.max(top - 150, top + offset - f.height / 2 + 2);
+        const to = shortDragTarget(desk, from, await axFrame(t, chromeA.windowID));
         try {
-          const drag = await kh.drag({ window: chromeA.windowID, from, to: { x: sharedX(desk, from.x), y }, kind: "move", shift: "hold", watchPid: await kokoPid(t) });
+          const drag = await kh.drag({ window: chromeA.windowID, from, to, kind: "move", shift: "hold", watchPid: await kokoPid(t) });
           ctx.d6 = { drag, mark };
         } catch (e) {
           ctx.d6 = { skip: `not exercised: ${message(e)}`, mark };
@@ -441,7 +441,7 @@ export default scenario<Ctx>({
             const problems: string[] = [];
             if (a === undefined) problems.push("no Chrome-A window");
             else {
-              if (workspaceOf(s, a.key)?.number !== 1 || a.placement !== "free") problems.push(`Chrome-A is ${placeOf(s, a)}, not free in Ai`);
+              if (workspaceOf(s, a.key)?.number !== desk.ai || a.placement !== "free") problems.push(`Chrome-A is ${placeOf(s, a)}, not free in Ai`);
               if (a.display !== desk.MB.key) problems.push(`Chrome-A's display is ${a.display}, not the MacBook`);
               const f = await axFrame(t, a.windowID);
               const dropped = d.drag.droppedFrame;
@@ -449,7 +449,7 @@ export default scenario<Ctx>({
               if (dropped === null) problems.push("kh reported no dropped frame");
               else if (Math.abs(f.x - dropped.x) > 2 || Math.abs(f.width - dropped.w) > 2) problems.push(`Chrome-A's x and width are ${f.x}, ${f.width}, not the dropped ${dropped.x}, ${dropped.w} ±2`);
             }
-            problems.push(...seatProblem(wsNumber(s, 1), 2, [chromeBundle]));
+            problems.push(...seatProblem(wsNumber(s, desk.ai), 2, [chromeBundle]));
             return verdictOf(problems, { expected, ok: "stayed on the laptop, below the bar, the seat kept, as built", seenBy: "kh mouse drag, koko state and kh windows frame", tolerance: "±2 pt", facts: ctx.grab6 === undefined ? [] : [`grabbed at (${ctx.grab6.x}, ${ctx.grab6.y})`] });
           },
         },
@@ -468,17 +468,16 @@ export default scenario<Ctx>({
         await kh.focus(chromeA.windowID);
         const from = await tabStrip(t, chromeA.windowID);
         const v = V(desk.AW.d, desk.inset);
-        const to = { x: v.x + 0.25 * v.width, y: v.y + 0.5 * v.height };
+        const mb = desk.MB.d.frame;
+        const overlapTop = Math.max(mb.y, v.y), overlapBottom = Math.min(mb.y + mb.h, v.y + v.height);
+        const y = overlapBottom > overlapTop ? (overlapBottom + overlapTop) / 2 : v.y + v.height / 2;
+        const to = { x: v.x + v.width / 4, y };
         if (from === null) ctx.fallback7 = "cross-display drag not exercised: no safe point on Chrome's tab strip (P07)";
         else {
           const mark = events.mark();
           try {
-            // kh moves in a straight line; Chrome's tab strip sits inside the span both displays share, so the path
-            // crosses the common edge there (D4 driver needs). Where it crossed is a fact.
             await kh.drag({ window: chromeA.windowID, from, to, kind: "move", watchPid: await kokoPid(t) });
-            const top = desk.MB.d.frame.y;
-            const at = from.x + ((to.x - from.x) * (from.y - top)) / (from.y - to.y);
-            t.note(`the drag crossed the MacBook's top edge at x ${at.toFixed(0)}${sharedX(desk, at) === at ? "" : ", outside the span both displays share"}`);
+            t.note(`dragged from (${from.x}, ${from.y}) to the AW's left half at (${to.x}, ${to.y})`);
             await events.waitFor(/^#\d+ pointer\b/, { after: mark, capMs: 3_000 });
           } catch (e) {
             ctx.fallback7 = `cross-display drag not exercised: ${message(e)}`;
@@ -495,7 +494,7 @@ export default scenario<Ctx>({
       checks: [
         {
           name: "day03.c7 chrome-crossed",
-          expect: "Chrome fills Call's left half on the big screen, seating nothing there; Ai has no Chrome left and Claude does not move; the menu bar still reads 1 | 5",
+          expect: "Chrome fills Call's left half on the big screen, seating nothing there; Ai has no Chrome left and Claude does not move; the menu bar still lists Ai and Call",
           async judge(t, ctx) {
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
@@ -508,14 +507,14 @@ export default scenario<Ctx>({
             }
             // Outside build mode a drop seats nothing (owner decision on Issue 10).
             problems.push(...seatProblem(wsNumber(s, CALL), 1, []));
-            if (wsNumber(s, 1).windows.some((w) => w.bundleId === chromeBundle)) problems.push("Ai still holds a Chrome window");
+            if (wsNumber(s, desk.ai).windows.some((w) => w.bundleId === chromeBundle)) problems.push("Ai still holds a Chrome window");
             const claude = roleWindow(s, "claude");
             if (claude !== undefined && ctx.claudeBefore !== undefined) problems.push(...frameProblem(await axFrame(t, claude.windowID), ctx.claudeBefore, 4, "Claude"));
-            const label = await labelProblems(t, "koko.spaces, 1 | 5");
+            const label = await labelProblems(t, expectedLabel(desk, [desk.ai, "Ai"], [5, "Call"]));
             problems.push(...label.problems);
             const shots = [await shotOf(t, "day03-c7-macbook", desk, "MB"), await shotOf(t, "day03-c7-aw", desk, "AW")].filter((x): x is string => x !== undefined);
             const v = verdictOf(problems, {
-              expected: `Chrome-A in Call zone 1 at Z(AW, Halves 1) ±2, display AW; Call zone 1 seats []; no Chrome in Ai, Claude ±4; "koko.spaces, 1 | 5"`,
+              expected: `Chrome-A in Call zone 1 at Z(AW, Halves 1) ±2, display AW; Call zone 1 seats []; no Chrome in Ai, Claude ±4; the main-first status label`,
               ok: "the shared page is on the big screen",
               seenBy,
               tolerance: "±2 pt",
@@ -528,7 +527,7 @@ export default scenario<Ctx>({
       ],
     },
     {
-      text: "The call ends: Chrome goes home with ⌃⌥⌘⇧1",
+      text: "The call ends: Chrome goes home with the send-to-Ai hotkey",
       driver: "hotkey",
       why: "After the call the page goes back to the laptop, by its workspace number.",
       async run(t, ctx) {
@@ -536,8 +535,8 @@ export default scenario<Ctx>({
         const chromeA = await bindRole(t, "chromeA");
         await focusWindow(t, desk, chromeA.windowID, "AW");
         ctx.mark = live(t).events.mark();
-        await postKey(t, desk, "ctrl+alt+cmd+shift+1", { side: "AW", window: chromeA.windowID });
-        await live(t).koko.waitState((s) => workspaceOf(s, roleWindow(s, "chromeA")?.key ?? -1)?.number === 1, "Chrome-A in Ai", 3_000);
+        await postKey(t, desk, `ctrl+alt+cmd+shift+${desk.ai}`, { side: "AW", window: chromeA.windowID });
+        await live(t).koko.waitState((s) => workspaceOf(s, roleWindow(s, "chromeA")?.key ?? -1)?.number === desk.ai, "Chrome-A in Ai", 3_000);
       },
       checks: [
         {
@@ -549,7 +548,7 @@ export default scenario<Ctx>({
             const a = roleWindow(s, "chromeA", await titlesOf(t));
             const problems: string[] = [];
             // Ai still seats Chrome (c6), so the send takes the seat's zone (owner decision on Issue 10).
-            if (!inZone(s, a, 1, 2) || a === undefined) problems.push(`Chrome-A is ${placeOf(s, a)}, not in Ai zone 2`);
+            if (!inZone(s, a, desk.ai, 2) || a === undefined) problems.push(`Chrome-A is ${placeOf(s, a)}, not in Ai zone 2`);
             else problems.push(...frameProblem((await settledFrames(t, [a.windowID], "native")).frames.get(a.windowID), Z(desk.MB.d, desk.inset, half(1)), 2, "Chrome-A"));
             const front = await live(t).kh.focused();
             if (front.bundle !== whatsappBundle) problems.push(`${front.bundle ?? "nothing"} has the keyboard, not WhatsApp`);
@@ -581,12 +580,12 @@ export default scenario<Ctx>({
         await sent(t, CALL, chromeA.key);
         const mid = memberships(await stateNow(t));
         const midChanges = membershipChanges(before, mid);
-        if (!Bun.deepEquals(midChanges, [`window ${chromeA.key}: 1 → ${CALL}`])) problems.push(`the send changed ${midChanges.join(", ") || "nothing"}`);
+        if (!Bun.deepEquals(midChanges, [`window ${chromeA.key}: ${desk.ai} → ${CALL}`])) problems.push(`the send changed ${midChanges.join(", ") || "nothing"}`);
         // The send back goes right after the crossing (bug #8, D4 S-D4-05), so the AW frame is one unwaited read, kept as a fact.
         facts.push(`Chrome-A on the AW at ${rectText(await axFrame(t, chromeA.windowID))} when the send back went`);
         await focusWindow(t, desk, chromeA.windowID, "AW");
-        await postKey(t, desk, "ctrl+alt+cmd+shift+1", { side: "AW", window: chromeA.windowID });
-        await koko.waitState((s) => inZone(s, roleWindow(s, "chromeA"), 1, 2), "Chrome-A in Ai zone 2", 3_000);
+        await postKey(t, desk, `ctrl+alt+cmd+shift+${desk.ai}`, { side: "AW", window: chromeA.windowID });
+        await koko.waitState((s) => inZone(s, roleWindow(s, "chromeA"), desk.ai, 2), "Chrome-A in Ai zone 2", 3_000);
         const end = membershipChanges(before, memberships(await stateNow(t)));
         if (end.length > 0) problems.push(`after the send back the members differ: ${end.join(", ")}`);
         ctx.c9 = { problems, facts };
@@ -600,7 +599,7 @@ export default scenario<Ctx>({
             const desk = await readDesk(t, s);
             const a = roleWindow(s, "chromeA", await titlesOf(t));
             const problems = [...(ctx.c9?.problems ?? ["not run"])];
-            if (!inZone(s, a, 1, 2) || a === undefined) problems.push(`Chrome-A is ${placeOf(s, a)}, not in Ai zone 2`);
+            if (!inZone(s, a, desk.ai, 2) || a === undefined) problems.push(`Chrome-A is ${placeOf(s, a)}, not in Ai zone 2`);
             else {
               const f = (await settledFrames(t, [a.windowID], "native")).frames.get(a.windowID);
               problems.push(...frameProblem(f, Z(desk.MB.d, desk.inset, half(1)), 2, "Chrome-A"));
@@ -608,7 +607,7 @@ export default scenario<Ctx>({
             }
             if (s.focusedDisplay !== desk.AW.key) problems.push(`focusedDisplay ${s.focusedDisplay}, not the AW`);
             return verdictOf(problems, {
-              expected: "only Chrome-A's membership changes, 1 → 5 → 1; sent back at once, right after the crossing; back in Ai zone 2 at Z(MB, Halves 2) ±2 (the seat stays); on screen; focusedDisplay AW",
+              expected: "only Chrome-A's membership changes, Ai → Call → Ai; sent back at once, right after the crossing; back in Ai zone 2 at Z(MB, Halves 2) ±2 (the seat stays); on screen; focusedDisplay AW",
               ok: "sent straight back",
               seenBy,
               tolerance: "±2 pt",
@@ -637,9 +636,9 @@ export default scenario<Ctx>({
             const desk = await readDesk(t, s);
             const a = roleWindow(s, "chromeA", await titlesOf(t));
             const problems: string[] = [];
-            if (!inZone(s, a, 1, 2) || a === undefined) problems.push(`Chrome-A is ${placeOf(s, a)}`);
+            if (!inZone(s, a, desk.ai, 2) || a === undefined) problems.push(`Chrome-A is ${placeOf(s, a)}`);
             else problems.push(...frameProblem((await settledFrames(t, [a.windowID], "native")).frames.get(a.windowID), Z(desk.MB.d, desk.inset, half(1)), 2, "Chrome-A"));
-            problems.push(...seatProblem(wsNumber(s, 1), 2, [chromeBundle]));
+            problems.push(...seatProblem(wsNumber(s, desk.ai), 2, [chromeBundle]));
             return verdictOf(problems, { expected: `Chrome-A at Z(MB, Halves 2) ±2; Ai zone 2 seats [${chromeBundle}]`, ok: "beside Claude", seenBy, tolerance: "±2 pt" });
           },
         },
@@ -661,16 +660,16 @@ export default scenario<Ctx>({
       checks: [
         {
           name: "day03.c11 back-to-dev",
-          expect: "the big screen shows Dev where it was this morning, WhatsApp is parked, and the menu bar reads 1 Ai | 3 Dev",
+          expect: "the big screen shows Dev where it was this morning, WhatsApp is parked, and the menu bar lists Ai and Dev",
           async judge(t, ctx) {
             await live(t).koko.waitState((s) => s.displays.some((d) => d.activeWorkspace === wsNumber(s, 3).id), "Dev shown", 3_000);
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
             await settledFrames(t, wsNumber(s, 3).windows.map((w) => w.windowID), "electron");
             const problems = [...showsProblem(s, desk, "AW", 3), ...(await devFrames(t, desk)), ...(await parkedProblems(t, desk, ctx.waIds ?? [], "Call"))];
-            const label = await labelProblems(t, "koko.spaces, 1 Ai | 3 Dev");
+            const label = await labelProblems(t, expectedLabel(desk, [desk.ai, "Ai"], [3, "Dev"]));
             problems.push(...label.problems);
-            return verdictOf(problems, { expected: 'AW shows Dev at morning\'s frames ±2/±4; WhatsApp parked; "koko.spaces, 1 Ai | 3 Dev"', ok: "back to code", seenBy: "koko state, kh windows frame and the status item", tolerance: "±4 pt", facts: label.fact === undefined ? [] : [label.fact] });
+            return verdictOf(problems, { expected: 'AW shows Dev at morning\'s frames ±2/±4; WhatsApp parked; the main-first status label', ok: "back to code", seenBy: "koko state, kh windows frame and the status item", tolerance: "±4 pt", facts: label.fact === undefined ? [] : [label.fact] });
           },
         },
       ],
@@ -696,7 +695,7 @@ export default scenario<Ctx>({
           ctx.hops.push({ to: to === "whatsapp" ? "WhatsApp" : "Claude", line: line?.message ?? null, awMoved });
         }
         const s = await stateNow(t);
-        await settledFrames(t, wsNumber(s, 1).windows.map((w) => w.windowID), "electron");
+        await settledFrames(t, wsNumber(s, desk.ai).windows.map((w) => w.windowID), "electron");
       },
       checks: [
         {
@@ -709,7 +708,7 @@ export default scenario<Ctx>({
             if (hops === undefined) return info({ expected, actual: "not run", seenBy });
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
-            const problems = [...showsProblem(s, desk, "MB", 1), ...hiddenProblem(s, CALL), ...(await aiHalves(t, desk))];
+            const problems = [...showsProblem(s, desk, "MB", desk.ai), ...hiddenProblem(s, CALL), ...(await aiHalves(t, desk))];
             const wa = roleWindow(s, "whatsapp");
             if (wa !== undefined) problems.push(...(await parkedProblems(t, desk, [wa.windowID], "WhatsApp")));
             const front = await live(t).kh.focused();

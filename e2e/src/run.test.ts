@@ -289,21 +289,26 @@ describe("run", () => {
     expect(h.mac.logStreams.map((s) => s.stopped)).toEqual([true]);
   });
 
-  test("the catalogue refuses the captured AW-main desk before the run touches it", async () => {
+  for (const mirrored of [false, true]) test(`the captured AW-main desk is admitted only with distinct screens (mirrored=${mirrored})`, async () => {
     const mac = new FakeMac();
     const desk = deskState();
     const [mb, aw] = desk.displays;
-    Object.assign(mb!, { isMain: false, name: "Built-in Retina Display" });
-    Object.assign(aw!, { isMain: true, name: "AW2724HF" });
+    Object.assign(mb!, { frame: { x: mirrored ? 0 : -1470, y: mirrored ? 0 : 711, width: 1470, height: 956 }, isMain: false, name: "Built-in Retina Display" });
+    Object.assign(aw!, { frame: { x: 0, y: 0, width: 1920, height: 1080 }, isMain: true, name: "AW2724HF" });
     mac.koko.state = () => JSON.stringify(desk);
-    const displays = khDisplays.map((d) => ({ ...d, main: !d.main, frame: { ...d.frame, x: d.main ? -1470 : 0, y: d.main ? 711 : 0 } }));
+    const displays = khDisplays.map((d) => ({ ...d, main: !d.main, frame: { ...d.frame, x: d.main && !mirrored ? -1470 : 0, y: d.main && !mirrored ? 711 : 0 } }));
     const h = setup(mac, (a) => a[1] === "displays" ? answered(JSON.stringify({ displays })) : undefined);
     let entered = false;
     h.deps.loadScenarios = async () => [{ file: "fixture", scenario: scenario({
       id: "build-01", title: "Catalogue fixture", tags: [], story: "", catches: "", start: fresh(), never: [], leaves: "", mayMove: [], context: () => ({}),
       steps: [{ text: "enter", driver: "none", why: "", run: async () => { entered = true; }, checks: [] }],
     }) }];
-    expect(await main(["--only", "build-01"], { E2E_LIVE: "1" }, h.deps)).toBe(2);
+    expect(await main(["--only", "build-01"], { E2E_LIVE: "1" }, h.deps)).toBe(mirrored ? 2 : 0);
+    if (!mirrored) {
+      expect(entered).toBe(true);
+      expect(h.requests.some(({ cmd }) => cmd[0] === "displayplacer")).toBe(false);
+      return;
+    }
     expect(h.err.join("\n")).toContain("AW2724HF");
     expect(h.err.join("\n")).toContain("MacBook");
     expect(entered).toBe(false);

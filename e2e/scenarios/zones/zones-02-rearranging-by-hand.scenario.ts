@@ -22,6 +22,7 @@ import {
   placeOf,
   postKey,
   readDesk,
+  expectedLabel,
   rectOf,
   revision,
   roleWindow,
@@ -92,7 +93,7 @@ async function parkedProblems(t: T, desk: Desk, ids: number[], what: string): Pr
   return out;
 }
 
-/** The status item's label for the workspaces shown, MacBook first (P06 may hide it). */
+/** The status item's label for the workspaces shown, main display first (P06 may hide it). */
 async function labelProblems(t: T, want: string): Promise<{ problems: string[]; fact?: string }> {
   const labels = (await live(t).desktop.menu()).labels;
   if (labels.length === 0) return { problems: [], fact: "the status item's label is not readable (P06)" };
@@ -248,7 +249,7 @@ export default scenario<Ctx>({
       checks: [
         {
           name: "zones02.c1 term-ready",
-          expect: 'workspace 7 "Term" shows on the laptop with the terminal and the editor free where they were set, Notes is parked, and the menu bar reads 7 | 3',
+          expect: 'workspace 7 "Term" shows on the laptop with the terminal and the editor free where they were set, Notes is parked, and the menu bar lists Term and Dev in display order',
           async judge(t, ctx) {
             const s = await stateNow(t);
             const desk = await readDesk(t, s);
@@ -261,9 +262,9 @@ export default scenario<Ctx>({
               else if (want !== undefined) problems.push(...frameProblem(await axFrame(t, k.windowID), want, tol, what));
             }
             problems.push(...(await parkedProblems(t, desk, ctx.notesIds ?? [], "Notes")));
-            const label = await labelProblems(t, "koko.spaces, 7 | 3");
+            const label = await labelProblems(t, expectedLabel(desk, [7, "Term"], [3, "Dev"]));
             problems.push(...label.problems);
-            return verdictOf(problems, { expected: '7 "Term" shown on the MB; k1 and v4 free at their set frames ±2/±4; Notes parked; "koko.spaces, 7 | 3"', ok: "the side task is ready", seenBy: "koko state, kh windows frame and the status item", tolerance: "±4 pt", facts: label.fact === undefined ? [] : [label.fact] });
+            return verdictOf(problems, { expected: '7 "Term" shown on the MB; k1 and v4 free at their set frames ±2/±4; Notes parked; the main-first status label', ok: "the side task is ready", seenBy: "koko state, kh windows frame and the status item", tolerance: "±4 pt", facts: label.fact === undefined ? [] : [label.fact] });
           },
         },
       ],
