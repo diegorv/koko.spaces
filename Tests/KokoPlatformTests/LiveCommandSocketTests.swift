@@ -183,7 +183,7 @@ struct LiveCommandSocketTests {
         await file.finish()
 
         #expect(result == .reply(reply))
-        let data = try #require(try EventLogFile.read(at: folder.appending(path: "events.jsonl")))
+        let data = try #require(try EventLogFile.read(folder: folder))
         let records = EventLogRecord.records(in: data)
         #expect(records.map(\.category) == [.socket])
         #expect(records.first?.text.hasPrefix("rename -> no_such_workspace rev 812:58 wait ") == true)

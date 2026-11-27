@@ -25,7 +25,7 @@ package final class LiveCommandSocketServer {
     private let handler: @MainActor (CommandRequest) async -> CommandReply
     private let idleTimeout: Duration
     /// Where the `socket` lines (`CommandLogLine`) go: the unified log and,
-    /// from the app, `events.jsonl`. The lifecycle lines use `logger` alone.
+    /// from the app, the event log files. The lifecycle lines use `logger` alone.
     private let requestLog: EventLog
     /// The write end of the pipe that wakes the listening thread; nil while
     /// the server does not listen.

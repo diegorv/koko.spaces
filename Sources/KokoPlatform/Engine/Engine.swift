@@ -79,7 +79,7 @@ package final class Engine {
     @ObservationIgnored let services: [any Service]
     @ObservationIgnored let effectDispatcher: EffectDispatcher
     @ObservationIgnored let hud: any HUD
-    /// Where the `events` lines go: the unified log and, from the app, `events.jsonl`.
+    /// Where the `events` lines go: the unified log and, from the app, the event log files.
     @ObservationIgnored package let eventLog: EventLog
     /// The clock observation times are read from.
     @ObservationIgnored let scheduler: any Scheduler

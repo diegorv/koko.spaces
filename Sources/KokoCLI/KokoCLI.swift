@@ -6,7 +6,7 @@ import KokoPlatform
 /// asks the running app over the command socket first and falls back to the
 /// installed app's `state.json`, which it never writes, when koko is not
 /// running; `koko ping` asks the running app over the command socket;
-/// `koko log` reads the app's `events.jsonl` and never asks.
+/// `koko log` reads the app's event log files and never asks.
 @main
 enum KokoCLI {
     /// The app's bundle id, which names its Application Support folder. Fixed,
@@ -16,7 +16,7 @@ enum KokoCLI {
     @MainActor static func main() {
         let url = LiveRuntimeStateFile(bundleID: bundleID).url
         let client = LiveCommandSocketClient(path: CommandSocketPath(bundleID: bundleID))
-        let eventLog = EventLogFile.url(bundleID: bundleID)
+        let eventLog = EventLogFile.folder(bundleID: bundleID)
         let outcome = KokoCommand.run(
             arguments: Array(CommandLine.arguments.dropFirst()), stateFilePath: url.path,
             readStateFile: {
@@ -28,7 +28,7 @@ enum KokoCLI {
             },
             appName: AppDisplayName.of, version: appVersion(),
             ask: { client.send($0) }, eventLogPath: eventLog.path,
-            readEventLog: { try EventLogFile.read(at: eventLog) })
+            readEventLog: { try EventLogFile.read(folder: eventLog) })
         FileHandle.standardOutput.write(Data(outcome.output.utf8))
         FileHandle.standardError.write(Data(outcome.error.utf8))
         exit(outcome.status)

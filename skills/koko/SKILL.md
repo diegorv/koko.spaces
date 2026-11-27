@@ -117,7 +117,7 @@ When the owner sees something other than what koko replied:
 
    Use the full path: zsh has a `log` builtin. For the event lines alone, add `AND category == "events"` inside the predicate.
 
-   macOS keeps those lines only for hours. koko also keeps its own copy of the event and request lines, public parts only, in `~/Library/Application Support/dev.diegorv.koko-spaces/events.jsonl` (rotated to `events.jsonl.1` at 5 MB). Read it with `koko log --last 50`, `koko log --category socket --last 20` for the CLI requests, or `--json` for one JSON record per line; it needs no `sudo` and works while koko is not running. The `effect not carried out` lines are not in it.
+   macOS keeps those lines only for hours. koko also keeps its own copy of the event and request lines, public parts only, in `~/Library/Application Support/dev.diegorv.koko-spaces/`, one `events-AAAA-MM-DD.jsonl` file per day (kept 30 days, and the oldest go first past 100 MB). Read it with `koko log --last 50`, `koko log --category socket --last 20` for the CLI requests, or `--json` for one JSON record per line (a successful `koko log --json` prints one object per record, not one object for the whole output); it needs no `sudo` and works while koko is not running. The `effect not carried out` lines are not in it.
 5. Tell the owner what koko recorded against what they see, and leave the desk as it is: running the commands again does not land a window that did not land.
 
 ## Errors

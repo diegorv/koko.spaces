@@ -19,8 +19,8 @@ package enum KokoCommand {
     /// file in messages. `ask` sends a request to the running app; it is
     /// called only for a command the app answers. `version` is this client's
     /// own build, for `--version` and the warning when koko runs another build.
-    /// `readEventLog` gives the bytes of the event log, the rotated file's
-    /// first, nil when there is none; it is called only for `koko log`, and
+    /// `readEventLog` gives the bytes of the event log, the day files
+    /// oldest first, nil when there are none; it is called only for `koko log`, and
     /// `eventLogPath` names the file in messages.
     package static func run(
         arguments: [String], stateFilePath: String, readStateFile: () throws -> Data?,

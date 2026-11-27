@@ -112,11 +112,11 @@ package enum KokoCommandHelp {
             summary: "Print koko's recent event and request lines",
             usage: "log [--last <n>] [--category events|socket] [--json]",
             details: """
-                Read koko's own log file, ~/Library/Application Support/dev.diegorv.koko-spaces/
-                events.jsonl, with no sudo, also when koko is not running. It holds the kept
+                Read koko's own log files, ~/Library/Application Support/dev.diegorv.koko-spaces/
+                events-AAAA-MM-DD.jsonl (one per UTC day), with no sudo, also when koko is not running. It holds the kept
                 (notice) lines of the events category (switches, sends, zones, hotkeys, URLs,
                 HUD screens) and of the socket category (one per CLI request), public parts
-                only. At 5 MB the file moves to events.jsonl.1, so about 10 MB is kept.
+                only. Files older than 30 days are removed, and the oldest go first past 100 MB.
 
                 Each line prints as: <time, UTC> <category> <level> <text>, oldest first.
                 --last <n> prints the last n lines, after --category picks one category.

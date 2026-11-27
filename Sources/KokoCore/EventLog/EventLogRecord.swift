@@ -1,10 +1,10 @@
 import Foundation
 
-/// One line of koko's own event log, `events.jsonl`: when it was written,
+/// One line of koko's own event log, one of its day files: when it was written,
 /// its log category and level, and the public text of an `events` or
 /// `socket` line. The file is JSON Lines, one record per line, so a torn
 /// line costs only itself; it has no `schemaVersion` (SW-35), since each
-/// record stands alone and the file is only appended and rotated.
+/// record stands alone and the files are only appended and pruned.
 package struct EventLogRecord: Codable, Equatable, Sendable {
     /// The unified-log category the line was also written in.
     package enum Category: String, Codable, CaseIterable, Sendable {

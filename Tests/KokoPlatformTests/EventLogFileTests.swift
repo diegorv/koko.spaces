@@ -3,84 +3,108 @@ import KokoCore
 import KokoPlatform
 import Testing
 
-/// The live file on a real disk, in a temporary folder of its own.
+/// The live files on a real disk, in a temporary folder of its own.
 struct EventLogFileTests {
     private let folder = FileManager.default.temporaryDirectory
         .appending(path: "koko-event-log-\(UUID().uuidString)", directoryHint: .isDirectory)
         .appending(path: "dev.diegorv.koko-spaces", directoryHint: .isDirectory)
 
+    /// 2026-11-27 10:15:30 UTC: the clock the file reads, so the retention cuts
+    /// are the same on every day the tests run.
+    private let today = Date(timeIntervalSince1970: 1_795_774_530)
+
     private func removeFolder() {
         try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
     }
 
-    private func record(_ index: Int) -> EventLogRecord {
+    private func record(_ index: Int, at time: Date? = nil) -> EventLogRecord {
         EventLogRecord(
-            time: Date(timeIntervalSince1970: 1_795_774_530 + Double(index)), category: .events, level: .notice,
+            time: (time ?? today).addingTimeInterval(Double(index)), category: .events, level: .notice,
             text: "#\(index) switchToNumber 3 queued 1 effects 4")
+    }
+
+    private func daysAgo(_ days: Int) -> Date {
+        today.addingTimeInterval(-Double(days) * 86_400)
     }
 
     private func mode(_ url: URL) throws -> Int {
         try #require(FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int)
     }
 
-    @Test func `the file is events.jsonl in the folder named after the bundle id in Application Support`() {
-        let url = EventLogFile.url(bundleID: "dev.diegorv.koko-spaces")
+    private func names() throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+    }
 
-        #expect(url == URL.applicationSupportDirectory.appending(path: "dev.diegorv.koko-spaces/events.jsonl"))
-        #expect(EventLogFile.rotatedURL(of: url).lastPathComponent == "events.jsonl.1")
+    @Test func `the folder is named after the bundle id in Application Support`() {
+        #expect(
+            EventLogFile.folder(bundleID: "dev.diegorv.koko-spaces")
+                == URL.applicationSupportDirectory.appending(
+                    path: "dev.diegorv.koko-spaces", directoryHint: .isDirectory))
     }
 
     @Test func `the first record creates the folder and a file only its owner can read`() async throws {
         defer { removeFolder() }
-        let file = EventLogFile(folder: folder)
+        let file = EventLogFile(folder: folder, now: { today })
 
         file.write(record(1))
         await file.finish()
 
-        let url = folder.appending(path: "events.jsonl")
+        let url = folder.appending(path: "events-2026-11-27.jsonl")
         #expect(try Data(contentsOf: url) == record(1).line())
         #expect(try mode(url) == 0o600)
     }
 
-    @Test func `a record that would pass the cap rotates the file to .1, so at most two files exist`() async throws {
+    @Test func `each record goes to the file of its UTC day, and reading gives them oldest day first`() async throws {
         defer { removeFolder() }
-        let lineLength = try record(1).line().count
-        let file = EventLogFile(folder: folder, cap: lineLength * 3)
+        let file = EventLogFile(folder: folder, now: { today })
+        let nextDay = record(2, at: today.addingTimeInterval(86_400))
 
-        for index in 1...10 { file.write(record(index)) }
-        await file.finish()
-
-        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
-        #expect(names == ["events.jsonl", "events.jsonl.1"])
-        let url = folder.appending(path: "events.jsonl")
-        let rotated = folder.appending(path: "events.jsonl.1")
-        #expect(EventLogRecord.records(in: try Data(contentsOf: url)) == [record(10)])
-        #expect(EventLogRecord.records(in: try Data(contentsOf: rotated)) == [7, 8, 9].map(record))
-        #expect(try mode(url) == 0o600)
-        #expect(try mode(rotated) == 0o600)
-    }
-
-    @Test func `reading gives the rotated file, then the current one, and nil when neither exists`() async throws {
-        defer { removeFolder() }
-        let url = folder.appending(path: "events.jsonl")
-        #expect(try EventLogFile.read(at: url) == nil)
-        let lineLength = try record(1).line().count
-        let file = EventLogFile(folder: folder, cap: lineLength * 2)
-
-        for index in 1...3 { file.write(record(index)) }
-        await file.finish()
-
-        #expect(EventLogRecord.records(in: try #require(try EventLogFile.read(at: url))) == [1, 2, 3].map(record))
-    }
-
-    @Test func `with only the current file, reading gives it`() async throws {
-        defer { removeFolder() }
-        let file = EventLogFile(folder: folder)
-
+        file.write(nextDay)
         file.write(record(1))
         await file.finish()
 
-        let data = try EventLogFile.read(at: folder.appending(path: "events.jsonl"))
-        #expect(data == (try record(1).line()))
+        #expect(try names() == ["events-2026-11-27.jsonl", "events-2026-11-28.jsonl"])
+        let data = try #require(try EventLogFile.read(folder: folder))
+        #expect(EventLogRecord.records(in: data) == [record(1), nextDay])
+    }
+
+    @Test func `a day file older than 30 days is removed when a new day's file is written`() async throws {
+        defer { removeFolder() }
+        let file = EventLogFile(folder: folder, now: { today })
+        let old = record(1, at: daysAgo(31))
+        let kept = record(2, at: daysAgo(29))
+
+        file.write(old)
+        file.write(kept)
+        file.write(record(3))
+        await file.finish()
+
+        #expect(try names() == ["events-2026-10-29.jsonl", "events-2026-11-27.jsonl"])
+        let data = try #require(try EventLogFile.read(folder: folder))
+        let records = EventLogRecord.records(in: data)
+        #expect(records.contains(kept))
+        #expect(!records.contains(old))
+    }
+
+    @Test func `past the size cap, the oldest day files go first and today's is kept`() async throws {
+        defer { removeFolder() }
+        let lineLength = try record(1).line().count
+        let file = EventLogFile(folder: folder, maxTotalBytes: lineLength * 2, now: { today })
+        let yesterday = record(2, at: daysAgo(1))
+        let newest = record(3)
+
+        file.write(record(1, at: daysAgo(2)))
+        file.write(yesterday)
+        file.write(newest)
+        await file.finish()
+
+        let data = try #require(try EventLogFile.read(folder: folder))
+        #expect(EventLogRecord.records(in: data) == [yesterday, newest])
+        #expect(try names().count == 2)
+    }
+
+    @Test func `reading gives nil when the folder holds no day file`() throws {
+        defer { removeFolder() }
+        #expect(try EventLogFile.read(folder: folder) == nil)
     }
 }

@@ -3,7 +3,7 @@ import KokoCore
 import KokoPlatform
 import Testing
 
-/// What a category's log writes to `events.jsonl`, read back from a real file
+/// What a category's log writes to the day files, read back from a real file
 /// in a temporary folder of its own.
 struct EventLogTests {
     private let folder = FileManager.default.temporaryDirectory
@@ -15,7 +15,7 @@ struct EventLogTests {
 
     private func written(by file: EventLogFile) async throws -> [EventLogRecord] {
         await file.finish()
-        let data = try EventLogFile.read(at: folder.appending(path: "events.jsonl")) ?? Data()
+        let data = try EventLogFile.read(folder: folder) ?? Data()
         return EventLogRecord.records(in: data)
     }
 
@@ -41,7 +41,7 @@ struct EventLogTests {
         #expect(records.map(\.text) == [hud, request.publicPart])
         #expect(records.map(\.category) == [.events, .socket])
         #expect(records.map(\.level) == [.notice, .notice])
-        let data = try #require(try EventLogFile.read(at: folder.appending(path: "events.jsonl")))
+        let data = try #require(try EventLogFile.read(folder: folder))
         #expect(!String(decoding: data, as: UTF8.self).contains("Secret"))
         #expect(!String(decoding: data, as: UTF8.self).contains("Private"))
     }

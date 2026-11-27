@@ -31,7 +31,7 @@ package enum CommandParser {
         case state
         /// `koko --version`: the client's own build.
         case version
-        /// `koko log`: the last `last` records of `events.jsonl` (all of them
+        /// `koko log`: the last `last` records of the event log (all of them
         /// when nil), of one `category` or both; `json` prints each as its line.
         case log(last: Int?, category: EventLogRecord.Category?, json: Bool)
     }

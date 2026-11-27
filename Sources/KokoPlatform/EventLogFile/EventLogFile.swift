@@ -2,55 +2,56 @@ import Foundation
 import KokoCore
 import os
 
-/// koko's own event log, `events.jsonl` in the folder named after the bundle
-/// id in Application Support (SW-32), which `koko log` reads with no `sudo`
-/// and while koko is not running. The unified log keeps `.notice` lines only
-/// as long as macOS's shared store allows, about 16 hours on a busy Mac.
+/// koko's own event log: one `events-AAAA-MM-DD.jsonl` file per UTC day in the
+/// folder named after the bundle id in Application Support (SW-32). `koko log`
+/// reads them with no `sudo` and while koko is not running. The unified log
+/// keeps `.notice` lines only as long as macOS's shared store allows, about
+/// 16 hours on a busy Mac.
 ///
 /// `write` never waits on the disk: it hands the record to one stream, and a
 /// writer task appends the records in order off the caller (SW-7, SW-45).
-/// The file is created with mode 0600. When the next line would take it past
-/// `cap` bytes it becomes `events.jsonl.1`, replacing the one before, so at
-/// most two files exist. Records still in the stream when koko quits are lost.
+/// Files are created with mode 0600. Each record goes to the file of its own
+/// day. When a day's file is first created, the files of days older than
+/// `retentionDays` are removed, and then the oldest are removed while the
+/// folder is over `maxTotalBytes`. Records still in the stream when koko quits
+/// are lost.
 package final class EventLogFile: Sendable {
-    /// 5 MB: with the rotated file, about 10 MB of lines in all.
-    package static let defaultCap = 5_000_000
+    /// Days of records kept, counted back from the day a new file starts.
+    package static let retentionDays = 30
+    /// The most the day files may hold together, checked when a new day starts.
+    package static let defaultMaxTotalBytes = 100_000_000
 
     private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "event-log")
 
-    package let url: URL
     private let continuation: AsyncStream<EventLogRecord>.Continuation
     /// Drains the stream; it ends when `continuation` finishes.
     private let writer: Task<Void, Never>
 
-    package init(folder: URL, cap: Int = EventLogFile.defaultCap) {
-        let url = folder.appending(path: "events.jsonl")
-        self.url = url
+    package init(
+        folder: URL, maxTotalBytes: Int = EventLogFile.defaultMaxTotalBytes,
+        now: @escaping @Sendable () -> Date = { .now }
+    ) {
         let (records, continuation) = AsyncStream.makeStream(of: EventLogRecord.self)
         self.continuation = continuation
         writer = Task {
-            for await record in records { await Self.append(record, to: url, cap: cap) }
+            for await record in records {
+                await Self.append(record, to: folder, maxTotalBytes: maxTotalBytes, now: now)
+            }
         }
     }
 
-    /// The file for `bundleID` in the user's Application Support folder.
+    /// The folder for `bundleID` in the user's Application Support folder.
     package convenience init(bundleID: String) {
-        self.init(folder: Self.url(bundleID: bundleID).deletingLastPathComponent())
+        self.init(folder: Self.folder(bundleID: bundleID))
     }
 
     deinit {
         continuation.finish()
     }
 
-    /// Where the app with `bundleID` keeps the file; the CLI reads it from here.
-    package static func url(bundleID: String) -> URL {
+    /// Where the app with `bundleID` keeps its day files; the CLI reads them from here.
+    package static func folder(bundleID: String) -> URL {
         URL.applicationSupportDirectory.appending(path: bundleID, directoryHint: .isDirectory)
-            .appending(path: "events.jsonl")
-    }
-
-    /// The rotated file next to `url`.
-    package static func rotatedURL(of url: URL) -> URL {
-        url.appendingPathExtension("1")
     }
 
     /// Queues `record` to be appended; returns at once.
@@ -64,38 +65,69 @@ package final class EventLogFile: Sendable {
         await writer.value
     }
 
-    /// The bytes of the rotated file, then of the file at `url`, so the
-    /// records read oldest first; nil when neither exists.
-    package static func read(at url: URL) throws -> Data? {
-        let parts = try [rotatedURL(of: url), url].compactMap { part -> Data? in
-            do {
-                return try Data(contentsOf: part)
-            } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-                return nil
-            }
-        }
+    /// The bytes of every day file in `folder`, oldest day first; nil when the
+    /// folder holds none.
+    package static func read(folder: URL) throws -> Data? {
+        let files = FileManager.default
+        guard files.fileExists(atPath: folder.path) else { return nil }
+        let parts = try dayFileNames(in: folder).map { try Data(contentsOf: folder.appending(path: $0)) }
         return parts.isEmpty ? nil : parts.reduce(Data(), +)
     }
 
-    /// Appends `record`'s line, rotating first when the line would take the
-    /// file past `cap`. A failure is logged and the record dropped: the log
-    /// must never stop koko.
-    @concurrent private static func append(_ record: EventLogRecord, to url: URL, cap: Int) async {
+    /// The names of the day files in `folder`, which sort oldest first.
+    private static func dayFileNames(in folder: URL) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .filter { $0.hasPrefix("events-") && $0.hasSuffix(".jsonl") }
+            .sorted()
+    }
+
+    /// The file for the UTC day of `time`, `events-AAAA-MM-DD.jsonl`.
+    private static func fileName(of time: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        let day = calendar.dateComponents([.year, .month, .day], from: time)
+        return String(format: "events-%04d-%02d-%02d.jsonl", day.year ?? 0, day.month ?? 0, day.day ?? 0)
+    }
+
+    /// Appends `record`'s line to its day's file. A failure is logged and the
+    /// record dropped: the log must never stop koko.
+    @concurrent private static func append(
+        _ record: EventLogRecord, to folder: URL, maxTotalBytes: Int, now: @Sendable () -> Date
+    ) async {
         do {
             let line = try record.line()
             let files = FileManager.default
-            try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let size = (try? files.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
-            if size > 0, size + line.count > cap {
-                let rotated = rotatedURL(of: url)
-                if files.fileExists(atPath: rotated.path) { try files.removeItem(at: rotated) }
-                try files.moveItem(at: url, to: rotated)
-            }
+            try files.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appending(path: fileName(of: record.time))
+            let isNewDay = !files.fileExists(atPath: url.path)
             let fd = open(url.path, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0o600)
             guard fd >= 0 else { throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path]) }
             try FileHandle(fileDescriptor: fd, closeOnDealloc: true).write(contentsOf: line)
+            if isNewDay { prune(folder: folder, maxTotalBytes: maxTotalBytes, now: now()) }
         } catch {
             logger.error("cannot append to the event log: \(error, privacy: .public)")
+        }
+    }
+
+    /// Removes the day files older than `retentionDays`, then the oldest while
+    /// the rest hold more than `maxTotalBytes`. Day file names sort by day, so
+    /// the cutoff is compared as text. A file that cannot be removed is kept.
+    private static func prune(folder: URL, maxTotalBytes: Int, now: Date) {
+        let files = FileManager.default
+        guard var names = try? dayFileNames(in: folder) else { return }
+        let cutoff = fileName(of: now.addingTimeInterval(-Double(retentionDays) * 86_400))
+        while let oldest = names.first, oldest < cutoff {
+            try? files.removeItem(at: folder.appending(path: oldest))
+            names.removeFirst()
+        }
+        var sizes = names.map { name in
+            (name, (try? files.attributesOfItem(atPath: folder.appending(path: name).path)[.size] as? Int) ?? 0)
+        }
+        var total = sizes.reduce(0) { $0 + $1.1 }
+        while total > maxTotalBytes, let oldest = sizes.first {
+            try? files.removeItem(at: folder.appending(path: oldest.0))
+            total -= oldest.1
+            sizes.removeFirst()
         }
     }
 }

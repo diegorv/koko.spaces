@@ -4,7 +4,7 @@ import os
 
 /// Where an `events` or `socket` line goes: the unified log, with its public
 /// part public and its private part private (SW-28), and, when koko keeps
-/// one, `events.jsonl`, which gets the public part alone and only at
+/// one, the day files, which get the public part alone and only at
 /// `.notice` and above. The composition root gives each its file; with none
 /// (the tests) a line goes to the unified log only.
 package struct EventLog: Sendable {
