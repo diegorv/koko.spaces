@@ -6,16 +6,21 @@
 
 **Blocked by:** 02, 03
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Notes:**
 
-- Proposed: `~/Library/Application Support/dev.diegorv.koko-spaces/events.jsonl`, created with mode 0600 and appended on a background queue. At about 1 MB it rotates to `events.jsonl.1`, so at most two files exist.
+- Proposed: `~/Library/Application Support/dev.diegorv.koko-spaces/events.jsonl`, created with mode 0600 and appended on a background queue. At 5 MB it rotates to `events.jsonl.1`, so at most two files exist.
 - Each record is `{time (ISO 8601), category, level, text}`, where `text` is only the public string `EventLogLine` or `CommandLogLine` already builds. Never the HUD text, the dropped URL or any private part.
 - Only lines at `.notice` and above are written, so the noise stays out.
 - `koko log [--last <n>] [--category events|socket] [--json]` reads the file offline, like `koko state` falls back to `state.json`.
 
-**Questions for the owner:**
+**Owner decisions, 2026-11-27:**
+
+- koko keeps its own log file and `koko log` reads it: `events.jsonl` under Application Support, mode 0600, rotated at 5 MB with one rotated file (two files in all).
+- Public parts only; only `.notice` and above are written. Assumed, not asked: `koko log` prints and does not follow.
+
+**Questions that were asked:**
 
 1. Are about 16 hours of `.notice` lines enough? If so, close this Issue as `wontfix` once Issue 02 ships.
 2. What size cap, and how many rotated files?
@@ -31,3 +36,4 @@
 ## Comments
 
 - 2026-11-27: opened from the CLI session review (log persistence analysis).
+- 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `ready-for-agent`.

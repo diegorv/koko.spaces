@@ -24,32 +24,35 @@ In [`issues/`](issues/).
 | 01 | The koko skill and help pages cover what the session tripped on | none | ready-for-agent |
 | 02 | Useful event lines persist and noise stays in debug | none | ready-for-agent |
 | 03 | Every CLI request leaves one log line with its outcome | 02 | ready-for-agent |
-| 04 | koko keeps its own event log file and `koko log` reads it | 02, 03 | needs-info |
+| 04 | koko keeps its own event log file and `koko log` reads it | 02, 03 | ready-for-agent |
 | 05 | `koko state` gives workspace and zone numbers and whether a window is parked | none | ready-for-agent |
-| 06 | `koko state` shows each workspace's preferred display | 05 | needs-info |
+| 06 | `koko state` shows each workspace's preferred display | 05 | ready-for-agent |
 | 07 | `koko state` shows pending moves and the windows koko does not track | 05 | ready-for-agent |
 | 08 | An if-revision that saw the same desk is accepted | none | ready-for-agent |
-| 09 | `koko accordion` marks a zone accordion | none | needs-info |
-| 10 | A workspace move fills the other display without minting a workspace | none | needs-info |
-| 11 | A switch opens a hidden workspace on its preferred display | 06 | needs-info |
-| 12 | `koko renumber --order` sets every number in one command | none | needs-info |
-| 13 | `koko send --zone` places the window on arrival | none | needs-info |
+| 09 | `koko accordion` marks a zone accordion | none | ready-for-agent |
+| 10 | A workspace move fills the other display without minting a workspace | none | ready-for-agent |
+| 11 | A switch opens a hidden workspace on its preferred display | 06 | ready-for-agent |
+| 12 | `koko renumber --order` sets every number in one command | none | wontfix |
+| 13 | `koko send --zone` places the window on arrival | none | wontfix |
 | 14 | A preferred display survives a change of monitor | none | needs-triage |
 
 Order proposed: 01 first (text only, fixes most agent mistakes at once), then 02 → 03 (the log), 05 and 08 (read model and revision), then the Issues that wait for owner decisions.
 
-## Owner decisions needed
+## Owner decisions, 2026-11-27
 
-Each `needs-info` Issue lists its questions. The ones that shape the model:
+Answered in a survey after the analysis:
 
-- **Issue 11:** should a preferred display become ownership for switches? That amends ADR-0011 and the glossary's _Avoid_ entry "home display".
-- **Issue 09:** may the CLI mark accordion outside build mode? Today "only in build mode" is a spec rule.
-- **Issue 10:** when no preferred or empty hidden workspace can fill the display a move leaves, what should happen: show that display's previous workspace, refuse, or mint a workspace as today?
-- **Issue 13:** may a send place a window in a zone of a layout nobody sees? `docs/spec/cli.md:219` refuses that for `zone` on purpose.
-- **Issue 04:** are about 16 hours of `.notice` retention enough (measured on this Mac), or does koko keep its own file?
+- **11:** a hotkey or URL switch with no display opens a hidden workspace on its preferred display, and the keyboard follows. Menu, ⌃⌥⌘B, ⌘Tab and `koko switch` without `--display` are not steered. ADR-0011 and the glossary are amended first.
+- **09:** `koko accordion` works outside build mode, on a shown or hidden workspace. No padding command yet.
+- **10:** a move fills the display it left with that display's `previous`, and makes a workspace only when none qualifies. Nothing is deleted automatically.
+- **13 and 12:** not built (`wontfix`). The seat recipe and three `renumber` swaps cover them, and Issue 01 writes both in the skill.
+- **04:** koko keeps its own log file (5 MB, two files) and `koko log` reads it.
+- **06:** `preferredDisplay` is in `koko state` and the revision; offline it comes from `settings.json`.
+- **14:** a preference names a role, not a display key. Still `needs-triage`: the rule that crossed the two workspaces at the display change is read first.
 
 ## Out of scope
 
+- `koko send --zone` and `koko renumber --order` (Issues 13 and 12, `wontfix`).
 - A batch or "apply plan" request. `docs/spec/cli.md:830` already rules it out and `docs/decisions/future-candidates/classify-c.md:148-155` classes it as too complex. The analysis agreed: sequential commands plus Issue 08 and Issue 01's arrangement recipe cover the need.
 - `log config` and `OSLogPreferences`: the first needs `sudo`, and both would persist the noise into the same short-lived store.
 - Compatibility: the "no compatibility" rule of `.scratch/daily-workflow-gaps/spec.md` holds. A schema bump sets the old file aside.

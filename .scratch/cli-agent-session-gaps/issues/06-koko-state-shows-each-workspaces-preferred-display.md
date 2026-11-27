@@ -6,7 +6,7 @@
 
 **Blocked by:** 05
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -15,7 +15,12 @@
 - With the field in the revision key, `prefer` then moves the revision and replies `changed: true` with a new revision. `cli.md:630` and the skill line "A rule command answers `changed: true` without moving the revision" change for `prefer`. App rules (`rule-set`, `rule-remove`) stay out of the revision unless the owner says otherwise.
 - Skill: "A workspace's preferred display is `workspaces[].preferredDisplay`; `--if-rev` guards it."
 
-**Questions for the owner:**
+**Owner decisions, 2026-11-27:**
+
+- `preferredDisplay` is in `koko state` and in the revision. In an offline read it comes from `settings.json`.
+- App rules stay out of the revision.
+
+**Questions that were asked:**
 
 1. Offline (`source: "file"`), should `preferredDisplay` be read from `settings.json`, or be `null` there?
 2. Should app rules join the revision too, so that every rule command moves it?
@@ -29,3 +34,4 @@
 ## Comments
 
 - 2026-11-27: opened from the CLI session review (ownership analysis).
+- 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `ready-for-agent`.

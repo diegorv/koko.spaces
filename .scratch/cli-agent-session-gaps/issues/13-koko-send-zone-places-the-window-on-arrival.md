@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** needs-info
+**Status:** wontfix
 
 **Notes:**
 
@@ -15,7 +15,11 @@
 - Workaround with no code, already covered by Issue 01's recipe: `koko seat <bundle> <n> --workspace W`, then `send`. It is per app and it edits the variant persistently.
 - Risk: the layout counted now may not be the one the next display shows, for example after a display change before the switch.
 
-**Questions for the owner:**
+**Owner decisions, 2026-11-27:**
+
+- Not built. The seat recipe (`koko seat` then `koko send`, in the skill from Issue 01) covers it, and the spec refuses a zone in a layout nobody sees on purpose.
+
+**Questions that were asked:**
 
 1. May a send place a window in a zone of a layout nobody sees? That reverses the stance of `cli.md:219` for sends only.
 2. Worth building now, or rely on the seat recipe?
@@ -31,3 +35,4 @@ E2E: day-03
 ## Comments
 
 - 2026-11-27: opened from the CLI session review (ergonomics analysis).
+- 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `wontfix`.

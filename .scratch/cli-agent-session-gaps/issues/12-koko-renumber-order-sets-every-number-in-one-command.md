@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** needs-info
+**Status:** wontfix
 
 **Notes:**
 
@@ -18,7 +18,11 @@
   - A given name "Workspace 4" on workspace 2 is kept, which makes confusing pairs and `ambiguous` name selectors.
 - Value: low to medium. Three swaps worked, and this saves the client the swap arithmetic.
 
-**Questions for the owner:**
+**Owner decisions, 2026-11-27:**
+
+- Not built. Three `renumber` swaps with `id:` selectors worked, and Issue 01's recipe covers the arithmetic.
+
+**Questions that were asked:**
 
 1. Syntax: positional by number (`koko renumber --order 1 5 2 3 4`: the workspace now numbered 5 becomes 2, and so on), or a list of selectors (`--order id:1 id:5 id:2 …`)?
 2. What happens to unnumbered workspaces and to numbers the order leaves out?
@@ -34,3 +38,4 @@
 ## Comments
 
 - 2026-11-27: opened from the CLI session review (ergonomics analysis).
+- 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `wontfix`.

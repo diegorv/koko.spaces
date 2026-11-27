@@ -8,7 +8,7 @@ With this Issue, `koko accordion` marks or clears a zone of a workspace's varian
 
 **Blocked by:** none
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -31,7 +31,13 @@ With this Issue, `koko accordion` marks or clears a zone of a workspace's varian
 - `koko accordion-padding <points>` (a settings-only command) is optional: see question 3.
 - Skill: add the command to the list, to the workspace-scoped list (`:61`) and to the show-all list (`:23`). Add "verify with `zones[].accordion`", and drop Issue 01's "no command marks an accordion".
 
-**Questions for the owner:**
+**Owner decisions, 2026-11-27:**
+
+- The CLI marks accordion outside build mode, on a shown or hidden workspace: `koko accordion <n> <horizontal|vertical> --workspace <ws> [--variant <name|n>]` and `--off`.
+- No `koko accordion-padding` command now. Assumed, not asked: no `h`/`v` aliases, and show all refuses only a shown workspace's active variant (build mode never refuses).
+- `docs/spec/build-mode-and-templates.md` is amended: "only in build mode" no longer holds.
+
+**Questions that were asked:**
 
 1. Build mode only was a deliberate spec rule. May the CLI mark accordion outside build mode, on a shown or hidden workspace?
 2. `--off`, or a positional `off`? Should `h` and `v` aliases be accepted?
@@ -55,3 +61,4 @@ E2E: quick, day-01
 ## Comments
 
 - 2026-11-27: opened from the CLI session review (accordion analysis). The owner asked for it in the session.
+- 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `ready-for-agent`.

@@ -18,7 +18,7 @@ With this Issue (if the owner agrees), a switch that names no display opens a hi
 
 **Blocked by:** 06
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -32,7 +32,14 @@ With this Issue (if the owner agrees), a switch that names no display opens a hi
   - ⌃⌥⌘B and ⌘Tab comebacks call `switchDesk` directly and are not steered unless the owner says so.
 - Workspace creation could also set a preference (⌃⌥⌘N or build mode on display D prefers D, or `koko new --prefer`). Decide that here (question 5) and build it in this Issue or a follow-up.
 
-**Questions for the owner:**
+**Owner decisions, 2026-11-27:**
+
+- A switch that names no display, from a hotkey or a `koko://` URL, opens a hidden workspace on its connected preferred display. A named display (the CLI, `display=`) always wins.
+- The keyboard follows to the preferred display. A workspace shown on the other display keeps the focus-only move.
+- Not steered: menu rows, ⌃⌥⌘B, ⌘Tab comebacks and `koko switch` without `--display` (the owner chose "only hotkey and URL"). Assumed, not asked: a new workspace does not inherit a preference.
+- ADR-0011 and the glossary are amended first, in this Issue.
+
+**Questions that were asked:**
 
 1. Should a hotkey or URL switch with no display open a hidden workspace on its preferred display, even when that hides what is on that display?
 2. Should the same hold for menu rows, ⌃⌥⌘B, ⌘Tab comebacks, and `koko switch` without `--display` (today that resolves to "focused")?
@@ -42,11 +49,11 @@ With this Issue (if the owner agrees), a switch that names no display opens a hi
 
 - [ ] ADR-0011 amended (or a new ADR) and the glossary updated, before any code.
 - [ ] Test first, with fixture A plus `appRulesChanged(rules: [], preferredDisplays: [3: external])`:
-  - With the MacBook focused and workspace 3 hidden, ⌃⌥⌘3 gives `shown[external] == ws3`; the MacBook keeps its workspace; `previous[external]` is the workspace the external display hid; `focusedDisplay` follows the owner's answer to question 4; only the external display's old windows are parked.
+  - With the MacBook focused and workspace 3 hidden, ⌃⌥⌘3 gives `shown[external] == ws3`; the MacBook keeps its workspace; `previous[external]` is the workspace the external display hid; `focusedDisplay` is the preferred display; only the external display's old windows are parked.
   - With the lid closed, a preference for a display that is not connected is ignored, and the focused display switches.
   - `.switchToNumber(3, display: macBook)` shows workspace 3 on the MacBook whatever it prefers.
   - A workspace shown on the MacBook keeps the focus-only move, and no window moves.
-  - ⌃⌥⌘B is not steered (unless question 2 says otherwise).
+  - ⌃⌥⌘B, menu rows and `koko switch` without `--display` are not steered.
 - [ ] Test first, in `EngineEveryDisplayTests`: `koko://switch?n=3` with no display is steered.
 - [ ] Existing tests that set a preference and then switch with no display: any that fail are named in the Comments with the owner's answer that changes them.
 - [ ] Specs and skill updated (replace Issue 01's "never a plain switch").
@@ -57,3 +64,4 @@ E2E: presets-03, displays-01
 ## Comments
 
 - 2026-11-27: opened from the CLI session review (preferred display and ownership analyses). The owner's own words in the session: "nao quero mostrar os dois ao mesmo tempo, quero que ambos fiquem no dell".
+- 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `ready-for-agent`.

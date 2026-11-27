@@ -8,7 +8,7 @@ The fill is `fillerWorkspace(...) ?? mintWorkspace()` (`WorkspaceState+MoveWorks
 
 **Blocked by:** none
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Notes:**
 
@@ -21,7 +21,12 @@ The analysis's alternatives for the last step of the fill, replacing "a new one"
 
 Recommended: (b), then the minted fallback only when no previous qualifies.
 
-**Questions for the owner:**
+**Owner decisions, 2026-11-27:**
+
+- After "prefers this display" and "empty hidden", the fill is the display's `previous` when it is hidden and is not the workspace just hidden; a new workspace is made only when no `previous` qualifies.
+- A made workspace is not deleted automatically. ADR-0014 gets the amendment.
+
+**Questions that were asked:**
 
 1. Which fill comes after "prefers this display" and "empty hidden": (b), (a), (c) or (d)?
 2. Should a minted workspace that is left empty and hidden be deleted automatically?
@@ -37,3 +42,4 @@ E2E: displays-01
 ## Comments
 
 - 2026-11-27: opened from the CLI session review (ownership analysis).
+- 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `ready-for-agent`.

@@ -27,7 +27,12 @@ The owner's intent is a role, not a device: "this workspace belongs on the exter
 - Also decide what the display change should do with the workspaces when no preference matches. Today it crossed them over; the spec's replug rule gives a display "its returning workspace" only for a display it knew (`displays.md:194`).
 - A new e2e scenario is not part of this Issue. The hand checks of unplug and replug are listed as out of scope in `.scratch/real-e2e/spec.md` (decision 17).
 
-**Questions for the owner:**
+**Owner decisions, 2026-11-27:**
+
+- A preference names a role (built-in, external, main) instead of a display key, and resolves to a connected display at use time. Still open for triage: which of two external displays, and what "main" means when the menu-bar display changes.
+- The triage still starts by reading the rule that crossed the two workspaces at the display change.
+
+**Questions that were asked:**
 
 1. Should a preference name a role (main, built-in, external) or stay a device key?
 2. With a new monitor and the old one gone, should koko rewrite the preference to the new display on its own, ask, or leave it dead?
@@ -39,3 +44,4 @@ The owner's intent is a role, not a device: "this workspace belongs on the exter
 ## Comments
 
 - 2026-11-27: opened from a question the owner asked after changing desks: "os workspaces nao deveriam ter voltado para as preferencias dos monitores?".
+- 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `needs-triage`.
