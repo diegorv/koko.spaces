@@ -1,0 +1,30 @@
+# 44: Run the daily scenarios with the AW as main
+
+**What to build:** Extend the implemented daily E2E scenarios to the owner's AW-main layout while preserving the existing MacBook-main path. Physical MacBook/AW roles, the macOS main display and initial workspace numbers must be modeled separately. Preserve the owner's display arrangement throughout the run.
+
+**Files:** .scratch/real-e2e/issues/44-run-the-daily-scenarios-with-aw-main.md, .scratch/real-e2e/spec.md, e2e/scenarios/, e2e/src/scenarios-test/, e2e/src/safety/preflight.ts, e2e/src/safety/preflight.test.ts, e2e/src/run.ts, e2e/src/run.test.ts, e2e/src/probe/kit.ts, e2e/src/probe/probe-bodies.test.ts, e2e/src/safety/fake-desk.ts
+
+**Blocked by:** 42
+
+**Status:** ready-for-agent
+
+**Priority:** P2
+
+## Evidence and authorized scope
+
+The owner explicitly chose to broaden the scenarios while keeping the AW as main, rather than temporarily using arrangement A. This supersedes the catalogue's arrangement-A-only precondition for the known two-display pair; it does not authorize changing the physical layout, relaxing assertions or rewriting product behavior.
+
+The failed run `20261126-193859-2820375` and its archived display readings show AW main at (0,0), 1920×1080, with the built-in display at (-1470,711), 1470×956. Issue 42 safely refuses this setup but does not adapt the scenario model. The original `fresh` desk and build-01 assume #1 on the MacBook and #2 on AW, while Koko correctly assigns initial #1 to the main display. Dock and focus expectations contain the same main-versus-MacBook assumption. Issue 43's mirror-receipt check remains in place.
+
+## Acceptance criteria
+
+- [ ] Resolve physical MB and AW by independent display identity, separately record which is main, and accept both the captured AW-main layout and the legacy MacBook-main layout without displayplacer writes or geometry normalization. Refuse missing, extra, mirrored, ambiguous or inconsistent display identities before a catalogue run takes the desk.
+- [ ] Derive initial workspace expectations from the documented main-first rule, and adapt scenario setup, commands, workspace hotkeys, checks and narrative consistently. Do not relabel returned product state, renumber workspaces merely to preserve old assertions, or derive expected numbering from the behavior being checked.
+- [ ] Keep the implemented daily stories on their intended physical screens, including the MacBook's Ai workspace and AW's Dev workspace; adapt first-launch, fresh/rebuilt/carried starts, status labels and leave-state checks across all eleven implemented catalogue scenarios.
+- [ ] Judge Dock and foreground behavior against the actual targeted display and current main-display facts. Preserve explicit focus, owner-app restrictions, independent geometry checks and existing as-built behavior; no broad skip or weakened assertion may conceal a layout-dependent failure.
+- [ ] Add regression-first production-runner and scenario/fake-boundary coverage for both layouts, including every implemented catalogue scenario's setup/check path, physical command destinations, workspace numbers, a Dock case and negative controls that catch swapped roles or incorrect numbering. Preserve malformed-layout preflight refusal and all existing safety/recovery controls.
+- [ ] Update the authoritative scenario contract and reports to distinguish the physical screens from main. Keep six not-yet-implemented catalogue scenarios and hands-only checks explicitly out of this change; record live validation separately after local review and delivery.
+
+## Comments
+
+- Owner instruction: "ampliar os cenários para manter o AW principal". Local implementation, independent review and commits follow the established workflow; no push. Live desktop operation remains a separate AFK phase.
