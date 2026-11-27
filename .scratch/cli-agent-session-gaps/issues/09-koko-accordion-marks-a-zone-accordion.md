@@ -4,7 +4,7 @@
 
 With this Issue, `koko accordion` marks or clears a zone of a workspace's variant, shown or hidden, the way `koko seat` edits a variant.
 
-**Files:** Sources/KokoCore/Events/Event.swift, Sources/KokoCore/Workspace/WorkspaceState+Accordion.swift, WorkspaceState+Handle.swift, Sources/KokoPlatform/Engine/EventLogLine.swift (`:110`, `:157`), the command parser, request, resolver and `Engine+ReadModel.swift` (model: `seat`, `CommandParser.swift:626-651`, `CommandResolver.swift:685`, `:742`), KokoCommandHelp.swift, docs/spec/cli.md (command index, workspace-scoped list, show-all list, usage table), docs/spec/build-mode-and-templates.md ("Marking a zone accordion"), skills/koko/SKILL.md, e2e/scenarios/fixtures.ts (`:46` comment), .scratch/real-e2e/spec.md (`:41`)
+**Files:** Sources/KokoCore/Events/Event.swift, Sources/KokoCore/Workspace/WorkspaceState+Accordion.swift, Sources/KokoCore/Workspace/WorkspaceState+Handle.swift, Sources/KokoPlatform/Engine/EventLogLine.swift, Sources/KokoCore/Command/CommandParser.swift, Sources/KokoCore/Command/CommandRequest.swift, Sources/KokoCore/Command/CommandResolver.swift, Sources/KokoPlatform/Engine/Engine+ReadModel.swift, Sources/KokoCore/ReadModel/KokoCommandHelp.swift, Tests/KokoCoreTests/AccordionZoneTests.swift, Tests/KokoCoreTests/CommandParserTests.swift, Tests/KokoCoreTests/CommandRequestTests.swift, Tests/KokoCoreTests/CommandResolverTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, docs/spec/cli.md, docs/spec/build-mode-and-templates.md, skills/koko/SKILL.md, e2e/scenarios/fixtures.ts
 
 **Blocked by:** none
 

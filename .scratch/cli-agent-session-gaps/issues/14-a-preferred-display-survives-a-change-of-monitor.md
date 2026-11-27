@@ -8,7 +8,7 @@
 
 The owner's intent is a role, not a device: "this workspace belongs on the external monitor" or "on the laptop". Decide how a preference should name a display so it survives a monitor swap, and how koko treats a preference whose display is gone.
 
-**Files:** to be settled in triage. Likely: Sources/KokoCore/Settings/UserSettings.swift (`:29-31`), Sources/KokoCore/Displays/DisplayID.swift, Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift, WorkspaceState+DisplayAssignment.swift (`fillerWorkspace`, `:66-75`), the Settings window's Displays page, `koko prefer` and `koko rules` in the command resolver, docs/spec/displays.md, docs/adr/ (ADR-0011), GLOSSARY.md, skills/koko/SKILL.md
+**Files:** Sources/KokoCore/Settings/UserSettings.swift, Sources/KokoCore/Displays/DisplayID.swift, Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift, Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift, Sources/KokoCore/Command/CommandResolver.swift, docs/spec/displays.md, docs/adr/0011-a-workspace-may-prefer-a-display.md, GLOSSARY.md, skills/koko/SKILL.md
 
 **Blocked by:** none (related: 06 shows preferences in `koko state`; 11 would make them steer switches)
 

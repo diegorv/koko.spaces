@@ -4,7 +4,7 @@
 
 With this Issue, `LiveCommandSocketServer.answer` (`:263-276`), the one place that sees every request and every reply, writes one `socket` line per request. `admit` writes one line per dropped connection. Event lines that say too little gain their numbers.
 
-**Files:** Sources/KokoPlatform/CommandSocket/CommandLogLine.swift (new), Sources/KokoPlatform/CommandSocket/LiveCommandSocketServer.swift (`answer`, `Connection` at `:35`, `admit`), Sources/KokoPlatform/Engine/EventLogLine.swift (`kind`, `:80-138`), Tests/KokoPlatformTests/CommandLogLineTests.swift (new), Tests/KokoPlatformTests/EventLogLineTests.swift, docs/spec/persistence-and-recovery.md ("Event log"), docs/spec/cli.md
+**Files:** Sources/KokoPlatform/CommandSocket/CommandLogLine.swift, Sources/KokoPlatform/CommandSocket/LiveCommandSocketServer.swift, Sources/KokoPlatform/Engine/EventLogLine.swift, Tests/KokoPlatformTests/CommandLogLineTests.swift, Tests/KokoPlatformTests/EventLogLineTests.swift, docs/spec/persistence-and-recovery.md, docs/spec/cli.md
 
 **Blocked by:** 02 (the level rule)
 

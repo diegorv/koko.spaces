@@ -2,7 +2,7 @@
 
 **What to build:** Text only, no behaviour change. In the 2026-11-27 session (see `../spec.md`) an agent following `skills/koko/SKILL.md` tripped nine times on things the skill does not say. One skill claim is also wrong against the code. Write the minimum text that would have avoided each trip, using the writing-for-agents skill and the glossary's terms ("short and imperative, with exact commands", `.scratch/archived/cli-evolution/issues/10-*.md`). This Issue covers only behaviour that exists today. Each later Issue adds its own skill lines.
 
-**Files:** skills/koko/SKILL.md, Sources/KokoCore/ReadModel/KokoCommandHelp.swift, docs/spec/cli.md (the skill section, `:809`: every command and flag in the skill is in the command index)
+**Files:** skills/koko/SKILL.md, Sources/KokoCore/ReadModel/KokoCommandHelp.swift, docs/spec/cli.md
 
 **Blocked by:** none
 

@@ -14,7 +14,7 @@ With this Issue, `koko state` (schema 7) adds:
 
 Existing keys keep their meaning, so readers of `activeWorkspace` keep working.
 
-**Files:** Sources/KokoCore/ReadModel/ReadModel.swift (Display `:21-49`, `:282`; Window `:52-…`, `:292-302`; `currentSchemaVersion`), Tests/KokoCoreTests/ReadModelTests.swift (exact-JSON blocks near `:113, :131, :153, :383, :493, :511, :533, :677, :699`), Tests/KokoCoreTests/CommandReplyTests.swift (`:24`, if it pins the version), docs/spec/koko-state.md (`:13` history, `:21`, `:24`, `:61`, Fixed values), docs/spec/cli.md (`:127`), skills/koko/SKILL.md, the `state` help page in KokoCommandHelp.swift, e2e/src/oracles/state.ts (`parseState` accepts only 6 at `:128, :142-143`), e2e/src/oracles/state.test.ts, e2e/src/fixtures/koko-state.ts (verbatim copies of the `ReadModelTests` JSON), e2e/src/scenarios-test/testdata/state-*.json
+**Files:** Sources/KokoCore/ReadModel/ReadModel.swift, Tests/KokoCoreTests/ReadModelTests.swift, Tests/KokoCoreTests/CommandReplyTests.swift, docs/spec/koko-state.md, docs/spec/cli.md, skills/koko/SKILL.md, Sources/KokoCore/ReadModel/KokoCommandHelp.swift, e2e/src/oracles/state.ts, e2e/src/oracles/state.test.ts, e2e/src/fixtures/koko-state.ts, e2e/src/scenarios-test/testdata/
 
 **Blocked by:** none
 

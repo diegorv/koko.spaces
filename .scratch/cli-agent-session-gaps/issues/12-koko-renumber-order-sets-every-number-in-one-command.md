@@ -2,7 +2,7 @@
 
 **What to build:** The owner asked to rotate the numbers 5 → 2, 2 → 3, 3 → 4, 4 → 5. `koko renumber` only exchanges two numbers (`WorkspaceState+Reorder.swift:40-56`), so the agent worked out three swaps with `id:` selectors and chained three revisions. With this Issue, one command takes the full order. The resolver turns it into a series of `renumberWorkspace` events in one mutation, with one `--if-rev` check up front (`Engine.swift:490-520`).
 
-**Files:** the command parser, request and resolver (`CommandResolver.swift`), Sources/KokoPlatform/Engine/Engine+ReadModel.swift, Sources/KokoCore/ReadModel/KokoCommandHelp.swift, docs/spec/cli.md (`:330`), docs/spec/workspaces.md (`:33`), skills/koko/SKILL.md (`:45`)
+**Files:** Sources/KokoCore/Command/CommandParser.swift, Sources/KokoCore/Command/CommandRequest.swift, Sources/KokoCore/Command/CommandResolver.swift, Sources/KokoPlatform/Engine/Engine+ReadModel.swift, Sources/KokoCore/ReadModel/KokoCommandHelp.swift, Tests/KokoCoreTests/CommandResolverTests.swift, Tests/KokoCoreTests/CommandParserTests.swift, docs/spec/cli.md, docs/spec/workspaces.md, skills/koko/SKILL.md
 
 **Blocked by:** none
 

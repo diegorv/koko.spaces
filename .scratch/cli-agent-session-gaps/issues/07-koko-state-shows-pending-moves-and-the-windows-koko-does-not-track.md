@@ -7,7 +7,7 @@
 
 With this Issue, `koko state` (live only) gives each window `pendingMove` (`"park"`, `"restore"` or `null`). It also gives a top-level `untracked` list of the windows of regular apps that koko saw and does not manage, each with its reason.
 
-**Files:** Sources/KokoCore/ReadModel/ReadModel.swift, Sources/KokoCore/ReadModel/ReadModelLiveInputs.swift, Sources/KokoPlatform/Engine/Engine+ReadModel.swift, Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoPlatform/Engine/EffectDispatcher.swift (`windowsBeingMoved`), Sources/KokoCore/Workspace/WorkspaceState+Observed.swift (`decide()`), Sources/KokoCore/Windows/Eligibility.swift (`:30-62`), docs/spec/koko-state.md, docs/spec/parking-and-rescue.md, skills/koko/SKILL.md (`:73`), the e2e state oracle
+**Files:** Sources/KokoCore/ReadModel/ReadModel.swift, Sources/KokoCore/ReadModel/ReadModelLiveInputs.swift, Sources/KokoPlatform/Engine/Engine+ReadModel.swift, Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoPlatform/Engine/EffectDispatcher.swift, Sources/KokoCore/Workspace/WorkspaceState+Observed.swift, Sources/KokoCore/Eligibility/Eligibility.swift, Tests/KokoPlatformTests/EngineDispatchTests.swift, Tests/KokoCoreTests/ObservedTests.swift, docs/spec/koko-state.md, docs/spec/parking-and-rescue.md, skills/koko/SKILL.md, e2e/src/oracles/state.ts
 
 **Blocked by:** 05 (schema 7)
 

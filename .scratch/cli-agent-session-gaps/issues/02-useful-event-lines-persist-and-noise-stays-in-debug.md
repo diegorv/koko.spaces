@@ -2,7 +2,7 @@
 
 **What to build:** Every `events` line is `.info` today. macOS keeps `.info` in memory only, so `log show` after the 2026-11-27 session found about 5 minutes: 242 lines, of which 81 `pointer`, 61 `observed` and 51 `activated`. With this Issue, each line gets a level from one pure rule. Lines worth keeping go out at `.notice`, which persists to disk. Noise goes out at `.debug`, which `log stream --level debug` still shows live. Rare lifecycle lines in other categories move from `.info` to `.notice` too.
 
-**Files:** Sources/KokoPlatform/Engine/EventLogLine.swift, Sources/KokoPlatform/Engine/Engine.swift (`:413`), Sources/KokoSpaces/AppDelegate.swift (`:43`), Sources/KokoPlatform/Hotkeys/HotkeyService.swift (`:137`), Sources/KokoPlatform/HUD/LiveHUD.swift (`:50`), Sources/KokoPlatform/Engine/EffectDispatcher.swift (`:128`, `:133`), Sources/KokoSpaces/KokoSpacesApp.swift (`:82`, `:97`, `:108`), Sources/KokoPlatform/Engine/Engine+Trust.swift (`:20`, `:28`), Sources/KokoPlatform/CommandSocket/LiveCommandSocketServer.swift (`:99`, `:120`), Sources/KokoPlatform/Launch/SingleInstance.swift (`:15`), Sources/KokoPlatform/Setup/TCCAccessibilityEntryResetter.swift (`:19`), Tests/KokoPlatformTests/EventLogLineTests.swift, docs/spec/persistence-and-recovery.md (the "Event log" passage, `:232-246`)
+**Files:** Sources/KokoPlatform/Engine/EventLogLine.swift, Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoSpaces/AppDelegate.swift, Sources/KokoPlatform/Hotkeys/HotkeyService.swift, Sources/KokoPlatform/HUD/LiveHUD.swift, Sources/KokoPlatform/Engine/EffectDispatcher.swift, Sources/KokoSpaces/KokoSpacesApp.swift, Sources/KokoPlatform/Engine/Engine+Trust.swift, Sources/KokoPlatform/CommandSocket/LiveCommandSocketServer.swift, Sources/KokoPlatform/Launch/SingleInstance.swift, Sources/KokoPlatform/Setup/TCCAccessibilityEntryResetter.swift, Tests/KokoPlatformTests/EventLogLineTests.swift, docs/spec/persistence-and-recovery.md
 
 **Blocked by:** none
 
@@ -25,6 +25,7 @@
 - Keep the rule "`shown` changed gives `.notice`". The event that puts a switch back is exactly the line Issue 23 of daily-workflow-gaps added the log for (`.scratch/daily-workflow-gaps/issues/23-*.md`).
 - Privacy stays as it is: the same public and private parts, and the HUD text private.
 - Each call site becomes `logger.log(level: EventLogLine.level(…), "\(line, privacy: .public)")`, one line each.
+- Call sites found by the analysis (recheck): `Engine.swift:413`, `AppDelegate.swift:43`, `HotkeyService.swift:137`, `LiveHUD.swift:50`, `EffectDispatcher.swift:128` and `:133`; lifecycle lines at `KokoSpacesApp.swift:82, 97, 108`, `Engine+Trust.swift:20, 28`, `LiveCommandSocketServer.swift:99, 120`, `SingleInstance.swift:15`, `TCCAccessibilityEntryResetter.swift:19`.
 - Lifecycle lines to `.notice`: app launched, quit, another copy running; Accessibility granted and revoked; socket listening and stopped; single instance; TCC entry reset. The analysis found these at `.info` in the files above.
 - Update the "Event log" passage: which lines persist, and how to read them after the fact (`/usr/bin/log show --last 2h --predicate 'subsystem == "dev.diegorv.koko-spaces"'`) and live with everything (`log stream --level debug …`).
 - Volume after the change: about 5 durable lines a minute against about 48, roughly 30 KB an hour (the analysis's estimate).

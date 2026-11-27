@@ -2,7 +2,7 @@
 
 **What to build:** Even at `.notice` (Issue 02), the system's persisted store held about 16 hours on this Mac, shared with every process. With this Issue, koko also appends its public event and socket lines to its own rotating file. A `koko log` command reads that file with no `sudo` and no predicate syntax, also while koko is not running.
 
-**Files:** Sources/KokoPlatform/EventLogFile/ (new), Sources/KokoCore/ReadModel/KokoCommandHelp.swift, the command parser, request and `KokoCommand.run` (offline readers are already injected), Sources/KokoCLI/KokoCLI.swift, docs/spec/persistence-and-recovery.md, docs/spec/cli.md, skills/koko/SKILL.md
+**Files:** Sources/KokoPlatform/EventLogFile/, Sources/KokoCore/ReadModel/KokoCommand.swift, Sources/KokoCore/ReadModel/KokoCommandHelp.swift, Sources/KokoCore/Command/CommandParser.swift, Sources/KokoCore/Command/CommandRequest.swift, Sources/KokoCLI/KokoCLI.swift, docs/spec/persistence-and-recovery.md, docs/spec/cli.md, skills/koko/SKILL.md
 
 **Blocked by:** 02, 03
 

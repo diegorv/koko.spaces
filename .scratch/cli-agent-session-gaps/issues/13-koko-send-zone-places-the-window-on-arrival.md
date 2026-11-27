@@ -2,7 +2,7 @@
 
 **What to build:** To lay out a workspace on 2026-11-27, the agent ran a template, then a `send` per window, then a show, then a `zone --seat` per window. A send into a hidden workspace leaves the window `free` (`WorkspaceState+Send.swift:142-144`), and `zone --window` refuses a hidden workspace on purpose ("a zone of a layout nobody sees would not show the result", `docs/spec/cli.md:219`). With this Issue, `koko send <ws> --window <key> --zone <n>` places the window in zone n of the target's layout on arrival, also when the workspace is hidden. The window lands there when the workspace is shown.
 
-**Files:** Sources/KokoCore/Workspace/WorkspaceState+Send.swift (`move`, `:133-171`; seat path `:143-151`), Sources/KokoCore/Events/Event.swift, Sources/KokoCore/Workspace/Membership.swift (`:50-66`), the command parser, request and resolver, KokoCommandHelp.swift, docs/spec/cli.md (`:219`), skills/koko/SKILL.md
+**Files:** Sources/KokoCore/Workspace/WorkspaceState+Send.swift, Sources/KokoCore/Events/Event.swift, Sources/KokoCore/Workspace/WorkspaceState+Membership.swift, Sources/KokoCore/Command/CommandParser.swift, Sources/KokoCore/Command/CommandRequest.swift, Sources/KokoCore/Command/CommandResolver.swift, Sources/KokoPlatform/Engine/Engine+ReadModel.swift, Sources/KokoCore/ReadModel/KokoCommandHelp.swift, Tests/KokoCoreTests/SendTests.swift, docs/spec/cli.md, skills/koko/SKILL.md
 
 **Blocked by:** none
 

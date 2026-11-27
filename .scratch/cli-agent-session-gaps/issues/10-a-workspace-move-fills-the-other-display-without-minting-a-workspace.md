@@ -4,7 +4,7 @@
 
 The fill is `fillerWorkspace(...) ?? mintWorkspace()` (`WorkspaceState+MoveWorkspace.swift:55-63`, `+DisplayAssignment.swift:66-75`). It picks a hidden workspace that prefers the display, else an empty hidden one, else a new one. It never picks the workspace just hidden, because a move must never end as a swap (ADR-0014; owner decisions of 2026-11-24 in `.scratch/archived/workspace-move-swap/spec.md:10`). ADR-0010 requires every connected display to show exactly one workspace.
 
-**Files:** Sources/KokoCore/Workspace/WorkspaceState+MoveWorkspace.swift, Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift, Tests/KokoCoreTests/MoveWorkspaceTests.swift (`:83`, `:235`, `:255` assert today's fill), docs/adr/ (ADR-0014 amendment), docs/spec/displays.md, docs/spec/cli.md, GLOSSARY.md, skills/koko/SKILL.md (`:34`)
+**Files:** Sources/KokoCore/Workspace/WorkspaceState+MoveWorkspace.swift, Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift, Tests/KokoCoreTests/MoveWorkspaceTests.swift, docs/adr/0014-move-hides-swap-is-explicit.md, docs/spec/displays.md, docs/spec/cli.md, GLOSSARY.md, skills/koko/SKILL.md
 
 **Blocked by:** none
 

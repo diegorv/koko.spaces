@@ -14,7 +14,7 @@ Building the owner's wish therefore amends ADR-0011 and the glossary first.
 
 With this Issue (if the owner agrees), a switch that names no display opens a hidden workspace on its connected preferred display. A display that is named always wins.
 
-**Files:** Sources/KokoCore/Workspace/WorkspaceState+Handle.swift (about 10-15 lines, plus `.switchTo` if menu rows are included), Sources/KokoCore/Command/CommandResolver.swift (`resolveSwitch`, `:983` resolves a missing `--display` to "focused"), Tests/KokoCoreTests/PreferredDisplaySwitchTests.swift (new), Tests/KokoPlatformTests/EngineEveryDisplayTests.swift, docs/adr/ (ADR-0011 amendment, or a new ADR), GLOSSARY.md ("Preferred display" `:141-143`, _Avoid_), docs/spec/displays.md (`:67-73`), docs/spec/switching-and-show-all.md, skills/koko/SKILL.md
+**Files:** Sources/KokoCore/Workspace/WorkspaceState+Handle.swift, Sources/KokoCore/Command/CommandResolver.swift, Tests/KokoCoreTests/PreferredDisplaySwitchTests.swift, Tests/KokoPlatformTests/EngineEveryDisplayTests.swift, docs/adr/0011-a-workspace-may-prefer-a-display.md, GLOSSARY.md, docs/spec/displays.md, docs/spec/switching-and-show-all.md, skills/koko/SKILL.md
 
 **Blocked by:** 06 (so a client can read the preference in `koko state`)
 

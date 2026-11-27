@@ -4,7 +4,7 @@
 
 With this Issue, `--if-rev` is refused only when the desk the token named differs from the desk now. A `revision_conflict` reply also says, coarsely, what changed.
 
-**Files:** Sources/KokoPlatform/Engine/Engine+Revision.swift, Sources/KokoPlatform/Engine/Engine.swift (`:496`), Sources/KokoCore/Command/CommandReply.swift (the conflict error), Tests/KokoPlatformTests/EngineRequestTests.swift (MARK If-revision), Tests/KokoCoreTests/ReadModelTests.swift, docs/spec/cli.md (`:251`, `:292`), GLOSSARY.md ("Revision"), skills/koko/SKILL.md (`:26`)
+**Files:** Sources/KokoPlatform/Engine/Engine+Revision.swift, Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoCore/Command/CommandReply.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, Tests/KokoCoreTests/ReadModelTests.swift, docs/spec/cli.md, GLOSSARY.md, skills/koko/SKILL.md
 
 **Blocked by:** none
 
