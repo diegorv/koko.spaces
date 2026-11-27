@@ -16,7 +16,7 @@ The owner's intent is a role, not a device: "this workspace belongs on the exter
 
 **Notes:**
 
-- Blocked by: none (related: 06 shows preferences in `koko state`; 11 would make them steer switches).
+- Blocked by: none (related: 05 shows preferences in `koko state`; 11 would make them steer switches).
 - Observed on the owner's Mac on 2026-11-27, from `koko state`, `koko rules` and the `events` log of that run. Not reproduced and not yet traced in the code. The reassignment rule that exchanged the two workspaces has not been read: triage starts there.
 - Not confirmed: that the new Dell is a different unit. That follows only from the UUID being different.
 - Ideas to weigh, none chosen:

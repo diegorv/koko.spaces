@@ -25,13 +25,13 @@ In [`issues/`](issues/).
 | 02 | Useful event lines persist and noise stays in debug | none | ready-for-agent |
 | 03 | Every CLI request leaves one log line with its outcome | 02 | ready-for-agent |
 | 04 | koko keeps its own event log file and `koko log` reads it | 02, 03 | ready-for-agent |
-| 05 | `koko state` gives workspace and zone numbers and whether a window is parked | none | ready-for-agent |
-| 06 | `koko state` shows each workspace's preferred display | 05 | ready-for-agent |
+| 05 | `koko state` gives workspace and zone numbers, whether a window is parked, and each workspace's preferred display | none | ready-for-agent |
+| 06 | `koko state` shows each workspace's preferred display | none | wontfix (merged into 05) |
 | 07 | `koko state` shows pending moves and the windows koko does not track | 05 | ready-for-agent |
 | 08 | An if-revision that saw the same desk is accepted | none | ready-for-agent |
 | 09 | `koko accordion` marks a zone accordion | none | ready-for-agent |
 | 10 | A workspace move fills the other display without minting a workspace | none | ready-for-agent |
-| 11 | A switch opens a hidden workspace on its preferred display | 06 | ready-for-agent |
+| 11 | A switch opens a hidden workspace on its preferred display | 05 | ready-for-agent |
 | 12 | `koko renumber --order` sets every number in one command | none | wontfix |
 | 13 | `koko send --zone` places the window on arrival | none | wontfix |
 | 14 | A preferred display survives a change of monitor | none | needs-triage |
@@ -47,7 +47,7 @@ Answered in a survey after the analysis:
 - **10:** a move fills the display it left with that display's `previous`, and makes a workspace only when none qualifies. Nothing is deleted automatically.
 - **13 and 12:** not built (`wontfix`). The seat recipe and three `renumber` swaps cover them, and Issue 01 writes both in the skill.
 - **04:** koko keeps its own log file (5 MB, two files) and `koko log` reads it.
-- **06:** `preferredDisplay` is in `koko state` and the revision; offline it comes from `settings.json`.
+- **06, merged into 05:** `preferredDisplay` is in `koko state` and the revision; offline it comes from `settings.json`. It lands in Issue 05's schema 7 bump.
 - **14:** a preference names a role, not a display key. Still `needs-triage`: the rule that crossed the two workspaces at the display change is read first.
 
 ## Out of scope

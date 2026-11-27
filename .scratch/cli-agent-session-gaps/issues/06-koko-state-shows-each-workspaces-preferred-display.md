@@ -6,7 +6,7 @@ Merged into Issue 05 on 2026-11-27: the preferred display lands in the same sche
 
 **Files:** Sources/KokoCore/ReadModel/ReadModel.swift, Sources/KokoCore/Workspace/WorkspaceState.swift, Tests/KokoCoreTests/ReadModelTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, docs/spec/koko-state.md, docs/spec/cli.md, GLOSSARY.md, skills/koko/SKILL.md, e2e/src/oracles/state.ts
 
-**Blocked by:** 05
+**Blocked by:** none
 
 **Status:** wontfix
 
@@ -37,4 +37,4 @@ Merged into Issue 05 on 2026-11-27: the preferred display lands in the same sche
 
 - 2026-11-27: opened from the CLI session review (ownership analysis).
 - 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `ready-for-agent`.
-- 2026-11-27: Merged into Issue 05 on 2026-11-27: the preferred display lands in the same schema 7 bump.
+- 2026-11-27: merged into Issue 05: the preferred display lands in the same schema 7 bump.
