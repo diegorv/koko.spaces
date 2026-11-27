@@ -111,6 +111,7 @@ struct ReadModelTests {
                   "displays" : [
                     {
                       "activeWorkspace" : 1,
+                      "activeWorkspaceNumber" : 1,
                       "frame" : {
                         "height" : 982,
                         "width" : 1512,
@@ -129,6 +130,7 @@ struct ReadModelTests {
                     },
                     {
                       "activeWorkspace" : 3,
+                      "activeWorkspaceNumber" : 2,
                       "frame" : {
                         "height" : 1440,
                         "width" : 2560,
@@ -150,7 +152,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : true,
                   "revision" : null,
-                  "schemaVersion" : 6,
+                  "schemaVersion" : 7,
                   "showingAll" : false,
                   "source" : "file",
                   "trust" : null,
@@ -159,6 +161,7 @@ struct ReadModelTests {
                       "id" : 1,
                       "name" : "Code",
                       "number" : 1,
+                      "preferredDisplay" : null,
                       "variants" : [
                         {
                           "active" : true,
@@ -201,8 +204,10 @@ struct ReadModelTests {
                           "pid" : 501,
                           "placement" : "free",
                           "title" : "Groceries",
+                          "visibility" : "shown",
                           "windowID" : 11,
-                          "zone" : null
+                          "zone" : null,
+                          "zoneNumber" : null
                         },
                         {
                           "app" : "Terminal",
@@ -213,8 +218,10 @@ struct ReadModelTests {
                           "pid" : 503,
                           "placement" : "zone",
                           "title" : "~ — zsh",
+                          "visibility" : "shown",
                           "windowID" : 13,
-                          "zone" : 2
+                          "zone" : 2,
+                          "zoneNumber" : 2
                         }
                       ],
                       "zones" : [
@@ -251,6 +258,7 @@ struct ReadModelTests {
                       "id" : 3,
                       "name" : "Empty",
                       "number" : 2,
+                      "preferredDisplay" : null,
                       "variants" : [
                         {
                           "active" : true,
@@ -294,6 +302,7 @@ struct ReadModelTests {
                       "id" : 2,
                       "name" : "Overflow",
                       "number" : null,
+                      "preferredDisplay" : null,
                       "variants" : [
                         {
                           "active" : true,
@@ -324,8 +333,10 @@ struct ReadModelTests {
                           "pid" : 502,
                           "placement" : "free",
                           "title" : null,
+                          "visibility" : "parked",
                           "windowID" : 12,
-                          "zone" : null
+                          "zone" : null,
+                          "zoneNumber" : null
                         }
                       ],
                       "zones" : [
@@ -380,7 +391,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : false,
                   "revision" : null,
-                  "schemaVersion" : 6,
+                  "schemaVersion" : 7,
                   "showingAll" : false,
                   "source" : "file",
                   "trust" : null,
@@ -491,6 +502,7 @@ struct ReadModelTests {
                   "displays" : [
                     {
                       "activeWorkspace" : 1,
+                      "activeWorkspaceNumber" : 1,
                       "frame" : {
                         "height" : 956,
                         "width" : 1470,
@@ -509,6 +521,7 @@ struct ReadModelTests {
                     },
                     {
                       "activeWorkspace" : 2,
+                      "activeWorkspaceNumber" : 2,
                       "frame" : {
                         "height" : 1080,
                         "width" : 1920,
@@ -530,7 +543,7 @@ struct ReadModelTests {
                   "pid" : 68444,
                   "ready" : true,
                   "revision" : "68444:13",
-                  "schemaVersion" : 6,
+                  "schemaVersion" : 7,
                   "showingAll" : false,
                   "source" : "live",
                   "trust" : "trusted",
@@ -539,6 +552,7 @@ struct ReadModelTests {
                       "id" : 1,
                       "name" : "Code",
                       "number" : 1,
+                      "preferredDisplay" : null,
                       "variants" : [
                         {
                           "active" : true,
@@ -580,8 +594,10 @@ struct ReadModelTests {
                           "pid" : 501,
                           "placement" : "zone",
                           "title" : "~",
+                          "visibility" : "shown",
                           "windowID" : 11,
-                          "zone" : 1
+                          "zone" : 1,
+                          "zoneNumber" : 1
                         }
                       ],
                       "zones" : [
@@ -617,6 +633,7 @@ struct ReadModelTests {
                       "id" : 2,
                       "name" : "Web",
                       "number" : 2,
+                      "preferredDisplay" : null,
                       "variants" : [
                         {
                           "active" : true,
@@ -675,6 +692,7 @@ struct ReadModelTests {
                   "displays" : [
                     {
                       "activeWorkspace" : 1,
+                      "activeWorkspaceNumber" : 1,
                       "frame" : {
                         "height" : 982,
                         "width" : 1512,
@@ -696,7 +714,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : true,
                   "revision" : null,
-                  "schemaVersion" : 6,
+                  "schemaVersion" : 7,
                   "showingAll" : true,
                   "source" : "file",
                   "trust" : null,
@@ -705,6 +723,7 @@ struct ReadModelTests {
                       "id" : 1,
                       "name" : "Code",
                       "number" : 1,
+                      "preferredDisplay" : null,
                       "variants" : [
                         {
                           "active" : false,
@@ -764,8 +783,10 @@ struct ReadModelTests {
                           "pid" : 501,
                           "placement" : "free",
                           "title" : "~",
+                          "visibility" : "shown",
                           "windowID" : 11,
-                          "zone" : null
+                          "zone" : null,
+                          "zoneNumber" : null
                         }
                       ],
                       "zones" : [
@@ -933,8 +954,10 @@ struct ReadModelTests {
                 "pid" : 4242,
                 "placement" : "zone",
                 "title" : "~",
+                "visibility" : "shown",
                 "windowID" : 77,
-                "zone" : 1
+                "zone" : 1,
+                "zoneNumber" : 1
               }
             ]
             """
@@ -964,5 +987,84 @@ struct ReadModelTests {
         #expect(workspace.zones.map(\.id) == [7, 3, 5])
         #expect(workspace.zones.map(\.number) == [1, 2, 3])
         #expect(workspace.variants[0].zones.map(\.number) == [1, 2, 3])
+    }
+
+    @Test func `each display gives the number of the workspace it shows next to its id`() {
+        var unnumbered = state
+        unnumbered.desk.shown[side.id] = WorkspaceID(rawValue: 2)
+
+        #expect(
+            ReadModel(state: state, appName: appName).displays.map { [$0.activeWorkspace, $0.activeWorkspaceNumber] }
+                == [[1, 1], [3, 2]])
+        #expect(
+            ReadModel(state: unnumbered, appName: appName).displays.map {
+                [$0.activeWorkspace, $0.activeWorkspaceNumber]
+            } == [[1, 1], [2, nil]])
+    }
+
+    /// A zone's number is its place in the layout: the id a template mints
+    /// may be any number, and a free window has no zone at all.
+    @Test func `a window's zone number is its place in the layout, and a free window has none`() throws {
+        #expect(
+            ReadModel(state: state, appName: appName).workspaces[0].windows.map(\.zoneNumber) == [nil, 2])
+
+        let zoned = ZoneLayout(zones: [
+            Zone(id: ZoneID(rawValue: 9), rect: ZoneRect(0, 0, 0.5, 1)),
+            Zone(id: ZoneID(rawValue: 5), rect: ZoneRect(0.5, 0, 0.5, 1)),
+        ])
+        let arrangement = Arrangement(
+            zoneLayout: zoned, placements: [MemberID(rawValue: 1): .zone(id: ZoneID(rawValue: 5), display: main.id)])
+        let zonedState = variantState(
+            [Variant(name: "Variant 1", arrangements: [DisplayConfigurationID(displays: [main.id]): arrangement])],
+            active: 0)
+        expectInvariantsHold(zonedState)
+
+        let workspace = try #require(ReadModel(state: zonedState, appName: appName).workspaces.first)
+
+        #expect(workspace.windows.map { [$0.zone, $0.zoneNumber] } == [[5, 2]])
+    }
+
+    @Test func `a window of a hidden workspace is parked and a window on screen is shown`() {
+        let model = ReadModel(state: state, appName: appName)
+
+        #expect(model.workspaces.flatMap(\.windows).map(\.visibility) == [.shown, .shown, .parked])
+    }
+
+    /// A left-alone window is never parked, so it reads `shown` in a hidden
+    /// workspace; a window sent into a hidden workspace is parked.
+    @Test func `a left-alone window of a hidden workspace is shown, and a send into one parks the window`() {
+        var leftAlone = state
+        leftAlone.windows[WindowKey(rawValue: 2)]?.visibility = .shown(
+            frame: Frame(x: 1552, y: 60, width: 800, height: 500))
+        leftAlone.windows[WindowKey(rawValue: 2)]?.isLeftAlone = true
+        var sent = state
+        _ = sent.handle(.sendWindow(WindowKey(rawValue: 1), to: WorkspaceID(rawValue: 2)))
+        expectInvariantsHold(sent)
+
+        #expect(
+            ReadModel(state: leftAlone, appName: appName).workspaces[2].windows.map(\.visibility) == [.shown])
+        #expect(
+            ReadModel(state: sent, appName: appName).workspaces[2].windows.first { $0.key == 1 }?.visibility
+                == .parked)
+    }
+
+    @Test func `park frames, park points, titles and bindings stay out of the revision key`() {
+        var moved = state
+        moved.windows[WindowKey(rawValue: 2)]?.visibility = .parked(lastShown: Frame(x: 1, y: 2, width: 3, height: 4))
+        moved.windows[WindowKey(rawValue: 2)]?.parkedTopLeft = CGPoint(x: 5, y: 6)
+        moved.windows[WindowKey(rawValue: 2)]?.fingerprint.title = "Retitled"
+        moved.windows[WindowKey(rawValue: 2)]?.binding = LiveBinding(pid: 9, processStart: 9, windowID: 99)
+
+        #expect(ReadModel.revisionKey(of: moved) == ReadModel.revisionKey(of: state))
+    }
+
+    @Test func `a workspace's preferred display is in the model and in the revision key`() {
+        var preferring = state
+        preferring.preferredDisplays = [2: side.id]
+
+        #expect(
+            ReadModel(state: preferring, appName: appName).workspaces.map(\.preferredDisplay)
+                == [nil, side.id.key, nil])
+        #expect(ReadModel.revisionKey(of: preferring) != ReadModel.revisionKey(of: state))
     }
 }

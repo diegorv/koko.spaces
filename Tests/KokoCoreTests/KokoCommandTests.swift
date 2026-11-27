@@ -172,6 +172,39 @@ struct KokoCommandTests {
         #expect(outcome.error.hasPrefix("koko: cannot read \(path): "))
     }
 
+    /// The preferred displays are kept in `settings.json`, not in `state.json`, so the file's read takes them from there.
+    @Test func `state from the file gives each workspace's preferred display from settings.json`() throws {
+        let settings = try SettingsCodec.encode(UserSettings(preferredDisplays: [1: Fixtures.externalID]))
+
+        let outcome = runOffline(file: try stateFile(), settings: { settings })
+
+        #expect(outcome.status == 0)
+        #expect(outcome.output.contains(#""preferredDisplay" : "\#(Fixtures.externalID.key)""#))
+    }
+
+    @Test(arguments: [nil, Data("not json".utf8)] as [Data?])
+    func `state from the file gives a null preferred display when settings.json is missing or undecodable`(
+        settings: Data?
+    ) throws {
+        let outcome = runOffline(file: try stateFile(), settings: { settings })
+
+        #expect(outcome.status == 0)
+        #expect(outcome.output.contains(#""preferredDisplay" : null"#))
+    }
+
+    @Test func `state from the file gives a null preferred display when settings.json cannot be read`() throws {
+        let outcome = runOffline(file: try stateFile(), settings: { throw ReadFailure() })
+
+        #expect(outcome.status == 0)
+        #expect(outcome.output.contains(#""preferredDisplay" : null"#))
+    }
+
+    private func runOffline(file: Data, settings: () throws -> Data?) -> KokoCommand.Outcome {
+        KokoCommand.run(
+            arguments: ["state", "--offline"], stateFilePath: path, readStateFile: { file }, appName: appName,
+            version: version, ask: { _ in .notRunning }, readSettingsFile: settings)
+    }
+
     @Test func `templates prints each template with its zones`() {
         let full = Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])
         let stack = Template(

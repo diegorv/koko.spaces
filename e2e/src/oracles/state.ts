@@ -1,4 +1,4 @@
-// `koko state` at schema 6, typed and checked at the boundary (cli-evolution spec, Contract `koko state`;
+// `koko state` at schema 7, typed and checked at the boundary (cli-evolution spec, Contract `koko state`;
 // `Sources/KokoCore/ReadModel/ReadModel.swift`, whose `encode(to:)` writes every key and nil as `null`).
 
 /** What koko printed is not what the Contract and the merged code say it prints. */
@@ -14,15 +14,27 @@ export type Rect = { x: number; y: number; width: number; height: number };
 export type Trust = "trusted" | "untrusted" | "revoked";
 export type Accordion = "horizontal" | "vertical";
 
-export type KDisplay = { id: string; isMain: boolean; frame: Rect; visibleFrame: Rect; activeWorkspace: number | null; name: string | null };
+export type KDisplay = {
+  id: string;
+  isMain: boolean;
+  frame: Rect;
+  visibleFrame: Rect;
+  /** The workspace's id, not its number. */
+  activeWorkspace: number | null;
+  activeWorkspaceNumber: number | null;
+  name: string | null;
+};
 export type KWindow = {
   app: string | null;
   bundleId: string;
   display: string;
+  /** koko's own record, not a frame read: a left-alone window and every window under show all read "shown". */
+  visibility: "shown" | "parked";
   title: string | null;
   placement: "zone" | "free" | null;
   /** The zone's id, not its number. */
   zone: number | null;
+  zoneNumber: number | null;
   key: number;
   windowID: number;
   pid: number;
@@ -31,9 +43,18 @@ export type KWindow = {
 export type KZone = { id: number; number: number; display: string | null; x: number; y: number; width: number; height: number; accordion: Accordion | null; apps: string[] };
 export type KVariantZone = { accordion: Accordion | null; apps: string[]; height: number; number: number; width: number; x: number; y: number };
 export type KVariant = { active: boolean; name: string; number: number; zones: KVariantZone[] };
-export type KWorkspace = { id: number; number: number | null; name: string; windows: KWindow[]; zones: KZone[]; variants: KVariant[] };
+export type KWorkspace = {
+  id: number;
+  number: number | null;
+  /** A display key, connected or not; null for an unnumbered workspace or with no preference. */
+  preferredDisplay: string | null;
+  name: string;
+  windows: KWindow[];
+  zones: KZone[];
+  variants: KVariant[];
+};
 export type KokoState = {
-  schemaVersion: 6;
+  schemaVersion: 7;
   source: "live" | "file";
   revision: string | null;
   pid: number | null;
@@ -107,14 +128,24 @@ export function readAs<T>(r: Read<T>, v: unknown, what: string): T {
 
 const rect: Read<Rect> = obj({ x: num, y: num, width: num, height: num });
 export const accordion: Read<Accordion | null> = nullable(oneOf("horizontal", "vertical"));
-const display: Read<KDisplay> = obj({ id: str, isMain: bool, frame: rect, visibleFrame: rect, activeWorkspace: nullable(num), name: nullable(str) });
+const display: Read<KDisplay> = obj({
+  id: str,
+  isMain: bool,
+  frame: rect,
+  visibleFrame: rect,
+  activeWorkspace: nullable(num),
+  activeWorkspaceNumber: nullable(num),
+  name: nullable(str),
+});
 const window: Read<KWindow> = obj({
   app: nullable(str),
   bundleId: str,
   display: str,
+  visibility: oneOf("shown", "parked"),
   title: nullable(str),
   placement: nullable(oneOf("zone", "free")),
   zone: nullable(num),
+  zoneNumber: nullable(num),
   key: num,
   windowID: num,
   pid: num,
@@ -123,9 +154,17 @@ const window: Read<KWindow> = obj({
 const zone: Read<KZone> = obj({ id: num, number: num, display: nullable(str), x: num, y: num, width: num, height: num, accordion, apps: arr(str) });
 const variantZone: Read<KVariantZone> = obj({ accordion, apps: arr(str), height: num, number: num, width: num, x: num, y: num });
 const variant: Read<KVariant> = obj({ active: bool, name: str, number: num, zones: arr(variantZone) });
-const workspace: Read<KWorkspace> = obj({ id: num, number: nullable(num), name: str, windows: arr(window), zones: arr(zone), variants: arr(variant) });
+const workspace: Read<KWorkspace> = obj({
+  id: num,
+  number: nullable(num),
+  preferredDisplay: nullable(str),
+  name: str,
+  windows: arr(window),
+  zones: arr(zone),
+  variants: arr(variant),
+});
 const state: Read<KokoState> = obj({
-  schemaVersion: oneOf(6),
+  schemaVersion: oneOf(7),
   source: oneOf("live", "file"),
   revision: nullable(str),
   pid: nullable(num),
@@ -140,7 +179,7 @@ const state: Read<KokoState> = obj({
 export function parseState(text: string): KokoState {
   const v = json(text, "koko state");
   const schema = (v as { schemaVersion?: unknown } | null)?.schemaVersion;
-  if (schema !== 6) throw new ContractDrift(`koko state is schemaVersion ${JSON.stringify(schema)}; the suite reads schema 6`);
+  if (schema !== 7) throw new ContractDrift(`koko state is schemaVersion ${JSON.stringify(schema)}; the suite reads schema 7`);
   return readAs(state, v, "koko state");
 }
 

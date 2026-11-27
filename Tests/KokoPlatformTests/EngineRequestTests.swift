@@ -2244,12 +2244,15 @@ struct EngineRequestTests {
 
         let cleared = await engine.reply(to: clear, app: app)
         await engine.settingsWriting?.value
-        #expect(cleared == mutated(changed: true, revision: revision, display: nil))
+        // Clearing a preferred display moves the revision: the key holds the preferred displays.
+        let moved = try #require(await engine.read { $1 })
+        #expect(moved != revision)
+        #expect(cleared == mutated(changed: true, revision: moved, display: nil))
         #expect(saved.fields == [[.preferredDisplays]])
 
         let removed = await engine.reply(to: remove, app: app)
         await engine.settingsWriting?.value
-        #expect(removed == mutated(changed: true, revision: revision, display: nil))
+        #expect(removed == mutated(changed: true, revision: moved, display: nil))
         #expect(saved.fields == [[.preferredDisplays], [.appRules]])
         #expect(engine.settings.appRules == [])
         #expect(engine.settings.preferredDisplays == [:])
@@ -2259,9 +2262,60 @@ struct EngineRequestTests {
         let clearedAgain = await engine.reply(to: clear, app: app)
         let removedAgain = await engine.reply(to: remove, app: app)
         await engine.settingsWriting?.value
-        #expect(clearedAgain == mutated(changed: false, revision: revision, display: nil))
-        #expect(removedAgain == mutated(changed: false, revision: revision, display: nil))
+        #expect(clearedAgain == mutated(changed: false, revision: moved, display: nil))
+        #expect(removedAgain == mutated(changed: false, revision: moved, display: nil))
         #expect(saved.fields == [[.preferredDisplays], [.appRules]])
+    }
+
+    @Test func `prefer moves the revision; a move with the if-revision from before the prefer is refused`() async throws
+    {
+        let saved = SavedSettings()
+        let engine = await rulingEngine(saved: saved)
+        defer { engine.finish() }
+        let before = try #require(await engine.read { $1 })
+
+        let preferred = await engine.reply(
+            to: .prefer(workspace: "1", display: OwnerDisplays.externalID.key, isDryRun: false, ifRevision: nil),
+            app: app)
+        let after = try #require(await engine.read { $1 })
+        guard case .mutation(let mutation) = preferred.outcome else {
+            Issue.record("not a mutation reply: \(preferred)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(mutation.revision == after)
+        #expect(after != before)
+
+        let moved = await engine.reply(
+            to: .moveWorkspace(
+                workspace: "1", display: OwnerDisplays.externalID.key, isDryRun: false, ifRevision: before),
+            app: app)
+        guard case .failure(let failure, _) = moved.outcome else {
+            Issue.record("the move was not refused: \(moved)")
+            return
+        }
+        #expect(failure.code == .revisionConflict)
+    }
+
+    @Test func `rule-set and rule-remove keep the revision, with a preferred display set`() async throws {
+        let saved = SavedSettings()
+        let engine = await rulingEngine(
+            settings: UserSettings(
+                appRules: [AppRule(app: chrome, workspace: 1)], preferredDisplays: [2: OwnerDisplays.macBookID]),
+            saved: saved)
+        defer { engine.finish() }
+        let revision = try #require(await engine.read { $1 })
+
+        let set = await engine.reply(
+            to: .ruleSet(app: chrome.rawValue, workspace: "2", switches: true, isDryRun: false, ifRevision: revision),
+            app: app)
+        let removed = await engine.reply(
+            to: .ruleRemove(app: chrome.rawValue, isDryRun: false, ifRevision: revision), app: app)
+        await engine.settingsWriting?.value
+
+        #expect(set == mutated(changed: true, revision: revision, display: nil))
+        #expect(removed == mutated(changed: true, revision: revision, display: nil))
+        #expect(try #require(await engine.read { $1 }) == revision)
     }
 
     @Test func `prefer stores the key of the display it resolved`() async throws {

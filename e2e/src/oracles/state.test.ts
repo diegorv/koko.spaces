@@ -23,22 +23,23 @@ function driftOf(text: string): string {
 }
 
 describe("oracles/state", () => {
-  test("the live fixture parses to schema 6 with source, revision, focused display, window keys, window ids, pids and zone numbers", () => {
+  test("the live fixture parses to schema 7 with source, revision, focused display, workspace numbers, window keys, window ids, pids, visibility and zone numbers", () => {
     const s = parseState(liveArrangementA.text);
-    expect(s.schemaVersion).toBe(6);
+    expect(s.schemaVersion).toBe(7);
     expect(s.source).toBe("live");
     expect(s.revision).toBe("68444:13");
     expect(s.pid).toBe(68444);
     expect(s.trust).toBe("trusted");
     expect(s.ready).toBe(true);
     expect(s.focusedDisplay).toBe(aw);
-    expect(s.displays.map((d) => [d.id, d.isMain, d.activeWorkspace])).toEqual([
-      [macBook, true, 1],
-      [aw, false, 2],
+    expect(s.displays.map((d) => [d.id, d.isMain, d.activeWorkspace, d.activeWorkspaceNumber])).toEqual([
+      [macBook, true, 1, 1],
+      [aw, false, 2, 2],
     ]);
     expect(s.displays[1]?.visibleFrame).toEqual({ x: -242, y: -1050, width: 1920, height: 1050 });
+    expect(s.workspaces.map((ws) => ws.preferredDisplay)).toEqual([null, null]);
     const [w] = s.workspaces[0]?.windows ?? [];
-    expect(w).toEqual({ app: "Terminal", bundleId: "com.apple.Terminal", display: macBook, title: "~", placement: "zone", zone: 1, key: 1, windowID: 11, pid: 501, leftAlone: false });
+    expect(w).toEqual({ app: "Terminal", bundleId: "com.apple.Terminal", display: macBook, visibility: "shown", title: "~", placement: "zone", zone: 1, zoneNumber: 1, key: 1, windowID: 11, pid: 501, leftAlone: false });
     expect(s.workspaces[0]?.zones.map((z) => [z.id, z.number, z.display, z.x, z.width])).toEqual([
       [1, 1, macBook, 0, 0.5],
       [2, 2, macBook, 0.5, 0.5],
@@ -65,8 +66,10 @@ describe("oracles/state", () => {
     expect(all.workspaces[0]?.windows[0]?.leftAlone).toBe(true);
   });
 
-  test("a schema other than 6, a missing key or a wrong type throws ContractDrift naming the key path", () => {
+  test("a schema other than 7, a missing key or a wrong type throws ContractDrift naming the key path", () => {
     expect(driftOf(edited(liveArrangementA.text, (o) => (o.schemaVersion = 5)))).toContain("schemaVersion 5");
+    expect(driftOf(edited(twoDisplays.text, (o) => delete o.workspaces[0].preferredDisplay))).toContain("workspaces[0].preferredDisplay is missing");
+    expect(driftOf(edited(twoDisplays.text, (o) => (o.workspaces[2].windows[0].visibility = "maybe")))).toContain("workspaces[2].windows[0].visibility");
     expect(driftOf(edited(twoDisplays.text, (o) => delete o.workspaces[2].windows[0].windowID))).toContain("workspaces[2].windows[0].windowID is missing");
     expect(driftOf(edited(twoDisplays.text, (o) => (o.workspaces[0].windows[1].pid = "503")))).toContain("workspaces[0].windows[1].pid");
     expect(driftOf(edited(liveArrangementA.text, (o) => (o.displays[1].visibleFrame.y = null)))).toContain("displays[1].visibleFrame.y");

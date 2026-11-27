@@ -16,17 +16,18 @@ Words: a **workspace** is a numbered, named group of windows; each **display** s
 3. Plan with stable selectors:
    - window: `windows[].key`. Skip windows with `leftAlone: true`; `send`, `zone` and `focus` refuse them.
    - workspace: prefer its number (`1`-`9`) or `id:<n>` from `workspaces[].id`. A name also works, matched without case, but it can be ambiguous, and a default name changes on `renumber`. A workspace named with one digit from 1 to 9 is reached only by `id:<n>`, since that digit reads as a number. The CLI cannot make an all-digit name; one set in the Settings window, the build panel, `settings.json` or a raw socket request can exist.
-   - zone: `zones[].number`, never the zone `id`. `windows[].zone` is a zone id: its number is the `number` of the zone in `zones` with that `id`.
+   - zone: `zones[].number`, never the zone `id`. `windows[].zone` is a zone id, which changes on every `template` and `variant`; `windows[].zoneNumber` is the number of that zone.
    - variant: `variants[].number`, chosen by its `zones` and their seated `apps`, not by name alone.
    - template: chosen by its `zones` in `koko templates`, not by name alone.
    - display: its key, `displays[].id`. Map the owner's name for a display ("the Dell") through `displays[].name`. "This Mac", "the laptop" or "built-in" means the display whose `name` contains "Built-in"; "external" means any other. macOS translates these names, so the "Built-in" test holds only for English names: when no display's `name` contains "Built-in", ask the owner which display is the laptop rather than calling every display external. `isMain` is the menu-bar display, not always the laptop. When the names do not settle it, ask the owner.
-   - `displays[].activeWorkspace` is the workspace's id, not its number: find the workspace whose `id` equals it and read its `number` and `name`. After `renumber` the two differ.
-   - on screen or parked: a window is on screen only when its workspace's `id` is some `displays[].activeWorkspace`, or while `showingAll` is `true`. Otherwise, unless it is `leftAlone`, it is parked, and its `display` is the display it was last on. koko never parks or restores a `leftAlone` window.
+   - Use `activeWorkspaceNumber` and `zoneNumber`. `displays[].activeWorkspace` is the workspace's id, not its number; `displays[].activeWorkspaceNumber` is its number, `null` when it is unnumbered or the display shows none. After `renumber` the id and the number differ.
+   - on screen or parked: `visibility` is koko's record, not a frame read. A window is on screen when its `visibility` is `shown` and `leftAlone` is `false`. A left-alone window of a hidden workspace reads `shown`, a window a failed restore left at its park point reads `shown` though it is off screen, and under `showingAll: true` every window reads `shown`. Otherwise, unless it is `leftAlone`, it is parked, and its `display` is the display it was last on. koko never parks or restores a `leftAlone` window.
+   - preferred display: a workspace's preferred display is `workspaces[].preferredDisplay` (a display key, or `null`), and `--if-rev` guards it.
    - `showingAll: true` means every command that would move windows (`switch`, `move-workspace`, `swap`, `new`, `delete`, `send`, `zone`, and `template` or `variant` on a shown workspace) is refused with "show all is on; run koko show-all --off first". Run `koko show-all --off` first, not a `switch`.
 4. Check the plan: run each command with `--dry-run --json`. The reply's `changed` and `display` say what it would do, and `acted` names the workspace (`id`, `name`, `number`), window (`key`, `app`) and variant (`number`, `name`) it would act on, each only when the command has one. Check that `acted` names the target you meant; if not, change the command before acting.
 5. Act: run it with `--if-rev <revision> --json`, the revision just read. Check `acted` in the reply again. Each reply carries a new `revision`; pass that one to the next command.
 6. On `revision_conflict` (exit 5), go back to step 2: read `koko state` and plan again from the new state. Never resend the same command unchanged.
-7. Verify: read `koko state` again and check each window's workspace, `placement` and `zone`.
+7. Verify: read `koko state` again and check each window's workspace, `placement`, `zoneNumber` and `visibility`.
 
 ## Commands
 
@@ -51,7 +52,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko templates`: the templates and their zones.
 - `koko rules`: the app rules (`appRules`, each an app's bundle id, a workspace number and `"switch": true` for a switch rule) and the preferred displays (`preferredDisplays`, each a workspace number and a display key).
 - `koko rule-set <bundle-id> <workspace> [--switch]`, `koko rule-remove <bundle-id>`: make the app's new windows join a workspace, or stop. Without `--switch` no display switches and nothing is focused: a new window goes to the display that shows the workspace, or is parked with it when it is hidden, and the HUD says "<app> opened in <workspace>" (with "(hidden)"). With `--switch` a display also switches to the workspace and the window takes the keyboard. `rule-set` without `--switch` clears it.
-- `koko prefer <workspace> <display>`, `koko prefer <workspace> --clear`: set or clear the display a hidden workspace opens on when a `--switch` rule's new window needs it, and that a move away from that display fills with it. A rule without `--switch` never reads it, and neither does a plain `switch`.
+- `koko prefer <workspace> <display>`, `koko prefer <workspace> --clear`: set or clear the display a hidden workspace opens on when a `--switch` rule's new window needs it, and that a move away from that display fills with it. A rule without `--switch` never reads it, and neither does a plain `switch`. `prefer` moves the revision, so `--if-rev` guards it.
 
 ## Rules
 
@@ -65,7 +66,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - Run `koko focus <key>` last, once `koko state` shows the arrangement you meant, because it takes the keyboard from your terminal. Its reply is `changed: false` and `focusOnly: true`; that is success. `koko state` cannot show whether the window came forward (verify gap).
 - To put a workspace on a display, run `koko move-workspace <workspace> --display '<key>'`. The workspace that display showed is hidden, never moved to the other display. When another display showed the workspace, the reply's `messages` say what that display now shows ("<display> now shows <workspace>", " (new)" when koko created it, and then the reply's `workspace` names it); the dry run says it too. When it is hidden, the display switches to it. The keyboard goes to that display. `koko switch` cannot do this: it refuses a workspace another display shows.
 - Before a `move-workspace` of a workspace another display shows, dry-run it and tell the owner what that other display will then show (the `messages` line, with " (new)" when koko would create a workspace for it). When the owner wants the two exchanged, use `swap`.
-- What a move puts on the display it left depends on the preferred displays, which `--if-rev` does not guard (they are in `koko rules`, not in the revision): read the reply's `messages`.
+- What a move puts on the display it left depends on the preferred displays. `workspaces[].preferredDisplay` is in the revision, so `--if-rev` guards it; app rules are not, and `koko rules` lists both. Read the reply's `messages` for what the display now shows.
 - A display shows one workspace at a time. "Workspaces 2 and 3 on the Dell" means they take turns there: run `koko prefer <workspace> '<Dell key>'` for each, and tell the owner what that steers (what fills the Dell when a move takes its workspace away, and the display a `--switch` rule shows a hidden workspace on) and what it does not (a plain `switch`). Show one of them at a time.
 - No command sets a zone's accordion mark. A zone is an accordion only through a template or a variant that carries one, a non-null `accordion` in `koko templates` or in `variants[].zones[]`: apply it with `koko template` or `koko variant`. The built-in templates carry none. Otherwise ask the owner to mark the zone in build mode.
 - To exchange two displays' workspaces, run `koko swap <workspace> --display '<key>'`; it never creates or hides a workspace.
@@ -88,7 +89,7 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - Seats change only when asked. `koko zone` without `--seat`, a zone hotkey and a drop outside build mode only place the window; a send, a crossing to another display and a drop outside build mode never change or remove a seat, `koko seat`'s included. Remove one with `koko unseat`.
 - Verify a seat with `koko state`: the app is in that variant's `variants[].zones[].apps`.
 - Pass `prefer` the display key, not an ordinal: `1` names another display once the main display changes.
-- A rule command answers `changed: true` without moving the revision: rules are not in `koko state`.
+- `rule-set` and `rule-remove` answer `changed: true` without moving the revision: app rules are not in `koko state`. `prefer` does move it.
 - `koko ping`, `koko state`, `koko templates` and `koko rules` always print JSON and take no `--json`. Commands that change the desk print nothing on success unless given `--json`, so always pass `--json` to read the reply.
 
 ## Arranging several apps
@@ -107,7 +108,7 @@ Pass each command the previous reply's `revision`. On a `revision_conflict` mid-
 When the owner sees something other than what koko replied:
 
 1. Read `koko state` again and compare its `revision` with the last reply's: a different one means the desk changed since.
-2. Map each `displays[].activeWorkspace` through `workspaces[].id` to the workspace's number and name.
+2. Read each display's `activeWorkspaceNumber` and name the workspace it shows from `workspaces[]`.
 3. Check `showingAll`.
 4. Read koko's log and look for `effect not carried out`:
 
@@ -210,7 +211,7 @@ Two displays; the owner wants workspace 2 on the second display in Halves, Safar
    koko state
    ```
 
-   Both windows are in workspace 2's `windows`, each with `placement` `"zone"`, Safari's `zone` the id of zone number 1 and Terminal's the id of zone number 2. The state says where koko put them; it cannot say they have finished moving. If one does not show, tell the owner.
+   Both windows are in workspace 2's `windows`, each with `placement` `"zone"` and `visibility` `"shown"`, Safari's `zoneNumber` 1 and Terminal's 2 (their `zone` holds the ids of those zones). The state says where koko put them; it cannot say they have finished moving. If one does not show, tell the owner.
 
 7. Last, bring Safari forward. It takes the keyboard from your terminal, so nothing comes after it.
 

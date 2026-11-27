@@ -1,5 +1,5 @@
 // Test-only: the owner's desk behind a FakeMac, for the re-homing self-tests. koko's state is a mutable
-// schema-6 read model that `send`, `zone` and `switch --window/--display` change the way the Contract says,
+// schema-7 read model that `send`, `zone` and `switch --window/--display` change the way the Contract says,
 // and `kh` is a frame store. The real koko driver and guard sit in front of it.
 import type { GuardContext } from "../core/guard";
 import { createKoko } from "../drivers/koko";
@@ -16,7 +16,24 @@ type Win = Partial<KWindow> & Pick<KWindow, "key" | "windowID" | "pid" | "bundle
 const zones = (display: string, ...ids: number[]) =>
   ids.map((id, i) => ({ id, number: i + 1, display, x: i / ids.length, y: 0, width: 1 / ids.length, height: 1, accordion: null, apps: [] }));
 
-const ws = (id: number, number: number | null, name: string, z: KWorkspace["zones"]): KWorkspace => ({ id, number, name, windows: [], zones: z, variants: [] });
+const ws = (id: number, number: number | null, name: string, z: KWorkspace["zones"]): KWorkspace => ({ id, number, preferredDisplay: null, name, windows: [], zones: z, variants: [] });
+
+/**
+ * Sets what koko derives from the desk, in step with it: each display's workspace number, and each window's
+ * visibility (parked when its workspace is hidden and it is not left alone; shown otherwise, and under show all)
+ * and zone number. Mutates and returns `state`.
+ */
+export function settleDerived(state: KokoState): KokoState {
+  const shownIDs = new Set(state.displays.map((d) => d.activeWorkspace));
+  for (const d of state.displays) d.activeWorkspaceNumber = state.workspaces.find((w) => w.id === d.activeWorkspace)?.number ?? null;
+  for (const w of state.workspaces) {
+    for (const win of w.windows) {
+      win.visibility = shownIDs.has(w.id) || state.showingAll || win.leftAlone ? "shown" : "parked";
+      win.zoneNumber = win.zone === null ? null : (w.zones.find((z) => z.id === win.zone)?.number ?? null);
+    }
+  }
+  return state;
+}
 
 /**
  * The MacBook shows 1 "Code", the AW shows 2 "Web"; 3 "Dev" and the unnumbered "Notes" are hidden.
@@ -24,7 +41,7 @@ const ws = (id: number, number: number | null, name: string, z: KWorkspace["zone
  */
 export function deskState(): KokoState {
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     source: "live",
     revision: "68444:13",
     pid: 68444,
@@ -33,8 +50,8 @@ export function deskState(): KokoState {
     focusedDisplay: awKey,
     showingAll: false,
     displays: [
-      { id: mainKey, isMain: true, frame: { x: 0, y: 0, width: 1470, height: 956 }, visibleFrame: { x: 0, y: 33, width: 1470, height: 923 }, activeWorkspace: 1, name: null },
-      { id: awKey, isMain: false, frame: { x: -242, y: -1080, width: 1920, height: 1080 }, visibleFrame: { x: -242, y: -1050, width: 1920, height: 1050 }, activeWorkspace: 2, name: null },
+      { id: mainKey, isMain: true, frame: { x: 0, y: 0, width: 1470, height: 956 }, visibleFrame: { x: 0, y: 33, width: 1470, height: 923 }, activeWorkspace: 1, activeWorkspaceNumber: 1, name: null },
+      { id: awKey, isMain: false, frame: { x: -242, y: -1080, width: 1920, height: 1080 }, visibleFrame: { x: -242, y: -1050, width: 1920, height: 1050 }, activeWorkspace: 2, activeWorkspaceNumber: 2, name: null },
     ],
     workspaces: [ws(1, 1, "Code", zones(mainKey, 1, 2)), ws(2, 2, "Web", zones(awKey, 3, 4)), ws(3, 3, "Dev", zones(awKey, 5, 6)), ws(4, null, "Notes", [])],
   };
@@ -86,9 +103,11 @@ export class FakeDesk {
       app: w.app ?? null,
       bundleId: w.bundleId,
       display: w.display ?? target.zones[0]?.display ?? awKey,
+      visibility: this.shown(wsId) ? "shown" : "parked",
       title: w.title ?? null,
       placement: w.placement ?? (zone === null ? "free" : "zone"),
       zone,
+      zoneNumber: zone === null ? null : (w.zoneNumber ?? null),
       key: w.key,
       windowID: w.windowID,
       pid: w.pid,
@@ -160,6 +179,7 @@ export class FakeDesk {
       if (d === undefined) return error("no_such_display", `No display ${b}`, 3);
       d.activeWorkspace = target.id;
     } else return null;
+    settleDerived(this.state);
     return { stdout: `${mutationLine.text}\n`, exit: 0 };
   }
 }

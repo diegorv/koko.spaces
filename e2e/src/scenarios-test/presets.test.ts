@@ -81,7 +81,7 @@ describe("the presets desks", () => {
   test("gatherPick is the lowest-key Chrome window, not left alone, of a hidden workspace, never the one another display shows", () => {
     // Chrome-A (key 5) is shown in Ai; Chrome-B (key 7) is parked in Web; a second parked Chrome (key 8) in Workspace 2.
     const s = stateFile("coding");
-    const parked: KWindow = { app: "Google Chrome", bundleId: "com.google.Chrome", display: AW, title: "koko-e2e-other", placement: "free", zone: null, key: 8, windowID: 108, pid: 53631, leftAlone: false };
+    const parked: KWindow = { app: "Google Chrome", bundleId: "com.google.Chrome", display: AW, visibility: "parked", title: "koko-e2e-other", placement: "free", zone: null, zoneNumber: null, key: 8, windowID: 108, pid: 53631, leftAlone: false };
     s.workspaces[1]?.windows.push(parked);
     expect(gatherPick(s, "com.google.Chrome")?.key).toBe(7);
     Object.assign(s.workspaces[3]?.windows[0] ?? {}, { leftAlone: true });
@@ -288,7 +288,7 @@ describe("presets-01, presets-02 and presets-04", () => {
 
     expect(await p4.start.holds(deskRun("morning").t(), {})).toMatchObject({ status: "PASS" });
     const full = deskRun("morning", (s) => {
-      for (let n = 4; n <= 9; n++) s.workspaces.push({ id: 10 + n, number: n, name: `Workspace ${n}`, windows: [], zones: [], variants: [] });
+      for (let n = 4; n <= 9; n++) s.workspaces.push({ id: 10 + n, number: n, preferredDisplay: null, name: `Workspace ${n}`, windows: [], zones: [], variants: [] });
     });
     await rejects((r) => p4.start.holds(r.t(), {}), full, "no workspace number from 1 to 9 is free");
     await rejects((r) => p4.start.holds(r.t(), {}), deskRun("morning", (s) => void Object.assign(s.displays[1] ?? {}, { activeWorkspace: null })), "the AW shows no workspace");

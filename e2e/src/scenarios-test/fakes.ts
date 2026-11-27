@@ -1,5 +1,5 @@
 // Test-only: a run's ports for the desk fixtures' self-tests. koko is the real koko driver behind the real
-// guard and proc, on a FakeMac whose koko CLI answers from a mutable schema-6 state that rename, new,
+// guard and proc, on a FakeMac whose koko CLI answers from a mutable schema-7 state that rename, new,
 // template, variant-add, variant, send, zone and switch change, and `templates` from the built-in and seeded ones
 // that `save` adds to; every argv is recorded. kh, the apps driver, desktop and the
 // events log are small fakes on the same FakeClock, and the AX frames follow koko's zones.
@@ -18,6 +18,7 @@ import type { OwnedWindow } from "../drivers/registry";
 import { parseMessage, type Events, type LogLine } from "../oracles/events";
 import { accordionRect, zoneRect, type Fractions } from "../oracles/frames";
 import { parseState, type KokoState, type KWindow, type KWorkspace } from "../oracles/state";
+import { settleDerived } from "../safety/fake-desk";
 import { FakeMac } from "../safety/fake-mac";
 import type { SafetyPort } from "../safety/session";
 
@@ -129,7 +130,7 @@ export class FakeRun {
     this.bin = realpathSync(this.mac.paths.kokoCli);
     this.mac.koko.state = () => {
       this.activate();
-      return JSON.stringify({ ...this.state, revision: `68444:${this.rev}` });
+      return JSON.stringify(settleDerived({ ...this.state, revision: `68444:${this.rev}` }));
     };
     this.mac.koko.reply = (args) => this.reply(args);
     this.layout();
@@ -179,7 +180,7 @@ export class FakeRun {
       this.launched();
     },
     ping: async () => "{}",
-    state: async () => JSON.stringify(this.state),
+    state: async () => JSON.stringify(settleDerived(this.state)),
     persist: async () => {},
   };
 
@@ -344,7 +345,7 @@ export class FakeRun {
     const ws = this.shownOn(key);
     const id = this.nextId++;
     const pid = pidOf[app] ?? 80000 + id;
-    const w: KWindow = { app: catalog[app].name, bundleId: catalog[app].bundleId, display: key, title, placement: "free", zone: null, key: Math.max(0, ...this.windows().map((x) => x.key)) + 1, windowID: id, pid, leftAlone: false };
+    const w: KWindow = { app: catalog[app].name, bundleId: catalog[app].bundleId, display: key, visibility: "shown", title, placement: "free", zone: null, zoneNumber: null, key: Math.max(0, ...this.windows().map((x) => x.key)) + 1, windowID: id, pid, leftAlone: false };
     ws.windows.push(w);
     const d = this.displays.find((x) => x.builtIn === (side === "MB")) as KhDisplay;
     this.frames.set(id, { x: d.visible.x + (d.visible.w - 800) / 2, y: d.visible.y + 200, w: 800, h: 600 });
@@ -462,7 +463,7 @@ export class FakeRun {
       const used = new Set(this.state.workspaces.map((w) => w.number));
       let number = 1;
       while (used.has(number)) number++;
-      const ws: KWorkspace = { id: Math.max(...this.state.workspaces.map((w) => w.id)) + 1, number, name, windows: [], zones: zonesOf(display, builtIn.Halves?.zones ?? [], []), variants: [] };
+      const ws: KWorkspace = { id: Math.max(...this.state.workspaces.map((w) => w.id)) + 1, number, preferredDisplay: null, name, windows: [], zones: zonesOf(display, builtIn.Halves?.zones ?? [], []), variants: [] };
       variantOf(ws);
       this.state.workspaces.push(ws);
       d.activeWorkspace = ws.id;

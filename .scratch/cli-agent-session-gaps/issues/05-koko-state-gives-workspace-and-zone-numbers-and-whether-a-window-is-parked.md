@@ -20,7 +20,7 @@ Existing keys keep their meaning, so readers of `activeWorkspace` keep working.
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -45,20 +45,23 @@ Existing keys keep their meaning, so readers of `activeWorkspace` keep working.
 - App rules stay out of the revision. Asked: should every rule command move the revision.
 - Assumed, not asked: offline, a missing or unreadable `settings.json` gives `preferredDisplay: null` and `koko state` still succeeds.
 
-- [ ] Test first, in `ReadModelTests`: "each display gives the number of the workspace it shows next to its id". Use the existing fixture, whose side display shows id 3 = number 2, so `"activeWorkspace":3,"activeWorkspaceNumber":2`. Add a case where the side display shows the unnumbered "Overflow" workspace: `"activeWorkspaceNumber":null`.
-- [ ] Test first: a window in a zone whose id differs from its number has that number as `zoneNumber` (in the fixture every zoned window has id equal to number, so add one, for example in zone id 3, number 1, of "Empty"). A free window has `null`.
-- [ ] Test first: a hidden workspace's window encodes `"visibility":"parked"` and a shown one `"shown"`. A send into a hidden workspace gives `"parked"`. A left-alone window in a hidden workspace gives `"shown"`.
-- [ ] Test first: states whose revision keys were equal under schema 6 still have equal keys: different park frames (`.parked(lastShown:)`), `parkedTopLeft`, titles or bindings.
-- [ ] Test first, in `ReadModelTests`: "a workspace's preferred display is in the model and in the revision key".
-- [ ] Test first, in `EngineRequestTests`: "prefer moves the revision; a move with the if-revision from before the prefer is refused".
-- [ ] Test first, in `EngineRequestTests`: `rule-set` and `rule-remove` still leave the revision unchanged.
-- [ ] Test first, in `KokoCommandTests`: `koko state` from the file gives `preferredDisplay` from `settings.json`, and `null` when `settings.json` is missing or unreadable.
-- [ ] Specs, ADR-0014, glossary, help and skill updated at every line the Notes list.
-- [ ] `schemaVersion` is 7 everywhere. Every exact-JSON block, the e2e fixtures, `fake-desk.ts` and the testdata are updated in the same change, and the Comments list them with the tests changed by design.
-- [ ] `cd e2e && bun test && bun run typecheck` pass.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first, in `ReadModelTests`: "each display gives the number of the workspace it shows next to its id". Use the existing fixture, whose side display shows id 3 = number 2, so `"activeWorkspace":3,"activeWorkspaceNumber":2`. Add a case where the side display shows the unnumbered "Overflow" workspace: `"activeWorkspaceNumber":null`.
+- [x] Test first: a window in a zone whose id differs from its number has that number as `zoneNumber` (in the fixture every zoned window has id equal to number, so add one, for example in zone id 3, number 1, of "Empty"). A free window has `null`.
+- [x] Test first: a hidden workspace's window encodes `"visibility":"parked"` and a shown one `"shown"`. A send into a hidden workspace gives `"parked"`. A left-alone window in a hidden workspace gives `"shown"`.
+- [x] Test first: states whose revision keys were equal under schema 6 still have equal keys: different park frames (`.parked(lastShown:)`), `parkedTopLeft`, titles or bindings.
+- [x] Test first, in `ReadModelTests`: "a workspace's preferred display is in the model and in the revision key".
+- [x] Test first, in `EngineRequestTests`: "prefer moves the revision; a move with the if-revision from before the prefer is refused".
+- [x] Test first, in `EngineRequestTests`: `rule-set` and `rule-remove` still leave the revision unchanged.
+- [x] Test first, in `KokoCommandTests`: `koko state` from the file gives `preferredDisplay` from `settings.json`, and `null` when `settings.json` is missing or unreadable.
+- [x] Specs, ADR-0014, glossary, help and skill updated at every line the Notes list.
+- [x] `schemaVersion` is 7 everywhere. Every exact-JSON block, the e2e fixtures, `fake-desk.ts` and the testdata are updated in the same change, and the Comments list them with the tests changed by design.
+- [x] `cd e2e && bun test && bun run typecheck` pass.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-27: opened from the CLI session review (id-vs-number and hidden-window analyses).
 - 2026-11-27: Issue 06 (opened from the ownership analysis; its open questions answered by the owner in a survey, see Owner decisions) merged into this Issue at the owner's request, so the preferred display lands in the same schema 7 bump. Three reviews of the merge (completeness, format, code) added the offline plumbing, the stale lines to rewrite, the left-alone case and the tests above.
+- 2026-11-27 (build): tests changed by design: `ReadModelTests` four exact-JSON literals and the windows literal (schema 7 and the new keys); `EngineRequestTests` `prefer --clear and rule-remove write their own field once, and a no-op writes nothing` (its revision moves on the clear, its later replies keep the new one); the e2e fixtures, `e2e/src/safety/fake-desk.ts` (`deskState`, `ws()` and `put()` carry the new keys) and the seven `testdata/state-*.json` desks (schema 7); the e2e tests `e2e/src/oracles/state.test.ts` (two retitled tests, "the live fixture parses to schema 7 …" and "a schema other than 7 …", with new expectations) and the window and workspace literals edited in `e2e/src/scenarios-test/fixtures.test.ts`, `presets.test.ts` and `scenario-list.test.ts`. `rule-set` and dry-run tests unchanged and passing.
+
+- 2026-11-27, branch `issue/05-koko-state-gives-workspace-and-zone-numbers-and-whether-a-window-is-parked`: docs(cli-agent-session-gaps): Issue 05 discovery; feat(read-model): koko state gives workspace and zone numbers, visibility and preferred displays; test(e2e): the harness reads koko state at schema 7; docs: koko state schema 7 in the spec, ADR-0014, glossary, help and skill; docs(cli-agent-session-gaps): Issue 05 review; docs: state visibility wording, evidence lists, readSettingsFile comment and Issue 05 comments; docs(cli-agent-session-gaps): Issue 05 review resolution; docs(cli-agent-session-gaps): Issue 05 re-review. Deliver: no findings to fix. Tests: exit=0 at fac88e3 (log /Users/diego.rossini/dev/rossini/macbook/diegorv-koko.spaces.worktrees/test-logs/cli-agent-session-gaps/05-deliver.log). Reviews: round 1: CHANGES_REQUESTED (.scratch/cli-agent-session-gaps/work/05/review.md, by claude); round 2: APPROVED (.scratch/cli-agent-session-gaps/work/05/review-2.md, by claude).

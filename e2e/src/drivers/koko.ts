@@ -463,7 +463,7 @@ export function kokoPreflight(koko: Koko): Check[] {
           await koko.state();
           return { ok: true };
         } catch (e) {
-          if (e instanceof ContractDrift) return { ok: false, refusal: e.message, fix: "install a koko build whose koko state is live at schema 6" };
+          if (e instanceof ContractDrift) return { ok: false, refusal: e.message, fix: "install a koko build whose koko state is live at schema 7" };
           return down(e);
         }
       },

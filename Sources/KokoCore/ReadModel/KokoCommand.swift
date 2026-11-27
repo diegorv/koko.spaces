@@ -21,11 +21,16 @@ package enum KokoCommand {
     /// own build, for `--version` and the warning when koko runs another build.
     /// `readEventLog` gives the bytes of the event log, the day files
     /// oldest first, nil when there are none; it is called only for `koko log`, and
-    /// `eventLogPath` names the file in messages.
+    /// `eventLogPath` names the file in messages. `readSettingsFile` gives the
+    /// bytes of `settings.json`, nil when there is none (a reader may throw for a
+    /// missing file instead); it is called only for
+    /// the file's `koko state`, for the preferred displays the state file does
+    /// not keep. A file that cannot be read or decoded gives none.
     package static func run(
         arguments: [String], stateFilePath: String, readStateFile: () throws -> Data?,
         appName: (BundleID) -> String?, version: AppVersion, ask: (CommandRequest) -> CommandTransportResult,
-        eventLogPath: String = "", readEventLog: () throws -> Data? = { nil }
+        eventLogPath: String = "", readEventLog: () throws -> Data? = { nil },
+        readSettingsFile: () throws -> Data? = { nil }
     ) -> Outcome {
         switch CommandParser.parse(arguments) {
         case .help:
@@ -36,14 +41,17 @@ package enum KokoCommand {
                 output: output ?? "",
                 error: (problem.map { "koko: \($0)\n\n" } ?? "") + KokoCommandHelp.forArguments(arguments), status: 2)
         case .offline(.state):
-            return state(path: stateFilePath, readStateFile: readStateFile, appName: appName)
+            return state(
+                path: stateFilePath, readStateFile: readStateFile, readSettingsFile: readSettingsFile,
+                appName: appName)
         case .offline(.version):
             return Outcome(output: "koko \(version.wireText ?? "unknown")\n", error: "", status: 0)
         case .offline(.log(let last, let category, let json)):
             return log(last: last, category: category, json: json, path: eventLogPath, read: readEventLog)
         case .socket(.state, _):
             return liveState(
-                ask(.state), path: stateFilePath, readStateFile: readStateFile, appName: appName, version: version)
+                ask(.state), path: stateFilePath, readStateFile: readStateFile, readSettingsFile: readSettingsFile,
+                appName: appName, version: version)
         case .socket(let request, let json):
             return answer(ask(request), version: version, json: json)
         }
@@ -54,10 +62,10 @@ package enum KokoCommand {
     /// mismatched koko is running, so the file would look like a stale desk.
     private static func liveState(
         _ result: CommandTransportResult, path: String, readStateFile: () throws -> Data?,
-        appName: (BundleID) -> String?, version: AppVersion
+        readSettingsFile: () throws -> Data?, appName: (BundleID) -> String?, version: AppVersion
     ) -> Outcome {
         guard result == .notRunning else { return answer(result, version: version, json: false) }
-        let file = state(path: path, readStateFile: readStateFile, appName: appName)
+        let file = state(path: path, readStateFile: readStateFile, readSettingsFile: readSettingsFile, appName: appName)
         guard file.status == 0 else { return file }
         return Outcome(
             output: file.output,
@@ -147,7 +155,8 @@ package enum KokoCommand {
     }
 
     private static func state(
-        path: String, readStateFile: () throws -> Data?, appName: (BundleID) -> String?
+        path: String, readStateFile: () throws -> Data?, readSettingsFile: () throws -> Data?,
+        appName: (BundleID) -> String?
     ) -> Outcome {
         let data: Data?
         do {
@@ -156,12 +165,15 @@ package enum KokoCommand {
             return failure("koko: cannot read \(path): \(error.localizedDescription)")
         }
         guard let data else { return failure("koko: no runtime state at \(path); koko has not run yet") }
-        let state: WorkspaceState
+        var state: WorkspaceState
         do {
             state = try RuntimeStateCodec.decode(data)
         } catch {
             return failure("koko: cannot decode \(path): \(error)")
         }
+        // The preferred displays live in settings.json, not in the state file.
+        let settings = try? readSettingsFile().flatMap { try SettingsCodec.decode($0) }
+        state.preferredDisplays = settings?.preferredDisplays ?? [:]
         do {
             let json = try ReadModel(state: state, appName: appName).encoded()
             return Outcome(output: String(decoding: json, as: UTF8.self) + "\n", error: "", status: 0)

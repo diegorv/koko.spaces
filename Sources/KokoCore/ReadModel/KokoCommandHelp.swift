@@ -90,13 +90,20 @@ package enum KokoCommandHelp {
                 schemaVersion.
 
                 Each display's activeWorkspace is the id of the workspace it shows, not its
-                number: find the workspace with that id for its number and name. Likewise
-                windows[].zone is a zone id; its number is zones[].number of that zone.
+                number; activeWorkspaceNumber is that workspace's number. Likewise
+                windows[].zone is a zone id; zoneNumber is the number of that zone in zones.
+                Select by the numbers.
 
-                A window is on screen when its workspace's id is some activeWorkspace, or
-                while showingAll is true. Otherwise, unless it is leftAlone, it is parked,
-                and its display is the display it was last on. koko never parks or restores
-                a leftAlone window.
+                visibility is koko's record, not a frame read. A window is on screen when its
+                visibility is "shown" and leftAlone is false. Otherwise, unless it is leftAlone,
+                it is parked, and its display is the display it was last on. A window of a
+                hidden workspace that is leftAlone reads "shown", and a window that a failed
+                restore left at its park point also reads "shown" though it is off screen.
+                Under showingAll every window reads "shown". koko never parks or restores a
+                leftAlone window.
+
+                Each workspace's preferredDisplay is the key of the display its number
+                prefers, or null. It is part of the revision, so --if-rev guards it.
 
                 With --offline, or when koko is not running, read the last saved state.json.
                 The reply has source "file" and stderr explains the fallback. Saved data can

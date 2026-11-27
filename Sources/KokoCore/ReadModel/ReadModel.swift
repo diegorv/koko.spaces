@@ -6,7 +6,8 @@ import Foundation
 /// runtime state's own fields or types. Every key is always present: a
 /// missing value is `null`, a list is always an array. The running app
 /// builds it with `ReadModelLiveInputs`; from `state.json` the live-only
-/// keys are `null`.
+/// keys are `null`, and the preferred displays are those `settings.json`
+/// gives, since the state file keeps none.
 package struct ReadModel: Encodable, Equatable, Sendable {
     /// A rectangle in points, origin at the main display's top-left, y
     /// growing downward.
@@ -29,12 +30,15 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         /// The id of the workspace the display shows; nil, encoded as
         /// `null`, when it shows none.
         package let activeWorkspace: Int?
+        /// The number of that workspace; nil, encoded as `null`, when it is
+        /// unnumbered or the display shows none.
+        package let activeWorkspaceNumber: Int?
         /// The name macOS gives the display; a live value, nil, encoded as
         /// `null`, from the file or when macOS gives none.
         package let name: String?
 
         private enum CodingKeys: String, CodingKey {
-            case id, isMain, frame, visibleFrame, activeWorkspace, name
+            case id, isMain, frame, visibleFrame, activeWorkspace, activeWorkspaceNumber, name
         }
 
         package func encode(to encoder: any Encoder) throws {
@@ -44,6 +48,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             try container.encode(frame, forKey: .frame)
             try container.encode(visibleFrame, forKey: .visibleFrame)
             try container.encode(activeWorkspace, forKey: .activeWorkspace)
+            try container.encode(activeWorkspaceNumber, forKey: .activeWorkspaceNumber)
             try container.encode(name, forKey: .name)
         }
     }
@@ -55,6 +60,19 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             case zone, free
         }
 
+        /// Whether koko's record has the window parked: `parked` for a parked
+        /// window, else `shown`. It is koko's belief, not a frame read.
+        package enum Visibility: String, Encodable, Equatable, Sendable {
+            case shown, parked
+
+            init(_ visibility: KokoCore.Visibility) {
+                switch visibility {
+                case .shown: self = .shown
+                case .parked: self = .parked
+                }
+            }
+        }
+
         /// The window key's raw value: stable while koko tracks the window,
         /// across native-tab swaps too.
         package let key: Int
@@ -64,12 +82,16 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         /// The key of the display the window is shown on, or was last shown
         /// on while parked.
         package let display: String
+        package let visibility: Visibility
         /// The last non-empty title koko saw; nil, encoded as `null`, before any.
         package let title: String?
         /// Nil, encoded as `null`, when the workspace has no placement for the window.
         package let placement: Placement?
         /// The zone's id for a zone placement, else nil, encoded as `null`.
         package let zone: Int?
+        /// The zone's 1-based number in the workspace's layout, the number
+        /// `zones[].number` gives it; nil, encoded as `null`, with no zone.
+        package let zoneNumber: Int?
         /// The window is left alone: koko does not move it.
         package let leftAlone: Bool
         /// The CoreGraphics window id and the app's pid of the window's live
@@ -79,7 +101,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         package let pid: Int32
 
         private enum CodingKeys: String, CodingKey {
-            case key, app, bundleId, display, title, placement, zone, leftAlone, windowID, pid
+            case key, app, bundleId, display, visibility, title, placement, zone, zoneNumber, leftAlone, windowID, pid
         }
 
         package func encode(to encoder: any Encoder) throws {
@@ -88,9 +110,11 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             try container.encode(app, forKey: .app)
             try container.encode(bundleId, forKey: .bundleId)
             try container.encode(display, forKey: .display)
+            try container.encode(visibility, forKey: .visibility)
             try container.encode(title, forKey: .title)
             try container.encode(placement, forKey: .placement)
             try container.encode(zone, forKey: .zone)
+            try container.encode(zoneNumber, forKey: .zoneNumber)
             try container.encode(leftAlone, forKey: .leftAlone)
             try container.encode(windowID, forKey: .windowID)
             try container.encode(pid, forKey: .pid)
@@ -194,6 +218,10 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         package let id: Int
         /// Nil for an unnumbered workspace, encoded as `null`.
         package let number: Int?
+        /// The key of the display the workspace's number prefers, connected
+        /// or not; nil, encoded as `null`, for an unnumbered workspace or with
+        /// no preference.
+        package let preferredDisplay: String?
         package let name: String
         /// Ordered by member id, which is the order the windows joined.
         package let windows: [Window]
@@ -204,13 +232,14 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         package let variants: [Variant]
 
         private enum CodingKeys: String, CodingKey {
-            case id, number, name, windows, zones, variants
+            case id, number, preferredDisplay, name, windows, zones, variants
         }
 
         package func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(id, forKey: .id)
             try container.encode(number, forKey: .number)
+            try container.encode(preferredDisplay, forKey: .preferredDisplay)
             try container.encode(name, forKey: .name)
             try container.encode(windows, forKey: .windows)
             try container.encode(zones, forKey: .zones)
@@ -236,7 +265,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
-    package static let currentSchemaVersion = 6
+    package static let currentSchemaVersion = 7
 
     package let schemaVersion: Int
     package let source: Source
@@ -279,7 +308,8 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         displays = state.displaysInReadingOrder.map {
             Display(
                 id: $0.id.key, isMain: $0.isMain, frame: Frame($0.frame), visibleFrame: Frame($0.visibleFrame),
-                activeWorkspace: state.desk.shown[$0.id]?.rawValue, name: live?.displayNames[$0.id])
+                activeWorkspace: state.desk.shown[$0.id]?.rawValue,
+                activeWorkspaceNumber: state.shownWorkspace(on: $0.id)?.number, name: live?.displayNames[$0.id])
         }
         let configuration = state.currentConfiguration
         workspaces = state.workspaces.map { workspace in
@@ -288,19 +318,22 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             let windows = members.compactMap { member -> Window? in
                 guard let key = member.window, let window = state.windows[key] else { return nil }
                 let placement: Window.Placement?
-                let zone: Int?
+                let zone: ZoneID?
                 switch arrangement?.placements[member.id] {
                 case .zone(let id, _):
-                    (placement, zone) = (.zone, id.rawValue)
+                    (placement, zone) = (.zone, id)
                 case .free:
                     (placement, zone) = (.free, nil)
                 case nil:
                     (placement, zone) = (nil, nil)
                 }
+                let zoneIndex = arrangement?.zoneLayout?.zones.firstIndex { $0.id == zone }
                 return Window(
                     key: key.rawValue, app: appName(member.app), bundleId: member.app.rawValue,
-                    display: window.display.key, title: window.fingerprint.title, placement: placement, zone: zone,
-                    leftAlone: window.isLeftAlone, windowID: window.binding.windowID, pid: window.binding.pid)
+                    display: window.display.key, visibility: Window.Visibility(window.visibility),
+                    title: window.fingerprint.title, placement: placement, zone: zone?.rawValue,
+                    zoneNumber: zoneIndex.map { $0 + 1 }, leftAlone: window.isLeftAlone,
+                    windowID: window.binding.windowID, pid: window.binding.pid)
             }
             let shownOn = state.desk.shown.first { $0.value == workspace.id }?.key.key
             let zones = (arrangement?.zoneLayout?.zones ?? []).enumerated().map { index, zone in
@@ -320,8 +353,9 @@ package struct ReadModel: Encodable, Equatable, Sendable {
                     active: index == workspace.activeVariant, name: variant.name, number: index + 1, zones: zones)
             }
             return Workspace(
-                id: workspace.id.rawValue, number: workspace.number, name: workspace.name, windows: windows,
-                zones: zones, variants: variants)
+                id: workspace.id.rawValue, number: workspace.number,
+                preferredDisplay: workspace.number.flatMap { state.preferredDisplays[$0] }?.key, name: workspace.name,
+                windows: windows, zones: zones, variants: variants)
         }
     }
 

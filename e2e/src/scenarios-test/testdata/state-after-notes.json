@@ -2,6 +2,7 @@
   "displays": [
     {
       "activeWorkspace": 6,
+      "activeWorkspaceNumber": 6,
       "frame": {
         "height": 956,
         "width": 1470,
@@ -20,6 +21,7 @@
     },
     {
       "activeWorkspace": 3,
+      "activeWorkspaceNumber": 3,
       "frame": {
         "height": 1080,
         "width": 1920,
@@ -41,7 +43,7 @@
   "pid": 68444,
   "ready": true,
   "revision": "68444:75",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "showingAll": false,
   "source": "live",
   "trust": "trusted",
@@ -50,6 +52,7 @@
       "id": 1,
       "name": "Ai",
       "number": 1,
+      "preferredDisplay": null,
       "variants": [
         {
           "active": true,
@@ -110,8 +113,10 @@
           "pid": 53631,
           "placement": "zone",
           "title": "koko-e2e-A - Google Chrome",
+          "visibility": "parked",
           "windowID": 105,
-          "zone": 2
+          "zone": 2,
+          "zoneNumber": 2
         }
       ],
       "zones": [
@@ -147,6 +152,7 @@
       "id": 2,
       "name": "Workspace 2",
       "number": 2,
+      "preferredDisplay": null,
       "variants": [
         {
           "active": true,
@@ -204,6 +210,7 @@
       "id": 3,
       "name": "Dev",
       "number": 3,
+      "preferredDisplay": null,
       "variants": [
         {
           "active": true,
@@ -246,8 +253,10 @@
           "pid": 60065,
           "placement": "zone",
           "title": null,
+          "visibility": "shown",
           "windowID": 101,
-          "zone": 5
+          "zone": 5,
+          "zoneNumber": 1
         },
         {
           "app": "GitHub Desktop",
@@ -258,8 +267,10 @@
           "pid": 67719,
           "placement": "zone",
           "title": null,
+          "visibility": "shown",
           "windowID": 102,
-          "zone": 6
+          "zone": 6,
+          "zoneNumber": 2
         },
         {
           "app": "Code",
@@ -270,8 +281,10 @@
           "pid": 70001,
           "placement": "zone",
           "title": "vscode-koko-e2e-dev",
+          "visibility": "shown",
           "windowID": 106,
-          "zone": 6
+          "zone": 6,
+          "zoneNumber": 2
         }
       ],
       "zones": [
@@ -308,6 +321,7 @@
       "id": 4,
       "name": "Web",
       "number": 4,
+      "preferredDisplay": null,
       "variants": [
         {
           "active": true,
@@ -338,8 +352,10 @@
           "pid": 53631,
           "placement": "zone",
           "title": "koko-e2e-B - Google Chrome",
+          "visibility": "parked",
           "windowID": 107,
-          "zone": 7
+          "zone": 7,
+          "zoneNumber": 1
         }
       ],
       "zones": [
@@ -362,6 +378,7 @@
       "id": 5,
       "name": "Call",
       "number": 5,
+      "preferredDisplay": null,
       "variants": [
         {
           "active": true,
@@ -401,8 +418,10 @@
           "pid": 2818,
           "placement": "zone",
           "title": null,
+          "visibility": "parked",
           "windowID": 103,
-          "zone": 9
+          "zone": 9,
+          "zoneNumber": 2
         }
       ],
       "zones": [
@@ -436,6 +455,7 @@
       "id": 6,
       "name": "Notes",
       "number": 6,
+      "preferredDisplay": null,
       "variants": [
         {
           "active": false,
@@ -516,8 +536,10 @@
           "pid": 18905,
           "placement": "zone",
           "title": null,
+          "visibility": "shown",
           "windowID": 104,
-          "zone": 10
+          "zone": 10,
+          "zoneNumber": 1
         },
         {
           "app": "KokoBrain",
@@ -528,8 +550,10 @@
           "pid": 30108,
           "placement": "zone",
           "title": null,
+          "visibility": "shown",
           "windowID": 108,
-          "zone": 10
+          "zone": 10,
+          "zoneNumber": 1
         },
         {
           "app": "Todoist",
@@ -540,8 +564,10 @@
           "pid": 30109,
           "placement": "zone",
           "title": null,
+          "visibility": "shown",
           "windowID": 109,
-          "zone": 12
+          "zone": 12,
+          "zoneNumber": 3
         }
       ],
       "zones": [

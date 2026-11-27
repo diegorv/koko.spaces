@@ -139,7 +139,7 @@ The workspace a display that is gone gets back when it is plugged in again: when
 _Avoid_: saved workspace, lost workspace
 
 **Preferred display**:
-The display a hidden workspace is shown on when a switch rule's new window opens for it, when that display is connected; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014), and so does a replug, for a display whose returning workspace stays on another display (ADR-0010). Nothing else reads it: switches, ⌘Tab and other display changes ignore it, and it never moves a shown workspace.
+The display a hidden workspace is shown on when a switch rule's new window opens for it, when that display is connected; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014), and so does a replug, for a display whose returning workspace stays on another display (ADR-0010). Nothing else reads it: switches, ⌘Tab and other display changes ignore it, and it never moves a shown workspace. `koko state` prints it as `workspaces[].preferredDisplay`; it is part of the revision, so `--if-rev` guards it, while app rules are not.
 _Avoid_: home display, force assignment, assigned monitor
 
 **Crossing**:
@@ -273,11 +273,11 @@ The pure projection of the state that the menu bar label and the menu are drawn 
 _Avoid_: view state, menu controller
 
 **Read model**:
-What `koko state` prints for agents and scripts: a pure projection of the runtime state with a `schemaVersion` of its own (the workspace each display shows and, per workspace, its windows with app and title, its zones, its variants and each window's placement), so the runtime state's shape can change without breaking readers. When koko runs, the model comes from the running app, with the revision, trust, readiness and the focused display. Otherwise the `koko` tool reads `state.json` and never writes it: koko need not be running, and that data can lag the live desk by one delayed title write.
+What `koko state` prints for agents and scripts: a pure projection of the runtime state with a `schemaVersion` of its own (the workspace each display shows, with its number, and, per workspace, its number, preferred display, windows with app, title, visibility and placement, its zones and its variants), so the runtime state's shape can change without breaking readers. When koko runs, the model comes from the running app, with the revision, trust, readiness and the focused display. Otherwise the `koko` tool reads `state.json` and never writes it, and takes the preferred displays from `settings.json`: koko need not be running, and that data can lag the live desk by one delayed title write.
 _Avoid_: state dump, snapshot (that is the bar's)
 
 **Revision**:
-An opaque token, `<pid>:<n>`, that counts changes of the read model the CLI sees, leaving out titles, app names, window ids and the live-only values (the focused display, trust, pid and display names). It is per app run and is never written to disk.
+An opaque token, `<pid>:<n>`, that counts changes of the read model the CLI sees, leaving out titles, app names, window ids, app rules and the live-only values (the focused display, trust, pid and display names). Preferred displays are in it. It is per app run and is never written to disk.
 _Avoid_: version, generation, rev number
 
 **Dry run**:

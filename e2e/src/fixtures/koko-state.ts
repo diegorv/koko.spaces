@@ -13,6 +13,7 @@ export const liveArrangementA: SwiftFixture = {
   "displays" : [
     {
       "activeWorkspace" : 1,
+      "activeWorkspaceNumber" : 1,
       "frame" : {
         "height" : 956,
         "width" : 1470,
@@ -31,6 +32,7 @@ export const liveArrangementA: SwiftFixture = {
     },
     {
       "activeWorkspace" : 2,
+      "activeWorkspaceNumber" : 2,
       "frame" : {
         "height" : 1080,
         "width" : 1920,
@@ -52,7 +54,7 @@ export const liveArrangementA: SwiftFixture = {
   "pid" : 68444,
   "ready" : true,
   "revision" : "68444:13",
-  "schemaVersion" : 6,
+  "schemaVersion" : 7,
   "showingAll" : false,
   "source" : "live",
   "trust" : "trusted",
@@ -61,6 +63,7 @@ export const liveArrangementA: SwiftFixture = {
       "id" : 1,
       "name" : "Code",
       "number" : 1,
+      "preferredDisplay" : null,
       "variants" : [
         {
           "active" : true,
@@ -102,8 +105,10 @@ export const liveArrangementA: SwiftFixture = {
           "pid" : 501,
           "placement" : "zone",
           "title" : "~",
+          "visibility" : "shown",
           "windowID" : 11,
-          "zone" : 1
+          "zone" : 1,
+          "zoneNumber" : 1
         }
       ],
       "zones" : [
@@ -139,6 +144,7 @@ export const liveArrangementA: SwiftFixture = {
       "id" : 2,
       "name" : "Web",
       "number" : 2,
+      "preferredDisplay" : null,
       "variants" : [
         {
           "active" : true,
@@ -169,6 +175,7 @@ export const twoDisplays: SwiftFixture = {
   "displays" : [
     {
       "activeWorkspace" : 1,
+      "activeWorkspaceNumber" : 1,
       "frame" : {
         "height" : 982,
         "width" : 1512,
@@ -187,6 +194,7 @@ export const twoDisplays: SwiftFixture = {
     },
     {
       "activeWorkspace" : 3,
+      "activeWorkspaceNumber" : 2,
       "frame" : {
         "height" : 1440,
         "width" : 2560,
@@ -208,7 +216,7 @@ export const twoDisplays: SwiftFixture = {
   "pid" : null,
   "ready" : true,
   "revision" : null,
-  "schemaVersion" : 6,
+  "schemaVersion" : 7,
   "showingAll" : false,
   "source" : "file",
   "trust" : null,
@@ -217,6 +225,7 @@ export const twoDisplays: SwiftFixture = {
       "id" : 1,
       "name" : "Code",
       "number" : 1,
+      "preferredDisplay" : null,
       "variants" : [
         {
           "active" : true,
@@ -259,8 +268,10 @@ export const twoDisplays: SwiftFixture = {
           "pid" : 501,
           "placement" : "free",
           "title" : "Groceries",
+          "visibility" : "shown",
           "windowID" : 11,
-          "zone" : null
+          "zone" : null,
+          "zoneNumber" : null
         },
         {
           "app" : "Terminal",
@@ -271,8 +282,10 @@ export const twoDisplays: SwiftFixture = {
           "pid" : 503,
           "placement" : "zone",
           "title" : "~ — zsh",
+          "visibility" : "shown",
           "windowID" : 13,
-          "zone" : 2
+          "zone" : 2,
+          "zoneNumber" : 2
         }
       ],
       "zones" : [
@@ -309,6 +322,7 @@ export const twoDisplays: SwiftFixture = {
       "id" : 3,
       "name" : "Empty",
       "number" : 2,
+      "preferredDisplay" : null,
       "variants" : [
         {
           "active" : true,
@@ -352,6 +366,7 @@ export const twoDisplays: SwiftFixture = {
       "id" : 2,
       "name" : "Overflow",
       "number" : null,
+      "preferredDisplay" : null,
       "variants" : [
         {
           "active" : true,
@@ -382,8 +397,10 @@ export const twoDisplays: SwiftFixture = {
           "pid" : 502,
           "placement" : "free",
           "title" : null,
+          "visibility" : "parked",
           "windowID" : 12,
-          "zone" : null
+          "zone" : null,
+          "zoneNumber" : null
         }
       ],
       "zones" : [
@@ -415,6 +432,7 @@ export const showAll: SwiftFixture = {
   "displays" : [
     {
       "activeWorkspace" : 1,
+      "activeWorkspaceNumber" : 1,
       "frame" : {
         "height" : 982,
         "width" : 1512,
@@ -436,7 +454,7 @@ export const showAll: SwiftFixture = {
   "pid" : null,
   "ready" : true,
   "revision" : null,
-  "schemaVersion" : 6,
+  "schemaVersion" : 7,
   "showingAll" : true,
   "source" : "file",
   "trust" : null,
@@ -445,6 +463,7 @@ export const showAll: SwiftFixture = {
       "id" : 1,
       "name" : "Code",
       "number" : 1,
+      "preferredDisplay" : null,
       "variants" : [
         {
           "active" : false,
@@ -504,8 +523,10 @@ export const showAll: SwiftFixture = {
           "pid" : 501,
           "placement" : "free",
           "title" : "~",
+          "visibility" : "shown",
           "windowID" : 11,
-          "zone" : null
+          "zone" : null,
+          "zoneNumber" : null
         }
       ],
       "zones" : [
@@ -607,8 +628,10 @@ export const windowBinding: SwiftFixture = {
     "pid" : 4242,
     "placement" : "zone",
     "title" : "~",
+    "visibility" : "shown",
     "windowID" : 77,
-    "zone" : 1
+    "zone" : 1,
+    "zoneNumber" : 1
   }
 ]`,
 };

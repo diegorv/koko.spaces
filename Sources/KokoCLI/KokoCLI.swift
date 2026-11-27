@@ -4,9 +4,9 @@ import KokoPlatform
 
 /// The `koko` executable: only the I/O around `KokoCommand`. `koko state`
 /// asks the running app over the command socket first and falls back to the
-/// installed app's `state.json`, which it never writes, when koko is not
-/// running; `koko ping` asks the running app over the command socket;
-/// `koko log` reads the app's event log files and never asks.
+/// installed app's `state.json` and `settings.json`, which it never writes,
+/// when koko is not running; `koko ping` asks the running app over the command
+/// socket; `koko log` reads the app's event log files and never asks.
 @main
 enum KokoCLI {
     /// The app's bundle id, which names its Application Support folder. Fixed,
@@ -15,6 +15,7 @@ enum KokoCLI {
 
     @MainActor static func main() {
         let url = LiveRuntimeStateFile(bundleID: bundleID).url
+        let settingsURL = LiveSettingsFile(bundleID: bundleID).url
         let client = LiveCommandSocketClient(path: CommandSocketPath(bundleID: bundleID))
         let eventLog = EventLogFile.folder(bundleID: bundleID)
         let outcome = KokoCommand.run(
@@ -28,7 +29,8 @@ enum KokoCLI {
             },
             appName: AppDisplayName.of, version: appVersion(),
             ask: { client.send($0) }, eventLogPath: eventLog.path,
-            readEventLog: { try EventLogFile.read(folder: eventLog) })
+            readEventLog: { try EventLogFile.read(folder: eventLog) },
+            readSettingsFile: { try Data(contentsOf: settingsURL) })
         FileHandle.standardOutput.write(Data(outcome.output.utf8))
         FileHandle.standardError.write(Data(outcome.error.utf8))
         exit(outcome.status)

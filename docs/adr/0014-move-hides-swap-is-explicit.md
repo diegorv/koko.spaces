@@ -21,3 +21,7 @@ On 2026-11-24 the owner asked for workspace 3 (on the MacBook) to go to the AW27
 - A move there and back is no undo: the first move's hidden workspace stays hidden, and the second move fills the display it left by the same rule (often a new workspace). ⌃⌥⌘B on that display, ⌃⌥⌘<n> or `koko switch` brings it back.
 - What a move puts on the display it left depends on the preferred displays, which `--if-rev` does not guard; the reply's message says what happened.
 - No migration: `settings.json` stores every hotkey, so the owner runs Restore defaults (or deletes `hotkeys`) to get ⌃⌥⌘⇧→/⌃⌥⌘⇧←.
+
+## Amendment, 2026-11-27: `--if-rev` guards the preferred displays
+
+The consequence above no longer holds for the preferred displays: `workspaces[].preferredDisplay` is part of the read model's revision key (cli-agent-session-gaps Issue 05), so `prefer` moves the revision and a move sent with a revision from before it is refused. App rules stay out of the revision. The reply's message still says what the display a move left now shows.
