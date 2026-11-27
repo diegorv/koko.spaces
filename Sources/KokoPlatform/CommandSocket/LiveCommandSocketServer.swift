@@ -24,6 +24,9 @@ package final class LiveCommandSocketServer {
     private let app: String
     private let handler: @MainActor (CommandRequest) async -> CommandReply
     private let idleTimeout: Duration
+    /// Where the `socket` lines (`CommandLogLine`) go: the unified log and,
+    /// from the app, `events.jsonl`. The lifecycle lines use `logger` alone.
+    private let requestLog: EventLog
     /// The write end of the pipe that wakes the listening thread; nil while
     /// the server does not listen.
     private var wakeFD: Int32?
@@ -44,12 +47,13 @@ package final class LiveCommandSocketServer {
     /// `idleTimeout` is dropped.
     package init(
         path: CommandSocketPath, app: String, handler: @escaping @MainActor (CommandRequest) async -> CommandReply,
-        idleTimeout: Duration = .seconds(2)
+        idleTimeout: Duration = .seconds(2), requestLog: EventLog = EventLog(.socket)
     ) {
         self.path = path
         self.app = app
         self.handler = handler
         self.idleTimeout = idleTimeout
+        self.requestLog = requestLog
     }
 
     /// Starts listening; false, after logging why, when it does not: the path
@@ -84,15 +88,15 @@ package final class LiveCommandSocketServer {
         // without this the SIGPIPE kills koko before the windows come back.
         _ = fcntl(ends[1], F_SETNOSIGPIPE, 1)
         let (stream, continuation) = AsyncStream.makeStream(of: Connection.self)
-        let thread = Thread { [idleTimeout, wake = ends[0]] in
+        let thread = Thread { [idleTimeout, requestLog, wake = ends[0]] in
             Self.acceptConnections(
-                on: listener, wake: wake, idleTimeout: idleTimeout, continuation: continuation)
+                on: listener, wake: wake, idleTimeout: idleTimeout, log: requestLog, continuation: continuation)
         }
         thread.name = "koko command socket"
         thread.start()
-        task = Task { [handler, app] in
+        task = Task { [handler, app, requestLog] in
             for await connection in stream {
-                await Self.answer(connection, app: app, handler: handler)
+                await Self.answer(connection, app: app, log: requestLog, handler: handler)
             }
         }
         wakeFD = ends[1]
@@ -177,7 +181,8 @@ package final class LiveCommandSocketServer {
     /// both when `stop()` wakes it, so no other thread closes an fd it may be
     /// polling. Darwin's `close` does not wake a blocked `accept`, hence the poll.
     private nonisolated static func acceptConnections(
-        on listener: Int32, wake: Int32, idleTimeout: Duration, continuation: AsyncStream<Connection>.Continuation
+        on listener: Int32, wake: Int32, idleTimeout: Duration, log: EventLog,
+        continuation: AsyncStream<Connection>.Continuation
     ) {
         defer {
             close(listener)
@@ -213,7 +218,7 @@ package final class LiveCommandSocketServer {
                 continue
             }
             let acceptedAt = ContinuousClock.now
-            guard let request = admit(fd, serverUID: serverUID, idleTimeout: idleTimeout) else {
+            guard let request = admit(fd, serverUID: serverUID, idleTimeout: idleTimeout, log: log) else {
                 close(fd)
                 continue
             }
@@ -227,9 +232,14 @@ package final class LiveCommandSocketServer {
     /// The decoded request line of a connection from koko's own user. Nil
     /// after logging the drop when the peer is another user, no line comes in
     /// time, the line is too long or it is not request JSON.
-    private nonisolated static func admit(_ fd: Int32, serverUID: uid_t, idleTimeout: Duration)
+    private nonisolated static func admit(_ fd: Int32, serverUID: uid_t, idleTimeout: Duration, log: EventLog)
         -> CommandRequest.Decoded?
     {
+        // Logs why the connection was dropped, and returns nil for the caller to return.
+        func drop(_ reason: CommandLogLine.DropReason) -> CommandRequest.Decoded? {
+            log.log(CommandLogLine.dropped(reason))
+            return nil
+        }
         var peerUID: uid_t = 0
         var peerGID: gid_t = 0
         guard getpeereid(fd, &peerUID, &peerGID) == 0 else { return drop(.unknownPeer) }
@@ -249,12 +259,6 @@ package final class LiveCommandSocketServer {
         let request = CommandRequest.decode(line: line)
         guard request != .invalid else { return drop(.badJSON) }
         return request
-    }
-
-    /// Logs why the connection was dropped, and returns nil for the caller to return.
-    private nonisolated static func drop(_ reason: CommandLogLine.DropReason) -> CommandRequest.Decoded? {
-        logger.notice("\(CommandLogLine.dropped(reason), privacy: .public)")
-        return nil
     }
 
     /// Reads up to `maxLineLength` + 1 bytes for one line. Throws why none
@@ -281,34 +285,26 @@ package final class LiveCommandSocketServer {
     /// Answers one request and writes its `socket` line. `admit` never passes
     /// `.invalid` on, so that case only closes.
     private static func answer(
-        _ connection: Connection, app: String, handler: @MainActor (CommandRequest) async -> CommandReply
+        _ connection: Connection, app: String, log: EventLog,
+        handler: @MainActor (CommandRequest) async -> CommandReply
     ) async {
         let reply: CommandReply
         switch connection.request {
         case .request(let request):
             let started = ContinuousClock.now
             reply = await handler(request)
-            logLine(
-                CommandLogLine.handled(
-                    request, reply: reply, waited: started - connection.acceptedAt, took: ContinuousClock.now - started),
-                level: CommandLogLine.level(for: request, reply: reply))
+            let line = CommandLogLine.handled(
+                request, reply: reply, waited: started - connection.acceptedAt, took: ContinuousClock.now - started)
+            log.log(
+                level: CommandLogLine.level(for: request, reply: reply), line.publicPart, private: line.privatePart)
         case .protocolMismatch(let version):
             reply = .protocolMismatch(app: app, requestProtocol: version)
-            logger.notice("\(CommandLogLine.protocolMismatch(version), privacy: .public)")
+            log.log(CommandLogLine.protocolMismatch(version))
         case .invalid:
             close(connection.fd)
             return
         }
         await send(reply, to: connection.fd)
-    }
-
-    /// Writes a `socket` line: its public part, then its private part after ` | ` when it has one.
-    private nonisolated static func logLine(_ line: CommandLogLine.Line, level: OSLogType) {
-        if let privatePart = line.privatePart {
-            logger.log(level: level, "\(line.publicPart, privacy: .public) | \(privatePart, privacy: .private)")
-        } else {
-            logger.log(level: level, "\(line.publicPart, privacy: .public)")
-        }
     }
 
     /// Encodes and writes the reply line, then closes the connection, off the

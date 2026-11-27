@@ -1081,4 +1081,36 @@ struct CommandParserTests {
             expectUsage(arguments + dryRun, problem: "a \(kind) name cannot be only digits: \(refused)")
         }
     }
+
+    // MARK: log
+
+    @Test(arguments: [
+        (["log"], CommandParser.Parsed.offline(.log(last: nil, category: nil, json: false))),
+        (["log", "--last", "3"], .offline(.log(last: 3, category: nil, json: false))),
+        (["log", "--category", "socket"], .offline(.log(last: nil, category: .socket, json: false))),
+        (
+            ["log", "--json", "--category", "events", "--last", "20"],
+            .offline(.log(last: 20, category: .events, json: true))
+        ),
+        (["log", "--help"], .help), (["log", "-h"], .help), (["log", "--last", "3", "--help"], .help),
+    ])
+    func `log reads the file offline with --last, --category and --json in any order`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["log", "--last"], "--last needs a value"),
+        (["log", "--last", "--json"], "--last needs a value"),
+        (["log", "--last", "0"], "log --last needs a number of 1 or more: 0"),
+        (["log", "--last", "x"], "log --last needs a number of 1 or more: x"),
+        (["log", "--category"], "--category needs a value"),
+        (["log", "--category", "pointer"], "log --category needs events or socket: pointer"),
+        (["log", "--dry-run"], "unknown option for log: --dry-run"),
+        (["log", "extra"], "log takes no arguments: extra"),
+    ])
+    func `log with a bad flag, value or operand is a usage error`(arguments: [String], problem: String) {
+        expectUsage(arguments, problem: problem)
+    }
 }

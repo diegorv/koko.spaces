@@ -572,4 +572,124 @@ struct KokoCommandTests {
         #expect(outcome.output.hasPrefix(#"{"app":"0.4.0 (57)","ok":true"#))
         #expect(outcome.status == 0)
     }
+
+    private let eventLogPath = "/Users/someone/Library/Application Support/dev.diegorv.koko-spaces/events.jsonl"
+
+    /// Five records a second apart from 2026-11-27 10:15:31 UTC, the fourth in `socket`.
+    private func eventLog() throws -> Data {
+        let texts = [
+            "hotkey switchToNumber 3", "#12 switchToNumber 3 queued 1 effects 4", "announce on AW2724HF",
+            "ping -> ok rev 1:2 wait 0 ms took 1 ms", "#13 sendWindow 41 to 2 queued 1 effects 1",
+        ]
+        return try texts.enumerated().reduce(Data()) { data, entry in
+            let record = EventLogRecord(
+                time: Date(timeIntervalSince1970: 1_795_774_531 + Double(entry.offset)),
+                category: entry.offset == 3 ? .socket : .events, level: .notice, text: entry.element)
+            return data + (try record.line())
+        }
+    }
+
+    /// Runs `arguments` with the event log `file`, and records whether koko was asked.
+    private func runLog(_ arguments: [String], file: Data?) -> (outcome: KokoCommand.Outcome, didAsk: Bool) {
+        var didAsk = false
+        let outcome = KokoCommand.run(
+            arguments: arguments, stateFilePath: path, readStateFile: { nil }, appName: appName, version: version,
+            ask: { _ in
+                didAsk = true
+                return .notRunning
+            }, eventLogPath: eventLogPath, readEventLog: { file })
+        return (outcome, didAsk)
+    }
+
+    @Test func `log --last 3 prints the last three records, oldest first, without asking koko`() throws {
+        let (outcome, didAsk) = runLog(["log", "--last", "3"], file: try eventLog())
+
+        #expect(
+            outcome.output == """
+                2026-11-27T10:15:33Z events notice announce on AW2724HF
+                2026-11-27T10:15:34Z socket notice ping -> ok rev 1:2 wait 0 ms took 1 ms
+                2026-11-27T10:15:35Z events notice #13 sendWindow 41 to 2 queued 1 effects 1
+
+                """)
+        #expect(outcome.error == "")
+        #expect(outcome.status == 0)
+        #expect(!didAsk)
+    }
+
+    @Test func `log without --last prints every record`() throws {
+        let (outcome, _) = runLog(["log"], file: try eventLog())
+
+        #expect(outcome.output.split(separator: "\n").count == 5)
+        #expect(outcome.output.hasPrefix("2026-11-27T10:15:31Z events notice hotkey switchToNumber 3\n"))
+        #expect(outcome.status == 0)
+    }
+
+    @Test func `log --category keeps one category, and --last counts within it`() throws {
+        let (outcome, _) = runLog(["log", "--category", "events", "--last", "2"], file: try eventLog())
+
+        #expect(
+            outcome.output == """
+                2026-11-27T10:15:33Z events notice announce on AW2724HF
+                2026-11-27T10:15:35Z events notice #13 sendWindow 41 to 2 queued 1 effects 1
+
+                """)
+    }
+
+    @Test func `log --json prints each record as one line of JSON`() throws {
+        let (outcome, _) = runLog(["log", "--json", "--category", "socket"], file: try eventLog())
+
+        #expect(
+            outcome.output
+                == #"{"category":"socket","level":"notice","text":"ping -> ok rev 1:2 wait 0 ms took 1 ms","time":"2026-11-27T10:15:34Z"}"#
+                + "\n")
+        #expect(outcome.status == 0)
+    }
+
+    @Test func `log with no file names it and exits 1`() {
+        let (outcome, didAsk) = runLog(["log"], file: nil)
+
+        #expect(outcome.output == "")
+        #expect(outcome.error == "koko: no event log at \(eventLogPath); koko has not written one yet\n")
+        #expect(outcome.status == 1)
+        #expect(!didAsk)
+    }
+
+    @Test func `log --json with no file prints the client error object and exits 1`() throws {
+        let (outcome, _) = runLog(["log", "--json"], file: nil)
+
+        let message = "no event log at \(eventLogPath); koko has not written one yet"
+        #expect(outcome.output.hasPrefix(#"{"error":{"choices":[],"code":"no_event_log","message":"#))
+        #expect(outcome.output.hasSuffix(#"},"ok":false}"# + "\n"))
+        let printed = try JSONSerialization.jsonObject(with: Data(outcome.output.utf8)) as? [String: Any]
+        #expect((printed?["error"] as? [String: Any])?["message"] as? String == message)
+        #expect(outcome.error == "koko: \(message)\n")
+        #expect(outcome.status == 1)
+    }
+
+    @Test func `log --json with a file that cannot be read prints the client error object and exits 1`() {
+        let outcome = KokoCommand.run(
+            arguments: ["log", "--json"], stateFilePath: path, readStateFile: { nil }, appName: appName,
+            version: version, ask: { _ in .notRunning }, eventLogPath: eventLogPath,
+            readEventLog: { throw ReadFailure() })
+
+        #expect(outcome.output.hasPrefix(#"{"error":{"choices":[],"code":"cannot_read_event_log","message":"#))
+        #expect(outcome.output.hasSuffix(#"},"ok":false}"# + "\n"))
+        #expect(outcome.error.hasPrefix("koko: cannot read \(eventLogPath): "))
+        #expect(outcome.status == 1)
+    }
+
+    @Test func `log with a file that cannot be read names it and exits 1`() {
+        var didAsk = false
+        let outcome = KokoCommand.run(
+            arguments: ["log"], stateFilePath: path, readStateFile: { nil }, appName: appName, version: version,
+            ask: { _ in
+                didAsk = true
+                return .notRunning
+            }, eventLogPath: eventLogPath, readEventLog: { throw ReadFailure() })
+
+        #expect(outcome.output == "")
+        #expect(outcome.error.hasPrefix("koko: cannot read \(eventLogPath): "))
+        #expect(outcome.status == 1)
+        #expect(!didAsk)
+    }
 }

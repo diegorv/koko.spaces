@@ -38,6 +38,8 @@ final class EffectDispatcher: Service {
 
     private let windowSystem: any WindowSystem
     private let hud: any HUD
+    /// Where the dropped-park lines go, in category `events`.
+    private let eventLog: EventLog
     /// The clock move landings are timed with, the one observations are timed with.
     private let scheduler: any Scheduler
     private var isRunning = false
@@ -63,11 +65,12 @@ final class EffectDispatcher: Service {
 
     /// `reparkCapped` defaults to a log line.
     init(
-        windowSystem: any WindowSystem, hud: any HUD, scheduler: any Scheduler,
+        windowSystem: any WindowSystem, hud: any HUD, scheduler: any Scheduler, eventLog: EventLog,
         reparkCapped: (@MainActor (WindowKey) -> Void)? = nil
     ) {
         self.windowSystem = windowSystem
         self.hud = hud
+        self.eventLog = eventLog
         self.scheduler = scheduler
         self.reparkCapped =
             reparkCapped ?? { window in
@@ -124,13 +127,11 @@ final class EffectDispatcher: Service {
                 continue
             }
             if let pid = effect.lanePID, lanes[pid]?.hasMove(of: window) == true {
-                let line = EventLogLine.droppedPark(window, reason: .movePending)
-                EventLogLine.logger.notice("\(line, privacy: .public)")
+                eventLog.log(EventLogLine.droppedPark(window, reason: .movePending))
                 continue
             }
             if let landing = landings[window], landing >= observed {
-                let line = EventLogLine.droppedPark(window, reason: .landedAfterObservation)
-                EventLogLine.logger.notice("\(line, privacy: .public)")
+                eventLog.log(EventLogLine.droppedPark(window, reason: .landedAfterObservation))
                 continue
             }
             let times = reparkTimes[window, default: []]

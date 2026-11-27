@@ -27,7 +27,7 @@ package enum KokoCommandHelp {
         """
 
     private static let groups: [(String, [String])] = [
-        ("Inspect", ["state", "ping"]),
+        ("Inspect", ["state", "log", "ping"]),
         ("Workspaces", ["switch", "move-workspace", "swap", "new", "rename", "renumber", "delete"]),
         ("Windows and displays", ["send", "zone", "focus", "focus-display", "show-all"]),
         (
@@ -107,6 +107,25 @@ package enum KokoCommandHelp {
             examples: """
                   koko state
                   koko state --offline
+                """),
+        "log": Page(
+            summary: "Print koko's recent event and request lines",
+            usage: "log [--last <n>] [--category events|socket] [--json]",
+            details: """
+                Read koko's own log file, ~/Library/Application Support/dev.diegorv.koko-spaces/
+                events.jsonl, with no sudo, also when koko is not running. It holds the kept
+                (notice) lines of the events category (switches, sends, zones, hotkeys, URLs,
+                HUD screens) and of the socket category (one per CLI request), public parts
+                only. At 5 MB the file moves to events.jsonl.1, so about 10 MB is kept.
+
+                Each line prints as: <time, UTC> <category> <level> <text>, oldest first.
+                --last <n> prints the last n lines, after --category picks one category.
+                --json prints each record as one line of JSON instead. It prints and exits;
+                it does not follow. Exit 1 when the file is missing or unreadable.
+                """,
+            examples: """
+                  koko log --last 20
+                  koko log --category socket --last 5 --json
                 """),
         "ping": Page(
             summary: "Check the running app and its revision",

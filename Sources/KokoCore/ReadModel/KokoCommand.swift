@@ -19,9 +19,13 @@ package enum KokoCommand {
     /// file in messages. `ask` sends a request to the running app; it is
     /// called only for a command the app answers. `version` is this client's
     /// own build, for `--version` and the warning when koko runs another build.
+    /// `readEventLog` gives the bytes of the event log, the rotated file's
+    /// first, nil when there is none; it is called only for `koko log`, and
+    /// `eventLogPath` names the file in messages.
     package static func run(
         arguments: [String], stateFilePath: String, readStateFile: () throws -> Data?,
-        appName: (BundleID) -> String?, version: AppVersion, ask: (CommandRequest) -> CommandTransportResult
+        appName: (BundleID) -> String?, version: AppVersion, ask: (CommandRequest) -> CommandTransportResult,
+        eventLogPath: String = "", readEventLog: () throws -> Data? = { nil }
     ) -> Outcome {
         switch CommandParser.parse(arguments) {
         case .help:
@@ -35,6 +39,8 @@ package enum KokoCommand {
             return state(path: stateFilePath, readStateFile: readStateFile, appName: appName)
         case .offline(.version):
             return Outcome(output: "koko \(version.wireText ?? "unknown")\n", error: "", status: 0)
+        case .offline(.log(let last, let category, let json)):
+            return log(last: last, category: category, json: json, path: eventLogPath, read: readEventLog)
         case .socket(.state, _):
             return liveState(
                 ask(.state), path: stateFilePath, readStateFile: readStateFile, appName: appName, version: version)
@@ -162,6 +168,39 @@ package enum KokoCommand {
         } catch {
             return failure("koko: cannot encode the read model: \(error)")
         }
+    }
+
+    /// The last `last` records of `category` (every record and both
+    /// categories when nil), oldest first: one `<time> <category> <level>
+    /// <text>` line each, or with `json` the record's own line. A failure
+    /// with `json` also prints its client error object on standard output.
+    private static func log(
+        last: Int?, category: EventLogRecord.Category?, json: Bool, path: String, read: () throws -> Data?
+    ) -> Outcome {
+        func failed(code: String, message: String) -> Outcome {
+            Outcome(
+                output: json ? clientError(code: code, message: message) : "", error: "koko: \(message)\n", status: 1)
+        }
+        let data: Data?
+        do {
+            data = try read()
+        } catch {
+            return failed(code: "cannot_read_event_log", message: "cannot read \(path): \(error.localizedDescription)")
+        }
+        guard let data else {
+            return failed(code: "no_event_log", message: "no event log at \(path); koko has not written one yet")
+        }
+        let kept = EventLogRecord.records(in: data).filter { category == nil || $0.category == category }
+        var output = ""
+        for record in kept.suffix(last ?? kept.count) {
+            if json {
+                output += (try? record.line()).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            } else {
+                let time = record.time.formatted(.iso8601)
+                output += "\(time) \(record.category.rawValue) \(record.level.rawValue) \(record.text)\n"
+            }
+        }
+        return Outcome(output: output, error: "", status: 0)
     }
 
     private static func failure(_ message: String) -> Outcome {

@@ -8,9 +8,6 @@ import os
 /// so the HUD line keeps its screen public and writes the text private
 /// (`oneLine`).
 package enum EventLogLine {
-    /// Shared by every step, so one predicate on the category reads them all.
-    package static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "events")
-
     /// Why the dispatcher dropped a re-park.
     package enum DroppedParkReason: Sendable {
         /// The window already has a move pending or under way.

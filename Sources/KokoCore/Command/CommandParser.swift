@@ -31,6 +31,9 @@ package enum CommandParser {
         case state
         /// `koko --version`: the client's own build.
         case version
+        /// `koko log`: the last `last` records of `events.jsonl` (all of them
+        /// when nil), of one `category` or both; `json` prints each as its line.
+        case log(last: Int?, category: EventLogRecord.Category?, json: Bool)
     }
 
     package static func parse(_ arguments: [String]) -> Parsed {
@@ -69,6 +72,7 @@ package enum CommandParser {
         case "variant-delete": return parseVariantDelete(Array(arguments.dropFirst()))
         case "seat": return parseSeat(Array(arguments.dropFirst()))
         case "unseat": return parseUnseat(Array(arguments.dropFirst()))
+        case "log": return parseLog(Array(arguments.dropFirst()))
         default: break
         }
         return switch arguments {
@@ -466,6 +470,36 @@ package enum CommandParser {
             return .usage(problem: "rules takes no arguments: \(arguments.joined(separator: " "))")
         }
         return .socket(.rules, json: false)
+    }
+
+    /// `log [--last <n>] [--category events|socket] [--json]`, the flags in
+    /// any order. It reads the file and never asks koko.
+    private static func parseLog(_ arguments: [String]) -> Parsed {
+        if arguments.contains("--help") || arguments.contains("-h") { return .help }
+        let flags: MutationFlags
+        switch MutationFlags.read(arguments, command: "log", valueFlags: ["--last", "--category"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        guard !flags.isDryRun else { return .usage(problem: "unknown option for log: --dry-run") }
+        guard flags.operands.isEmpty else {
+            return .usage(problem: "log takes no arguments: \(flags.operands.joined(separator: " "))")
+        }
+        var last: Int?
+        if let text = flags.values["--last"] {
+            guard let number = wholeNumber(text) else {
+                return .usage(problem: "log --last needs a number of 1 or more: \(text)")
+            }
+            last = number
+        }
+        var category: EventLogRecord.Category?
+        if let text = flags.values["--category"] {
+            guard let named = EventLogRecord.Category(rawValue: text) else {
+                return .usage(problem: "log --category needs events or socket: \(text)")
+            }
+            category = named
+        }
+        return .offline(.log(last: last, category: category, json: flags.json))
     }
 
     /// `rule-set <bundle-id> <workspace> [--switch] [--dry-run] [--if-rev <revision>] [--json]`.

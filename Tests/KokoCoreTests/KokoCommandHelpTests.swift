@@ -4,7 +4,7 @@ import Testing
 
 struct KokoCommandHelpTests {
     private static let commands = [
-        "state", "ping", "switch", "move-workspace", "swap", "send", "zone", "focus", "focus-display",
+        "state", "log", "ping", "switch", "move-workspace", "swap", "send", "zone", "focus", "focus-display",
         "rename", "renumber", "delete", "show-all", "new", "templates", "template", "variant", "save",
         "variant-add", "variant-rename", "variant-delete", "seat", "unseat", "rules", "rule-set", "rule-remove",
         "prefer",

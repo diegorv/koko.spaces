@@ -116,6 +116,8 @@ When the owner sees something other than what koko replied:
    ```
 
    Use the full path: zsh has a `log` builtin. For the event lines alone, add `AND category == "events"` inside the predicate.
+
+   macOS keeps those lines only for hours. koko also keeps its own copy of the event and request lines, public parts only, in `~/Library/Application Support/dev.diegorv.koko-spaces/events.jsonl` (rotated to `events.jsonl.1` at 5 MB). Read it with `koko log --last 50`, `koko log --category socket --last 20` for the CLI requests, or `--json` for one JSON record per line; it needs no `sudo` and works while koko is not running. The `effect not carried out` lines are not in it.
 5. Tell the owner what koko recorded against what they see, and leave the desk as it is: running the commands again does not land a window that did not land.
 
 ## Errors
@@ -125,7 +127,7 @@ With `--json` every outcome is one JSON object on stdout. An error is `{"ok":fal
 | Exit | Meaning | Codes |
 | --- | --- | --- |
 | 0 | done, no-op included (`changed: false`) | |
-| 1 | `koko state` fell back to `state.json` and could not read it | |
+| 1 | `koko state` fell back to `state.json` and could not read it, or `koko log` found no event log | |
 | 2 | usage: fix the command line | `usage` |
 | 3 | a selector matches nothing, or a name matches several | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | koko will not do it; `message` says why | `not_trusted`, `not_ready`, `refused`, `shutting_down` |

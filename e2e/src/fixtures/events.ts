@@ -76,7 +76,7 @@ export const tested = {
 /** Sources/KokoPlatform/HUD/LiveHUD.swift, built: the announce line as logged, its text private. */
 export const announceLogged: SwiftFixture = {
   file: "Sources/KokoPlatform/HUD/LiveHUD.swift",
-  test: 'EventLogLine.logger.notice("\\(line, privacy: .public): \\(EventLogLine.oneLine(text), privacy: .private)")',
+  test: 'EventLogLine.announced(on: screen?.localizedName), private: EventLogLine.oneLine(text), separator: ": ")',
   literal: false,
   text: "announce on AW2724HF: <private>",
 };

@@ -27,10 +27,11 @@ struct LiveCommandSocketTests {
 
     /// The client blocks, so it runs off the main actor, where the server answers.
     @concurrent private static func ask(
-        _ path: CommandSocketPath, line: Data? = nil, timeout: Duration = .seconds(5)
+        _ path: CommandSocketPath, request: CommandRequest = .ping, line: Data? = nil,
+        timeout: Duration = .seconds(5)
     ) async -> CommandTransportResult {
         let client = LiveCommandSocketClient(path: path, timeout: timeout)
-        guard let line else { return client.send(.ping) }
+        guard let line else { return client.send(request) }
         return client.send(line: line)
     }
 
@@ -162,6 +163,32 @@ struct LiveCommandSocketTests {
         let result = await Self.ask(path, line: Data(#"{"command":"warp","protocol":2}"#.utf8))
 
         #expect(result == .reply(.protocolMismatch(app: Self.app, requestProtocol: 2)))
+    }
+
+    @Test func `a request with names writes only its public part to the event log file`() async throws {
+        defer { removeFolder() }
+        let file = EventLogFile(folder: folder)
+        let reply = CommandReply(
+            app: Self.app,
+            outcome: .failure(
+                CommandReply.Failure(code: .noSuchWorkspace, message: "no workspace Secret Mail", choices: []),
+                revision: "812:58"))
+        let server = LiveCommandSocketServer(
+            path: path, app: Self.app, handler: { _ in reply }, requestLog: EventLog(.socket, file: file))
+        defer { server.stop() }
+        #expect(server.start())
+
+        let result = await Self.ask(
+            path, request: .rename(workspace: "Secret Mail", name: "Private Inbox", isDryRun: false, ifRevision: nil))
+        await file.finish()
+
+        #expect(result == .reply(reply))
+        let data = try #require(try EventLogFile.read(at: folder.appending(path: "events.jsonl")))
+        let records = EventLogRecord.records(in: data)
+        #expect(records.map(\.category) == [.socket])
+        #expect(records.first?.text.hasPrefix("rename -> no_such_workspace rev 812:58 wait ") == true)
+        #expect(!String(decoding: data, as: UTF8.self).contains("Secret"))
+        #expect(!String(decoding: data, as: UTF8.self).contains("Private"))
     }
 
     @Test func `a line that is not request JSON is closed without a reply`() async {

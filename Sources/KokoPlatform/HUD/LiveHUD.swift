@@ -14,6 +14,7 @@ package final class LiveHUD: HUD {
     private static let margin: CGFloat = 14
 
     private let scheduler: any Scheduler
+    private let eventLog: EventLog
     private var panel: NSPanel?
     /// The pending fade of the message on screen; a newer message cancels it.
     private var fade: (any ScheduledCall)?
@@ -21,8 +22,10 @@ package final class LiveHUD: HUD {
     /// arrived does not hide that one.
     private var generation = 0
 
-    package init(scheduler: any Scheduler) {
+    /// The announce lines go to `eventLog`, in category `events`.
+    package init(scheduler: any Scheduler, eventLog: EventLog = EventLog(.events)) {
         self.scheduler = scheduler
+        self.eventLog = eventLog
     }
 
     package func announce(_ text: String) {
@@ -46,8 +49,8 @@ package final class LiveHUD: HUD {
         panel.contentView = content
         panel.setContentSize(size)
         let screen = Self.placeInCorner(panel)
-        let line = EventLogLine.announced(on: screen?.localizedName)
-        EventLogLine.logger.notice("\(line, privacy: .public): \(EventLogLine.oneLine(text), privacy: .private)")
+        eventLog.log(
+            EventLogLine.announced(on: screen?.localizedName), private: EventLogLine.oneLine(text), separator: ": ")
         panel.alphaValue = 1
         panel.orderFrontRegardless()
 

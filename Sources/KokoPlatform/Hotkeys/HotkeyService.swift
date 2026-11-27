@@ -133,9 +133,9 @@ package final class HotkeyService: Service {
     private func register(_ binding: HotkeyBinding) -> (any HotkeyRegistration)? {
         guard let hotkey = Hotkey(binding.keys) else { return nil }
         return try? registry.register(hotkey) { [weak self] in
-            let line = EventLogLine.hotkey(binding.event)
-            EventLogLine.logger.notice("\(line, privacy: .public)")
-            self?.engine?.send(binding.event)
+            let engine = self?.engine
+            engine?.eventLog.log(EventLogLine.hotkey(binding.event))
+            engine?.send(binding.event)
         }
     }
 }

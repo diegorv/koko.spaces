@@ -27,6 +27,9 @@ struct KokoSpacesApp: App {
     init() {
         let bundleID = KokoSpacesMain.bundleID
         let scheduler = LiveScheduler()
+        // One file for both categories, so `koko log` reads them in order.
+        let eventLogFile = EventLogFile(bundleID: bundleID)
+        let eventLog = EventLog(.events, file: eventLogFile)
         let windowSystem = LiveWindowSystem()
         let triggers = LiveObservationTriggers(windowSystem: windowSystem)
         // Read once, so a change made outside koko needs a relaunch; the
@@ -53,11 +56,12 @@ struct KokoSpacesApp: App {
             runtimeStateFile: LiveRuntimeStateFile(bundleID: bundleID), bootSession: BootSessionReader.current(),
             trustSource: LiveTrustSource(scheduler: scheduler),
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),
-            services: services, hud: LiveHUD(scheduler: scheduler),
+            services: services, hud: LiveHUD(scheduler: scheduler, eventLog: eventLog),
             scheduler: scheduler, barSnapshotFile: LiveBarSnapshotFile(bundleID: bundleID),
             deskChangeNotifier: LiveDeskChangeNotifier(), pid: ProcessInfo.processInfo.processIdentifier,
             appName: AppDisplayName.of, displayNames: LiveDisplayProvider.names, settings: settings,
-            variantRecoveryFiles: settingsFile, saveSettings: { try await settingsFile.save($0, fields: $1) })
+            variantRecoveryFiles: settingsFile, saveSettings: { try await settingsFile.save($0, fields: $1) },
+            eventLog: eventLog)
         triggers.engine = engine
         hotkeys.engine = engine
         pointer.connect(to: engine)
@@ -86,9 +90,10 @@ struct KokoSpacesApp: App {
         // Not a Service: ping and state answer while koko is untrusted and before launch.
         // A second copy never gets here (SingleInstance), so it never takes the socket.
         let app = version.wireText ?? "unknown"
-        commandSocket = LiveCommandSocketServer(path: CommandSocketPath(bundleID: bundleID), app: app) {
-            [engine] request in await engine.reply(to: request, app: app)
-        }
+        commandSocket = LiveCommandSocketServer(
+            path: CommandSocketPath(bundleID: bundleID), app: app,
+            handler: { [engine] request in await engine.reply(to: request, app: app) },
+            requestLog: EventLog(.socket, file: eventLogFile))
         commandSocket.start()
         AppDelegate.commandSocket = commandSocket
         setupWindow.watchTrust()

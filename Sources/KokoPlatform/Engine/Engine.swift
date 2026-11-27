@@ -79,6 +79,8 @@ package final class Engine {
     @ObservationIgnored let services: [any Service]
     @ObservationIgnored let effectDispatcher: EffectDispatcher
     @ObservationIgnored let hud: any HUD
+    /// Where the `events` lines go: the unified log and, from the app, `events.jsonl`.
+    @ObservationIgnored package let eventLog: EventLog
     /// The clock observation times are read from.
     @ObservationIgnored let scheduler: any Scheduler
     /// False until the trust source's first reading, which is not a grant even when trusted.
@@ -180,7 +182,8 @@ package final class Engine {
 
     /// `reparkCapped` and `leftAtParkPoint` default to a log line. With no
     /// `barSnapshotFile` no snapshot is built or written. `saveSettings`
-    /// defaults to writing nothing, and `displayNames` to no names.
+    /// defaults to writing nothing, and `displayNames` to no names. The
+    /// default `eventLog` writes the unified log only.
     package init(
         displayProvider: any DisplayProvider, windowSystem: any WindowSystem, runtimeStateFile: any RuntimeStateFile,
         bootSession: BootSessionID, trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector,
@@ -192,8 +195,10 @@ package final class Engine {
         displayNames: @escaping @MainActor () -> [DisplayID: String] = { [:] },
         settings: UserSettings = UserSettings(),
         variantRecoveryFiles: LiveSettingsFile? = nil,
-        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async throws -> Void = { _, _ in }
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async throws -> Void = { _, _ in },
+        eventLog: EventLog = EventLog(.events)
     ) {
+        self.eventLog = eventLog
         self.settings = settings
         mirrors = VariantMirrorPersistence(settings: settings, files: variantRecoveryFiles)
         self.saveSettings = saveSettings
@@ -214,7 +219,8 @@ package final class Engine {
         self.trustSource = trustSource
         self.nativeTilingDetector = nativeTilingDetector
         effectDispatcher = EffectDispatcher(
-            windowSystem: windowSystem, hud: hud, scheduler: scheduler, reparkCapped: reparkCapped)
+            windowSystem: windowSystem, hud: hud, scheduler: scheduler, eventLog: eventLog,
+            reparkCapped: reparkCapped)
         self.services = services + [effectDispatcher]
         self.hud = hud
         self.scheduler = scheduler
@@ -411,9 +417,8 @@ package final class Engine {
             shownAfter: state.desk.shown, connected: before.displays.map(\.id), displaysChanged: displaysChanged,
             effects: effects.count)
         let shownChanged = before.desk.shown != state.desk.shown
-        EventLogLine.logger.log(
-            level: EventLogLine.level(for: event, shownChanged: shownChanged, displaysChanged: displaysChanged),
-            "\(line, privacy: .public)")
+        eventLog.log(
+            level: EventLogLine.level(for: event, shownChanged: shownChanged, displaysChanged: displaysChanged), line)
         parkedByEvent = parkedByEvent.filter {
             if case .parked = state.windows[$0.key]?.visibility { true } else { false }
         }
