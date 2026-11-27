@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -33,3 +33,4 @@
 
 - 2026-11-27: opened from the CLI session review (skill text analysis).
 - 2026-11-27: help pages changed: `state` (ids, on screen or parked), the display paragraph of `switch`, `move-workspace`, `swap`, `new`, `delete`, `focus-display` and `prefer` ("1-n in the order of koko state's displays (main first)"), `move-workspace` (dry run, swap), `renumber` (the other default name), `prefer` (a plain switch never reads it) and `protocol` (exit 69 lists the socket path too long). Expected text in `KokoCommandHelpTests`: `display scoped help keeps the required selector explicit`, `command help retains the operational constraints` and `protocol and modes are separate offline topics`. Items 2, 7, 8 and the recipe have no help page. `path_too_long` is not a `CommandErrorCode` case (the client decides it, like `not_running`); SKILL.md and `docs/spec/cli.md` already listed it. The tests were not run here: Santa denies `swiftpm-xctest-helper` ("Blocked Path Regex"); the help text was checked against the built `koko` instead.
+- 2026-11-27: delivered by hand, merged as 05455b5 after the full suite passed on the worktree (Swift 1303 tests, bun 597 tests, typecheck with bun 1.4.5). The deliver run had failed only on the typecheck, because the bun on this Mac was 1.3.14.
