@@ -68,6 +68,8 @@ struct KokoCommandHelpTests {
         #expect(!result.contains("[--display"))
         #expect(result.contains("--display is required"))
         #expect(result.contains("focused"))
+        #expect(result.contains("1-n in the order of koko state's displays (main first)"))
+        #expect(!result.contains("reading order"))
     }
 
     @Test(arguments: [
@@ -114,6 +116,14 @@ struct KokoCommandHelpTests {
         ("focus-display", "changed false and focusOnly true"),
         ("rename", "names made only of digits are invalid"),
         ("rule-set", "Existing windows stay put"),
+        ("state", "activeWorkspace is the id of the workspace it shows, not its number"),
+        ("state", "windows[].zone is a zone id"),
+        ("state", "Otherwise, unless it is leftAlone, it is parked, and its display is the display it was last on"),
+        ("move-workspace", "the dry run's messages say it too"),
+        ("renumber", "the other workspace's default name follows its new number"),
+        ("prefer", "A plain switch never reads it"),
+        ("focus-display", "1-n in the order of koko state's displays (main first)"),
+        ("prefer", "1-n in the order of koko state's displays (main first)"),
     ])
     func `command help retains the operational constraints`(command: String, constraint: String) {
         let prose = run([command, "--help"]).output.replacingOccurrences(of: "\n", with: " ")
@@ -130,6 +140,7 @@ struct KokoCommandHelpTests {
         for code in ["0", "1", "2", "3", "4", "5", "69"] {
             #expect(result.output.contains(code))
         }
+        #expect(result.output.contains("protocol mismatch or socket path too long"))
         let modes = run(["help", "modes"])
         #expect(modes.status == 0)
         #expect(modes.error.isEmpty)

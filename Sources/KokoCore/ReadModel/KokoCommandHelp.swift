@@ -89,6 +89,15 @@ package enum KokoCommandHelp {
                 display. The JSON includes windows, zones and variants and has its own
                 schemaVersion.
 
+                Each display's activeWorkspace is the id of the workspace it shows, not its
+                number: find the workspace with that id for its number and name. Likewise
+                windows[].zone is a zone id; its number is zones[].number of that zone.
+
+                A window is on screen when its workspace's id is some activeWorkspace, or
+                while showingAll is true. Otherwise, unless it is leftAlone, it is parked,
+                and its display is the display it was last on. koko never parks or restores
+                a leftAlone window.
+
                 With --offline, or when koko is not running, read the last saved state.json.
                 The reply has source "file" and stderr explains the fallback. Saved data can
                 lag the live desk, including delayed window-title updates. A live reply has
@@ -116,9 +125,9 @@ package enum KokoCommandHelp {
                 Workspace: a number 1-9, id:<n> from koko state, or a name (case-insensitive).
                 Quote names with spaces. Use id:<n> when a name is ambiguous.
 
-                Display: focused, main, a number 1-n in reading order, or a key from koko
-                state. Quote display keys because # starts a shell comment. --display is
-                required, including with --dry-run.
+                Display: focused, main, a number 1-n in the order of koko state's displays
+                (main first), or a key from koko state. Quote display keys because # starts
+                a shell comment. --display is required, including with --dry-run.
 
                 Show the workspace and focus its front window. If another display already
                 shows it, use koko move-workspace or koko swap to bring it here, or koko
@@ -136,16 +145,18 @@ package enum KokoCommandHelp {
                 Workspace: a number 1-9, id:<n> from koko state, or a name (case-insensitive).
                 Quote names with spaces. Use id:<n> when a name is ambiguous.
 
-                Display: focused, main, a number 1-n in reading order, or a key from koko
-                state. Quote display keys because # starts a shell comment. --display is
-                required, including with --dry-run.
+                Display: focused, main, a number 1-n in the order of koko state's displays
+                (main first), or a key from koko state. Quote display keys because # starts
+                a shell comment. --display is required, including with --dry-run.
 
                 Hide the destination display's workspace and put the requested workspace
                 there. If it was on another display, fill that display with the
                 lowest-numbered hidden workspace that prefers it, else an empty one, else a
-                new one. The reply messages identify the replacement. A hidden workspace works
-                like switch. Focus moves to the destination's front window. If it already
-                shows that workspace, nothing changes. Refused during show all.
+                new one. The reply messages identify the replacement, with " (new)" for a
+                created one; the dry run's messages say it too. Use koko swap to exchange the
+                two displays' workspaces instead. A hidden workspace works like switch.
+                Focus moves to the destination's front window. If it already shows that
+                workspace, nothing changes. Refused during show all.
                 """,
             examples: """
                   koko move-workspace 2 --display main
@@ -157,9 +168,9 @@ package enum KokoCommandHelp {
                 Workspace: a number 1-9, id:<n> from koko state, or a name (case-insensitive).
                 Quote names with spaces. Use id:<n> when a name is ambiguous.
 
-                Display: focused, main, a number 1-n in reading order, or a key from koko
-                state. Quote display keys because # starts a shell comment. --display is
-                required, including with --dry-run.
+                Display: focused, main, a number 1-n in the order of koko state's displays
+                (main first), or a key from koko state. Quote display keys because # starts
+                a shell comment. --display is required, including with --dry-run.
 
                 Exchange the requested workspace with the one on the destination display. The
                 requested workspace must be shown; use koko move-workspace for a hidden one.
@@ -172,9 +183,9 @@ package enum KokoCommandHelp {
             summary: "Create and show a workspace",
             usage: "new [--name <name>] --display <display> [options]",
             details: """
-                Display: focused, main, a number 1-n in reading order, or a key from koko
-                state. Quote display keys because # starts a shell comment. --display is
-                required, including with --dry-run.
+                Display: focused, main, a number 1-n in the order of koko state's displays
+                (main first), or a key from koko state. Quote display keys because # starts
+                a shell comment. --display is required, including with --dry-run.
 
                 Use the lowest free number from 1 to 9, or leave it unnumbered when all nine
                 are taken. Use --name to set a name, otherwise use "Workspace n". Quote names
@@ -209,7 +220,8 @@ package enum KokoCommandHelp {
 
                 Choose n from 1 to 9. The workspace that held n takes the old number, or
                 becomes unnumbered if the target had none. A name "Workspace <old>" becomes
-                "Workspace n". App rules, preferred displays and variants kept by number
+                "Workspace n", and the other workspace's default name follows its new number;
+                a name you gave stays. App rules, preferred displays and variants kept by number
                 follow the workspace. No window moves.
                 """,
             examples: """
@@ -222,9 +234,9 @@ package enum KokoCommandHelp {
                 Workspace: a number 1-9, id:<n> from koko state, or a name (case-insensitive).
                 Quote names with spaces. Use id:<n> when a name is ambiguous.
 
-                Display: focused, main, a number 1-n in reading order, or a key from koko
-                state. Quote display keys because # starts a shell comment. --display is
-                required, including with --dry-run.
+                Display: focused, main, a number 1-n in the order of koko state's displays
+                (main first), or a key from koko state. Quote display keys because # starts
+                a shell comment. --display is required, including with --dry-run.
 
                 --into is required and names a different workspace, shown or hidden, that
                 receives the windows. --yes confirms deletion; you may omit it with --dry-run.
@@ -300,8 +312,8 @@ package enum KokoCommandHelp {
             summary: "Move keyboard focus to a display",
             usage: "focus-display <display> [options]",
             details: """
-                Display: focused, main, a number 1-n in reading order, or a quoted key from
-                koko state.
+                Display: focused, main, a number 1-n in the order of koko state's displays
+                (main first), or a quoted key from koko state.
 
                 Focus that display's front window, or koko itself if there is none. No window
                 moves and no mode ends, including show all and build mode. Focus leaves your
@@ -527,10 +539,11 @@ package enum KokoCommandHelp {
                 Workspace: a number 1-9, id:<n> from koko state, or a name (case-insensitive).
                 Quote names with spaces. Use id:<n> when a name is ambiguous.
 
-                The workspace must have a number. Use a display selector (focused, main, 1-n,
-                or a quoted key); prefer a key because ordinals change with the arrangement.
-                --clear removes the preference. Only --switch app rules and move-workspace
-                replacement selection use it. No window moves. Settings change without
+                The workspace must have a number. Use a display selector (focused, main, 1-n
+                in the order of koko state's displays (main first), or a quoted key); prefer a
+                key because ordinals change with the arrangement. --clear removes the
+                preference. Only --switch app rules and move-workspace replacement selection
+                use it. A plain switch never reads it. No window moves. Settings change without
                 advancing the desk revision.
                 """,
             examples: """
@@ -592,7 +605,7 @@ package enum KokoCommandHelp {
           3   Unknown or ambiguous workspace, display, window, zone, template or variant
           4   Not trusted, not ready, refused or shutting down
           5   Revision conflict
-          69  App not running, not responding or protocol mismatch
+          69  App not running, not responding, protocol mismatch or socket path too long
 
         See koko <command> --help for usage and examples; koko help modes for mode rules.
         """
