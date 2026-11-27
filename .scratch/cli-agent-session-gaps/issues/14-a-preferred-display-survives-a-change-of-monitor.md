@@ -12,7 +12,7 @@ The owner's intent is a role, not a device: "this workspace belongs on the exter
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Notes:**
 
