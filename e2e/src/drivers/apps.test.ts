@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { morning, openTracked } from "../../scenarios/fixtures";
+import { FakeRun, stateFile } from "../scenarios-test/fakes";
 import { FakeClock } from "../core/clock";
 import { classify } from "../core/guard";
 import type { Proc, RunResult } from "../core/proc";
@@ -347,6 +349,128 @@ describe("drivers/apps", () => {
     expect(fresh.cg).not.toBe(first.cg);
     expect(fresh.pid).toBe(first.pid);
     expect(h.closed).toEqual([]);
+  });
+
+  test("project matching preserves the exact folder name across editor title decorations", async () => {
+    const h = desk({ codeOnPath: true });
+    await h.start();
+    const name = "Dev [notes]+";
+    const w = await h.apps.newWindow("vscode", name);
+    const open = h.wins.find(win => win.id === w.cg)!;
+    const folder = `vscode-${name}`;
+    for (const title of [folder, `${folder} — Visual Studio Code`, `file.ts — ${folder} — Visual Studio Code`]) {
+      open.title = title;
+      expect((await h.apps.ensureVSCodeProject(name)).cg).toBe(w.cg);
+    }
+    for (const title of [
+      `${folder} copy — Visual Studio Code`, `Copy ${folder} — Visual Studio Code`, `${folder}.bak — Visual Studio Code`,
+      `${folder}2 — Visual Studio Code`, `${folder} — other-project — Visual Studio Code`, `file.ts — ${folder} — other editor`,
+      `file.ts — other-project — ${folder} — Visual Studio Code`, `${folder} `,
+    ]) {
+      open.title = title;
+      expect(await thrown(h.apps.ensureVSCodeProject(name))).toBeInstanceOf(AppRefused);
+    }
+    expect(sent(h.order, "code -n ")).toHaveLength(1);
+  });
+
+  test("an initial VS Code acquisition refuses a new window whose editor filename only resembles the requested project", async () => {
+    const h = desk({ codeOnPath: true });
+    await h.start();
+    h.state.onOpen = () => {
+      const owner = h.spawnProc(catalog.vscode.bundleId);
+      h.addWin(owner.pid, "vscode-koko-e2e-dev — My Project — Visual Studio Code");
+    };
+    expect((await thrown(h.apps.newWindow("vscode", "koko-e2e-dev"))).message).toContain("0 new Visual Studio Code windows");
+    expect(h.registry.entries().filter(e => e.kind === "window")).toEqual([]);
+    expect(h.closed).toEqual([]);
+  });
+
+  test("a fresh scenario rebuild acquires the registered VS Code project after a failed first step", async () => {
+    const h = desk({ codeOnPath: true });
+    await h.start();
+    const window = await h.apps.newWindow("vscode", "koko-e2e-dev");
+    const entries = h.registry.entries();
+    // The earlier focus failed. Its registered process and project window survive the scenario reset.
+    const state = stateFile("fresh");
+    const ws = state.workspaces[0]!;
+    const modelWindow = {
+      ...ws.windows[0]!, key: 777, app: catalog.vscode.name, bundleId: catalog.vscode.bundleId,
+      windowID: window.cg, pid: window.pid, title: window.title, placement: "free" as const, zone: null,
+    };
+    ws.windows.push(modelWindow);
+    const run = new FakeRun(state);
+    const t = run.t();
+    t.ports.apps = {
+      ...run.apps,
+      ensureVSCodeProject: name => h.apps.ensureVSCodeProject(name),
+      newWindow: (app, name, o) => app === "vscode" ? h.apps.newWindow(app, name, o) : run.apps.newWindow(app, name, o),
+    };
+    h.state.onOpen = () => {}; // Opening the same folder again would keep the same CG ID.
+    await morning.build(t);
+    expect((await morning.holds(t)).status).toBe("PASS");
+    expect(run.mutations()).toContain("send 3 --window 777");
+    expect(run.mutations()).toContain("zone 2 --window 777 --seat");
+    const rebound = run.windows().find(w => w.windowID === window.cg)!;
+    rebound.pid += 1;
+    await expect(openTracked(t, "morning", "vscode", "koko-e2e-dev")).rejects.toThrow("no longer matches the registered process");
+    expect(h.order.filter(cmd => cmd.startsWith("code -n "))).toHaveLength(1);
+    expect(h.registry.entries()).toEqual(entries);
+    expect(h.closed).toEqual([]);
+  });
+
+  test("a rebuild refuses stale, ambiguous and differently owned VS Code bindings before opening or closing another window", async () => {
+    const name = "koko-e2e-dev";
+    for (const fault of ["recycled process", "replacement window", "renamed project", "wrong bundle", "another matching window", "wrong role", "previous run", "owner window"] as const) {
+      const h = desk({ codeOnPath: true, ...(fault === "owner window" ? { owner: ["vscode"], ownerWindows: { vscode: [{ title: `vscode-${name}` }] } } : {}) });
+      await h.start();
+      let apps = h.apps;
+      if (fault !== "owner window") {
+        const first = await h.apps.newWindow("vscode", fault === "wrong role" ? name + "2" : name);
+        const current = h.wins.find(w => w.id === first.cg)!;
+        const holder = h.procs.find(p => p.pid === first.pid)!;
+        if (fault === "recycled process") holder.lstart = lstartAt(runStart + 60_000);
+        if (fault === "replacement window") current.id += 77;
+        if (fault === "renamed project") current.title = `vscode-${name}2 — Visual Studio Code`;
+        if (fault === "wrong bundle") holder.bundle = "com.example.owner";
+        if (fault === "another matching window") h.addWin(holder.pid, current.title);
+        if (fault === "wrong role") current.title = `vscode-${name}`;
+        if (fault === "previous run") {
+          const registry = createRegistry({ proc: h.proc, kh: h.kh, clock: h.clock, runId: "r2", persist: async () => {} });
+          await registry.start();
+          apps = createApps({ proc: h.proc, kh: h.kh, clock: h.clock, registry });
+        }
+      }
+      const before = h.registry.entries();
+      const opens = sent(h.order, "code -n ").length;
+      expect(await thrown(apps.ensureVSCodeProject(name))).toBeInstanceOf(AppRefused);
+      expect(h.registry.entries()).toEqual(before);
+      expect(sent(h.order, "code -n ")).toHaveLength(opens);
+      expect(h.closed).toEqual([]);
+    }
+  });
+
+  test("a second project candidate arriving during process verification refuses reuse", async () => {
+    const h = desk({ codeOnPath: true });
+    await h.start();
+    const window = await h.apps.newWindow("vscode", "dev");
+    const stillSame = h.registry.stillSame;
+    h.registry.stillSame = async owner => {
+      h.addWin(owner.pid, window.title);
+      return stillSame(owner);
+    };
+    expect(await thrown(h.apps.ensureVSCodeProject("dev"))).toBeInstanceOf(AppRefused);
+    expect(h.closed).toEqual([]);
+    expect(sent(h.order, "code -n ")).toHaveLength(1);
+  });
+
+  test("a recycled VS Code PID cannot receive an open for a different suite project", async () => {
+    const h = desk({ codeOnPath: true });
+    await h.start();
+    const first = await h.apps.newWindow("vscode", "dev");
+    h.procs.find(p => p.pid === first.pid)!.lstart = lstartAt(runStart + 60_000);
+    const call = await thrown(h.apps.ensureVSCodeProject("other"));
+    expect(call).toBeInstanceOf(AppRefused);
+    expect(sent(h.order, "code -n ")).toHaveLength(1);
   });
 
   test("a window the suite opened is closed by its CG id while pid and lstart still match, and a sheet blocks the close", async () => {

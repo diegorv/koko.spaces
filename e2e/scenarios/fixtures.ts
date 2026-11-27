@@ -402,9 +402,13 @@ export async function tracked(t: T, cg: number, capMs: number): Promise<KWindow 
 
 /** A suite window of `app` opened by Issue 05's driver, once koko tracks it. */
 export async function openTracked(t: T, desk: string, app: AppKey, name: string): Promise<KWindow> {
-  const w = await live(t).apps.newWindow(app, name);
+  const { apps } = live(t);
+  const w = app === "vscode" ? await apps.ensureVSCodeProject(name) : await apps.newWindow(app, name);
   const k = await tracked(t, w.cg, launchCapMs(app));
   if (k === null) throw new Error(`could not build ${desk}: koko did not track the new ${catalog[app].name} window ${w.cg} within ${launchCapMs(app) / 1000} s`);
+  if (app === "vscode" && (k.pid !== w.pid || k.bundleId !== catalog.vscode.bundleId)) {
+    throw new Error(`could not build ${desk}: Koko's VS Code window ${w.cg} no longer matches the registered process`);
+  }
   return k;
 }
 

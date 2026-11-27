@@ -317,6 +317,7 @@ export class FakeRun {
       if (home !== undefined) this.lastFocused.set(home.id, w.key);
       return `activated ${catalog[app].name} (⌘Tab stand-in)`;
     },
+    ensureVSCodeProject: async (name: string) => this.apps.newWindow("vscode", name),
     newWindow: async (app: AppKey, name: string): Promise<OwnedWindow> => {
       this.calls.push(`apps newWindow ${app} ${name}`);
       return this.open(app, catalog[app].title(name));

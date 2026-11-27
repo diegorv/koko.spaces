@@ -69,6 +69,15 @@ export function preflightInfo(snapshot: StartApp[], inputs: ReadonlyMap<number, 
   });
 }
 
+/** Supported VS Code titles are the folder alone, or [editor — ]folder — Visual Studio Code. */
+function showsProject(title: string | null | undefined, folder: string): boolean {
+  if (title === folder || title === `${folder} — Visual Studio Code`) return true;
+  const suffix = ` — ${folder} — Visual Studio Code`;
+  if (!title?.endsWith(suffix)) return false;
+  const editor = title.slice(0, -suffix.length);
+  return editor.trim().length > 0 && !editor.includes(" — ");
+}
+
 /** The names of every process below `pid`, from one `ps -A -o pid=,ppid=,comm=`. */
 function descendantsOf(pid: number, ps: string): string[] {
   const rows = ps.split("\n").flatMap((line) => {
@@ -98,6 +107,8 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
   const which = d.which ?? ((cmd: string) => Bun.which(cmd));
   // The apps the suite launched, newest last.
   const owned: OwnedApp[] = [];
+  // Only explicit window creations in this driver instance bind a project to a run.
+  const projects: { name: string; window: OwnedWindow }[] = [];
   // The apps of which the suite quit an instance it launched.
   const quitBySuite = new Set<AppKey>();
 
@@ -194,8 +205,13 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       if (row.newWindow === undefined) throw new AppRefused(`${row.name} has no new-window recipe`);
       const pidsBefore = new Set(await pidsOf(row.bundleId));
       // A single-instance app hands the window to the running process, so an owner instance would get it.
-      if (!inOwnerApp(row) && row.quitVia !== "term" && [...pidsBefore].some((p) => !owned.some((a) => a.pid === p))) {
-        throw new AppRefused(`the owner's ${row.name} runs; a new window would open in it`);
+      if (!inOwnerApp(row) && row.quitVia !== "term") {
+        for (const pid of pidsBefore) {
+          const process = owned.find(a => a.app === app && a.pid === pid);
+          if (!process || !(await registry.stillSame(process))) {
+            throw new AppRefused(`the owner's ${row.name} runs; a new window would open in it`);
+          }
+        }
       }
       const args = await recipeArgs(row, name, o.frame);
       makeFolder(row, args.runTmp, name);
@@ -203,7 +219,7 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
       const title = row.title(name);
       await runRecipe(row, row.newWindow(args));
       const freshWindows = async () =>
-        (await kh.windows({ titles: true })).filter((w) => w.bundle === row.bundleId && !before.has(w.id) && (w.title ?? "").includes(title));
+        (await kh.windows({ titles: true })).filter((w) => w.bundle === row.bundleId && !before.has(w.id) && (app === "vscode" ? w.layer === 0 && showsProject(w.title, title) : (w.title ?? "").includes(title)));
       const seen = await wait(
         async () => {
           const fresh = await freshWindows();
@@ -218,6 +234,7 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
         ? await stable(freshWindows, { reads: row.tech === "electron" ? 4 : 2, everyMs, capMs: windowCapMs(row), same: (a, b) => ids(a) === ids(b), what: `the new ${row.name} windows to settle`, clock })
         : null;
       const candidates = settled === null ? [] : (settled.ok ? settled.value : (settled.last ?? []));
+      if (app === "vscode" && settled && !settled.ok) throw new AppStepFailed("the new VS Code project window identity did not settle");
       if (candidates.length !== 1) {
         throw new AppStepFailed(`${candidates.length} new ${row.name} windows titled ${title}, not one: the suite does not guess, and closes nothing`);
       }
@@ -231,7 +248,35 @@ export function createApps(d: { proc: Proc; kh: AppsKh; registry: Registry; cloc
         if (lstart === null) throw new AppStepFailed(`${row.name} pid ${w.pid} exited`);
         holder = { app, pid: w.pid, lstart };
       }
-      return registry.registerWindow(holder, w.id, w.title ?? title, false);
+      if (app === "vscode" && !(await registry.stillSame(holder))) throw new AppRefused("the VS Code process identity changed during acquisition");
+      const window = await registry.registerWindow(holder, w.id, w.title ?? title, false);
+      if (app === "vscode") projects.push({ name, window: { ...window } });
+      return window;
+    },
+
+    /** A fixture rebuild can reuse the exact VS Code project window that an earlier step of this run opened. */
+    async ensureVSCodeProject(name: string): Promise<OwnedWindow> {
+      const row = catalog.vscode;
+      const prior = projects.filter(p => p.name === name);
+      const folder = row.title(name);
+      const candidates = async () => (await kh.windows({ titles: true })).filter(w =>
+        w.layer === 0 && w.bundle === row.bundleId && showsProject(w.title, folder));
+      if (prior.length === 0 && (await candidates()).length === 0) return this.newWindow("vscode", name);
+      const window = prior[0]?.window;
+      if (!window || prior.length !== 1) throw new AppRefused("cannot uniquely identify this run's VS Code project window");
+      const entries = registry.entries();
+      const registrations = entries.filter(e => e.kind === "window" && e.cg === window.cg);
+      const registration = registrations[0];
+      const process = entries.some(e => e.kind === "pid" && e.app === "vscode" && e.pid === window.pid && e.lstart === window.lstart);
+      if (!process || registrations.length !== 1 || registration?.kind !== "window" || registration.cameWithLaunch ||
+          registration.app !== "vscode" || registration.pid !== window.pid || registration.lstart !== window.lstart || !(await registry.stillSame(window))) {
+        throw new AppRefused("the registered VS Code project window or its process changed");
+      }
+      const matching = await candidates();
+      if (matching.length !== 1 || matching[0]?.id !== window.cg || matching[0].pid !== window.pid) {
+        throw new AppRefused("the current VS Code project window no longer matches the run's registered identity");
+      }
+      return { ...window };
     },
 
     /** Closes one of the suite's own windows, only while its CG id is there with the same pid and lstart. */

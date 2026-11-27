@@ -1,0 +1,9 @@
+# Verified project reuse delivery
+
+The live baseline confirmed same-folder window reuse. The fixture now requests an existing verified suite project rather than blindly demanding a new window on every rebuild. Reuse requires the run-local explicit project binding, the durable window and process registrations, the current PID/start, bundle and CG identity, a unique candidate, an exact supported workspace title and matching Koko PID when resolving the tracked window. Explicit newWindow requests still require a fresh candidate. A stale process cannot authorize opening a folder into a recycled owner PID.
+
+Regression-first verification covered the production morning fixture, Apps and Registry with one editor open and exact workspace/zone outcomes. Independent review reproduced a project-title prefix bug and the fix now rejects it. Scoped behavior approval: a40ab3f. The separate bounded cross-app focus diagnostic was approved at b86d14c. It only uses registered suite VS Code and canary windows and the normal production guard/backup/recovery.
+
+Full configured suite at b86d14c passed: 1,771 Swift tests, 604 Bun tests, one compiled-native selftest skipped, zero failures, and TypeScript passed. Log: /tmp/koko-45-reuse-suite.log. Focused matrix: 292 passed with one native skip; build/lint and native Swift typecheck passed. Delivery changes only metadata after that tested tree.
+
+This does not claim the original intermittent native-focus failure is fixed. It was not reproduced in the first instrumented live control and its success predicate is unchanged. The owner was asked for current AFK readiness for post-fix reconstruction and the approved cross-app control. Until those finish, the corresponding criteria stay unticked. No live operation was performed during implementation and nothing was pushed.

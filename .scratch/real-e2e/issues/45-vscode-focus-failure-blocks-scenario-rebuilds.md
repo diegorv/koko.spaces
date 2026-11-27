@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-human
 
 **Priority:** P2
 
@@ -26,12 +26,14 @@ Issue 34 concerned a successful native focus followed by wrong focusedDisplay. I
 ## Acceptance criteria
 
 - [ ] Establish a bounded, owned-window reproduction of the native focus failure, recording AX and CG focus, front PID, target identity and any window replacement; distinguish wrong focus from unreadable focus and product-generated focus changes.
-- [ ] Retain useful failed-focus diagnostics in the report without exposing unrelated owner content or treating an unverified window as focused.
-- [ ] Reproduce the next scenario's acquisition after an earlier failed attempt using the production app/registry/fixture flow; determine whether reuse, window replacement or another cause explains zero new candidates.
-- [ ] Make the justified fix with successful and failing controls, preserving exact ownership, protected-app restrictions, fail-closed ambiguous candidates and cleanup. Do not remove identity checks, close arbitrary windows or merely lengthen a timeout without evidence.
+- [x] Retain useful failed-focus diagnostics in the report without exposing unrelated owner content or treating an unverified window as focused.
+- [x] Reproduce the next scenario's acquisition after an earlier failed attempt using the production app/registry/fixture flow; determine whether reuse, window replacement or another cause explains zero new candidates.
+- [x] Make the justified fix with successful and failing controls, preserving exact ownership, protected-app restrictions, fail-closed ambiguous candidates and cleanup. Do not remove identity checks, close arbitrary windows or merely lengthen a timeout without evidence.
 - [ ] Verify any live change only during a separately authorized AFK run; preserve this report and keep later story checks unapproved until they actually execute.
 
 ## Comments
 
 - 2026-11-26: Recorded after the AW-main validation. See [the run summary](../work/live-aw-main-20261126/report.md). No runtime fix applied yet.
 - 2026-11-27: Diagnostic instrumentation and offline reproduction slice independently approved at `889c3e0`. Numeric failed-focus evidence now reaches the report; the actual focus success rule remains unchanged. A same-folder/same-ID controlled app-driver reproduction and a genuine-new-ID control are recorded, without claiming either explains the real Mac yet. Full suite: Swift 1,771; Bun 598 passed, one native selftest skipped; TypeScript/build/lint and native Swift typecheck passed. The bounded live collector validates both VS Code and the canary against the current run's exact process/window registry and parses both receipt formats. Owner confirmed current AFK availability for that diagnostic. Issue remains in progress pending live evidence and the justified behavior fix; no push.
+
+- 2026-11-27: Live baseline `20261127-080508-7781ede` confirmed two identical folder-open requests retained the same registered VS Code CG/PID identity; native focus itself passed in 68 ms, so the original focus failure remains unclassified. The confirmed rebuild fix is independently approved at `a40ab3f`: same-run project binding, fresh process/window proof and exact supported workspace-title components, with unknown/changed/ambiguous/owner identities refused. Explicit new-window semantics and the original native focus criterion remain intact. Full suite at `b86d14c`: Swift 1,771; Bun 604 passed, one native selftest skipped; TypeScript/build/lint/native typecheck passed. Code delivered locally with no push; status stays ready-for-human and original-focus/live-validation criteria remain unticked. See [reuse delivery](../work/45/reuse-delivery.md).
