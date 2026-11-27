@@ -10,6 +10,14 @@ private let two = WorkspaceID(rawValue: 2)
 private let three = WorkspaceID(rawValue: 3)
 private let both = [laptop, above]
 
+/// `event` handled with nothing else going on: no queue, no effects, and no
+/// change to `shown`, which is empty on both sides.
+private func alone(_ event: Event) -> String {
+    EventLogLine.processed(
+        event, index: 0, queued: 0, shownBefore: [:], shownAfter: [:], connected: both, displaysChanged: false,
+        effects: 0)
+}
+
 struct EventLogLineTests {
     @Test func `a switch that changes shown gives shown before and after, sorted by display key`() {
         let line = EventLogLine.processed(
@@ -125,7 +133,7 @@ struct EventLogLineTests {
             EventLogLine.processed(
                 .rename(one, to: "Mail"), index: 10, queued: 0, shownBefore: [above: three],
                 shownAfter: [above: three], connected: both, displaysChanged: false, effects: 0)
-                == "#10 rename queued 0 effects 0")
+                == "#10 rename 1 queued 0 effects 0")
     }
 
     @Test func `a switch or a focus naming a display that is not connected says so after its key`() {
@@ -276,5 +284,109 @@ struct EventLogLineTests {
             EventLogLine.level(
                 for: .activated(pid: 412, focusedWindow: 31), shownChanged: false, displaysChanged: true)
                 == .debug)
+    }
+
+    @Test func `an app rule change gives its rule count and the display each preferred workspace prefers`() {
+        let mail = AppRule(app: BundleID(rawValue: "com.apple.Mail"), workspace: 1)
+        #expect(
+            alone(.appRulesChanged(rules: [mail], preferredDisplays: [3: above, 1: laptop]))
+                == "#0 appRulesChanged rules 1 preferred [1:37D8832A#0 3:9C1F04B2#0] queued 0 effects 0")
+    }
+
+    @Test func `a template chosen on a display gives the display and the number of its zones`() {
+        let halves = Template(name: "Halves", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)])
+        #expect(
+            alone(.chooseTemplate(halves, on: above))
+                == "#0 chooseTemplate display 9C1F04B2#0 zones 2 queued 0 effects 0")
+    }
+
+    @Test func `a template applied to a workspace gives the workspace id and the number of its zones`() {
+        let halves = Template(name: "Halves", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)])
+        #expect(alone(.applyTemplate(halves, to: two)) == "#0 applyTemplate to 2 zones 2 queued 0 effects 0")
+    }
+
+    @Test func `a seat gives its zone, its variant and its workspace, never the app`() {
+        let mail = BundleID(rawValue: "com.apple.Mail")
+        #expect(
+            alone(.seatApp(mail, zone: 2, variant: 0, in: one)) == "#0 seatApp zone 2 variant 0 in 1 queued 0 effects 0"
+        )
+    }
+
+    @Test func `an unseat gives its variant and its workspace, never the app`() {
+        let mail = BundleID(rawValue: "com.apple.Mail")
+        #expect(alone(.unseatApp(mail, variant: 1, in: two)) == "#0 unseatApp variant 1 in 2 queued 0 effects 0")
+    }
+
+    @Test func `a delete gives its workspace, its display or none, and the workspace it moves into or auto`() {
+        #expect(
+            alone(.delete(two, display: above, into: one)) == "#0 delete 2 display 9C1F04B2#0 into 1 queued 0 effects 0"
+        )
+        #expect(alone(.delete(two, display: nil, into: nil)) == "#0 delete 2 display none into auto queued 0 effects 0")
+    }
+
+    @Test func `a new workspace gives its display or none, never its name`() {
+        #expect(
+            alone(.createWorkspace(name: "Mail", display: above))
+                == "#0 createWorkspace display 9C1F04B2#0 queued 0 effects 0")
+        #expect(
+            alone(.createWorkspace(name: nil, display: nil)) == "#0 createWorkspace display none queued 0 effects 0")
+    }
+
+    @Test func `a variant chosen on a display gives its index and the display`() {
+        #expect(
+            alone(.chooseVariant(2, on: above)) == "#0 chooseVariant 2 display 9C1F04B2#0 queued 0 effects 0")
+    }
+
+    @Test func `a variant applied to a workspace gives its index and the workspace id`() {
+        #expect(alone(.applyVariant(1, to: two)) == "#0 applyVariant 1 to 2 queued 0 effects 0")
+    }
+
+    @Test func `a variant added on a display gives the display, never its name`() {
+        #expect(
+            alone(.addVariant(named: "Focus", on: laptop)) == "#0 addVariant display 37D8832A#0 queued 0 effects 0")
+    }
+
+    @Test func `a variant renamed on a display gives its index and the display`() {
+        #expect(
+            alone(.renameVariant(0, to: "Review", on: above))
+                == "#0 renameVariant 0 display 9C1F04B2#0 queued 0 effects 0")
+    }
+
+    @Test func `a variant deleted on a display gives its index and the display`() {
+        #expect(alone(.deleteVariant(3, on: laptop)) == "#0 deleteVariant 3 display 37D8832A#0 queued 0 effects 0")
+    }
+
+    @Test func `a variant created in a workspace gives the workspace id, never its name`() {
+        #expect(alone(.createVariant(named: "Focus", in: three)) == "#0 createVariant in 3 queued 0 effects 0")
+    }
+
+    @Test func `a variant renamed in a workspace gives its index and the workspace id`() {
+        #expect(alone(.nameVariant(1, to: "Review", in: two)) == "#0 nameVariant 1 in 2 queued 0 effects 0")
+    }
+
+    @Test func `a variant removed from a workspace gives its index and the workspace id`() {
+        #expect(alone(.removeVariant(0, in: one)) == "#0 removeVariant 0 in 1 queued 0 effects 0")
+    }
+
+    @Test func `a gather gives its display`() {
+        #expect(alone(.gather(on: above)) == "#0 gather display 9C1F04B2#0 queued 0 effects 0")
+    }
+
+    @Test func `a move of the shown workspace gives its direction`() {
+        #expect(alone(.moveShownWorkspace(.next)) == "#0 moveShownWorkspace next queued 0 effects 0")
+        #expect(alone(.moveShownWorkspace(.previous)) == "#0 moveShownWorkspace previous queued 0 effects 0")
+    }
+
+    @Test func `an accordion mark gives its zone and its direction, or none when it clears the mark`() {
+        #expect(
+            alone(.setAccordion(.vertical, zone: ZoneID(rawValue: 3), on: laptop))
+                == "#0 setAccordion zone id 3 vertical queued 0 effects 0")
+        #expect(
+            alone(.setAccordion(nil, zone: ZoneID(rawValue: 3), on: laptop))
+                == "#0 setAccordion zone id 3 none queued 0 effects 0")
+    }
+
+    @Test func `an accordion padding gives its value`() {
+        #expect(alone(.setAccordionPadding(8)) == "#0 setAccordionPadding 8.0 queued 0 effects 0")
     }
 }

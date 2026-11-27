@@ -32,9 +32,11 @@ package final class LiveCommandSocketServer {
     private var continuation: AsyncStream<Connection>.Continuation?
 
     /// An accepted connection from koko's own user, with its decoded request line.
+    /// `acceptedAt` starts the wait that the `socket` line reports.
     private struct Connection: Sendable {
         let fd: Int32
         let request: CommandRequest.Decoded
+        let acceptedAt: ContinuousClock.Instant
     }
 
     /// `app` is the app's version text, for the `protocol_mismatch` reply the
@@ -210,42 +212,55 @@ package final class LiveCommandSocketServer {
                 }
                 continue
             }
+            let acceptedAt = ContinuousClock.now
             guard let request = admit(fd, serverUID: serverUID, idleTimeout: idleTimeout) else {
                 close(fd)
                 continue
             }
-            if case .terminated = continuation.yield(Connection(fd: fd, request: request)) {
+            if case .terminated = continuation.yield(Connection(fd: fd, request: request, acceptedAt: acceptedAt)) {
                 close(fd)
                 return
             }
         }
     }
 
-    /// The decoded request line of a connection from koko's own user; nil
-    /// when the peer is another user, or the line does not come, is too long
-    /// or is not request JSON.
+    /// The decoded request line of a connection from koko's own user. Nil
+    /// after logging the drop when the peer is another user, no line comes in
+    /// time, the line is too long or it is not request JSON.
     private nonisolated static func admit(_ fd: Int32, serverUID: uid_t, idleTimeout: Duration)
         -> CommandRequest.Decoded?
     {
         var peerUID: uid_t = 0
         var peerGID: gid_t = 0
-        guard getpeereid(fd, &peerUID, &peerGID) == 0 else { return nil }
+        guard getpeereid(fd, &peerUID, &peerGID) == 0 else { return drop(.unknownPeer) }
         guard CommandPeer.isAllowed(peerUID: peerUID, serverUID: serverUID) else {
-            logger.notice("closed a connection from uid \(peerUID, privacy: .public)")
-            return nil
+            return drop(.otherUser(peerUID))
         }
         SocketCalls.setNoSigPipe(fd)
         SocketCalls.setTimeout(fd, option: SO_RCVTIMEO, idleTimeout)
         // Bounds the reply's write too, for a client that never reads.
         SocketCalls.setTimeout(fd, option: SO_SNDTIMEO, idleTimeout)
-        guard let line = readLine(fd) else { return nil }
+        let line: Data
+        do throws(CommandLogLine.DropReason) {
+            line = try readLine(fd)
+        } catch {
+            return drop(error)
+        }
         let request = CommandRequest.decode(line: line)
-        return request == .invalid ? nil : request
+        guard request != .invalid else { return drop(.badJSON) }
+        return request
     }
 
-    /// Reads up to `maxLineLength` + 1 bytes for one line; nil on a timeout,
-    /// an error, EOF before a newline, or no newline in time.
-    private nonisolated static func readLine(_ fd: Int32) -> Data? {
+    /// Logs why the connection was dropped, and returns nil for the caller to return.
+    private nonisolated static func drop(_ reason: CommandLogLine.DropReason) -> CommandRequest.Decoded? {
+        logger.notice("\(CommandLogLine.dropped(reason), privacy: .public)")
+        return nil
+    }
+
+    /// Reads up to `maxLineLength` + 1 bytes for one line. Throws why none
+    /// came: the idle timeout passed, the peer closed or a read failed before
+    /// a newline, or the line is longer than `maxLineLength`.
+    private nonisolated static func readLine(_ fd: Int32) throws(CommandLogLine.DropReason) -> Data {
         var buffer = [UInt8](repeating: 0, count: maxLineLength + 1)
         var count = 0
         while count < buffer.count {
@@ -253,29 +268,47 @@ package final class LiveCommandSocketServer {
                 Darwin.read(fd, bytes.baseAddress.map { $0 + count }, bytes.count - count)
             }
             if read < 0 && errno == EINTR { continue }
-            guard read > 0 else { return nil }
+            if read < 0 && errno == EAGAIN { throw .timeout }
+            guard read > 0 else { throw .closed }
             if let newline = buffer[count..<count + read].firstIndex(of: UInt8(ascii: "\n")) {
                 return Data(buffer[..<newline])
             }
             count += read
         }
-        return nil
+        throw .tooLong
     }
 
+    /// Answers one request and writes its `socket` line. `admit` never passes
+    /// `.invalid` on, so that case only closes.
     private static func answer(
         _ connection: Connection, app: String, handler: @MainActor (CommandRequest) async -> CommandReply
     ) async {
         let reply: CommandReply
         switch connection.request {
         case .request(let request):
+            let started = ContinuousClock.now
             reply = await handler(request)
+            logLine(
+                CommandLogLine.handled(
+                    request, reply: reply, waited: started - connection.acceptedAt, took: ContinuousClock.now - started),
+                level: CommandLogLine.level(for: request, reply: reply))
         case .protocolMismatch(let version):
             reply = .protocolMismatch(app: app, requestProtocol: version)
+            logger.notice("\(CommandLogLine.protocolMismatch(version), privacy: .public)")
         case .invalid:
             close(connection.fd)
             return
         }
         await send(reply, to: connection.fd)
+    }
+
+    /// Writes a `socket` line: its public part, then its private part after ` | ` when it has one.
+    private nonisolated static func logLine(_ line: CommandLogLine.Line, level: OSLogType) {
+        if let privatePart = line.privatePart {
+            logger.log(level: level, "\(line.publicPart, privacy: .public) | \(privatePart, privacy: .private)")
+        } else {
+            logger.log(level: level, "\(line.publicPart, privacy: .public)")
+        }
     }
 
     /// Encodes and writes the reply line, then closes the connection, off the

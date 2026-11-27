@@ -53,7 +53,7 @@ export const tested = {
   observedSame: literal("an observation with the same displays says so", "#8 observed queued 0 displays same effects 0"),
   // `another event gives shown only when it changed`
   activated: literal("another event gives shown only when it changed", "#9 activated queued 0 shown [9C1F04B2#0:3] -> [9C1F04B2#0:2] effects 3"),
-  rename: literal("another event gives shown only when it changed", "#10 rename queued 0 effects 0"),
+  rename: literal("another event gives shown only when it changed", "#10 rename 1 queued 0 effects 0"),
   // `a URL switch gives its number and the display it names`
   urlDisplay: literal("a URL switch gives its number and the display it names", "url switchToNumber 9 display 9C1F04B2#0"),
   url: literal("a URL switch gives its number and the display it names", "url switchToNumber 2"),
@@ -84,17 +84,17 @@ export const announceLogged: SwiftFixture = {
 /** Sources/KokoPlatform/Engine/EventLogLine.swift, `kind(_:)`, built: one line per kind cli-evolution added. */
 export const added = {
   switchToDisplay: kind('"switchTo \\(workspace.rawValue) display \\(display.key)"', "#21 switchTo 2 display 37D8832A#0 queued 0 shown [37D8832A#0:1] -> [37D8832A#0:2] effects 2"),
-  createWorkspace: kind('case .createWorkspace: "createWorkspace"', "#22 createWorkspace queued 0 shown [37D8832A#0:1] -> [37D8832A#0:4] effects 3"),
-  applyTemplate: kind('case .applyTemplate: "applyTemplate"', "#23 applyTemplate queued 0 effects 2"),
-  applyVariant: kind('case .applyVariant: "applyVariant"', "#24 applyVariant queued 0 effects 2"),
+  createWorkspace: kind('"createWorkspace display \\(display?.key ?? "none")"', "#22 createWorkspace display 37D8832A#0 queued 0 shown [37D8832A#0:1] -> [37D8832A#0:4] effects 3"),
+  applyTemplate: kind('"applyTemplate to \\(workspace.rawValue) zones \\(template.zones.count)"', "#23 applyTemplate to 2 zones 3 queued 0 effects 2"),
+  applyVariant: kind('"applyVariant \\(index) to \\(workspace.rawValue)"', "#24 applyVariant 1 to 2 queued 0 effects 2"),
   sendWindow: kind('"sendWindow \\(key.rawValue) to \\(workspace.rawValue)"', "#25 sendWindow 3 to 2 queued 0 effects 1"),
   putWindowInZone: kind('"putWindowInZone \\(key.rawValue) zone \\(zone)\\(seats ? " seat" : "")"', "#26 putWindowInZone 3 zone 2 queued 0 effects 1"),
   putWindowInZoneSeat: kind('"putWindowInZone \\(key.rawValue) zone \\(zone)\\(seats ? " seat" : "")"', "#33 putWindowInZone 3 zone 2 seat queued 0 effects 1"),
-  createVariant: kind('case .createVariant: "createVariant"', "#27 createVariant queued 0 effects 0"),
-  nameVariant: kind('case .nameVariant: "nameVariant"', "#28 nameVariant queued 0 effects 0"),
-  removeVariant: kind('case .removeVariant: "removeVariant"', "#29 removeVariant queued 0 effects 0"),
-  seatApp: kind('case .seatApp: "seatApp"', "#30 seatApp queued 0 effects 0"),
-  unseatApp: kind('case .unseatApp: "unseatApp"', "#31 unseatApp queued 0 effects 0"),
+  createVariant: kind('"createVariant in \\(workspace.rawValue)"', "#27 createVariant in 2 queued 0 effects 0"),
+  nameVariant: kind('"nameVariant \\(index) in \\(workspace.rawValue)"', "#28 nameVariant 1 in 2 queued 0 effects 0"),
+  removeVariant: kind('"removeVariant \\(index) in \\(workspace.rawValue)"', "#29 removeVariant 0 in 2 queued 0 effects 0"),
+  seatApp: kind('"seatApp zone \\(zone) variant \\(variant) in \\(workspace.rawValue)"', "#30 seatApp zone 2 variant 0 in 2 queued 0 effects 0"),
+  unseatApp: kind('"unseatApp variant \\(variant) in \\(workspace.rawValue)"', "#31 unseatApp variant 0 in 2 queued 0 effects 0"),
   focusWindow: kind('"focusWindow \\(key.rawValue)"', "#32 focusWindow 3 queued 0 effects 1"),
 };
 

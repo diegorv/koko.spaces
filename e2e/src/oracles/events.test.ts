@@ -82,7 +82,7 @@ describe("oracles/events", () => {
     expect(parseMessage(tested.observedChanged.text)).toEqual({ type: "processed", n: 7, kind: "observed", args: [], queued: 2, displays: "changed", effects: 6 });
     expect(parseMessage(tested.observedSame.text)).toMatchObject({ displays: "same", effects: 0 });
     expect(parseMessage(tested.activated.text)).toMatchObject({ kind: "activated", shownBefore: { "9C1F04B2#0": 3 }, shownAfter: { "9C1F04B2#0": 2 } });
-    expect(parseMessage(tested.rename.text)).toEqual({ type: "processed", n: 10, kind: "rename", args: [], queued: 0, effects: 0 });
+    expect(parseMessage(tested.rename.text)).toEqual({ type: "processed", n: 10, kind: "rename", args: ["1"], queued: 0, effects: 0 });
     expect(parseMessage(tested.announce.text)).toEqual({ type: "announce", screen: "AW2724HF" });
     expect(parseMessage(tested.announceNowhere.text)).toEqual({ type: "announce", screen: "no screen" });
     expect(parseMessage(announceLogged.text)).toEqual({ type: "announce", screen: "AW2724HF" });
@@ -108,7 +108,7 @@ describe("oracles/events", () => {
     expect(h.events.lines().map((l) => [l.at - t0, l.message])).toEqual([
       [500, "hotkey switchToNumber 3"],
       // An unparsable timestamp falls back to the time the line arrived.
-      [arrived, "#10 rename queued 0 effects 0"],
+      [arrived, "#10 rename 1 queued 0 effects 0"],
     ]);
     expect(h.events.lines()[0]?.raw).toBe(envelope(tested.hotkey.text, at(500)));
     expect(parseEnvelope("not json", 0)).toBeNull();

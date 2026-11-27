@@ -93,11 +93,10 @@ package enum EventLogLine {
         return "dropped park of window \(window.rawValue): \(why)"
     }
 
-    /// The event's case name, with its workspace number and display key for
-    /// a switch or a send, the display key for a focus of a display, and
-    /// both display keys for a move or a swap, the direction for a reorder,
-    /// and the workspace id and number for a renumber; nothing a user typed
-    /// (names) or a scan read.
+    /// The event's case name, then the numbers, ids, display keys and
+    /// directions it acts on, as the Engine resolved them: a zone is its id,
+    /// a variant its index from 0. Never a name a user typed, a bundle id or
+    /// a scan's reading.
     private static func kind(_ event: Event) -> String {
         switch event {
         case .launched: "launched"
@@ -122,37 +121,43 @@ package enum EventLogLine {
         case .focusWindow(let key): "focusWindow \(key.rawValue)"
         case .focusDisplay(let display): "focusDisplay \(display.key)"
         case .newWorkspace: "newWorkspace"
-        case .createWorkspace: "createWorkspace"
+        case .createWorkspace(_, let display): "createWorkspace display \(display?.key ?? "none")"
         case .cancelNewWorkspace: "cancelNewWorkspace"
         case .setBuildMode(let isOn): "setBuildMode \(isOn)"
         case .toggleBuildMode: "toggleBuildMode"
-        case .chooseTemplate: "chooseTemplate"
-        case .applyTemplate: "applyTemplate"
-        case .setAccordion: "setAccordion"
-        case .setAccordionPadding: "setAccordionPadding"
-        case .appRulesChanged: "appRulesChanged"
+        case .chooseTemplate(let template, let display):
+            "chooseTemplate display \(display.key) zones \(template.zones.count)"
+        case .applyTemplate(let template, let workspace):
+            "applyTemplate to \(workspace.rawValue) zones \(template.zones.count)"
+        case .setAccordion(let direction, let zone, _):
+            "setAccordion zone id \(zone.rawValue) \(direction?.rawValue ?? "none")"
+        case .setAccordionPadding(let points): "setAccordionPadding \(points)"
+        case .appRulesChanged(let rules, let preferredDisplays):
+            "appRulesChanged rules \(rules.count) preferred \(describePreferred(preferredDisplays))"
         case .cycleVariant: "cycleVariant"
-        case .moveShownWorkspace: "moveShownWorkspace"
+        case .moveShownWorkspace(let direction): "moveShownWorkspace \(direction == .next ? "next" : "previous")"
         case .reorderWorkspace(let direction): "reorderWorkspace \(direction == .right ? "right" : "left")"
         case .renumberWorkspace(let workspace, let number): "renumberWorkspace \(workspace.rawValue) to \(number)"
         case .moveWorkspaceToDisplay(let source, let destination):
             "moveWorkspaceToDisplay from \(source.key) to \(destination.key)"
         case .swapShownWorkspaces(let source, let destination):
             "swapShownWorkspaces from \(source.key) to \(destination.key)"
-        case .chooseVariant: "chooseVariant"
-        case .applyVariant: "applyVariant"
-        case .gather: "gather"
-        case .addVariant: "addVariant"
-        case .renameVariant: "renameVariant"
-        case .deleteVariant: "deleteVariant"
-        case .createVariant: "createVariant"
-        case .nameVariant: "nameVariant"
-        case .removeVariant: "removeVariant"
-        case .seatApp: "seatApp"
-        case .unseatApp: "unseatApp"
-        case .rename: "rename"
+        case .chooseVariant(let index, let display): "chooseVariant \(index) display \(display.key)"
+        case .applyVariant(let index, let workspace): "applyVariant \(index) to \(workspace.rawValue)"
+        case .gather(let display): "gather display \(display.key)"
+        case .addVariant(_, let display): "addVariant display \(display.key)"
+        case .renameVariant(let index, _, let display): "renameVariant \(index) display \(display.key)"
+        case .deleteVariant(let index, let display): "deleteVariant \(index) display \(display.key)"
+        case .createVariant(_, let workspace): "createVariant in \(workspace.rawValue)"
+        case .nameVariant(let index, _, let workspace): "nameVariant \(index) in \(workspace.rawValue)"
+        case .removeVariant(let index, let workspace): "removeVariant \(index) in \(workspace.rawValue)"
+        case .seatApp(_, let zone, let variant, let workspace):
+            "seatApp zone \(zone) variant \(variant) in \(workspace.rawValue)"
+        case .unseatApp(_, let variant, let workspace): "unseatApp variant \(variant) in \(workspace.rawValue)"
+        case .rename(let workspace, _): "rename \(workspace.rawValue)"
         case .showAll: "showAll"
-        case .delete: "delete"
+        case .delete(let workspace, let display, let into):
+            "delete \(workspace.rawValue) display \(display?.key ?? "none") into \(into.map { String($0.rawValue) } ?? "auto")"
         case .pointer: "pointer"
         case .quit: "quit"
         }
@@ -190,6 +195,12 @@ package enum EventLogLine {
     /// always reads the same.
     private static func describe(_ shown: [DisplayID: WorkspaceID]) -> String {
         let pairs = shown.sorted { $0.key.key < $1.key.key }.map { "\($0.key.key):\($0.value.rawValue)" }
+        return "[\(pairs.joined(separator: " "))]"
+    }
+
+    /// `[<number>:<display key> …]`, sorted by workspace number.
+    private static func describePreferred(_ preferred: [Int: DisplayID]) -> String {
+        let pairs = preferred.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value.key)" }
         return "[\(pairs.joined(separator: " "))]"
     }
 }
