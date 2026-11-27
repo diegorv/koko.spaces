@@ -10,12 +10,13 @@ The owner's intent is a role, not a device: "this workspace belongs on the exter
 
 **Files:** Sources/KokoCore/Settings/UserSettings.swift, Sources/KokoCore/Displays/DisplayID.swift, Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift, Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift, Sources/KokoCore/Command/CommandResolver.swift, docs/spec/displays.md, docs/adr/0011-a-workspace-may-prefer-a-display.md, GLOSSARY.md, skills/koko/SKILL.md
 
-**Blocked by:** none (related: 06 shows preferences in `koko state`; 11 would make them steer switches)
+**Blocked by:** none
 
 **Status:** needs-triage
 
 **Notes:**
 
+- Blocked by: none (related: 06 shows preferences in `koko state`; 11 would make them steer switches).
 - Observed on the owner's Mac on 2026-11-27, from `koko state`, `koko rules` and the `events` log of that run. Not reproduced and not yet traced in the code. The reassignment rule that exchanged the two workspaces has not been read: triage starts there.
 - Not confirmed: that the new Dell is a different unit. That follows only from the UUID being different.
 - Ideas to weigh, none chosen:

@@ -6,12 +6,13 @@ With this Issue, `LiveCommandSocketServer.answer` (`:263-276`), the one place th
 
 **Files:** Sources/KokoPlatform/CommandSocket/CommandLogLine.swift, Sources/KokoPlatform/CommandSocket/LiveCommandSocketServer.swift, Sources/KokoPlatform/Engine/EventLogLine.swift, Tests/KokoPlatformTests/CommandLogLineTests.swift, Tests/KokoPlatformTests/EventLogLineTests.swift, docs/spec/persistence-and-recovery.md, docs/spec/cli.md
 
-**Blocked by:** 02 (the level rule)
+**Blocked by:** 02
 
 **Status:** ready-for-agent
 
 **Notes:**
 
+- Blocked by: 02 (the level rule).
 - `CommandLogLine` is a pure enum like `EventLogLine`:
   - `handled(_ request: CommandRequest, reply: CommandReply, waited: Duration, took: Duration) -> (public: String, private: String)`
   - `dropped(_ reason: DropReason) -> String`

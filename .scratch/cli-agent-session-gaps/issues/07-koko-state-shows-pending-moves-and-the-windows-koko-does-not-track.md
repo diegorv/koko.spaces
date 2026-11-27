@@ -9,12 +9,13 @@ With this Issue, `koko state` (live only) gives each window `pendingMove` (`"par
 
 **Files:** Sources/KokoCore/ReadModel/ReadModel.swift, Sources/KokoCore/ReadModel/ReadModelLiveInputs.swift, Sources/KokoPlatform/Engine/Engine+ReadModel.swift, Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoPlatform/Engine/EffectDispatcher.swift, Sources/KokoCore/Workspace/WorkspaceState+Observed.swift, Sources/KokoCore/Eligibility/Eligibility.swift, Tests/KokoPlatformTests/EngineDispatchTests.swift, Tests/KokoCoreTests/ObservedTests.swift, docs/spec/koko-state.md, docs/spec/parking-and-rescue.md, skills/koko/SKILL.md, e2e/src/oracles/state.ts
 
-**Blocked by:** 05 (schema 7)
+**Blocked by:** 05
 
 **Status:** ready-for-agent
 
 **Notes:**
 
+- Blocked by: 05 (schema 7).
 - `pendingMove` comes from `effectDispatcher.windowsBeingMoved`, passed through `ReadModelLiveInputs`. It is `null` from the file.
 - Why a window can be untracked today, per the analysis:
   - **The eligibility rule** (`Eligibility.swift:55-62`): role `AXWindow`, subrole `AXStandardWindow`, window id not 0, layer 0, at least 100×50, position settable.

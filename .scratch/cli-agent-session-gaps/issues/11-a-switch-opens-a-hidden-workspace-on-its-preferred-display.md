@@ -16,12 +16,13 @@ With this Issue (if the owner agrees), a switch that names no display opens a hi
 
 **Files:** Sources/KokoCore/Workspace/WorkspaceState+Handle.swift, Sources/KokoCore/Command/CommandResolver.swift, Tests/KokoCoreTests/PreferredDisplaySwitchTests.swift, Tests/KokoPlatformTests/EngineEveryDisplayTests.swift, docs/adr/0011-a-workspace-may-prefer-a-display.md, GLOSSARY.md, docs/spec/displays.md, docs/spec/switching-and-show-all.md, skills/koko/SKILL.md
 
-**Blocked by:** 06 (so a client can read the preference in `koko state`)
+**Blocked by:** 06
 
 **Status:** needs-info
 
 **Notes:**
 
+- Blocked by: 06 (so a client can read the preference in `koko state`).
 - Proposed rule: when `display == nil` and the workspace is hidden, act on its preferred display if that display is connected, else on `targetDisplay`. This mirrors `followAppRules`. A shown workspace keeps the focus-only move, and the preference never moves a shown workspace.
 - Edge cases:
   - The preferred display is disconnected (lid closed, unplugged): the focused display switches, as the rules path already does.

@@ -4,12 +4,13 @@
 
 **Files:** Sources/KokoCore/ReadModel/ReadModel.swift, Sources/KokoCore/Workspace/WorkspaceState.swift, Tests/KokoCoreTests/ReadModelTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, docs/spec/koko-state.md, docs/spec/cli.md, GLOSSARY.md, skills/koko/SKILL.md, e2e/src/oracles/state.ts
 
-**Blocked by:** 05 (same schema bump: land in 7 if both are ready together, else bump to 8)
+**Blocked by:** 05
 
 **Status:** needs-info
 
 **Notes:**
 
+- Blocked by: 05 (same schema bump: land in 7 if both are ready together, else bump to 8).
 - Preferred displays live in `settings.json` (`UserSettings.swift:29-31`). The core keeps a copy, which is not written to `state.json` and is reset at relaunch from settings (`WorkspaceState+Relaunch.swift:59`).
 - With the field in the revision key, `prefer` then moves the revision and replies `changed: true` with a new revision. `cli.md:630` and the skill line "A rule command answers `changed: true` without moving the revision" change for `prefer`. App rules (`rule-set`, `rule-remove`) stay out of the revision unless the owner says otherwise.
 - Skill: "A workspace's preferred display is `workspaces[].preferredDisplay`; `--if-rev` guards it."
