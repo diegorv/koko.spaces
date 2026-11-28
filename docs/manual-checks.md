@@ -546,8 +546,9 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 4. Switch the AW2724HF to another workspace (focus it, then ⌃⌥⌘ and that workspace's digit). Click "Apply".
 5. With the window open, close the lid, so the AW2724HF is the only display. Read the section, then click "Save Current Arrangement".
 6. Open the lid. Read the section.
-7. Click "Remove", read the alert, and click Cancel. Click "Remove" again and click Remove. On the `externo 01` row, click the remove button and click Remove.
-8. Click "Save Current Arrangement", then run `koko profile remove check16` and `koko arrangement list`. Read the section, then run `koko profile use <the profile noted in Setup>`.
+7. Run `koko arrangement list` and note what the `externo 01` entry's `shown` holds. Switch the AW2724HF to a workspace other than that one. Click "Save Current Arrangement" so its alert opens for `built-in,externo 01`, then, with the alert open, close the lid and click Replace. Open the lid and run `koko arrangement list` again.
+8. Click "Remove", read the alert, and click Cancel. Click "Remove" again and click Remove. On the `externo 01` row, click the remove button and click Remove.
+9. Click "Save Current Arrangement", then run `koko profile remove check16` and `koko arrangement list`. Read the section, then run `koko profile use <the profile noted in Setup>`.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
@@ -557,8 +558,9 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - After step 4's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where they were, as `koko arrangement apply` does.
 - In step 5, without reopening the window, the section reads `externo 01` and "Not saved", "Apply" and "Remove" are disabled, and the `built-in,externo 01` row stays without "Connected" and without an Apply; after the save an `externo 01` row marked "Connected" appears.
 - After step 6 the section reads `built-in,externo 01` and "Saved" again.
-- Step 7's alert reads "Remove the saved arrangement of built-in,externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes it "Not saved" and its row goes away, and the `externo 01` row's remove asks the same for `externo 01` and removes it.
-- In step 8 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile: koko profile use <name> or the picker above chooses one"; after the `use` it shows the noted profile's combination.
+- In step 7 Replace saves nothing, since the combination is no longer the one the alert named: the second `koko arrangement list` shows both entries as the first did, the `externo 01` entry's `shown` as noted. If the alert closes by itself when the lid closes, note it; nothing is saved then either.
+- Step 8's alert reads "Remove the saved arrangement of built-in,externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes it "Not saved" and its row goes away, and the `externo 01` row's remove asks the same for `externo 01` and removes it.
+- In step 9 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile: koko profile use <name> or the picker above chooses one"; after the `use` it shows the noted profile's combination.
 
 **Record:** what the section, the alerts and the rows showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 05.
 

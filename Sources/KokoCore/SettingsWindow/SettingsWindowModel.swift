@@ -385,6 +385,14 @@ package struct SettingsWindowModel: Equatable, Sendable {
         let uuid = match.trimmingCharacters(in: .whitespacesAndNewlines)
         return .addRule(profile: profile, rule: SlotRule(slot: slot, uuids: uuid.isEmpty ? [] : [uuid]))
     }
+    package static let restoreDefaultsTitle = "Restore defaults"
+    package static let restoreDefaultsDescription =
+        "Resets the hotkeys, the focus border width and the accordion padding."
+    /// The button beside the Restore defaults row, which asks to confirm.
+    package static let restoreDefaultsButtonTitle = "Restore…"
+    package static let restoreDefaultsQuestion = "Restore the default settings?"
+    package static let restoreDefaultsDetail =
+        "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border color stay."
 
     /// The first `externo NN`, from 01, that is none of `rules`' slots, compared without case.
     private static func freeSlot(among rules: [SlotRule]) -> String {
@@ -397,14 +405,6 @@ package struct SettingsWindowModel: Equatable, Sendable {
     private static func externoSlot(_ number: Int) -> String {
         number < 10 ? "externo 0\(number)" : "externo \(number)"
     }
-    package static let restoreDefaultsTitle = "Restore defaults"
-    package static let restoreDefaultsDescription =
-        "Resets the hotkeys, the focus border width and the accordion padding."
-    /// The button beside the Restore defaults row, which asks to confirm.
-    package static let restoreDefaultsButtonTitle = "Restore…"
-    package static let restoreDefaultsQuestion = "Restore the default settings?"
-    package static let restoreDefaultsDetail =
-        "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border color stay."
 
     /// The Launch at login checkbox and, while approval is pending, the approval row.
     package let items: [Item]
