@@ -38,6 +38,5 @@ Settled with the owner on 2026-11-27.
 | 02 | Automatic profile choice, with the last profile kept when ambiguous | 01 |
 | 03 | Saved arrangements per profile and combination: `koko arrangement save`, apply, and the HUD note for a combination with none | 01 |
 | 04 | Monitor preferences per profile, by slot: the workspace of a new monitor, and `koko prefer` by slot | 01 |
-| 05 | Quitting koko saves the connected combination's arrangement, when it already has one | 03 |
 
 Issue 11 of `cli-agent-session-gaps` (switch to the preferred display) depends on 04 and is not in this ledger: the ledger format names only numbers of its own feature, so that dependency needs a decision (see the hand-off note in the commit).
