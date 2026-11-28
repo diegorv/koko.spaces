@@ -8,7 +8,8 @@ import SwiftUI
 /// the page picked in it, whose title is the window's. General has the Launch at login checkbox, the
 /// approval row while one is pending, and Restore defaults; Hotkeys the
 /// hotkeys (recorded and applied at once); Apps the app rules and Displays
-/// each workspace's preferred display (applied from the next observation)
+/// the connected displays (following the Engine's state live), each
+/// workspace's preferred display (applied from the next observation)
 /// and the active profile's slot rules;
 /// Appearance the focus border (applied at once), the bar top inset (applied
 /// after a relaunch) and the accordion padding.
@@ -33,7 +34,7 @@ struct SettingsWindowView: View {
             appNames: Dictionary(
                 settings.appRules.compactMap { rule in AppDisplayName.of(rule.app).map { (rule.app, $0) } },
                 uniquingKeysWith: { first, _ in first }),
-            connectedDisplays: engine.state.displaysInReadingOrder.map(\.id), profiles: settings.profiles,
+            connectedDisplays: engine.state.displaysInReadingOrder, profiles: settings.profiles,
             activeProfile: settings.activeProfile)
         NavigationSplitView {
             sidebar(footer: model.footer)
@@ -92,6 +93,7 @@ struct SettingsWindowView: View {
         case .hotkeys: hotkeysSection(model.hotkeys)
         case .apps: appsSection(model)
         case .displays:
+            connectedDisplaysSection(model)
             workspaceDisplaysSection(model.workspaceDisplays, hint: model.workspaceDisplaysHint)
             slotRulesSection(model)
         case .appearance:
@@ -268,6 +270,45 @@ struct SettingsWindowView: View {
         else { return }
         let app = BundleID(rawValue: id)
         if !rules.contains(where: { $0.app == app }) { engine.setAppRule(for: app, workspace: 1) }
+    }
+
+    /// One row per connected display with its name, its slot and whether it
+    /// is main, read-only; a row with a UUID has a button that copies it,
+    /// for `koko display-rule add-uuid`.
+    private func connectedDisplaysSection(_ model: SettingsWindowModel) -> some View {
+        Section {
+            ForEach(model.connectedDisplays, id: \.id) { row in
+                LabeledContent {
+                    HStack {
+                        Text(row.slot)
+                        if let uuid = row.uuid {
+                            Button {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(uuid, forType: .string)
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                            }
+                            .buttonStyle(.borderless)
+                            .help(SettingsWindowModel.copyUUIDTitle)
+                            .accessibilityLabel(SettingsWindowModel.copyUUIDTitle)
+                        }
+                    }
+                } label: {
+                    Text(row.isMain ? "\(row.name) · \(SettingsWindowModel.mainDisplayTitle)" : row.name)
+                    if let uuid = row.uuid {
+                        Text(uuid)
+                            .monospaced()
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+        } header: {
+            Text(SettingsWindowModel.connectedDisplaysTitle)
+        } footer: {
+            if let footer = model.connectedDisplaysFooter {
+                Text(footer)
+            }
+        }
     }
 
     /// One row per workspace number with its preferred slot, read-only:

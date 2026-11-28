@@ -1,8 +1,9 @@
 /// What the Settings window shows: a pure projection of the login item
 /// status, koko's version, the hotkeys and those that failed to register,
-/// the app rules and the workspaces' preferred displays, with the window's
-/// pages and the titles and descriptions of its setting rows, which the
-/// view draws from the Engine's settings; a sibling of the status menu model.
+/// the app rules, the connected displays and the workspaces' preferred
+/// displays, with the window's pages and the titles and descriptions of its
+/// setting rows, which the view draws from the Engine's settings; a sibling
+/// of the status menu model.
 package struct SettingsWindowModel: Equatable, Sendable {
     /// A login item row of the General page, in the order it is drawn.
     package enum Item: Hashable, Sendable {
@@ -20,7 +21,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
         case general
         case hotkeys
         case apps
-        /// Each workspace's preferred display.
+        /// The connected displays and each workspace's preferred display.
         case displays
         /// The focus border, the bar top inset and the accordion padding.
         case appearance
@@ -105,6 +106,29 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
+    /// One connected display on the Displays page, read-only.
+    package struct ConnectedDisplayItem: Hashable, Sendable {
+        package let id: DisplayID
+        /// The name macOS gives the display, else its display key.
+        package let name: String
+        /// `built-in` for the Mac's own panel, else the slot of the active
+        /// profile's rule it matches, else `unclassified`.
+        package let slot: String
+        /// The display that carries the menu bar.
+        package let isMain: Bool
+        /// The CoreGraphics UUID, which `koko display-rule add-uuid` takes;
+        /// nil for the built-in panel, whose slot never comes from a rule.
+        package let uuid: String?
+
+        package init(id: DisplayID, name: String, slot: String, isMain: Bool, uuid: String?) {
+            self.id = id
+            self.name = name
+            self.slot = slot
+            self.isMain = isMain
+            self.uuid = uuid
+        }
+    }
+
     /// One row of the Displays page, for a workspace number, read-only:
     /// `koko prefer` sets the preference.
     package struct WorkspaceDisplayItem: Hashable, Sendable {
@@ -167,6 +191,10 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let noPreferenceTitle = "None"
     /// The slot rules' header while no profile is active.
     package static let noActiveProfileTitle = "No active profile: koko profile use <name> chooses one"
+    package static let connectedDisplaysTitle = "Connected displays"
+    /// Shown on the row of the display that carries the menu bar.
+    package static let mainDisplayTitle = "Main"
+    package static let copyUUIDTitle = "Copy UUID"
     package static let restoreDefaultsTitle = "Restore defaults"
     package static let restoreDefaultsDescription =
         "Resets the hotkeys, the focus border width and the accordion padding."
@@ -198,16 +226,22 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package let slotRulesTitle: String
     /// The active profile's rules, in order; none with no active profile.
     package let slotRules: [SlotRuleItem]
+    /// One row per connected display, in the order given.
+    package let connectedDisplays: [ConnectedDisplayItem]
+    /// Under the connected displays: `noActiveProfileTitle` while no profile
+    /// is active, else nil.
+    package let connectedDisplaysFooter: String?
 
     /// `workspaceNames` names the workspaces by number, `appNames` the apps
-    /// macOS knows, and `connectedDisplays` the connected displays.
-    /// `profiles` and `activeProfile` give the slot rules and the preferred
-    /// slots the page lists, read-only: `koko display-rule` and `koko prefer`
-    /// edit them.
+    /// macOS knows, and `connectedDisplays` the connected displays, in
+    /// reading order (`WorkspaceState.displaysInReadingOrder`, as `koko
+    /// state` lists them). `profiles` and `activeProfile` give the slot
+    /// rules, the displays' slots and the preferred slots the page lists,
+    /// read-only: `koko display-rule` and `koko prefer` edit them.
     package init(
         loginItem: LoginItemStatus, version: AppVersion, hotkeys: HotkeySettings = HotkeySettings(),
         unavailableHotkeys: [KeyCombination] = [], appRules: [AppRule] = [], workspaceNames: [Int: String] = [:],
-        appNames: [BundleID: String] = [:], connectedDisplays: [DisplayID] = [], profiles: [DisplayProfile] = [],
+        appNames: [BundleID: String] = [:], connectedDisplays: [Display] = [], profiles: [DisplayProfile] = [],
         activeProfile: String? = nil
     ) {
         items =
@@ -251,5 +285,13 @@ package struct SettingsWindowModel: Equatable, Sendable {
             let byUUID = rule.uuids.isEmpty ? [] : ["UUID " + rule.uuids.joined(separator: ", ")]
             return SlotRuleItem(slot: rule.slot, match: (byName + byUUID).joined(separator: ", or "))
         }
+        let slots = SlotRule.slots(of: connectedDisplays, rules: profile?.rules ?? [])
+        self.connectedDisplays = connectedDisplays.map { display in
+            ConnectedDisplayItem(
+                id: display.id, name: display.name ?? display.id.key,
+                slot: slots[display.id] ?? SlotRule.unclassified, isMain: display.isMain,
+                uuid: display.isBuiltIn ? nil : display.id.uuid)
+        }
+        connectedDisplaysFooter = profile == nil ? Self.noActiveProfileTitle : nil
     }
 }

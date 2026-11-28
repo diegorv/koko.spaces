@@ -408,3 +408,30 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Record:** the reply, whether macOS refused the activation, and where the keyboard went, in the cli-evolution release-gate record (`.scratch/cli-evolution/work/release-gate.md`, which the gate names; it does not exist until the gate runs).
 
 **Last done:** not recorded (cli-evolution ledger, 2026-11-24: "release gate 8 hand check pending (owner)").
+
+## 12. Connected displays in the Settings window
+
+**Why by hand:** the SwiftUI view has no unit test, and plugging a cable or closing the lid needs a person ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+
+**Points here:** [settings-profiles-ui Issue 01](../.scratch/settings-profiles-ui/issues/01-connected-displays.md) criterion 4; [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 12").
+
+**Setup:** arrangement A. Note the active profile from `koko state | jq .arrangement.profile`, and the displays with `koko state | jq '.displays[] | {name, slot, isMain, uuid}'`.
+
+**Steps:**
+
+1. Open koko's menu › Settings… › Displays, and compare "Connected displays" with the `koko state` output.
+2. On the AW2724HF's row, click the copy button, then run `pbpaste` in a terminal.
+3. With the window open, unplug the AW2724HF; then plug it back.
+4. With the window open, close the lid; then open it.
+5. With the window open, leave no profile active: `koko profile add check12 && koko profile use check12 && koko profile remove check12` (removing the active profile leaves none active). Then run `koko profile use <the profile noted in Setup>`.
+
+**Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
+
+- One row per display in `koko state`'s order, each with its name, its slot (`built-in` for the MacBook, the AW2724HF's slot or `unclassified`) and "· Main" on the main display.
+- The AW2724HF's row shows its UUID and `pbpaste` prints the same UUID; the MacBook's row has no UUID and no copy button.
+- After the unplug the AW2724HF's row goes away, and it comes back after the replug, without reopening the window. With the lid closed the MacBook's row goes away, and it comes back when the lid opens.
+- After step 5's remove the AW2724HF reads `unclassified` and the footer says "No active profile: koko profile use <name> chooses one"; after the `use` the rows show the noted profile's slots again and the footer goes away.
+
+**Record:** what each row showed after each step, in the Comments of settings-profiles-ui Issue 01.
+
+**Last done:** never.

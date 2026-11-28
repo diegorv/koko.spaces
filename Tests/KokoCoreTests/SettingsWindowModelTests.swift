@@ -145,8 +145,6 @@ struct SettingsWindowModelTests {
 
     private let chrome = BundleID(rawValue: "com.google.Chrome")
     private let spotify = BundleID(rawValue: "com.spotify.client")
-    private let macBook = DisplayID(uuid: "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13", index: 0)
-    private let external = DisplayID(uuid: "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21", index: 0)
 
     @Test func `the apps rows follow the settings order with each app's name, else its bundle id, and its workspace`() {
         let model = SettingsWindowModel(
@@ -240,11 +238,94 @@ struct SettingsWindowModelTests {
     }
 
     @Test func `with one display connected the displays page says a second one is needed`() {
-        let one = SettingsWindowModel(loginItem: .notRegistered, version: version, connectedDisplays: [macBook])
+        let one = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: [Fixtures.arrangementA[0]])
         let two = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, connectedDisplays: [macBook, external])
+            loginItem: .notRegistered, version: version, connectedDisplays: Fixtures.arrangementA)
 
         #expect(one.workspaceDisplaysHint == "Only one display is connected, so every workspace opens on it.")
         #expect(two.workspaceDisplaysHint == nil)
+    }
+
+    // MARK: Connected displays
+
+    private static let panelName = "Built-in Retina Display"
+    private let pessoal = DisplayProfile(
+        name: "pessoal", rules: [SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
+
+    /// `displays` with the names macOS gives the owner's MacBook and
+    /// AW2724HF and the MacBook's panel built in, in `koko state`'s reading order.
+    private static func named(_ displays: [Display]) -> [Display] {
+        let named = displays.map { display in
+            var display = display
+            display.isBuiltIn = display.id == Fixtures.macBookID
+            display.name = display.isBuiltIn ? panelName : "AW2724HF"
+            return display
+        }
+        return Fixtures.launchedState(displays: named).displaysInReadingOrder
+    }
+
+    @Test(arguments: [
+        (
+            Fixtures.arrangementA,
+            [
+                SettingsWindowModel.ConnectedDisplayItem(
+                    id: Fixtures.macBookID, name: panelName, slot: "built-in", isMain: true, uuid: nil),
+                .init(
+                    id: Fixtures.externalID, name: "AW2724HF", slot: "externo 01", isMain: false,
+                    uuid: Fixtures.externalID.uuid),
+            ]
+        ),
+        (
+            Fixtures.arrangementB,
+            [
+                .init(
+                    id: Fixtures.externalID, name: "AW2724HF", slot: "externo 01", isMain: true,
+                    uuid: Fixtures.externalID.uuid),
+                .init(id: Fixtures.macBookID, name: panelName, slot: "built-in", isMain: false, uuid: nil),
+            ]
+        ),
+    ])
+    func `the connected displays read in reading order with each name, slot in the active profile and main`(
+        displays: [Display], rows: [SettingsWindowModel.ConnectedDisplayItem]
+    ) {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(displays),
+            profiles: [pessoal], activeProfile: "pessoal")
+
+        #expect(model.connectedDisplays == rows)
+        #expect(model.connectedDisplaysFooter == nil)
+    }
+
+    @Test func `with no active profile an external display is unclassified and the footer names koko profile use`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [pessoal])
+
+        #expect(model.connectedDisplays.map(\.slot) == ["built-in", "unclassified"])
+        #expect(model.connectedDisplaysFooter == SettingsWindowModel.noActiveProfileTitle)
+        #expect(model.connectedDisplaysFooter?.contains("koko profile use <name>") == true)
+    }
+
+    @Test func `an unclassified display's row carries its UUID to copy and the built-in panel's carries none`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [DisplayProfile(name: "casa")], activeProfile: "casa")
+
+        #expect(model.connectedDisplays.map(\.slot) == ["built-in", "unclassified"])
+        #expect(model.connectedDisplays.map(\.uuid) == [nil, "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"])
+    }
+
+    @Test func `a display macOS has not named yet reads by its key`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: [Fixtures.arrangementA[1]])
+
+        #expect(model.connectedDisplays.map(\.name) == [Fixtures.externalID.key])
+    }
+
+    @Test func `the connected displays section's texts`() {
+        #expect(SettingsWindowModel.connectedDisplaysTitle == "Connected displays")
+        #expect(SettingsWindowModel.mainDisplayTitle == "Main")
+        #expect(SettingsWindowModel.copyUUIDTitle == "Copy UUID")
     }
 }
