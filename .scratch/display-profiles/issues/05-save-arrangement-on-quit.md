@@ -1,0 +1,26 @@
+# 05: Quitting koko saves the connected combination's arrangement
+
+**What to build:** When koko quits (Quit from the menu, or macOS quitting it at logout or restart), it saves the desk as the active profile's arrangement for the connected combination, as `koko arrangement save` would, but only when that combination already has a saved arrangement. The owner no longer loses the changes made since the last save by quitting.
+
+**Blocked by:** 03
+
+**Status:** ready-for-agent
+
+**Notes:**
+
+- The owner's decisions (2026-11-28): the save replaces an existing saved arrangement only; a combination never saved by hand stays unsaved, so quitting with an unusual combination connected creates nothing. Both termination paths save: Quit from the menu and the logout or restart quit (`applicationShouldTerminate`, `Engine.terminate`), which also covers `scripts/install.sh`'s relaunch, since it quits koko. A crash saves nothing.
+- This amends the display-profiles decision that a saved arrangement "is written only when the owner runs `koko arrangement save`", and its Out of scope line "Automatic memory of the last state of a combination". Update both in `.scratch/display-profiles/spec.md`, and the specs that repeat them (`docs/spec/displays.md`, "only another save replaces it"; `docs/spec/persistence-and-recovery.md`, the quit behaviours).
+- The save runs in the `quit` rule (`WorkspaceState.quit()` in `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift`) before the restores, so it records the shown workspaces and placements as koko keeps them, not the restored frames, and the clean-shutdown write of `state.json` carries it. It reuses `saveArrangement()` (`WorkspaceState+SavedArrangements.swift`), so it stores exactly what the CLI's save stores.
+- It saves nothing, silently, when no profile is active, when the combination has no saved arrangement in the active profile, before the first launch (`quit()` already returns early then), or when the desk has no window (the save's own refusal). No HUD line on quit; one log line on the termination logger says which combination was saved.
+- `koko arrangement save` and the Settings window and menu saves stay as they are.
+
+- [ ] Test first, in `Tests/KokoCoreTests/SavedArrangementTests.swift`: with `pessoal` active and `built-in,externo 01` saved, a workspace switched on the AW2724HF and a window moved to another zone, then `quit`, the saved arrangement for `built-in,externo 01` equals what `saveArrangement()` stores at that moment.
+- [ ] Test first: `quit` with a combination the active profile has not saved creates no arrangement; with no active profile it changes no arrangement.
+- [ ] Test first, in `Tests/KokoPlatformTests`: Quit from the menu and the logout termination each write the updated saved arrangement to the real `state.json` with the clean-shutdown flag.
+- [ ] By hand, a new check in `docs/manual-checks.md`: save with the lid open, switch the AW2724HF to another workspace, quit and relaunch koko, close the lid and open it: the AW2724HF shows the workspace it showed at the quit.
+- [ ] `.scratch/display-profiles/spec.md` and `docs/spec/` updated as the Notes say.
+- [ ] The typecheck check and the full suite pass.
+
+## Comments
+
+- 2026-11-28: opened from the owner's feedback after setting up the `home` profile: changes made after the last save are lost when koko quits.
