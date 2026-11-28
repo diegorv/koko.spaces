@@ -6,7 +6,8 @@ import Testing
 /// `koko arrangement` from the command line to the running app and back:
 /// save, list, apply and remove for the active profile and the connected
 /// combination, and `koko state` saying whether that combination has one;
-/// and the Settings window's buttons, on the same path.
+/// and the Settings window's buttons and the status menu's Save
+/// Arrangement, on the same path.
 @MainActor
 struct EngineArrangementTests {
     private let app = "0.4.0 (57)"
@@ -38,13 +39,15 @@ struct EngineArrangementTests {
 
     /// A trusted Engine on the MacBook and the DELL with `trabalho` active
     /// unless `settings` say otherwise, whose loop has handled its launch,
-    /// with `apps` running.
-    private func launchedEngine(apps: [ObservedApp] = [terminal], settings: UserSettings? = nil) async -> Engine {
+    /// with `apps` running, announcing on `hud`.
+    private func launchedEngine(
+        apps: [ObservedApp] = [terminal], settings: UserSettings? = nil, hud: FakeHUD = FakeHUD()
+    ) async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [macBook, dell]),
             windowSystem: FakeWindowSystem(apps: apps), runtimeStateFile: file,
             bootSession: BootSessionID(rawValue: 1), trustSource: FakeTrustSource(initial: true),
-            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: hud,
             scheduler: FakeScheduler(), pid: 68_444,
             settings: settings ?? UserSettings(profiles: [trabalho], activeProfile: "trabalho"))
         engine.start()
@@ -248,5 +251,53 @@ struct EngineArrangementTests {
         #expect(await engine.changeProfile(.add(name: "trabalho")) == nil)
         #expect(await engine.changeProfile(.use(name: "trabalho")) == nil)
         #expect(engine.state.savedArrangement == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the menu's Save Arrangement writes what the window's Save writes and announces it on the HUD`() async throws {
+        let hud = FakeHUD()
+        let engine = await launchedEngine(hud: hud)
+        defer { engine.finish() }
+        #expect(await engine.changeArrangement(.save) == nil)
+        let byWindow = try #require(try await written(by: engine))
+        #expect(await engine.changeArrangement(.remove(combination: both)) == nil)
+        #expect(try await written(by: engine) == [:])
+
+        await engine.saveArrangementFromMenu()
+
+        #expect(try await written(by: engine) == byWindow)
+        #expect(engine.state.savedArrangements == byWindow)
+        #expect(hud.announcements == ["Saved the arrangement of \(both) in profile trabalho"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the menu's Save Arrangement over a saved one replaces it without asking`() async throws {
+        let hud = FakeHUD()
+        let engine = await launchedEngine(hud: hud)
+        defer { engine.finish() }
+        let onMacBook = shown(on: macBook, in: engine)
+        let onDell = shown(on: dell, in: engine)
+        await engine.saveArrangementFromMenu()
+        _ = try await mutation(["swap", "id:\(onDell.rawValue)", "--display", macBook.id.key], on: engine)
+
+        await engine.saveArrangementFromMenu()
+
+        #expect(
+            engine.state.savedArrangements["trabalho"]?[both]?.shown == ["built-in": onDell, "externo 01": onMacBook])
+        #expect(hud.announcements == Array(repeating: "Saved the arrangement of \(both) in profile trabalho", count: 2))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the menu's Save Arrangement on an empty desk announces the CLI's refusal and saves nothing`() async throws {
+        let hud = FakeHUD()
+        let engine = await launchedEngine(apps: [], hud: hud)
+        defer { engine.finish() }
+
+        await engine.saveArrangementFromMenu()
+
+        let cli = try await failure(["arrangement", "save"], on: engine)
+        #expect(hud.announcements == [cli?.message].compactMap { $0 })
+        #expect(hud.announcements == ["the desk is empty: there is no window to save"])
+        #expect(engine.state.savedArrangements == [:])
     }
 }

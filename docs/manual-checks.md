@@ -563,3 +563,33 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Record:** what the section, the alerts and the rows showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 05.
 
 **Last done:** never.
+
+## 17. The active profile and Save Arrangement in the status menu
+
+**Why by hand:** the SwiftUI menu has no unit test, and the HUD over the desk, the menu following the lid, and "Profiles…" opening the window on its page need a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+
+**Points here:** [settings-profiles-ui Issue 06](../.scratch/settings-profiles-ui/issues/06-status-menu.md) criterion 3; [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order) ("manual check 17").
+
+**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`. No profile named `check17` exists. The desk has at least one window.
+
+**Steps:**
+
+1. Run `koko profile add check17 && koko display-rule add check17 "externo 01" --name AW2724HF && koko profile use check17`. Open koko's menu and read the rows after Show All Windows.
+2. Click "Save Arrangement". Then run `koko arrangement list`, and open the menu again.
+3. Click "Replace Saved Arrangement".
+4. With the lid closed, so the AW2724HF is the only display, open the menu. Open the lid.
+5. Click "Profiles…". Close the Settings window.
+6. Run `koko profile remove check17` and open the menu. Then run `koko profile use <the profile noted in Setup>`.
+
+**Expected:** as built, from [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order):
+
+- After step 1, behind a separator: a greyed line "Profile: check17 (built-in,externo 01)", an enabled "Save Arrangement" and "Profiles…".
+- In step 2 the HUD shows "Saved the arrangement of built-in,externo 01 in profile check17" and no window moves; `koko arrangement list` lists it for `check17`, and the menu now reads "Replace Saved Arrangement".
+- Step 3 asks nothing: the HUD shows the same line and no window moves.
+- In step 4 the line reads "Profile: check17 (externo 01)" and the item "Save Arrangement", since that combination has none.
+- Step 5 opens the Settings window on its Profiles page, whatever page it showed last.
+- In step 6 the line reads "No active profile" and "Save Arrangement" is greyed out; after the `use` the line names the noted profile.
+
+**Record:** what the rows and the HUD showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 06.
+
+**Last done:** never.

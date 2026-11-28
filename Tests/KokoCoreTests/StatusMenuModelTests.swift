@@ -35,6 +35,14 @@ struct StatusMenuModelTests {
         StatusMenuModel.DeleteRow(id: WorkspaceID(rawValue: id), number: number, name: name, isEnabled: isEnabled)
     }
 
+    /// The profile line and its items on a desk with no profile.
+    private var noProfileItems: [StatusMenuModel.Item] {
+        [
+            .activeProfile(title: "No active profile"), .saveArrangement(title: "Save Arrangement", isEnabled: false),
+            .profiles,
+        ]
+    }
+
     /// The Delete submenu of a desk with only Workspace 1: listed, and disabled (OQ-5).
     private var onlyDeleteMenu: StatusMenuModel.Item {
         .deleteMenu(rows: [deleteRow(1, "Workspace 1", number: 1, isEnabled: false)], isEnabled: false)
@@ -86,8 +94,8 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .rename,
-                onlyDeleteMenu, .arrangeWorkspace, .showAll, .settings, .debug, .quit,
-            ])
+                onlyDeleteMenu, .arrangeWorkspace, .showAll,
+            ] + noProfileItems + [.settings, .debug, .quit])
     }
 
     @Test func `rows are ordered by number with a checkmark on the active one and unnumbered workspaces last`() {
@@ -104,8 +112,7 @@ struct StatusMenuModelTests {
                 row(3, "Scratch · 0 windows", number: nil),
                 row(5, "Later · 0 windows", number: nil),
                 .newWorkspace, .rename, fiveDeleteMenu, .arrangeWorkspace, .showAll,
-                .settings, .debug, .quit,
-            ])
+            ] + noProfileItems + [.settings, .debug, .quit])
         #expect(model.label == "Code")
     }
 
@@ -149,8 +156,7 @@ struct StatusMenuModelTests {
             model.items == [
                 .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
                 .newWorkspace, .rename, onlyDeleteMenu, .arrangeWorkspace, .showAll,
-                .settings, .debug, .quit,
-            ])
+            ] + noProfileItems + [.settings, .debug, .quit])
         #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility Permission Needed")
     }
 
@@ -193,15 +199,14 @@ struct StatusMenuModelTests {
                 .accessibilityNeeded(detail: nil), .nativeTilingOn,
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
                 .newWorkspace, .rename, onlyDeleteMenu, .arrangeWorkspace, .showAll,
-                .settings, .debug, .quit,
-            ])
+            ] + noProfileItems + [.settings, .debug, .quit])
     }
 
-    @Test func `after Show all windows comes Settings… with ⌘, and launch at login is not in the menu`() {
+    @Test func `after the profile items comes Settings… with ⌘, and launch at login is not in the menu`() {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
 
-        #expect(Array(model.items.drop { $0 != .showAll }.dropFirst()) == [.settings, .debug, .quit])
+        #expect(Array(model.items.drop { $0 != .showAll }.dropFirst()) == noProfileItems + [.settings, .debug, .quit])
         #expect(StatusMenuModel.quitTitle == "Quit koko.spaces")
         #expect(StatusMenuModel.settingsTitle == "Settings…")
         #expect(StatusMenuModel.settingsShortcut.name == "⌘,")
@@ -369,7 +374,7 @@ struct StatusMenuModelTests {
         #expect(items.map(\.action) == [nil, nil, nil, nil, nil, nil, nil])
     }
 
-    @Test func `hotkeys that failed to register show as one row counting them, after Show all windows`() {
+    @Test func `hotkeys that failed to register show as one row counting them, after Profiles…`() {
         let refused = [
             KeyCombination("3", modifiers: [.control, .option, .command, .shift]),
             KeyCombination("0", modifiers: [.control, .option, .command]),
@@ -382,9 +387,8 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .rename,
-                onlyDeleteMenu, .arrangeWorkspace, .showAll, .unavailableHotkeys(count: 2),
-                .settings, .debug, .quit,
-            ])
+                onlyDeleteMenu, .arrangeWorkspace, .showAll,
+            ] + noProfileItems + [.unavailableHotkeys(count: 2), .settings, .debug, .quit])
         #expect(StatusMenuModel.Item.unavailableHotkeys(count: 2).action == nil)
     }
 
@@ -514,5 +518,80 @@ struct StatusMenuModelTests {
         let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
 
         #expect(workspaceRows(model).filter(\.isChecked).map(\.id) == [1, 2].map(WorkspaceID.init(rawValue:)))
+    }
+
+    // MARK: The active profile and Save Arrangement
+
+    private let both = "built-in,externo 01"
+
+    /// The launch on arrangement A, the MacBook's panel built in and the
+    /// AW2724HF `externo 01` in `pessoal`, with `active` the active profile;
+    /// `saved` saves the desk for it first. With none, `pessoal` has no rule,
+    /// so the displays choose no profile.
+    private func profileState(active: String?, saved: Bool = false) -> WorkspaceState {
+        let displays = Fixtures.arrangementA.map { display in
+            var display = display
+            display.isBuiltIn = display.id == Fixtures.macBookID
+            display.name = display.isBuiltIn ? "Built-in Retina Display" : "AW2724HF"
+            return display
+        }
+        var state = Fixtures.launchedState(displays: displays)
+        let pessoal = DisplayProfile(
+            name: "pessoal", rules: active == nil ? [] : [SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
+        _ = state.handle(.displayProfilesChanged(profiles: [pessoal], active: active))
+        if saved { _ = state.handle(.saveArrangement) }
+        expectInvariantsHold(state)
+        return state
+    }
+
+    /// The items between Show All Windows and Settings….
+    private func profileItems(_ state: WorkspaceState) -> [StatusMenuModel.Item] {
+        let items = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false).items
+        return Array(items.drop { $0 != .showAll }.dropFirst().prefix { $0 != .settings })
+    }
+
+    @Test func `with pessoal active and nothing saved the menu names the profile and offers Save Arrangement`() {
+        let state = profileState(active: "pessoal")
+        #expect(state.combination == both)
+        #expect(state.savedArrangement == nil)
+
+        #expect(
+            profileItems(state) == [
+                .activeProfile(title: "Profile: pessoal (built-in,externo 01)"),
+                .saveArrangement(title: "Save Arrangement", isEnabled: true), .profiles,
+            ])
+    }
+
+    @Test func `with the combination saved the item reads Replace Saved Arrangement`() {
+        let state = profileState(active: "pessoal", saved: true)
+        #expect(state.savedArrangement != nil)
+
+        #expect(
+            profileItems(state) == [
+                .activeProfile(title: "Profile: pessoal (built-in,externo 01)"),
+                .saveArrangement(title: "Replace Saved Arrangement", isEnabled: true), .profiles,
+            ])
+    }
+
+    @Test func `with no active profile the line says so and Save Arrangement is disabled`() {
+        let state = profileState(active: nil)
+        #expect(state.activeProfile == nil)
+
+        #expect(
+            profileItems(state) == [
+                .activeProfile(title: "No active profile"),
+                .saveArrangement(title: "Save Arrangement", isEnabled: false),
+                .profiles,
+            ])
+    }
+
+    @Test func `the profile items carry no event and Profiles… is titled with an ellipsis`() {
+        let items: [StatusMenuModel.Item] = [
+            .activeProfile(title: "No active profile"), .saveArrangement(title: "Save Arrangement", isEnabled: true),
+            .profiles,
+        ]
+
+        #expect(items.map(\.action) == [nil, nil, nil])
+        #expect(StatusMenuModel.profilesTitle == "Profiles…")
     }
 }

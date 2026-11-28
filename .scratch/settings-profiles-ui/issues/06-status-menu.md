@@ -4,7 +4,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -14,12 +14,14 @@
 - "Profiles…" opens the Settings window on the Profiles page, as the unavailable hotkeys row opens Hotkeys (`SettingsNavigation`).
 - The status menu has its own model (a sibling of `SettingsWindowModel`); its tests go there.
 
-- [ ] Test first, in the status menu model's tests: with `pessoal` active on `built-in,externo 01` and nothing saved, the menu shows the profile line and "Save arrangement"; with one saved, "Replace saved arrangement"; with no active profile, `No active profile` and the item disabled.
-- [ ] Test first, in `Tests/KokoPlatformTests`: the menu item's action saves the arrangement as Issue 05's button does and announces it on the HUD.
+- [x] Test first, in the status menu model's tests: with `pessoal` active on `built-in,externo 01` and nothing saved, the menu shows the profile line and "Save arrangement"; with one saved, "Replace saved arrangement"; with no active profile, `No active profile` and the item disabled.
+- [x] Test first, in `Tests/KokoPlatformTests`: the menu item's action saves the arrangement as Issue 05's button does and announces it on the HUD.
 - [ ] The menu and "Profiles…" are hand-checked (`docs/manual-checks.md`).
-- [ ] `docs/spec/` (the status menu's section) updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] `docs/spec/` (the status menu's section) updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-28: opened from the settings-profiles-ui spec (`.scratch/settings-profiles-ui/spec.md`).
+
+- 2026-11-28, branch `issue/06-status-menu`: docs(settings-profiles-ui): Issue 06 discovery; feat: Engine.saveArrangementFromMenu announces the save on the HUD; feat: the active profile, Save Arrangement and Profiles… in the status menu; docs: the active profile and Save Arrangement in the status menu, and manual check 17; style: format the status menu profile items and their tests; docs(settings-profiles-ui): Issue 06 review; docs: the profile items in the untrusted menu and their evidence. Deliver: shipped without a re-review: docs/spec/menu-bar-and-login.md, docs/spec/permissions-and-setup.md. Review round 1 by claude: APPROVED, with two doc nits and one owner-only note. Both nits are fixed in commit c567ba92. Finding 1 (nit) is fixed: docs/spec/permissions-and-setup.md:79 now says Rename…, Save Arrangement, Profiles…, Settings… and Quit stay enabled while koko is untrusted. It also says that when the Engine refuses a Save it announces the refusal on the HUD. Its Evidence range changed from StatusMenu.swift:43-73 to :43-84. Finding 2 (nit) is fixed: the Evidence at docs/spec/menu-bar-and-login.md:80 now cites the new code: StatusMenuModel.swift:66-76, :119-122 and :258-264, StatusMenu.swift:65-74 and Engine+Menu.swift:15-22. The ranges this branch shifted are updated: StatusMenuModel.swift :93-105, :207-209 and :232-242, and StatusMenu.swift:44-84. Finding 3 (owner-only, does not block): manual check 17 for criterion 3 cannot be done here. It needs the owner's Mac and the AW2724HF with the lid closed, so docs/manual-checks.md still says 'Last done: never'. The resolution of each finding is in .scratch/settings-profiles-ui/work/06/review.md under '## Resolution'. Checks: none were re-run after the fix because it changed only markdown, which no targeted check reads. At the reviewed HEAD the typecheck exited 0 and the six test files the review names passed. relay after-review exited 0 and listed only docs files. Not verified: other Evidence line references in docs/spec were already stale on main and were left as they are. Tests: exit=0 at c567ba92 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/settings-profiles-ui/06-deliver.log). Reviews: round 1: APPROVED (.scratch/settings-profiles-ui/work/06/review.md, by claude).

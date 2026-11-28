@@ -7,4 +7,17 @@ extension Engine {
         guard let action = item.action else { return }
         send(action)
     }
+
+    /// The menu's Save Arrangement: `koko arrangement save` on the path the
+    /// Settings window's Save takes (`arrangementReply`), replacing a saved
+    /// one without asking. The HUD announces the outcome: the CLI's message,
+    /// "Saved the arrangement of ... in profile ...", or the refusal's text.
+    package func saveArrangementFromMenu() async {
+        let reply = await arrangementReply(app: "", action: .save, isDryRun: false, ifRevision: nil)
+        switch reply.outcome {
+        case .mutation(let mutation): hud.announce(mutation.messages.joined(separator: "\n"))
+        case .failure(let failure, _, _): hud.announce(failure.message)
+        case .ping, .state, .templates, .rules, .profiles, .arrangements: break
+        }
+    }
 }

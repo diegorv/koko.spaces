@@ -63,6 +63,17 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// "Show All Windows" with its hotkey, which brings every parked
         /// window back until the next switch (story 61).
         case showAll
+        /// A disabled line naming the active profile and the connected
+        /// combination, as "Profile: pessoal (built-in,externo 01)", or
+        /// "No active profile".
+        case activeProfile(title: String)
+        /// "Save Arrangement", or "Replace Saved Arrangement" when the
+        /// combination has one: `koko arrangement save`, which replaces it
+        /// without asking, since a menu has no room for a dialog. Disabled
+        /// with no active profile.
+        case saveArrangement(title: String, isEnabled: Bool)
+        /// "Profiles…", which opens the Settings window's Profiles page.
+        case profiles
         /// "Rename…", which opens the name prompt for the workspace shown on
         /// the target display (story 73).
         case rename
@@ -89,8 +100,8 @@ package struct StatusMenuModel: Equatable, Sendable {
             case .newWorkspace: .newWorkspace
             case .arrangeWorkspace: .setBuildMode(true)
             case .showAll: .showAll
-            case .accessibilityNeeded, .nativeTilingOn, .rename, .deleteMenu, .unavailableHotkeys, .settings, .debug,
-                .quit:
+            case .accessibilityNeeded, .nativeTilingOn, .activeProfile, .saveArrangement, .profiles, .rename,
+                .deleteMenu, .unavailableHotkeys, .settings, .debug, .quit:
                 nil
             }
         }
@@ -105,6 +116,10 @@ package struct StatusMenuModel: Equatable, Sendable {
     package static let arrangeWorkspaceTitle = "Arrange This Workspace"
     package static let showAllTitle = "Show All Windows"
     package static let renameTitle = "Rename…"
+    package static let noActiveProfileTitle = "No active profile"
+    package static let saveArrangementTitle = "Save Arrangement"
+    package static let replaceArrangementTitle = "Replace Saved Arrangement"
+    package static let profilesTitle = "Profiles…"
     /// The build-mode panel's button, which deletes the workspace being built.
     package static let deleteWorkspaceTitle = "Delete workspace…"
     package static let deleteMenuTitle = "Delete Workspace"
@@ -139,7 +154,8 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// The Accessibility row while not trusted, the tiling row while tiling is
     /// on; then the workspaces by number, then creation, unnumbered ones last;
     /// then New workspace, Rename and the Delete submenu; then Arrange this
-    /// workspace and Show all windows; then one row counting the unavailable
+    /// workspace and Show all windows; then the active profile's line, Save
+    /// Arrangement and Profiles…; then one row counting the unavailable
     /// hotkeys, if any; then Settings…, Debug and Quit (story 17).
     package let items: [Item]
     /// The shortcut the New workspace row shows: the new-workspace hotkey.
@@ -240,6 +256,12 @@ package struct StatusMenuModel: Equatable, Sendable {
                 },
                 isEnabled: state.workspaces.count > state.displays.count),
             .arrangeWorkspace, .showAll,
+            .activeProfile(
+                title: state.activeProfile.map { "Profile: \($0) (\(state.combination))" } ?? Self.noActiveProfileTitle),
+            .saveArrangement(
+                title: state.savedArrangement == nil ? Self.saveArrangementTitle : Self.replaceArrangementTitle,
+                isEnabled: state.activeProfile != nil),
+            .profiles,
         ]
         if !unavailableHotkeys.isEmpty { items.append(.unavailableHotkeys(count: unavailableHotkeys.count)) }
         self.items = items + [.settings, .debug, .quit]

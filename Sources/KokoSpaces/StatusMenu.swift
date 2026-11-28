@@ -62,6 +62,16 @@ struct StatusMenu: View {
                 Button(StatusMenuModel.showAllTitle) { engine.choose(item) }
                     .keyboardShortcut(Self.keyboardShortcut(model.showAllShortcut))
                     .disabled(!model.canSwitch)
+            case .activeProfile(let title):
+                Divider()
+                // A disabled row: what the active profile is, not an action.
+                Text(title)
+            case .saveArrangement(let title, let isEnabled):
+                // The outcome, saved or the refusal's text, shows on the HUD.
+                Button(title) { Task { await engine.saveArrangementFromMenu() } }
+                    .disabled(!isEnabled)
+            case .profiles:
+                Button(StatusMenuModel.profilesTitle) { openSettings(.profiles) }
             case .rename:
                 Button(StatusMenuModel.renameTitle, action: rename)
             case .deleteMenu(let rows, let isEnabled):
@@ -94,8 +104,8 @@ struct StatusMenu: View {
     private static func isWarning(_ item: StatusMenuModel.Item) -> Bool {
         switch item {
         case .accessibilityNeeded, .nativeTilingOn: true
-        case .workspace, .newWorkspace, .arrangeWorkspace, .showAll, .rename, .deleteMenu, .unavailableHotkeys,
-            .settings, .debug, .quit:
+        case .workspace, .newWorkspace, .arrangeWorkspace, .showAll, .activeProfile, .saveArrangement, .profiles,
+            .rename, .deleteMenu, .unavailableHotkeys, .settings, .debug, .quit:
             false
         }
     }
