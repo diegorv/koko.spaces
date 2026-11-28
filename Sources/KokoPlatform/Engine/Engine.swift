@@ -473,6 +473,18 @@ package final class Engine {
         }
         await persist(after: event, from: unwritten)
         if mirrorChanged { writeSettings([.variants]) }
+        // The displays chose another profile (`WorkspaceState.chooseProfile`):
+        // the settings keep it, so a relaunch starts with it. The launch's
+        // profiles event can choose one too.
+        let mayChooseProfile =
+            switch event {
+            case .observed, .displayProfilesChanged: true
+            default: false
+            }
+        if mayChooseProfile, state.activeProfile != settings.activeProfile {
+            settings.activeProfile = state.activeProfile
+            writeSettings([.activeProfile])
+        }
         if case .observed(let observation) = event {
             let isSettled = before.hasSameDisplays(as: observation) && !before.isDeskReassertPending
             let wereParked = before.windows.values.filter {

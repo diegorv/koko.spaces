@@ -22,15 +22,18 @@ struct EngineProfilesTests {
         (self.macBook, self.dell) = (macBook, dell)
     }
 
-    /// A trusted Engine on the MacBook and the DELL whose loop has handled
-    /// its launch, writing its settings to a real `settings.json` in `folder`.
-    private func launchedEngine(settings: UserSettings = UserSettings()) async -> Engine {
+    /// A trusted Engine on `displays` (the MacBook and the DELL unless
+    /// given) whose loop has handled its launch, writing its settings to a
+    /// real `settings.json` in `folder`.
+    private func launchedEngine(
+        settings: UserSettings = UserSettings(), displays: [Display]? = nil, hud: FakeHUD = FakeHUD()
+    ) async -> Engine {
         let disk = LiveSettingsFile(folder: folder)
         let engine = Engine(
-            displayProvider: FakeDisplayProvider(displays: [macBook, dell]),
+            displayProvider: FakeDisplayProvider(displays: displays ?? [macBook, dell]),
             windowSystem: FakeWindowSystem(apps: []), runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
             trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
-            services: [], hud: FakeHUD(), scheduler: FakeScheduler(), pid: 68_444, settings: settings,
+            services: [], hud: hud, scheduler: FakeScheduler(), pid: 68_444, settings: settings,
             saveSettings: { try await disk.save($0, fields: $1) })
         engine.start()
         await engine.launching?.value
@@ -130,6 +133,49 @@ struct EngineProfilesTests {
         defer { engine.finish() }
 
         #expect(engine.state.slots == [macBook.id: "built-in", dell.id: "externo 01"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the profile the DELL chooses is written to settings.json, and a relaunch on the panel alone keeps it`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        let casa = DisplayProfile(name: "casa", rules: [SlotRule(slot: "externo 01", nameContains: "LG")])
+        let hud = FakeHUD()
+        let engine = await launchedEngine(
+            settings: UserSettings(profiles: [trabalho, casa], activeProfile: "casa"), displays: [macBook], hud: hud)
+
+        await engine.process(.observed(Observation(displays: [macBook, dell])))
+        await engine.settingsWriting?.value
+        engine.finish()
+
+        #expect(engine.settings.activeProfile == "trabalho")
+        #expect(try onDisk().activeProfile == "trabalho")
+        #expect(hud.announcements == ["Profile: trabalho (DELL P2725HE)"])
+
+        let relaunched = await launchedEngine(settings: try onDisk(), displays: [macBook])
+        defer { relaunched.finish() }
+        #expect(relaunched.state.activeProfile == "trabalho")
+        #expect(relaunched.settings.activeProfile == "trabalho")
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a launch with the DELL connected makes trabalho active and writes it to settings.json`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        let casa = DisplayProfile(name: "casa", rules: [SlotRule(slot: "externo 01", nameContains: "LG")])
+        let hud = FakeHUD()
+        let engine = await launchedEngine(
+            settings: UserSettings(profiles: [trabalho, casa], activeProfile: "casa"), hud: hud)
+        defer { engine.finish() }
+        await engine.settingsWriting?.value
+
+        #expect(engine.state.activeProfile == "trabalho")
+        #expect(engine.state.slots[dell.id] == "externo 01")
+        #expect(engine.settings.activeProfile == "trabalho")
+        #expect(try onDisk().activeProfile == "trabalho")
+        #expect(hud.announcements == ["Profile: trabalho (DELL P2725HE)"])
     }
 
     @Test(

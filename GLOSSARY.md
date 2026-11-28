@@ -119,7 +119,7 @@ The name a display has in a profile, such as `externo 01`, given by the first of
 _Avoid_: role, display key (for a slot), monitor name
 
 **Profile**:
-A named place the owner works in, such as `trabalho` or `casa`, owning its slot rules; the active profile's rules give the slots, so a slot means the same thing inside a profile, not across profiles. Workspaces, app rules and everything else stay global. `koko profile use` sets the active one by hand.
+A named place the owner works in, such as `trabalho` or `casa`, owning its slot rules; the active profile's rules give the slots, so a slot means the same thing inside a profile, not across profiles. Workspaces, app rules and everything else stay global. The connected displays choose the active one, at launch and on each display change: the one profile whose rules match a display other than the built-in panel; with none or more than one, the last active profile stays. `koko profile use` sets it by hand until the next display change.
 _Avoid_: display configuration (the set of displays connected), environment, setup
 
 **Main display**:

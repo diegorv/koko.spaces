@@ -61,11 +61,17 @@ extension WorkspaceState {
             // After a display change only the desk re-assert moves windows:
             // one the change left off every display (an unplug before macOS
             // moves its windows, a wake while a display is slow to return)
-            // waits for a settled observation.
+            // waits for a settled observation. The profile is chosen first,
+            // so the rule sees the displays classified by it; its
+            // line joins the batch's last announcement, so the HUD shows
+            // both.
             let isSettled = hasSameDisplays(as: observation) && !isDeskReassertPending
+            let profileLine = chooseProfile(for: observation)
             let effects = observe(observation)
-            guard isSettled, !observation.isSessionLocked, !observation.isLeftMouseDown else { return effects }
-            return effects + rescue(observation, whileRunning: true)
+            guard isSettled, !observation.isSessionLocked, !observation.isLeftMouseDown else {
+                return Self.joining(profileLine, into: effects)
+            }
+            return Self.joining(profileLine, into: effects + rescue(observation, whileRunning: true))
         case .parkLanded(let window, let topLeft):
             // Whatever the window's visibility now: a switch back may have
             // been handled before the landing, and a failed restore leaves
@@ -128,9 +134,17 @@ extension WorkspaceState {
             self.preferredDisplays = preferredDisplays
             return []
         case .displayProfilesChanged(let profiles, let active):
+            // Profiles reaching a state that held none are the launch's (a
+            // profile has no rules until added, so `koko profile add` cannot
+            // match): they choose by the connected displays too, so a boot
+            // with another profile's monitor connected starts with that
+            // profile. Later events (`koko profile use`, a rule change) only
+            // set them.
+            let isFirst = displayProfiles.isEmpty
             displayProfiles = profiles
             activeProfile = active
-            return []
+            guard isFirst else { return [] }
+            return chooseProfile(among: displays).map { [.announce($0)] } ?? []
         case .cycleVariant:
             return cycleVariant()
         case .moveShownWorkspace(let direction):
@@ -177,6 +191,18 @@ extension WorkspaceState {
         case .quit:
             return quit()
         }
+    }
+
+    /// `effects` with `line` added to their last announcement, else after
+    /// them: an announcement replaces the one before it on the HUD.
+    private static func joining(_ line: String?, into effects: [Effect]) -> [Effect] {
+        guard let line else { return effects }
+        guard let index = effects.lastIndex(where: { if case .announce = $0 { true } else { false } }),
+            case .announce(let text) = effects[index]
+        else { return effects + [.announce(line)] }
+        var joined = effects
+        joined[index] = .announce(text + "\n" + line)
+        return joined
     }
 
     /// Whether `event`, when it took the desk out of show all, says so in
