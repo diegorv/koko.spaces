@@ -114,7 +114,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 **Why by hand:** it needs the cable out while the mouse button is held, or while show all lasts; neither the suite nor a script can pull the cable.
 
-**Points here:** [D4 Manual checks](../.scratch/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 5; [A display change while you drag](spec/displays.md#a-display-change-while-you-drag) ("not hand-checked").
+**Points here:** [D4 Manual checks](../.scratch/archived/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 5; [A display change while you drag](spec/displays.md#a-display-change-while-you-drag) ("not hand-checked").
 
 **Setup:** arrangement A. Each display shows a workspace with members, and at least one other workspace holds windows (so something is parked). For (b), the MacBook shows a workspace with at least one zone, and a second person is at the cable (or use the other hand).
 
@@ -157,7 +157,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 **Why by hand:** F1–F9 are media keys on this Mac (`com.apple.keyboard.fnState` unset), and a synthesized key skips the fn layer, so only a finger on the physical keyboard shows what macOS does.
 
-**Points here:** [daily-workflow-gaps Issue 06](../.scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md); [daily-workflow-gaps Issue 20](../.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md) criterion 5; [D4 Manual checks](../.scratch/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 6; [Putting the front window in a zone](spec/send-and-hotkeys.md#putting-the-front-window-in-a-zone) ("Not yet pressed on the real Mac").
+**Points here:** [daily-workflow-gaps Issue 06](../.scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md); [daily-workflow-gaps Issue 20](../.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md) criterion 5; [D4 Manual checks](../.scratch/archived/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 6; [Putting the front window in a zone](spec/send-and-hotkeys.md#putting-the-front-window-in-a-zone) ("Not yet pressed on the real Mac").
 
 **Setup:** arrangement A. A Halves workspace shown on the MacBook with a window of an app the check launched focused (click it first), and a Halves workspace shown on the AW2724HF with another such window.
 
@@ -257,7 +257,7 @@ Revoking parks nothing new, but parked windows stay out of sight until the re-gr
 
 ## 7. macOS window tiling toggled by a person
 
-**Why by hand:** the e2e harness turns tiling off by script (real-e2e spec, decision 10); this check is the person's own toggle in System Settings, which the suite leaves out ([real-e2e spec, Out of Scope](../.scratch/real-e2e/spec.md#out-of-scope)).
+**Why by hand:** the e2e harness turns tiling off by script (real-e2e spec, decision 10); this check is the person's own toggle in System Settings, which the suite leaves out ([real-e2e spec, Out of Scope](../.scratch/archived/real-e2e/spec.md#out-of-scope)).
 
 **Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 19; [Detecting macOS's own window tiling](spec/permissions-and-setup.md#detecting-macoss-own-window-tiling).
 
@@ -322,7 +322,7 @@ for k in EnableTilingByEdgeDrag EnableTopTilingByEdgeDrag EnableTilingOptionAcce
 - Workspaces, their numbers, names and zone layouts, and the active workspace are kept.
 - Every managed window open on the main display joins the active workspace with a free placement where it is, and nothing is parked or moved. The other workspaces come back empty.
 
-Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Out of Scope](../.scratch/real-e2e/spec.md#out-of-scope)), so the empty workspaces are the as-built result, not a bug.
+Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Out of Scope](../.scratch/archived/real-e2e/spec.md#out-of-scope)), so the empty workspaces are the as-built result, not a bug.
 
 **Record:** the four snapshots, both `diff` outputs and whether any window sat at a park point after each login, in the release-gate record of the release that runs it. Restoring `state.json` after a reboot gives the same result, because the file is from the earlier boot: restore only what the check changed.
 
@@ -330,9 +330,9 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 ## 9. A real ⌘Tab
 
-**Why by hand:** a synthesized ⌘Tab does not reach the app switcher, and the e2e suite uses `NSRunningApplication.activate` as its stand-in ([real-e2e spec](../.scratch/real-e2e/spec.md), implementer decisions).
+**Why by hand:** a synthesized ⌘Tab does not reach the app switcher, and the e2e suite uses `NSRunningApplication.activate` as its stand-in ([real-e2e spec](../.scratch/archived/real-e2e/spec.md), implementer decisions).
 
-**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 6; [MVP 03 Issue 18](../.scratch/mvp-03-multi-display/issues/18-cmd-tab-to-a-parked-window-with-the-other-display-focused.md); [D4 Manual checks](../.scratch/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 7; [⌘-Tab to an app whose windows are all elsewhere: the desk follows](spec/switching-and-show-all.md#-tab-to-an-app-whose-windows-are-all-elsewhere-the-desk-follows) ("the hand check after install (arrangement A) is still open"); [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance) ("⌘Tab to a window on the other display").
+**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 6; [MVP 03 Issue 18](../.scratch/mvp-03-multi-display/issues/18-cmd-tab-to-a-parked-window-with-the-other-display-focused.md); [D4 Manual checks](../.scratch/archived/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 7; [⌘-Tab to an app whose windows are all elsewhere: the desk follows](spec/switching-and-show-all.md#-tab-to-an-app-whose-windows-are-all-elsewhere-the-desk-follows) ("the hand check after install (arrangement A) is still open"); [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance) ("⌘Tab to a window on the other display").
 
 **Setup:** arrangement A, with apps the check launched: one with all its windows parked in a hidden workspace; one with its focused window shown on the MacBook; one with its focused window shown on the AW2724HF; one with its focused window parked while another of its windows is shown. Note the number of the workspace the AW2724HF shows. In a terminal that is not the Herdr session, run `log stream --level debug --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`.
 
@@ -364,7 +364,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 ## 10. An app that resizes itself after a restore
 
-**Why by hand:** the e2e suite has no self-resizing test app ([real-e2e spec, Out of Scope](../.scratch/real-e2e/spec.md#out-of-scope)), and the case comes from the owner's T3 Code alone. Optional.
+**Why by hand:** the e2e suite has no self-resizing test app ([real-e2e spec, Out of Scope](../.scratch/archived/real-e2e/spec.md#out-of-scope)), and the case comes from the owner's T3 Code alone. Optional.
 
 **Points here:** [daily-workflow-gaps Issue 16](../.scratch/daily-workflow-gaps/issues/16-koko-keeps-the-frame-an-app-settles-on-after-a-restore.md); [daily-workflow-gaps Issue 20](../.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md) criterion 6; [A free window keeps the frame another app gives it](spec/zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it) ("nor is Issue 16's").
 
