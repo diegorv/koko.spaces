@@ -9,9 +9,10 @@ import SwiftUI
 /// approval row while one is pending, and Restore defaults; Hotkeys the
 /// hotkeys (recorded and applied at once); Apps the app rules and Displays
 /// the connected displays (following the Engine's state live), each
-/// workspace's preferred display (applied from the next observation)
-/// and the active profile's slot rules;
-/// Appearance the focus border (applied at once), the bar top inset (applied
+/// workspace's preferred display (applied from the next observation);
+/// Profiles the active profile's picker, the profiles (added and removed as
+/// `koko profile` does) and the active profile's slot rules, following the
+/// Engine's settings live; Appearance the focus border (applied at once), the bar top inset (applied
 /// after a relaunch) and the accordion padding.
 struct SettingsWindowView: View {
     let engine: Engine
@@ -95,6 +96,8 @@ struct SettingsWindowView: View {
         case .displays:
             connectedDisplaysSection(model)
             workspaceDisplaysSection(model.workspaceDisplays, hint: model.workspaceDisplaysHint)
+        case .profiles:
+            profilesSections(model)
             slotRulesSection(model)
         case .appearance:
             focusBorderSection
@@ -325,6 +328,122 @@ struct SettingsWindowView: View {
         } footer: {
             if let hint {
                 Text(hint)
+            }
+        }
+    }
+
+    /// A control of the Profiles page whose change can be refused.
+    private enum ProfileControl: Equatable {
+        case picker
+        case add
+        case remove(String)
+    }
+
+    /// A profile change the Engine refused, shown under the control that
+    /// made it until the next change.
+    private struct ProfileRefusal: Equatable {
+        let control: ProfileControl
+        let message: String
+    }
+
+    @State private var profileRefusal: ProfileRefusal?
+    @State private var isAddingProfile = false
+    @State private var newProfileName = ""
+    /// The profile whose removal waits for its confirmation.
+    @State private var removingProfile: String?
+
+    /// The active profile's picker, which offers no way back to none (only
+    /// removing the active profile leaves none active), then one row per
+    /// profile with its rule count and a remove button that asks first, and
+    /// Add Profile…, which asks for a name. Each change goes through the
+    /// Engine as `koko profile` does.
+    @ViewBuilder private func profilesSections(_ model: SettingsWindowModel) -> some View {
+        Section {
+            if model.profiles.isEmpty {
+                Text(SettingsWindowModel.profilesEmptyNote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Picker(
+                    SettingsWindowModel.activeProfileTitle,
+                    selection: Binding(
+                        get: { model.activeProfile },
+                        set: { picked in picked.map { changeProfile(.use(name: $0), from: .picker) } })
+                ) {
+                    if model.activeProfile == nil {
+                        Text(SettingsWindowModel.noActiveProfilePickerTitle).tag(String?.none)
+                    }
+                    ForEach(model.profiles, id: \.name) { item in
+                        Text(item.name).tag(Optional(item.name))
+                    }
+                }
+                profileRefusalText(for: .picker)
+            }
+        } header: {
+            note
+        }
+        Section {
+            ForEach(model.profiles, id: \.name) { item in
+                LabeledContent(item.name) {
+                    HStack {
+                        Text(item.rulesTitle)
+                        Button {
+                            removingProfile = item.name
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .help(SettingsWindowModel.removeProfileLabel(item.name))
+                        .accessibilityLabel(SettingsWindowModel.removeProfileLabel(item.name))
+                    }
+                }
+                profileRefusalText(for: .remove(item.name))
+            }
+        } footer: {
+            VStack(alignment: .trailing) {
+                Button(SettingsWindowModel.addProfileTitle, systemImage: "plus") {
+                    newProfileName = ""
+                    isAddingProfile = true
+                }
+                profileRefusalText(for: .add)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .alert(SettingsWindowModel.newProfileTitle, isPresented: $isAddingProfile) {
+            TextField(SettingsWindowModel.profileNamePrompt, text: $newProfileName)
+            Button(SettingsWindowModel.addProfileButtonTitle) {
+                changeProfile(.add(name: newProfileName), from: .add)
+            }
+            .disabled(!SettingsWindowModel.canAddProfile(named: newProfileName))
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert(
+            removingProfile.map(SettingsWindowModel.removeProfileQuestion) ?? "",
+            isPresented: Binding(get: { removingProfile != nil }, set: { if !$0 { removingProfile = nil } }),
+            presenting: removingProfile
+        ) { name in
+            Button(SettingsWindowModel.removeProfileButtonTitle, role: .destructive) {
+                changeProfile(.remove(name: name), from: .remove(name))
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(SettingsWindowModel.removeProfileDetail)
+        }
+    }
+
+    @ViewBuilder private func profileRefusalText(for control: ProfileControl) -> some View {
+        if let profileRefusal, profileRefusal.control == control {
+            Text(profileRefusal.message)
+                .font(.footnote)
+                .foregroundStyle(.red)
+        }
+    }
+
+    /// Clears the last refusal and makes `change`; a refusal shows under `control`.
+    private func changeProfile(_ change: ProfileChange, from control: ProfileControl) {
+        profileRefusal = nil
+        Task {
+            if let message = await engine.changeProfile(change) {
+                profileRefusal = ProfileRefusal(control: control, message: message)
             }
         }
     }

@@ -35,12 +35,14 @@ struct SettingsWindowModelTests {
     }
 
     @Test func `the sidebar lists the pages in order, each with its title and symbol`() {
-        #expect(SettingsWindowModel.Page.allCases == [.general, .hotkeys, .apps, .displays, .appearance])
+        #expect(SettingsWindowModel.Page.allCases == [.general, .hotkeys, .apps, .displays, .profiles, .appearance])
         #expect(
-            SettingsWindowModel.Page.allCases.map(\.title) == ["General", "Hotkeys", "Apps", "Displays", "Appearance"])
+            SettingsWindowModel.Page.allCases.map(\.title) == [
+                "General", "Hotkeys", "Apps", "Displays", "Profiles", "Appearance",
+            ])
         #expect(
             SettingsWindowModel.Page.allCases.map(\.symbol) == [
-                "gearshape", "keyboard", "square.grid.2x2", "display.2", "paintbrush",
+                "gearshape", "keyboard", "square.grid.2x2", "display.2", "person.crop.rectangle.stack", "paintbrush",
             ])
     }
 
@@ -48,6 +50,7 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.Page.hotkeys.note == SettingsWindowModel.hotkeysNote)
         #expect(SettingsWindowModel.Page.apps.note == SettingsWindowModel.appsNote)
         #expect(SettingsWindowModel.Page.displays.note == SettingsWindowModel.workspaceDisplaysNote)
+        #expect(SettingsWindowModel.Page.profiles.note == SettingsWindowModel.profilesNote)
         #expect(SettingsWindowModel.Page.general.note == nil)
         #expect(SettingsWindowModel.Page.appearance.note == nil)
     }
@@ -187,7 +190,70 @@ struct SettingsWindowModelTests {
         #expect(none.workspaceDisplays.allSatisfy { $0.slot == SettingsWindowModel.noPreferenceTitle })
     }
 
-    @Test func `the displays page lists the active profile's slot rules in order, and says when none is active`() {
+    @Test func `the profiles page lists every profile in the order added with its rule count, and the active one`() {
+        let profiles = [
+            DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")]),
+            DisplayProfile(name: "casa"),
+            DisplayProfile(
+                name: "pessoal",
+                rules: [
+                    SlotRule(slot: "externo 01", nameContains: "LG"), SlotRule(slot: "externo 02", uuids: ["AAAA"]),
+                ]),
+        ]
+
+        let active = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, profiles: profiles, activeProfile: "casa")
+        let none = SettingsWindowModel(loginItem: .notRegistered, version: version, profiles: profiles)
+        let empty = SettingsWindowModel(loginItem: .notRegistered, version: version)
+
+        #expect(
+            active.profiles == [
+                SettingsWindowModel.ProfileItem(name: "trabalho", ruleCount: 1),
+                SettingsWindowModel.ProfileItem(name: "casa", ruleCount: 0),
+                SettingsWindowModel.ProfileItem(name: "pessoal", ruleCount: 2),
+            ])
+        #expect(active.profiles.map(\.rulesTitle) == ["1 slot rule", "No slot rules", "2 slot rules"])
+        #expect(active.activeProfile == "casa")
+        #expect(none.activeProfile == nil)
+        #expect(empty.profiles == [])
+    }
+
+    @Test func `an active profile no profile has reads as none active`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, profiles: [DisplayProfile(name: "casa")],
+            activeProfile: "escritorio")
+
+        #expect(model.activeProfile == nil)
+    }
+
+    @Test func `the profiles page's texts`() {
+        #expect(
+            SettingsWindowModel.profilesNote
+                == "The connected displays choose the active profile when they change; choosing one here sets it until then. Its slot rules name the displays."
+        )
+        #expect(SettingsWindowModel.activeProfileTitle == "Active profile")
+        #expect(SettingsWindowModel.noActiveProfilePickerTitle == "No active profile")
+        #expect(SettingsWindowModel.profilesEmptyNote == "No profiles yet. Add one to name your displays by slot.")
+        #expect(SettingsWindowModel.addProfileTitle == "Add Profile…")
+        #expect(SettingsWindowModel.newProfileTitle == "New Profile")
+        #expect(SettingsWindowModel.profileNamePrompt == "Profile name")
+        #expect(SettingsWindowModel.addProfileButtonTitle == "Add")
+        #expect(SettingsWindowModel.removeProfileButtonTitle == "Remove")
+        #expect(SettingsWindowModel.removeProfileLabel("casa") == "Remove casa")
+        #expect(SettingsWindowModel.removeProfileQuestion("casa") == "Remove the profile casa?")
+        #expect(
+            SettingsWindowModel.removeProfileDetail
+                == "Its slot rules and its workspaces' preferred slots are removed. Its saved arrangements stay saved under its name and apply again if a profile of that name is added. If it is the active profile, none is active afterwards."
+        )
+    }
+
+    @Test func `the new profile alert adds only a name that is not blank once trimmed`() {
+        #expect(!SettingsWindowModel.canAddProfile(named: ""))
+        #expect(!SettingsWindowModel.canAddProfile(named: "  \n"))
+        #expect(SettingsWindowModel.canAddProfile(named: " casa "))
+    }
+
+    @Test func `the profiles page lists the active profile's slot rules in order, and says when none is active`() {
         let trabalho = DisplayProfile(
             name: "trabalho",
             rules: [

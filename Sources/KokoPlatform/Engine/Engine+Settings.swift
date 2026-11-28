@@ -113,6 +113,20 @@ extension Engine {
         }
     }
 
+    /// The Settings window's Profiles page: `change` takes the path `koko
+    /// profile` and `koko display-rule` take (`profileReply` with
+    /// `resolveProfileChange`), so the settings and the core change exactly
+    /// as with the CLI. Returns the refusal's message, the text the CLI
+    /// prints after `koko: `; nil when the change was made.
+    package func changeProfile(_ change: ProfileChange) async -> String? {
+        // The reply is not sent anywhere, so the version it carries is unused.
+        let reply = await profileReply(app: "", isDryRun: false, ifRevision: nil) { _, profiles, active in
+            CommandResolver.resolveProfileChange(change, profiles: profiles, active: active)
+        }
+        guard case .failure(let failure, _, _) = reply.outcome else { return nil }
+        return failure.message
+    }
+
     var profilesEvent: Event {
         .displayProfilesChanged(profiles: settings.profiles, active: settings.activeProfile)
     }

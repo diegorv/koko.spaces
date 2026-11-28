@@ -57,8 +57,10 @@ struct EngineProfilesTests {
         return reply
     }
 
+    private var settingsFile: URL { folder.appending(path: "settings.json") }
+
     private func onDisk() throws -> UserSettings {
-        try SettingsCodec.decode(Data(contentsOf: folder.appending(path: "settings.json")))
+        try SettingsCodec.decode(Data(contentsOf: settingsFile))
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -288,5 +290,96 @@ struct EngineProfilesTests {
         #expect(engine.settings.profiles == [])
         #expect(engine.state.displayProfiles == [])
         #expect((try? onDisk())?.profiles ?? [] == [])
+    }
+
+    /// The Settings window's change, once its settings write is on disk.
+    private func change(_ change: ProfileChange, on engine: Engine) async -> String? {
+        let refusal = await engine.changeProfile(change)
+        await engine.settingsWriting?.value
+        return refusal
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the window's profile picker makes pessoal active and writes it to settings.json, as koko profile use does`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let profiles = [DisplayProfile(name: "trabalho"), DisplayProfile(name: "pessoal")]
+        let engine = await launchedEngine(settings: UserSettings(profiles: profiles, activeProfile: "trabalho"))
+        defer { engine.finish() }
+
+        #expect(await change(.use(name: "pessoal"), on: engine) == nil)
+
+        #expect(try onDisk().activeProfile == "pessoal")
+        #expect(try onDisk().profiles == profiles)
+        #expect(engine.settings.activeProfile == "pessoal")
+        #expect(engine.state.activeProfile == "pessoal")
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `adding a profile in the window writes it to settings.json, last`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        let engine = await launchedEngine(settings: UserSettings(profiles: [trabalho]))
+        defer { engine.finish() }
+
+        #expect(await change(.add(name: " casa "), on: engine) == nil)
+
+        #expect(try onDisk().profiles == [trabalho, DisplayProfile(name: "casa")])
+        #expect(engine.state.displayProfiles == [trabalho, DisplayProfile(name: "casa")])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a duplicate name added in the window is refused with the CLI's text and writes nothing`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let casa = DisplayProfile(name: "casa")
+        let engine = await launchedEngine(settings: UserSettings(profiles: [casa]))
+        defer { engine.finish() }
+        // The launch writes the settings; with the file gone, any later write shows.
+        await engine.settingsWriting?.value
+        try FileManager.default.removeItem(at: settingsFile)
+
+        let refusal = await change(.add(name: "Casa"), on: engine)
+
+        guard case .failure(let failure, _, _) = try await run(["profile", "add", "Casa"], on: engine).outcome else {
+            Issue.record("koko profile add Casa was not refused")
+            return
+        }
+        #expect(refusal == failure.message)
+        #expect(refusal == "a profile named Casa exists")
+        #expect(engine.settings.profiles == [casa])
+        #expect(!FileManager.default.fileExists(atPath: settingsFile.path))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a blank name added in the window is refused and writes nothing`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        // The launch writes the settings; with the file gone, any later write shows.
+        await engine.settingsWriting?.value
+        try FileManager.default.removeItem(at: settingsFile)
+
+        #expect(await change(.add(name: "  "), on: engine) == "a profile name cannot be blank")
+        #expect(engine.settings.profiles == [])
+        #expect(!FileManager.default.fileExists(atPath: settingsFile.path))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `removing the active profile in the window removes it from settings.json and leaves none active`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "LG")])
+        let casa = DisplayProfile(name: "casa", preferredDisplays: [2: "built-in"])
+        let engine = await launchedEngine(settings: UserSettings(profiles: [trabalho, casa], activeProfile: "casa"))
+        defer { engine.finish() }
+
+        #expect(await change(.remove(name: "casa"), on: engine) == nil)
+
+        #expect(try onDisk().profiles == [trabalho])
+        #expect(try onDisk().activeProfile == nil)
+        #expect(engine.settings.activeProfile == nil)
+        #expect(engine.state.activeProfile == nil)
     }
 }

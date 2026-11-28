@@ -435,3 +435,35 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Record:** what each row showed after each step, in the Comments of settings-profiles-ui Issue 01.
 
 **Last done:** never.
+
+## 13. The Profiles page in the Settings window
+
+**Why by hand:** the SwiftUI view has no unit test, and the displays choosing a profile needs a cable ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+
+**Points here:** [settings-profiles-ui Issue 02](../.scratch/settings-profiles-ui/issues/02-profiles-page.md) criterion 6; [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 13").
+
+**Setup:** arrangement A, with an active profile whose slot rules match the AW2724HF. Note it and the profiles with `koko profile list`. No profile named `check13` exists.
+
+**Steps:**
+
+1. Open koko's menu › Settings… › Profiles, and compare the picker and the rows with `koko profile list`.
+2. Click "Add Profile…", type `check13` and click Add. Then click "Add Profile…" again, type `Check13` and click Add.
+3. In the picker, choose `check13`, then run `koko profile list` in a terminal.
+4. With the window open, run `koko profile use <the profile noted in Setup>` in a terminal.
+5. Choose `check13` in the picker again. With the window open, unplug the AW2724HF; then plug it back.
+6. On the `check13` row, click the remove button, read the alert, and click Cancel.
+7. Choose `check13` in the picker, click its remove button, and click Remove. Then run `koko profile use <the profile noted in Setup>`.
+
+**Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
+
+- The picker shows the active profile, and one row per profile in `koko profile list`'s order with its number of slot rules.
+- After step 2 a `check13` row with "No slot rules" is last; the second add changes nothing and "a profile named Check13 exists" shows in red under "Add Profile…".
+- After step 3 `koko profile list` marks `check13` active.
+- After step 4 the picker shows the noted profile without reopening the window.
+- After step 5's replug the picker shows the noted profile again, chosen by the displays.
+- Step 6's alert reads "Remove the profile check13?" and "Its slot rules and its workspaces' preferred slots are removed. Its saved arrangements stay saved under its name and apply again if a profile of that name is added. If it is the active profile, none is active afterwards."; Cancel keeps the row.
+- After step 7's Remove the row goes away and the picker shows "No active profile"; after the `use` it shows the noted profile.
+
+**Record:** what the picker and the rows showed after each step, in the Comments of settings-profiles-ui Issue 02.
+
+**Last done:** never.
