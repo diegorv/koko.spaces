@@ -1113,4 +1113,104 @@ struct CommandParserTests {
     func `log with a bad flag, value or operand is a usage error`(arguments: [String], problem: String) {
         expectUsage(arguments, problem: problem)
     }
+
+    // MARK: profile and display-rule
+
+    private static let dellUUID = "5E3B2C1A-0F9D-4E8B-A7C6-1D2E3F4A5B6C"
+
+    @Test(arguments: [
+        (["profile", "list"], CommandParser.Parsed.socket(.profiles, json: false)),
+        (
+            ["profile", "add", "trabalho", "--dry-run"],
+            .socket(.profile(.add(name: "trabalho"), isDryRun: true, ifRevision: nil), json: false)
+        ),
+        (
+            ["profile", "remove", "casa", "--json"],
+            .socket(.profile(.remove(name: "casa"), isDryRun: false, ifRevision: nil), json: true)
+        ),
+        (
+            ["profile", "use", "trabalho", "--if-rev", "1:2"],
+            .socket(.profile(.use(name: "trabalho"), isDryRun: false, ifRevision: "1:2"), json: false)
+        ),
+        (["display-rule", "list", "trabalho"], .socket(.displayRules(profile: "trabalho"), json: false)),
+        (
+            ["display-rule", "add", "trabalho", "externo 01", "--name", "DELL"],
+            .socket(
+                .profile(
+                    .addRule(profile: "trabalho", rule: SlotRule(slot: "externo 01", nameContains: "DELL")),
+                    isDryRun: false, ifRevision: nil),
+                json: false)
+        ),
+        (
+            ["display-rule", "add", "--uuid", dellUUID.lowercased(), "trabalho", "externo 02"],
+            .socket(
+                .profile(
+                    .addRule(profile: "trabalho", rule: SlotRule(slot: "externo 02", uuids: [dellUUID])),
+                    isDryRun: false, ifRevision: nil),
+                json: false)
+        ),
+        (
+            ["display-rule", "remove", "trabalho", "externo 01", "--dry-run"],
+            .socket(
+                .profile(.removeRule(profile: "trabalho", slot: "externo 01"), isDryRun: true, ifRevision: nil),
+                json: false)
+        ),
+        (
+            ["display-rule", "add-uuid", "trabalho", "externo 01", dellUUID],
+            .socket(
+                .profile(
+                    .addUUID(profile: "trabalho", slot: "externo 01", uuid: dellUUID), isDryRun: false, ifRevision: nil),
+                json: false)
+        ),
+        (["profile", "--help"], .help),
+        (["display-rule", "add", "-h"], .help),
+    ])
+    func `profile and display-rule take their arguments and the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["profile"], "profile needs list, add, remove or use"),
+        (["profile", "rename", "casa"], "profile needs list, add, remove or use"),
+        (["profile", "list", "casa"], "profile list takes no arguments: casa"),
+        (["profile", "add"], "profile add needs a profile name"),
+        (["profile", "use", " "], "profile use needs a profile name that is not blank"),
+        (["profile", "use", "casa", "trabalho"], "profile use takes one profile name: casa trabalho"),
+        (["display-rule"], "display-rule needs list, add, remove or add-uuid"),
+        (["display-rule", "list"], "display-rule list takes one profile name"),
+        (
+            ["display-rule", "add", "trabalho", "externo 01"],
+            "display-rule add needs --name <text> or --uuid <uuid>, not both"
+        ),
+        (
+            ["display-rule", "add", "trabalho", "externo 01", "--name", "DELL", "--uuid", dellUUID],
+            "display-rule add needs --name <text> or --uuid <uuid>, not both"
+        ),
+        (["display-rule", "add", "trabalho", "externo 01", "--uuid", "DELL"], "not a UUID: DELL"),
+        (
+            ["display-rule", "add", "trabalho", "built-in", "--name", "DELL"],
+            "built-in is a slot name koko keeps for itself"
+        ),
+        (
+            ["display-rule", "add", "trabalho", "externo#1", "--name", "DELL"],
+            "a slot name cannot contain #: externo#1"
+        ),
+        (["display-rule", "remove", "trabalho"], "display-rule remove takes a profile and a slot"),
+        (
+            ["display-rule", "remove", "trabalho", "x", "--name", "DELL"],
+            "unknown option for display-rule remove: --name"
+        ),
+        (
+            ["display-rule", "add-uuid", "trabalho", "externo 01"],
+            "display-rule add-uuid takes a profile, a slot and a UUID"
+        ),
+        (["display-rule", "add-uuid", "trabalho", "externo 01", "nope"], "not a UUID: nope"),
+    ])
+    func `a missing subcommand, name, rule or UUID, a reserved slot name and a stray flag are usage errors`(
+        arguments: [String], problem: String
+    ) {
+        expectUsage(arguments, problem: problem)
+    }
 }

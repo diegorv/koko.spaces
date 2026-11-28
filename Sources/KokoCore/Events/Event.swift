@@ -86,6 +86,11 @@ package enum Event: Equatable, Sendable {
     /// The app rules and preferred displays of the settings: sent right after
     /// `launched` and on every change, so the next observation uses them.
     case appRulesChanged(rules: [AppRule], preferredDisplays: [Int: DisplayID])
+    /// The display profiles of the settings and the name of the active one:
+    /// sent right after `launched` and on every change. The core classifies
+    /// the connected displays with the active profile's rules at once
+    /// (`WorkspaceState.slots`); no window moves.
+    case displayProfilesChanged(profiles: [DisplayProfile], active: String?)
     /// ⌃⌥⌘L: arrange the workspace on the target display by its next
     /// variant, after the last its first.
     case cycleVariant

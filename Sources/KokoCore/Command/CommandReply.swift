@@ -26,8 +26,12 @@ package struct CommandReply: Equatable, Sendable {
         /// were saved. The client prints only this array.
         case templates([TemplateEntry])
         /// `koko rules`' answer: the app rules and preferred displays of the
-        /// settings. The client prints only this object.
+        /// settings, and each connected display's slot. The client prints
+        /// only this object.
         case rules(RulesListing)
+        /// `koko profile list` and `koko display-rule list`'s answer. The
+        /// client prints only this object.
+        case profiles(ProfilesListing)
         /// What a command that may change the desk did, or would do for a dry run.
         case mutation(Mutation)
         /// A refused or failed request: `ok` is false. `revision` is the
@@ -223,12 +227,61 @@ package struct CommandReply: Equatable, Sendable {
         package let appRules: [AppRule]
         /// By workspace number.
         package let preferredDisplays: [PreferredDisplay]
+        /// Every connected display, in `koko state`'s order.
+        package let displays: [DisplaySlot]
 
-        package init(appRules: [AppRule], preferredDisplays: [Int: DisplayID]) {
+        package init(appRules: [AppRule], preferredDisplays: [Int: DisplayID], displays: [DisplaySlot] = []) {
             self.appRules = appRules
             self.preferredDisplays = preferredDisplays.sorted { $0.key < $1.key }.map {
                 PreferredDisplay(display: $0.value.key, workspace: $0.key)
             }
+            self.displays = displays
+        }
+    }
+
+    /// A connected display's slot, `{"display", "slot", "uuid"}`: `slot` is
+    /// `unclassified` for a display no rule of the active profile matches,
+    /// and `uuid` the CoreGraphics UUID a `--uuid` rule names.
+    package struct DisplaySlot: Equatable, Sendable, Codable {
+        package let display: String
+        package let slot: String
+        package let uuid: String
+
+        package init(display: String, slot: String, uuid: String) {
+            self.display = display
+            self.slot = slot
+            self.uuid = uuid
+        }
+
+        /// Each display of `state`, in reading order, with its slot.
+        package static func all(in state: WorkspaceState) -> [DisplaySlot] {
+            let slots = state.slots
+            return state.displaysInReadingOrder.map {
+                DisplaySlot(display: $0.id.key, slot: slots[$0.id] ?? SlotRule.unclassified, uuid: $0.id.uuid)
+            }
+        }
+    }
+
+    /// The display profiles of the settings, `{"active", "profiles"}`:
+    /// `active` the active profile's name, `null` for none.
+    package struct ProfilesListing: Equatable, Sendable, Codable {
+        package let active: String?
+        /// In the order they were added, each with its rules in order.
+        package let profiles: [DisplayProfile]
+
+        package init(active: String?, profiles: [DisplayProfile]) {
+            self.active = active
+            self.profiles = profiles
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case active, profiles
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(active, forKey: .active)
+            try container.encode(profiles, forKey: .profiles)
         }
     }
 
@@ -317,8 +370,8 @@ package struct CommandReply: Equatable, Sendable {
 
 extension CommandReply: Codable {
     private enum CodingKeys: String, CodingKey {
-        case acted, app, changed, conflict, display, ended, error, messages, ok, pid, ready, revision, rules, state,
-            templates, trust, workspace
+        case acted, app, changed, conflict, display, ended, error, messages, ok, pid, profiles, ready, revision, rules,
+            state, templates, trust, workspace
         case isDryRun = "dryRun"
         case isFocusOnly = "focusOnly"
         case protocolVersion = "protocol"
@@ -387,6 +440,8 @@ extension CommandReply: Codable {
                 outcome = .templates(templates)
             } else if let rules = try container.decodeIfPresent(RulesListing.self, forKey: .rules) {
                 outcome = .rules(rules)
+            } else if let profiles = try container.decodeIfPresent(ProfilesListing.self, forKey: .profiles) {
+                outcome = .profiles(profiles)
             } else {
                 outcome = .ping(
                     Ping(
@@ -433,6 +488,9 @@ extension CommandReply: Codable {
         case .rules(let rules):
             try container.encode(true, forKey: .ok)
             try container.encode(rules, forKey: .rules)
+        case .profiles(let profiles):
+            try container.encode(true, forKey: .ok)
+            try container.encode(profiles, forKey: .profiles)
         case .mutation(let mutation):
             try container.encode(true, forKey: .ok)
             try container.encode(mutation.changed, forKey: .changed)

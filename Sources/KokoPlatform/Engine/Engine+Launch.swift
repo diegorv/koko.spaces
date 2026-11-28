@@ -17,7 +17,8 @@ extension Engine {
     /// Reads the runtime state, then sends the accordion padding of the
     /// settings and `launched` with the state, an observation, the boot
     /// session and the variants of the settings, so the launch lays out
-    /// accordion stacks with that padding, then the settings' app rules.
+    /// accordion stacks with that padding, then the settings' app rules and
+    /// display profiles.
     private func launch() async {
         let launch = await prepareVariantLaunch()
         guard !mirrors.blocked else { return }
@@ -34,6 +35,7 @@ extension Engine {
         // Queued right behind the launch, so no observation comes between
         // them and the launch itself applies no rule.
         sendAppRules()
+        send(profilesEvent)
         mirrors.preparation = nil
     }
 }

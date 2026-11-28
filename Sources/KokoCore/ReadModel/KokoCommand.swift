@@ -111,6 +111,8 @@ package enum KokoCommand {
                 return pretty(templates, named: "templates", warning: warning, status: status)
             case .rules(let rules):
                 return pretty(rules, named: "rules", warning: warning, status: status)
+            case .profiles(let profiles):
+                return pretty(profiles, named: "profiles", warning: warning, status: status)
             case .mutation:
                 return Outcome(output: json ? line : "", error: warning, status: status)
             case .failure(let failure, _, _) where reply.protocolVersion != CommandProtocol.version:

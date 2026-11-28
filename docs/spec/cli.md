@@ -34,10 +34,14 @@ Every command that changes the desk takes `--dry-run`, `--if-rev <revision>` and
 | [`koko variant-delete <name\|n> --yes --workspace <workspace>`](#koko-variant-add-koko-variant-rename-and-koko-variant-delete) | Deletes a variant of a workspace | `removeVariant(_:in:)` | `no_such_workspace`, `ambiguous`, `refused`, `no_such_variant` | 12, explicit-cli 07 |
 | [`koko seat <bundle-id> <n> [--variant <name\|n>] --workspace <workspace>`](#seat-and-unseat) | Seats an app in zone n of a variant of a workspace, with no window | `seatApp(_:zone:variant:in:)` | `no_such_workspace`, `ambiguous`, `refused`, `no_such_variant`, `no_such_zone` | 13, explicit-cli 07 |
 | [`koko unseat <bundle-id> [--variant <name\|n>] --workspace <workspace>`](#seat-and-unseat) | Removes an app's seat in a variant of a workspace | `unseatApp(_:variant:in:)` | `no_such_workspace`, `ambiguous`, `refused`, `no_such_variant` | 13, explicit-cli 07 |
-| [`koko rules`](#koko-rules) | The app rules and preferred displays of the settings | none, a read | `shutting_down` | 11 |
+| [`koko rules`](#koko-rules) | The app rules and preferred displays of the settings, and each connected display's slot | none, a read | `shutting_down` | 11, display-profiles 01 |
 | [`koko rule-set <bundle-id> <workspace> [--switch]`](#koko-rule-set-koko-rule-remove-and-koko-prefer) | A new window of the app joins the numbered workspace, without switching unless `--switch` | `appRulesChanged(rules:preferredDisplays:)`, and a settings write | `no_such_workspace`, `ambiguous`, `refused` | 11 |
 | [`koko rule-remove <bundle-id>`](#koko-rule-set-koko-rule-remove-and-koko-prefer) | Removes the app's rule | `appRulesChanged(rules:preferredDisplays:)`, and a settings write | none | 11 |
 | [`koko prefer <workspace> <display>\|--clear`](#koko-rule-set-koko-rule-remove-and-koko-prefer) | Sets or clears the display a numbered workspace prefers | `appRulesChanged(rules:preferredDisplays:)`, and a settings write | `no_such_workspace`, `ambiguous`, `refused`, `no_such_display` | 11 |
+| [`koko profile list`](#koko-profile-and-koko-display-rule) | The display profiles and the active one | none, a read | `shutting_down` | display-profiles 01 |
+| [`koko profile add\|remove\|use <name>`](#koko-profile-and-koko-display-rule) | Adds a profile with no rules, removes one, or makes one active | `displayProfilesChanged(profiles:active:)`, and a settings write | `usage` (remove, use), `refused` (add) | display-profiles 01 |
+| [`koko display-rule list <profile>`](#koko-profile-and-koko-display-rule) | A profile's slot rules | none, a read | `usage`, `shutting_down` | display-profiles 01 |
+| [`koko display-rule add <profile> <slot> --name <text>\|--uuid <uuid>`, `remove <profile> <slot>`, `add-uuid <profile> <slot> <uuid>`](#koko-profile-and-koko-display-rule) | Adds, removes or extends a slot rule of a profile | `displayProfilesChanged(profiles:active:)`, and a settings write | `usage`, `refused` (add, add-uuid) | display-profiles 01 |
 | [`koko --version`, `koko --help`](#help-and---version-never-connect) | The client's build, and the usage of every command, with koko closed | none | none | 01 |
 
 ## Behaviors
@@ -599,6 +603,18 @@ koko rules
       "workspace" : 3
     }
   ],
+  "displays" : [
+    {
+      "display" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+      "slot" : "built-in",
+      "uuid" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13"
+    },
+    {
+      "display" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+      "slot" : "unclassified",
+      "uuid" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"
+    }
+  ],
   "preferredDisplays" : [
     {
       "display" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
@@ -608,7 +624,7 @@ koko rules
 }
 ```
 
-`appRules` is in settings order (`UserSettings.appRules`, where a new rule goes last), each `{"app","workspace"}` with the app's bundle id, and `"switch" : true` (sorted between them) only for a rule made with `--switch`. `preferredDisplays` is sorted by workspace number, each `{"display","workspace"}` with the display's key, listed whether or not that display is connected. `workspace` is a number, also when no workspace has that number today (the Settings window can name one). With no rule and no preferred display, each list prints as the encoder gives it: `[`, an empty line, then `]` indented.
+`displays` lists every connected display in `koko state`'s order, each `{"display","slot","uuid"}`: its key, its [slot](displays.md#slots-a-display-named-by-the-active-profiles-rules) by the active profile's rules or `"unclassified"`, and its CoreGraphics UUID, so the owner can copy a UUID into `koko display-rule add --uuid`; an empty array before the first launch. `appRules` is in settings order (`UserSettings.appRules`, where a new rule goes last), each `{"app","workspace"}` with the app's bundle id, and `"switch" : true` (sorted between them) only for a rule made with `--switch`. `preferredDisplays` is sorted by workspace number, each `{"display","workspace"}` with the display's key, listed whether or not that display is connected. `workspace` is a number, also when no workspace has that number today (the Settings window can name one). With no rule and no preferred display, each list prints as the encoder gives it: `[`, an empty line, then `]` indented.
 
 The app answers it as a read between two steps of its Engine's loop, from its settings in memory, so it lists a rule a request has just set; it never reads `settings.json`. It needs neither trust nor the first launch. The reply on the wire is `{"app":…,"ok":true,"protocol":1,"rules":{…}}`, and the client prints only the `rules` object; a success prints nothing on standard error. When koko is not running it exits 69, as `ping` does, and once koko is quitting the reply is `shutting_down` (exit 4). `rules` always prints JSON and takes no flag: `koko rules --json`, `--dry-run`, `--if-rev` or an operand is a usage error ("rules takes no arguments: …").
 
@@ -646,6 +662,32 @@ Trust, the first launch and `--if-rev` are checked as for every mutation. `--if-
 A rule moves no open window and focuses nothing: it applies only to the app's new windows (see [app rule](windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace)), and a preferred display is read only when a `--switch` rule's new window opens for a hidden workspace and when a workspace move picks what the display a workspace left shows (ADR-0014); a rule without `--switch` never reads it. To move open windows, an agent reads `koko rules` and runs `koko send --window` for each window whose `bundleId` matches.
 
 Evidence: `Sources/KokoCore/Settings/AppRule.swift` (`rules`), `Sources/KokoCore/Command/CommandParser.swift` (`parseRuleSet`, `parseRuleRemove`, `parsePrefer`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveRuleSet`, `resolveRuleRemove`, `resolvePrefer`), `Sources/KokoPlatform/Engine/Engine+Settings.swift` (`ruleReply`, `takeRuleSettings`), `CommandParserTests."rule-set, rule-remove and prefer take their arguments and the mutation flags"` (`--switch` too), `CommandParserTests."a missing or extra argument, a blank or spaced bundle id, prefer with both or neither of a display and --clear, --display, and any flag or argument on rules are usage errors"`, `CommandResolverTests."rule-set resolves a numbered workspace to the new rules and stores its number"`, `CommandResolverTests."rule-set with the rule it already has gives no events and wroteSettings false"`, `CommandResolverTests."rule-set --switch sets the rule's switch, and rule-set without it clears it"`, `CommandResolverTests."rule-set and prefer refuse an unnumbered workspace, an unknown one and a shared name"`, `CommandResolverTests."rule-remove drops the app's rule, and an app with no rule gives no events"`, `CommandResolverTests."prefer stores the key of the display named and refuses one that is not connected"`, `CommandResolverTests."prefer --clear removes the preference, and a number with none or the same display again gives no events"`, `CommandResolverTests."the rule commands resolve during show all, in build mode and with the name prompt open"`, `CommandResolverTests."the rule commands compute from the settings in the context, not from the state's copy"`, `EngineRequestTests."rule-set writes the app rules once and the core has them when the reply returns"`, `EngineRequestTests."rule-set --switch writes a switch rule that koko rules lists, and rule-set without it clears it"`, `EngineRequestTests."a dry-run rule-set or prefer replies changed true and writes and changes nothing"`, `EngineRequestTests."prefer --clear and rule-remove write their own field once, and a no-op writes nothing"`, `EngineRequestTests."prefer stores the key of the display it resolved"`, `EngineRequestTests."prefer moves the revision; a move with the if-revision from before the prefer is refused"`, `EngineRequestTests."rule-set and rule-remove keep the revision, with a preferred display set"`, `EngineRequestTests."a rule set from the CLI sends the app's next new window to its workspace"`, `EngineRequestTests."rule-set with a stale if-revision is refused and writes nothing"`, `EngineSettingsTests` (the Settings window's setters, unchanged), `EngineRandomSequenceTests` (`koko rule-set`, `koko rule-remove`, `koko prefer`, and the core's lists equal to the settings' after each step)
+
+### koko profile and koko display-rule
+
+`core` · `tested` · `multi-display`
+
+```
+koko profile list
+koko profile add|remove|use <name> [--json] [--dry-run] [--if-rev <revision>]
+koko display-rule list <profile>
+koko display-rule add <profile> <slot> --name <text>|--uuid <uuid> [--json] [--dry-run] [--if-rev <revision>]
+koko display-rule remove <profile> <slot> [--json] [--dry-run] [--if-rev <revision>]
+koko display-rule add-uuid <profile> <slot> <uuid> [--json] [--dry-run] [--if-rev <revision>]
+```
+
+They edit the display profiles of `settings.json` (`profiles`, each `{"name","rules"}` with its rules in creation order, each `{"slot","nameContains","uuids"}`, and `activeProfile`), whose active profile gives each display its [slot](displays.md#slots-a-display-named-by-the-active-profiles-rules).
+
+- `profile list` prints `{"active","profiles"}` pretty-printed with sorted keys, `active` the active profile's name or `null`; `display-rule list <profile>` prints the same object with that profile alone. Both are reads, as `koko rules` is, and take no flag.
+- `profile add` adds a profile with no rules, last; it is not made active, and a name another profile has, ignoring case, is `refused`. `profile use` makes it the active profile. `profile remove` removes it; removing the active profile leaves none active.
+- `display-rule add` adds a rule for `<slot>` last in the profile: `--name <text>` matches a display whose name contains the text, ignoring case, `--uuid <uuid>` one whose UUID it is. Exactly one of the two; a slot the profile has a rule for already is `refused` ("use koko display-rule add-uuid, or remove it first"). `add-uuid` adds a UUID to the slot's rule (a rule may then match by name or by UUID); a UUID it lists already changes nothing. `remove` removes the slot's rule.
+- A UUID must read as one and is stored in capitals, as CoreGraphics gives it (`koko state`'s `displays[].uuid`). A slot name that is blank, holds a `#`, or is `built-in` or `unclassified` is a usage error. Profile and slot names are trimmed and matched without case.
+- An unknown profile, or a slot the profile has no rule for, is the reply's `usage` code (exit 2), with the profiles' names, or the profile's slots, as `choices`. The other usage errors are decided before any connection.
+- The app checks a rule again, since a socket request skips the parser: a `display-rule-add` with neither non-blank `nameContains` nor a `uuid`, and a `uuid` on `display-rule-add` or `display-rule-add-uuid` that does not read as a UUID, are `refused`.
+
+The Engine changes its settings and writes the fields that changed (`profiles`, `activeProfile`) before the core handles `displayProfilesChanged`, as `rule-set` does, so the core has re-classified the displays when the reply returns; no window moves. The reply is `changed: true` when the settings changed, or with `--dry-run` when they would; the revision does not move, since the slot is not in the revision key. A dry run writes nothing.
+
+Evidence: `Sources/KokoCore/Command/ProfileChange.swift`, `Sources/KokoCore/Command/CommandParser.swift` (`parseProfile`, `parseDisplayRule`), `Sources/KokoCore/Command/CommandResolver.swift` (`resolveProfileChange`), `Sources/KokoPlatform/Engine/Engine+Settings.swift` (`profileReply`), `Sources/KokoPlatform/Engine/Engine+ReadModel.swift` (`profiles`, `displayRules`), `CommandParserTests."profile and display-rule take their arguments and the mutation flags"`, `CommandParserTests."a missing subcommand, name, rule or UUID, a reserved slot name and a stray flag are usage errors"`, `CommandRequestTests."profile and display-rule requests encode as one sorted line"`, `ProfileChangeTests`, `SettingsCodecTests."profiles are written with their rules in order, and the active profile by name"`, `EngineProfilesTests."profile and display-rule commands round-trip through settings.json and give the DELL its slot"`, `EngineProfilesTests."an unknown profile or slot is a usage error that changes nothing"`
 
 ### Names of digits only
 
@@ -735,7 +777,7 @@ The JSON code is the contract; the exit code groups codes for shells.
 | --- | --- |
 | 0 | ok, no-op included |
 | 1 | `koko state` fell back to `state.json`, and the file is missing, unreadable or undecodable; `koko log` found no event log or could not read it |
-| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or extra argument, `--name`, `--display`, `--workspace`, `--variant` or `--if-rev` with no value, `--display` on `send`, `zone`, `rename`, `show-all`, `focus` or `focus-display` (whose display is its operand), `focus-display` without a display, a display-scoped command (`switch`, `move-workspace`, `swap`, `delete`, `new`) without `--display` (with `--dry-run` too), a workspace-scoped command (`template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`) without `--workspace` (with `--dry-run` too) or with `--display`, `send` or `zone` without `--window` (with `--dry-run` too), `--window` on `focus`, `move-workspace` or `swap`, `--yes` on any command but `delete` and `variant-delete`, `--overwrite` on any command but `save`, a zone number that is not 1 or more, a `--window` value that is neither `front` nor a key of 1 or more, a blank name for `rename`, `new`, `save`, `variant-add` or `variant-rename`, a bundle id that is empty or holds a whitespace character, `prefer` with both or neither of a display and `--clear`, `--clear` on any command but `prefer`, a flag or operand on `templates` or `rules`, an operand, an unknown flag, a `--last` that is not 1 or more or a `--category` other than `events` or `socket` on `log`, `delete` or `variant-delete` without `--yes` (unless `--dry-run`) |
+| 2 | `usage`, decided before any connection: an unknown command or flag, a missing or extra argument, `--name`, `--display`, `--workspace`, `--variant` or `--if-rev` with no value, `--display` on `send`, `zone`, `rename`, `show-all`, `focus` or `focus-display` (whose display is its operand), `focus-display` without a display, a display-scoped command (`switch`, `move-workspace`, `swap`, `delete`, `new`) without `--display` (with `--dry-run` too), a workspace-scoped command (`template`, `variant`, `save`, `variant-add`, `variant-rename`, `variant-delete`, `seat`, `unseat`) without `--workspace` (with `--dry-run` too) or with `--display`, `send` or `zone` without `--window` (with `--dry-run` too), `--window` on `focus`, `move-workspace` or `swap`, `--yes` on any command but `delete` and `variant-delete`, `--overwrite` on any command but `save`, a zone number that is not 1 or more, a `--window` value that is neither `front` nor a key of 1 or more, a blank name for `rename`, `new`, `save`, `variant-add` or `variant-rename`, a bundle id that is empty or holds a whitespace character, `prefer` with both or neither of a display and `--clear`, `--clear` on any command but `prefer`, a flag or operand on `templates` or `rules`, an operand, an unknown flag, a `--last` that is not 1 or more or a `--category` other than `events` or `socket` on `log`, `delete` or `variant-delete` without `--yes` (unless `--dry-run`), a `profile` or `display-rule` subcommand that is missing or unknown, a blank profile name, a `display-rule add` with both or neither of `--name` and `--uuid`, a UUID that does not read as one, a slot name that is blank, holds a `#` or is `built-in` or `unclassified`; and the app's own `usage` reply for an unknown profile or slot |
 | 3 | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | `not_trusted`, `not_ready`, `refused`, `shutting_down` |
 | 5 | `revision_conflict` |

@@ -38,6 +38,7 @@ package enum KokoCommandHelp {
             ]
         ),
         ("App rules", ["rules", "rule-set", "rule-remove", "prefer"]),
+        ("Display profiles", ["profile", "display-rule"]),
     ]
 
     package static var overview: String {
@@ -518,12 +519,13 @@ package enum KokoCommandHelp {
                   koko unseat com.apple.Safari --workspace 3
                 """),
         "rules": Page(
-            summary: "List app rules and preferred displays as JSON",
+            summary: "List app rules, preferred displays and display slots as JSON",
             usage: "rules",
             details: """
                 Print appRules in Settings order (bundle id and workspace number), and
                 preferredDisplays by workspace number (display key). Rules that switch to the
-                workspace include "switch": true.
+                workspace include "switch": true. displays lists each connected display's key,
+                its slot by the active profile (or "unclassified") and its UUID.
                 """,
             examples: """
                   koko rules
@@ -575,6 +577,39 @@ package enum KokoCommandHelp {
             examples: """
                   koko prefer 3 main
                   koko prefer 3 --clear
+                """),
+        "profile": Page(
+            summary: "List, add, remove or choose a display profile",
+            usage: "profile list | add <name> | remove <name> | use <name> [options]",
+            details: """
+                A profile is a place you work in, with its own slot rules (koko display-rule).
+                list prints the profiles and the active one as JSON. add starts a profile with
+                no rules; use makes it the active profile, whose rules give each display its
+                slot. Removing the active profile leaves none active. Names match without case.
+                An unknown profile is a usage error (exit 2). No window moves.
+                """,
+            examples: """
+                  koko profile add trabalho
+                  koko profile use trabalho
+                """),
+        "display-rule": Page(
+            summary: "Name a display's slot in a profile",
+            usage:
+                "display-rule list <profile> | add <profile> <slot> --name <text>|--uuid <uuid> | remove <profile> <slot> | add-uuid <profile> <slot> <uuid> [options]",
+            details: """
+                A rule names a slot, such as "externo 01", and matches a display whose name
+                contains <text> (without case) or whose UUID is in its list. A UUID match wins
+                over a name match; among equal matches, the rule created first. Two displays
+                matching one rule are "externo 01#0" and "externo 01#1", left to right. The
+                built-in panel is always "built-in". koko state and koko rules print each
+                display's slot, or "unclassified" with its UUID to copy. One rule per slot:
+                add-uuid adds a UUID to it. An unknown profile or slot is a usage error (exit 2).
+                Changing the active profile's rules classifies the displays again; no window moves.
+                """,
+            examples: """
+                  koko display-rule add trabalho "externo 01" --name DELL
+                  koko display-rule add-uuid trabalho "externo 01" 37D8832A-2D66-02CA-B9F7-8F30A301B230
+                  koko display-rule list trabalho
                 """),
     ]
 

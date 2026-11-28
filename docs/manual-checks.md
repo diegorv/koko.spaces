@@ -28,7 +28,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 5. **Keys go only where you mean them.** Before pressing any key, click the window it is for and see that it has the keyboard. On 2026-11-23 a stray ⌃⌥⌘F2 snapped the owner's Chrome.
 6. **Arrangement A** unless a check says otherwise: the MacBook Air main, the AW2724HF above at (-242,-1080) ([MVP 03 scope](decisions/mvp-03-scope.md)). Arrangement B is the AW2724HF main at (0,0) with the MacBook below at (242,1080). Put the displays back in A at the end.
-7. **Reading the desk.** `koko state` (schema 7) prints the displays with `frame` and `visibleFrame`, and every window's `key`, workspace and placement ([koko state](spec/koko-state.md)). A membership snapshot:
+7. **Reading the desk.** `koko state` (schema 8) prints the displays with `frame` and `visibleFrame`, and every window's `key`, workspace and placement ([koko state](spec/koko-state.md)). A membership snapshot:
 
    ```sh
    koko state | jq -S '[.workspaces[] | {number, name, windows: [.windows[].key]}]' > "$B/<name>.json"

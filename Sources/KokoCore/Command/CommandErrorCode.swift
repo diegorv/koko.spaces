@@ -23,6 +23,9 @@ package enum CommandErrorCode: String, Codable, CaseIterable, Sendable {
     case revisionConflict = "revision_conflict"
     /// The request, or the reply, is in a protocol the other side does not speak.
     case protocolMismatch = "protocol_mismatch"
+    /// The request names a profile or a slot that does not exist: the
+    /// app's own usage error, with the exit status of the client's.
+    case usage
 
     /// The exit status `koko` ends with for this code.
     package var exitStatus: Int32 {
@@ -31,6 +34,7 @@ package enum CommandErrorCode: String, Codable, CaseIterable, Sendable {
             .ambiguous:
             3
         case .notTrusted, .notReady, .refused, .shuttingDown: 4
+        case .usage: 2
         case .revisionConflict: 5
         case .protocolMismatch: 69
         }

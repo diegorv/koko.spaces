@@ -1,0 +1,182 @@
+import Foundation
+import KokoCore
+import KokoPlatform
+import Testing
+
+/// `koko profile` and `koko display-rule` from the command line to
+/// `settings.json` and back, and the slots `koko rules` then lists.
+@MainActor
+struct EngineProfilesTests {
+    private let app = "0.4.0 (57)"
+    private let macBook: Display
+    private let dell: Display
+    private let file = FakeRuntimeStateFile(log: CallLog())
+    private let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+
+    init() {
+        var macBook = OwnerDisplays.arrangementA[0]
+        macBook.name = "Built-in Retina Display"
+        macBook.isBuiltIn = true
+        var dell = OwnerDisplays.arrangementA[1]
+        dell.name = "DELL P2725HE"
+        (self.macBook, self.dell) = (macBook, dell)
+    }
+
+    /// A trusted Engine on the MacBook and the DELL whose loop has handled
+    /// its launch, writing its settings to a real `settings.json` in `folder`.
+    private func launchedEngine(settings: UserSettings = UserSettings()) async -> Engine {
+        let disk = LiveSettingsFile(folder: folder)
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [macBook, dell]),
+            windowSystem: FakeWindowSystem(apps: []), runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: FakeScheduler(), pid: 68_444, settings: settings,
+            saveSettings: { try await disk.save($0, fields: $1) })
+        engine.start()
+        await engine.launching?.value
+        _ = await engine.read { _, _ in 0 }
+        return engine
+    }
+
+    /// What `koko <arguments>` asks the running app, as the parser reads it.
+    private func request(_ arguments: [String]) throws -> CommandRequest {
+        guard case .socket(let request, _) = CommandParser.parse(arguments) else {
+            Issue.record("koko \(arguments.joined(separator: " ")) is not a socket request")
+            throw CancellationError()
+        }
+        return request
+    }
+
+    /// The reply to `koko <arguments>`, once its settings write is on disk.
+    private func run(_ arguments: [String], on engine: Engine) async throws -> CommandReply {
+        let reply = await engine.reply(to: try request(arguments), app: app)
+        await engine.settingsWriting?.value
+        return reply
+    }
+
+    private func onDisk() throws -> UserSettings {
+        try SettingsCodec.decode(Data(contentsOf: folder.appending(path: "settings.json")))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `profile and display-rule commands round-trip through settings.json and give the DELL its slot`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+
+        for arguments in [
+            ["profile", "add", "trabalho"], ["profile", "add", "casa"],
+            ["display-rule", "add", "trabalho", "externo 01", "--name", "DELL"],
+            ["display-rule", "add", "trabalho", "externo 02", "--uuid", "aaaaaaaa-0000-4000-8000-000000000001"],
+            ["display-rule", "add-uuid", "trabalho", "externo 02", "AAAAAAAA-0000-4000-8000-000000000002"],
+            ["profile", "use", "trabalho"],
+        ] {
+            let reply = try await run(arguments, on: engine)
+            guard case .mutation(let mutation) = reply.outcome else {
+                Issue.record("koko \(arguments.joined(separator: " ")) replied \(reply.outcome)")
+                return
+            }
+            #expect(mutation.changed)
+        }
+
+        let trabalho = DisplayProfile(
+            name: "trabalho",
+            rules: [
+                SlotRule(slot: "externo 01", nameContains: "DELL"),
+                SlotRule(
+                    slot: "externo 02",
+                    uuids: ["AAAAAAAA-0000-4000-8000-000000000001", "AAAAAAAA-0000-4000-8000-000000000002"]),
+            ])
+        let casa = DisplayProfile(name: "casa")
+        #expect(try onDisk().profiles == [trabalho, casa])
+        #expect(try onDisk().activeProfile == "trabalho")
+        #expect(
+            try await run(["profile", "list"], on: engine).outcome
+                == .profiles(CommandReply.ProfilesListing(active: "trabalho", profiles: [trabalho, casa])))
+        #expect(
+            try await run(["display-rule", "list", "trabalho"], on: engine).outcome
+                == .profiles(CommandReply.ProfilesListing(active: "trabalho", profiles: [trabalho])))
+        #expect(engine.state.slots == [macBook.id: "built-in", dell.id: "externo 01"])
+        guard case .rules(let rules) = try await run(["rules"], on: engine).outcome else {
+            Issue.record("koko rules replied with no rules")
+            return
+        }
+        #expect(
+            rules.displays == [
+                CommandReply.DisplaySlot(display: macBook.id.key, slot: "built-in", uuid: macBook.id.uuid),
+                CommandReply.DisplaySlot(display: dell.id.key, slot: "externo 01", uuid: dell.id.uuid),
+            ])
+
+        for arguments in [
+            ["display-rule", "remove", "trabalho", "externo 01"], ["profile", "remove", "casa"],
+        ] {
+            _ = try await run(arguments, on: engine)
+        }
+        #expect(try onDisk().profiles == [DisplayProfile(name: "trabalho", rules: [trabalho.rules[1]])])
+        #expect(engine.state.slots == [macBook.id: "built-in"])
+        guard case .rules(let unclassified) = try await run(["rules"], on: engine).outcome else { return }
+        #expect(
+            unclassified.displays.last
+                == CommandReply.DisplaySlot(display: dell.id.key, slot: "unclassified", uuid: dell.id.uuid))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the active profile of the settings gives the displays their slots right after launch`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        let engine = await launchedEngine(settings: UserSettings(profiles: [trabalho], activeProfile: "trabalho"))
+        defer { engine.finish() }
+
+        #expect(engine.state.slots == [macBook.id: "built-in", dell.id: "externo 01"])
+    }
+
+    @Test(
+        .timeLimit(.minutes(1)),
+        arguments: [
+            ["profile", "use", "escritorio"], ["profile", "remove", "escritorio"],
+            ["display-rule", "list", "escritorio"],
+            ["display-rule", "add", "escritorio", "externo 01", "--name", "DELL"],
+            ["display-rule", "remove", "trabalho", "externo 09"],
+            ["display-rule", "add-uuid", "trabalho", "externo 09", "AAAAAAAA-0000-4000-8000-000000000001"],
+        ])
+    func `an unknown profile or slot is a usage error that changes nothing`(arguments: [String]) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        let engine = await launchedEngine(settings: UserSettings(profiles: [trabalho], activeProfile: "trabalho"))
+        defer { engine.finish() }
+
+        let reply = try await run(arguments, on: engine)
+
+        guard case .failure(let failure, _, _) = reply.outcome else {
+            Issue.record("koko \(arguments.joined(separator: " ")) replied \(reply.outcome)")
+            return
+        }
+        #expect(failure.code == .usage)
+        #expect(CommandTransportResult.reply(reply).exitStatus == 2)
+        // A known profile with an unknown slot lists its slots, else the profiles.
+        #expect(failure.choices == (arguments.contains("trabalho") ? ["externo 01"] : ["trabalho"]))
+        #expect(engine.settings.profiles == [trabalho])
+        #expect(engine.settings.activeProfile == "trabalho")
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a dry-run profile command replies changed true and changes and writes nothing`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+
+        let reply = try await run(["profile", "add", "trabalho", "--dry-run"], on: engine)
+
+        guard case .mutation(let mutation) = reply.outcome else {
+            Issue.record("a dry run replied \(reply.outcome)")
+            return
+        }
+        #expect(mutation.changed)
+        #expect(mutation.isDryRun)
+        #expect(engine.settings.profiles == [])
+        #expect(engine.state.displayProfiles == [])
+        #expect((try? onDisk())?.profiles ?? [] == [])
+    }
+}

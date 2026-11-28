@@ -53,8 +53,10 @@ Each command that changes the desk also takes `--dry-run`, `--if-rev <revision>`
 - `koko show-all`: bring every window on screen; `koko show-all --off` ends it. Each replies `changed: false` when the view is already that way.
 - While the owner is in build mode, `koko show-all` is refused, and so is `koko new` on another display while the new workspace's name prompt is open: "build mode is on; finish it first (⌃⌥⌘M)". The CLI cannot end build mode; ask the owner to finish it (⌃⌥⌘M, Esc or Done). Commands on other displays leave build mode alone.
 - `koko templates`: the templates and their zones.
-- `koko rules`: the app rules (`appRules`, each an app's bundle id, a workspace number and `"switch": true` for a switch rule) and the preferred displays (`preferredDisplays`, each a workspace number and a display key).
+- `koko rules`: the app rules (`appRules`, each an app's bundle id, a workspace number and `"switch": true` for a switch rule), the preferred displays (`preferredDisplays`, each a workspace number and a display key) and each connected display's slot (`displays`, each a display key, its `slot` or `"unclassified"`, and its `uuid`).
 - `koko rule-set <bundle-id> <workspace> [--switch]`, `koko rule-remove <bundle-id>`: make the app's new windows join a workspace, or stop. Without `--switch` no display switches and nothing is focused: a new window goes to the display that shows the workspace, or is parked with it when it is hidden, and the HUD says "<app> opened in <workspace>" (with "(hidden)"). With `--switch` a display also switches to the workspace and the window takes the keyboard. `rule-set` without `--switch` clears it.
+- `koko profile list`, `koko profile add|remove|use <name>`: the display profiles (places the owner works in, each with its own slot rules) and the active one, whose rules give each display its slot (`displays[].slot` in `koko state`: `"externo 01"`, `"externo 01#0"` for two matching one rule, `"built-in"` for the Mac's panel, or `"unclassified"`). A new profile is not active until `use`.
+- `koko display-rule list <profile>`, `koko display-rule add <profile> <slot> --name <text>|--uuid <uuid>`, `koko display-rule remove <profile> <slot>`, `koko display-rule add-uuid <profile> <slot> <uuid>`: a profile's slot rules. A UUID match wins over a name match; copy a UUID from `displays[].uuid`. An unknown profile or slot is `usage` (exit 2) with the names that exist as `choices`. No window moves, and the revision does not.
 - `koko prefer <workspace> <display>`, `koko prefer <workspace> --clear`: set or clear the display a hidden workspace opens on when a `--switch` rule's new window needs it, and that a move away from that display fills with it. A rule without `--switch` never reads it, and neither does a plain `switch`. `prefer` moves the revision, so `--if-rev` guards it.
 
 ## Rules
@@ -132,7 +134,7 @@ With `--json` every outcome is one JSON object on stdout. An error is `{"ok":fal
 | --- | --- | --- |
 | 0 | done, no-op included (`changed: false`) | |
 | 1 | `koko state` fell back to `state.json` and could not read it, or `koko log` found no event log | |
-| 2 | usage: fix the command line | `usage` |
+| 2 | usage: fix the command line, or name a profile or slot that exists | `usage` |
 | 3 | a selector matches nothing, or a name matches several | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | koko will not do it; `message` says why | `not_trusted`, `not_ready`, `refused`, `shutting_down` |
 | 5 | the desk differs from the one your revision saw: read `conflict.changed` (step 6) | `revision_conflict` |

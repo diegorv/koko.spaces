@@ -20,7 +20,7 @@ package struct LiveDisplayProvider: DisplayProvider {
             let cut = visible.insetTop(by: topInset)
             return Display(
                 id: id, frame: frame, visibleFrame: cut, isMain: screen == main, barTopInset: cut.y - visible.y,
-                name: screen.localizedName)
+                name: screen.localizedName, isBuiltIn: Self.isBuiltIn(screen))
         }
     }
 
@@ -44,6 +44,14 @@ package struct LiveDisplayProvider: DisplayProvider {
         let frames = identified.map { Frame(CoordinateFlip.flip($0.screen.frame, mainDisplayHeight: mainHeight)) }
         let ids = DisplayID.identify(zip(identified, frames).map { (uuid: $0.uuid, frame: $1) })
         return identified.indices.map { (identified[$0].screen, ids[$0], frames[$0]) }
+    }
+
+    /// The screen is the Mac's own panel (`CGDisplayIsBuiltin`).
+    private static func isBuiltIn(_ screen: NSScreen) -> Bool {
+        guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+            return false
+        }
+        return CGDisplayIsBuiltin(CGDirectDisplayID(number.uint32Value)) != 0
     }
 
     /// The screen's CoreGraphics UUID, nil when it reports none.

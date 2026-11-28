@@ -36,9 +36,17 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         /// The name macOS gives the display; a live value, nil, encoded as
         /// `null`, from the file or when macOS gives none.
         package let name: String?
+        /// The display's slot by the active profile's rules
+        /// (`WorkspaceState.slots`), or `unclassified`; a live value, nil,
+        /// encoded as `null`, from the file, which saves neither display
+        /// names nor which panel is built in.
+        package let slot: String?
+        /// The display's CoreGraphics UUID, the `<uuid>` of `id`, which a
+        /// `koko display-rule --uuid` rule names.
+        package let uuid: String
 
         private enum CodingKeys: String, CodingKey {
-            case id, isMain, frame, visibleFrame, activeWorkspace, activeWorkspaceNumber, name
+            case id, isMain, frame, visibleFrame, activeWorkspace, activeWorkspaceNumber, name, slot, uuid
         }
 
         package func encode(to encoder: any Encoder) throws {
@@ -50,6 +58,8 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             try container.encode(activeWorkspace, forKey: .activeWorkspace)
             try container.encode(activeWorkspaceNumber, forKey: .activeWorkspaceNumber)
             try container.encode(name, forKey: .name)
+            try container.encode(slot, forKey: .slot)
+            try container.encode(uuid, forKey: .uuid)
         }
     }
 
@@ -265,7 +275,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
-    package static let currentSchemaVersion = 7
+    package static let currentSchemaVersion = 8
 
     package let schemaVersion: Int
     package let source: Source
@@ -305,11 +315,13 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         focusedDisplay = live == nil ? nil : state.targetDisplay?.key
         ready = state.isLaunched
         showingAll = state.desk.view == .showingAll
+        let slots = state.slots
         displays = state.displaysInReadingOrder.map {
             Display(
                 id: $0.id.key, isMain: $0.isMain, frame: Frame($0.frame), visibleFrame: Frame($0.visibleFrame),
                 activeWorkspace: state.desk.shown[$0.id]?.rawValue,
-                activeWorkspaceNumber: state.shownWorkspace(on: $0.id)?.number, name: live?.displayNames[$0.id])
+                activeWorkspaceNumber: state.shownWorkspace(on: $0.id)?.number, name: live?.displayNames[$0.id],
+                slot: live == nil ? nil : slots[$0.id] ?? SlotRule.unclassified, uuid: $0.id.uuid)
         }
         let configuration = state.currentConfiguration
         workspaces = state.workspaces.map { workspace in

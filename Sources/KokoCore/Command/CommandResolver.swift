@@ -901,6 +901,22 @@ package enum CommandResolver {
         return .success(ruleChange(rules: rules, preferredDisplays: preferredDisplays, to: rules, preferred))
     }
 
+    /// `koko profile` and `koko display-rule`: `change` made to the
+    /// settings' profiles and active profile (`ProfileChange.applied`). It
+    /// reads nothing from the desk and moves no window: the core
+    /// re-classifies the displays when `displayProfilesChanged` arrives,
+    /// sent, and the settings written, exactly when either differs.
+    package static func resolveProfileChange(
+        _ change: ProfileChange, profiles: [DisplayProfile], active: String?
+    ) -> Result<Resolved, CommandReply.Failure> {
+        change.applied(to: profiles, active: active).map { changed in
+            let isChanged = changed.profiles != profiles || changed.active != active
+            return Resolved(
+                events: isChanged ? [.displayProfilesChanged(profiles: changed.profiles, active: changed.active)] : [],
+                resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: isChanged))
+        }
+    }
+
     private static func isBlank(_ app: String) -> Bool {
         app.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }

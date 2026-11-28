@@ -75,6 +75,13 @@ package struct WorkspaceState: Equatable, Sendable {
     /// The preferred display of each numbered workspace, as the last
     /// `appRulesChanged` sent them. Transient, never part of the runtime state.
     package var preferredDisplays: [Int: DisplayID] = [:]
+    /// The display profiles of the settings, as the last
+    /// `displayProfilesChanged` sent them. Transient, never part of the
+    /// runtime state.
+    package var displayProfiles: [DisplayProfile] = []
+    /// The name of the active profile, whose rules give the slots; nil for
+    /// none. Transient, as `displayProfiles` is.
+    package var activeProfile: String?
 
     /// The state before the first `launched` event: no workspace yet.
     package init() {
@@ -103,6 +110,14 @@ package struct WorkspaceState: Equatable, Sendable {
         DisplayConfigurationID(displays: displays.map(\.id))
     }
 
+    /// The slot of each connected display that has one, by the active
+    /// profile's rules (`SlotRule.slots(of:rules:)`). With no active profile
+    /// only the built-in panel has one.
+    package var slots: [DisplayID: String] {
+        let rules = displayProfiles.first { $0.name == activeProfile }?.rules ?? []
+        return SlotRule.slots(of: displays, rules: rules)
+    }
+
     /// After the first `launched` event there is always a workspace.
     package var isLaunched: Bool { !workspaces.isEmpty }
 
@@ -122,7 +137,8 @@ package struct WorkspaceState: Equatable, Sendable {
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
 /// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
 /// `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`,
-/// `accordionPadding`, `appRules` and `preferredDisplays`, which a decoded
+/// `accordionPadding`, `appRules`, `preferredDisplays`, `displayProfiles`
+/// and `activeProfile`, which a decoded
 /// state starts afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {

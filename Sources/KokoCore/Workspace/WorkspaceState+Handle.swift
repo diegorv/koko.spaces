@@ -127,6 +127,10 @@ extension WorkspaceState {
             appRules = rules
             self.preferredDisplays = preferredDisplays
             return []
+        case .displayProfilesChanged(let profiles, let active):
+            displayProfiles = profiles
+            activeProfile = active
+            return []
         case .cycleVariant:
             return cycleVariant()
         case .moveShownWorkspace(let direction):

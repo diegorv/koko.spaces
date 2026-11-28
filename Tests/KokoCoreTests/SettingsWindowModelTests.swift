@@ -197,6 +197,32 @@ struct SettingsWindowModelTests {
         #expect(rows[2].selected == notConnected)
     }
 
+    @Test func `the displays page lists the active profile's slot rules in order, and says when none is active`() {
+        let trabalho = DisplayProfile(
+            name: "trabalho",
+            rules: [
+                SlotRule(slot: "externo 01", nameContains: "DELL"),
+                SlotRule(slot: "externo 02", nameContains: "Portable", uuids: ["AAAA", "BBBB"]),
+            ])
+        let profiles = [
+            DisplayProfile(name: "casa", rules: [SlotRule(slot: "externo 01", nameContains: "LG")]), trabalho,
+        ]
+
+        let active = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, profiles: profiles, activeProfile: "trabalho")
+        let none = SettingsWindowModel(loginItem: .notRegistered, version: version, profiles: profiles)
+
+        #expect(active.slotRulesTitle == "Slots in profile trabalho")
+        #expect(
+            active.slotRules == [
+                SettingsWindowModel.SlotRuleItem(slot: "externo 01", match: "name contains DELL"),
+                SettingsWindowModel.SlotRuleItem(
+                    slot: "externo 02", match: "name contains Portable, or UUID AAAA, BBBB"),
+            ])
+        #expect(none.slotRulesTitle == SettingsWindowModel.noActiveProfileTitle)
+        #expect(none.slotRules == [])
+    }
+
     @Test func `the apps and workspace displays notes, and the switch toggle`() {
         #expect(
             SettingsWindowModel.appsNote

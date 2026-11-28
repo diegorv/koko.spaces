@@ -29,15 +29,21 @@ package struct UserSettings: Equatable, Sendable {
     /// The display each numbered workspace prefers, by number: a hidden
     /// workspace a ruled window opens for is shown there when it is connected.
     package var preferredDisplays: [Int: DisplayID]
+    /// The display profiles, in the order they were added, each with its
+    /// slot rules.
+    package var profiles: [DisplayProfile]
+    /// The name of the profile whose rules give the slots; nil for none.
+    package var activeProfile: String?
 
     /// The built-in settings by default: no border, a width of 3, no inset,
     /// an accordion padding of 30, no templates of your own, today's
-    /// hotkeys, no variants, no app rules, no preferred displays.
+    /// hotkeys, no variants, no app rules, no preferred displays, no profiles.
     package init(
         focusBorderColor: FocusBorderSettings.Color? = nil, focusBorderWidth: Double = FocusBorderSettings.defaultWidth,
         barTopInset: Double = 0, accordionPadding: Double = AccordionPadding.defaultPoints, templates: [Template] = [],
         hotkeys: HotkeySettings = HotkeySettings(), variants: [Int: [VariantDefinition]] = [:],
-        appRules: [AppRule] = [], preferredDisplays: [Int: DisplayID] = [:]
+        appRules: [AppRule] = [], preferredDisplays: [Int: DisplayID] = [:], profiles: [DisplayProfile] = [],
+        activeProfile: String? = nil
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
@@ -48,6 +54,8 @@ package struct UserSettings: Equatable, Sendable {
         self.variants = variants
         self.appRules = appRules
         self.preferredDisplays = preferredDisplays
+        self.profiles = profiles
+        self.activeProfile = activeProfile
     }
 
     /// The border the focus border draws; nil without a colour, so no
@@ -59,11 +67,11 @@ package struct UserSettings: Equatable, Sendable {
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
     /// border width and accordion padding, with the focus border colour, the
     /// bar top inset, your templates (their accordions too), the variants,
-    /// the app rules and the preferred displays kept.
+    /// the app rules, the preferred displays and the profiles kept.
     package var withDefaultsRestored: UserSettings {
         var restored = UserSettings(
             focusBorderColor: focusBorderColor, barTopInset: barTopInset, templates: templates, variants: variants,
-            appRules: appRules, preferredDisplays: preferredDisplays)
+            appRules: appRules, preferredDisplays: preferredDisplays, profiles: profiles, activeProfile: activeProfile)
         restored.variantMirrorReceipt = variantMirrorReceipt
         return restored
     }

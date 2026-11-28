@@ -12,6 +12,16 @@ koko identifies each display by its CoreGraphics UUID, which stays the same when
 
 Evidence: `Sources/KokoCore/Displays/DisplayID.swift:14-27`, `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:22-24`, `DisplayIDTests."two displays that report the same UUID get different ids ordered by position"`, `DisplayIDTests."displays with their own UUIDs all get index 0"`, `DisplayIDTests."displays at the same x are ordered top to bottom"`
 
+### Slots: a display named by the active profile's rules
+
+`core` · `tested` · `multi-display`
+
+A profile (`koko profile`) is a place the owner works in, such as `trabalho` or `casa`, with its own slot rules (`koko display-rule`). A rule names a slot, such as `externo 01`, and matches a display whose name contains its text, ignoring case, or whose UUID is in its list. The active profile's rules classify every connected display: a display whose UUID a rule lists takes the first such rule, in the order the rules were created, else the first rule whose text its name contains. A UUID match therefore wins over a name match. A display whose name is not known yet (macOS may give none, or an empty one, on the first observation) matches only by UUID and is unclassified until a later observation brings the name; koko does not guess it. Two displays matching the same rule are told apart by position, as display ids are: `externo 01#0` left, then `externo 01#1`, and at the same x top before bottom. The Mac's own panel (`CGDisplayIsBuiltin`) is always `built-in`, whatever its name and the rules. A display no rule matches is unclassified and keeps its display key; with no active profile, or a profile with no rules, every display but the built-in panel is unclassified, so a setup with no profile behaves as before.
+
+The same display can take different slots in two profiles (the DELL is `externo 01` in `trabalho` and `externo 03` in another profile); the active profile decides. `koko profile use` sets it by hand; nothing chooses it yet. A slot is a layer over the display id: `DisplayID`, the configuration id and everything keyed by them are unchanged. Changing the profiles or the active profile classifies the connected displays again at once and moves no window. `koko state` prints each display's `slot` (`"unclassified"` for none) and `uuid`; `koko rules` lists the same. Neither the names nor which panel is built in are saved, so from `state.json` the slot is `null`, and the slot is not part of the revision.
+
+Evidence: `Sources/KokoCore/Displays/SlotRule.swift` (`slots(of:rules:)`), `Sources/KokoCore/Displays/DisplayProfile.swift`, `Sources/KokoCore/Workspace/WorkspaceState.swift` (`slots`), `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift` (`displayProfilesChanged`), `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift` (`isBuiltIn`), `Sources/KokoPlatform/Engine/Engine+Launch.swift` (`launch`), `DisplaySlotTests."a monitor whose name contains a rule's text gets its slot, and the built-in panel is built-in"`, `DisplaySlotTests."a monitor whose UUID is in a rule's list takes that rule over a rule its name matches"`, `DisplaySlotTests."two monitors matching one rule are told apart by position"`, `DisplaySlotTests."a monitor with no name yet matches only UUID rules"`, `DisplaySlotTests."the same monitor takes the slot the active profile gives it"`, `DisplaySlotTests."with no rules every monitor but the built-in panel is unclassified"`, `ReadModelTests."each display gives its slot or unclassified live, null from the file, and its UUID from both"`, `EngineProfilesTests."profile and display-rule commands round-trip through settings.json and give the DELL its slot"`. Real monitors were not checked by hand.
+
 ### A display that reports no UUID is ignored
 
 `corner case` · `untested`
@@ -313,6 +323,8 @@ Every behavior above tagged `multi-display` was reviewed for this section.
 | Value | What it controls | Where |
 | --- | --- | --- |
 | `<uuid>#<index>` | Display id string; index orders same-UUID displays left to right, then top to bottom | `Sources/KokoCore/Displays/DisplayID.swift:14-27` |
+| `built-in` | The slot of the Mac's own panel, whatever the rules | `Sources/KokoCore/Displays/SlotRule.swift` (`builtIn`) |
+| `<slot>#<n>` | Displays matching one rule, n by position left to right, then top to bottom | `Sources/KokoCore/Displays/SlotRule.swift` (`slots(of:rules:)`) |
 | Sorted ids joined by `,` | Display configuration id | `Sources/KokoCore/Displays/DisplayConfigurationID.swift:6-8` |
 | First AppKit screen | The main display | `Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:17-19` |
 | Halves | Zone layout every new workspace gets | `Sources/KokoCore/Zones/BuiltInTemplates.swift:7`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:95-103` |

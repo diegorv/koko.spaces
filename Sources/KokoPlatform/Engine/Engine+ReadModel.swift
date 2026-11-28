@@ -14,10 +14,10 @@ extension Engine {
     }
 
     /// The command socket's answer to `request`. `ping`, `state`,
-    /// `templates` and `rules` need no trust and no launch; they read
-    /// through the loop, so readiness and trust always match the revision,
-    /// and `templates` and `rules` see the settings a request before them
-    /// wrote. A command that may change the desk
+    /// `templates`, `rules`, `profiles` and `displayRules` need no trust and
+    /// no launch; they read through the loop, so readiness and trust always
+    /// match the revision, and the settings reads see the settings a request
+    /// before them wrote. A command that may change the desk
     /// goes through `perform(_:)` (`commandReply`). Once the loop's stream
     /// has finished the answer is `shutting_down`.
     package func reply(to request: CommandRequest, app: String) async -> CommandReply {
@@ -142,13 +142,34 @@ extension Engine {
                 CommandResolver.resolvePrefer(
                     workspace: workspace, display: display, rules: rules, preferredDisplays: displays, in: state)
             }
+        case .profile(let change, let isDryRun, let ifRevision):
+            return await profileReply(app: app, change: change, isDryRun: isDryRun, ifRevision: ifRevision)
         case .rules:
-            let rules = await read { _, _ in
+            let rules = await read { state, _ in
                 CommandReply.RulesListing(
-                    appRules: self.settings.appRules, preferredDisplays: self.settings.preferredDisplays)
+                    appRules: self.settings.appRules, preferredDisplays: self.settings.preferredDisplays,
+                    displays: CommandReply.DisplaySlot.all(in: state))
             }
             guard let rules else { return .shuttingDown(app: app) }
             return CommandReply(app: app, outcome: .rules(rules))
+        case .profiles:
+            let profiles = await read { _, _ in
+                CommandReply.ProfilesListing(active: self.settings.activeProfile, profiles: self.settings.profiles)
+            }
+            guard let profiles else { return .shuttingDown(app: app) }
+            return CommandReply(app: app, outcome: .profiles(profiles))
+        case .displayRules(let name):
+            let listing = await read { _, _ -> Result<CommandReply.ProfilesListing, CommandReply.Failure> in
+                ProfileChange.profile(name, in: self.settings.profiles).map {
+                    CommandReply.ProfilesListing(
+                        active: self.settings.activeProfile, profiles: [self.settings.profiles[$0]])
+                }
+            }
+            switch listing {
+            case .success(let listing)?: return CommandReply(app: app, outcome: .profiles(listing))
+            case .failure(let failure)?: return CommandReply(app: app, outcome: .failure(failure))
+            case nil: return .shuttingDown(app: app)
+            }
         case .templates:
             let templates = await read { _, _ in
                 BuiltInTemplates.all.map { CommandReply.TemplateEntry($0, isBuiltIn: true) }

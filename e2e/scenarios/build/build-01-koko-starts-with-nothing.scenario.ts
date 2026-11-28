@@ -164,7 +164,7 @@ export default scenario<Ctx>({
       checks: [
         {
           name: "build01.c2 ready",
-          expect: "koko says ready and trusted within the cap, and koko state is live at schema 7",
+          expect: "koko says ready and trusted within the cap, and koko state is live at schema 8",
           gate: true,
           async judge(t, ctx) {
             const s = await stateOf(t);
@@ -172,8 +172,8 @@ export default scenario<Ctx>({
             if (ctx.ping?.ready !== true || ctx.ping.trust !== "trusted") problems.push(`ping ready ${String(ctx.ping?.ready)}, trust ${ctx.ping?.trust}`);
             if (ctx.unsettled !== null && ctx.unsettled !== undefined) problems.push(ctx.unsettled);
             if ((ctx.readyMs ?? Infinity) > readyCapMs) problems.push(`ready after ${ctx.readyMs} ms`);
-            if (s.source !== "live" || s.schemaVersion !== 7) problems.push(`state source ${s.source}, schema ${s.schemaVersion}`);
-            return verdictOf(problems, { expected: `ready and trusted within ${readyCapMs / 1000} s, then a launched and an observed line; state live, schema 7`, ok: `ready in ${ctx.readyMs} ms`, seenBy: "koko ping, koko state and koko's events log" });
+            if (s.source !== "live" || s.schemaVersion !== 8) problems.push(`state source ${s.source}, schema ${s.schemaVersion}`);
+            return verdictOf(problems, { expected: `ready and trusted within ${readyCapMs / 1000} s, then a launched and an observed line; state live, schema 8`, ok: `ready in ${ctx.readyMs} ms`, seenBy: "koko ping, koko state and koko's events log" });
           },
         },
         {

@@ -304,4 +304,53 @@ struct CommandRequestTests {
     func `a line that is not request JSON is invalid`(line: String) {
         #expect(CommandRequest.decode(line: Data(line.utf8)) == .invalid)
     }
+
+    @Test(arguments: [
+        (CommandRequest.profiles, #"{"command":"profile-list","protocol":1}"#),
+        (.displayRules(profile: "trabalho"), #"{"command":"display-rule-list","profile":"trabalho","protocol":1}"#),
+        (
+            .profile(.add(name: "trabalho"), isDryRun: false, ifRevision: nil),
+            #"{"command":"profile-add","dryRun":false,"name":"trabalho","protocol":1}"#
+        ),
+        (
+            .profile(.remove(name: "casa"), isDryRun: true, ifRevision: nil),
+            #"{"command":"profile-remove","dryRun":true,"name":"casa","protocol":1}"#
+        ),
+        (
+            .profile(.use(name: "casa"), isDryRun: false, ifRevision: "68444:13"),
+            #"{"command":"profile-use","dryRun":false,"ifRevision":"68444:13","name":"casa","protocol":1}"#
+        ),
+        (
+            .profile(
+                .addRule(profile: "trabalho", rule: SlotRule(slot: "externo 01", nameContains: "DELL")),
+                isDryRun: false, ifRevision: nil),
+            #"{"command":"display-rule-add","dryRun":false,"nameContains":"DELL","profile":"trabalho","protocol":1,"slot":"externo 01"}"#
+        ),
+        (
+            .profile(
+                .addRule(
+                    profile: "trabalho",
+                    rule: SlotRule(slot: "externo 02", uuids: ["5E3B2C1A-0F9D-4E8B-A7C6-1D2E3F4A5B6C"])),
+                isDryRun: false, ifRevision: nil),
+            #"{"command":"display-rule-add","dryRun":false,"profile":"trabalho","protocol":1,"slot":"externo 02","uuid":"5E3B2C1A-0F9D-4E8B-A7C6-1D2E3F4A5B6C"}"#
+        ),
+        (
+            .profile(.removeRule(profile: "trabalho", slot: "externo 01"), isDryRun: false, ifRevision: nil),
+            #"{"command":"display-rule-remove","dryRun":false,"profile":"trabalho","protocol":1,"slot":"externo 01"}"#
+        ),
+        (
+            .profile(
+                .addUUID(profile: "trabalho", slot: "externo 01", uuid: "5E3B2C1A-0F9D-4E8B-A7C6-1D2E3F4A5B6C"),
+                isDryRun: false, ifRevision: nil),
+            #"{"command":"display-rule-add-uuid","dryRun":false,"profile":"trabalho","protocol":1,"slot":"externo 01","uuid":"5E3B2C1A-0F9D-4E8B-A7C6-1D2E3F4A5B6C"}"#
+        ),
+    ])
+    func `profile and display-rule requests encode as one sorted line`(request: CommandRequest, expected: String)
+        throws
+    {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
 }

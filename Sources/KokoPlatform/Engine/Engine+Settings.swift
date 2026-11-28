@@ -96,6 +96,34 @@ extension Engine {
         }
     }
 
+    /// `koko profile` and `koko display-rule`, as `ruleReply` runs `rule-set`:
+    /// a real run takes the profiles and the active profile its
+    /// `displayProfilesChanged` carries into the settings and writes the
+    /// ones that differ before the event is handled. A dry run writes nothing.
+    func profileReply(
+        app: String, change: ProfileChange, isDryRun: Bool, ifRevision: String?
+    ) async -> CommandReply {
+        await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { _ in
+            let result = CommandResolver.resolveProfileChange(
+                change, profiles: self.settings.profiles, active: self.settings.activeProfile)
+            if !isDryRun, case .success(let resolved) = result,
+                case .displayProfilesChanged(let profiles, let active)? = resolved.events.first
+            {
+                var fields: Set<SettingsField> = []
+                if profiles != self.settings.profiles { fields.insert(.profiles) }
+                if active != self.settings.activeProfile { fields.insert(.activeProfile) }
+                self.settings.profiles = profiles
+                self.settings.activeProfile = active
+                self.writeSettings(fields)
+            }
+            return result
+        }
+    }
+
+    var profilesEvent: Event {
+        .displayProfilesChanged(profiles: settings.profiles, active: settings.activeProfile)
+    }
+
     /// Sets the settings' app rules and preferred displays and writes the
     /// ones that differ; none differing writes nothing.
     func takeRuleSettings(rules: [AppRule], preferredDisplays: [Int: DisplayID]) {
@@ -138,13 +166,15 @@ extension Engine {
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
     /// border width and accordion padding, applied as each setter applies
     /// its own; the focus border colour, the bar top inset, your templates,
-    /// the variants, the app rules and the preferred displays are kept.
+    /// the variants, the app rules, the preferred displays and the profiles
+    /// are kept.
     /// Those fields are written; the file keeps the others.
     package func restoreDefaults() {
         settings = settings.withDefaultsRestored
         writeSettings(
             Set(SettingsField.allCases).subtracting([
-                .focusBorderColor, .barTopInset, .templates, .variants, .appRules, .preferredDisplays,
+                .focusBorderColor, .barTopInset, .templates, .variants, .appRules, .preferredDisplays, .profiles,
+                .activeProfile,
             ]))
         send(.setAccordionPadding(settings.accordionPadding))
     }

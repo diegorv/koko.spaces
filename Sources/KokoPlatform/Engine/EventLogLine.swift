@@ -60,8 +60,9 @@ package enum EventLogLine {
         case .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
             .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace, .createWorkspace,
             .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion,
-            .setAccordionPadding, .appRulesChanged, .cycleVariant, .moveShownWorkspace, .reorderWorkspace,
-            .renumberWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces, .chooseVariant, .applyVariant,
+            .setAccordionPadding, .appRulesChanged, .displayProfilesChanged, .cycleVariant, .moveShownWorkspace,
+            .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces, .chooseVariant,
+            .applyVariant,
             .gather, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant, .removeVariant,
             .seatApp, .unseatApp, .rename, .showAll, .delete, .quit:
             return .default
@@ -131,6 +132,8 @@ package enum EventLogLine {
         case .setAccordionPadding(let points): "setAccordionPadding \(points)"
         case .appRulesChanged(let rules, let preferredDisplays):
             "appRulesChanged rules \(rules.count) preferred \(describePreferred(preferredDisplays))"
+        case .displayProfilesChanged(let profiles, let active):
+            "displayProfilesChanged profiles \(profiles.count) active \(active == nil ? "none" : "set")"
         case .cycleVariant: "cycleVariant"
         case .moveShownWorkspace(let direction): "moveShownWorkspace \(direction == .next ? "next" : "previous")"
         case .reorderWorkspace(let direction): "reorderWorkspace \(direction == .right ? "right" : "left")"
@@ -178,7 +181,8 @@ package enum EventLogLine {
             .cancelNewWorkspace,
             .setBuildMode,
             .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion, .setAccordionPadding, .appRulesChanged,
-            .cycleVariant, .moveShownWorkspace, .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay,
+            .displayProfilesChanged, .cycleVariant, .moveShownWorkspace, .reorderWorkspace, .renumberWorkspace,
+            .moveWorkspaceToDisplay,
             .swapShownWorkspaces, .chooseVariant,
             .applyVariant, .gather, .addVariant,
             .renameVariant,

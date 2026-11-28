@@ -84,6 +84,15 @@ package enum CommandRequest: Equatable, Sendable {
     case seat(app: String, zone: Int, variant: String?, workspace: String, isDryRun: Bool, ifRevision: String?)
     /// `koko unseat`: as `seat`, with no zone.
     case unseat(app: String, variant: String?, workspace: String, isDryRun: Bool, ifRevision: String?)
+    /// `koko profile list`: the display profiles of the settings and the
+    /// active one; a read, like `rules`.
+    case profiles
+    /// `koko display-rule list`: the rules of the profile named `profile`,
+    /// as typed; a read.
+    case displayRules(profile: String)
+    /// `koko profile add`, `remove` and `use`, and `koko display-rule add`,
+    /// `remove` and `add-uuid`.
+    case profile(ProfileChange, isDryRun: Bool, ifRevision: String?)
 
     /// What the server makes of one request line.
     package enum Decoded: Equatable, Sendable {
@@ -122,7 +131,7 @@ extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
         case bundleId, command, display, gather, ifRevision, into, name, number, off, overwrite, seat, `switch`,
             variant,
-            window, workspace, zone
+            window, workspace, zone, profile, slot, nameContains, uuid
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
@@ -139,6 +148,14 @@ extension CommandRequest: Codable {
         case variantAdd = "variant-add"
         case variantRename = "variant-rename"
         case variantDelete = "variant-delete"
+        case profileList = "profile-list"
+        case profileAdd = "profile-add"
+        case profileRemove = "profile-remove"
+        case profileUse = "profile-use"
+        case displayRuleList = "display-rule-list"
+        case displayRuleAdd = "display-rule-add"
+        case displayRuleRemove = "display-rule-remove"
+        case displayRuleAddUUID = "display-rule-add-uuid"
     }
 
     package init(from decoder: any Decoder) throws {
@@ -291,7 +308,42 @@ extension CommandRequest: Codable {
                 workspace: try container.decode(String.self, forKey: .workspace),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
+        case .profileList: self = .profiles
+        case .displayRuleList: self = .displayRules(profile: try container.decode(String.self, forKey: .profile))
+        case .profileAdd:
+            self = try Self.profile(.add(name: container.decode(String.self, forKey: .name)), in: container)
+        case .profileRemove:
+            self = try Self.profile(.remove(name: container.decode(String.self, forKey: .name)), in: container)
+        case .profileUse:
+            self = try Self.profile(.use(name: container.decode(String.self, forKey: .name)), in: container)
+        case .displayRuleAdd:
+            let rule = SlotRule(
+                slot: try container.decode(String.self, forKey: .slot),
+                nameContains: try container.decodeIfPresent(String.self, forKey: .nameContains),
+                uuids: try container.decodeIfPresent(String.self, forKey: .uuid).map { [$0] } ?? [])
+            self = try Self.profile(
+                .addRule(profile: container.decode(String.self, forKey: .profile), rule: rule), in: container)
+        case .displayRuleRemove:
+            self = try Self.profile(
+                .removeRule(
+                    profile: container.decode(String.self, forKey: .profile),
+                    slot: container.decode(String.self, forKey: .slot)), in: container)
+        case .displayRuleAddUUID:
+            self = try Self.profile(
+                .addUUID(
+                    profile: container.decode(String.self, forKey: .profile),
+                    slot: container.decode(String.self, forKey: .slot),
+                    uuid: container.decode(String.self, forKey: .uuid)), in: container)
         }
+    }
+
+    /// A `profile` request carrying `change` and the line's mutation flags.
+    private static func profile(_ change: ProfileChange, in container: KeyedDecodingContainer<CodingKeys>) throws
+        -> Self
+    {
+        .profile(
+            change, isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+            ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
     }
 
     package func encode(to encoder: any Encoder) throws {
@@ -445,6 +497,39 @@ extension CommandRequest: Codable {
             try container.encode(app, forKey: .bundleId)
             try container.encodeIfPresent(variant, forKey: .variant)
             try container.encode(workspace, forKey: .workspace)
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .profiles: try container.encode(Command.profileList, forKey: .command)
+        case .displayRules(let profile):
+            try container.encode(Command.displayRuleList, forKey: .command)
+            try container.encode(profile, forKey: .profile)
+        case .profile(let change, let isDryRun, let ifRevision):
+            switch change {
+            case .add(let name):
+                try container.encode(Command.profileAdd, forKey: .command)
+                try container.encode(name, forKey: .name)
+            case .remove(let name):
+                try container.encode(Command.profileRemove, forKey: .command)
+                try container.encode(name, forKey: .name)
+            case .use(let name):
+                try container.encode(Command.profileUse, forKey: .command)
+                try container.encode(name, forKey: .name)
+            case .addRule(let profile, let rule):
+                try container.encode(Command.displayRuleAdd, forKey: .command)
+                try container.encode(profile, forKey: .profile)
+                try container.encode(rule.slot, forKey: .slot)
+                try container.encodeIfPresent(rule.nameContains, forKey: .nameContains)
+                try container.encodeIfPresent(rule.uuids.first, forKey: .uuid)
+            case .removeRule(let profile, let slot):
+                try container.encode(Command.displayRuleRemove, forKey: .command)
+                try container.encode(profile, forKey: .profile)
+                try container.encode(slot, forKey: .slot)
+            case .addUUID(let profile, let slot, let uuid):
+                try container.encode(Command.displayRuleAddUUID, forKey: .command)
+                try container.encode(profile, forKey: .profile)
+                try container.encode(slot, forKey: .slot)
+                try container.encode(uuid, forKey: .uuid)
+            }
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         }

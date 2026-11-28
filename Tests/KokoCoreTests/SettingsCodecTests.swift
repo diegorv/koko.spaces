@@ -317,6 +317,47 @@ struct SettingsCodecTests {
         #expect(try SettingsCodec.decode(data) == UserSettings(barTopInset: 30))
     }
 
+    @Test func `profiles are written with their rules in order, and the active profile by name`() throws {
+        let trabalho = DisplayProfile(
+            name: "trabalho",
+            rules: [
+                SlotRule(slot: "externo 01", nameContains: "DELL"),
+                SlotRule(slot: "externo 02", uuids: [Self.external.uuid]),
+            ])
+        let settings = UserSettings(profiles: [trabalho, DisplayProfile(name: "casa")], activeProfile: "trabalho")
+        let expected = try object(
+            Data(
+                #"""
+                {"activeProfile": "trabalho", "profiles": [{"name": "trabalho", "rules": [{"slot": "externo 01", "nameContains": "DELL", "uuids": []}, {"slot": "externo 02", "uuids": ["D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"]}]}, {"name": "casa", "rules": []}]}
+                """#.utf8))
+
+        let encoded = try SettingsCodec.encode(settings)
+
+        #expect(try object(encoded)["profiles"] as? NSArray == expected["profiles"] as? NSArray)
+        #expect(try object(encoded)["activeProfile"] as? String == "trabalho")
+        #expect(try SettingsCodec.decode(encoded) == settings)
+    }
+
+    @Test func `a file without profiles reads none and no active profile`() throws {
+        let settings = try SettingsCodec.decode(Data(#"{"schemaVersion": 1}"#.utf8))
+
+        #expect(settings.profiles == [])
+        #expect(settings.activeProfile == nil)
+    }
+
+    @Test(arguments: [
+        #""profiles": {"name": "trabalho"}, "activeProfile": "trabalho""#,
+        #""profiles": [{"name": "casa"}], "activeProfile": "trabalho""#,
+    ])
+    func `profiles of the wrong type are none, and an active profile no profile has is none`(entry: String) throws {
+        let data = Data(#"{"schemaVersion": 1, "barTopInset": 30, \#(entry)}"#.utf8)
+
+        let settings = try SettingsCodec.decode(data)
+
+        #expect(settings.barTopInset == 30)
+        #expect(settings.activeProfile == nil)
+    }
+
     @Test func `the accordion padding is written and read back, and the schema version stays 1`() throws {
         let encoded = try object(SettingsCodec.encode(UserSettings(accordionPadding: 18)))
 

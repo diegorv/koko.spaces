@@ -73,6 +73,8 @@ package enum CommandParser {
         case "seat": return parseSeat(Array(arguments.dropFirst()))
         case "unseat": return parseUnseat(Array(arguments.dropFirst()))
         case "log": return parseLog(Array(arguments.dropFirst()))
+        case "profile": return parseProfile(Array(arguments.dropFirst()))
+        case "display-rule": return parseDisplayRule(Array(arguments.dropFirst()))
         default: break
         }
         return switch arguments {
@@ -562,6 +564,99 @@ package enum CommandParser {
         let request = CommandRequest.prefer(
             workspace: flags.operands[0], display: flags.operands.count == 2 ? flags.operands[1] : nil,
             isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `profile list`, or `profile add|remove|use <name> [--dry-run] [--if-rev <revision>] [--json]`.
+    /// Whether the profile exists only the app knows.
+    private static func parseProfile(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let rest = Array(arguments.dropFirst())
+        let change: (String) -> ProfileChange
+        switch arguments.first {
+        case "list":
+            guard rest.isEmpty else {
+                return .usage(problem: "profile list takes no arguments: \(rest.joined(separator: " "))")
+            }
+            return .socket(.profiles, json: false)
+        case "add": change = { .add(name: $0) }
+        case "remove": change = { .remove(name: $0) }
+        case "use": change = { .use(name: $0) }
+        default: return .usage(problem: "profile needs list, add, remove or use")
+        }
+        let command = "profile \(arguments[0])"
+        let flags: MutationFlags
+        switch MutationFlags.read(rest, command: command, valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        switch flags.operands.count {
+        case 0: return .usage(problem: "\(command) needs a profile name")
+        case 1: break
+        default: return .usage(problem: "\(command) takes one profile name: \(flags.operands.joined(separator: " "))")
+        }
+        guard !flags.operands[0].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .usage(problem: "\(command) needs a profile name that is not blank")
+        }
+        let request = CommandRequest.profile(
+            change(flags.operands[0]), isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `display-rule list <profile>`, `display-rule add <profile> <slot> --name <text>|--uuid <uuid>`,
+    /// `display-rule remove <profile> <slot>` and `display-rule add-uuid <profile> <slot> <uuid>`,
+    /// each but `list` with `[--dry-run] [--if-rev <revision>] [--json]`. A
+    /// UUID must read as one and is sent in capitals, as CoreGraphics gives
+    /// it; a slot name `ProfileChange.slotNameProblem` refuses is a usage error.
+    private static func parseDisplayRule(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let rest = Array(arguments.dropFirst())
+        let operandCount: Int
+        switch arguments.first {
+        case "list":
+            guard rest.count == 1 else { return .usage(problem: "display-rule list takes one profile name") }
+            return .socket(.displayRules(profile: rest[0]), json: false)
+        case "add", "remove": operandCount = 2
+        case "add-uuid": operandCount = 3
+        default: return .usage(problem: "display-rule needs list, add, remove or add-uuid")
+        }
+        let command = "display-rule \(arguments[0])"
+        let isAdd = arguments[0] == "add"
+        let flags: MutationFlags
+        switch MutationFlags.read(
+            rest, command: command, valueFlags: isAdd ? ["--if-rev", "--name", "--uuid"] : ["--if-rev"])
+        {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        guard flags.operands.count == operandCount else {
+            let wanted = operandCount == 2 ? "a profile and a slot" : "a profile, a slot and a UUID"
+            return .usage(problem: "\(command) takes \(wanted)")
+        }
+        let (profile, slot) = (flags.operands[0], flags.operands[1])
+        if let problem = ProfileChange.slotNameProblem(slot) { return .usage(problem: problem) }
+        let change: ProfileChange
+        switch arguments[0] {
+        case "add":
+            switch (flags.values["--name"], flags.values["--uuid"]) {
+            case (let text?, nil):
+                guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    return .usage(problem: "display-rule add --name needs text that is not blank")
+                }
+                change = .addRule(profile: profile, rule: SlotRule(slot: slot, nameContains: text))
+            case (nil, let text?):
+                guard let uuid = UUID(uuidString: text) else { return .usage(problem: "not a UUID: \(text)") }
+                change = .addRule(profile: profile, rule: SlotRule(slot: slot, uuids: [uuid.uuidString]))
+            default: return .usage(problem: "display-rule add needs --name <text> or --uuid <uuid>, not both")
+            }
+        case "remove": change = .removeRule(profile: profile, slot: slot)
+        default:
+            guard let uuid = UUID(uuidString: flags.operands[2]) else {
+                return .usage(problem: "not a UUID: \(flags.operands[2])")
+            }
+            change = .addUUID(profile: profile, slot: slot, uuid: uuid.uuidString)
+        }
+        let request = CommandRequest.profile(change, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 

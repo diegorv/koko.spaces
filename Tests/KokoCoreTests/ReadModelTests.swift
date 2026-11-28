@@ -121,6 +121,8 @@ struct ReadModelTests {
                       "id" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                       "isMain" : true,
                       "name" : null,
+                      "slot" : null,
+                      "uuid" : "37D8832A-2D66-02CA-B9F7-8F30A301B230",
                       "visibleFrame" : {
                         "height" : 949,
                         "width" : 1512,
@@ -140,6 +142,8 @@ struct ReadModelTests {
                       "id" : "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21#0",
                       "isMain" : false,
                       "name" : null,
+                      "slot" : null,
+                      "uuid" : "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21",
                       "visibleFrame" : {
                         "height" : 1415,
                         "width" : 2560,
@@ -152,7 +156,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : true,
                   "revision" : null,
-                  "schemaVersion" : 7,
+                  "schemaVersion" : 8,
                   "showingAll" : false,
                   "source" : "file",
                   "trust" : null,
@@ -391,7 +395,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : false,
                   "revision" : null,
-                  "schemaVersion" : 7,
+                  "schemaVersion" : 8,
                   "showingAll" : false,
                   "source" : "file",
                   "trust" : null,
@@ -512,6 +516,8 @@ struct ReadModelTests {
                       "id" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
                       "isMain" : true,
                       "name" : null,
+                      "slot" : "unclassified",
+                      "uuid" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13",
                       "visibleFrame" : {
                         "height" : 857,
                         "width" : 1470,
@@ -531,6 +537,8 @@ struct ReadModelTests {
                       "id" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
                       "isMain" : false,
                       "name" : null,
+                      "slot" : "unclassified",
+                      "uuid" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21",
                       "visibleFrame" : {
                         "height" : 1050,
                         "width" : 1920,
@@ -543,7 +551,7 @@ struct ReadModelTests {
                   "pid" : 68444,
                   "ready" : true,
                   "revision" : "68444:13",
-                  "schemaVersion" : 7,
+                  "schemaVersion" : 8,
                   "showingAll" : false,
                   "source" : "live",
                   "trust" : "trusted",
@@ -702,6 +710,8 @@ struct ReadModelTests {
                       "id" : "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",
                       "isMain" : true,
                       "name" : null,
+                      "slot" : null,
+                      "uuid" : "37D8832A-2D66-02CA-B9F7-8F30A301B230",
                       "visibleFrame" : {
                         "height" : 949,
                         "width" : 1512,
@@ -714,7 +724,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : true,
                   "revision" : null,
-                  "schemaVersion" : 7,
+                  "schemaVersion" : 8,
                   "showingAll" : true,
                   "source" : "file",
                   "trust" : null,
@@ -936,6 +946,27 @@ struct ReadModelTests {
         #expect(text.contains(#""name" : null,"#))
         #expect(fileModel.displays.map(\.name) == [nil, nil])
         #expect(ReadModel.revisionKey(of: state).displays.map(\.name) == [nil, nil])
+    }
+
+    @Test func `each display gives its slot or unclassified live, null from the file, and its UUID from both`() throws {
+        var state = arrangementAState
+        state.displays[0].isBuiltIn = true
+        let rule = SlotRule(slot: "externo 01", uuids: [Fixtures.externalID.uuid])
+        _ = state.handle(
+            .displayProfilesChanged(profiles: [DisplayProfile(name: "trabalho", rules: [rule])], active: "trabalho"))
+
+        let liveModel = ReadModel(state: state, appName: appName, live: live)
+        let fileModel = ReadModel(state: state, appName: appName)
+        let unruled = ReadModel(state: arrangementAState, appName: appName, live: live)
+
+        #expect(liveModel.displays.map(\.slot) == ["built-in", "externo 01"])
+        #expect(unruled.displays.map(\.slot) == ["unclassified", "unclassified"])
+        let text = String(decoding: try liveModel.encoded(), as: UTF8.self)
+        #expect(text.contains(#""slot" : "externo 01","#))
+        #expect(text.contains(#""uuid" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21""#))
+        #expect(fileModel.displays.map(\.slot) == [nil, nil])
+        #expect(fileModel.displays.map(\.uuid) == [Fixtures.macBookID.uuid, Fixtures.externalID.uuid])
+        #expect(ReadModel.revisionKey(of: state) == ReadModel.revisionKey(of: arrangementAState))
     }
 
     @Test func `each window carries its CoreGraphics window id and pid, from both sources, outside the revision key`()

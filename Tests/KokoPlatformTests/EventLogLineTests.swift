@@ -293,6 +293,16 @@ struct EventLogLineTests {
                 == "#0 appRulesChanged rules 1 preferred [1:37D8832A#0 3:9C1F04B2#0] queued 0 effects 0")
     }
 
+    @Test func `a profiles change gives the number of profiles and whether one is active, no name`() {
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        #expect(
+            alone(.displayProfilesChanged(profiles: [trabalho], active: "trabalho"))
+                == "#0 displayProfilesChanged profiles 1 active set queued 0 effects 0")
+        #expect(
+            alone(.displayProfilesChanged(profiles: [], active: nil))
+                == "#0 displayProfilesChanged profiles 0 active none queued 0 effects 0")
+    }
+
     @Test func `a template chosen on a display gives the display and the number of its zones`() {
         let halves = Template(name: "Halves", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)])
         #expect(

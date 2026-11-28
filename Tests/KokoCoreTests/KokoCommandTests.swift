@@ -280,13 +280,32 @@ struct KokoCommandTests {
                     outcome: .rules(
                         .init(
                             appRules: [AppRule(app: BundleID(rawValue: "com.tinyspeck.slackmacgap"), workspace: 3)],
-                            preferredDisplays: [4: Fixtures.externalID])))),
+                            preferredDisplays: [4: Fixtures.externalID],
+                            displays: [
+                                CommandReply.DisplaySlot(
+                                    display: Fixtures.macBookID.key, slot: "built-in", uuid: Fixtures.macBookID.uuid),
+                                CommandReply.DisplaySlot(
+                                    display: Fixtures.externalID.key, slot: "unclassified",
+                                    uuid: Fixtures.externalID.uuid),
+                            ])))),
             """
             {
               "appRules" : [
                 {
                   "app" : "com.tinyspeck.slackmacgap",
                   "workspace" : 3
+                }
+              ],
+              "displays" : [
+                {
+                  "display" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0",
+                  "slot" : "built-in",
+                  "uuid" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13"
+                },
+                {
+                  "display" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+                  "slot" : "unclassified",
+                  "uuid" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"
                 }
               ],
               "preferredDisplays" : [
@@ -318,6 +337,9 @@ struct KokoCommandTests {
                   "workspace" : 2
                 }
               ],
+              "displays" : [
+
+              ],
               "preferredDisplays" : [
 
               ]
@@ -330,6 +352,9 @@ struct KokoCommandTests {
             """
             {
               "appRules" : [
+
+              ],
+              "displays" : [
 
               ],
               "preferredDisplays" : [
@@ -482,7 +507,7 @@ struct KokoCommandTests {
         "no_such_workspace": 3, "no_such_display": 3, "no_such_zone": 3, "no_such_template": 3,
         "no_such_variant": 3, "no_such_window": 3, "ambiguous": 3, "not_trusted": 4, "not_ready": 4, "refused": 4,
         "shutting_down": 4, "revision_conflict": 5, "not_running": 69, "not_responding": 69,
-        "protocol_mismatch": 69,
+        "protocol_mismatch": 69, "usage": 2,
     ]
 
     private static let errorResults: [(String, CommandTransportResult)] =

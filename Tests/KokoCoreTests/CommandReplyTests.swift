@@ -134,14 +134,32 @@ struct CommandReplyTests {
     @Test func `a rules reply encodes as one sorted line`() throws {
         let listing = CommandReply.RulesListing(
             appRules: [AppRule(app: BundleID(rawValue: "com.tinyspeck.slackmacgap"), workspace: 3)],
-            preferredDisplays: [4: Fixtures.externalID])
+            preferredDisplays: [4: Fixtures.externalID],
+            displays: [
+                CommandReply.DisplaySlot(
+                    display: Fixtures.externalID.key, slot: "unclassified", uuid: Fixtures.externalID.uuid)
+            ])
         let reply = CommandReply(app: "0.4.0 (57)", outcome: .rules(listing))
 
         let line = try reply.line()
 
         #expect(
             text(line)
-                == #"{"app":"0.4.0 (57)","ok":true,"protocol":1,"rules":{"appRules":[{"app":"com.tinyspeck.slackmacgap","workspace":3}],"preferredDisplays":[{"display":"D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0","workspace":4}]}}"#
+                == #"{"app":"0.4.0 (57)","ok":true,"protocol":1,"rules":{"appRules":[{"app":"com.tinyspeck.slackmacgap","workspace":3}],"displays":[{"display":"D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0","slot":"unclassified","uuid":"D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"}],"preferredDisplays":[{"display":"D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0","workspace":4}]}}"#
+        )
+        #expect(try CommandReply.decode(line: line) == reply)
+    }
+
+    @Test func `a profiles reply encodes as one sorted line, a missing active profile as null`() throws {
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        let reply = CommandReply(
+            app: "0.4.0 (57)", outcome: .profiles(CommandReply.ProfilesListing(active: nil, profiles: [trabalho])))
+
+        let line = try reply.line()
+
+        #expect(
+            text(line)
+                == #"{"app":"0.4.0 (57)","ok":true,"profiles":{"active":null,"profiles":[{"name":"trabalho","rules":[{"nameContains":"DELL","slot":"externo 01","uuids":[]}]}]},"protocol":1}"#
         )
         #expect(try CommandReply.decode(line: line) == reply)
     }

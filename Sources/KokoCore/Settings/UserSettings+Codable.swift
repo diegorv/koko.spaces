@@ -6,7 +6,7 @@ import Foundation
 extension UserSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, accordionPadding, templates, hotkeys,
-            variants, variantMirrorReceipt, appRules, preferredDisplays
+            variants, variantMirrorReceipt, appRules, preferredDisplays, profiles, activeProfile
     }
 
     package init(from decoder: any Decoder) throws {
@@ -38,6 +38,11 @@ extension UserSettings: Codable {
             preferredDisplays: Self.preferredDisplays(
                 (try? container.decodeIfPresent([String: String].self, forKey: .preferredDisplays)) ?? [:]))
         variantMirrorReceipt = try? container.decodeIfPresent(UUID.self, forKey: .variantMirrorReceipt)
+        // A profiles entry that does not decode is none, and an active
+        // profile no profile is named is none, so the displays stay unclassified.
+        profiles = (try? container.decodeIfPresent([DisplayProfile].self, forKey: .profiles)) ?? []
+        let active = try? container.decodeIfPresent(String.self, forKey: .activeProfile)
+        activeProfile = profiles.contains { $0.name == active } ? active : nil
     }
 
     /// The preferred displays of the file's `preferredDisplays` object, from
@@ -68,6 +73,8 @@ extension UserSettings: Codable {
         try container.encode(
             Dictionary(uniqueKeysWithValues: preferredDisplays.map { (String($0.key), $0.value.key) }),
             forKey: .preferredDisplays)
+        try container.encode(profiles, forKey: .profiles)
+        try container.encodeIfPresent(activeProfile, forKey: .activeProfile)
     }
 
     /// `#RRGGBB` when opaque, else `#RRGGBBAA`: what `FocusBorderSettings.color` reads.

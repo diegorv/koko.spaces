@@ -15,13 +15,17 @@ package struct Display: Codable, Equatable, Sendable {
     /// HUD and the CLI's messages; nil when it was not read. Not saved:
     /// every observation brings it.
     package var name: String?
+    /// The display is the Mac's own panel (`CGDisplayIsBuiltin`), whose
+    /// slot is always `built-in`. Not saved, as `name` is not.
+    package var isBuiltIn: Bool = false
 
     private enum CodingKeys: String, CodingKey {
         case id, frame, visibleFrame, isMain
     }
 
     package init(
-        id: DisplayID, frame: Frame, visibleFrame: Frame, isMain: Bool, barTopInset: Double = 0, name: String? = nil
+        id: DisplayID, frame: Frame, visibleFrame: Frame, isMain: Bool, barTopInset: Double = 0, name: String? = nil,
+        isBuiltIn: Bool = false
     ) {
         self.id = id
         self.frame = frame
@@ -29,6 +33,7 @@ package struct Display: Codable, Equatable, Sendable {
         self.isMain = isMain
         self.barTopInset = barTopInset
         self.name = name
+        self.isBuiltIn = isBuiltIn
     }
 
     /// `frame` kept off the bar's band on this display (MVP 03 Issue 24):

@@ -104,6 +104,19 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
+    /// One slot rule of the active profile on the Displays page.
+    package struct SlotRuleItem: Hashable, Sendable {
+        package let slot: String
+        /// How the rule matches: "name contains DELL", "UUID A, B", or both
+        /// joined by ", or".
+        package let match: String
+
+        package init(slot: String, match: String) {
+            self.slot = slot
+            self.match = match
+        }
+    }
+
     /// One row of the Displays page, for a workspace number.
     package struct WorkspaceDisplayItem: Hashable, Sendable {
         package let number: Int
@@ -167,6 +180,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let anyDisplayTitle = "Any display"
     /// A saved preferred display that is not connected.
     package static let notConnectedTitle = "Not connected"
+    /// The slot rules' header while no profile is active.
+    package static let noActiveProfileTitle = "No active profile: koko profile use <name> chooses one"
     package static let restoreDefaultsTitle = "Restore defaults"
     package static let restoreDefaultsDescription =
         "Resets the hotkeys, the focus border width and the accordion padding."
@@ -193,15 +208,23 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// `singleDisplayHint` while fewer than two displays are connected, when
     /// a pick here cannot change where a workspace appears; else nil.
     package let workspaceDisplaysHint: String?
+    /// The header over `slotRules`: the active profile's name, or
+    /// `noActiveProfileTitle`.
+    package let slotRulesTitle: String
+    /// The active profile's rules, in order; none with no active profile.
+    package let slotRules: [SlotRuleItem]
 
     /// `workspaceNames` names the workspaces by number, `appNames` the apps
     /// macOS knows, `connectedDisplays` the displays in the order the
-    /// pop-ups list them, and `displayNames` their macOS names.
+    /// pop-ups list them, and `displayNames` their macOS names. `profiles`
+    /// and `activeProfile` give the slot rules the page lists, read-only:
+    /// `koko display-rule` edits them.
     package init(
         loginItem: LoginItemStatus, version: AppVersion, hotkeys: HotkeySettings = HotkeySettings(),
         unavailableHotkeys: [KeyCombination] = [], appRules: [AppRule] = [], workspaceNames: [Int: String] = [:],
         appNames: [BundleID: String] = [:], preferredDisplays: [Int: DisplayID] = [:],
-        connectedDisplays: [DisplayID] = [], displayNames: [DisplayID: String] = [:]
+        connectedDisplays: [DisplayID] = [], displayNames: [DisplayID: String] = [:], profiles: [DisplayProfile] = [],
+        activeProfile: String? = nil
     ) {
         items =
             switch loginItem {
@@ -245,6 +268,13 @@ package struct SettingsWindowModel: Equatable, Sendable {
             let notConnected = DisplayChoice(display: saved, title: Self.notConnectedTitle)
             return WorkspaceDisplayItem(
                 number: number, title: title, choices: [any] + connected + [notConnected], selected: notConnected)
+        }
+        let profile = profiles.first { $0.name == activeProfile }
+        slotRulesTitle = profile.map { "Slots in profile \($0.name)" } ?? Self.noActiveProfileTitle
+        slotRules = (profile?.rules ?? []).map { rule in
+            let byName = rule.nameContains.map { ["name contains \($0)"] } ?? []
+            let byUUID = rule.uuids.isEmpty ? [] : ["UUID " + rule.uuids.joined(separator: ", ")]
+            return SlotRuleItem(slot: rule.slot, match: (byName + byUUID).joined(separator: ", or "))
         }
     }
 }

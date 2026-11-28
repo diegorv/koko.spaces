@@ -2270,7 +2270,12 @@ struct EngineRequestTests {
         let listed = await engine.reply(to: .rules, app: app)
         #expect(
             listed.outcome
-                == .rules(CommandReply.RulesListing(appRules: [switching], preferredDisplays: [:])))
+                == .rules(
+                    CommandReply.RulesListing(
+                        appRules: [switching], preferredDisplays: [:],
+                        displays: [OwnerDisplays.macBookID, OwnerDisplays.externalID].map {
+                            CommandReply.DisplaySlot(display: $0.key, slot: "unclassified", uuid: $0.uuid)
+                        })))
 
         let cleared = await engine.reply(
             to: .ruleSet(app: chrome.rawValue, workspace: "2", isDryRun: false, ifRevision: nil), app: app)

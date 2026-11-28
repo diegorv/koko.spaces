@@ -398,7 +398,7 @@ struct RandomSequenceTests {
                 let numbers = { (state: WorkspaceState) in Set(state.workspaces.map { [$0.id.rawValue, $0.number] }) }
                 if numbers(state) != numbers(before) { reorders += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
-                .setAccordion, .setAccordionPadding, .appRulesChanged:
+                .setAccordion, .setAccordionPadding, .appRulesChanged, .displayProfilesChanged:
                 break
             }
             if let gone = Self.goneDisplay(namedBy: event, in: before) {
@@ -648,7 +648,8 @@ struct RandomSequenceTests {
                 .applyVariant, .gather, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant,
                 .removeVariant, .seatApp, .unseatApp,
                 .rename, .showAll, .delete, .pointer, .quit,
-                .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .moveShownWorkspace,
+                .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .displayProfilesChanged,
+                .moveShownWorkspace,
                 .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces:
                 break
             }

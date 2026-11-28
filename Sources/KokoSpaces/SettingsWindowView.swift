@@ -8,7 +8,8 @@ import SwiftUI
 /// the page picked in it, whose title is the window's. General has the Launch at login checkbox, the
 /// approval row while one is pending, and Restore defaults; Hotkeys the
 /// hotkeys (recorded and applied at once); Apps the app rules and Displays
-/// each workspace's preferred display (applied from the next observation);
+/// each workspace's preferred display (applied from the next observation)
+/// and the active profile's slot rules;
 /// Appearance the focus border (applied at once), the bar top inset (applied
 /// after a relaunch) and the accordion padding.
 struct SettingsWindowView: View {
@@ -33,7 +34,8 @@ struct SettingsWindowView: View {
                 settings.appRules.compactMap { rule in AppDisplayName.of(rule.app).map { (rule.app, $0) } },
                 uniquingKeysWith: { first, _ in first }),
             preferredDisplays: settings.preferredDisplays,
-            connectedDisplays: engine.state.displaysInReadingOrder.map(\.id), displayNames: LiveDisplayProvider.names())
+            connectedDisplays: engine.state.displaysInReadingOrder.map(\.id), displayNames: LiveDisplayProvider.names(),
+            profiles: settings.profiles, activeProfile: settings.activeProfile)
         NavigationSplitView {
             sidebar(footer: model.footer)
         } detail: {
@@ -90,7 +92,9 @@ struct SettingsWindowView: View {
         case .general: generalSections(model.items)
         case .hotkeys: hotkeysSection(model.hotkeys)
         case .apps: appsSection(model)
-        case .displays: workspaceDisplaysSection(model.workspaceDisplays, hint: model.workspaceDisplaysHint)
+        case .displays:
+            workspaceDisplaysSection(model.workspaceDisplays, hint: model.workspaceDisplaysHint)
+            slotRulesSection(model)
         case .appearance:
             focusBorderSection
             layoutSection
@@ -290,6 +294,15 @@ struct SettingsWindowView: View {
         } footer: {
             if let hint {
                 Text(hint)
+            }
+        }
+    }
+
+    /// The active profile's slot rules, read-only: `koko display-rule` edits them.
+    private func slotRulesSection(_ model: SettingsWindowModel) -> some View {
+        Section(model.slotRulesTitle) {
+            ForEach(model.slotRules, id: \.self) { rule in
+                LabeledContent(rule.slot, value: rule.match)
             }
         }
     }

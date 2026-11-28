@@ -41,7 +41,7 @@ export function settleDerived(state: KokoState): KokoState {
  */
 export function deskState(): KokoState {
   return {
-    schemaVersion: 7,
+    schemaVersion: 8,
     source: "live",
     revision: "68444:13",
     pid: 68444,

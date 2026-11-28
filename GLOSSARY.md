@@ -114,6 +114,14 @@ _Avoid_: preset, profile, snapshot, layout (alone)
 A physical screen, identified by its display id: the CoreGraphics display UUID, which stays the same across replugs, plus an index among connected displays that report the same UUID (ordered by position), so two identical monitors stay apart. Its visible frame excludes the menu bar and the Dock.
 _Avoid_: screen index, monitor (in code)
 
+**Slot**:
+The name a display has in a profile, such as `externo 01`, given by the first of the active profile's slot rules that matches it: by a UUID in the rule's list, else by text its name contains. Two displays matching one rule are `externo 01#0` and `externo 01#1`, by position. The Mac's own panel is always `built-in`; a display no rule matches is unclassified and keeps its display id. A slot is a layer over the display id, never a replacement for it.
+_Avoid_: role, display key (for a slot), monitor name
+
+**Profile**:
+A named place the owner works in, such as `trabalho` or `casa`, owning its slot rules; the active profile's rules give the slots, so a slot means the same thing inside a profile, not across profiles. Workspaces, app rules and everything else stay global. `koko profile use` sets the active one by hand.
+_Avoid_: display configuration (the set of displays connected), environment, setup
+
 **Main display**:
 The display macOS puts the menu bar on first. It is the origin of koko's coordinates and the fallback display.
 _Avoid_: primary screen, built-in display (they are not always the same)

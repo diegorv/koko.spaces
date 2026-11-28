@@ -78,10 +78,10 @@ package enum CommandLogLine {
 
     private static func isRead(_ request: CommandRequest) -> Bool {
         switch request {
-        case .ping, .state, .templates, .rules: true
+        case .ping, .state, .templates, .rules, .profiles, .displayRules: true
         case .switch, .moveWorkspace, .swap, .send, .zone, .focus, .focusDisplay, .rename, .renumber, .delete,
             .showAll, .new, .template, .variant, .save, .ruleSet, .ruleRemove, .prefer, .variantAdd,
-            .variantRename, .variantDelete, .seat, .unseat:
+            .variantRename, .variantDelete, .seat, .unseat, .profile:
             false
         }
     }
@@ -193,6 +193,32 @@ package enum CommandLogLine {
             Parts(
                 name: "unseat", hidden: pair("app", app) + pair("variant", variant) + pair("workspace", workspace),
                 isDryRun: isDryRun, ifRevision: ifRevision)
+        case .profiles: Parts(name: "profile-list")
+        case .displayRules(let profile): Parts(name: "display-rule-list", hidden: pair("profile", profile))
+        case .profile(let change, let isDryRun, let ifRevision):
+            switch change {
+            case .add(let name):
+                Parts(name: "profile-add", hidden: pair("name", name), isDryRun: isDryRun, ifRevision: ifRevision)
+            case .remove(let name):
+                Parts(name: "profile-remove", hidden: pair("name", name), isDryRun: isDryRun, ifRevision: ifRevision)
+            case .use(let name):
+                Parts(name: "profile-use", hidden: pair("name", name), isDryRun: isDryRun, ifRevision: ifRevision)
+            case .addRule(let profile, let rule):
+                Parts(
+                    name: "display-rule-add", words: rule.nameContains == nil ? ["uuid"] : ["name"],
+                    hidden: pair("profile", profile) + pair("slot", rule.slot) + pair("name", rule.nameContains)
+                        + pair("uuid", rule.uuids.first),
+                    isDryRun: isDryRun, ifRevision: ifRevision)
+            case .removeRule(let profile, let slot):
+                Parts(
+                    name: "display-rule-remove", hidden: pair("profile", profile) + pair("slot", slot),
+                    isDryRun: isDryRun, ifRevision: ifRevision)
+            case .addUUID(let profile, let slot, let uuid):
+                Parts(
+                    name: "display-rule-add-uuid",
+                    hidden: pair("profile", profile) + pair("slot", slot) + pair("uuid", uuid), isDryRun: isDryRun,
+                    ifRevision: ifRevision)
+            }
         }
     }
 
@@ -201,7 +227,7 @@ package enum CommandLogLine {
     private static func outcome(of reply: CommandReply) -> [String] {
         switch reply.outcome {
         case .ping(let ping): ["ok", "rev", ping.revision]
-        case .state, .templates, .rules: ["ok"]
+        case .state, .templates, .rules, .profiles: ["ok"]
         case .mutation(let mutation):
             ["ok"] + (mutation.changed ? ["changed"] : []) + ["rev", mutation.revision]
                 + pair("display", mutation.display) + acted(mutation.acted)
@@ -220,7 +246,7 @@ package enum CommandLogLine {
     /// The selectors, names and messages of a reply, as typed or written.
     private static func hidden(of reply: CommandReply) -> [String] {
         switch reply.outcome {
-        case .ping, .state, .templates, .rules: []
+        case .ping, .state, .templates, .rules, .profiles: []
         case .mutation(let mutation):
             (mutation.messages.isEmpty ? [] : ["message", mutation.messages.joined(separator: " / ")])
                 + pair("created", mutation.workspace?.name) + pair("ws name", mutation.acted.workspace?.name)
