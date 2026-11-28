@@ -13,7 +13,7 @@ The owner's day, from their AeroSpace setup (`~/dotfiles/aerospace/.aerospace.to
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Notes:**
 
@@ -44,3 +44,4 @@ The owner's day, from their AeroSpace setup (`~/dotfiles/aerospace/.aerospace.to
 - [ ] `python3 -m py_compile` passes on every changed script, and the typecheck check and the full suite pass.
 
 ## Comments
+- 2026-11-28: closed as wontfix by the owner and moved to `.scratch/outdated/`, so mvp-03-multi-display could be archived.

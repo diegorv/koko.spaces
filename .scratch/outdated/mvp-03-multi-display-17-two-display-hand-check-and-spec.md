@@ -8,7 +8,7 @@ First, before this Issue is launched, the owner runs the checks under "Checks to
 
 **Blocked by:** 15, 16, 18, 19, 20, 21, 22, 23, 24, 25
 
-**Status:** ready-for-human
+**Status:** wontfix
 
 **Notes:**
 
@@ -61,3 +61,4 @@ First, before this Issue is launched, the owner runs the checks under "Checks to
 - [ ] The typecheck check and the full suite pass.
 
 ## Comments
+- 2026-11-28: closed as wontfix by the owner and moved to `.scratch/outdated/`, so mvp-03-multi-display could be archived.
