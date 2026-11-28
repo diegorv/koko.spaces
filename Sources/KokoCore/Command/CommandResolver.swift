@@ -897,12 +897,7 @@ package enum CommandResolver {
         }
         var changed = profiles
         if let slot {
-            let rules = profiles[index].rules
-            var known = [SlotRule.builtIn] + rules.map(\.slot)
-            let connected = SlotRule.slots(of: state.displays, rules: rules)
-            for display in state.displaysInReadingOrder {
-                if let slot = connected[display.id], !known.contains(slot) { known.append(slot) }
-            }
+            let known = SlotRule.preferable(rules: profiles[index].rules, displays: state.displaysInReadingOrder)
             let typed = slot.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let match = known.first(where: { $0.caseInsensitiveCompare(typed) == .orderedSame }) else {
                 return .failure(

@@ -127,6 +127,19 @@ extension Engine {
         return failure.message
     }
 
+    /// The Settings window's preferred-slot picker for the workspace
+    /// numbered `number`: `koko prefer <number> <slot>`, or `--clear` for a
+    /// nil `slot`, on the path the CLI takes (`profileReply` with
+    /// `resolvePrefer`). Returns the refusal's message, as `changeProfile` does.
+    package func setPreferredSlot(_ slot: String?, for number: Int) async -> String? {
+        let reply = await profileReply(app: "", isDryRun: false, ifRevision: nil) { state, profiles, active in
+            CommandResolver.resolvePrefer(
+                workspace: String(number), slot: slot, profiles: profiles, active: active, in: state)
+        }
+        guard case .failure(let failure, _, _) = reply.outcome else { return nil }
+        return failure.message
+    }
+
     var profilesEvent: Event {
         .displayProfilesChanged(profiles: settings.profiles, active: settings.activeProfile)
     }

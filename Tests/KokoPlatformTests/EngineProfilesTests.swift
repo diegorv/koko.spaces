@@ -480,4 +480,93 @@ struct EngineProfilesTests {
         #expect(engine.settings.profiles == [pessoal])
         #expect(!FileManager.default.fileExists(atPath: settingsFile.path))
     }
+
+    // MARK: Preferred slots in the window
+
+    /// The Settings window's preferred-slot picker, once its settings write is on disk.
+    private func prefer(_ slot: String?, for number: Int, on engine: Engine) async -> String? {
+        let refusal = await engine.setPreferredSlot(slot, for: number)
+        await engine.settingsWriting?.value
+        return refusal
+    }
+
+    /// pessoal, active, naming the AW2724HF `externo 01`, on the MacBook
+    /// and the AW2724HF, with a third workspace made so `koko prefer 3` has one.
+    private func engineWithThreeWorkspaces() async throws -> (Engine, DisplayProfile) {
+        let pessoal = DisplayProfile(name: "pessoal", rules: [SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
+        let engine = await launchedEngine(
+            settings: UserSettings(profiles: [pessoal], activeProfile: "pessoal"), displays: [macBook, aw2724hf])
+        await engine.process(.newWorkspace)
+        try #require(engine.state.workspaces.contains { $0.number == 3 })
+        return (engine, pessoal)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `setting workspace 3 to externo 01 in the window writes what koko prefer writes, and None removes it`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (engine, pessoal) = try await engineWithThreeWorkspaces()
+        defer { engine.finish() }
+
+        #expect(await prefer("externo 01", for: 3, on: engine) == nil)
+
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: settingsFile)) as? [String: Any]
+        let written = try #require((json?["profiles"] as? [[String: Any]])?.first)
+        #expect(written["name"] as? String == "pessoal")
+        #expect(written["preferredDisplays"] as? [String: String] == ["3": "externo 01"])
+        #expect(engine.state.preferredSlots == [3: "externo 01"])
+        #expect(windowModel(of: engine).workspaceDisplays[2].preferredSlot == "externo 01")
+        let byWindow = try onDisk().profiles
+        _ = try await run(["prefer", "3", "--clear"], on: engine)
+        _ = try await run(["prefer", "3", "externo 01"], on: engine)
+        #expect(try onDisk().profiles == byWindow)
+
+        #expect(await prefer(nil, for: 3, on: engine) == nil)
+
+        #expect(try onDisk().profiles == [pessoal])
+        #expect(engine.state.preferredSlots == [:])
+        #expect(windowModel(of: engine).workspaceDisplays[2].preferredSlot == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a slot the active profile does not have is refused in the window with the CLI's text and writes nothing`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (engine, pessoal) = try await engineWithThreeWorkspaces()
+        defer { engine.finish() }
+        // The launch writes the settings; with the file gone, any later write shows.
+        await engine.settingsWriting?.value
+        try FileManager.default.removeItem(at: settingsFile)
+
+        let refusal = await prefer("externo 09", for: 3, on: engine)
+
+        guard case .failure(let failure, _, _) = try await run(["prefer", "3", "externo 09"], on: engine).outcome
+        else {
+            Issue.record("koko prefer 3 \"externo 09\" was not refused")
+            return
+        }
+        #expect(refusal == failure.message)
+        #expect(refusal == "pessoal has no slot externo 09")
+        #expect(engine.settings.profiles == [pessoal])
+        #expect(!FileManager.default.fileExists(atPath: settingsFile.path))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `with no active profile the window's preference is refused as koko prefer refuses it`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let engine = await launchedEngine(settings: UserSettings(profiles: [DisplayProfile(name: "pessoal")]))
+        defer { engine.finish() }
+
+        let refusal = await prefer("built-in", for: 1, on: engine)
+
+        guard case .failure(let failure, _, _) = try await run(["prefer", "1", "built-in"], on: engine).outcome else {
+            Issue.record("koko prefer 1 built-in was not refused")
+            return
+        }
+        #expect(refusal == failure.message)
+        #expect(refusal == "no active profile; koko profile use <name> chooses one")
+        #expect(engine.settings.profiles == [DisplayProfile(name: "pessoal")])
+    }
 }

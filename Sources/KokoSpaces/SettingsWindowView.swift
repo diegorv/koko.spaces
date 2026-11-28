@@ -10,7 +10,7 @@ import SwiftUI
 /// hotkeys (recorded and applied at once); Apps the app rules and Displays
 /// the connected displays (following the Engine's state live, an
 /// unclassified one named as `koko display-rule add` does), each
-/// workspace's preferred display (applied from the next observation);
+/// workspace's preferred display (set as `koko prefer` does);
 /// Profiles the active profile's picker, the profiles (added and removed as
 /// `koko profile` does) and the active profile's slot rules (added and
 /// removed as `koko display-rule` does), following the Engine's settings
@@ -332,20 +332,51 @@ struct SettingsWindowView: View {
         }
     }
 
-    /// One row per workspace number with its preferred slot, read-only:
-    /// `koko prefer` sets it.
+    /// One row per workspace number with a picker of its preferred slot:
+    /// choosing a slot is `koko prefer <number> <slot>`, "None" `--clear`.
+    /// With no active profile the pickers are disabled and the footer says why.
     private func workspaceDisplaysSection(_ rows: [SettingsWindowModel.WorkspaceDisplayItem], hint: String?)
         -> some View
     {
         Section {
             ForEach(rows, id: \.number) { row in
-                LabeledContent(row.title, value: row.slot)
+                Picker(
+                    row.title,
+                    selection: Binding(
+                        get: { row.preferredSlot },
+                        set: { picked in prefer(picked, for: row.number) })
+                ) {
+                    ForEach(row.slots, id: \.self) { slot in
+                        Text(slot ?? SettingsWindowModel.noPreferenceTitle).tag(slot)
+                    }
+                }
+                .disabled(row.disabledReason != nil)
+                .help(row.disabledReason ?? "")
+                profileRefusalText(for: .prefer(row.number))
             }
         } header: {
             note
         } footer: {
-            if let hint {
-                Text(hint)
+            let reason = rows.first?.disabledReason
+            if reason != nil || hint != nil {
+                VStack(alignment: .leading) {
+                    if let reason {
+                        Text(reason)
+                    }
+                    if let hint {
+                        Text(hint)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Clears the last refusal and sets `number`'s preferred slot; a refusal shows under its row.
+    private func prefer(_ slot: String?, for number: Int) {
+        profileRefusal = nil
+        Task {
+            if let message = await engine.setPreferredSlot(slot, for: number) {
+                profileRefusal = ProfileRefusal(control: .prefer(number), message: message)
             }
         }
     }
@@ -360,6 +391,8 @@ struct SettingsWindowView: View {
         case addRule
         /// A slot rule's remove button, by its slot.
         case removeRule(String)
+        /// A workspace number's preferred-slot picker.
+        case prefer(Int)
     }
 
     /// A profile change the Engine refused, shown under the control that

@@ -65,6 +65,19 @@ package struct SlotRule: Codable, Equatable, Sendable {
         return slots
     }
 
+    /// The slots a workspace may prefer in a profile with `rules`, which
+    /// `koko prefer` accepts and the Settings window offers: `built-in`, the
+    /// rules' slots in order, then each of `displays`' slots (`externo
+    /// 01#1`), in the order given, that is not already listed.
+    package static func preferable(rules: [SlotRule], displays: [Display]) -> [String] {
+        var known = [builtIn] + rules.map(\.slot)
+        let connected = slots(of: displays, rules: rules)
+        for display in displays {
+            if let slot = connected[display.id], !known.contains(slot) { known.append(slot) }
+        }
+        return known
+    }
+
     /// The index in `rules` of the rule `display` matches: by UUID first, then by name.
     private static func rule(for display: Display, in rules: [SlotRule]) -> Int? {
         if let byUUID = rules.firstIndex(where: { $0.uuids.contains(display.id.uuid) }) { return byUUID }

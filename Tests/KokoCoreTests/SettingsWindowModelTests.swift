@@ -484,4 +484,85 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.addRuleButtonTitle == "Add")
         #expect(SettingsWindowModel.removeRuleLabel("externo 01") == "Remove externo 01")
     }
+
+    // MARK: Preferred slots
+
+    @Test func `with pessoal active each row offers None, built-in and externo 01 and shows its preference`() {
+        var preferring = pessoal
+        preferring.preferredDisplays = [2: "externo 01", 3: "built-in"]
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [preferring], activeProfile: "pessoal")
+
+        #expect(model.workspaceDisplays.allSatisfy { $0.slots == [nil, "built-in", "externo 01"] })
+        #expect(model.workspaceDisplays.prefix(3).map(\.preferredSlot) == [nil, "externo 01", "built-in"])
+        #expect(model.workspaceDisplays.prefix(3).map(\.slot) == ["None", "externo 01", "built-in"])
+        #expect(model.workspaceDisplays.allSatisfy { $0.disabledReason == nil })
+    }
+
+    @Test func `the picker lists the slots koko prefer accepts, a connected display's own after the rules'`() {
+        let profile = DisplayProfile(
+            name: "trabalho",
+            rules: [SlotRule(slot: "sala", nameContains: "LG"), SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
+        let frame = Frame(x: 1470, y: 0, width: 1920, height: 1080)
+        let second = Display(
+            id: DisplayID(uuid: "AAAAAAAA-0000-4000-8000-000000000001", index: 0), frame: frame,
+            visibleFrame: frame, isMain: false)
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version,
+            connectedDisplays: Self.named(Fixtures.arrangementA + [second]), profiles: [profile],
+            activeProfile: "trabalho")
+
+        #expect(
+            model.workspaceDisplays.first?.slots == [
+                nil, "built-in", "sala", "externo 01", "externo 01#0", "externo 01#1",
+            ])
+    }
+
+    @Test func `the pickers follow the active profile's slots and preferences`() {
+        let profiles = [
+            DisplayProfile(
+                name: "casa", rules: [SlotRule(slot: "sala", nameContains: "AW2724HF")], preferredDisplays: [2: "sala"]),
+            DisplayProfile(
+                name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "AW2724HF")],
+                preferredDisplays: [3: "built-in"]),
+        ]
+        func model(_ active: String) -> SettingsWindowModel {
+            SettingsWindowModel(
+                loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+                profiles: profiles, activeProfile: active)
+        }
+
+        #expect(model("casa").workspaceDisplays.allSatisfy { $0.slots == [nil, "built-in", "sala"] })
+        #expect(model("casa").workspaceDisplays.prefix(3).map(\.preferredSlot) == [nil, "sala", nil])
+        #expect(model("trabalho").workspaceDisplays.allSatisfy { $0.slots == [nil, "built-in", "externo 01"] })
+        #expect(model("trabalho").workspaceDisplays.prefix(3).map(\.preferredSlot) == [nil, nil, "built-in"])
+    }
+
+    @Test func `a stored preference no slot of the active profile has still shows in its row`() {
+        var preferring = pessoal
+        preferring.preferredDisplays = [4: "externo 02"]
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [preferring], activeProfile: "pessoal")
+
+        #expect(model.workspaceDisplays[3].slots == [nil, "built-in", "externo 01", "externo 02"])
+        #expect(model.workspaceDisplays[3].preferredSlot == "externo 02")
+        #expect(model.workspaceDisplays[2].slots == [nil, "built-in", "externo 01"])
+    }
+
+    @Test func `with no active profile the workspace rows are disabled with their reason`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [pessoal])
+
+        #expect(
+            model.workspaceDisplays.allSatisfy {
+                $0.disabledReason == SettingsWindowModel.noActivePreferenceReason && $0.preferredSlot == nil
+            })
+        #expect(model.workspaceDisplays.allSatisfy { $0.slots == [nil] })
+        #expect(
+            SettingsWindowModel.noActivePreferenceReason
+                == "No active profile. Choose one on the Profiles page to set a preferred slot.")
+    }
 }

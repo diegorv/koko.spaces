@@ -179,20 +179,33 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
-    /// One row of the Displays page, for a workspace number, read-only:
-    /// `koko prefer` sets the preference.
+    /// One row of the Displays page, for a workspace number: a picker of the
+    /// slot it prefers, which `koko prefer` sets.
     package struct WorkspaceDisplayItem: Hashable, Sendable {
         package let number: Int
         /// As the Apps page's workspace picker shows the number.
         package let title: String
-        /// The slot the number prefers in the active profile, else `noPreferenceTitle`.
-        package let slot: String
+        /// The slot the number prefers in the active profile; nil for none.
+        package let preferredSlot: String?
+        /// The picker's choices, nil (`noPreferenceTitle`) first, then the
+        /// slots `koko prefer` accepts (`SlotRule.preferable`), then
+        /// `preferredSlot` when it is none of them, so the row still shows it.
+        package let slots: [String?]
+        /// Why the picker is disabled, its help text; nil while it is enabled.
+        package let disabledReason: String?
 
-        package init(number: Int, title: String, slot: String) {
+        package init(
+            number: Int, title: String, preferredSlot: String?, slots: [String?], disabledReason: String? = nil
+        ) {
             self.number = number
             self.title = title
-            self.slot = slot
+            self.preferredSlot = preferredSlot
+            self.slots = slots
+            self.disabledReason = disabledReason
         }
+
+        /// `preferredSlot`, else `noPreferenceTitle`.
+        package var slot: String { preferredSlot ?? SettingsWindowModel.noPreferenceTitle }
     }
 
     package static let launchAtLoginTitle = "Launch at login"
@@ -239,6 +252,9 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let singleDisplayHint = "Only one display is connected, so every workspace opens on it."
     /// A workspace number with no preferred slot.
     package static let noPreferenceTitle = "None"
+    /// The help text of the preferred-slot pickers, and their footer, while no profile is active.
+    package static let noActivePreferenceReason =
+        "No active profile. Choose one on the Profiles page to set a preferred slot."
     /// The slot rules' header while no profile is active.
     package static let noActiveProfileTitle = "No active profile: koko profile use <name> chooses one"
     package static let profilesNote =
@@ -360,8 +376,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// macOS knows, and `connectedDisplays` the connected displays, in
     /// reading order (`WorkspaceState.displaysInReadingOrder`, as `koko
     /// state` lists them). `profiles` and `activeProfile` give the profiles,
-    /// the slot rules, the displays' slots and the preferred slots the pages
-    /// list; the preferred slots read-only: `koko prefer` edits them.
+    /// the slot rules, the displays' slots, the preferred slots the pages
+    /// list and the slots a workspace may prefer.
     package init(
         loginItem: LoginItemStatus, version: AppVersion, hotkeys: HotkeySettings = HotkeySettings(),
         unavailableHotkeys: [KeyCombination] = [], appRules: [AppRule] = [], workspaceNames: [Int: String] = [:],
@@ -401,9 +417,14 @@ package struct SettingsWindowModel: Equatable, Sendable {
         let profile = profiles.first { $0.name == activeProfile }
         self.profiles = profiles.map { ProfileItem(name: $0.name, ruleCount: $0.rules.count) }
         self.activeProfile = profile?.name
+        let preferable = profile.map { SlotRule.preferable(rules: $0.rules, displays: connectedDisplays) } ?? []
         workspaceDisplays = zip(AppRule.numbers, titles).map { number, title in
-            WorkspaceDisplayItem(
-                number: number, title: title, slot: profile?.preferredDisplays[number] ?? Self.noPreferenceTitle)
+            let preferred = profile?.preferredDisplays[number]
+            let unknown = preferred.map { preferable.contains($0) ? [] : [$0] } ?? []
+            return WorkspaceDisplayItem(
+                number: number, title: title, preferredSlot: preferred,
+                slots: [nil] + (preferable + unknown).map(Optional.some),
+                disabledReason: profile == nil ? Self.noActivePreferenceReason : nil)
         }
         slotRulesTitle = profile.map { "Slots in profile \($0.name)" } ?? Self.noActiveProfileTitle
         slotRules = (profile?.rules ?? []).map { rule in

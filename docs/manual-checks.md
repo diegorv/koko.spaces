@@ -499,3 +499,33 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Record:** what the dialog, the rows and the help texts showed after each step, in the Comments of settings-profiles-ui Issue 03.
 
 **Last done:** never.
+
+## 15. Preferred slots in the Settings window
+
+**Why by hand:** the SwiftUI view has no unit test, and the pickers following a change made elsewhere needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+
+**Points here:** [settings-profiles-ui Issue 04](../.scratch/settings-profiles-ui/issues/04-preferred-slot-picker.md) criterion 4; [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 15").
+
+**Setup:** arrangement A, with an active profile whose slot rules give the AW2724HF a slot. Note the profile with `koko profile list`, and the preferences and slots with `koko rules`. Workspace 2 exists and no workspace has the number 9 (`koko state`). No profile named `check15` exists.
+
+**Steps:**
+
+1. Open koko's menu › Settings… › Displays, and compare the workspace rows with `koko rules`.
+2. Open workspace 2's picker and read its choices; choose `built-in`. Then run `koko rules`.
+3. With the window open, run `koko prefer 2 --clear` in a terminal.
+4. Choose `built-in` in the "Workspace 9" row's picker.
+5. Run `koko profile add check15 && koko profile use check15`, and open workspace 2's picker.
+6. Leave no profile active: `koko profile remove check15`. Hover over a picker and read the section's footer. Then run `koko profile use <the profile noted in Setup>`, and put workspace 2's noted preference back with `koko prefer 2 <slot>` (or `--clear` if it had none).
+
+**Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
+
+- In step 1 each row shows the slot `koko rules` lists for its number, else "None", and the workspace section has no footer: no text and no blank gap below its last row.
+- In step 2 the choices are "None", `built-in`, the profile's rule slots, then any connected display's slot not already listed; after choosing, the row shows `built-in` and `koko rules` lists `built-in` for workspace 2. No window moves.
+- After step 3 the row shows "None" without reopening the window.
+- After step 4 "No workspace 9" shows in red under the row, and the row still shows "None".
+- In step 5 every row shows "None", and workspace 2's choices are "None" and `built-in` only (the AW2724HF is `unclassified` in `check15`).
+- In step 6 every picker is disabled, its help text and the footer read "No active profile. Choose one on the Profiles page to set a preferred slot.", and after the `use` the rows show the noted profile's preferences again.
+
+**Record:** what the rows, the choices, the refusal and the footer showed after each step, in the Comments of settings-profiles-ui Issue 04.
+
+**Last done:** never.
