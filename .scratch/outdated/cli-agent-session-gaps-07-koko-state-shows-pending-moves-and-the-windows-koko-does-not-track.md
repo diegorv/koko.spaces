@@ -11,7 +11,7 @@ With this Issue, `koko state` (live only) gives each window `pendingMove` (`"par
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Notes:**
 
@@ -43,3 +43,4 @@ E2E: quick, day-02
 ## Comments
 
 - 2026-11-27: opened from the CLI session review (hidden-window analysis).
+- 2026-11-28: closed as wontfix by the owner and moved to `.scratch/outdated/`, so its feature could be archived.

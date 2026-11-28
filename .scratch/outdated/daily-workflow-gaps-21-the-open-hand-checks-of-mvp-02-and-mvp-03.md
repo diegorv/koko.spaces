@@ -8,7 +8,7 @@ What already passed is recorded in each Issue's Comments (2026-11-21 and 2026-11
 
 **Blocked by:** 20
 
-**Status:** ready-for-human
+**Status:** wontfix
 
 **Notes:**
 
@@ -31,3 +31,4 @@ What already passed is recorded in each Issue's Comments (2026-11-21 and 2026-11
 - 2026-11-23: gathered from the unticked manual checks of `mvp-02-daily-polish` 13 and `mvp-03-multi-display` 03, 07 and 24, after reading every open box of `mvp-02-daily-polish`, `mvp-03-multi-display` and `zone-layout-editor` (the last is not built yet: its boxes are future criteria).
 - 2026-11-23, Mac session (agent on the owner's Mac, main at 288abe5 installed with scripts/install.sh, arrangement A; settings.json and state.json backed up at 16:07; "Click wallpaper to reveal desktop" set to "Only in Stage Manager" by the owner for displays, race and prompts):
   - `mvp-03-multi-display` 24: met, see its Comments. The other criteria are open (the colour well and the unplug, lid and probe checks need the owner; the restore waits for the owner's go).
+- 2026-11-28: closed as wontfix by the owner and moved to `.scratch/outdated/`, so its feature could be archived.

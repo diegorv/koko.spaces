@@ -18,7 +18,7 @@ With this Issue (if the owner agrees), a switch that names no display opens a hi
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Notes:**
 
@@ -72,3 +72,4 @@ E2E: presets-03, displays-01
 - 2026-11-27: opened from the CLI session review (preferred display and ownership analyses). The owner's own words in the session: "nao quero mostrar os dois ao mesmo tempo, quero que ambos fiquem no dell".
 - 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `ready-for-agent`.
 - 2026-11-27: Issue 06 was merged into Issue 05, so `preferredDisplay` in `koko state` now comes from Issue 05. Blocked by changed from 06 to 05.
+- 2026-11-28: closed as wontfix by the owner and moved to `.scratch/outdated/`, so its feature could be archived.

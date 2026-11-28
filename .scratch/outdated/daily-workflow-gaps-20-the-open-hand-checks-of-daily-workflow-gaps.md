@@ -8,7 +8,7 @@ What already passed is recorded in each Issue's Comments (hand checks of 2026-11
 
 **Blocked by:** 22, 23
 
-**Status:** ready-for-human
+**Status:** wontfix
 
 **Notes:**
 
@@ -44,3 +44,4 @@ Out of scope: the open hand checks of `mvp-02-daily-polish` and `mvp-03-multi-di
   - Smoke: setup, desk_check, parking (six arrangements, twice), zones and inset (Halves on both displays: the AW2724HF on workspace 4, since workspace 2 is now 52.2 / 47.8) pass. displays: run 1 failed on the smoke's own check ("one new iTerm window opens, or one titled None among them": iTerm restored the owner's old windows when the smoke launched it), then runs 2, 3 and 4 passed in a row. teardown passes.
   - prompts main fails 1 check and prompts other 15: `scripts/smoke/prompts.py` still clicks the status menu item "Delete", renamed "Delete Workspace" by 897822f (the menu in title case), so it cannot delete the workspace it creates (workspaces 6 and 7 were left) and the rest cascades. race main fails only its known run 9; race other fails run 9 and "Terminal and Google Chrome show on AW2724HF", likely left by the prompts failure. These are smoke-script failures, not koko findings; the smoke needs to follow the new menu titles before criterion 1 can be met.
   - Ticked: criteria 2, 3 and 4, and the manual boxes of Issues 13, 14, 15, 16, 17 and 18. Open: criterion 1 (prompts and race other), 5 (Issue 06's fn key, needs the owner), 6 (optional) and 7 (the restore of settings.json and state.json and quitting iTerm2, which the smoke launched, waits for the owner's go; the wallpaper setting is the owner's to unset).
+- 2026-11-28: closed as wontfix by the owner and moved to `.scratch/outdated/`, so its feature could be archived.

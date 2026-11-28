@@ -9,7 +9,7 @@ Each result goes under Comments (pass or fail, with a short note). This Issue is
 
 **Blocked by:** 01, 02, 03
 
-**Status:** ready-for-human
+**Status:** wontfix
 
 **Notes:**
 
@@ -39,3 +39,4 @@ Each result goes under Comments (pass or fail, with a short note). This Issue is
   - Criterion 1 again: switched from Workspace 1 to the empty Workspace 3. macOS reported GitHub Desktop (1919, 935), Claude (1919, 935), Chrome (1919, 926) and Herdr (1919, 939); koko's state.json recorded `parkedTopLeft` with exactly those values for each window, so each parked window now counts as at its park point. WhatsApp was no longer open; Zoom still not installed.
   - Ten fast switches between Workspace 1 and Workspace 3 (no pause between them): every window kept its workspace (Debug > Tracked windows), the Workspace 1 windows came back to the frames they had before the switches, and `log stream --level info` showed no "seen at its park point" notice (Engine.swift:104) and nothing else from koko.
   - Not covered: criteria 2 and 3 with an external display, where a window at its park point has its centre on another display; that is the case Issues 01, 03 and 07 protect. Still to run with a display attached.
+- 2026-11-28: closed as wontfix by the owner and moved to `.scratch/outdated/`, so its feature could be archived.

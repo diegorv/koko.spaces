@@ -8,7 +8,7 @@ With this Issue, `koko accordion` marks or clears a zone of a workspace's varian
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Notes:**
 
@@ -62,3 +62,4 @@ E2E: quick, day-01
 
 - 2026-11-27: opened from the CLI session review (accordion analysis). The owner asked for it in the session.
 - 2026-11-27: the owner answered the open questions in a survey (see Owner decisions). Status set to `ready-for-agent`.
+- 2026-11-28: closed as wontfix by the owner and moved to `.scratch/outdated/`, so its feature could be archived.
