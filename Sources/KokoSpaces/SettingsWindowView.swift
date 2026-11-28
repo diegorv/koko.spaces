@@ -14,7 +14,8 @@ import SwiftUI
 /// Profiles the active profile's picker, the profiles (added and removed as
 /// `koko profile` does) and the active profile's slot rules (added and
 /// removed as `koko display-rule` does), following the Engine's settings
-/// live; Appearance the focus border (applied at once), the bar top inset (applied
+/// live, and the saved arrangements (saved, applied and removed as `koko
+/// arrangement` does), following the Engine's state live; Appearance the focus border (applied at once), the bar top inset (applied
 /// after a relaunch) and the accordion padding.
 struct SettingsWindowView: View {
     let engine: Engine
@@ -38,7 +39,7 @@ struct SettingsWindowView: View {
                 settings.appRules.compactMap { rule in AppDisplayName.of(rule.app).map { (rule.app, $0) } },
                 uniquingKeysWith: { first, _ in first }),
             connectedDisplays: engine.state.displaysInReadingOrder, profiles: settings.profiles,
-            activeProfile: settings.activeProfile)
+            activeProfile: settings.activeProfile, arrangements: CommandReply.ArrangementsListing(state: engine.state))
         NavigationSplitView {
             sidebar(footer: model.footer)
         } detail: {
@@ -102,6 +103,7 @@ struct SettingsWindowView: View {
         case .profiles:
             profilesSections(model)
             slotRulesSection(model)
+            savedArrangementsSection(model)
         case .appearance:
             focusBorderSection
             layoutSection
@@ -393,6 +395,10 @@ struct SettingsWindowView: View {
         case removeRule(String)
         /// A workspace number's preferred-slot picker.
         case prefer(Int)
+        /// The connected combination's Save, Apply and Remove.
+        case arrangement
+        /// A saved arrangement's remove button, by its combination.
+        case removeArrangement(String)
     }
 
     /// A profile change the Engine refused, shown under the control that
@@ -542,6 +548,131 @@ struct SettingsWindowView: View {
                 profileRefusalText(for: .addRule)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    /// A saved arrangements change waiting for its confirmation.
+    private enum ArrangementConfirmation {
+        /// A save over the combination's saved arrangement.
+        case replace(profile: String, combination: String)
+        /// A remove, whose refusal shows under `control`.
+        case remove(profile: String, combination: String, control: ProfileControl)
+
+        var question: String {
+            switch self {
+            case .replace(_, let combination): SettingsWindowModel.replaceArrangementQuestion(combination)
+            case .remove(_, let combination, _): SettingsWindowModel.removeArrangementQuestion(combination)
+            }
+        }
+
+        var detail: String {
+            switch self {
+            case .replace(let profile, _): SettingsWindowModel.replaceArrangementDetail(profile: profile)
+            case .remove(let profile, _, _): SettingsWindowModel.removeArrangementDetail(profile: profile)
+            }
+        }
+    }
+
+    @State private var confirmingArrangement: ArrangementConfirmation?
+
+    /// The connected combination, "Saved" or "Not saved", and Save Current
+    /// Arrangement (asking first when it replaces one), Apply and Remove
+    /// (asking first); then one row per combination the active profile
+    /// saved, each with a remove button that asks first. Each goes through
+    /// the Engine as `koko arrangement` does; with no active profile every
+    /// button is disabled and the footer says why.
+    private func savedArrangementsSection(_ model: SettingsWindowModel) -> some View {
+        let current = model.currentArrangement
+        return Section {
+            LabeledContent(current.combination) {
+                Text(current.status)
+            }
+            HStack {
+                Spacer()
+                Button(SettingsWindowModel.saveArrangementTitle) {
+                    if current.isSaved, let profile = current.profile {
+                        confirmingArrangement = .replace(profile: profile, combination: current.combination)
+                    } else {
+                        changeArrangement(.save, from: .arrangement)
+                    }
+                }
+                .disabled(!current.canSave)
+                Button(SettingsWindowModel.applyArrangementTitle) {
+                    changeArrangement(.apply(combination: current.combination), from: .arrangement)
+                }
+                .disabled(!current.canApply)
+                Button(SettingsWindowModel.removeArrangementTitle) {
+                    guard let profile = current.profile else { return }
+                    confirmingArrangement = .remove(
+                        profile: profile, combination: current.combination, control: .arrangement)
+                }
+                .disabled(!current.canRemove)
+            }
+            .help(current.disabledReason ?? "")
+            profileRefusalText(for: .arrangement)
+            ForEach(model.savedArrangements, id: \.combination) { item in
+                LabeledContent(item.combination) {
+                    HStack {
+                        if item.isConnected {
+                            Text(SettingsWindowModel.connectedArrangementTitle)
+                                .foregroundStyle(.secondary)
+                        }
+                        Button {
+                            guard let profile = current.profile else { return }
+                            confirmingArrangement = .remove(
+                                profile: profile, combination: item.combination,
+                                control: .removeArrangement(item.combination))
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .help(SettingsWindowModel.removeArrangementLabel(item.combination))
+                        .accessibilityLabel(SettingsWindowModel.removeArrangementLabel(item.combination))
+                    }
+                }
+                profileRefusalText(for: .removeArrangement(item.combination))
+            }
+        } header: {
+            Text(SettingsWindowModel.savedArrangementsTitle)
+        } footer: {
+            if let reason = current.disabledReason {
+                Text(reason)
+            }
+        }
+        .alert(
+            confirmingArrangement?.question ?? "",
+            isPresented: Binding(
+                get: { confirmingArrangement != nil }, set: { if !$0 { confirmingArrangement = nil } }),
+            presenting: confirmingArrangement
+        ) { confirmation in
+            switch confirmation {
+            case .replace(let profile, let combination):
+                Button(SettingsWindowModel.replaceArrangementButtonTitle, role: .destructive) {
+                    // `.save` saves the combination connected now; a lid close or a
+                    // cable pulled while the alert was open must not overwrite another
+                    // combination's saved arrangement without asking.
+                    let now = model.currentArrangement
+                    guard now.combination == combination, now.profile == profile else { return }
+                    changeArrangement(.save, from: .arrangement)
+                }
+            case .remove(_, let combination, let control):
+                Button(SettingsWindowModel.removeArrangementTitle, role: .destructive) {
+                    changeArrangement(.remove(combination: combination), from: control)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { confirmation in
+            Text(confirmation.detail)
+        }
+    }
+
+    /// Clears the last refusal and runs `action`; a refusal shows under `control`.
+    private func changeArrangement(_ action: ArrangementAction, from control: ProfileControl) {
+        profileRefusal = nil
+        Task {
+            if let message = await engine.changeArrangement(action) {
+                profileRefusal = ProfileRefusal(control: control, message: message)
+            }
         }
     }
 

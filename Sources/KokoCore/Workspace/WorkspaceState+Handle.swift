@@ -140,6 +140,13 @@ extension WorkspaceState {
             // profile. Later events (`koko profile use`, a rule change) only
             // set them.
             let isFirst = displayProfiles.isEmpty
+            // A profile removed (`koko profile remove`) takes its saved
+            // arrangements with it. Only a name the core held and lost goes:
+            // the launch's first event, from no profiles, deletes nothing.
+            let names = Set(profiles.map(\.name))
+            for removed in displayProfiles.map(\.name) where !names.contains(removed) {
+                savedArrangements[removed] = nil
+            }
             displayProfiles = profiles
             activeProfile = active
             guard isFirst else { return [] }

@@ -315,4 +315,25 @@ struct SavedArrangementTests {
         #expect(state.handle(.applyArrangement) == [])
         #expect(state.desk.shown == [panel.id: onDell, dell.id: onPanel])
     }
+
+    @Test func `removing a profile deletes its saved arrangements, and another profile's stay`() throws {
+        var state = state([panel, portable])
+        _ = state.handle(.saveArrangement)
+        _ = state.handle(.displayProfilesChanged(profiles: profiles, active: "casa"))
+        _ = state.handle(.saveArrangement)
+        let casa = try #require(state.savedArrangements["casa"])
+        #expect(state.savedArrangements["trabalho"] != nil)
+
+        // `koko profile remove trabalho` while casa is active.
+        _ = state.handle(.displayProfilesChanged(profiles: [profiles[1]], active: "casa"))
+        expectInvariantsHold(state)
+
+        #expect(state.savedArrangements == ["casa": casa])
+
+        // A profile of the same name added afterwards finds none.
+        _ = state.handle(.displayProfilesChanged(profiles: [profiles[1], profiles[0]], active: "trabalho"))
+        #expect(state.savedArrangement == nil)
+        #expect(state.handle(.applyArrangement) == [])
+        #expect(state.savedArrangements == ["casa": casa])
+    }
 }

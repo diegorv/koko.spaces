@@ -590,7 +590,8 @@ package enum KokoCommandHelp {
                 A profile is a place you work in, with its own slot rules (koko display-rule).
                 list prints the profiles and the active one as JSON. add starts a profile with
                 no rules; use makes it the active profile, whose rules give each display its
-                slot. Removing the active profile leaves none active. Names match without case.
+                slot. Removing the active profile leaves none active. Removing a profile
+                deletes its saved arrangements (koko arrangement). Names match without case.
                 An unknown profile is a usage error (exit 2). No window moves.
                 """,
             examples: """

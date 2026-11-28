@@ -140,6 +140,32 @@ extension Engine {
         return failure.message
     }
 
+    /// `koko arrangement save`, `apply` and `remove`: `resolveArrangement`
+    /// through `commandReply`.
+    func arrangementReply(app: String, action: ArrangementAction, isDryRun: Bool, ifRevision: String?) async
+        -> CommandReply
+    {
+        // The revision does not hold the saved arrangements.
+        await commandReply(
+            app: app, ifRevision: ifRevision, isDryRun: isDryRun,
+            refine: { resolution, before, after in
+                var resolution = resolution
+                resolution.changedSavedArrangements = before.savedArrangements != after.savedArrangements
+                return resolution
+            },
+            resolver: { state in CommandResolver.resolveArrangement(action, in: state) })
+    }
+
+    /// The Settings window's saved arrangements buttons: `action` on the
+    /// path `koko arrangement` takes (`arrangementReply`), so the state, and
+    /// the windows for an apply, change exactly as with the CLI. Returns the
+    /// refusal's message, as `changeProfile` does.
+    package func changeArrangement(_ action: ArrangementAction) async -> String? {
+        let reply = await arrangementReply(app: "", action: action, isDryRun: false, ifRevision: nil)
+        guard case .failure(let failure, _, _) = reply.outcome else { return nil }
+        return failure.message
+    }
+
     var profilesEvent: Event {
         .displayProfilesChanged(profiles: settings.profiles, active: settings.activeProfile)
     }

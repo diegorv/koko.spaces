@@ -5,7 +5,8 @@ import Testing
 
 /// `koko arrangement` from the command line to the running app and back:
 /// save, list, apply and remove for the active profile and the connected
-/// combination, and `koko state` saying whether that combination has one.
+/// combination, and `koko state` saying whether that combination has one;
+/// and the Settings window's buttons, on the same path.
 @MainActor
 struct EngineArrangementTests {
     private let app = "0.4.0 (57)"
@@ -13,6 +14,8 @@ struct EngineArrangementTests {
     private let dell: Display
     private let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
     private let both = "built-in,externo 01"
+    /// The Engine's `state.json`.
+    private let file = FakeRuntimeStateFile(log: CallLog())
 
     init() {
         var macBook = OwnerDisplays.arrangementA[0]
@@ -33,16 +36,17 @@ struct EngineArrangementTests {
                 frame: Frame(x: 40, y: 60, width: 800, height: 500))
         ]))
 
-    /// A trusted Engine on the MacBook and the DELL with `trabalho` active,
-    /// whose loop has handled its launch, with `apps` running.
-    private func launchedEngine(apps: [ObservedApp] = [terminal]) async -> Engine {
+    /// A trusted Engine on the MacBook and the DELL with `trabalho` active
+    /// unless `settings` say otherwise, whose loop has handled its launch,
+    /// with `apps` running.
+    private func launchedEngine(apps: [ObservedApp] = [terminal], settings: UserSettings? = nil) async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [macBook, dell]),
-            windowSystem: FakeWindowSystem(apps: apps), runtimeStateFile: FakeRuntimeStateFile(log: CallLog()),
+            windowSystem: FakeWindowSystem(apps: apps), runtimeStateFile: file,
             bootSession: BootSessionID(rawValue: 1), trustSource: FakeTrustSource(initial: true),
             nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
             scheduler: FakeScheduler(), pid: 68_444,
-            settings: UserSettings(profiles: [trabalho], activeProfile: "trabalho"))
+            settings: settings ?? UserSettings(profiles: [trabalho], activeProfile: "trabalho"))
         engine.start()
         await engine.launching?.value
         _ = await engine.read { _, _ in 0 }
@@ -170,5 +174,79 @@ struct EngineArrangementTests {
         #expect(reply?.changed == true)
         #expect(reply?.isDryRun == true)
         #expect(engine.state.savedArrangements == [:])
+    }
+
+    /// The saved arrangements in `state.json` once its last write has landed.
+    private func written(by engine: Engine) async throws -> [String: [String: SavedArrangement]]? {
+        await engine.writing?.value
+        return try file.writtenState()?.savedArrangements
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the window's Save writes to state.json what koko arrangement save writes, and its Remove forgets it`()
+        async throws
+    {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        _ = try await mutation(["arrangement", "save"], on: engine)
+        let byCLI = try #require(try await written(by: engine))
+        #expect(byCLI["trabalho"]?[both] != nil)
+        _ = try await mutation(["arrangement", "remove"], on: engine)
+        #expect(try await written(by: engine) == [:])
+
+        #expect(await engine.changeArrangement(.save) == nil)
+
+        #expect(try await written(by: engine) == byCLI)
+        #expect(engine.state.savedArrangements == byCLI)
+
+        #expect(await engine.changeArrangement(.remove(combination: both)) == nil)
+
+        #expect(try await written(by: engine) == [:])
+        #expect(engine.state.savedArrangements == [:])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the window's Apply restores the saved desk as koko arrangement apply does`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        let onMacBook = shown(on: macBook, in: engine)
+        let onDell = shown(on: dell, in: engine)
+        #expect(await engine.changeArrangement(.save) == nil)
+        _ = try await mutation(["swap", "id:\(onDell.rawValue)", "--display", macBook.id.key], on: engine)
+        #expect(engine.state.desk.shown == [macBook.id: onDell, dell.id: onMacBook])
+
+        #expect(await engine.changeArrangement(.apply(combination: nil)) == nil)
+
+        #expect(engine.state.desk.shown == [macBook.id: onMacBook, dell.id: onDell])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `with no active profile the window's Save is refused with the CLI's text and saves nothing`() async throws {
+        let engine = await launchedEngine(settings: UserSettings(profiles: [DisplayProfile(name: "pessoal")]))
+        defer { engine.finish() }
+        #expect(engine.state.activeProfile == nil)
+
+        let refusal = await engine.changeArrangement(.save)
+
+        let cli = try await failure(["arrangement", "save"], on: engine)
+        #expect(refusal == cli?.message)
+        #expect(refusal == "no active profile; koko profile use <name> chooses one")
+        #expect(engine.state.savedArrangements == [:])
+        #expect(try await written(by: engine) ?? [:] == [:])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `removing the profile in the window deletes its saved arrangements from state.json`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        #expect(await engine.changeArrangement(.save) == nil)
+        #expect(try await written(by: engine)?["trabalho"]?[both] != nil)
+
+        #expect(await engine.changeProfile(.remove(name: "trabalho")) == nil)
+
+        #expect(try await written(by: engine) == [:])
+        #expect(await engine.changeProfile(.add(name: "trabalho")) == nil)
+        #expect(await engine.changeProfile(.use(name: "trabalho")) == nil)
+        #expect(engine.state.savedArrangement == nil)
     }
 }

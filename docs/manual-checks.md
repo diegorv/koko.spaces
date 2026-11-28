@@ -461,7 +461,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - After step 3 `koko profile list` marks `check13` active.
 - After step 4 the picker shows the noted profile without reopening the window.
 - After step 5's replug the picker shows the noted profile again, chosen by the displays.
-- Step 6's alert reads "Remove the profile check13?" and "Its slot rules and its workspaces' preferred slots are removed. Its saved arrangements stay saved under its name and apply again if a profile of that name is added. If it is the active profile, none is active afterwards."; Cancel keeps the row.
+- Step 6's alert reads "Remove the profile check13?" and "Its slot rules, its workspaces' preferred slots and its saved arrangements are removed. If it is the active profile, none is active afterwards."; Cancel keeps the row.
 - After step 7's Remove the row goes away and the picker shows "No active profile"; after the `use` it shows the noted profile.
 
 **Record:** what the picker and the rows showed after each step, in the Comments of settings-profiles-ui Issue 02.
@@ -527,5 +527,39 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - In step 6 every picker is disabled, its help text and the footer read "No active profile. Choose one on the Profiles page to set a preferred slot.", and after the `use` the rows show the noted profile's preferences again.
 
 **Record:** what the rows, the choices, the refusal and the footer showed after each step, in the Comments of settings-profiles-ui Issue 04.
+
+**Last done:** never.
+
+## 16. Saved arrangements in the Settings window
+
+**Why by hand:** the SwiftUI view and its alerts have no unit test, and the combination following the lid and a cable, and Apply moving windows, need a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+
+**Points here:** [settings-profiles-ui Issue 05](../.scratch/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 16").
+
+**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`. No profile named `check16` exists. At least two workspaces exist (`koko state`).
+
+**Steps:**
+
+1. Run `koko profile add check16 && koko display-rule add check16 "externo 01" --name AW2724HF && koko profile use check16`. Open koko's menu › Settings… › Profiles and scroll to "Saved arrangements".
+2. Click "Save Current Arrangement". Then run `koko arrangement list`.
+3. Click "Save Current Arrangement" again, read the alert, and click Cancel.
+4. Switch the AW2724HF to another workspace (focus it, then ⌃⌥⌘ and that workspace's digit). Click "Apply".
+5. With the window open, close the lid, so the AW2724HF is the only display. Read the section, then click "Save Current Arrangement".
+6. Open the lid. Read the section.
+7. Click "Remove", read the alert, and click Cancel. Click "Remove" again and click Remove. On the `externo 01` row, click the remove button and click Remove.
+8. Click "Save Current Arrangement", then run `koko profile remove check16` and `koko arrangement list`. Read the section, then run `koko profile use <the profile noted in Setup>`.
+
+**Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
+
+- After step 1 the section reads `built-in,externo 01` and "Not saved"; "Save Current Arrangement" is enabled, "Apply" and "Remove" are disabled, and there is no row.
+- After step 2 it reads "Saved", all three buttons are enabled, and a `built-in,externo 01` row marked "Connected" appears; `koko arrangement list` lists it for `check16`. No window moves.
+- Step 3's alert reads "Replace the saved arrangement of built-in,externo 01?" and "The desk as it is now replaces what profile check16 saved for this combination."; Cancel saves nothing.
+- After step 4's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where they were, as `koko arrangement apply` does.
+- In step 5, without reopening the window, the section reads `externo 01` and "Not saved", "Apply" and "Remove" are disabled, and the `built-in,externo 01` row stays without "Connected" and without an Apply; after the save an `externo 01` row marked "Connected" appears.
+- After step 6 the section reads `built-in,externo 01` and "Saved" again.
+- Step 7's alert reads "Remove the saved arrangement of built-in,externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes it "Not saved" and its row goes away, and the `externo 01` row's remove asks the same for `externo 01` and removes it.
+- In step 8 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile: koko profile use <name> or the picker above chooses one"; after the `use` it shows the noted profile's combination.
+
+**Record:** what the section, the alerts and the rows showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 05.
 
 **Last done:** never.

@@ -243,7 +243,7 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.removeProfileQuestion("casa") == "Remove the profile casa?")
         #expect(
             SettingsWindowModel.removeProfileDetail
-                == "Its slot rules and its workspaces' preferred slots are removed. Its saved arrangements stay saved under its name and apply again if a profile of that name is added. If it is the active profile, none is active afterwards."
+                == "Its slot rules, its workspaces' preferred slots and its saved arrangements are removed. If it is the active profile, none is active afterwards."
         )
     }
 
@@ -564,5 +564,99 @@ struct SettingsWindowModelTests {
         #expect(
             SettingsWindowModel.noActivePreferenceReason
                 == "No active profile. Choose one on the Profiles page to set a preferred slot.")
+    }
+
+    // MARK: Saved arrangements
+
+    private let both = "built-in,externo 01"
+
+    private func saved(_ profile: String, _ combination: String) -> CommandReply.SavedArrangementEntry {
+        CommandReply.SavedArrangementEntry(profile: profile, combination: combination, shown: [:], workspaces: [])
+    }
+
+    /// The model on fixture A, the AW2724HF `externo 01` in `pessoal`, with
+    /// `active` the active profile and `entries` what `koko arrangement list` lists.
+    private func arrangementsModel(
+        active: String?, entries: [CommandReply.SavedArrangementEntry]
+    ) -> SettingsWindowModel {
+        SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [DisplayProfile(name: "casa"), pessoal], activeProfile: active,
+            arrangements: CommandReply.ArrangementsListing(active: active, combination: both, arrangements: entries))
+    }
+
+    @Test func `with pessoal active and nothing saved the section shows the combination, Not saved, and only Save`() {
+        let current = arrangementsModel(active: "pessoal", entries: [saved("casa", both)]).currentArrangement
+
+        #expect(current.combination == both)
+        #expect(current.status == "Not saved")
+        #expect(current.canSave)
+        #expect(!current.canApply)
+        #expect(!current.canRemove)
+        #expect(current.disabledReason == nil)
+    }
+
+    @Test func `with the connected combination saved in pessoal the section says Saved and enables all three`() {
+        let current = arrangementsModel(active: "pessoal", entries: [saved("pessoal", both)]).currentArrangement
+
+        #expect(current.combination == both)
+        #expect(current.status == "Saved")
+        #expect(current.canSave)
+        #expect(current.canApply)
+        #expect(current.canRemove)
+    }
+
+    @Test func `the list has one row per combination the active profile saved, and none of another profile's`() {
+        let model = arrangementsModel(
+            active: "pessoal",
+            entries: [
+                saved("casa", both), saved("casa", "built-in"), saved("pessoal", both), saved("pessoal", "externo 01"),
+            ])
+
+        #expect(
+            model.savedArrangements == [
+                SettingsWindowModel.SavedArrangementItem(combination: both, isConnected: true),
+                SettingsWindowModel.SavedArrangementItem(combination: "externo 01", isConnected: false),
+            ])
+        #expect(arrangementsModel(active: "casa", entries: [saved("pessoal", both)]).savedArrangements == [])
+    }
+
+    @Test func `with no active profile the section's buttons are disabled with its reason and it lists nothing`() {
+        let model = arrangementsModel(active: nil, entries: [saved("pessoal", both)])
+        let current = model.currentArrangement
+
+        #expect(current.combination == both)
+        #expect(current.status == "Not saved")
+        #expect(!current.canSave)
+        #expect(!current.canApply)
+        #expect(!current.canRemove)
+        #expect(current.disabledReason == SettingsWindowModel.noActiveArrangementReason)
+        #expect(model.savedArrangements == [])
+        #expect(
+            SettingsWindowModel.noActiveArrangementReason
+                == "No active profile: koko profile use <name> or the picker above chooses one")
+    }
+
+    @Test func `the saved arrangements texts`() {
+        #expect(SettingsWindowModel.savedArrangementsTitle == "Saved arrangements")
+        #expect(SettingsWindowModel.saveArrangementTitle == "Save Current Arrangement")
+        #expect(SettingsWindowModel.applyArrangementTitle == "Apply")
+        #expect(SettingsWindowModel.removeArrangementTitle == "Remove")
+        #expect(SettingsWindowModel.connectedArrangementTitle == "Connected")
+        #expect(SettingsWindowModel.removeArrangementLabel("externo 01") == "Remove externo 01")
+        #expect(
+            SettingsWindowModel.replaceArrangementQuestion(both)
+                == "Replace the saved arrangement of built-in,externo 01?")
+        #expect(
+            SettingsWindowModel.replaceArrangementDetail(profile: "pessoal")
+                == "The desk as it is now replaces what profile pessoal saved for this combination.")
+        #expect(SettingsWindowModel.replaceArrangementButtonTitle == "Replace")
+        #expect(
+            SettingsWindowModel.removeArrangementQuestion("externo 01")
+                == "Remove the saved arrangement of externo 01?")
+        #expect(
+            SettingsWindowModel.removeArrangementDetail(profile: "pessoal")
+                == "Profile pessoal forgets the workspace each display showed and every workspace's layout for this combination. No window moves."
+        )
     }
 }

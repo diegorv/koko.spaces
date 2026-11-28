@@ -147,15 +147,7 @@ extension Engine {
                 CommandResolver.resolveProfileChange(change, profiles: profiles, active: active)
             }
         case .arrangement(let action, let isDryRun, let ifRevision):
-            // The revision does not hold the saved arrangements.
-            return await commandReply(
-                app: app, ifRevision: ifRevision, isDryRun: isDryRun,
-                refine: { resolution, before, after in
-                    var resolution = resolution
-                    resolution.changedSavedArrangements = before.savedArrangements != after.savedArrangements
-                    return resolution
-                },
-                resolver: { state in CommandResolver.resolveArrangement(action, in: state) })
+            return await arrangementReply(app: app, action: action, isDryRun: isDryRun, ifRevision: ifRevision)
         case .arrangements:
             let listing = await read { state, _ in CommandReply.ArrangementsListing(state: state) }
             guard let listing else { return .shuttingDown(app: app) }
