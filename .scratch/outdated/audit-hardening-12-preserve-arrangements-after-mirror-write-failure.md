@@ -6,7 +6,7 @@
 
 **Blocked by:** 09
 
-**Status:** ready-for-human
+**Status:** wontfix
 
 **Priority:** P1
 
@@ -36,3 +36,4 @@ E2E: presets-01, koko-01
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
 - 2026-11-26, regression and review. The real-file rename regression at `4155f645` reproduced loss of the disconnected arrangement. Round one found two additional cases involving repeated write failures and an ordinary settings save. The fixes at `6d6c37a1` and `f6ce932a` passed independent re-review. The first delivery suite then exposed receipt mismatches in four template cases. The final fix at `3323cec3` keeps the confirmed definitions and receipt together. Independent review verified the fix and the offline-edit control at `4042f459`.
 - 2026-11-26, local delivery. After the receipt fix, the complete suite passed at `4042f459` with 1,775 Swift tests and 541 Bun tests. Bun skipped the compiled native selftest. TypeScript, the configured Swift build and repository lint passed. Owner AFK verification is pending for presets-01, koko-01. [Full suite log](/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/audit-hardening/10-14-deliver-2.log).
+- 2026-11-28: its code is on main (merged); the owner closed the open validation as wontfix and moved it to `.scratch/outdated/`, so audit-hardening could be archived.

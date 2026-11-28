@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Priority:** P1
 
@@ -33,3 +33,4 @@ Required before another smoke run while the old tool is used. If smoke is suspen
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 10 to 08. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
+- 2026-11-28: closed as wontfix by the owner and moved it to `.scratch/outdated/`, so audit-hardening could be archived.

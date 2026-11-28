@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Priority:** P2
 
@@ -38,3 +38,4 @@ Second product round: revocation is uncommon but persisted desk divergence is re
 
 - 2026-11-26: Owner-requested prioritization review; audit-hardening number 15 retained. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
+- 2026-11-28: closed as wontfix by the owner and moved it to `.scratch/outdated/`, so audit-hardening could be archived.

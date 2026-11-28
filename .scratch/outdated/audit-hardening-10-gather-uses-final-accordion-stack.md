@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** wontfix
 
 **Priority:** P2
 
@@ -35,3 +35,4 @@ E2E: presets-01
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
 - 2026-11-26, regression and review. The Gather regression at `5f60dfae` exposed intermediate accordion frames. The source placement regression at `d35013d0` verified that a gathered member also needs its previous arrangements on return. Both controls passed after the fixes. All three independent review rounds approved the change.
 - 2026-11-26, local delivery. The first batch suite stopped on the Issue 12 template receipt checks. After the receipt fix, the complete suite passed at `4042f459` with 1,775 Swift tests and 541 Bun tests. Bun skipped the compiled native selftest. TypeScript, the configured Swift build and repository lint passed. Owner AFK verification is pending for presets-01. [Full suite log](/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/audit-hardening/10-14-deliver-2.log).
+- 2026-11-28: its code is on main (merged); the owner closed the open validation as wontfix and moved it to `.scratch/outdated/`, so audit-hardening could be archived.

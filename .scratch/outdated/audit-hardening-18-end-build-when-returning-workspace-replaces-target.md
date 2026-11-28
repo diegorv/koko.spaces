@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** wontfix
 
 **Priority:** P3
 
@@ -39,3 +39,4 @@ Deferred corner case: automatic held-workspace takeover, build entry, then replu
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
 
 - 2026-11-26, local coordinated delivery of 16/18/20. Automatic held-workspace takeback ends build with Done cleanup, even while mouse-held physical moves remain deferred. Core and Engine regressions went red then green; independently approved at bd9fc88. Owner unplug/replug hardware check remains pending. Full suite: Swift 1,771; Bun 577 passed, one compiled-native selftest skipped; TypeScript/build/lint passed. Local squash only; no push. Live checks were not run during implementation. See [delivery evidence](../work/18/delivery.md).
+- 2026-11-28: its code is on main (merged); the owner closed the open validation as wontfix and moved it to `.scratch/outdated/`, so audit-hardening could be archived.
