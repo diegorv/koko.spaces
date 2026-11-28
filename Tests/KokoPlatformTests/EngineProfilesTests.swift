@@ -382,4 +382,102 @@ struct EngineProfilesTests {
         #expect(engine.settings.activeProfile == nil)
         #expect(engine.state.activeProfile == nil)
     }
+
+    // MARK: Slot rules in the window
+
+    /// The owner's external monitor, in the DELL's place.
+    private var aw2724hf: Display {
+        var display = dell
+        display.name = "AW2724HF"
+        return display
+    }
+
+    /// The Settings window's rows for the Engine's displays and settings now.
+    private func windowModel(of engine: Engine) -> SettingsWindowModel {
+        SettingsWindowModel(
+            loginItem: .notRegistered, version: AppVersion(shortVersion: "0.4.0", build: "57"),
+            connectedDisplays: engine.state.displaysInReadingOrder, profiles: engine.settings.profiles,
+            activeProfile: engine.settings.activeProfile)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `naming the AW2724HF externo 01 by name in the window writes the rule koko display-rule add writes`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let display = aw2724hf
+        let engine = await launchedEngine(
+            settings: UserSettings(profiles: [DisplayProfile(name: "pessoal")], activeProfile: "pessoal"),
+            displays: [macBook, display])
+        defer { engine.finish() }
+        let model = windowModel(of: engine)
+        let action = try #require(model.connectedDisplays.first { $0.id == display.id }?.nameAction)
+
+        let refusal = await change(
+            SettingsWindowModel.addRuleChange(
+                profile: try #require(model.activeProfile), slot: action.suggestedSlot,
+                match: try #require(action.nameText), isUUID: false),
+            on: engine)
+
+        #expect(refusal == nil)
+        let byWindow = try onDisk().profiles
+        #expect(
+            byWindow == [
+                DisplayProfile(name: "pessoal", rules: [SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
+            ])
+        #expect(engine.state.slots == [macBook.id: "built-in", display.id: "externo 01"])
+        #expect(windowModel(of: engine).connectedDisplays.map(\.slot) == ["built-in", "externo 01"])
+        _ = try await run(["display-rule", "remove", "pessoal", "externo 01"], on: engine)
+        _ = try await run(["display-rule", "add", "pessoal", "externo 01", "--name", "AW2724HF"], on: engine)
+        #expect(try onDisk().profiles == byWindow)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `removing a rule in the window removes it from settings.json and the AW2724HF becomes unclassified`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let display = aw2724hf
+        let pessoal = DisplayProfile(name: "pessoal", rules: [SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
+        let engine = await launchedEngine(
+            settings: UserSettings(profiles: [pessoal], activeProfile: "pessoal"), displays: [macBook, display])
+        defer { engine.finish() }
+        #expect(engine.state.slots[display.id] == "externo 01")
+
+        #expect(await change(.removeRule(profile: "pessoal", slot: "externo 01"), on: engine) == nil)
+
+        #expect(try onDisk().profiles == [DisplayProfile(name: "pessoal")])
+        #expect(engine.state.slots == [macBook.id: "built-in"])
+        #expect(windowModel(of: engine).connectedDisplays.map(\.slot) == ["built-in", "unclassified"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a duplicate slot added in the window is refused with the CLI's text and writes nothing`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pessoal = DisplayProfile(name: "pessoal", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        let engine = await launchedEngine(
+            settings: UserSettings(profiles: [pessoal], activeProfile: "pessoal"), displays: [macBook, aw2724hf])
+        defer { engine.finish() }
+        // The launch writes the settings; with the file gone, any later write shows.
+        await engine.settingsWriting?.value
+        try FileManager.default.removeItem(at: settingsFile)
+
+        let refusal = await change(
+            SettingsWindowModel.addRuleChange(
+                profile: "pessoal", slot: "Externo 01", match: "AW2724HF", isUUID: false),
+            on: engine)
+
+        guard
+            case .failure(let failure, _, _) = try await run(
+                ["display-rule", "add", "pessoal", "Externo 01", "--name", "AW2724HF"], on: engine
+            ).outcome
+        else {
+            Issue.record("koko display-rule add pessoal \"Externo 01\" was not refused")
+            return
+        }
+        #expect(refusal == failure.message)
+        #expect(refusal == "pessoal has a rule for Externo 01; use koko display-rule add-uuid, or remove it first")
+        #expect(engine.settings.profiles == [pessoal])
+        #expect(!FileManager.default.fileExists(atPath: settingsFile.path))
+    }
 }

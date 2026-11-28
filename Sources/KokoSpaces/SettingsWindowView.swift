@@ -8,11 +8,13 @@ import SwiftUI
 /// the page picked in it, whose title is the window's. General has the Launch at login checkbox, the
 /// approval row while one is pending, and Restore defaults; Hotkeys the
 /// hotkeys (recorded and applied at once); Apps the app rules and Displays
-/// the connected displays (following the Engine's state live), each
+/// the connected displays (following the Engine's state live, an
+/// unclassified one named as `koko display-rule add` does), each
 /// workspace's preferred display (applied from the next observation);
 /// Profiles the active profile's picker, the profiles (added and removed as
-/// `koko profile` does) and the active profile's slot rules, following the
-/// Engine's settings live; Appearance the focus border (applied at once), the bar top inset (applied
+/// `koko profile` does) and the active profile's slot rules (added and
+/// removed as `koko display-rule` does), following the Engine's settings
+/// live; Appearance the focus border (applied at once), the bar top inset (applied
 /// after a relaunch) and the accordion padding.
 struct SettingsWindowView: View {
     let engine: Engine
@@ -55,6 +57,7 @@ struct SettingsWindowView: View {
         } message: {
             Text(SettingsWindowModel.restoreDefaultsDetail)
         }
+        .sheet(isPresented: $isEditingRule) { ruleSheet }
         // The local monitor sees only the key window's presses, and closing
         // the window resigns it, so koko's hotkeys never stay unregistered.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
@@ -276,14 +279,28 @@ struct SettingsWindowView: View {
     }
 
     /// One row per connected display with its name, its slot and whether it
-    /// is main, read-only; a row with a UUID has a button that copies it,
-    /// for `koko display-rule add-uuid`.
+    /// is main; a row with a UUID has a button that copies it, for `koko
+    /// display-rule add-uuid`, and an unclassified one "Name This Display…",
+    /// which opens the slot rule dialog prefilled for the active profile.
     private func connectedDisplaysSection(_ model: SettingsWindowModel) -> some View {
         Section {
             ForEach(model.connectedDisplays, id: \.id) { row in
                 LabeledContent {
                     HStack {
                         Text(row.slot)
+                        if let action = row.nameAction {
+                            Button(SettingsWindowModel.nameDisplayTitle) {
+                                guard let profile = model.activeProfile else { return }
+                                editRule(
+                                    RuleDraft(
+                                        profile: profile, control: .nameDisplay(row.id), slot: action.suggestedSlot,
+                                        isUUID: action.nameText == nil, nameText: action.nameText ?? "",
+                                        uuidText: row.uuid ?? ""))
+                            }
+                            .controlSize(.small)
+                            .disabled(action.disabledReason != nil)
+                            .help(action.disabledReason ?? "")
+                        }
                         if let uuid = row.uuid {
                             Button {
                                 NSPasteboard.general.clearContents()
@@ -304,6 +321,7 @@ struct SettingsWindowView: View {
                             .textSelection(.enabled)
                     }
                 }
+                profileRefusalText(for: .nameDisplay(row.id))
             }
         } header: {
             Text(SettingsWindowModel.connectedDisplaysTitle)
@@ -332,11 +350,16 @@ struct SettingsWindowView: View {
         }
     }
 
-    /// A control of the Profiles page whose change can be refused.
+    /// A control of the Profiles or Displays page whose profile change can be refused.
     private enum ProfileControl: Equatable {
         case picker
         case add
         case remove(String)
+        /// A connected display's "Name This Display…".
+        case nameDisplay(DisplayID)
+        case addRule
+        /// A slot rule's remove button, by its slot.
+        case removeRule(String)
     }
 
     /// A profile change the Engine refused, shown under the control that
@@ -448,13 +471,109 @@ struct SettingsWindowView: View {
         }
     }
 
-    /// The active profile's slot rules, read-only: `koko display-rule` edits them.
+    /// The active profile's slot rules, each with its match and a remove
+    /// button (`koko display-rule remove`), and "Add Rule…", which opens the
+    /// slot rule dialog empty; disabled, with the reason, while no profile is active.
     private func slotRulesSection(_ model: SettingsWindowModel) -> some View {
-        Section(model.slotRulesTitle) {
+        Section {
             ForEach(model.slotRules, id: \.self) { rule in
-                LabeledContent(rule.slot, value: rule.match)
+                LabeledContent(rule.slot) {
+                    HStack {
+                        Text(rule.match)
+                        Button {
+                            guard let profile = model.activeProfile else { return }
+                            changeProfile(
+                                .removeRule(profile: profile, slot: rule.slot), from: .removeRule(rule.slot))
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .help(SettingsWindowModel.removeRuleLabel(rule.slot))
+                        .accessibilityLabel(SettingsWindowModel.removeRuleLabel(rule.slot))
+                    }
+                }
+                profileRefusalText(for: .removeRule(rule.slot))
+            }
+        } header: {
+            Text(model.slotRulesTitle)
+        } footer: {
+            VStack(alignment: .trailing) {
+                Button(SettingsWindowModel.addRuleTitle, systemImage: "plus") {
+                    guard let profile = model.activeProfile else { return }
+                    editRule(
+                        RuleDraft(
+                            profile: profile, control: .addRule, slot: "", isUUID: false, nameText: "", uuidText: ""))
+                }
+                .disabled(model.activeProfile == nil)
+                .help(model.activeProfile == nil ? SettingsWindowModel.noActiveProfileReason : "")
+                profileRefusalText(for: .addRule)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    /// The slot rule dialog's fields: the profile the rule goes to, the
+    /// control a refusal shows under, and both matches, so switching the
+    /// picker keeps what each field holds.
+    private struct RuleDraft {
+        var profile = ""
+        var control = ProfileControl.addRule
+        var slot = ""
+        var isUUID = false
+        var nameText = ""
+        var uuidText = ""
+    }
+
+    @State private var ruleDraft = RuleDraft()
+    @State private var isEditingRule = false
+
+    private func editRule(_ draft: RuleDraft) {
+        ruleDraft = draft
+        isEditingRule = true
+    }
+
+    /// The slot, Name contains or UUID, and the match; Add makes the rule as
+    /// `koko display-rule add` does, and a refusal shows under the control
+    /// that opened the dialog.
+    private var ruleSheet: some View {
+        VStack(alignment: .leading) {
+            Text(SettingsWindowModel.newRuleTitle)
+                .font(.headline)
+            Form {
+                TextField(SettingsWindowModel.slotPrompt, text: $ruleDraft.slot)
+                Picker(SettingsWindowModel.matchByTitle, selection: $ruleDraft.isUUID) {
+                    Text(SettingsWindowModel.matchByNameTitle).tag(false)
+                    Text(SettingsWindowModel.matchByUUIDTitle).tag(true)
+                }
+                .pickerStyle(.segmented)
+                if ruleDraft.isUUID {
+                    TextField(SettingsWindowModel.matchByUUIDTitle, text: $ruleDraft.uuidText)
+                        .monospaced()
+                } else {
+                    TextField(SettingsWindowModel.matchByNameTitle, text: $ruleDraft.nameText)
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { isEditingRule = false }
+                    .keyboardShortcut(.cancelAction)
+                Button(SettingsWindowModel.addRuleButtonTitle) {
+                    let draft = ruleDraft
+                    isEditingRule = false
+                    changeProfile(
+                        SettingsWindowModel.addRuleChange(
+                            profile: draft.profile, slot: draft.slot,
+                            match: draft.isUUID ? draft.uuidText : draft.nameText, isUUID: draft.isUUID),
+                        from: draft.control)
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(
+                    !SettingsWindowModel.canAddRule(
+                        slot: ruleDraft.slot, match: ruleDraft.isUUID ? ruleDraft.uuidText : ruleDraft.nameText))
             }
         }
+        .padding()
+        .frame(width: 420)
     }
 
     /// Unregisters koko's hotkeys, so the press reaches the window and

@@ -467,3 +467,35 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Record:** what the picker and the rows showed after each step, in the Comments of settings-profiles-ui Issue 02.
 
 **Last done:** never.
+
+## 14. Slot rules in the Settings window
+
+**Why by hand:** the SwiftUI view and its dialog have no unit test, and the rows changing on screen needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+
+**Points here:** [settings-profiles-ui Issue 03](../.scratch/settings-profiles-ui/issues/03-slot-rules-editing.md) criterion 6; [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 14").
+
+**Setup:** arrangement A. Note the active profile with `koko profile list`. No profile named `check14` exists.
+
+**Steps:**
+
+1. Run `koko profile add check14 && koko profile use check14`. Open koko's menu › Settings… › Displays.
+2. On the AW2724HF's row, click "Name This Display…", read the dialog, and click Cancel.
+3. Click "Name This Display…" again, leave the fields as they are, and click Add. Then run `koko display-rule list check14`.
+4. Open Profiles. Click "Add Rule…", type `externo 01` in Slot and `DELL` in the match field, and click Add.
+5. Click "Add Rule…", type `externo 02` in Slot, choose UUID, type `not-a-uuid`, and click Add.
+6. On the `externo 01` row, click the remove button. Open Displays.
+7. Leave no profile active: `koko profile remove check14`. Hover over the AW2724HF's "Name This Display…" button, then open Profiles and hover over "Add Rule…". Then run `koko profile use <the profile noted in Setup>`.
+
+**Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
+
+- After step 1 the AW2724HF's row reads `unclassified` with "Name This Display…"; the MacBook's row has no such button.
+- Step 2's dialog is "New Slot Rule" with Slot `externo 01`, "Match by" on "Name contains" and `AW2724HF` in the match field; Cancel adds nothing.
+- After step 3 the AW2724HF's row reads `externo 01` without reopening the window and its button goes away; `koko display-rule list check14` lists `externo 01` matching name text `AW2724HF`. No window moves.
+- After step 4 "check14 has a rule for externo 01; use koko display-rule add-uuid, or remove it first" shows in red under "Add Rule…", and nothing is added.
+- After step 5 "not a UUID: not-a-uuid" shows in red under "Add Rule…".
+- After step 6 the rule's row goes away, and the AW2724HF reads `unclassified` with "Name This Display…" again.
+- In step 7 both buttons are disabled, and each shows "No active profile. Choose one on the Profiles page to name a display." as its help text.
+
+**Record:** what the dialog, the rows and the help texts showed after each step, in the Comments of settings-profiles-ui Issue 03.
+
+**Last done:** never.

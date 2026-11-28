@@ -394,4 +394,94 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.mainDisplayTitle == "Main")
         #expect(SettingsWindowModel.copyUUIDTitle == "Copy UUID")
     }
+
+    // MARK: Slot rules editing
+
+    @Test func `an unclassified AW2724HF offers to be named externo 01 by its name, and a ruled one offers nothing`() {
+        let unruled = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [DisplayProfile(name: "pessoal")], activeProfile: "pessoal")
+        let ruled = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [pessoal], activeProfile: "pessoal")
+
+        #expect(
+            unruled.connectedDisplays.map(\.nameAction) == [
+                nil,
+                SettingsWindowModel.NameDisplayAction(
+                    suggestedSlot: "externo 01", nameText: "AW2724HF", disabledReason: nil),
+            ])
+        #expect(ruled.connectedDisplays.map(\.nameAction) == [nil, nil])
+    }
+
+    @Test func `with no active profile the AW2724HF's name action is disabled with its reason`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [pessoal])
+
+        #expect(
+            model.connectedDisplays.last?.nameAction
+                == SettingsWindowModel.NameDisplayAction(
+                    suggestedSlot: "externo 01", nameText: "AW2724HF",
+                    disabledReason: SettingsWindowModel.noActiveProfileReason))
+        #expect(
+            SettingsWindowModel.noActiveProfileReason
+                == "No active profile. Choose one on the Profiles page to name a display.")
+    }
+
+    @Test func `the suggested slot is the first externo number the active profile has no rule for`() {
+        let profile = DisplayProfile(
+            name: "trabalho",
+            rules: [
+                SlotRule(slot: "Externo 01", nameContains: "DELL"), SlotRule(slot: "externo 03", uuids: ["AAAA"]),
+                SlotRule(slot: "sala", nameContains: "LG"),
+            ])
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [profile], activeProfile: "trabalho")
+
+        #expect(model.connectedDisplays.last?.nameAction?.suggestedSlot == "externo 02")
+    }
+
+    @Test func `a display macOS has not named yet can be named by its UUID only`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: [Fixtures.arrangementA[1]],
+            profiles: [DisplayProfile(name: "casa")], activeProfile: "casa")
+
+        #expect(model.connectedDisplays.first?.nameAction?.nameText == nil)
+        #expect(model.connectedDisplays.first?.nameAction?.suggestedSlot == "externo 01")
+    }
+
+    @Test func `the rule dialog's change is the one koko display-rule add sends`() {
+        let uuid = "d4e2a7c9-3b5f-4a1e-8c6d-0f9b7e5a3c21"
+        #expect(
+            SettingsWindowModel.addRuleChange(profile: "pessoal", slot: "externo 01", match: "AW2724HF", isUUID: false)
+                == .addRule(profile: "pessoal", rule: SlotRule(slot: "externo 01", nameContains: "AW2724HF")))
+        #expect(
+            SettingsWindowModel.addRuleChange(profile: "pessoal", slot: "externo 01", match: " \(uuid) ", isUUID: true)
+                == .addRule(profile: "pessoal", rule: SlotRule(slot: "externo 01", uuids: [uuid])))
+        #expect(
+            SettingsWindowModel.addRuleChange(profile: "pessoal", slot: "externo 01", match: "  ", isUUID: true)
+                == .addRule(profile: "pessoal", rule: SlotRule(slot: "externo 01")))
+    }
+
+    @Test func `the rule dialog adds only a slot and a match that are not blank once trimmed`() {
+        #expect(!SettingsWindowModel.canAddRule(slot: "", match: "AW2724HF"))
+        #expect(!SettingsWindowModel.canAddRule(slot: "  \n", match: "AW2724HF"))
+        #expect(!SettingsWindowModel.canAddRule(slot: "externo 01", match: ""))
+        #expect(!SettingsWindowModel.canAddRule(slot: "externo 01", match: "  \n"))
+        #expect(SettingsWindowModel.canAddRule(slot: " externo 01 ", match: " AW2724HF "))
+    }
+
+    @Test func `the slot rules editing texts`() {
+        #expect(SettingsWindowModel.nameDisplayTitle == "Name This Display…")
+        #expect(SettingsWindowModel.addRuleTitle == "Add Rule…")
+        #expect(SettingsWindowModel.newRuleTitle == "New Slot Rule")
+        #expect(SettingsWindowModel.slotPrompt == "Slot")
+        #expect(SettingsWindowModel.matchByTitle == "Match by")
+        #expect(SettingsWindowModel.matchByNameTitle == "Name contains")
+        #expect(SettingsWindowModel.matchByUUIDTitle == "UUID")
+        #expect(SettingsWindowModel.addRuleButtonTitle == "Add")
+        #expect(SettingsWindowModel.removeRuleLabel("externo 01") == "Remove externo 01")
+    }
 }

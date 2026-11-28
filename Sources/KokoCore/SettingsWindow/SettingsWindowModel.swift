@@ -131,7 +131,26 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
-    /// One connected display on the Displays page, read-only.
+    /// "Name This Display…" on an external display no rule of the active
+    /// profile matches: the slot rule dialog it opens, prefilled.
+    package struct NameDisplayAction: Hashable, Sendable {
+        /// The first `externo NN`, from 01, that no rule of the active
+        /// profile has.
+        package let suggestedSlot: String
+        /// The display's name, which a rule by name text matches; nil while
+        /// macOS has not named it, when only its UUID can.
+        package let nameText: String?
+        /// Why the button is disabled, its help text; nil while it is enabled.
+        package let disabledReason: String?
+
+        package init(suggestedSlot: String, nameText: String?, disabledReason: String?) {
+            self.suggestedSlot = suggestedSlot
+            self.nameText = nameText
+            self.disabledReason = disabledReason
+        }
+    }
+
+    /// One connected display on the Displays page.
     package struct ConnectedDisplayItem: Hashable, Sendable {
         package let id: DisplayID
         /// The name macOS gives the display, else its display key.
@@ -144,13 +163,19 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// The CoreGraphics UUID, which `koko display-rule add-uuid` takes;
         /// nil for the built-in panel, whose slot never comes from a rule.
         package let uuid: String?
+        /// Set on an external display that is `unclassified`; nil on any other.
+        package let nameAction: NameDisplayAction?
 
-        package init(id: DisplayID, name: String, slot: String, isMain: Bool, uuid: String?) {
+        package init(
+            id: DisplayID, name: String, slot: String, isMain: Bool, uuid: String?,
+            nameAction: NameDisplayAction? = nil
+        ) {
             self.id = id
             self.name = name
             self.slot = slot
             self.isMain = isMain
             self.uuid = uuid
+            self.nameAction = nameAction
         }
     }
 
@@ -247,6 +272,48 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// Shown on the row of the display that carries the menu bar.
     package static let mainDisplayTitle = "Main"
     package static let copyUUIDTitle = "Copy UUID"
+    package static let nameDisplayTitle = "Name This Display…"
+    /// The help text of "Name This Display…" and "Add Rule…" while no profile is active.
+    package static let noActiveProfileReason = "No active profile. Choose one on the Profiles page to name a display."
+    package static let addRuleTitle = "Add Rule…"
+    /// The title of the slot rule dialog both buttons open.
+    package static let newRuleTitle = "New Slot Rule"
+    package static let slotPrompt = "Slot"
+    package static let matchByTitle = "Match by"
+    package static let matchByNameTitle = "Name contains"
+    package static let matchByUUIDTitle = "UUID"
+    package static let addRuleButtonTitle = "Add"
+    /// What VoiceOver reads for a rule's remove button.
+    package static func removeRuleLabel(_ slot: String) -> String { "Remove \(slot)" }
+    /// Whether the slot rule dialog's Add button is enabled. A blank slot or
+    /// match never reaches the Engine, as the CLI's parser refuses one before
+    /// it reaches the app.
+    package static func canAddRule(slot: String, match: String) -> Bool {
+        [slot, match].allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    /// The change the slot rule dialog makes, as `koko display-rule add
+    /// <profile> <slot> --name <match>` or `--uuid <match>` sends it. Name
+    /// text goes as typed; a UUID is trimmed, and a blank one is left out, so
+    /// the Engine refuses the rule for having no match, as it refuses blank
+    /// name text.
+    package static func addRuleChange(profile: String, slot: String, match: String, isUUID: Bool) -> ProfileChange {
+        guard isUUID else { return .addRule(profile: profile, rule: SlotRule(slot: slot, nameContains: match)) }
+        let uuid = match.trimmingCharacters(in: .whitespacesAndNewlines)
+        return .addRule(profile: profile, rule: SlotRule(slot: slot, uuids: uuid.isEmpty ? [] : [uuid]))
+    }
+
+    /// The first `externo NN`, from 01, that is none of `rules`' slots, compared without case.
+    private static func freeSlot(among rules: [SlotRule]) -> String {
+        let taken = Set(rules.map { $0.slot.lowercased() })
+        var number = 1
+        while taken.contains(externoSlot(number)) { number += 1 }
+        return externoSlot(number)
+    }
+
+    private static func externoSlot(_ number: Int) -> String {
+        number < 10 ? "externo 0\(number)" : "externo \(number)"
+    }
     package static let restoreDefaultsTitle = "Restore defaults"
     package static let restoreDefaultsDescription =
         "Resets the hotkeys, the focus border width and the accordion padding."
@@ -294,8 +361,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// reading order (`WorkspaceState.displaysInReadingOrder`, as `koko
     /// state` lists them). `profiles` and `activeProfile` give the profiles,
     /// the slot rules, the displays' slots and the preferred slots the pages
-    /// list; the rules and the preferred slots read-only: `koko
-    /// display-rule` and `koko prefer` edit them.
+    /// list; the preferred slots read-only: `koko prefer` edits them.
     package init(
         loginItem: LoginItemStatus, version: AppVersion, hotkeys: HotkeySettings = HotkeySettings(),
         unavailableHotkeys: [KeyCombination] = [], appRules: [AppRule] = [], workspaceNames: [Int: String] = [:],
@@ -346,11 +412,19 @@ package struct SettingsWindowModel: Equatable, Sendable {
             return SlotRuleItem(slot: rule.slot, match: (byName + byUUID).joined(separator: ", or "))
         }
         let slots = SlotRule.slots(of: connectedDisplays, rules: profile?.rules ?? [])
+        let freeSlot = Self.freeSlot(among: profile?.rules ?? [])
         self.connectedDisplays = connectedDisplays.map { display in
-            ConnectedDisplayItem(
+            // The built-in panel always has a slot, so a display with none is an unclassified external one.
+            let nameAction =
+                slots[display.id] == nil
+                ? NameDisplayAction(
+                    suggestedSlot: freeSlot, nameText: display.name.flatMap { $0.isEmpty ? nil : $0 },
+                    disabledReason: profile == nil ? Self.noActiveProfileReason : nil)
+                : nil
+            return ConnectedDisplayItem(
                 id: display.id, name: display.name ?? display.id.key,
                 slot: slots[display.id] ?? SlotRule.unclassified, isMain: display.isMain,
-                uuid: display.isBuiltIn ? nil : display.id.uuid)
+                uuid: display.isBuiltIn ? nil : display.id.uuid, nameAction: nameAction)
         }
         connectedDisplaysFooter = profile == nil ? Self.noActiveProfileTitle : nil
     }
