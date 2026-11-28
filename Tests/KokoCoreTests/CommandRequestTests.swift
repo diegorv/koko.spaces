@@ -353,4 +353,25 @@ struct CommandRequestTests {
         #expect(String(decoding: line, as: UTF8.self) == expected)
         #expect(CommandRequest.decode(line: line) == .request(request))
     }
+    @Test(arguments: [
+        (CommandRequest.arrangements, #"{"command":"arrangement-list","protocol":1}"#),
+        (
+            .arrangement(.save, isDryRun: false, ifRevision: nil),
+            #"{"command":"arrangement-save","dryRun":false,"protocol":1}"#
+        ),
+        (
+            .arrangement(.apply(combination: nil), isDryRun: true, ifRevision: "68444:13"),
+            #"{"command":"arrangement-apply","dryRun":true,"ifRevision":"68444:13","protocol":1}"#
+        ),
+        (
+            .arrangement(.remove(combination: "built-in,externo 01"), isDryRun: false, ifRevision: nil),
+            #"{"combination":"built-in,externo 01","command":"arrangement-remove","dryRun":false,"protocol":1}"#
+        ),
+    ])
+    func `arrangement requests encode as one sorted line`(request: CommandRequest, expected: String) throws {
+        let line = try request.line()
+
+        #expect(String(decoding: line, as: UTF8.self) == expected)
+        #expect(CommandRequest.decode(line: line) == .request(request))
+    }
 }

@@ -1,0 +1,318 @@
+import KokoCore
+import Testing
+
+/// Saved arrangements per profile and monitor combination
+/// (`.scratch/display-profiles/spec.md`): written only by a save, applied
+/// exactly when the same combination comes back in the same profile.
+struct SavedArrangementTests {
+    private let panel = Display(
+        id: DisplayID(uuid: "37D8832A-2D66-02CA-B9F7-8F30A301B230", index: 0),
+        frame: Frame(x: 0, y: 0, width: 1512, height: 982), visibleFrame: Frame(x: 0, y: 33, width: 1512, height: 949),
+        isMain: true, name: "Built-in Retina Display", isBuiltIn: true)
+    private let dell = Display(
+        id: DisplayID(uuid: "5E3B2C1A-0F9D-4E8B-A7C6-1D2E3F4A5B6C", index: 0),
+        frame: Frame(x: 1512, y: 0, width: 2560, height: 1440),
+        visibleFrame: Frame(x: 1512, y: 0, width: 2560, height: 1415), isMain: false, name: "DELL P2725HE")
+    private static let portableUUID = "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"
+    private let portable = Display(
+        id: DisplayID(uuid: SavedArrangementTests.portableUUID, index: 0),
+        frame: Frame(x: 1512, y: 0, width: 1920, height: 1080),
+        visibleFrame: Frame(x: 1512, y: 0, width: 1920, height: 1055), isMain: false, name: "ASUS MB16AC")
+
+    private let profiles = [
+        DisplayProfile(
+            name: "trabalho",
+            rules: [
+                SlotRule(slot: "externo 01", nameContains: "DELL"),
+                SlotRule(slot: "externo 02", uuids: [portableUUID]),
+            ]),
+        DisplayProfile(
+            name: "casa",
+            rules: [
+                SlotRule(slot: "externo 01", nameContains: "LG"),
+                SlotRule(slot: "externo 02", uuids: [portableUUID]),
+            ]),
+    ]
+
+    private let both = "built-in,externo 01"
+    private let newCombination = "combinação nova, sem arranjo salvo"
+    private let terminalKey = WindowKey(rawValue: 1)
+    private let notesKey = WindowKey(rawValue: 2)
+
+    /// Terminal's window on the panel, Notes' on the DELL.
+    private let apps = [
+        Fixtures.app(
+            pid: 501, bundleID: "com.apple.Terminal",
+            windows: [Fixtures.window(11, Frame(x: 40, y: 60, width: 800, height: 500))]),
+        Fixtures.app(
+            pid: 502, bundleID: "com.apple.Notes",
+            windows: [Fixtures.window(21, Frame(x: 1600, y: 100, width: 800, height: 600))]),
+    ]
+
+    /// The launched state on `displays` with `active` the active profile of
+    /// `profiles`, and Terminal's window alone without the DELL.
+    private func state(
+        _ displays: [Display], active: String? = "trabalho", profiles: [DisplayProfile]? = nil
+    ) -> WorkspaceState {
+        var state = Fixtures.launchedState(displays: displays, apps: apps(on: displays))
+        _ = state.handle(.displayProfilesChanged(profiles: profiles ?? self.profiles, active: nil))
+        _ = state.handle(.displayProfilesChanged(profiles: profiles ?? self.profiles, active: active))
+        expectInvariantsHold(state)
+        return state
+    }
+
+    /// The apps a launch on `displays` sees: Notes' window only with the DELL.
+    private func apps(on displays: [Display]) -> [ObservedApp] {
+        displays.contains { $0.id == dell.id } ? apps : [apps[0]]
+    }
+
+    /// The effects of an observation of `displays`, with the same apps running.
+    private func observe(
+        _ displays: [Display], in state: inout WorkspaceState, apps: [ObservedApp]? = nil
+    ) -> [Effect] {
+        let effects = state.handle(.observed(Fixtures.observation(displays: displays, apps: apps ?? self.apps)))
+        expectInvariantsHold(state)
+        return effects
+    }
+
+    private func announcements(_ effects: [Effect]) -> [String] {
+        effects.compactMap { if case .announce(let text) = $0 { text } else { nil } }
+    }
+
+    private func index(of workspace: WorkspaceID, in state: WorkspaceState) throws -> Int {
+        try #require(state.workspaces.firstIndex { $0.id == workspace })
+    }
+
+    @Test func `saving with the built-in panel and the DELL stores each slot's workspace and each workspace's layout`()
+        throws
+    {
+        var state = state([panel, dell])
+        let onPanel = state.shownID(on: panel.id)
+        let onDell = state.shownID(on: dell.id)
+
+        #expect(state.combination == both)
+        #expect(state.handle(.saveArrangement) == [])
+        expectInvariantsHold(state)
+
+        let saved = try #require(state.savedArrangements["trabalho"]?[both])
+        #expect(saved.shown == ["built-in": onPanel, "externo 01": onDell])
+        #expect(saved.displays == ["built-in": panel.id, "externo 01": dell.id])
+        #expect(saved.workspaces.map(\.id) == state.workspaces.map(\.id))
+        for workspace in state.workspaces {
+            let entry = try #require(saved.workspaces.first { $0.id == workspace.id })
+            #expect(entry.name == workspace.name)
+            #expect(entry.arrangement == workspace.arrangements[state.currentConfiguration])
+        }
+        #expect(state.savedArrangements.keys.sorted() == ["trabalho"])
+    }
+
+    @Test func `after the DELL is unplugged and plugged back, the saved workspaces and layouts come back exactly`()
+        throws
+    {
+        var state = state([panel, dell])
+        let configuration = state.currentConfiguration
+        let onPanel = state.shownID(on: panel.id)
+        let onDell = state.shownID(on: dell.id)
+        _ = state.handle(.saveArrangement)
+        let saved = try #require(state.savedArrangements["trabalho"]?[both])
+
+        // After the save, on the same combination: another layout and the
+        // terminal in a zone of it, and another workspace on the DELL.
+        _ = state.handle(.applyTemplate(BuiltInTemplates.all[2], to: onPanel))
+        _ = state.handle(.putWindowInZone(terminalKey, zone: 3))
+        _ = state.handle(.createWorkspace(name: "Later", display: dell.id))
+        expectInvariantsHold(state)
+
+        #expect(announcements(observe([panel], in: &state)) == [newCombination])
+        // On the panel alone: another layout again, and the DELL's workspace shown here.
+        _ = state.handle(.applyTemplate(BuiltInTemplates.all[5], to: onPanel))
+        _ = state.handle(.switchTo(onDell, display: panel.id))
+        expectInvariantsHold(state)
+
+        let effects = observe([panel, dell], in: &state)
+
+        #expect(announcements(effects) == [])
+        #expect(state.desk.shown == [panel.id: onPanel, dell.id: onDell])
+        for workspace in state.workspaces {
+            guard let entry = saved.workspaces.first(where: { $0.id == workspace.id }) else { continue }
+            #expect(workspace.arrangements[configuration] == entry.arrangement)
+        }
+        #expect(state.windows[terminalKey]?.visibility == .shown(frame: Frame(x: 40, y: 60, width: 800, height: 500)))
+        #expect(state.windows[notesKey]?.visibility == .shown(frame: Frame(x: 1600, y: 100, width: 800, height: 600)))
+        #expect(
+            effects.contains(
+                .restore(
+                    window: terminalKey, binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 11),
+                    frame: Frame(x: 40, y: 60, width: 800, height: 500))))
+        #expect(state.savedArrangements["trabalho"]?[both] == saved)
+    }
+
+    @Test func `a variant switched after the save is left alone, and the saved variant is active again on replug`()
+        throws
+    {
+        var state = state([panel, dell])
+        let configuration = state.currentConfiguration
+        let onPanel = state.shownID(on: panel.id)
+        let home = try index(of: onPanel, in: state)
+        _ = state.handle(.createVariant(named: "Stacked", in: onPanel))
+        _ = state.handle(.applyVariant(0, to: onPanel))
+        _ = state.handle(.applyTemplate(BuiltInTemplates.all[2], to: onPanel))
+        expectInvariantsHold(state)
+        #expect(state.workspaces[home].activeVariant == 0)
+        _ = state.handle(.saveArrangement)
+        let saved = try #require(state.savedArrangements["trabalho"]?[both]?.workspaces.first { $0.id == onPanel })
+        #expect(saved.variant == 0)
+        #expect(saved.variantName == state.workspaces[home].variants[0].name)
+
+        // After the save, the owner switches to the other variant and gives it its own layout.
+        _ = state.handle(.applyVariant(1, to: onPanel))
+        _ = state.handle(.applyTemplate(BuiltInTemplates.all[5], to: onPanel))
+        expectInvariantsHold(state)
+        let other = try #require(state.workspaces[home].variants[1].arrangements[configuration])
+        #expect(other.zoneLayout != saved.arrangement.zoneLayout)
+
+        _ = observe([panel], in: &state)
+        _ = observe([panel, dell], in: &state)
+
+        #expect(state.workspaces[home].activeVariant == 0)
+        #expect(
+            state.workspaces[home].variants[0].arrangements[configuration]?.zoneLayout == saved.arrangement.zoneLayout)
+        #expect(state.workspaces[home].variants[1].arrangements[configuration] == other)
+    }
+
+    @Test func `a saved variant that was deleted is skipped on apply and reported`() throws {
+        var state = state([panel, dell])
+        let configuration = state.currentConfiguration
+        let onPanel = state.shownID(on: panel.id)
+        let home = try index(of: onPanel, in: state)
+        _ = state.handle(.createVariant(named: "Stacked", in: onPanel))
+        let name = state.workspaces[home].name
+        _ = state.handle(.saveArrangement)
+        #expect(state.savedArrangements["trabalho"]?[both]?.workspaces.first { $0.id == onPanel }?.variant == 1)
+
+        _ = state.handle(.removeVariant(1, in: onPanel))
+        let remaining = state.workspaces[home].variants[0].arrangements[configuration]
+        #expect(state.workspaces[home].activeVariant == 0)
+
+        _ = observe([panel], in: &state)
+        let effects = observe([panel, dell], in: &state)
+
+        #expect(announcements(effects) == ["Saved arrangement: \(name) variant Stacked no longer exists, skipped"])
+        #expect(state.workspaces[home].activeVariant == 0)
+        #expect(state.workspaces[home].variants[0].arrangements[configuration] == remaining)
+    }
+
+    @Test func `a saved variant whose index shifted after an earlier variant was deleted is found by name on replug`()
+        throws
+    {
+        var state = state([panel, dell])
+        let configuration = state.currentConfiguration
+        let onPanel = state.shownID(on: panel.id)
+        let home = try index(of: onPanel, in: state)
+        _ = state.handle(.createVariant(named: "Stacked", in: onPanel))
+        _ = state.handle(.applyTemplate(BuiltInTemplates.all[2], to: onPanel))
+        _ = state.handle(.saveArrangement)
+        let saved = try #require(state.savedArrangements["trabalho"]?[both]?.workspaces.first { $0.id == onPanel })
+        #expect(saved.variant == 1)
+
+        _ = state.handle(.removeVariant(0, in: onPanel))
+        expectInvariantsHold(state)
+        #expect(state.workspaces[home].variants.map(\.name) == ["Stacked"])
+
+        _ = observe([panel], in: &state)
+        let effects = observe([panel, dell], in: &state)
+
+        #expect(announcements(effects) == [])
+        #expect(state.workspaces[home].activeVariant == 0)
+        #expect(
+            state.workspaces[home].variants[0].arrangements[configuration]?.zoneLayout == saved.arrangement.zoneLayout)
+    }
+
+    @Test func `a combination with no saved arrangement moves no window, and the HUD says so once`() {
+        var state = state([panel])
+        let onPanel = state.shownID(on: panel.id)
+        let before = state.windows
+
+        let effects = observe([panel, dell], in: &state, apps: [apps[0]])
+
+        #expect(announcements(effects) == [newCombination])
+        #expect(state.desk.shown[panel.id] == onPanel)
+        for case .restore(let key, _, let frame) in effects {
+            #expect(before[key]?.visibility == .shown(frame: frame))
+        }
+        #expect(!effects.contains { if case .park = $0 { true } else { false } })
+        #expect(announcements(observe([panel, dell], in: &state, apps: [apps[0]])) == [])
+        #expect(state.savedArrangements == [:])
+    }
+
+    @Test func `with no active profile a display change announces nothing and applies nothing`() {
+        var state = state([panel], active: nil, profiles: [])
+
+        #expect(announcements(observe([panel, dell], in: &state, apps: [apps[0]])) == [])
+        #expect(state.handle(.saveArrangement) == [])
+        #expect(state.savedArrangements == [:])
+    }
+
+    @Test func `the same combination in another profile has its own saved arrangement`() throws {
+        var state = state([panel, portable])
+        #expect(state.combination == "built-in,externo 02")
+        _ = state.handle(.saveArrangement)
+        let trabalho = try #require(state.savedArrangements["trabalho"]?["built-in,externo 02"])
+
+        _ = state.handle(.displayProfilesChanged(profiles: profiles, active: "casa"))
+        #expect(state.combination == "built-in,externo 02")
+        _ = state.handle(.createWorkspace(name: "Casa", display: portable.id))
+        _ = state.handle(.saveArrangement)
+        expectInvariantsHold(state)
+
+        let casa = try #require(state.savedArrangements["casa"]?["built-in,externo 02"])
+        #expect(state.savedArrangements["trabalho"]?["built-in,externo 02"] == trabalho)
+        #expect(casa.shown["externo 02"] == state.shownID(on: portable.id))
+        #expect(trabalho.shown["externo 02"] != casa.shown["externo 02"])
+
+        // Back in trabalho, applying gives trabalho's workspace to the portable monitor.
+        _ = state.handle(.displayProfilesChanged(profiles: profiles, active: "trabalho"))
+        _ = state.handle(.applyArrangement)
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[portable.id] == trabalho.shown["externo 02"])
+    }
+
+    @Test func `a saved workspace that was deleted is skipped on apply and reported`() throws {
+        var state = state([panel, dell])
+        let onPanel = state.shownID(on: panel.id)
+        let onDell = state.shownID(on: dell.id)
+        let name = try state.workspaces[index(of: onDell, in: state)].name
+        _ = state.handle(.saveArrangement)
+
+        _ = observe([panel], in: &state)
+        _ = state.handle(.delete(onDell, display: panel.id, into: onPanel))
+        #expect(!state.workspaces.contains { $0.id == onDell })
+
+        let effects = observe([panel, dell], in: &state)
+
+        #expect(announcements(effects) == ["Saved arrangement: \(name) no longer exists, skipped"])
+        #expect(state.desk.shown[panel.id] == onPanel)
+        #expect(state.desk.shown[dell.id] != onDell)
+    }
+
+    @Test func `applying swaps a saved workspace another display shows, and removing forgets the saved arrangement`()
+        throws
+    {
+        var state = state([panel, dell])
+        let onPanel = state.shownID(on: panel.id)
+        let onDell = state.shownID(on: dell.id)
+        _ = state.handle(.saveArrangement)
+        _ = state.handle(.swapShownWorkspaces(from: dell.id, to: panel.id))
+        #expect(state.desk.shown == [panel.id: onDell, dell.id: onPanel])
+
+        _ = state.handle(.applyArrangement)
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [panel.id: onPanel, dell.id: onDell])
+
+        _ = state.handle(.removeArrangement(combination: both))
+        #expect(state.savedArrangements == [:])
+        _ = state.handle(.swapShownWorkspaces(from: dell.id, to: panel.id))
+        #expect(state.handle(.applyArrangement) == [])
+        #expect(state.desk.shown == [panel.id: onDell, dell.id: onPanel])
+    }
+}

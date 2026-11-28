@@ -75,6 +75,7 @@ package enum CommandParser {
         case "log": return parseLog(Array(arguments.dropFirst()))
         case "profile": return parseProfile(Array(arguments.dropFirst()))
         case "display-rule": return parseDisplayRule(Array(arguments.dropFirst()))
+        case "arrangement": return parseArrangement(Array(arguments.dropFirst()))
         default: break
         }
         return switch arguments {
@@ -600,6 +601,45 @@ package enum CommandParser {
         }
         let request = CommandRequest.profile(
             change(flags.operands[0]), isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
+        return .socket(request, json: flags.json)
+    }
+
+    /// `arrangement list`, `arrangement save`, or `arrangement apply|remove [<combination>]`,
+    /// each but `list` with `[--dry-run] [--if-rev <revision>] [--json]`.
+    /// Whether a combination is saved only the app knows.
+    private static func parseArrangement(_ arguments: [String]) -> Parsed {
+        if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
+        let rest = Array(arguments.dropFirst())
+        let takesCombination: Bool
+        switch arguments.first {
+        case "list":
+            guard rest.isEmpty else {
+                return .usage(problem: "arrangement list takes no arguments: \(rest.joined(separator: " "))")
+            }
+            return .socket(.arrangements, json: false)
+        case "save": takesCombination = false
+        case "apply", "remove": takesCombination = true
+        default: return .usage(problem: "arrangement needs list, save, apply or remove")
+        }
+        let command = "arrangement \(arguments[0])"
+        let flags: MutationFlags
+        switch MutationFlags.read(rest, command: command, valueFlags: ["--if-rev"]) {
+        case .success(let read): flags = read
+        case .failure(let problem): return .usage(problem: problem.text)
+        }
+        guard flags.operands.count <= (takesCombination ? 1 : 0) else {
+            let wanted = takesCombination ? "takes at most one combination" : "takes no combination"
+            return .usage(problem: "\(command) \(wanted): \(flags.operands.joined(separator: " "))")
+        }
+        let combination = flags.operands.first
+        let action: ArrangementAction =
+            switch arguments[0] {
+            case "apply": .apply(combination: combination)
+            case "remove": .remove(combination: combination)
+            default: .save
+            }
+        let request = CommandRequest.arrangement(
+            action, isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }
 

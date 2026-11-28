@@ -14,6 +14,10 @@ package struct WorkspaceState: Equatable, Sendable {
     /// As last observed, main display first.
     package var displays: [Display]
     package var nextIDs: IDCounters
+    /// What `koko arrangement save` saved, by profile name, then by
+    /// combination (`combination`). Kept in the runtime state, not the
+    /// settings: it names workspace and member ids.
+    package var savedArrangements: [String: [String: SavedArrangement]] = [:]
     /// Transient, never part of the runtime state.
     package var drag: DragState = .idle
     /// The eligibility decisions made so far. Transient, never part of the runtime state.
@@ -118,6 +122,21 @@ package struct WorkspaceState: Equatable, Sendable {
         return SlotRule.slots(of: displays, rules: rules)
     }
 
+    /// The monitor combination a saved arrangement is kept for: the slot of
+    /// each connected display (`slots`), an unclassified one by its display
+    /// key, sorted and joined by commas, such as `built-in,externo 01`. The
+    /// lid state is in it: `built-in` is there exactly when the panel is.
+    package var combination: String {
+        slotKeys.values.sorted().joined(separator: ",")
+    }
+
+    /// The slot of each connected display (`slots`), an unclassified one by
+    /// its display key: what a saved arrangement names a display by.
+    package var slotKeys: [DisplayID: String] {
+        let slots = slots
+        return Dictionary(displays.map { ($0.id, slots[$0.id] ?? $0.id.key) }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// After the first `launched` event there is always a workspace.
     package var isLaunched: Bool { !workspaces.isEmpty }
 
@@ -142,6 +161,24 @@ package struct WorkspaceState: Equatable, Sendable {
 /// state starts afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs
+        case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs,
+            savedArrangements
+    }
+
+    /// A file from before `savedArrangements` decodes with none (SW-35).
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
+        bootSession = try container.decode(BootSessionID.self, forKey: .bootSession)
+        cleanShutdown = try container.decode(Bool.self, forKey: .cleanShutdown)
+        workspaces = try container.decode([Workspace].self, forKey: .workspaces)
+        desk = try container.decode(Desk.self, forKey: .desk)
+        windows = try container.decode([WindowKey: TrackedWindow].self, forKey: .windows)
+        displays = try container.decode([Display].self, forKey: .displays)
+        nextIDs = try container.decode(IDCounters.self, forKey: .nextIDs)
+        savedArrangements =
+            try container.decodeIfPresent([String: [String: SavedArrangement]].self, forKey: .savedArrangements)
+            ?? [:]
     }
 }

@@ -52,12 +52,17 @@ struct ProfileChoiceTests {
         return (state, effects.compactMap { if case .announce(let text) = $0 { text } else { nil } })
     }
 
-    /// The HUD texts of an observation of `displays`.
+    /// The HUD texts of an observation of `displays`, without the line of a
+    /// combination with no saved arrangement (`SavedArrangementTests`).
     private func observe(
         _ displays: [Display], in state: inout WorkspaceState, apps: [ObservedApp] = [], isSessionLocked: Bool = false
     ) -> [String] {
         state.handle(.observed(Fixtures.observation(displays: displays, apps: apps, isSessionLocked: isSessionLocked)))
-            .compactMap { if case .announce(let text) = $0 { text } else { nil } }
+            .compactMap { effect -> String? in
+                guard case .announce(let text) = effect else { return nil }
+                let lines = text.split(separator: "\n").filter { $0 != WorkspaceState.noSavedArrangementLine }
+                return lines.isEmpty ? nil : lines.joined(separator: "\n")
+            }
     }
 
     @Test func `the DELL connected makes trabalho active, the LG casa`() {

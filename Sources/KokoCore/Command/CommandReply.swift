@@ -32,6 +32,8 @@ package struct CommandReply: Equatable, Sendable {
         /// `koko profile list` and `koko display-rule list`'s answer. The
         /// client prints only this object.
         case profiles(ProfilesListing)
+        /// `koko arrangement list`'s answer. The client prints only this object.
+        case arrangements(ArrangementsListing)
         /// What a command that may change the desk did, or would do for a dry run.
         case mutation(Mutation)
         /// A refused or failed request: `ok` is false. `revision` is the
@@ -285,6 +287,64 @@ package struct CommandReply: Equatable, Sendable {
         }
     }
 
+    /// The saved arrangements, `{"active", "arrangements", "combination"}`:
+    /// `active` the active profile's name, `null` for none, `combination`
+    /// the connected one (`WorkspaceState.combination`).
+    package struct ArrangementsListing: Equatable, Sendable, Codable {
+        package let active: String?
+        package let combination: String
+        /// By profile name, then combination.
+        package let arrangements: [SavedArrangementEntry]
+
+        package init(active: String?, combination: String, arrangements: [SavedArrangementEntry]) {
+            self.active = active
+            self.combination = combination
+            self.arrangements = arrangements
+        }
+
+        /// The saved arrangements of `state`.
+        package init(state: WorkspaceState) {
+            self.init(
+                active: state.activeProfile, combination: state.combination,
+                arrangements: state.savedArrangements.sorted { $0.key < $1.key }.flatMap { profile, saved in
+                    saved.sorted { $0.key < $1.key }.map { combination, arrangement in
+                        SavedArrangementEntry(
+                            profile: profile, combination: combination,
+                            shown: arrangement.shown.mapValues(\.rawValue),
+                            workspaces: arrangement.workspaces.map(\.id.rawValue))
+                    }
+                })
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case active, combination, arrangements
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(active, forKey: .active)
+            try container.encode(combination, forKey: .combination)
+            try container.encode(arrangements, forKey: .arrangements)
+        }
+    }
+
+    /// One saved arrangement, `{"combination", "profile", "shown",
+    /// "workspaces"}`: `shown` the id of the workspace each slot showed,
+    /// `workspaces` the ids of the workspaces whose layouts it holds.
+    package struct SavedArrangementEntry: Equatable, Sendable, Codable {
+        package let profile: String
+        package let combination: String
+        package let shown: [String: Int]
+        package let workspaces: [Int]
+
+        package init(profile: String, combination: String, shown: [String: Int], workspaces: [Int]) {
+            self.profile = profile
+            self.combination = combination
+            self.shown = shown
+            self.workspaces = workspaces
+        }
+    }
+
     /// A workspace number's preferred display, `{"display", "workspace"}`,
     /// `display` its key, connected or not.
     package struct PreferredDisplay: Equatable, Sendable, Codable {
@@ -370,8 +430,8 @@ package struct CommandReply: Equatable, Sendable {
 
 extension CommandReply: Codable {
     private enum CodingKeys: String, CodingKey {
-        case acted, app, changed, conflict, display, ended, error, messages, ok, pid, profiles, ready, revision, rules,
-            state, templates, trust, workspace
+        case acted, app, arrangements, changed, conflict, display, ended, error, messages, ok, pid, profiles, ready,
+            revision, rules, state, templates, trust, workspace
         case isDryRun = "dryRun"
         case isFocusOnly = "focusOnly"
         case protocolVersion = "protocol"
@@ -442,6 +502,10 @@ extension CommandReply: Codable {
                 outcome = .rules(rules)
             } else if let profiles = try container.decodeIfPresent(ProfilesListing.self, forKey: .profiles) {
                 outcome = .profiles(profiles)
+            } else if let arrangements = try container.decodeIfPresent(
+                ArrangementsListing.self, forKey: .arrangements)
+            {
+                outcome = .arrangements(arrangements)
             } else {
                 outcome = .ping(
                     Ping(
@@ -491,6 +555,9 @@ extension CommandReply: Codable {
         case .profiles(let profiles):
             try container.encode(true, forKey: .ok)
             try container.encode(profiles, forKey: .profiles)
+        case .arrangements(let arrangements):
+            try container.encode(true, forKey: .ok)
+            try container.encode(arrangements, forKey: .arrangements)
         case .mutation(let mutation):
             try container.encode(true, forKey: .ok)
             try container.encode(mutation.changed, forKey: .changed)

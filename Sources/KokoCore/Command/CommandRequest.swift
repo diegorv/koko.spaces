@@ -93,6 +93,11 @@ package enum CommandRequest: Equatable, Sendable {
     /// `koko profile add`, `remove` and `use`, and `koko display-rule add`,
     /// `remove` and `add-uuid`.
     case profile(ProfileChange, isDryRun: Bool, ifRevision: String?)
+    /// `koko arrangement list`: the saved arrangements of every profile; a
+    /// read, like `profiles`.
+    case arrangements
+    /// `koko arrangement save`, `apply` and `remove`.
+    case arrangement(ArrangementAction, isDryRun: Bool, ifRevision: String?)
 
     /// What the server makes of one request line.
     package enum Decoded: Equatable, Sendable {
@@ -131,7 +136,7 @@ extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
         case bundleId, command, display, gather, ifRevision, into, name, number, off, overwrite, seat, `switch`,
             variant,
-            window, workspace, zone, profile, slot, nameContains, uuid
+            window, workspace, zone, profile, slot, nameContains, uuid, combination
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
@@ -156,6 +161,10 @@ extension CommandRequest: Codable {
         case displayRuleAdd = "display-rule-add"
         case displayRuleRemove = "display-rule-remove"
         case displayRuleAddUUID = "display-rule-add-uuid"
+        case arrangementList = "arrangement-list"
+        case arrangementSave = "arrangement-save"
+        case arrangementApply = "arrangement-apply"
+        case arrangementRemove = "arrangement-remove"
     }
 
     package init(from decoder: any Decoder) throws {
@@ -334,7 +343,24 @@ extension CommandRequest: Codable {
                     profile: container.decode(String.self, forKey: .profile),
                     slot: container.decode(String.self, forKey: .slot),
                     uuid: container.decode(String.self, forKey: .uuid)), in: container)
+        case .arrangementList: self = .arrangements
+        case .arrangementSave: self = try Self.arrangement(.save, in: container)
+        case .arrangementApply:
+            self = try Self.arrangement(
+                .apply(combination: container.decodeIfPresent(String.self, forKey: .combination)), in: container)
+        case .arrangementRemove:
+            self = try Self.arrangement(
+                .remove(combination: container.decodeIfPresent(String.self, forKey: .combination)), in: container)
         }
+    }
+
+    /// An `arrangement` request carrying `action` and the line's mutation flags.
+    private static func arrangement(_ action: ArrangementAction, in container: KeyedDecodingContainer<CodingKeys>)
+        throws -> Self
+    {
+        .arrangement(
+            action, isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
+            ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
     }
 
     /// A `profile` request carrying `change` and the line's mutation flags.
@@ -529,6 +555,20 @@ extension CommandRequest: Codable {
                 try container.encode(profile, forKey: .profile)
                 try container.encode(slot, forKey: .slot)
                 try container.encode(uuid, forKey: .uuid)
+            }
+            try container.encode(isDryRun, forKey: .isDryRun)
+            try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
+        case .arrangements: try container.encode(Command.arrangementList, forKey: .command)
+        case .arrangement(let action, let isDryRun, let ifRevision):
+            switch action {
+            case .save:
+                try container.encode(Command.arrangementSave, forKey: .command)
+            case .apply(let combination):
+                try container.encode(Command.arrangementApply, forKey: .command)
+                try container.encodeIfPresent(combination, forKey: .combination)
+            case .remove(let combination):
+                try container.encode(Command.arrangementRemove, forKey: .command)
+                try container.encodeIfPresent(combination, forKey: .combination)
             }
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)

@@ -2136,4 +2136,44 @@ struct CommandResolverTests {
             #expect(announces(resolved) == [])
         }
     }
+
+    @Test func `koko arrangement is refused with no active profile, for each action, and produces no event`() {
+        let state = desk()
+        #expect(state.activeProfile == nil)
+
+        for action in [
+            ArrangementAction.save, .apply(combination: nil), .remove(combination: nil),
+            .apply(combination: "built-in"),
+        ] {
+            #expect(
+                CommandResolver.resolveArrangement(action, in: state)
+                    == .failure(
+                        CommandReply.Failure(
+                            code: .refused, message: "no active profile; koko profile use <name> chooses one",
+                            choices: [])))
+        }
+    }
+
+    @Test func `koko arrangement apply of a saved combination that is not the connected one is refused`() {
+        var state = desk()
+        _ = state.handle(.displayProfilesChanged(profiles: [DisplayProfile(name: "work", rules: [])], active: nil))
+        _ = state.handle(.displayProfilesChanged(profiles: [DisplayProfile(name: "work", rules: [])], active: "work"))
+        let current = state.combination
+        let elsewhere = "externo 09"
+        #expect(current != elsewhere)
+        state.savedArrangements = [
+            "work": [elsewhere: SavedArrangement(shown: [:], displays: [:], workspaces: [])]
+        ]
+
+        #expect(
+            CommandResolver.resolveArrangement(.apply(combination: elsewhere), in: state)
+                == .failure(
+                    CommandReply.Failure(
+                        code: .refused,
+                        message:
+                            "\(elsewhere) is not the connected combination (\(current)); an arrangement applies "
+                            + "only to its own",
+                        choices: [])))
+        #expect(state.savedArrangements["work"]?[elsewhere] != nil)
+    }
 }

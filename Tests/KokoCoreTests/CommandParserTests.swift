@@ -1213,4 +1213,48 @@ struct CommandParserTests {
     ) {
         expectUsage(arguments, problem: problem)
     }
+
+    @Test(
+        arguments: [
+            (["arrangement", "list"], .socket(.arrangements, json: false)),
+            (["arrangement", "save"], .socket(.arrangement(.save, isDryRun: false, ifRevision: nil), json: false)),
+            (
+                ["arrangement", "save", "--dry-run", "--json"],
+                .socket(.arrangement(.save, isDryRun: true, ifRevision: nil), json: true)
+            ),
+            (
+                ["arrangement", "apply"],
+                .socket(.arrangement(.apply(combination: nil), isDryRun: false, ifRevision: nil), json: false)
+            ),
+            (
+                ["arrangement", "apply", "built-in,externo 01", "--if-rev", "1:2"],
+                .socket(
+                    .arrangement(.apply(combination: "built-in,externo 01"), isDryRun: false, ifRevision: "1:2"),
+                    json: false)
+            ),
+            (
+                ["arrangement", "remove", "built-in"],
+                .socket(.arrangement(.remove(combination: "built-in"), isDryRun: false, ifRevision: nil), json: false)
+            ),
+            (["arrangement", "--help"], .help),
+        ] as [([String], CommandParser.Parsed)])
+    func `arrangement takes its subcommand, a combination for apply and remove, and the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: [
+        (["arrangement"], "arrangement needs list, save, apply or remove"),
+        (["arrangement", "keep"], "arrangement needs list, save, apply or remove"),
+        (["arrangement", "list", "built-in"], "arrangement list takes no arguments: built-in"),
+        (["arrangement", "save", "built-in"], "arrangement save takes no combination: built-in"),
+        (["arrangement", "apply", "built-in", "x"], "arrangement apply takes at most one combination: built-in x"),
+        (["arrangement", "remove", "--name", "x"], "unknown option for arrangement remove: --name"),
+    ])
+    func `a missing subcommand, an extra combination and a stray flag are arrangement usage errors`(
+        arguments: [String], problem: String
+    ) {
+        expectUsage(arguments, problem: problem)
+    }
 }

@@ -16,6 +16,11 @@ package struct CommandResolution: Equatable, Sendable {
     /// have: the reply's `changed` is then true, though a settings write
     /// never moves the revision.
     package var wroteSettings: Bool
+    /// True when the command saved or removed a saved arrangement, or for
+    /// a dry run would have: the reply's `changed` is then true, though the
+    /// revision does not hold the saved arrangements. The Engine fills it
+    /// from the state before and after the events.
+    package var changedSavedArrangements = false
     /// The reply's `acted`: what the command acted on, as the resolver read it.
     package var acted: CommandReply.Acted
     /// The reply's `ended`. The resolver leaves it empty: the Engine fills
@@ -915,6 +920,68 @@ package enum CommandResolver {
                 events: isChanged ? [.displayProfilesChanged(profiles: changed.profiles, active: changed.active)] : [],
                 resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: isChanged))
         }
+    }
+
+    /// `koko arrangement save`, `apply` and `remove`, for the active profile:
+    /// none active is refused. `save` of a desk with no window is a `usage`
+    /// failure. `apply` and `remove` take the connected combination when
+    /// they name none; one the profile has not saved is a `usage` failure
+    /// whose choices are the combinations it has. `apply` of another than
+    /// the connected combination is refused: nothing is copied from another
+    /// combination.
+    package static func resolveArrangement(
+        _ action: ArrangementAction, in state: WorkspaceState
+    ) -> Result<Resolved, CommandReply.Failure> {
+        guard let profile = state.activeProfile else {
+            return .failure(refused("no active profile; koko profile use <name> chooses one"))
+        }
+        let current = state.combination
+        let saved = state.savedArrangements[profile] ?? [:]
+        func savedCombination(_ named: String?) -> Result<String, CommandReply.Failure> {
+            let combination = named?.trimmingCharacters(in: .whitespacesAndNewlines) ?? current
+            guard saved[combination] != nil else {
+                return .failure(
+                    CommandReply.Failure(
+                        code: .usage, message: "No saved arrangement for \(combination) in profile \(profile)",
+                        choices: saved.keys.sorted()))
+            }
+            return .success(combination)
+        }
+        let event: Event
+        let message: String
+        switch action {
+        case .save:
+            guard !state.windows.isEmpty else {
+                return .failure(
+                    CommandReply.Failure(
+                        code: .usage, message: "the desk is empty: there is no window to save", choices: []))
+            }
+            event = .saveArrangement
+            message = "Saved the arrangement of \(current) in profile \(profile)"
+        case .apply(let named):
+            switch savedCombination(named) {
+            case .success(let combination):
+                guard combination == current else {
+                    return .failure(
+                        refused(
+                            "\(combination) is not the connected combination (\(current)); an arrangement applies "
+                                + "only to its own"))
+                }
+            case .failure(let failure): return .failure(failure)
+            }
+            event = .applyArrangement
+            message = "Applied the arrangement of \(current) in profile \(profile)"
+        case .remove(let named):
+            switch savedCombination(named) {
+            case .success(let combination):
+                event = .removeArrangement(combination: combination)
+                message = "Removed the arrangement of \(combination) from profile \(profile)"
+            case .failure(let failure): return .failure(failure)
+            }
+        }
+        return .success(
+            Resolved(
+                events: [event], messages: [message], resolution: CommandResolution(display: nil, isFocusOnly: false)))
     }
 
     private static func isBlank(_ app: String) -> Bool {

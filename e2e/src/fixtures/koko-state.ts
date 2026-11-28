@@ -10,6 +10,11 @@ export const liveArrangementA: SwiftFixture = {
   test: "a live read model gives source, revision, pid, ready, trust, the focused display, window keys and zone numbers",
   literal: true,
   text: `{
+  "arrangement" : {
+    "combination" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0,D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+    "profile" : null,
+    "saved" : false
+  },
   "displays" : [
     {
       "activeWorkspace" : 1,
@@ -58,7 +63,7 @@ export const liveArrangementA: SwiftFixture = {
   "pid" : 68444,
   "ready" : true,
   "revision" : "68444:13",
-  "schemaVersion" : 8,
+  "schemaVersion" : 9,
   "showingAll" : false,
   "source" : "live",
   "trust" : "trusted",
@@ -176,6 +181,7 @@ export const twoDisplays: SwiftFixture = {
   test: "two displays, a zoned and a free window, an empty and a hidden workspace encode to the exact JSON",
   literal: true,
   text: `{
+  "arrangement" : null,
   "displays" : [
     {
       "activeWorkspace" : 1,
@@ -224,7 +230,7 @@ export const twoDisplays: SwiftFixture = {
   "pid" : null,
   "ready" : true,
   "revision" : null,
-  "schemaVersion" : 8,
+  "schemaVersion" : 9,
   "showingAll" : false,
   "source" : "file",
   "trust" : null,
@@ -437,6 +443,7 @@ export const showAll: SwiftFixture = {
   test: "show all, left-alone windows and the variants are in the model and in the revision key",
   literal: true,
   text: `{
+  "arrangement" : null,
   "displays" : [
     {
       "activeWorkspace" : 1,
@@ -464,7 +471,7 @@ export const showAll: SwiftFixture = {
   "pid" : null,
   "ready" : true,
   "revision" : null,
-  "schemaVersion" : 8,
+  "schemaVersion" : 9,
   "showingAll" : true,
   "source" : "file",
   "trust" : null,
@@ -656,6 +663,7 @@ export const fileArrangementA: SwiftFixture = {
   test: "a read model from the file has source file and null revision, pid, trust and focused display",
   literal: false,
   text: liveArrangementA.text
+    .replace(/"arrangement" : \{[^}]*\}/, '"arrangement" : null')
     .replace('"focusedDisplay" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0"', '"focusedDisplay" : null')
     .replace('"pid" : 68444', '"pid" : null')
     .replace('"revision" : "68444:13"', '"revision" : null')

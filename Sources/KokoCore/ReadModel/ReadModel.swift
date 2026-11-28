@@ -257,6 +257,35 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
+    /// The connected monitor combination and whether the active profile
+    /// has a saved arrangement for it (`WorkspaceState.savedArrangement`).
+    package struct Arrangement: Encodable, Equatable, Sendable {
+        /// `WorkspaceState.combination`, such as `built-in,externo 01`.
+        package let combination: String
+        /// The active profile's name; nil, encoded as `null`, for none.
+        package let profile: String?
+        /// The active profile has a saved arrangement for `combination`;
+        /// false with no active profile.
+        package let saved: Bool
+
+        package init(combination: String, profile: String?, saved: Bool) {
+            self.combination = combination
+            self.profile = profile
+            self.saved = saved
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case combination, profile, saved
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(combination, forKey: .combination)
+            try container.encode(profile, forKey: .profile)
+            try container.encode(saved, forKey: .saved)
+        }
+    }
+
     /// Where the model was built: in the running app, or from `state.json`.
     package enum Source: String, Encodable, Equatable, Sendable {
         case live, file
@@ -275,7 +304,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
-    package static let currentSchemaVersion = 8
+    package static let currentSchemaVersion = 9
 
     package let schemaVersion: Int
     package let source: Source
@@ -296,9 +325,14 @@ package struct ReadModel: Encodable, Equatable, Sendable {
     package let displays: [Display]
     /// In the state's order: by number, then creation.
     package let workspaces: [Workspace]
+    /// A live value, nil, encoded as `null`, from the file, which knows
+    /// neither the active profile nor which panel is built in; so it is not
+    /// in the revision key either.
+    package let arrangement: Arrangement?
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, source, revision, pid, trust, focusedDisplay, ready, showingAll, displays, workspaces
+        case schemaVersion, source, revision, pid, trust, focusedDisplay, ready, showingAll, displays, workspaces,
+            arrangement
     }
 
     /// `appName` gives the name macOS shows for an app, or nil when it
@@ -323,6 +357,12 @@ package struct ReadModel: Encodable, Equatable, Sendable {
                 activeWorkspaceNumber: state.shownWorkspace(on: $0.id)?.number, name: live?.displayNames[$0.id],
                 slot: live == nil ? nil : slots[$0.id] ?? SlotRule.unclassified, uuid: $0.id.uuid)
         }
+        arrangement =
+            live == nil
+            ? nil
+            : Arrangement(
+                combination: state.combination, profile: state.activeProfile,
+                saved: state.savedArrangement != nil)
         let configuration = state.currentConfiguration
         workspaces = state.workspaces.map { workspace in
             let arrangement = workspace.arrangements[configuration]
@@ -428,6 +468,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         try container.encode(showingAll, forKey: .showingAll)
         try container.encode(displays, forKey: .displays)
         try container.encode(workspaces, forKey: .workspaces)
+        try container.encode(arrangement, forKey: .arrangement)
     }
 
     /// The JSON `koko state` prints, with sorted keys (SW-32).

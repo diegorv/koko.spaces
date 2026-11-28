@@ -5,8 +5,9 @@ import CoreGraphics
 /// every restore comes first, then every park, then the focus or koko's
 /// activation. An announcement stands alone, except that an observation's
 /// batch can end with the report of zoned windows that do not fit their
-/// zone and the change of the active profile, joined into one text; the
-/// Engine shows an announcement at once wherever it sits.
+/// zone, the saved arrangement's line and the change of the active profile,
+/// joined into one text, and `applyArrangement`'s with the saved workspaces
+/// it skipped; the Engine shows an announcement at once wherever it sits.
 package enum Effect: Equatable, Sendable {
     /// Bring the window back on screen at `frame`.
     case restore(window: WindowKey, binding: LiveBinding, frame: Frame)

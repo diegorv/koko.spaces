@@ -1,4 +1,4 @@
-// `koko state` at schema 8, typed and checked at the boundary (cli-evolution spec, Contract `koko state`;
+// `koko state` at schema 9, typed and checked at the boundary (cli-evolution spec, Contract `koko state`;
 // `Sources/KokoCore/ReadModel/ReadModel.swift`, whose `encode(to:)` writes every key and nil as `null`).
 
 /** What koko printed is not what the Contract and the merged code say it prints. */
@@ -54,7 +54,7 @@ export type KWorkspace = {
   variants: KVariant[];
 };
 export type KokoState = {
-  schemaVersion: 8;
+  schemaVersion: 9;
   source: "live" | "file";
   revision: string | null;
   pid: number | null;
@@ -164,7 +164,7 @@ const workspace: Read<KWorkspace> = obj({
   variants: arr(variant),
 });
 const state: Read<KokoState> = obj({
-  schemaVersion: oneOf(8),
+  schemaVersion: oneOf(9),
   source: oneOf("live", "file"),
   revision: nullable(str),
   pid: nullable(num),
@@ -179,7 +179,7 @@ const state: Read<KokoState> = obj({
 export function parseState(text: string): KokoState {
   const v = json(text, "koko state");
   const schema = (v as { schemaVersion?: unknown } | null)?.schemaVersion;
-  if (schema !== 8) throw new ContractDrift(`koko state is schemaVersion ${JSON.stringify(schema)}; the suite reads schema 8`);
+  if (schema !== 9) throw new ContractDrift(`koko state is schemaVersion ${JSON.stringify(schema)}; the suite reads schema 9`);
   return readAs(state, v, "koko state");
 }
 

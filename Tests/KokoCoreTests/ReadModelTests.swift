@@ -108,6 +108,7 @@ struct ReadModelTests {
         #expect(
             String(decoding: data, as: UTF8.self) == """
                 {
+                  "arrangement" : null,
                   "displays" : [
                     {
                       "activeWorkspace" : 1,
@@ -156,7 +157,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : true,
                   "revision" : null,
-                  "schemaVersion" : 8,
+                  "schemaVersion" : 9,
                   "showingAll" : false,
                   "source" : "file",
                   "trust" : null,
@@ -388,6 +389,7 @@ struct ReadModelTests {
         #expect(
             String(decoding: data, as: UTF8.self) == """
                 {
+                  "arrangement" : null,
                   "displays" : [
 
                   ],
@@ -395,7 +397,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : false,
                   "revision" : null,
-                  "schemaVersion" : 8,
+                  "schemaVersion" : 9,
                   "showingAll" : false,
                   "source" : "file",
                   "trust" : null,
@@ -503,6 +505,11 @@ struct ReadModelTests {
         #expect(
             String(decoding: data, as: UTF8.self) == """
                 {
+                  "arrangement" : {
+                    "combination" : "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0,D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+                    "profile" : null,
+                    "saved" : false
+                  },
                   "displays" : [
                     {
                       "activeWorkspace" : 1,
@@ -551,7 +558,7 @@ struct ReadModelTests {
                   "pid" : 68444,
                   "ready" : true,
                   "revision" : "68444:13",
-                  "schemaVersion" : 8,
+                  "schemaVersion" : 9,
                   "showingAll" : false,
                   "source" : "live",
                   "trust" : "trusted",
@@ -697,6 +704,7 @@ struct ReadModelTests {
         #expect(
             String(decoding: data, as: UTF8.self) == """
                 {
+                  "arrangement" : null,
                   "displays" : [
                     {
                       "activeWorkspace" : 1,
@@ -724,7 +732,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : true,
                   "revision" : null,
-                  "schemaVersion" : 8,
+                  "schemaVersion" : 9,
                   "showingAll" : true,
                   "source" : "file",
                   "trust" : null,
@@ -967,6 +975,27 @@ struct ReadModelTests {
         #expect(fileModel.displays.map(\.slot) == [nil, nil])
         #expect(fileModel.displays.map(\.uuid) == [Fixtures.macBookID.uuid, Fixtures.externalID.uuid])
         #expect(ReadModel.revisionKey(of: state) == ReadModel.revisionKey(of: arrangementAState))
+    }
+
+    @Test func `the arrangement gives the combination, the active profile and whether it is saved, live only`() throws {
+        var state = arrangementAState
+        state.displays[0].isBuiltIn = true
+        let rule = SlotRule(slot: "externo 01", uuids: [Fixtures.externalID.uuid])
+        _ = state.handle(
+            .displayProfilesChanged(profiles: [DisplayProfile(name: "trabalho", rules: [rule])], active: "trabalho"))
+        let unsaved = state
+        _ = state.handle(.saveArrangement)
+
+        #expect(
+            ReadModel(state: unsaved, appName: appName, live: live).arrangement
+                == ReadModel.Arrangement(combination: "built-in,externo 01", profile: "trabalho", saved: false))
+        #expect(
+            ReadModel(state: state, appName: appName, live: live).arrangement
+                == ReadModel.Arrangement(combination: "built-in,externo 01", profile: "trabalho", saved: true))
+        let text = String(decoding: try ReadModel(state: state, appName: appName, live: live).encoded(), as: UTF8.self)
+        #expect(text.contains(#""combination" : "built-in,externo 01","#))
+        #expect(ReadModel(state: state, appName: appName).arrangement == nil)
+        #expect(ReadModel.revisionKey(of: state) == ReadModel.revisionKey(of: unsaved))
     }
 
     @Test func `each window carries its CoreGraphics window id and pid, from both sources, outside the revision key`()

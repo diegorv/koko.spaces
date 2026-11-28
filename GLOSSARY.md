@@ -101,8 +101,12 @@ The pure part of the core that follows a drag from mouse-down to drop (idle, arm
 _Avoid_: drag manager
 
 **Arrangement**:
-Everything a variant remembers for one display configuration: its zone layout and the placement of each member.
+Everything a variant remembers for one display configuration: its zone layout and the placement of each member. Kept live, with no save step; a saved arrangement is the owner's copy of a whole desk.
 _Avoid_: layout (alone), setup, scene
+
+**Saved arrangement**:
+The desk `koko arrangement save` saved for one profile and one combination: the workspace each slot showed and every workspace's active variant and its arrangement there. Written only by a save, replaced only by another, and applied exactly when that combination comes back in that profile; nothing is copied from another combination.
+_Avoid_: snapshot, memory, preset
 
 **Variant**:
 One named way a workspace is arranged, such as "side by side" or "stacked": its own zones, dividers and the placement of each member, one arrangement per display configuration. A workspace has 1 to 9 variants; the first is the default, the one a new workspace and a relaunch start on, and a new workspace starts with one, "Variant 1". The active variant always holds the current state (no save step): template choices and divider moves change it. ⌃⌥⌘L cycles the variants of the focused display's workspace, and going back to a variant puts each window back in the zone it had there. A window the variant has no place for takes the zone that overlaps its old zone most among those that hold no window and seat no app, and the zone that overlaps most only when every zone is taken. Kept in `state.json`, with a copy of each numbered workspace's names and zones in `settings.json`.
@@ -121,6 +125,10 @@ _Avoid_: role, display key (for a slot), monitor name
 **Profile**:
 A named place the owner works in, such as `trabalho` or `casa`, owning its slot rules; the active profile's rules give the slots, so a slot means the same thing inside a profile, not across profiles. Workspaces, app rules and everything else stay global. The connected displays choose the active one, at launch and on each display change: the one profile whose rules match a display other than the built-in panel; with none or more than one, the last active profile stays. `koko profile use` sets it by hand until the next display change.
 _Avoid_: display configuration (the set of displays connected), environment, setup
+
+**Combination**:
+The connected displays named by slot, the key a saved arrangement is kept by with the profile: their slots sorted and joined by commas, an unclassified display by its display id, such as `built-in,externo 01`. The lid state is in it, since `built-in` is there exactly when the panel is. Unlike a display configuration it names slots, not devices, so another DELL in the same slot is the same combination.
+_Avoid_: display configuration (which names devices), monitor setup
 
 **Main display**:
 The display macOS puts the menu bar on first. It is the origin of koko's coordinates and the fallback display.

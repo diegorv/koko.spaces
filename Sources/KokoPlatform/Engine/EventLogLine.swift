@@ -60,8 +60,9 @@ package enum EventLogLine {
         case .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
             .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace, .createWorkspace,
             .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion,
-            .setAccordionPadding, .appRulesChanged, .displayProfilesChanged, .cycleVariant, .moveShownWorkspace,
-            .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces, .chooseVariant,
+            .setAccordionPadding, .appRulesChanged, .displayProfilesChanged, .saveArrangement, .applyArrangement,
+            .removeArrangement, .cycleVariant, .moveShownWorkspace, .reorderWorkspace, .renumberWorkspace,
+            .moveWorkspaceToDisplay, .swapShownWorkspaces, .chooseVariant,
             .applyVariant,
             .gather, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant, .removeVariant,
             .seatApp, .unseatApp, .rename, .showAll, .delete, .quit:
@@ -134,6 +135,10 @@ package enum EventLogLine {
             "appRulesChanged rules \(rules.count) preferred \(describePreferred(preferredDisplays))"
         case .displayProfilesChanged(let profiles, let active):
             "displayProfilesChanged profiles \(profiles.count) active \(active == nil ? "none" : "set")"
+        // The combination holds the owner's slot names, so it stays out.
+        case .saveArrangement: "saveArrangement"
+        case .applyArrangement: "applyArrangement"
+        case .removeArrangement: "removeArrangement"
         case .cycleVariant: "cycleVariant"
         case .moveShownWorkspace(let direction): "moveShownWorkspace \(direction == .next ? "next" : "previous")"
         case .reorderWorkspace(let direction): "reorderWorkspace \(direction == .right ? "right" : "left")"
@@ -181,8 +186,8 @@ package enum EventLogLine {
             .cancelNewWorkspace,
             .setBuildMode,
             .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion, .setAccordionPadding, .appRulesChanged,
-            .displayProfilesChanged, .cycleVariant, .moveShownWorkspace, .reorderWorkspace, .renumberWorkspace,
-            .moveWorkspaceToDisplay,
+            .displayProfilesChanged, .saveArrangement, .applyArrangement, .removeArrangement, .cycleVariant,
+            .moveShownWorkspace, .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay,
             .swapShownWorkspaces, .chooseVariant,
             .applyVariant, .gather, .addVariant,
             .renameVariant,

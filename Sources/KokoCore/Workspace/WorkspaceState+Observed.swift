@@ -31,9 +31,11 @@ extension WorkspaceState {
     /// It first decides what each sighting means (`decide`), then applies
     /// that decision (`apply`). The effects end with one announcement when
     /// any window was put back or any zoned window answered koko's restore
-    /// larger than the frame koko asked for (`Refresh.doesNotFit`): the
-    /// put-back lines first, then one size line per window, each in
-    /// window-key order, identical lines once.
+    /// larger than the frame koko asked for (`Refresh.doesNotFit`), or a
+    /// change of the connected displays has a saved arrangement line
+    /// (`restoreSavedArrangementOnDisplayChange`): the put-back lines first,
+    /// then one size line per window, each in window-key order, then the
+    /// saved arrangement's, identical lines once.
     mutating func observe(_ observation: Observation, allowsCrossings: Bool = true, seatsNewcomers: Bool = true)
         -> [Effect]
     {
@@ -44,7 +46,8 @@ extension WorkspaceState {
         let misfitLines = decision.misfits.keys.sorted(by: { $0.rawValue < $1.rawValue }).compactMap {
             decision.misfits[$0]
         }
-        for line in putBackLines + misfitLines where !lines.contains(line) {
+        for line in putBackLines + misfitLines + [decision.arrangementLine].compactMap(\.self)
+        where !lines.contains(line) {
             lines.append(line)
         }
         return lines.isEmpty ? effects : effects + [.announce(lines.joined(separator: "\n"))]
@@ -83,6 +86,9 @@ extension WorkspaceState {
         /// Zoned windows that answered koko's restore larger than asked
         /// (`Refresh.doesNotFit`), each with its line of the size report.
         let misfits: [WindowKey: String]
+        /// The saved arrangement's HUD line after a change of the connected
+        /// displays (`restoreSavedArrangementOnDisplayChange`).
+        let arrangementLine: String?
     }
 
     /// A new managed window and the display that holds its centre.
@@ -105,6 +111,7 @@ extension WorkspaceState {
         // for being on another display, and the desk is re-asserted on every
         // display in `apply`.
         let isSameConfiguration = hasSameDisplays(as: observation)
+        let outgoing = currentConfiguration
         if isSameConfiguration {
             displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
         } else {
@@ -212,11 +219,16 @@ extension WorkspaceState {
             }
         }
 
+        // Another set of displays: the combination's saved arrangement is
+        // the desk before newcomers join it, and the re-assert in `apply`
+        // moves the windows once.
+        let arrangementLine = currentConfiguration != outgoing ? restoreSavedArrangementOnDisplayChange() : nil
+
         return Decision(
             main: main, isSettled: isSettled, allowsCrossings: allowsCrossings, wasLeftAlone: wasLeftAlone,
             gone: gone, crossings: crossings, tabSwaps: tabSwaps,
             newcomers: joining.indices.filter { !swapped.contains($0) }.map { joining[$0] },
-            escaped: escaped, misfits: misfits)
+            escaped: escaped, misfits: misfits, arrangementLine: arrangementLine)
     }
 
     /// Whether `observation` shows the displays the state holds: the same

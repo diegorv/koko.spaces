@@ -495,6 +495,38 @@ struct RuntimeStateCodecTests {
         #expect(try RuntimeStateCodec.decode(self.data(root)).desk.held == [:])
     }
 
+    @Test
+    func
+        `the saved arrangements round-trip, with the variant each workspace had, and a file without them decodes none`()
+        throws
+    {
+        var state = state
+        let layout = ZoneLayout(zones: [Zone(id: ZoneID(rawValue: 1), rect: ZoneRect(0, 0, 1, 1))])
+        state.savedArrangements = [
+            "trabalho": [
+                "built-in,externo 01": SavedArrangement(
+                    shown: ["built-in": WorkspaceID(rawValue: 1)], displays: ["built-in": main.id],
+                    workspaces: [
+                        SavedWorkspace(
+                            id: WorkspaceID(rawValue: 1), name: "Workspace 1", variant: 1, variantName: "Stacked",
+                            arrangement: Arrangement(
+                                zoneLayout: layout,
+                                placements: [MemberID(rawValue: 1): .zone(id: ZoneID(rawValue: 1), display: main.id)]))
+                    ])
+            ]
+        ]
+        let data = try RuntimeStateCodec.encode(state)
+        var root = try object(data)
+
+        #expect(try RuntimeStateCodec.decode(data) == state)
+        #expect(root["savedArrangements"] != nil)
+
+        root["savedArrangements"] = nil
+        var without = state
+        without.savedArrangements = [:]
+        #expect(try RuntimeStateCodec.decode(self.data(root)) == without)
+    }
+
     @Test func `the build display round-trips as a display id and a desk without one decodes with none`() throws {
         let encoded = try RuntimeStateCodec.encode(state)
         var root = try object(encoded)

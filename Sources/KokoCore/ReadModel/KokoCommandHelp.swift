@@ -38,7 +38,7 @@ package enum KokoCommandHelp {
             ]
         ),
         ("App rules", ["rules", "rule-set", "rule-remove", "prefer"]),
-        ("Display profiles", ["profile", "display-rule"]),
+        ("Display profiles", ["profile", "display-rule", "arrangement"]),
     ]
 
     package static var overview: String {
@@ -610,6 +610,28 @@ package enum KokoCommandHelp {
                   koko display-rule add trabalho "externo 01" --name DELL
                   koko display-rule add-uuid trabalho "externo 01" 37D8832A-2D66-02CA-B9F7-8F30A301B230
                   koko display-rule list trabalho
+                """),
+        "arrangement": Page(
+            summary: "Save and apply the desk for the active profile and monitors",
+            usage: "arrangement list | save | apply [<combination>] | remove [<combination>] [options]",
+            details: """
+                A combination is the slots of the connected displays, sorted and joined by
+                commas, such as "built-in,externo 01" (an unclassified display by its key).
+                save keeps, for the active profile and the connected combination, the workspace
+                each slot shows and every workspace's zones and window placements, replacing
+                what was saved there; a desk with no window is a usage error (exit 2). When that
+                combination is connected again in that profile, koko applies it: each display
+                shows its saved workspace, then the saved layouts; a deleted workspace is
+                skipped and named on the HUD. A combination with nothing saved keeps what is on
+                screen. apply does it now, for the connected combination only; remove forgets
+                one. list prints every profile's saved arrangements as JSON; koko state's
+                arrangement says whether the connected combination has one. No active profile
+                is refused; a combination with nothing saved is a usage error (exit 2).
+                """,
+            examples: """
+                  koko arrangement save
+                  koko arrangement apply
+                  koko arrangement remove "built-in,externo 01"
                 """),
     ]
 

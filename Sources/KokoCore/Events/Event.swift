@@ -91,6 +91,15 @@ package enum Event: Equatable, Sendable {
     /// the connected displays with the active profile's rules at once
     /// (`WorkspaceState.slots`); no window moves.
     case displayProfilesChanged(profiles: [DisplayProfile], active: String?)
+    /// `koko arrangement save`: save the desk for the active profile and the
+    /// connected combination, replacing what was saved there. No window moves.
+    case saveArrangement
+    /// `koko arrangement apply`: apply what was saved for the active profile
+    /// and the connected combination, as plugging that combination in does.
+    case applyArrangement
+    /// `koko arrangement remove`: forget what was saved for the active
+    /// profile and `combination`. No window moves.
+    case removeArrangement(combination: String)
     /// ⌃⌥⌘L: arrange the workspace on the target display by its next
     /// variant, after the last its first.
     case cycleVariant

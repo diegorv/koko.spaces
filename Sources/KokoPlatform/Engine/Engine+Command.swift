@@ -41,7 +41,9 @@ extension Engine {
         switch reply.result {
         case .success(let outcome):
             let ended = outcome.payload.ended
-            let changed = outcome.changed || outcome.payload.wroteSettings || !ended.isEmpty
+            let changed =
+                outcome.changed || outcome.payload.wroteSettings || outcome.payload.changedSavedArrangements
+                || !ended.isEmpty
             let mutation = CommandReply.Mutation(
                 changed: changed, revision: reply.revision, isDryRun: isDryRun,
                 isFocusOnly: outcome.payload.isFocusOnly && !changed, display: outcome.payload.display?.key,
