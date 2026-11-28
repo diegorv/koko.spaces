@@ -14,8 +14,9 @@ Until this Issue is done, c5 and c6 are checks only a person can run. Steps for 
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 ## Comments
 
 - 2026-11-26, opened from Issue 13's review (finding 6): c5 and c6 can never pass today, a gap and not a hidden failure.
+- 2026-11-28: closed as wontfix by the owner, and it moved to `.scratch/outdated/` so real-e2e could be archived.

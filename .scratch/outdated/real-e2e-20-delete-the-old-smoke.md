@@ -99,7 +99,7 @@ Open Issues that name the smoke as a check to run (append a Comment; change no c
 
 **Blocked by:** 18, 19
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Notes:**
 
@@ -133,3 +133,4 @@ Otherwise there is no code; no test. Checks in place of tests, each run and past
 - [ ] `cd e2e && bun test && bun run typecheck` pass, and the typecheck check (`swift build --build-tests && scripts/lint.sh`) and the full suite pass.
 
 ## Comments
+- 2026-11-28: closed as wontfix by the owner, and it moved to `.scratch/outdated/` so real-e2e could be archived.

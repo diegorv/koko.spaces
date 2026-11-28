@@ -21,6 +21,7 @@ Then a probe run (P07, P14) and a day-01 run on the owner's Mac show whether ste
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 ## Comments
+- 2026-11-28: closed as wontfix by the owner, and it moved to `.scratch/outdated/` so real-e2e could be archived.

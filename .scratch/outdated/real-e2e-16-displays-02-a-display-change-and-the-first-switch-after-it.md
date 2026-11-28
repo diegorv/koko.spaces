@@ -17,7 +17,7 @@ Owner decision 9, in full:
 
 **Blocked by:** 11
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 **Notes:**
 
@@ -77,3 +77,4 @@ Test first (each fails before the change):
 - [ ] `cd e2e && bun test && bun run typecheck` passes, and `bun run e2e --list` prints `displays-02`.
 
 ## Comments
+- 2026-11-28: closed as wontfix by the owner, and it moved to `.scratch/outdated/` so real-e2e could be archived.
