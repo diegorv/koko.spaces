@@ -923,7 +923,7 @@ export default scenario<Ctx>({
         {
           name: "day02.c19 dock-click-shows-dev",
           expect: "the display under the Dock click takes focus and shows Dev, while the other display keeps its workspace and frames",
-          asBuilt: ".scratch/real-e2e/spec.md#Owner decisions",
+          asBuilt: ".scratch/archived/real-e2e/spec.md#Owner decisions",
           async judge(t, ctx) {
             if (!ctx.dockSide || ctx.skip15) return unsure({ expected: "click the GitHub Desktop Dock item", actual: ctx.skip15 ?? "no click recorded", seenBy: "agent-desktop snapshot --surface dock" });
             const side = ctx.dockSide, peer = side === "AW" ? "MB" : "AW";

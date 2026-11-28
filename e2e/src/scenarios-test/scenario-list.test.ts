@@ -240,7 +240,7 @@ describe("day-02 and zones-01", () => {
       ["day02.c4 claude-forgotten", "docs/spec/windows-come-and-go.md#An app that quits: every window is forgotten"],
       ["day02.c16 link-into-parked-chrome", parked],
       ["day02.c17 cmd-grave-parked-sibling", parked],
-      ["day02.c19 dock-click-shows-dev", ".scratch/real-e2e/spec.md#Owner decisions"],
+      ["day02.c19 dock-click-shows-dev", ".scratch/archived/real-e2e/spec.md#Owner decisions"],
     ]);
     expect(asBuilt(zones01)).toEqual([["zones01.c9 outer-edge-floats", "docs/spec/zone-resize.md#Resizing by an outer edge makes the window free"]]);
     // The lint resolves each one against the spec's headings.

@@ -35,6 +35,7 @@ struct SettingsWindowView: View {
             workspaceNames: Dictionary(
                 engine.state.workspaces.compactMap { workspace in workspace.number.map { ($0, workspace.name) } },
                 uniquingKeysWith: { first, _ in first }),
+            workspaces: engine.state.workspaces,
             appNames: Dictionary(
                 settings.appRules.compactMap { rule in AppDisplayName.of(rule.app).map { (rule.app, $0) } },
                 uniquingKeysWith: { first, _ in first }),
@@ -578,7 +579,8 @@ struct SettingsWindowView: View {
     /// The connected combination, "Saved" or "Not saved", and Save Current
     /// Arrangement (asking first when it replaces one), Apply and Remove
     /// (asking first); then one row per combination the active profile
-    /// saved, each with a remove button that asks first. Each goes through
+    /// saved, each listing the workspace each slot shows, with a remove
+    /// button that asks first. Each goes through
     /// the Engine as `koko arrangement` does; with no active profile every
     /// button is disabled and the footer says why.
     private func savedArrangementsSection(_ model: SettingsWindowModel) -> some View {
@@ -611,7 +613,7 @@ struct SettingsWindowView: View {
             .help(current.disabledReason ?? "")
             profileRefusalText(for: .arrangement)
             ForEach(model.savedArrangements, id: \.combination) { item in
-                LabeledContent(item.combination) {
+                LabeledContent {
                     HStack {
                         if item.isConnected {
                             Text(SettingsWindowModel.connectedArrangementTitle)
@@ -628,6 +630,12 @@ struct SettingsWindowView: View {
                         .buttonStyle(.borderless)
                         .help(SettingsWindowModel.removeArrangementLabel(item.combination))
                         .accessibilityLabel(SettingsWindowModel.removeArrangementLabel(item.combination))
+                    }
+                } label: {
+                    Text(item.combination)
+                    // One subtitle, one line per slot, under the combination.
+                    if !item.shown.isEmpty {
+                        Text(item.shown.joined(separator: "\n"))
                     }
                 }
                 profileRefusalText(for: .removeArrangement(item.combination))

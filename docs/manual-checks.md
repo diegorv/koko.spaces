@@ -534,7 +534,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Why by hand:** the SwiftUI view and its alerts have no unit test, and the combination following the lid and a cable, and Apply moving windows, need a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 05](../.scratch/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 16").
+**Points here:** [settings-profiles-ui Issue 05](../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [arrangement-details-ui Issue 01](../.scratch/arrangement-details-ui/issues/01-saved-arrangement-shows-workspaces.md) (what each row lists); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 16").
 
 **Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`. No profile named `check16` exists. At least two workspaces exist (`koko state`).
 
@@ -553,10 +553,10 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
 - After step 1 the section reads `built-in,externo 01` and "Not saved"; "Save Current Arrangement" is enabled, "Apply" and "Remove" are disabled, and there is no row.
-- After step 2 it reads "Saved", all three buttons are enabled, and a `built-in,externo 01` row marked "Connected" appears; `koko arrangement list` lists it for `check16`. No window moves.
+- After step 2 it reads "Saved", all three buttons are enabled, and a `built-in,externo 01` row marked "Connected" appears, listing under it `built-in: <title>` then `externo 01: <title>`, the workspaces the MacBook and the AW2724HF show, titled as in the Apps page's picker (`2 · Web`, or `Workspace 2`); `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown`. No window moves.
 - Step 3's alert reads "Replace the saved arrangement of built-in,externo 01?" and "The desk as it is now replaces what profile check16 saved for this combination."; Cancel saves nothing.
 - After step 4's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where they were, as `koko arrangement apply` does.
-- In step 5, without reopening the window, the section reads `externo 01` and "Not saved", "Apply" and "Remove" are disabled, and the `built-in,externo 01` row stays without "Connected" and without an Apply; after the save an `externo 01` row marked "Connected" appears.
+- In step 5, without reopening the window, the section reads `externo 01` and "Not saved", "Apply" and "Remove" are disabled, and the `built-in,externo 01` row stays without "Connected" and without an Apply; after the save an `externo 01` row marked "Connected" appears, listing only `externo 01: <title>`, the workspace the AW2724HF shows; the `built-in,externo 01` row still lists what step 2 saved.
 - After step 6 the section reads `built-in,externo 01` and "Saved" again.
 - In step 7 Replace saves nothing, since the combination is no longer the one the alert named: `koko log` has no `saveArrangement` line after the `observed … displays changed` line of the lid closing, and the second `koko arrangement list` shows both entries as the first did. The log is the proof: closing the lid applies the `externo 01` arrangement, so a save made then would store the same `shown`. If the alert closes by itself when the lid closes, note it; nothing is saved then either.
 - Step 8's alert reads "Remove the saved arrangement of built-in,externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes it "Not saved" and its row goes away, and the `externo 01` row's remove asks the same for `externo 01` and removes it.

@@ -241,10 +241,15 @@ package struct SettingsWindowModel: Equatable, Sendable {
         package let combination: String
         /// True for the connected combination.
         package let isConnected: Bool
+        /// One line per slot, in the combination's order: `<slot>: <title>`,
+        /// such as `built-in: 5 · Music`, by the workspace's number and name
+        /// now, or `<slot>: deleted workspace`.
+        package let shown: [String]
 
-        package init(combination: String, isConnected: Bool) {
+        package init(combination: String, isConnected: Bool, shown: [String]) {
             self.combination = combination
             self.isConnected = isConnected
+            self.shown = shown
         }
     }
 
@@ -327,6 +332,9 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// The saved arrangements' footer, and why their buttons are disabled, while no profile is active.
     package static let noActiveArrangementReason =
         "No active profile: koko profile use <name> or the picker above chooses one"
+    /// A saved arrangement's slot whose workspace was deleted since the save,
+    /// which `koko arrangement apply` skips.
+    package static let deletedWorkspaceTitle = "deleted workspace"
     /// `koko arrangement save`.
     package static let saveArrangementTitle = "Save Current Arrangement"
     /// `koko arrangement apply`.
@@ -451,10 +459,12 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// the slot rules, the displays' slots, the preferred slots the pages
     /// list and the slots a workspace may prefer. `arrangements` is what
     /// `koko arrangement list` lists: its `active` and `combination` give
-    /// the saved arrangements section, as `koko arrangement` reads them.
+    /// the saved arrangements section, as `koko arrangement` reads them,
+    /// and its `shown` names `workspaces` (the state's) by id.
     package init(
         loginItem: LoginItemStatus, version: AppVersion, hotkeys: HotkeySettings = HotkeySettings(),
         unavailableHotkeys: [KeyCombination] = [], appRules: [AppRule] = [], workspaceNames: [Int: String] = [:],
+        workspaces: [Workspace] = [],
         appNames: [BundleID: String] = [:], connectedDisplays: [Display] = [], profiles: [DisplayProfile] = [],
         activeProfile: String? = nil,
         arrangements: CommandReply.ArrangementsListing = CommandReply.ArrangementsListing(
@@ -524,12 +534,19 @@ package struct SettingsWindowModel: Equatable, Sendable {
                 uuid: display.isBuiltIn ? nil : display.id.uuid, nameAction: nameAction)
         }
         connectedDisplaysFooter = profile == nil ? Self.noActiveProfileTitle : nil
-        let saved = arrangements.arrangements.filter { $0.profile == arrangements.active }.map(\.combination)
+        let saved = arrangements.arrangements.filter { $0.profile == arrangements.active }
         currentArrangement = CurrentArrangementItem(
             profile: arrangements.active, combination: arrangements.combination,
-            isSaved: saved.contains(arrangements.combination))
-        savedArrangements = saved.map {
-            SavedArrangementItem(combination: $0, isConnected: $0 == arrangements.combination)
+            isSaved: saved.contains { $0.combination == arrangements.combination })
+        let byID = Dictionary(workspaces.map { ($0.id.rawValue, $0) }, uniquingKeysWith: { first, _ in first })
+        // A combination is its slots sorted, so sorting `shown` keeps its order.
+        savedArrangements = saved.map { entry in
+            SavedArrangementItem(
+                combination: entry.combination, isConnected: entry.combination == arrangements.combination,
+                shown: entry.shown.sorted { $0.key < $1.key }.map { slot, id in
+                    let title = byID[id].map { StatusMenuModel.title(number: $0.number, name: $0.name) }
+                    return "\(slot): \(title ?? Self.deletedWorkspaceTitle)"
+                })
         }
     }
 }

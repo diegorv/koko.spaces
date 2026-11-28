@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -14,13 +14,15 @@
 - Why: setting up from scratch, the owner read the Displays page's preferred-slot pickers as the per-combination spread, since the window shows nowhere which workspace each display shows in a saved arrangement. The Displays page stays as it is.
 - Only the active profile's arrangements are listed, as today.
 
-- [ ] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: with `home` active and a saved arrangement for `Alienware,built-in` showing workspace 1 on `Alienware` and workspace 5 on `built-in`, its row lists `Alienware: Workspace 1` then `built-in: Workspace 5`.
-- [ ] Test first: a workspace renamed after the save shows its new title (`1 · Code`), and one deleted since reads `deleted workspace`.
+- [x] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: with `home` active and a saved arrangement for `Alienware,built-in` showing workspace 1 on `Alienware` and workspace 5 on `built-in`, its row lists `Alienware: Workspace 1` then `built-in: Workspace 5`.
+- [x] Test first: a workspace renamed after the save shows its new title (`1 · Code`), and one deleted since reads `deleted workspace`.
 - [ ] The rows are hand-checked: manual check 16 in `docs/manual-checks.md` names what each row lists.
-- [ ] `docs/spec/` (the Settings window's section) updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] `docs/spec/` (the Settings window's section) updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-28: opened as settings-profiles-ui Issue 07 from the owner's feedback while setting up the `home` profile in the Settings window: nothing in the window says which workspace each display shows in a saved arrangement.
 - 2026-11-28: moved to its own feature, `arrangement-details-ui`, as Issue 01, so settings-profiles-ui could be archived (`.scratch/archived/settings-profiles-ui/`).
+
+- 2026-11-28, branch `issue/01-saved-arrangement-shows-workspaces`: docs(arrangement-details-ui): Issue 01 discovery; feat(settings): saved arrangement rows list each slot's workspace; feat(settings): draw each saved arrangement's slot lines under its combination; docs: the saved arrangement rows list each slot's workspace; docs(arrangement-details-ui): Issue 01 review; docs: fix saved-arrangement evidence range and archived link; test(e2e): point day02.c19 asBuilt at the archived real-e2e spec; docs(arrangement-details-ui): Issue 01 re-review. Deliver: shipped without a re-review: docs/manual-checks.md, docs/spec/menu-bar-and-login.md. There was one review round: round 1, APPROVED by claude (.scratch/arrangement-details-ui/work/01/review.md), with two nits. Both only touched documentation, so I fixed both in place. Nit 1 (docs/spec/menu-bar-and-login.md:112): the Evidence range is now SettingsWindowModel.swift:211-254, so it covers all of SavedArrangementItem, and it also cites :538-550, the init lines that build `shown`. Nit 2 (docs/manual-checks.md:537): the 'Points here' link now goes to ../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md. Checks 12 to 16 may still have links pointing at the old path; I did not touch those. I added a Resolution section to the review file. Checks: I confirmed with ls that the link target exists and confirmed the cited lines with sed. relay after-review exited 0 and listed only docs files. No code changed, so no Swift tests or typecheck were run. Review round 1 (claude): APPROVED, with 2 nits. A fix round ran before the ship driver's suite, and both nits were fixed (commit cf2f5588): (1) the Evidence range in docs/spec/menu-bar-and-login.md now reads SettingsWindowModel.swift:211-254 and cites :538-550. (2) The 'Points here' link in docs/manual-checks.md:537 now points at ../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md. Full-suite failure fixed (commit 876708df): 4 e2e tests failed, all for the same reason. They were the three 'every unchanged check ... has a handledBy line, and every asBuilt resolves' tests in e2e/src/scenarios-test/scenario-list.test.ts (day-02/zones-01, day-03/displays-01, day-04/zones-02) and 'scenario lint > every scenario passes the lint' in e2e/src/static/scenario-lint.test.ts. The asBuilt of day02.c19 dock-click-shows-dev named .scratch/real-e2e/spec.md, and that file was moved to .scratch/archived/real-e2e/spec.md when main archived real-e2e. The cause came from main, not from this Issue's change. The fix points the asBuilt in e2e/scenarios/day/day-02-a-focus-hour-and-a-second-chrome.scenario.ts, and the matching expectation in scenario-list.test.ts, at .scratch/archived/real-e2e/spec.md#Owner decisions. That heading exists there. Checks: bun test on scenario-list.test.ts and scenario-lint.test.ts, 28 pass, 0 fail. e2e typecheck, exit 0. Not checked: the comment in e2e/src/catalogue.ts:1 still names the old .scratch/real-e2e/spec.md path. I left it unchanged, and no test reads it. Tests: exit=0 at 6c25364a (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/arrangement-details-ui/01-deliver-2.log). Reviews: round 1: APPROVED (.scratch/arrangement-details-ui/work/01/review.md, by claude); round 2: APPROVED (.scratch/arrangement-details-ui/work/01/review-2.md, by claude). not fixed (nit): nit — e2e/src/catalogue.ts:1: the comment still names .scratch/real-e2e/spec.md, which main moved to .scratch/archived/real-e2e/spec.md. Fix: update the path in a follow-up. No test reads it.. These nits are not tracked further.

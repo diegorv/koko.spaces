@@ -615,10 +615,44 @@ struct SettingsWindowModelTests {
 
         #expect(
             model.savedArrangements == [
-                SettingsWindowModel.SavedArrangementItem(combination: both, isConnected: true),
-                SettingsWindowModel.SavedArrangementItem(combination: "externo 01", isConnected: false),
+                SettingsWindowModel.SavedArrangementItem(combination: both, isConnected: true, shown: []),
+                SettingsWindowModel.SavedArrangementItem(combination: "externo 01", isConnected: false, shown: []),
             ])
         #expect(arrangementsModel(active: "casa", entries: [saved("pessoal", both)]).savedArrangements == [])
+    }
+
+    /// The rows of `home` with `Alienware,built-in` saved showing the
+    /// workspace with id 10 on `Alienware` and id 14 on `built-in`, among
+    /// `workspaces`: ids differ from numbers, so a row reads the workspace by id.
+    private func homeRows(_ workspaces: [Workspace]) -> [SettingsWindowModel.SavedArrangementItem] {
+        let combination = "Alienware,built-in"
+        let entry = CommandReply.SavedArrangementEntry(
+            profile: "home", combination: combination, shown: ["built-in": 14, "Alienware": 10], workspaces: [10, 14])
+        return SettingsWindowModel(
+            loginItem: .notRegistered, version: version, workspaces: workspaces,
+            profiles: [DisplayProfile(name: "home")], activeProfile: "home",
+            arrangements: CommandReply.ArrangementsListing(
+                active: "home", combination: combination, arrangements: [entry])
+        ).savedArrangements
+    }
+
+    private func workspace(id: Int, number: Int, name: String) -> Workspace {
+        Workspace(id: WorkspaceID(rawValue: id), number: number, name: name, arrangements: [:])
+    }
+
+    @Test func `a saved arrangement's row lists the workspace each slot shows, in the combination's order`() {
+        let rows = homeRows([
+            workspace(id: 10, number: 1, name: "Workspace 1"), workspace(id: 14, number: 5, name: "Workspace 5"),
+        ])
+
+        #expect(rows.map(\.shown) == [["Alienware: Workspace 1", "built-in: Workspace 5"]])
+    }
+
+    @Test func `a row reads a workspace's title now, and one deleted since as deleted workspace`() {
+        let rows = homeRows([workspace(id: 10, number: 1, name: "Code")])
+
+        #expect(rows.map(\.shown) == [["Alienware: 1 · Code", "built-in: deleted workspace"]])
+        #expect(SettingsWindowModel.deletedWorkspaceTitle == "deleted workspace")
     }
 
     @Test func `with no active profile the section's buttons are disabled with its reason and it lists nothing`() {
