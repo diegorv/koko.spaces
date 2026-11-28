@@ -59,53 +59,46 @@ extension Engine {
         sendAppRules()
     }
 
-    /// The Settings window's Displays page: the display the
-    /// workspace numbered `number` prefers; nil clears it. A number outside
-    /// `AppRule.numbers` changes and writes nothing. The preferred displays
-    /// are written, and the core uses them from the next observation on.
-    package func setPreferredDisplay(_ display: DisplayID?, forWorkspace number: Int) {
-        guard AppRule.numbers.contains(number) else { return }
-        settings.preferredDisplays[number] = display
-        writeSettings([.preferredDisplays])
-        sendAppRules()
-    }
-
-    /// `koko rule-set`, `rule-remove` and `prefer`: `resolver` runs on the
-    /// loop against the state and the settings' app rules and preferred
-    /// displays, after the trust, ready and if-revision checks. A real run
-    /// takes the lists its `appRulesChanged` carries into the settings and
-    /// writes them before the event is handled, so the core and the settings
-    /// agree when the reply returns; the reply does not wait for the file.
-    /// A dry run writes nothing.
+    /// `koko rule-set` and `rule-remove`: `resolver` runs on the loop
+    /// against the state and the settings' app rules, after the trust, ready
+    /// and if-revision checks. A real run takes the list its
+    /// `appRulesChanged` carries into the settings and writes it before the
+    /// event is handled, so the core and the settings agree when the reply
+    /// returns; the reply does not wait for the file. A dry run writes nothing.
     func ruleReply(
         app: String, isDryRun: Bool, ifRevision: String?,
         resolver:
-            @escaping @MainActor @Sendable (WorkspaceState, [AppRule], [Int: DisplayID]) -> Result<
+            @escaping @MainActor @Sendable (WorkspaceState, [AppRule]) -> Result<
                 CommandResolver.Resolved, CommandReply.Failure
             >
     ) async -> CommandReply {
         await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
-            let result = resolver(state, self.settings.appRules, self.settings.preferredDisplays)
+            let result = resolver(state, self.settings.appRules)
             // Once `resolve` succeeds nothing refuses the request, so the write cannot outrun a refusal.
             if !isDryRun, case .success(let resolved) = result,
-                case .appRulesChanged(let rules, let preferredDisplays)? = resolved.events.first
+                case .appRulesChanged(let rules)? = resolved.events.first
             {
-                self.takeRuleSettings(rules: rules, preferredDisplays: preferredDisplays)
+                self.takeRuleSettings(rules: rules)
             }
             return result
         }
     }
 
-    /// `koko profile` and `koko display-rule`, as `ruleReply` runs `rule-set`:
-    /// a real run takes the profiles and the active profile its
-    /// `displayProfilesChanged` carries into the settings and writes the
-    /// ones that differ before the event is handled. A dry run writes nothing.
+    /// `koko profile`, `koko display-rule` and `koko prefer`, as `ruleReply`
+    /// runs `rule-set`: `resolver` runs against the state and the settings'
+    /// profiles and active profile, and a real run takes the profiles and the
+    /// active profile its `displayProfilesChanged` carries into the settings
+    /// and writes the ones that differ before the event is handled. A dry run
+    /// writes nothing.
     func profileReply(
-        app: String, change: ProfileChange, isDryRun: Bool, ifRevision: String?
+        app: String, isDryRun: Bool, ifRevision: String?,
+        resolver:
+            @escaping @MainActor @Sendable (WorkspaceState, [DisplayProfile], String?) -> Result<
+                CommandResolver.Resolved, CommandReply.Failure
+            >
     ) async -> CommandReply {
-        await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { _ in
-            let result = CommandResolver.resolveProfileChange(
-                change, profiles: self.settings.profiles, active: self.settings.activeProfile)
+        await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
+            let result = resolver(state, self.settings.profiles, self.settings.activeProfile)
             if !isDryRun, case .success(let resolved) = result,
                 case .displayProfilesChanged(let profiles, let active)? = resolved.events.first
             {
@@ -124,29 +117,30 @@ extension Engine {
         .displayProfilesChanged(profiles: settings.profiles, active: settings.activeProfile)
     }
 
-    /// Sets the settings' app rules and preferred displays and writes the
-    /// ones that differ; none differing writes nothing.
-    func takeRuleSettings(rules: [AppRule], preferredDisplays: [Int: DisplayID]) {
+    /// Sets the settings' app rules and profiles and writes the ones that
+    /// differ; none differing writes nothing.
+    func takeRuleSettings(rules: [AppRule], profiles: [DisplayProfile]? = nil) {
         var fields: Set<SettingsField> = []
         if rules != settings.appRules {
             settings.appRules = rules
             fields.insert(.appRules)
         }
-        if preferredDisplays != settings.preferredDisplays {
-            settings.preferredDisplays = preferredDisplays
-            fields.insert(.preferredDisplays)
+        if let profiles, profiles != settings.profiles {
+            settings.profiles = profiles
+            fields.insert(.profiles)
         }
         guard !fields.isEmpty else { return }
         writeSettings(fields)
     }
 
     /// After a `reorderWorkspace`, a `renumberWorkspace` or a `delete`: the
-    /// settings' app rules and preferred displays follow the number change,
-    /// as the core's copies do for a renumber (`AppRule.renumbered`), and are
-    /// written and handed to the core. Any workspace whose number changed
-    /// names the change, since the rule is the same from either side; a
-    /// deleted workspace's number goes to nil, which drops its entries. One
-    /// that renumbered or deleted nothing touches neither.
+    /// settings' app rules and every profile's preferred displays follow the
+    /// number change, as the core's copies do for a renumber
+    /// (`AppRule.renumbered`, `DisplayProfile.renumbered`), and are written
+    /// and handed to the core. Any workspace whose number changed names the
+    /// change, since the rule is the same from either side; a deleted
+    /// workspace's number goes to nil, which drops its entries. One that
+    /// renumbered or deleted nothing touches neither.
     func renumberRuleSettings(before: WorkspaceState) -> Bool {
         let moved = before.workspaces.lazy.compactMap { workspace -> (old: Int?, new: Int?)? in
             let after = self.state.workspaces.first { $0.id == workspace.id }?.number
@@ -154,27 +148,26 @@ extension Engine {
             return (workspace.number, after)
         }.first
         guard let (old, new) = moved else { return false }
-        let renumbered = AppRule.renumbered(settings.appRules, settings.preferredDisplays, from: old, to: new)
-        takeRuleSettings(rules: renumbered.rules, preferredDisplays: renumbered.preferredDisplays)
+        takeRuleSettings(
+            rules: AppRule.renumbered(settings.appRules, from: old, to: new),
+            profiles: DisplayProfile.renumbered(settings.profiles, from: old, to: new))
         return true
     }
 
     var ruleSettingsEvent: Event {
-        .appRulesChanged(rules: settings.appRules, preferredDisplays: settings.preferredDisplays)
+        .appRulesChanged(rules: settings.appRules)
     }
 
     /// The Settings window's Restore defaults: the built-in hotkeys, focus
     /// border width and accordion padding, applied as each setter applies
     /// its own; the focus border colour, the bar top inset, your templates,
-    /// the variants, the app rules, the preferred displays and the profiles
-    /// are kept.
+    /// the variants, the app rules and the profiles are kept.
     /// Those fields are written; the file keeps the others.
     package func restoreDefaults() {
         settings = settings.withDefaultsRestored
         writeSettings(
             Set(SettingsField.allCases).subtracting([
-                .focusBorderColor, .barTopInset, .templates, .variants, .appRules, .preferredDisplays, .profiles,
-                .activeProfile,
+                .focusBorderColor, .barTopInset, .templates, .variants, .appRules, .profiles, .activeProfile,
             ]))
         send(.setAccordionPadding(settings.accordionPadding))
     }

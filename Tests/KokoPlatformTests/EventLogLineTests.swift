@@ -266,7 +266,7 @@ struct EventLogLineTests {
                 == .default)
         #expect(
             EventLogLine.level(
-                for: .appRulesChanged(rules: [], preferredDisplays: [:]), shownChanged: false, displaysChanged: false)
+                for: .appRulesChanged(rules: []), shownChanged: false, displaysChanged: false)
                 == .default)
     }
 
@@ -286,11 +286,9 @@ struct EventLogLineTests {
                 == .debug)
     }
 
-    @Test func `an app rule change gives its rule count and the display each preferred workspace prefers`() {
+    @Test func `an app rule change gives its rule count`() {
         let mail = AppRule(app: BundleID(rawValue: "com.apple.Mail"), workspace: 1)
-        #expect(
-            alone(.appRulesChanged(rules: [mail], preferredDisplays: [3: above, 1: laptop]))
-                == "#0 appRulesChanged rules 1 preferred [1:37D8832A#0 3:9C1F04B2#0] queued 0 effects 0")
+        #expect(alone(.appRulesChanged(rules: [mail])) == "#0 appRulesChanged rules 1 queued 0 effects 0")
     }
 
     @Test func `a profiles change gives the number of profiles and whether one is active, no name`() {

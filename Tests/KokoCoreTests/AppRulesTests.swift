@@ -58,7 +58,8 @@ struct AppRulesTests {
     }
 
     private func setRules(_ state: inout WorkspaceState, _ rules: [AppRule], preferred: [Int: DisplayID] = [:]) {
-        #expect(state.handle(.appRulesChanged(rules: rules, preferredDisplays: preferred)) == [])
+        #expect(state.handle(.appRulesChanged(rules: rules)) == [])
+        if !preferred.isEmpty { state.prefer(preferred) }
         expectInvariantsHold(state)
     }
 
@@ -397,7 +398,8 @@ struct AppRulesTests {
 
     @Test func `no rule applies at a first launch: the rules come after it`() throws {
         var state = WorkspaceState()
-        #expect(state.handle(.appRulesChanged(rules: [rule(chrome, to: 2)], preferredDisplays: [2: external])) == [])
+        #expect(state.handle(.appRulesChanged(rules: [rule(chrome, to: 2)])) == [])
+        state.prefer([2: external])
 
         _ = state.handle(
             Fixtures.firstLaunch(
@@ -405,7 +407,7 @@ struct AppRulesTests {
 
         expectInvariantsHold(state)
         #expect(state.appRules == [])
-        #expect(state.preferredDisplays == [:])
+        #expect(state.displayProfiles == [])
         #expect(owner(of: try key(of: 31, in: state), in: state) == workspace1)
         #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
     }
@@ -414,7 +416,7 @@ struct AppRulesTests {
         throws
     {
         var persisted = desk()
-        setRules(&persisted, [rule(chrome, to: 2)], preferred: [2: external])
+        setRules(&persisted, [rule(chrome, to: 2)])
         var state = WorkspaceState()
 
         let effects = state.handle(
@@ -431,7 +433,6 @@ struct AppRulesTests {
         #expect(state.desk.shown == [macBook: workspace1, external: workspace3])
         #expect(!effects.contains { $0.window == chromeKey })
         #expect(state.appRules == [])
-        #expect(state.preferredDisplays == [:])
     }
 
     // MARK: Seats

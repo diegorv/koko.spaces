@@ -226,7 +226,7 @@ struct SettingsCodecTests {
     @Test func `app rules and preferred displays round-trip, and the schema version stays 1`() throws {
         let settings = UserSettings(
             appRules: [AppRule(app: Self.spotify, workspace: 5), AppRule(app: Self.chrome, workspace: 2)],
-            preferredDisplays: [4: Self.external, 2: DisplayID(uuid: "6B1F0C2E", index: 1)])
+            profiles: [DisplayProfile(name: "trabalho", preferredDisplays: [4: "externo 01", 2: "built-in"])])
 
         let encoded = try SettingsCodec.encode(settings)
 
@@ -235,19 +235,23 @@ struct SettingsCodecTests {
         #expect(SettingsCodec.currentSchemaVersion == 1)
     }
 
-    @Test func `an app rule is written as its app and workspace, a preferred display as its key by number`() throws {
+    @Test func `an app rule is written as its app and workspace, a preferred display as its profile's slot by number`()
+        throws
+    {
         let settings = UserSettings(
-            appRules: [AppRule(app: Self.chrome, workspace: 2)], preferredDisplays: [4: Self.external])
+            appRules: [AppRule(app: Self.chrome, workspace: 2)],
+            profiles: [DisplayProfile(name: "trabalho", preferredDisplays: [4: "externo 01"])])
         let expected = try object(
             Data(
                 #"""
-                {"appRules": [{"app": "com.google.Chrome", "workspace": 2}], "preferredDisplays": {"4": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0"}}
+                {"appRules": [{"app": "com.google.Chrome", "workspace": 2}], "profiles": [{"name": "trabalho", "rules": [], "preferredDisplays": {"4": "externo 01"}}]}
                 """#.utf8))
 
         let encoded = try object(SettingsCodec.encode(settings))
 
         #expect(encoded["appRules"] as? NSArray == expected["appRules"] as? NSArray)
-        #expect(encoded["preferredDisplays"] as? NSDictionary == expected["preferredDisplays"] as? NSDictionary)
+        #expect(encoded["profiles"] as? NSArray == expected["profiles"] as? NSArray)
+        #expect(encoded["preferredDisplays"] == nil)
     }
 
     @Test func `a switch rule is written with switch true, and a rule without the key reads false`() throws {
@@ -277,7 +281,7 @@ struct SettingsCodecTests {
         let settings = try SettingsCodec.decode(Data(#"{"schemaVersion": 1}"#.utf8))
 
         #expect(settings.appRules == [])
-        #expect(settings.preferredDisplays == [:])
+        #expect(settings.profiles == [])
     }
 
     @Test
@@ -296,13 +300,35 @@ struct SettingsCodecTests {
             ])
     }
 
-    @Test func `a preferred display with a bad key or a number outside 1 to 9 is dropped, the rest read`() throws {
+    @Test func `a profile's preferred display with a number outside 1 to 9 is dropped, the rest read`() throws {
         let data = Data(
             #"""
-            {"schemaVersion": 1, "preferredDisplays": {"4": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0", "2": "no-index", "3": "D4E2#x", "0": "D4E2#0", "10": "D4E2#0", "four": "D4E2#0"}}
+            {"schemaVersion": 1, "profiles": [{"name": "trabalho", "preferredDisplays": {"4": "externo 01", "0": "built-in", "10": "built-in", "four": "built-in"}}]}
             """#.utf8)
 
-        #expect(try SettingsCodec.decode(data).preferredDisplays == [4: Self.external])
+        #expect(try SettingsCodec.decode(data).profiles.map(\.preferredDisplays) == [[4: "externo 01"]])
+    }
+
+    @Test func `an older file's preferred displays move into each profile with a UUID rule for the display`() throws {
+        let data = Data(
+            #"""
+            {"schemaVersion": 1, "preferredDisplays": {"4": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0", "5": "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13#0", "6": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#1", "2": "no-index"},
+             "profiles": [
+               {"name": "trabalho", "rules": [{"slot": "externo 01", "nameContains": "DELL"}, {"slot": "externo 02", "uuids": ["D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"]}]},
+               {"name": "casa", "rules": [{"slot": "portátil", "uuids": ["D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"]}], "preferredDisplays": {"4": "built-in"}},
+               {"name": "viagem", "rules": [{"slot": "externo 01", "nameContains": "ASUS"}]}
+             ]}
+            """#.utf8)
+
+        let settings = try SettingsCodec.decode(data)
+
+        // Display 5 is named by no UUID rule, and a name rule cannot match a
+        // key: dropped. Casa keeps its own preference for 4.
+        #expect(
+            settings.profiles.map(\.preferredDisplays) == [
+                [4: "externo 02", 6: "externo 02"], [4: "built-in", 6: "portátil"], [:],
+            ])
+        #expect(try object(SettingsCodec.encode(settings))["preferredDisplays"] == nil)
     }
 
     @Test(arguments: [
@@ -328,7 +354,7 @@ struct SettingsCodecTests {
         let expected = try object(
             Data(
                 #"""
-                {"activeProfile": "trabalho", "profiles": [{"name": "trabalho", "rules": [{"slot": "externo 01", "nameContains": "DELL", "uuids": []}, {"slot": "externo 02", "uuids": ["D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"]}]}, {"name": "casa", "rules": []}]}
+                {"activeProfile": "trabalho", "profiles": [{"name": "trabalho", "rules": [{"slot": "externo 01", "nameContains": "DELL", "uuids": []}, {"slot": "externo 02", "uuids": ["D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"]}], "preferredDisplays": {}}, {"name": "casa", "rules": [], "preferredDisplays": {}}]}
                 """#.utf8))
 
         let encoded = try SettingsCodec.encode(settings)

@@ -10,10 +10,15 @@ extension WorkspaceState {
     /// it (the owner switched or moved it there) stays there, and the
     /// display coming back is filled as a workspace move fills the display
     /// it left (`fillerWorkspace(for:excluding:)`), else with a new empty
-    /// one. Every display still without one gets the lowest-numbered hidden
-    /// workspace with no members, else a new empty one, minted as ⌃⌥⌘N
-    /// mints it. Neither pick is a `returning` workspace: shown without the
-    /// owner putting it there or a hold, its display could not take it back.
+    /// one. Every display still without one, a monitor that has just
+    /// arrived, gets the lowest-numbered hidden workspace whose preferred
+    /// slot (`preferredSlots`) is the display's slot, read only when the
+    /// active profile has no saved arrangement for the combination (which
+    /// then decides, `restoreSavedArrangementOnDisplayChange`); else the
+    /// lowest-numbered hidden workspace with no members; else a new empty
+    /// one, minted as ⌃⌥⌘N mints it. No pick is a `returning` workspace:
+    /// shown without the owner putting it there or a hold, its display could
+    /// not take it back.
     /// A display that shows a workspace again loses its
     /// `returning` entry. With no main display nothing changes: the desk
     /// waits for one (`adoptDisplays`).
@@ -21,6 +26,8 @@ extension WorkspaceState {
         guard mainDisplay != nil else { return }
         var takenFrom: [DisplayID: WorkspaceID] = [:]
         var keptElsewhere: Set<DisplayID> = []
+        let preferred = savedArrangement == nil ? preferredSlots : [:]
+        let slots = preferred.isEmpty ? [:] : self.slots
         for display in displays where desk.shown[display.id] == nil {
             guard let returning = desk.returning[display.id], workspaces.contains(where: { $0.id == returning })
             else { continue }
@@ -48,8 +55,12 @@ extension WorkspaceState {
                     continue
                 }
             }
+            let slot = slots[display.id]
             desk.shown[display.id] =
-                lowestHiddenWorkspace(where: { $0.members.isEmpty && !isReturning($0.id) }) ?? mintWorkspace()
+                lowestHiddenWorkspace(where: { workspace in
+                    slot != nil && !isReturning(workspace.id) && workspace.number.flatMap { preferred[$0] } == slot
+                })
+                ?? lowestHiddenWorkspace(where: { $0.members.isEmpty && !isReturning($0.id) }) ?? mintWorkspace()
         }
         for display in desk.shown.keys { desk.returning[display] = nil }
         // The build panel belongs to the workspace the survivor was holding.
@@ -65,6 +76,8 @@ extension WorkspaceState {
     /// there is none, for the caller to mint one.
     func fillerWorkspace(for display: DisplayID, excluding excluded: WorkspaceID? = nil) -> WorkspaceID? {
         let connected = Set(displays.map(\.id))
+        // Computed from the slots, so once rather than per workspace.
+        let preferredDisplays = self.preferredDisplays
         let preferred = { (workspace: Workspace) in workspace.number.flatMap { preferredDisplays[$0] } }
         return lowestHiddenWorkspace(where: { $0.id != excluded && !isReturning($0.id) && preferred($0) == display })
             ?? lowestHiddenWorkspace(where: { workspace in

@@ -2,7 +2,9 @@ import Foundation
 
 /// Flat keys named like the defaults keys they replace. Every field but
 /// `schemaVersion` may be missing and then takes its built-in value (SW-35),
-/// so a later field is an added key, not a new version.
+/// so a later field is an added key, not a new version. `preferredDisplays`
+/// is read only, from a file an older build wrote: the preferences moved
+/// into the profiles.
 extension UserSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, accordionPadding, templates, hotkeys,
@@ -34,20 +36,40 @@ extension UserSettings: Codable {
                 ?? builtIn.variants,
             // An entry koko cannot use is dropped alone, and a list or object
             // of the wrong type is none: the Settings window shows what is left.
-            appRules: AppRule.decode(from: container, forKey: .appRules),
-            preferredDisplays: Self.preferredDisplays(
-                (try? container.decodeIfPresent([String: String].self, forKey: .preferredDisplays)) ?? [:]))
+            appRules: AppRule.decode(from: container, forKey: .appRules))
         variantMirrorReceipt = try? container.decodeIfPresent(UUID.self, forKey: .variantMirrorReceipt)
         // A profiles entry that does not decode is none, and an active
         // profile no profile is named is none, so the displays stay unclassified.
-        profiles = (try? container.decodeIfPresent([DisplayProfile].self, forKey: .profiles)) ?? []
+        profiles = Self.profiles(
+            (try? container.decodeIfPresent([DisplayProfile].self, forKey: .profiles)) ?? [],
+            takingPreferences: Self.preferredDisplays(
+                (try? container.decodeIfPresent([String: String].self, forKey: .preferredDisplays)) ?? [:]))
         let active = try? container.decodeIfPresent(String.self, forKey: .activeProfile)
         activeProfile = profiles.contains { $0.name == active } ? active : nil
     }
 
-    /// The preferred displays of the file's `preferredDisplays` object, from
-    /// a workspace number to a `DisplayID.key`: a key that is not a number
-    /// in `AppRule.numbers` or a value `DisplayID(key:)` refuses is dropped.
+    /// `profiles` with an older build's preferred displays moved in: each
+    /// display goes to every profile with a rule whose UUIDs hold its UUID,
+    /// as the slot of the first such rule, unless the profile has its own
+    /// preference for that number. A display no UUID rule names is dropped:
+    /// a name rule cannot match a display key, since the settings keep no
+    /// display names.
+    private static func profiles(
+        _ profiles: [DisplayProfile], takingPreferences preferred: [Int: DisplayID]
+    ) -> [DisplayProfile] {
+        guard !preferred.isEmpty else { return profiles }
+        return profiles.map { profile in
+            var profile = profile
+            for (number, display) in preferred where profile.preferredDisplays[number] == nil {
+                profile.preferredDisplays[number] = profile.rules.first { $0.uuids.contains(display.uuid) }?.slot
+            }
+            return profile
+        }
+    }
+
+    /// The preferred displays of an older file's `preferredDisplays` object,
+    /// from a workspace number to a `DisplayID.key`: a key that is not a
+    /// number in `AppRule.numbers` or a value `DisplayID(key:)` refuses is dropped.
     private static func preferredDisplays(_ object: [String: String]) -> [Int: DisplayID] {
         var displays: [Int: DisplayID] = [:]
         for (key, value) in object {
@@ -70,9 +92,6 @@ extension UserSettings: Codable {
         try container.encode(variants, forKey: .variants)
         try container.encodeIfPresent(variantMirrorReceipt, forKey: .variantMirrorReceipt)
         try container.encode(appRules, forKey: .appRules)
-        try container.encode(
-            Dictionary(uniqueKeysWithValues: preferredDisplays.map { (String($0.key), $0.value.key) }),
-            forKey: .preferredDisplays)
         try container.encode(profiles, forKey: .profiles)
         try container.encodeIfPresent(activeProfile, forKey: .activeProfile)
     }

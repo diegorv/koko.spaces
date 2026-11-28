@@ -111,6 +111,8 @@ struct RandomEvents {
     /// After a launch the next event hands the core the settings' app rules,
     /// as the Engine does.
     private var hasRulesToSend = false
+    /// The profiles with the preferred display `appRules` drew, sent right after the rules.
+    private var pendingProfiles: Event?
     /// Nil when no drag is in progress or the button went down over no window.
     private var drag: Drag?
     /// The left button is down from a mouse-down until its mouse-up.
@@ -184,6 +186,10 @@ struct RandomEvents {
         if hasRulesToSend {
             hasRulesToSend = false
             return appRules()
+        }
+        if let profiles = pendingProfiles {
+            pendingProfiles = nil
+            return profiles
         }
         if let number = pendingSend {
             pendingSend = nil
@@ -777,16 +783,16 @@ struct RandomEvents {
     /// The settings' app rules, sent after each launch: a rule for one of
     /// the apps (`app.0` … `app.3`) to a number from 1 to 9, which no
     /// workspace may have, and as that number's preferred display one of the
-    /// connected displays or none. Drawn from `escapes`, like
+    /// connected displays or none, in the profiles sent next
+    /// (`Fixtures.preferring`). Drawn from `escapes`, like
     /// `templateWhileBuilding`. An even number's rule switches, so both
     /// kinds of rule run without another draw.
     private mutating func appRules() -> Event {
         let app = BundleID(rawValue: "app.\(Int.random(in: 0..<4, using: &escapes))")
         let number = Int.random(in: 1...9, using: &escapes)
         let display = Bool.random(using: &escapes) ? Self.setups[setup].randomElement(using: &escapes)?.id : nil
-        return .appRulesChanged(
-            rules: [AppRule(app: app, workspace: number, switch: number.isMultiple(of: 2))],
-            preferredDisplays: display.map { [number: $0] } ?? [:])
+        pendingProfiles = Fixtures.preferring(display.map { [number: $0] } ?? [:])
+        return .appRulesChanged(rules: [AppRule(app: app, workspace: number, switch: number.isMultiple(of: 2))])
     }
 
     /// A relaunch after koko stopped: mostly in the same boot session, often

@@ -83,11 +83,12 @@ package enum Event: Equatable, Sendable {
     /// The accordion padding setting, in points: sent before `launched` and
     /// on every change.
     case setAccordionPadding(Double)
-    /// The app rules and preferred displays of the settings: sent right after
-    /// `launched` and on every change, so the next observation uses them.
-    case appRulesChanged(rules: [AppRule], preferredDisplays: [Int: DisplayID])
-    /// The display profiles of the settings and the name of the active one:
-    /// sent right after `launched` and on every change. The core classifies
+    /// The app rules of the settings: sent right after `launched` and on
+    /// every change, so the next observation uses them.
+    case appRulesChanged(rules: [AppRule])
+    /// The display profiles of the settings, with their monitor preferences,
+    /// and the name of the active one: sent right after `launched` and on
+    /// every change. The core classifies
     /// the connected displays with the active profile's rules at once
     /// (`WorkspaceState.slots`); no window moves.
     case displayProfilesChanged(profiles: [DisplayProfile], active: String?)

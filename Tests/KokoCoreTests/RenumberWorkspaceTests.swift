@@ -141,8 +141,8 @@ struct RenumberWorkspaceTests {
         var state = desk()
         _ = state.handle(
             .appRulesChanged(
-                rules: [AppRule(app: chrome, workspace: 1, switch: true), AppRule(app: spotify, workspace: 3)],
-                preferredDisplays: [1: Fixtures.mainDisplay.id]))
+                rules: [AppRule(app: chrome, workspace: 1, switch: true), AppRule(app: spotify, workspace: 3)]))
+        state.prefer([1: Fixtures.mainDisplay.id])
 
         _ = state.handle(.renumberWorkspace(WorkspaceID(rawValue: 1), to: 3))
 
@@ -155,8 +155,8 @@ struct RenumberWorkspaceTests {
         var state = fullDesk()
         _ = state.handle(
             .appRulesChanged(
-                rules: [AppRule(app: chrome, workspace: 3), AppRule(app: spotify, workspace: 4)],
-                preferredDisplays: [3: Fixtures.mainDisplay.id, 4: Fixtures.mainDisplay.id]))
+                rules: [AppRule(app: chrome, workspace: 3), AppRule(app: spotify, workspace: 4)]))
+        state.prefer([3: Fixtures.mainDisplay.id, 4: Fixtures.mainDisplay.id])
 
         _ = state.handle(.renumberWorkspace(scratch, to: 3))
 

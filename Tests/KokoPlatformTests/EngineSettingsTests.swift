@@ -30,7 +30,7 @@ struct EngineSettingsTests {
 
     /// A Settings window change, made through the Engine's setter.
     enum Change: CaseIterable {
-        case width, colour, off, inset, padding, hotkeys, appRule, preferredDisplay, restoreDefaults
+        case width, colour, off, inset, padding, hotkeys, appRule, restoreDefaults
     }
 
     private static let green = FocusBorderSettings.Color(red: 0, green: 1, blue: 0, alpha: 1)
@@ -40,13 +40,12 @@ struct EngineSettingsTests {
     private static let recordedHotkeys = HotkeySettings(sendModifiers: [.option, .shift])
     private static let chrome = BundleID(rawValue: "com.google.Chrome")
     private static let handEditedRules = [AppRule(app: BundleID(rawValue: "com.spotify.client"), workspace: 5)]
-    private static let handEditedDisplays = [3: DisplayID(uuid: "6B1F0C2E-8A3D-4E5F-9B7A-2C4D6E8F0A13", index: 0)]
-    private static let external = DisplayID(uuid: "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21", index: 0)
+    private static let handEditedProfiles = [DisplayProfile(name: "trabalho", preferredDisplays: [3: "built-in"])]
     /// `settings.json` as edited by hand after launch: every field differs
     /// from what koko read.
     private static let handEdited = UserSettings(
         focusBorderColor: purple, focusBorderWidth: 8, barTopInset: 40, accordionPadding: 12, templates: [mine],
-        hotkeys: handEditedHotkeys, appRules: handEditedRules, preferredDisplays: handEditedDisplays)
+        hotkeys: handEditedHotkeys, appRules: handEditedRules, profiles: handEditedProfiles)
 
     /// The file after `change`: its own value, and the hand edit to every other field.
     private static func written(by change: Change) -> UserSettings {
@@ -59,11 +58,10 @@ struct EngineSettingsTests {
         case .padding: file.accordionPadding = 18
         case .hotkeys: file.hotkeys = recordedHotkeys
         case .appRule: file.appRules = [AppRule(app: chrome, workspace: 2)]
-        case .preferredDisplay: file.preferredDisplays = [4: external]
         case .restoreDefaults:
             file = UserSettings(
                 focusBorderColor: purple, barTopInset: 40, templates: [mine], appRules: handEditedRules,
-                preferredDisplays: handEditedDisplays)
+                profiles: handEditedProfiles)
         }
         return file
     }
@@ -96,7 +94,6 @@ struct EngineSettingsTests {
         case .padding: engine.setAccordionPadding(18)
         case .hotkeys: engine.setHotkeys(Self.recordedHotkeys)
         case .appRule: engine.setAppRule(for: Self.chrome, workspace: 2)
-        case .preferredDisplay: engine.setPreferredDisplay(Self.external, forWorkspace: 4)
         case .restoreDefaults: engine.restoreDefaults()
         }
         await engine.settingsWriting?.value
@@ -153,18 +150,6 @@ struct EngineSettingsTests {
         #expect(saved.all == [])
     }
 
-    @Test func `a preferred display is set and cleared, each written`() async {
-        let saved = SavedSettings()
-        let engine = engine(saved: saved)
-
-        engine.setPreferredDisplay(Self.external, forWorkspace: 4)
-        engine.setPreferredDisplay(nil, forWorkspace: 4)
-        await engine.settingsWriting?.value
-
-        #expect(engine.settings.preferredDisplays == [:])
-        #expect(saved.all.map(\.preferredDisplays) == [[4: Self.external], [:]])
-    }
-
     @Test(.timeLimit(.minutes(1)))
     func `the next observation uses the rules set, and a rule removed no longer applies`() async throws {
         let terminal = ObservedApp(
@@ -207,10 +192,8 @@ struct EngineSettingsTests {
 
         // A switch rule, so the keyboard following the window shows the core has the flag.
         engine.setAppRule(for: Self.chrome, workspace: 2, switch: true)
-        engine.setPreferredDisplay(Self.external, forWorkspace: 4)
         #expect(try await openChrome(31) == WorkspaceID(rawValue: 2))
-        #expect(engine.state.focusedDisplay == Self.external)
-        #expect(engine.state.preferredDisplays == [4: Self.external])
+        #expect(engine.state.focusedDisplay == OwnerDisplays.externalID)
 
         engine.setAppRule(for: Self.chrome, workspace: nil)
         #expect(try await openChrome(32) == WorkspaceID(rawValue: 1))

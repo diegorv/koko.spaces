@@ -220,25 +220,47 @@ struct LiveSettingsFileTests {
         let file = LiveSettingsFile(folder: folder)
         let atLaunch = file.load { _ in nil }
         let handRules = [AppRule(app: BundleID(rawValue: "com.spotify.client"), workspace: 5)]
-        let handDisplays = [3: DisplayID(uuid: "6B1F0C2E", index: 0)]
+        let handProfiles = [DisplayProfile(name: "trabalho", preferredDisplays: [3: "built-in"])]
         try writeFile(
-            SettingsCodec.encode(
-                UserSettings(barTopInset: 30, appRules: handRules, preferredDisplays: handDisplays)))
+            SettingsCodec.encode(UserSettings(barTopInset: 30, appRules: handRules, profiles: handProfiles)))
         let rules = [AppRule(app: BundleID(rawValue: "com.google.Chrome"), workspace: 2)]
-        let displays = [4: DisplayID(uuid: "D4E2A7C9", index: 0)]
+        let profiles = [DisplayProfile(name: "trabalho", preferredDisplays: [4: "externo 01"])]
         var withRule = atLaunch
         withRule.appRules = rules
-        withRule.preferredDisplays = displays
+        withRule.profiles = profiles
 
         try await file.save(withRule, fields: [.appRules])
         #expect(
             try SettingsCodec.decode(Data(contentsOf: settingsURL))
-                == UserSettings(barTopInset: 30, appRules: rules, preferredDisplays: handDisplays))
+                == UserSettings(barTopInset: 30, appRules: rules, profiles: handProfiles))
 
-        try await file.save(withRule, fields: [.preferredDisplays])
+        try await file.save(withRule, fields: [.profiles])
         #expect(
             try SettingsCodec.decode(Data(contentsOf: settingsURL))
-                == UserSettings(barTopInset: 30, appRules: rules, preferredDisplays: displays))
+                == UserSettings(barTopInset: 30, appRules: rules, profiles: profiles))
+    }
+
+    @Test func `the first save after an older file moves its preferred displays into the profiles for good`()
+        async throws
+    {
+        defer { removeFolder() }
+        let file = LiveSettingsFile(folder: folder)
+        try writeFile(
+            Data(
+                #"""
+                {"schemaVersion": 1, "preferredDisplays": {"4": "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0"},
+                 "profiles": [{"name": "trabalho", "rules": [{"slot": "externo 01", "uuids": ["D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"]}]}]}
+                """#.utf8))
+        var settings = file.load { _ in nil }
+        #expect(settings.profiles.map(\.preferredDisplays) == [[4: "externo 01"]])
+
+        // Clearing the migrated preference sticks: the file no longer holds the old key to migrate again.
+        settings.profiles[0].preferredDisplays = [:]
+        try await file.save(settings, fields: [.profiles])
+
+        let written = try JSONSerialization.jsonObject(with: Data(contentsOf: settingsURL)) as? [String: Any]
+        #expect(written?["preferredDisplays"] == nil)
+        #expect(file.load { _ in nil }.profiles.map(\.preferredDisplays) == [[:]])
     }
 
     private static let blue = FocusBorderSettings.Color(red: 0, green: 0, blue: 1, alpha: 1)

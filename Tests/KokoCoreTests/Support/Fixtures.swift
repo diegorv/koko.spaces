@@ -116,6 +116,28 @@ extension WorkspaceState {
     func shownID(on display: DisplayID) -> WorkspaceID {
         desk.shown[display] ?? WorkspaceID(rawValue: -1)
     }
+
+    /// Makes `displays` the preferred displays (`preferredDisplays`), as
+    /// `koko prefer` would: the active profile, `Fixtures.preferencesProfile`,
+    /// gets one UUID rule per display, whose slot is the display's UUID.
+    mutating func prefer(_ displays: [Int: DisplayID]) {
+        _ = handle(Fixtures.preferring(displays, active: nil))
+        _ = handle(Fixtures.preferring(displays))
+    }
+}
+
+extension Fixtures {
+    /// The profile `WorkspaceState.prefer` makes active.
+    static let preferencesProfile = "preferences"
+
+    /// The `displayProfilesChanged` of `WorkspaceState.prefer`.
+    static func preferring(_ displays: [Int: DisplayID], active: String? = preferencesProfile) -> Event {
+        let uuids = Array(Set(displays.values.map(\.uuid))).sorted()
+        let profile = DisplayProfile(
+            name: preferencesProfile, rules: uuids.map { SlotRule(slot: $0, uuids: [$0]) },
+            preferredDisplays: displays.mapValues(\.uuid))
+        return .displayProfilesChanged(profiles: [profile], active: active)
+    }
 }
 
 /// SW-23: every core test checks the invariants after every step.

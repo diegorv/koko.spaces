@@ -123,7 +123,7 @@ The name a display has in a profile, such as `externo 01`, given by the first of
 _Avoid_: role, display key (for a slot), monitor name
 
 **Profile**:
-A named place the owner works in, such as `trabalho` or `casa`, owning its slot rules; the active profile's rules give the slots, so a slot means the same thing inside a profile, not across profiles. Workspaces, app rules and everything else stay global. The connected displays choose the active one, at launch and on each display change: the one profile whose rules match a display other than the built-in panel; with none or more than one, the last active profile stays. `koko profile use` sets it by hand until the next display change.
+A named place the owner works in, such as `trabalho` or `casa`, owning its slot rules, its preferred displays and its saved arrangements; the active profile's rules give the slots, so a slot means the same thing inside a profile, not across profiles. Workspaces, app rules and everything else stay global. The connected displays choose the active one, at launch and on each display change: the one profile whose rules match a display other than the built-in panel; with none or more than one, the last active profile stays. `koko profile use` sets it by hand until the next display change.
 _Avoid_: display configuration (the set of displays connected), environment, setup
 
 **Combination**:
@@ -155,7 +155,7 @@ The workspace a display that is gone gets back when it is plugged in again: when
 _Avoid_: saved workspace, lost workspace
 
 **Preferred display**:
-The display a hidden workspace is shown on when a switch rule's new window opens for it, when that display is connected; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014), and so does a replug, for a display whose returning workspace stays on another display (ADR-0010). Nothing else reads it: switches, ⌘Tab and other display changes ignore it, and it never moves a shown workspace. `koko state` prints it as `workspaces[].preferredDisplay`; it is part of the revision, so `--if-rev` guards it, while app rules are not.
+The slot a numbered workspace prefers in the active profile (`koko prefer <workspace> <slot>`), kept in that profile; another profile keeps its own. The display that has the slot is the workspace's preferred display while it is connected. A monitor that arrives with no returning workspace shows the lowest-numbered hidden workspace that prefers its slot, read only when the active profile has no saved arrangement for the new combination. A switch rule's new window shows its hidden workspace there; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014), and so does a replug, for a display whose returning workspace stays on another display (ADR-0010). Nothing else reads it: switches, ⌘Tab and other display changes ignore it, and it never moves a shown workspace. `koko state` prints the slot as `workspaces[].preferredDisplay`; it is part of the revision, so `--if-rev` guards it, while app rules are not.
 _Avoid_: home display, force assignment, assigned monitor
 
 **Crossing**:

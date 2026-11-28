@@ -1131,11 +1131,8 @@ struct SeatsTests {
         _ = state.handle(.switchTo(aw))
         let hiddenIndex = try #require(state.workspaces.firstIndex { $0.id == hidden })
         let number = try #require(state.workspaces[hiddenIndex].number)
-        #expect(
-            state.handle(
-                .appRulesChanged(
-                    rules: [AppRule(app: chrome, workspace: number, switch: true)],
-                    preferredDisplays: [number: TwoDisplayDesk.macBook.id])) == [])
+        #expect(state.handle(.appRulesChanged(rules: [AppRule(app: chrome, workspace: number, switch: true)])) == [])
+        state.prefer([number: TwoDisplayDesk.macBook.id])
         expectInvariantsHold(state)
         #expect(state.desk.shown[TwoDisplayDesk.macBook.id] == macBookWorkspace)
         #expect(state.desk.shown[TwoDisplayDesk.external.id] == aw)

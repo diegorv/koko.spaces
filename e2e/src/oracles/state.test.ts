@@ -25,7 +25,7 @@ function driftOf(text: string): string {
 describe("oracles/state", () => {
   test("the live fixture parses to schema 9 with source, revision, focused display, workspace numbers, window keys, window ids, pids, visibility and zone numbers", () => {
     const s = parseState(liveArrangementA.text);
-    expect(s.schemaVersion).toBe(9);
+    expect(s.schemaVersion).toBe(10);
     expect(s.source).toBe("live");
     expect(s.revision).toBe("68444:13");
     expect(s.pid).toBe(68444);

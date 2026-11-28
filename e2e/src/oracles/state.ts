@@ -1,4 +1,4 @@
-// `koko state` at schema 9, typed and checked at the boundary (cli-evolution spec, Contract `koko state`;
+// `koko state` at schema 10, typed and checked at the boundary (cli-evolution spec, Contract `koko state`;
 // `Sources/KokoCore/ReadModel/ReadModel.swift`, whose `encode(to:)` writes every key and nil as `null`).
 
 /** What koko printed is not what the Contract and the merged code say it prints. */
@@ -46,7 +46,7 @@ export type KVariant = { active: boolean; name: string; number: number; zones: K
 export type KWorkspace = {
   id: number;
   number: number | null;
-  /** A display key, connected or not; null for an unnumbered workspace or with no preference. */
+  /** A slot of the active profile, connected or not; null for an unnumbered workspace, with no preference or no active profile. */
   preferredDisplay: string | null;
   name: string;
   windows: KWindow[];
@@ -54,7 +54,7 @@ export type KWorkspace = {
   variants: KVariant[];
 };
 export type KokoState = {
-  schemaVersion: 9;
+  schemaVersion: 10;
   source: "live" | "file";
   revision: string | null;
   pid: number | null;
@@ -164,7 +164,7 @@ const workspace: Read<KWorkspace> = obj({
   variants: arr(variant),
 });
 const state: Read<KokoState> = obj({
-  schemaVersion: oneOf(9),
+  schemaVersion: oneOf(10),
   source: oneOf("live", "file"),
   revision: nullable(str),
   pid: nullable(num),
@@ -179,7 +179,7 @@ const state: Read<KokoState> = obj({
 export function parseState(text: string): KokoState {
   const v = json(text, "koko state");
   const schema = (v as { schemaVersion?: unknown } | null)?.schemaVersion;
-  if (schema !== 9) throw new ContractDrift(`koko state is schemaVersion ${JSON.stringify(schema)}; the suite reads schema 9`);
+  if (schema !== 10) throw new ContractDrift(`koko state is schemaVersion ${JSON.stringify(schema)}; the suite reads schema 10`);
   return readAs(state, v, "koko state");
 }
 

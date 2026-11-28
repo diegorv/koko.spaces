@@ -130,15 +130,16 @@ struct DisplayAssignmentTests {
         state.desk.previous[macBook] = two
         let prefersTheMacBook = addWorkspace(&state, number: 3, name: "Workspace 3")
         let five = addWorkspace(&state, number: 5, name: "Workspace 5")
-        state.preferredDisplays = [3: macBook]
+        var preferred = [3: macBook]
         switch hidden {
         case "prefers it":
             // Lower than Workspace 5 and empty: the preference wins over it.
             addWorkspace(&state, number: 4, name: "Workspace 4")
-            state.preferredDisplays[5] = external
+            preferred[5] = external
         case "empty": break
         default: state.workspaces.removeAll { $0.id == five }
         }
+        state.prefer(preferred)
         state.desk.returning[external] = workspace1
 
         state.assignWorkspacesToDisplays()

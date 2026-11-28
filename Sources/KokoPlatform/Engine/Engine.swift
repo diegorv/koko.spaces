@@ -460,7 +460,10 @@ package final class Engine {
         // change, and a delete removes the deleted number's entries from them.
         switch event {
         case .reorderWorkspace, .renumberWorkspace, .delete:
-            if renumberRuleSettings(before: before) { _ = state.handle(ruleSettingsEvent) }
+            if renumberRuleSettings(before: before) {
+                _ = state.handle(ruleSettingsEvent)
+                _ = state.handle(profilesEvent)
+            }
         default: break
         }
         didHandle?(event, effects)

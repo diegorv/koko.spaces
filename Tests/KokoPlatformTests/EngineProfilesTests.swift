@@ -3,8 +3,8 @@ import KokoCore
 import KokoPlatform
 import Testing
 
-/// `koko profile` and `koko display-rule` from the command line to
-/// `settings.json` and back, and the slots `koko rules` then lists.
+/// `koko profile`, `koko display-rule` and `koko prefer` from the command
+/// line to `settings.json` and back, and the slots `koko rules` then lists.
 @MainActor
 struct EngineProfilesTests {
     private let app = "0.4.0 (57)"
@@ -205,6 +205,70 @@ struct EngineProfilesTests {
         #expect(failure.choices == (arguments.contains("trabalho") ? ["externo 01"] : ["trabalho"]))
         #expect(engine.settings.profiles == [trabalho])
         #expect(engine.settings.activeProfile == "trabalho")
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko prefer by slot and --clear round-trip through the active profile in settings.json`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        let casa = DisplayProfile(name: "casa", preferredDisplays: [2: "built-in"])
+        let engine = await launchedEngine(
+            settings: UserSettings(profiles: [trabalho, casa], activeProfile: "trabalho"))
+        defer { engine.finish() }
+
+        let set = try await run(["prefer", "2", "Externo 01"], on: engine)
+
+        guard case .mutation(let mutation) = set.outcome else {
+            Issue.record("koko prefer replied \(set.outcome)")
+            return
+        }
+        #expect(mutation.changed)
+        var preferring = trabalho
+        preferring.preferredDisplays = [2: "externo 01"]
+        #expect(try onDisk().profiles == [preferring, casa])
+        #expect(engine.state.preferredSlots == [2: "externo 01"])
+        #expect(engine.state.preferredDisplays == [2: dell.id])
+        guard case .rules(let rules) = try await run(["rules"], on: engine).outcome else {
+            Issue.record("koko rules replied with no rules")
+            return
+        }
+        #expect(rules.preferredDisplays == [CommandReply.PreferredDisplay(slot: "externo 01", workspace: 2)])
+        let state = try #require(await engine.read { state, _ in ReadModel(state: state, appName: { _ in nil }) })
+        #expect(state.workspaces.map(\.preferredDisplay) == [nil, "externo 01"])
+
+        let cleared = try await run(["prefer", "2", "--clear"], on: engine)
+
+        guard case .mutation(let clearing) = cleared.outcome else {
+            Issue.record("koko prefer --clear replied \(cleared.outcome)")
+            return
+        }
+        #expect(clearing.changed)
+        #expect(try onDisk().profiles == [trabalho, casa])
+        #expect(engine.state.preferredSlots == [:])
+        guard case .rules(let none) = try await run(["rules"], on: engine).outcome else { return }
+        #expect(none.preferredDisplays == [])
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [["prefer", "2", "externo 09"], ["prefer", "2", "unclassified"]])
+    func `koko prefer with a slot the active profile does not have is a usage error that changes nothing`(
+        arguments: [String]
+    ) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        let engine = await launchedEngine(settings: UserSettings(profiles: [trabalho], activeProfile: "trabalho"))
+        defer { engine.finish() }
+
+        let reply = try await run(arguments, on: engine)
+
+        guard case .failure(let failure, _, _) = reply.outcome else {
+            Issue.record("koko \(arguments.joined(separator: " ")) replied \(reply.outcome)")
+            return
+        }
+        #expect(failure.code == .usage)
+        #expect(CommandTransportResult.reply(reply).exitStatus == 2)
+        #expect(failure.choices == ["built-in", "externo 01"])
+        #expect(engine.settings.profiles == [trabalho])
+        #expect(engine.state.preferredSlots == [:])
     }
 
     @Test(.timeLimit(.minutes(1)))

@@ -43,7 +43,7 @@ struct ReorderWorkspaceTests {
             return workspace
         }
         state.appRules = other.appRules
-        state.preferredDisplays = other.preferredDisplays
+        state.displayProfiles = other.displayProfiles
         return state
     }
 
@@ -171,8 +171,8 @@ struct ReorderWorkspaceTests {
                 rules: [
                     AppRule(app: chrome, workspace: 2), AppRule(app: spotify, workspace: 3),
                     AppRule(app: terminal, workspace: 1),
-                ],
-                preferredDisplays: [2: external, 3: macBook]))
+                ]))
+        state.prefer([2: external, 3: macBook])
 
         _ = state.handle(.reorderWorkspace(.right))
 
@@ -181,7 +181,8 @@ struct ReorderWorkspaceTests {
                 AppRule(app: chrome, workspace: 3), AppRule(app: spotify, workspace: 2),
                 AppRule(app: terminal, workspace: 1),
             ])
-        #expect(state.preferredDisplays == [3: external, 2: macBook])
+        // Neither display is connected, so the slots, named by `prefer` after their UUIDs, tell.
+        #expect(state.preferredSlots == [3: external.uuid, 2: macBook.uuid])
     }
 
     @Test func `into a gap the rules and preferred displays of the free number go to the old one`() {
@@ -189,13 +190,13 @@ struct ReorderWorkspaceTests {
         _ = state.handle(.delete(workspace3, display: nil))
         _ = state.handle(
             .appRulesChanged(
-                rules: [AppRule(app: chrome, workspace: 2), AppRule(app: spotify, workspace: 3)],
-                preferredDisplays: [2: external]))
+                rules: [AppRule(app: chrome, workspace: 2), AppRule(app: spotify, workspace: 3)]))
+        state.prefer([2: external])
 
         _ = state.handle(.reorderWorkspace(.right))
 
         #expect(state.appRules == [AppRule(app: chrome, workspace: 3), AppRule(app: spotify, workspace: 2)])
-        #expect(state.preferredDisplays == [3: external])
+        #expect(state.preferredSlots == [3: external.uuid])
     }
 
     @Test

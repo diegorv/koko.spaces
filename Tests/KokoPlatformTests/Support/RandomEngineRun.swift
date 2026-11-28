@@ -643,9 +643,9 @@ final class RandomEngineRun {
 
     /// `koko rule-set` for a bundle id one of the run's apps may have, or
     /// none has, to a number a workspace has, one none has or an `id:`;
-    /// `koko rule-remove`; or `koko prefer` for a number with a random
-    /// display selector, nil being `--clear`. A rule command changes no
-    /// desk, so `commandChanges` does not count it.
+    /// `koko rule-remove`; or `koko prefer` for a number with a slot or
+    /// `--clear`, refused while no profile is active. A rule command
+    /// changes no desk, so `commandChanges` does not count it.
     private func changeRules(_ state: WorkspaceState) async -> Input {
         let app = (Self.bundleIDs + ["com.example.None"]).randomElement(using: &rng) ?? "com.apple.Notes"
         let (isDryRun, ifRevision) = (chance(25), randomIfRevision())
@@ -663,8 +663,9 @@ final class RandomEngineRun {
             input = .ruleRemove
         default:
             request = .prefer(
-                workspace: "\(number(in: 1...9))", display: randomDisplaySelector(state), isDryRun: isDryRun,
-                ifRevision: ifRevision)
+                workspace: "\(number(in: 1...9))",
+                slot: ["built-in", "externo 01", nil].randomElement(using: &rng) ?? nil,
+                isDryRun: isDryRun, ifRevision: ifRevision)
             input = .prefer
         }
         _ = await engine.reply(to: request, app: "random")
@@ -840,7 +841,8 @@ final class RandomEngineRun {
         state.namePrompt = nil
         state.isDeskReassertPending = false
         state.appRules = []
-        state.preferredDisplays = [:]
+        state.displayProfiles = []
+        state.activeProfile = nil
         return state
     }
 
@@ -957,10 +959,10 @@ final class RandomEngineRun {
                 input, "the core's app rules \(engine.state.appRules) are not the settings' \(engine.settings.appRules)"
             )
         }
-        if engine.state.preferredDisplays != engine.settings.preferredDisplays {
+        if engine.state.displayProfiles != engine.settings.profiles {
             fail(
                 input,
-                "the core's preferred displays \(engine.state.preferredDisplays) are not the settings' \(engine.settings.preferredDisplays)"
+                "the core's profiles \(engine.state.displayProfiles) are not the settings' \(engine.settings.profiles)"
             )
         }
 

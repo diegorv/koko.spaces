@@ -390,7 +390,7 @@ struct RandomSequenceTests {
                 var others = state
                 others.workspaces = before.workspaces
                 others.appRules = before.appRules
-                others.preferredDisplays = before.preferredDisplays
+                others.displayProfiles = before.displayProfiles
                 let isAnnounceOnly = effects.allSatisfy { if case .announce = $0 { true } else { false } }
                 if others != before || unnumbered(state) != unnumbered(before) || !isAnnounceOnly {
                     Issue.record("seed \(seed), step \(step), \(event): a reorder changed more than the numbers")

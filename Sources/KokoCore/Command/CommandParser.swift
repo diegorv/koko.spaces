@@ -546,7 +546,8 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
-    /// `prefer <workspace> <display> | --clear [--dry-run] [--if-rev <revision>] [--json]`.
+    /// `prefer <workspace> <slot> | --clear [--dry-run] [--if-rev <revision>] [--json]`.
+    /// Whether the slot exists only the app knows.
     private static func parsePrefer(_ arguments: [String]) -> Parsed {
         if arguments.contains("--help") || arguments.contains("-h") { return .help }
         let flags: MutationFlags
@@ -556,14 +557,14 @@ package enum CommandParser {
         }
         switch (flags.operands.count, flags.isClearing) {
         case (0, _): return .usage(problem: "prefer needs a workspace")
-        case (1, false): return .usage(problem: "prefer needs a display or --clear")
+        case (1, false): return .usage(problem: "prefer needs a slot or --clear")
         case (1, true), (2, false): break
-        case (2, true): return .usage(problem: "prefer takes a display or --clear, not both")
+        case (2, true): return .usage(problem: "prefer takes a slot or --clear, not both")
         default:
-            return .usage(problem: "prefer takes a workspace and a display: \(flags.operands.joined(separator: " "))")
+            return .usage(problem: "prefer takes a workspace and a slot: \(flags.operands.joined(separator: " "))")
         }
         let request = CommandRequest.prefer(
-            workspace: flags.operands[0], display: flags.operands.count == 2 ? flags.operands[1] : nil,
+            workspace: flags.operands[0], slot: flags.operands.count == 2 ? flags.operands[1] : nil,
             isDryRun: flags.isDryRun, ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }

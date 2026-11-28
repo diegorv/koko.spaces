@@ -488,8 +488,6 @@ struct CommandParserTests {
 
     // MARK: rules, rule-set, rule-remove and prefer
 
-    private static let awKey = "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0"
-
     @Test(arguments: [
         (
             ["rule-set", "com.tinyspeck.slackmacgap", "3"],
@@ -517,20 +515,20 @@ struct CommandParserTests {
             .socket(.ruleRemove(app: "com.google.Chrome", isDryRun: false, ifRevision: "68444:13"), json: false)
         ),
         (
-            ["prefer", "4", awKey],
-            .socket(.prefer(workspace: "4", display: awKey, isDryRun: false, ifRevision: nil), json: false)
+            ["prefer", "4", "externo 01"],
+            .socket(.prefer(workspace: "4", slot: "externo 01", isDryRun: false, ifRevision: nil), json: false)
         ),
         (
-            ["prefer", "4", "2", "--json"],
-            .socket(.prefer(workspace: "4", display: "2", isDryRun: false, ifRevision: nil), json: true)
+            ["prefer", "4", "built-in", "--json"],
+            .socket(.prefer(workspace: "4", slot: "built-in", isDryRun: false, ifRevision: nil), json: true)
         ),
         (
             ["prefer", "id:9", "--clear", "--dry-run"],
-            .socket(.prefer(workspace: "id:9", display: nil, isDryRun: true, ifRevision: nil), json: false)
+            .socket(.prefer(workspace: "id:9", slot: nil, isDryRun: true, ifRevision: nil), json: false)
         ),
         (
             ["prefer", "--dry-run", "--clear", "--if-rev", "1:2", "4"],
-            .socket(.prefer(workspace: "4", display: nil, isDryRun: true, ifRevision: "1:2"), json: false)
+            .socket(.prefer(workspace: "4", slot: nil, isDryRun: true, ifRevision: "1:2"), json: false)
         ),
         (["rules"], .socket(.rules, json: false)),
         (["rules", "--help"], .help),
@@ -556,10 +554,10 @@ struct CommandParserTests {
         (["rule-remove"], "rule-remove needs a bundle id"),
         (["rule-remove", "com.google.Chrome", "3"], "rule-remove takes one bundle id: com.google.Chrome 3"),
         (["rule-remove", "com.google\tChrome"], "a bundle id cannot be empty or contain spaces"),
-        (["prefer", "4"], "prefer needs a display or --clear"),
+        (["prefer", "4"], "prefer needs a slot or --clear"),
         (["prefer"], "prefer needs a workspace"),
-        (["prefer", "4", "main", "--clear"], "prefer takes a display or --clear, not both"),
-        (["prefer", "4", "main", "2"], "prefer takes a workspace and a display: 4 main 2"),
+        (["prefer", "4", "built-in", "--clear"], "prefer takes a slot or --clear, not both"),
+        (["prefer", "4", "externo", "01"], "prefer takes a workspace and a slot: 4 externo 01"),
         (["rule-set", "com.google.Chrome", "3", "--display", "main"], "unknown option for rule-set: --display"),
         (["prefer", "4", "main", "--display", "main"], "unknown option for prefer: --display"),
         (["rule-remove", "com.google.Chrome", "--clear"], "unknown option for rule-remove: --clear"),
@@ -571,7 +569,7 @@ struct CommandParserTests {
         (["rules", "extra"], "rules takes no arguments: extra"),
     ])
     func
-        `a missing or extra argument, a blank or spaced bundle id, prefer with both or neither of a display and --clear, --display, and any flag or argument on rules are usage errors`(
+        `a missing or extra argument, a blank or spaced bundle id, prefer with both or neither of a slot and --clear, --display, and any flag or argument on rules are usage errors`(
             arguments: [String], problem: String
         )
     {

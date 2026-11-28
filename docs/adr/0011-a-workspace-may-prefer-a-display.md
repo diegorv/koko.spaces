@@ -1,6 +1,6 @@
 # 11. A workspace may prefer a display
 
-Status: accepted, 2026-11-22. Amends [ADR-0010](0010-a-workspace-per-display.md). Amended by [ADR-0014](0014-move-hides-swap-is-explicit.md), by crossings-and-rules owner decision 4 (2026-11-25, below) and by ADR-0010's [2026-11-25 replug amendment](0010-a-workspace-per-display.md#amendment-2026-11-25-a-replug-takes-back-only-a-hidden-or-held-workspace) (a display coming back whose returning workspace stays elsewhere is filled as a move fills its source, reading the preference).
+Status: accepted, 2026-11-22. Amends [ADR-0010](0010-a-workspace-per-display.md). Amended by [ADR-0014](0014-move-hides-swap-is-explicit.md), by crossings-and-rules owner decision 4 (2026-11-25, below) and by ADR-0010's [2026-11-25 replug amendment](0010-a-workspace-per-display.md#amendment-2026-11-25-a-replug-takes-back-only-a-hidden-or-held-workspace) (a display coming back whose returning workspace stays elsewhere is filled as a move fills its source, reading the preference), and by [display-profiles Issue 04](#amendment-2026-11-28-the-preference-names-a-slot-of-the-active-profile) (the preference names a slot of the active profile, and a monitor that arrives reads it).
 
 ## Context
 
@@ -20,3 +20,9 @@ ADR-0010 says a workspace has no home display: it is shown wherever a switch put
 - Moving a workspace that is already shown to another display stays a separate command (daily-workflow-gaps Issue 02); the preferred display never moves a shown workspace.
 - Since crossings-and-rules owner decision 4 (2026-11-25; a command does what it says, never an implicit side effect), a ruled app's new window switches no display and takes no keyboard unless its rule has `switch` (`koko rule-set --switch`, the Apps page's "Switch to its workspace"): shown on another display it moves there, hidden it is parked with its workspace. So among rules only a `switch` rule reads the preferred display; a rule without `switch` ignores it, and the switch described above happens only for a `switch` rule.
 - The preference is kept by workspace number but follows the workspace: a reorder or `koko renumber` moves it with the workspace (workspace-move-swap Issues 03-04), and deleting the workspace removes it with its app rules and its variants entry (crossings-and-rules Issue 03, owner decision 3, 2026-11-25), so a workspace created later with that number inherits none of them.
+
+## Amendment, 2026-11-28: the preference names a slot of the active profile
+
+`.scratch/display-profiles/spec.md`, Issue 04. A workspace's preferred display is a slot of the active profile (`koko prefer <ws> <slot>`), kept in that profile's `preferredDisplays` in `settings.json`, by workspace number; each profile keeps its own. The preferred display is the connected display with that slot. The Settings window shows it and no longer edits it. A file from before keeps a display key per number at its top level; reading it moves each key to the slot of a profile rule that lists that display's UUID and drops the others.
+
+It gains one reader: a monitor that arrives with no returning workspace shows the lowest-numbered hidden workspace that prefers its slot, else the lowest-numbered hidden empty one, else a new one, and the preference is read only when the active profile has no saved arrangement for the new combination (the saved arrangement decides). A workspace another display shows is never picked. The readers above keep their rules; whether a switch with no display steers to the preferred slot's display is cli-agent-session-gaps Issue 11's decision.

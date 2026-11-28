@@ -130,7 +130,7 @@ struct MoveWorkspaceTests {
     /// `state` with `preferences` as its preferred displays, by workspace number.
     private func preferring(_ preferences: [Int: DisplayID], _ state: WorkspaceState) -> WorkspaceState {
         var state = state
-        _ = state.handle(.appRulesChanged(rules: [], preferredDisplays: preferences))
+        state.prefer(preferences)
         return state
     }
 
@@ -518,7 +518,7 @@ struct MoveWorkspaceTests {
         var state = threeDisplays()
         _ = state.handle(.createWorkspace(name: nil, display: macBook))
         _ = state.handle(.switchTo(workspace1, display: macBook))
-        _ = state.handle(.appRulesChanged(rules: [], preferredDisplays: [4: rightDisplay.id]))
+        state.prefer([4: rightDisplay.id])
         #expect(state.desk.shown == [macBook: workspace1, external: workspace2, rightDisplay.id: workspace3])
 
         let effects = state.handle(.moveWorkspaceToDisplay(from: macBook, to: external))

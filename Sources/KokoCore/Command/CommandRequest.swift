@@ -58,8 +58,8 @@ package enum CommandRequest: Equatable, Sendable {
     /// `koko save`: `name` as typed; the settings trim it. `overwrite`
     /// replaces the zones of the owner's template of that name.
     case save(name: String, overwrite: Bool, workspace: String, isDryRun: Bool, ifRevision: String?)
-    /// `koko rules`: the app rules and preferred displays of the settings;
-    /// a read, like `state`.
+    /// `koko rules`: the app rules of the settings and the active profile's
+    /// preferred displays; a read, like `state`.
     case rules
     /// `koko rule-set`: `app` a bundle id, matched exactly; `workspace` a
     /// selector as typed; `switches` (`--switch`) makes the rule switch a
@@ -67,9 +67,9 @@ package enum CommandRequest: Equatable, Sendable {
     case ruleSet(app: String, workspace: String, switches: Bool = false, isDryRun: Bool, ifRevision: String?)
     /// `koko rule-remove`: `app` a bundle id, matched exactly.
     case ruleRemove(app: String, isDryRun: Bool, ifRevision: String?)
-    /// `koko prefer`: `workspace` and `display` selectors as typed;
-    /// `display` nil is `--clear`, never the focused display.
-    case prefer(workspace: String, display: String?, isDryRun: Bool, ifRevision: String?)
+    /// `koko prefer`: `workspace` a selector and `slot` a slot of the active
+    /// profile, as typed; `slot` nil is `--clear`.
+    case prefer(workspace: String, slot: String?, isDryRun: Bool, ifRevision: String?)
     /// `koko variant-add`: `name` as typed; the core trims it.
     case variantAdd(name: String, workspace: String, isDryRun: Bool, ifRevision: String?)
     /// `koko variant-rename`: `variant` a 1-based number or a name, and
@@ -280,7 +280,7 @@ extension CommandRequest: Codable {
         case .prefer:
             self = .prefer(
                 workspace: try container.decode(String.self, forKey: .workspace),
-                display: try container.decodeIfPresent(String.self, forKey: .display),
+                slot: try container.decodeIfPresent(String.self, forKey: .slot),
                 isDryRun: try container.decode(Bool.self, forKey: .isDryRun),
                 ifRevision: try container.decodeIfPresent(String.self, forKey: .ifRevision))
         case .variantAdd:
@@ -485,10 +485,10 @@ extension CommandRequest: Codable {
             try container.encode(app, forKey: .bundleId)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
-        case .prefer(let workspace, let display, let isDryRun, let ifRevision):
+        case .prefer(let workspace, let slot, let isDryRun, let ifRevision):
             try container.encode(Command.prefer, forKey: .command)
             try container.encode(workspace, forKey: .workspace)
-            try container.encodeIfPresent(display, forKey: .display)
+            try container.encodeIfPresent(slot, forKey: .slot)
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .variantAdd(let name, let workspace, let isDryRun, let ifRevision):

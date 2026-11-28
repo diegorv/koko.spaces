@@ -78,7 +78,7 @@ extension Engine {
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
                 CommandResolver.resolveDelete(
                     workspace: workspace, into: into, display: display, rules: self.settings.appRules,
-                    preferredDisplays: self.settings.preferredDisplays, in: state)
+                    profiles: self.settings.profiles, in: state)
             }
         case .showAll(let off, let isDryRun, let ifRevision):
             return await commandReply(app: app, ifRevision: ifRevision, isDryRun: isDryRun) { state in
@@ -128,22 +128,24 @@ extension Engine {
                 app: app, name: name, overwrite: overwrite, workspace: workspace, isDryRun: isDryRun,
                 ifRevision: ifRevision)
         case .ruleSet(let bundleID, let workspace, let switches, let isDryRun, let ifRevision):
-            return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { state, rules, displays in
+            return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { state, rules in
                 CommandResolver.resolveRuleSet(
-                    app: bundleID, workspace: workspace, switch: switches, rules: rules, preferredDisplays: displays,
-                    in: state)
+                    app: bundleID, workspace: workspace, switch: switches, rules: rules, in: state)
             }
         case .ruleRemove(let bundleID, let isDryRun, let ifRevision):
-            return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { _, rules, displays in
-                CommandResolver.resolveRuleRemove(app: bundleID, rules: rules, preferredDisplays: displays)
+            return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { _, rules in
+                CommandResolver.resolveRuleRemove(app: bundleID, rules: rules)
             }
-        case .prefer(let workspace, let display, let isDryRun, let ifRevision):
-            return await ruleReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { state, rules, displays in
+        case .prefer(let workspace, let slot, let isDryRun, let ifRevision):
+            return await profileReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) {
+                state, profiles, active in
                 CommandResolver.resolvePrefer(
-                    workspace: workspace, display: display, rules: rules, preferredDisplays: displays, in: state)
+                    workspace: workspace, slot: slot, profiles: profiles, active: active, in: state)
             }
         case .profile(let change, let isDryRun, let ifRevision):
-            return await profileReply(app: app, change: change, isDryRun: isDryRun, ifRevision: ifRevision)
+            return await profileReply(app: app, isDryRun: isDryRun, ifRevision: ifRevision) { _, profiles, active in
+                CommandResolver.resolveProfileChange(change, profiles: profiles, active: active)
+            }
         case .arrangement(let action, let isDryRun, let ifRevision):
             // The revision does not hold the saved arrangements.
             return await commandReply(
@@ -161,7 +163,9 @@ extension Engine {
         case .rules:
             let rules = await read { state, _ in
                 CommandReply.RulesListing(
-                    appRules: self.settings.appRules, preferredDisplays: self.settings.preferredDisplays,
+                    appRules: self.settings.appRules,
+                    preferredDisplays: self.settings.profiles.first { $0.name == self.settings.activeProfile }?
+                        .preferredDisplays ?? [:],
                     displays: CommandReply.DisplaySlot.all(in: state))
             }
             guard let rules else { return .shuttingDown(app: app) }

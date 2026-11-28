@@ -228,9 +228,9 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         package let id: Int
         /// Nil for an unnumbered workspace, encoded as `null`.
         package let number: Int?
-        /// The key of the display the workspace's number prefers, connected
-        /// or not; nil, encoded as `null`, for an unnumbered workspace or with
-        /// no preference.
+        /// The slot the workspace's number prefers in the active profile,
+        /// connected or not; nil, encoded as `null`, for an unnumbered
+        /// workspace, with no preference or with no active profile.
         package let preferredDisplay: String?
         package let name: String
         /// Ordered by member id, which is the order the windows joined.
@@ -304,7 +304,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
-    package static let currentSchemaVersion = 9
+    package static let currentSchemaVersion = 10
 
     package let schemaVersion: Int
     package let source: Source
@@ -406,7 +406,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             }
             return Workspace(
                 id: workspace.id.rawValue, number: workspace.number,
-                preferredDisplay: workspace.number.flatMap { state.preferredDisplays[$0] }?.key, name: workspace.name,
+                preferredDisplay: workspace.number.flatMap { state.preferredSlots[$0] }, name: workspace.name,
                 windows: windows, zones: zones, variants: variants)
         }
     }

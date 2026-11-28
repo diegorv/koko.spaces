@@ -437,14 +437,13 @@ package enum CommandResolver {
     /// to, or another display's workspace when that one is the only hidden
     /// workspace. The reply's first message counts the windows that join
     /// `into`. The Engine removes the workspace number's rules and
-    /// preferred display from the settings after the delete
+    /// preferred displays from the settings after the delete
     /// (`Engine.renumberRuleSettings`), so the next messages list them from
-    /// the settings' `rules` and `preferredDisplays`, not the state's copy:
-    /// each rule in order, then the preferred display, named as macOS names
-    /// it, else by its key.
+    /// the settings' `rules` and `profiles`, not the state's copy: each rule
+    /// in order, then each profile's preferred slot, in profile order.
     package static func resolveDelete(
         workspace workspaceSelector: String, into intoSelector: String, display displaySelector: String?,
-        rules: [AppRule], preferredDisplays: [Int: DisplayID], in state: WorkspaceState
+        rules: [AppRule], profiles: [DisplayProfile], in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
         let display: DisplayID
@@ -474,8 +473,10 @@ package enum CommandResolver {
         var removed: [String] = []
         if let number = workspace.number {
             removed = rules.filter { $0.workspace == number }.map { "removed rule \($0.app.rawValue) → \(number)" }
-            if let preferred = preferredDisplays[number] {
-                removed.append("removed preferred display \(displayName(preferred, in: state)) for \(number)")
+            removed += profiles.compactMap { profile in
+                profile.preferredDisplays[number].map {
+                    "removed preferred display \($0) for \(number) in \(profile.name)"
+                }
             }
         }
         return .success(
@@ -853,7 +854,7 @@ package enum CommandResolver {
     /// the settings would drop its rule on the next launch.
     package static func resolveRuleSet(
         app: String, workspace workspaceSelector: String, switch: Bool = false, rules: [AppRule],
-        preferredDisplays: [Int: DisplayID], in state: WorkspaceState
+        in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         let number: Int
         switch self.number(of: workspaceSelector, in: state) {
@@ -863,47 +864,60 @@ package enum CommandResolver {
         guard !isBlank(app) else { return .failure(refused("rule-set needs a bundle id")) }
         return .success(
             ruleChange(
-                rules: rules, preferredDisplays: preferredDisplays,
-                to: AppRule.rules(rules, setting: BundleID(rawValue: app), to: number, switch: `switch`),
-                preferredDisplays))
+                rules: rules, to: AppRule.rules(rules, setting: BundleID(rawValue: app), to: number, switch: `switch`)))
     }
 
     /// `koko rule-remove`: `app`'s rule dropped from `rules`. It resolves
     /// nothing from the desk. A blank bundle id is refused as `rule-set`
     /// refuses it.
-    package static func resolveRuleRemove(
-        app: String, rules: [AppRule], preferredDisplays: [Int: DisplayID]
-    ) -> Result<Resolved, CommandReply.Failure> {
+    package static func resolveRuleRemove(app: String, rules: [AppRule]) -> Result<Resolved, CommandReply.Failure> {
         guard !isBlank(app) else { return .failure(refused("rule-remove needs a bundle id")) }
-        return .success(
-            ruleChange(
-                rules: rules, preferredDisplays: preferredDisplays,
-                to: AppRule.rules(rules, setting: BundleID(rawValue: app), to: nil), preferredDisplays))
+        return .success(ruleChange(rules: rules, to: AppRule.rules(rules, setting: BundleID(rawValue: app), to: nil)))
     }
 
-    /// `koko prefer`: the workspace, which must have a number, then the
-    /// display, whose key is stored, so the preference keeps naming that
-    /// display when ordinals or the main display change. A nil `display`
-    /// (`--clear`) removes the preference.
+    /// `koko prefer`: the workspace, which must have a number, then `slot`
+    /// set as its preference in the active profile of `profiles`, the
+    /// settings' own; a nil `slot` (`--clear`) removes the preference. The
+    /// known slots are `built-in`, the profile's rule slots and those of the
+    /// connected displays (`externo 01#1`), matched without case and stored
+    /// as spelled there. No active profile is refused, and an unknown slot is
+    /// a `usage` failure whose choices are the known slots. It moves no
+    /// window: the preference decides the workspace of a monitor that arrives.
     package static func resolvePrefer(
-        workspace workspaceSelector: String, display displaySelector: String?, rules: [AppRule],
-        preferredDisplays: [Int: DisplayID], in state: WorkspaceState
+        workspace workspaceSelector: String, slot: String?, profiles: [DisplayProfile], active: String?,
+        in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
+        guard let index = profiles.firstIndex(where: { $0.name == active }) else {
+            return .failure(refused("no active profile; koko profile use <name> chooses one"))
+        }
         let number: Int
         switch self.number(of: workspaceSelector, in: state) {
         case .success(let resolved): number = resolved
         case .failure(let failure): return .failure(failure)
         }
-        var preferred = preferredDisplays
-        if let displaySelector {
-            switch display(displaySelector, in: state) {
-            case .success(let display): preferred[number] = display
-            case .failure(let failure): return .failure(failure)
+        var changed = profiles
+        if let slot {
+            let rules = profiles[index].rules
+            var known = [SlotRule.builtIn] + rules.map(\.slot)
+            let connected = SlotRule.slots(of: state.displays, rules: rules)
+            for display in state.displaysInReadingOrder {
+                if let slot = connected[display.id], !known.contains(slot) { known.append(slot) }
             }
+            let typed = slot.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let match = known.first(where: { $0.caseInsensitiveCompare(typed) == .orderedSame }) else {
+                return .failure(
+                    CommandReply.Failure(
+                        code: .usage, message: "\(profiles[index].name) has no slot \(typed)", choices: known))
+            }
+            changed[index].preferredDisplays[number] = match
         } else {
-            preferred[number] = nil
+            changed[index].preferredDisplays[number] = nil
         }
-        return .success(ruleChange(rules: rules, preferredDisplays: preferredDisplays, to: rules, preferred))
+        let isChanged = changed != profiles
+        return .success(
+            Resolved(
+                events: isChanged ? [.displayProfilesChanged(profiles: changed, active: active)] : [],
+                resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: isChanged)))
     }
 
     /// `koko profile` and `koko display-rule`: `change` made to the
@@ -1001,15 +1015,12 @@ package enum CommandResolver {
         }
     }
 
-    /// `appRulesChanged` with the new lists when either differs from the
+    /// `appRulesChanged` with the new list when it differs from the
     /// settings' own, else no event; the settings are written exactly then.
-    private static func ruleChange(
-        rules: [AppRule], preferredDisplays: [Int: DisplayID], to newRules: [AppRule],
-        _ newPreferredDisplays: [Int: DisplayID]
-    ) -> Resolved {
-        let isChanged = newRules != rules || newPreferredDisplays != preferredDisplays
+    private static func ruleChange(rules: [AppRule], to newRules: [AppRule]) -> Resolved {
+        let isChanged = newRules != rules
         return Resolved(
-            events: isChanged ? [.appRulesChanged(rules: newRules, preferredDisplays: newPreferredDisplays)] : [],
+            events: isChanged ? [.appRulesChanged(rules: newRules)] : [],
             resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: isChanged))
     }
 

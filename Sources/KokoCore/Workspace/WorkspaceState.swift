@@ -76,9 +76,6 @@ package struct WorkspaceState: Equatable, Sendable {
     /// until that event, so a launch applies none. Transient, never part of
     /// the runtime state.
     package var appRules: [AppRule] = []
-    /// The preferred display of each numbered workspace, as the last
-    /// `appRulesChanged` sent them. Transient, never part of the runtime state.
-    package var preferredDisplays: [Int: DisplayID] = [:]
     /// The display profiles of the settings, as the last
     /// `displayProfilesChanged` sent them. Transient, never part of the
     /// runtime state.
@@ -122,6 +119,22 @@ package struct WorkspaceState: Equatable, Sendable {
         return SlotRule.slots(of: displays, rules: rules)
     }
 
+    /// The slot each numbered workspace prefers in the active profile
+    /// (`DisplayProfile.preferredDisplays`); none with no active profile.
+    package var preferredSlots: [Int: String] {
+        displayProfiles.first { $0.name == activeProfile }?.preferredDisplays ?? [:]
+    }
+
+    /// The connected display whose slot each numbered workspace prefers
+    /// (`preferredSlots`); a workspace whose slot no connected display has
+    /// has no entry.
+    package var preferredDisplays: [Int: DisplayID] {
+        let preferred = preferredSlots
+        guard !preferred.isEmpty else { return [:] }
+        let displayOfSlot = Dictionary(slots.map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return preferred.compactMapValues { displayOfSlot[$0] }
+    }
+
     /// The monitor combination a saved arrangement is kept for: the slot of
     /// each connected display (`slots`), an unclassified one by its display
     /// key, sorted and joined by commas, such as `built-in,externo 01`. The
@@ -156,9 +169,8 @@ package struct WorkspaceState: Equatable, Sendable {
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
 /// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
 /// `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`,
-/// `accordionPadding`, `appRules`, `preferredDisplays`, `displayProfiles`
-/// and `activeProfile`, which a decoded
-/// state starts afresh.
+/// `accordionPadding`, `appRules`, `displayProfiles` and `activeProfile`,
+/// which a decoded state starts afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs,

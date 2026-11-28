@@ -273,7 +273,7 @@ struct DisplayChangeKeepsWorkspacesTests {
     {
         var world = world([11, 21, 31])
         var state = launch(Fixtures.arrangementA, world)
-        if prefersTheAW { state.preferredDisplays[1] = external }
+        if prefersTheAW { state.prefer([1: external]) }
         let terminal = try key(state, 11)
         let before = memberships(state)
         world.frames[21] = notesMovedOntoTheMacBook

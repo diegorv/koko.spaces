@@ -172,14 +172,22 @@ struct KokoCommandTests {
         #expect(outcome.error.hasPrefix("koko: cannot read \(path): "))
     }
 
-    /// The preferred displays are kept in `settings.json`, not in `state.json`, so the file's read takes them from there.
-    @Test func `state from the file gives each workspace's preferred display from settings.json`() throws {
-        let settings = try SettingsCodec.encode(UserSettings(preferredDisplays: [1: Fixtures.externalID]))
+    /// The preferred displays are kept in the profiles of `settings.json`, not in `state.json`, so the file's read
+    /// takes the active profile's from there.
+    @Test func `state from the file gives each workspace's preferred slot from the active profile of settings.json`()
+        throws
+    {
+        let settings = try SettingsCodec.encode(
+            UserSettings(
+                profiles: [
+                    DisplayProfile(name: "casa", preferredDisplays: [1: "built-in"]),
+                    DisplayProfile(name: "trabalho", preferredDisplays: [1: "externo 01"]),
+                ], activeProfile: "trabalho"))
 
         let outcome = runOffline(file: try stateFile(), settings: { settings })
 
         #expect(outcome.status == 0)
-        #expect(outcome.output.contains(#""preferredDisplay" : "\#(Fixtures.externalID.key)""#))
+        #expect(outcome.output.contains(#""preferredDisplay" : "externo 01""#))
     }
 
     @Test(arguments: [nil, Data("not json".utf8)] as [Data?])
@@ -280,7 +288,7 @@ struct KokoCommandTests {
                     outcome: .rules(
                         .init(
                             appRules: [AppRule(app: BundleID(rawValue: "com.tinyspeck.slackmacgap"), workspace: 3)],
-                            preferredDisplays: [4: Fixtures.externalID],
+                            preferredDisplays: [4: "externo 01"],
                             displays: [
                                 CommandReply.DisplaySlot(
                                     display: Fixtures.macBookID.key, slot: "built-in", uuid: Fixtures.macBookID.uuid),
@@ -310,7 +318,7 @@ struct KokoCommandTests {
               ],
               "preferredDisplays" : [
                 {
-                  "display" : "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21#0",
+                  "slot" : "externo 01",
                   "workspace" : 4
                 }
               ]

@@ -131,8 +131,7 @@ package enum EventLogLine {
         case .setAccordion(let direction, let zone, _):
             "setAccordion zone id \(zone.rawValue) \(direction?.rawValue ?? "none")"
         case .setAccordionPadding(let points): "setAccordionPadding \(points)"
-        case .appRulesChanged(let rules, let preferredDisplays):
-            "appRulesChanged rules \(rules.count) preferred \(describePreferred(preferredDisplays))"
+        case .appRulesChanged(let rules): "appRulesChanged rules \(rules.count)"
         case .displayProfilesChanged(let profiles, let active):
             "displayProfilesChanged profiles \(profiles.count) active \(active == nil ? "none" : "set")"
         // The combination holds the owner's slot names, so it stays out.
@@ -201,12 +200,6 @@ package enum EventLogLine {
     /// always reads the same.
     private static func describe(_ shown: [DisplayID: WorkspaceID]) -> String {
         let pairs = shown.sorted { $0.key.key < $1.key.key }.map { "\($0.key.key):\($0.value.rawValue)" }
-        return "[\(pairs.joined(separator: " "))]"
-    }
-
-    /// `[<number>:<display key> …]`, sorted by workspace number.
-    private static func describePreferred(_ preferred: [Int: DisplayID]) -> String {
-        let pairs = preferred.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value.key)" }
         return "[\(pairs.joined(separator: " "))]"
     }
 }

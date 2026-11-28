@@ -103,8 +103,8 @@ package enum KokoCommandHelp {
                 Under showingAll every window reads "shown". koko never parks or restores a
                 leftAlone window.
 
-                Each workspace's preferredDisplay is the key of the display its number
-                prefers, or null. It is part of the revision, so --if-rev guards it.
+                Each workspace's preferredDisplay is the slot its number prefers in the
+                active profile, or null. It is part of the revision, so --if-rev guards it.
 
                 With --offline, or when koko is not running, read the last saved state.json.
                 The reply has source "file" and stderr explains the fallback. Saved data can
@@ -522,8 +522,8 @@ package enum KokoCommandHelp {
             summary: "List app rules, preferred displays and display slots as JSON",
             usage: "rules",
             details: """
-                Print appRules in Settings order (bundle id and workspace number), and
-                preferredDisplays by workspace number (display key). Rules that switch to the
+                Print appRules in Settings order (bundle id and workspace number), and the
+                active profile's preferredDisplays by workspace number (slot). Rules that switch to the
                 workspace include "switch": true. displays lists each connected display's key,
                 its slot by the active profile (or "unclassified") and its UUID.
                 """,
@@ -561,21 +561,26 @@ package enum KokoCommandHelp {
                   koko rule-remove com.apple.Safari
                 """),
         "prefer": Page(
-            summary: "Set or clear a workspace preferred display",
-            usage: "prefer <workspace> <display>|--clear [options]",
+            summary: "Set or clear a workspace preferred display, by slot",
+            usage: "prefer <workspace> <slot>|--clear [options]",
             details: """
                 Workspace: a number 1-9, id:<n> from koko state, or a name (case-insensitive).
                 Quote names with spaces. Use id:<n> when a name is ambiguous.
 
-                The workspace must have a number. Use a display selector (focused, main, 1-n
-                in the order of koko state's displays (main first), or a quoted key); prefer a
-                key because ordinals change with the arrangement. --clear removes the
-                preference. Only --switch app rules and move-workspace replacement selection
-                use it. A plain switch never reads it. No window moves. Settings change without
-                advancing the desk revision.
+                The workspace must have a number. The slot is one of the active profile's:
+                built-in, a slot of its rules (koko display-rule), or a connected display's
+                slot from koko rules, matched without case. Quote slots with spaces. The
+                preference is kept in the active profile; another profile keeps its own.
+                --clear removes it. With no active profile it is refused.
+
+                A monitor that arrives with no saved arrangement for the combination shows
+                the lowest-numbered hidden workspace that prefers its slot, else an empty
+                one, else a new one. --switch app rules and move-workspace replacement
+                selection also use it. A plain switch never reads it. No window moves.
+                Settings change without advancing the desk revision.
                 """,
             examples: """
-                  koko prefer 3 main
+                  koko prefer 3 "externo 01"
                   koko prefer 3 --clear
                 """),
         "profile": Page(

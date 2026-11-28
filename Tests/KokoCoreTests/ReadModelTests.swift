@@ -157,7 +157,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : true,
                   "revision" : null,
-                  "schemaVersion" : 9,
+                  "schemaVersion" : 10,
                   "showingAll" : false,
                   "source" : "file",
                   "trust" : null,
@@ -397,7 +397,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : false,
                   "revision" : null,
-                  "schemaVersion" : 9,
+                  "schemaVersion" : 10,
                   "showingAll" : false,
                   "source" : "file",
                   "trust" : null,
@@ -558,7 +558,7 @@ struct ReadModelTests {
                   "pid" : 68444,
                   "ready" : true,
                   "revision" : "68444:13",
-                  "schemaVersion" : 9,
+                  "schemaVersion" : 10,
                   "showingAll" : false,
                   "source" : "live",
                   "trust" : "trusted",
@@ -732,7 +732,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : true,
                   "revision" : null,
-                  "schemaVersion" : 9,
+                  "schemaVersion" : 10,
                   "showingAll" : true,
                   "source" : "file",
                   "trust" : null,
@@ -1118,13 +1118,16 @@ struct ReadModelTests {
         #expect(ReadModel.revisionKey(of: moved) == ReadModel.revisionKey(of: state))
     }
 
-    @Test func `a workspace's preferred display is in the model and in the revision key`() {
+    @Test func `a workspace's preferred slot is in the model, connected or not, and in the revision key`() {
         var preferring = state
-        preferring.preferredDisplays = [2: side.id]
+        _ = preferring.handle(
+            .displayProfilesChanged(
+                profiles: [DisplayProfile(name: "trabalho", preferredDisplays: [2: "externo 01"])],
+                active: "trabalho"))
 
         #expect(
             ReadModel(state: preferring, appName: appName).workspaces.map(\.preferredDisplay)
-                == [nil, side.id.key, nil])
+                == [nil, "externo 01", nil])
         #expect(ReadModel.revisionKey(of: preferring) != ReadModel.revisionKey(of: state))
     }
 

@@ -27,10 +27,11 @@ extension WorkspaceState {
     /// unnumbered ones last in their order. An unknown workspace, its own
     /// number or one outside 1-9 changes nothing.
     ///
-    /// The core's copies of the app rules and preferred displays follow
-    /// (`AppRule.renumbered`); the Engine renumbers the settings' own lists
-    /// the same way in the same step and sends them back with
-    /// `appRulesChanged`. The variants follow the workspace, as the settings'
+    /// The core's copies of the app rules and of every profile's preferred
+    /// displays follow (`AppRule.renumbered`, `DisplayProfile.renumbered`);
+    /// the Engine renumbers the settings' own lists the same way in the same
+    /// step and sends them back with `appRulesChanged` and
+    /// `displayProfilesChanged`. The variants follow the workspace, as the settings'
     /// copy is rebuilt from the state by number.
     ///
     /// Nothing moves: the desk, the members and the placements stay, and the
@@ -45,7 +46,8 @@ extension WorkspaceState {
         let other = workspaces.first { $0.number == new }
         renumber(workspace.id, to: new)
         if let other { renumber(other.id, to: old) }
-        (appRules, preferredDisplays) = AppRule.renumbered(appRules, preferredDisplays, from: old, to: new)
+        appRules = AppRule.renumbered(appRules, from: old, to: new)
+        displayProfiles = DisplayProfile.renumbered(displayProfiles, from: old, to: new)
         let numbered = workspaces.filter { $0.number != nil }.sorted { ($0.number ?? 0) < ($1.number ?? 0) }
         workspaces = numbered + workspaces.filter { $0.number == nil }
         let otherLine = other.map { other in

@@ -223,19 +223,19 @@ package struct CommandReply: Equatable, Sendable {
         }
     }
 
-    /// The `rules` object of `koko rules`: `{"appRules", "preferredDisplays"}`.
+    /// The `rules` object of `koko rules`: `{"appRules", "displays", "preferredDisplays"}`.
     package struct RulesListing: Equatable, Sendable, Codable {
         /// In settings order, where a new rule goes last; each `{"app", "workspace"}`.
         package let appRules: [AppRule]
-        /// By workspace number.
+        /// The active profile's, by workspace number; none with no active profile.
         package let preferredDisplays: [PreferredDisplay]
         /// Every connected display, in `koko state`'s order.
         package let displays: [DisplaySlot]
 
-        package init(appRules: [AppRule], preferredDisplays: [Int: DisplayID], displays: [DisplaySlot] = []) {
+        package init(appRules: [AppRule], preferredDisplays: [Int: String], displays: [DisplaySlot] = []) {
             self.appRules = appRules
             self.preferredDisplays = preferredDisplays.sorted { $0.key < $1.key }.map {
-                PreferredDisplay(display: $0.value.key, workspace: $0.key)
+                PreferredDisplay(slot: $0.value, workspace: $0.key)
             }
             self.displays = displays
         }
@@ -345,14 +345,14 @@ package struct CommandReply: Equatable, Sendable {
         }
     }
 
-    /// A workspace number's preferred display, `{"display", "workspace"}`,
-    /// `display` its key, connected or not.
+    /// A workspace number's preferred display, `{"slot", "workspace"}`,
+    /// `slot` a slot of the active profile, connected or not.
     package struct PreferredDisplay: Equatable, Sendable, Codable {
-        package let display: String
+        package let slot: String
         package let workspace: Int
 
-        package init(display: String, workspace: Int) {
-            self.display = display
+        package init(slot: String, workspace: Int) {
+            self.slot = slot
             self.workspace = workspace
         }
     }

@@ -15,9 +15,8 @@ package enum SettingsField: CaseIterable, Hashable, Sendable {
     case variants
     /// The app rules as a list, in order.
     case appRules
-    /// The preferred display of every numbered workspace.
-    case preferredDisplays
-    /// The display profiles as a list, in order, with their rules.
+    /// The display profiles as a list, in order, with their rules and
+    /// monitor preferences.
     case profiles
     /// The name of the active profile.
     case activeProfile
@@ -38,7 +37,6 @@ extension UserSettings {
                 variants = other.variants
                 variantMirrorReceipt = other.variantMirrorReceipt
             case .appRules: appRules = other.appRules
-            case .preferredDisplays: preferredDisplays = other.preferredDisplays
             case .profiles: profiles = other.profiles
             case .activeProfile: activeProfile = other.activeProfile
             }

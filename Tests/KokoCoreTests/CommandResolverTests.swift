@@ -527,7 +527,7 @@ struct CommandResolverTests {
         case .new: CommandResolver.resolveNew(name: "Mail", display: nil, in: state)
         case .delete:
             CommandResolver.resolveDelete(
-                workspace: "3", into: "1", display: nil, rules: [], preferredDisplays: [:], in: state)
+                workspace: "3", into: "1", display: nil, rules: [], profiles: [], in: state)
         case .template:
             CommandResolver.resolveTemplate(name: "Halves", workspace: "2", templates: templates, in: state)
         case .variant: CommandResolver.resolveVariant("2", workspace: "2", in: state)
@@ -951,7 +951,7 @@ struct CommandResolverTests {
 
         let result = CommandResolver.resolveDelete(
             workspace: deleting == workspace1 ? "1" : "2", into: deleting == workspace1 ? "2" : "1", display: nil,
-            rules: [], preferredDisplays: [:], in: state)
+            rules: [], profiles: [], in: state)
 
         #expect(
             result
@@ -966,7 +966,7 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveDelete(
-                workspace: "7", into: "8", display: nil, rules: [], preferredDisplays: [:], in: state)
+                workspace: "7", into: "8", display: nil, rules: [], profiles: [], in: state)
                 == .failure(
                     CommandReply.Failure(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2"])))
     }
@@ -976,12 +976,12 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveDelete(
-                workspace: "3", into: "7", display: nil, rules: [], preferredDisplays: [:], in: state)
+                workspace: "3", into: "7", display: nil, rules: [], profiles: [], in: state)
                 == .failure(
                     CommandReply.Failure(code: .noSuchWorkspace, message: "No workspace 7", choices: ["1", "2", "3"])))
         #expect(
             CommandResolver.resolveDelete(
-                workspace: "3", into: "id:3", display: nil, rules: [], preferredDisplays: [:], in: state)
+                workspace: "3", into: "id:3", display: nil, rules: [], profiles: [], in: state)
                 == refused("delete --into names the workspace being deleted: id:3"))
     }
 
@@ -1004,7 +1004,7 @@ struct CommandResolverTests {
         let destination = try #require(state.workspaces.first { $0.name == into || String($0.number ?? 0) == into })
 
         let result = CommandResolver.resolveDelete(
-            workspace: deleting, into: into, display: displaySelector, rules: [], preferredDisplays: [:], in: state)
+            workspace: deleting, into: into, display: displaySelector, rules: [], profiles: [], in: state)
 
         #expect(
             result
@@ -1015,14 +1015,8 @@ struct CommandResolverTests {
                             display: display, isFocusOnly: false, acted: on(workspace.id, in: state)))))
     }
 
-    @Test(arguments: [false, true])
-    func `a delete lists the rules and the preferred display it removes, from the settings`(isConnected: Bool) {
+    @Test func `a delete lists the rules and each profile's preferred display it removes, from the settings`() {
         var state = mailOnTheExternal()
-        let externalName = "AW2724HF"
-        for index in state.displays.indices where state.displays[index].id == external {
-            state.displays[index].name = externalName
-        }
-        let gone = DisplayID(uuid: "GONE", index: 0)
         let (slack, spotify, chrome) = (
             BundleID(rawValue: "com.tinyspeck.slackmacgap"), BundleID(rawValue: "com.spotify.client"),
             BundleID(rawValue: "com.google.Chrome")
@@ -1033,9 +1027,14 @@ struct CommandResolverTests {
         // The state's own copy is not what the reply reads.
         state.appRules = []
 
+        let profiles = [
+            DisplayProfile(name: "trabalho", preferredDisplays: [3: "externo 01", 1: "built-in"]),
+            DisplayProfile(name: "viagem", preferredDisplays: [1: "built-in"]),
+            DisplayProfile(name: "casa", preferredDisplays: [3: "built-in"]),
+        ]
+
         let result = CommandResolver.resolveDelete(
-            workspace: "3", into: "2", display: nil, rules: rules,
-            preferredDisplays: [3: isConnected ? external : gone, 1: macBook], in: state)
+            workspace: "3", into: "2", display: nil, rules: rules, profiles: profiles, in: state)
 
         #expect(
             result
@@ -1045,7 +1044,8 @@ struct CommandResolverTests {
                         messages: [
                             "0 windows moved to Workspace 2",
                             "removed rule com.tinyspeck.slackmacgap → 3", "removed rule com.spotify.client → 3",
-                            "removed preferred display \(isConnected ? externalName : gone.key) for 3",
+                            "removed preferred display externo 01 for 3 in trabalho",
+                            "removed preferred display built-in for 3 in casa",
                         ],
                         resolution: CommandResolution(
                             display: external, isFocusOnly: false, wroteSettings: true,
@@ -1282,7 +1282,6 @@ struct CommandResolverTests {
     private var contextRules: [AppRule] {
         [AppRule(app: spotify, workspace: 5), AppRule(app: terminalApp, workspace: 1)]
     }
-    private var contextDisplays: [Int: DisplayID] { [4: external] }
 
     /// Fixture A launched, so Workspaces 1 and 2, plus Workspace 3 named
     /// "Mail" added with `createWorkspace`.
@@ -1295,14 +1294,38 @@ struct CommandResolverTests {
         return (state, mail)
     }
 
-    /// A rule command's resolution: `appRulesChanged` with the lists, or
+    /// A rule command's resolution: `appRulesChanged` with the list, or
     /// no event when `isChanged` is false.
     private func ruled(
-        _ rules: [AppRule], _ displays: [Int: DisplayID], isChanged: Bool = true
+        _ rules: [AppRule], isChanged: Bool = true
     ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
         .success(
             CommandResolver.Resolved(
-                events: isChanged ? [.appRulesChanged(rules: rules, preferredDisplays: displays)] : [],
+                events: isChanged ? [.appRulesChanged(rules: rules)] : [],
+                resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: isChanged)))
+    }
+
+    /// The settings' profiles a `prefer` reads: `trabalho`, active, with a
+    /// rule for the AW2724HF and workspace 4 preferring it, and `casa`.
+    private var contextProfiles: [DisplayProfile] {
+        [
+            DisplayProfile(
+                name: "trabalho", rules: [SlotRule(slot: "externo 01", uuids: [external.uuid])],
+                preferredDisplays: [4: "externo 01"]),
+            DisplayProfile(name: "casa", preferredDisplays: [4: "built-in"]),
+        ]
+    }
+
+    /// A `prefer` resolution: `displayProfilesChanged` with `trabalho`'s
+    /// preferences set to `preferred`, or no event when `isChanged` is false.
+    private func preferred(
+        _ preferred: [Int: String], isChanged: Bool = true
+    ) -> Result<CommandResolver.Resolved, CommandReply.Failure> {
+        var profiles = contextProfiles
+        profiles[0].preferredDisplays = preferred
+        return .success(
+            CommandResolver.Resolved(
+                events: isChanged ? [.displayProfilesChanged(profiles: profiles, active: "trabalho")] : [],
                 resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: isChanged)))
     }
 
@@ -1312,16 +1335,15 @@ struct CommandResolverTests {
         for selector in ["3", "Mail", "id:\(mail.id.rawValue)"] {
             #expect(
                 CommandResolver.resolveRuleSet(
-                    app: slack.rawValue, workspace: selector, rules: contextRules,
-                    preferredDisplays: contextDisplays, in: state)
-                    == ruled(contextRules + [AppRule(app: slack, workspace: 3)], contextDisplays), "\(selector)")
+                    app: slack.rawValue, workspace: selector, rules: contextRules, in: state)
+                    == ruled(contextRules + [AppRule(app: slack, workspace: 3)]), "\(selector)")
         }
         #expect(
             CommandResolver.resolveRuleSet(
-                app: spotify.rawValue, workspace: "2", rules: contextRules, preferredDisplays: contextDisplays,
+                app: spotify.rawValue, workspace: "2", rules: contextRules,
                 in: state)
                 == ruled(
-                    [AppRule(app: spotify, workspace: 2), AppRule(app: terminalApp, workspace: 1)], contextDisplays))
+                    [AppRule(app: spotify, workspace: 2), AppRule(app: terminalApp, workspace: 1)]))
     }
 
     @Test func `rule-set --switch sets the rule's switch, and rule-set without it clears it`() throws {
@@ -1330,21 +1352,20 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveRuleSet(
-                app: terminalApp.rawValue, workspace: "1", switch: true, rules: contextRules,
-                preferredDisplays: contextDisplays, in: state) == ruled(switching, contextDisplays))
+                app: terminalApp.rawValue, workspace: "1", switch: true, rules: contextRules, in: state)
+                == ruled(switching))
         #expect(
             CommandResolver.resolveRuleSet(
-                app: slack.rawValue, workspace: "3", switch: true, rules: contextRules,
-                preferredDisplays: contextDisplays, in: state)
-                == ruled(contextRules + [AppRule(app: slack, workspace: 3, switch: true)], contextDisplays))
+                app: slack.rawValue, workspace: "3", switch: true, rules: contextRules, in: state)
+                == ruled(contextRules + [AppRule(app: slack, workspace: 3, switch: true)]))
         #expect(
             CommandResolver.resolveRuleSet(
-                app: terminalApp.rawValue, workspace: "1", rules: switching, preferredDisplays: contextDisplays,
-                in: state) == ruled(contextRules, contextDisplays))
+                app: terminalApp.rawValue, workspace: "1", rules: switching,
+                in: state) == ruled(contextRules))
         #expect(
             CommandResolver.resolveRuleSet(
-                app: terminalApp.rawValue, workspace: "1", switch: true, rules: switching,
-                preferredDisplays: contextDisplays, in: state) == ruled(switching, contextDisplays, isChanged: false))
+                app: terminalApp.rawValue, workspace: "1", switch: true, rules: switching, in: state)
+                == ruled(switching, isChanged: false))
     }
 
     @Test func `rule-set with the rule it already has gives no events and wroteSettings false`() throws {
@@ -1352,8 +1373,8 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveRuleSet(
-                app: terminalApp.rawValue, workspace: "1", rules: contextRules, preferredDisplays: contextDisplays,
-                in: state) == ruled(contextRules, contextDisplays, isChanged: false))
+                app: terminalApp.rawValue, workspace: "1", rules: contextRules,
+                in: state) == ruled(contextRules, isChanged: false))
     }
 
     /// A workspace selector a rule command cannot store.
@@ -1397,27 +1418,27 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveRuleSet(
-                app: slack.rawValue, workspace: selector, rules: contextRules, preferredDisplays: contextDisplays,
+                app: slack.rawValue, workspace: selector, rules: contextRules,
                 in: state) == .failure(failure))
         #expect(
             CommandResolver.resolvePrefer(
-                workspace: selector, display: "main", rules: contextRules, preferredDisplays: contextDisplays,
-                in: state) == .failure(failure))
+                workspace: selector, slot: "built-in", profiles: contextProfiles, active: "trabalho", in: state)
+                == .failure(failure))
         #expect(
             CommandResolver.resolvePrefer(
-                workspace: selector, display: nil, rules: contextRules, preferredDisplays: contextDisplays,
-                in: state) == .failure(failure))
+                workspace: selector, slot: nil, profiles: contextProfiles, active: "trabalho", in: state)
+                == .failure(failure))
     }
 
     @Test func `rule-remove drops the app's rule, and an app with no rule gives no events`() {
         #expect(
             CommandResolver.resolveRuleRemove(
-                app: spotify.rawValue, rules: contextRules, preferredDisplays: contextDisplays)
-                == ruled([AppRule(app: terminalApp, workspace: 1)], contextDisplays))
+                app: spotify.rawValue, rules: contextRules)
+                == ruled([AppRule(app: terminalApp, workspace: 1)]))
         #expect(
             CommandResolver.resolveRuleRemove(
-                app: "COM.SPOTIFY.CLIENT", rules: contextRules, preferredDisplays: contextDisplays)
-                == ruled(contextRules, contextDisplays, isChanged: false))
+                app: "COM.SPOTIFY.CLIENT", rules: contextRules)
+                == ruled(contextRules, isChanged: false))
     }
 
     @Test(arguments: ["", " \n"])
@@ -1426,41 +1447,81 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolveRuleSet(
-                app: app, workspace: "3", rules: contextRules, preferredDisplays: contextDisplays, in: state)
+                app: app, workspace: "3", rules: contextRules, in: state)
                 == refused("rule-set needs a bundle id"))
         #expect(
-            CommandResolver.resolveRuleRemove(app: app, rules: contextRules, preferredDisplays: contextDisplays)
+            CommandResolver.resolveRuleRemove(app: app, rules: contextRules)
                 == refused("rule-remove needs a bundle id"))
     }
 
     @Test(
         arguments: [
-            ("focused", Fixtures.externalID), ("2", Fixtures.externalID),
-            (Fixtures.externalID.key, Fixtures.externalID), ("main", Fixtures.macBookID), ("1", Fixtures.macBookID),
-            (Fixtures.mainDisplay.id.key, nil), ("3", nil), ("0", nil), ("not-a-key", nil),
-        ] as [(String, DisplayID?)])
-    func `prefer stores the key of the display named and refuses one that is not connected`(
-        selector: String, display: DisplayID?
+            ("externo 01", "externo 01"), (" EXTERNO 01 ", "externo 01"), ("built-in", "built-in"),
+            ("Built-In", "built-in"), ("externo 02", nil), ("unclassified", nil), (Fixtures.externalID.key, nil),
+        ] as [(String, String?)])
+    func `prefer stores a slot of the active profile as spelled there and refuses one it does not have`(
+        typed: String, slot: String?
     ) {
         let state = TwoDisplayDesk.focusedOnTheExternal()
-        #expect(state.targetDisplay == external)
 
         let result = CommandResolver.resolvePrefer(
-            workspace: "2", display: selector, rules: contextRules, preferredDisplays: [:], in: state)
+            workspace: "2", slot: typed, profiles: contextProfiles, active: "trabalho", in: state)
 
-        if let display {
-            #expect(result == ruled(contextRules, [2: display]))
+        if let slot {
+            #expect(result == preferred([4: "externo 01", 2: slot]))
         } else {
             #expect(
                 result
                     == .failure(
                         CommandReply.Failure(
-                            code: .noSuchDisplay, message: "No display \(selector)", choices: connectedKeys)))
+                            code: .usage,
+                            message: "trabalho has no slot \(typed.trimmingCharacters(in: .whitespaces))",
+                            choices: ["built-in", "externo 01"])))
+        }
+    }
+
+    @Test func `prefer offers the slot of each connected display, two monitors of one rule apart by position`() {
+        var state = TwoDisplayDesk.focusedOnTheExternal()
+        // The MacBook takes the AW2724HF's rule too.
+        let both = [
+            DisplayProfile(
+                name: "trabalho", rules: [SlotRule(slot: "externo 01", uuids: [external.uuid, macBook.uuid])])
+        ]
+        _ = state.handle(.displayProfilesChanged(profiles: both, active: "trabalho"))
+
+        #expect(
+            CommandResolver.resolvePrefer(
+                workspace: "2", slot: "nope", profiles: both, active: "trabalho", in: state)
+                == .failure(
+                    CommandReply.Failure(
+                        code: .usage, message: "trabalho has no slot nope",
+                        // In koko state's order: the MacBook, main, is the one on the right.
+                        choices: ["built-in", "externo 01", "externo 01#1", "externo 01#0"])))
+        var changed = both
+        changed[0].preferredDisplays = [2: "externo 01#1"]
+        #expect(
+            CommandResolver.resolvePrefer(
+                workspace: "2", slot: "externo 01#1", profiles: both, active: "trabalho", in: state)
+                == .success(
+                    CommandResolver.Resolved(
+                        events: [.displayProfilesChanged(profiles: changed, active: "trabalho")],
+                        resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: true))))
+    }
+
+    @Test(arguments: [nil, "casa-gone"] as [String?])
+    func `prefer with no active profile is refused`(active: String?) {
+        let state = TwoDisplayDesk.focusedOnTheExternal()
+
+        for slot in ["built-in", nil] as [String?] {
+            #expect(
+                CommandResolver.resolvePrefer(
+                    workspace: "2", slot: slot, profiles: contextProfiles, active: active, in: state)
+                    == refused("no active profile; koko profile use <name> chooses one"))
         }
     }
 
     @Test
-    func `prefer --clear removes the preference, and a number with none or the same display again gives no events`()
+    func `prefer --clear removes the preference, and a number with none or the same slot again gives no events`()
         throws
     {
         var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
@@ -1469,16 +1530,16 @@ struct CommandResolverTests {
 
         #expect(
             CommandResolver.resolvePrefer(
-                workspace: "4", display: nil, rules: contextRules, preferredDisplays: contextDisplays, in: state)
-                == ruled(contextRules, [:]))
+                workspace: "4", slot: nil, profiles: contextProfiles, active: "trabalho", in: state)
+                == preferred([:]))
         #expect(
             CommandResolver.resolvePrefer(
-                workspace: "3", display: nil, rules: contextRules, preferredDisplays: contextDisplays, in: state)
-                == ruled(contextRules, contextDisplays, isChanged: false))
+                workspace: "3", slot: nil, profiles: contextProfiles, active: "trabalho", in: state)
+                == preferred([4: "externo 01"], isChanged: false))
         #expect(
             CommandResolver.resolvePrefer(
-                workspace: "4", display: external.key, rules: contextRules, preferredDisplays: contextDisplays,
-                in: state) == ruled(contextRules, contextDisplays, isChanged: false))
+                workspace: "4", slot: "Externo 01", profiles: contextProfiles, active: "trabalho", in: state)
+                == preferred([4: "externo 01"], isChanged: false))
     }
 
     /// A desk that is busy in a way that does not refuse a rule command.
@@ -1506,32 +1567,38 @@ struct CommandResolverTests {
         for desk in [normal, state] {
             #expect(
                 CommandResolver.resolveRuleSet(
-                    app: slack.rawValue, workspace: "3", rules: contextRules, preferredDisplays: contextDisplays,
-                    in: desk) == ruled(contextRules + [AppRule(app: slack, workspace: 3)], contextDisplays))
+                    app: slack.rawValue, workspace: "3", rules: contextRules,
+                    in: desk) == ruled(contextRules + [AppRule(app: slack, workspace: 3)]))
             #expect(
                 CommandResolver.resolvePrefer(
-                    workspace: "1", display: "main", rules: contextRules, preferredDisplays: contextDisplays, in: desk)
-                    == ruled(contextRules, [1: macBook, 4: external]))
+                    workspace: "1", slot: "built-in", profiles: contextProfiles, active: "trabalho", in: desk)
+                    == preferred([1: "built-in", 4: "externo 01"]))
         }
         #expect(
             CommandResolver.resolveRuleRemove(
-                app: terminalApp.rawValue, rules: contextRules, preferredDisplays: contextDisplays)
-                == ruled([AppRule(app: spotify, workspace: 5)], contextDisplays))
+                app: terminalApp.rawValue, rules: contextRules)
+                == ruled([AppRule(app: spotify, workspace: 5)]))
     }
 
     @Test func `the rule commands compute from the settings in the context, not from the state's copy`() throws {
         var (state, _) = try mailDesk()
+        _ = state.handle(.appRulesChanged(rules: [AppRule(app: chrome, workspace: 1)]))
         _ = state.handle(
-            .appRulesChanged(rules: [AppRule(app: chrome, workspace: 1)], preferredDisplays: [2: external]))
+            .displayProfilesChanged(
+                profiles: [DisplayProfile(name: "trabalho", preferredDisplays: [2: "built-in"])], active: "trabalho"))
         #expect(state.appRules == [AppRule(app: chrome, workspace: 1)])
 
         #expect(
             CommandResolver.resolveRuleSet(
-                app: chrome.rawValue, workspace: "1", rules: [], preferredDisplays: [:], in: state)
-                == ruled([AppRule(app: chrome, workspace: 1)], [:]))
+                app: chrome.rawValue, workspace: "1", rules: [], in: state)
+                == ruled([AppRule(app: chrome, workspace: 1)]))
         #expect(
-            CommandResolver.resolvePrefer(workspace: "2", display: nil, rules: [], preferredDisplays: [:], in: state)
-                == ruled([], [:], isChanged: false))
+            CommandResolver.resolvePrefer(
+                workspace: "2", slot: nil, profiles: [DisplayProfile(name: "trabalho")], active: "trabalho", in: state)
+                == .success(
+                    CommandResolver.Resolved(
+                        events: [],
+                        resolution: CommandResolution(display: nil, isFocusOnly: false, wroteSettings: false))))
     }
 
     // MARK: variant-add, variant-rename and variant-delete
@@ -1995,7 +2062,7 @@ struct CommandResolverTests {
         #expect(
             try acted(
                 CommandResolver.resolveDelete(
-                    workspace: "3", into: "2", display: nil, rules: [], preferredDisplays: [:],
+                    workspace: "3", into: "2", display: nil, rules: [], profiles: [],
                     in: mailOnTheExternal()))
                 == CommandReply.Acted(workspace: workspace(3, 3, "Mail")))
 
@@ -2073,15 +2140,16 @@ struct CommandResolverTests {
         #expect(
             try acted(
                 CommandResolver.resolveRuleSet(
-                    app: slackID, workspace: "2", rules: [], preferredDisplays: [:], in: state))
+                    app: slackID, workspace: "2", rules: [], in: state))
                 == CommandReply.Acted())
         #expect(
-            try acted(CommandResolver.resolveRuleRemove(app: slackID, rules: [], preferredDisplays: [:]))
+            try acted(CommandResolver.resolveRuleRemove(app: slackID, rules: []))
                 == CommandReply.Acted())
         #expect(
             try acted(
                 CommandResolver.resolvePrefer(
-                    workspace: "2", display: "main", rules: [], preferredDisplays: [:], in: state))
+                    workspace: "2", slot: "built-in", profiles: [DisplayProfile(name: "trabalho")], active: "trabalho",
+                    in: state))
                 == CommandReply.Acted())
     }
 

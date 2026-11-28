@@ -176,25 +176,17 @@ struct SettingsWindowModelTests {
         #expect(model.workspaceDisplays.map(\.number) == Array(1...9))
     }
 
-    @Test func `a workspace display row offers any display, each connected one by name, and a saved one not connected`()
-    {
-        let elsewhere = DisplayID(uuid: "0000AAAA", index: 0)
+    @Test func `a workspace display row shows the slot its number prefers in the active profile, else None`() {
+        let profiles = [
+            DisplayProfile(name: "casa", preferredDisplays: [2: "built-in"]),
+            DisplayProfile(name: "trabalho", preferredDisplays: [2: "externo 01", 3: "externo 02"]),
+        ]
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, preferredDisplays: [2: external, 3: elsewhere],
-            connectedDisplays: [macBook, external],
-            displayNames: [macBook: "Built-in Retina Display", external: "AW2724HF"])
+            loginItem: .notRegistered, version: version, profiles: profiles, activeProfile: "trabalho")
+        let none = SettingsWindowModel(loginItem: .notRegistered, version: version, profiles: profiles)
 
-        let any = SettingsWindowModel.DisplayChoice(display: nil, title: "Any display")
-        let builtIn = SettingsWindowModel.DisplayChoice(display: macBook, title: "Built-in Retina Display")
-        let aw = SettingsWindowModel.DisplayChoice(display: external, title: "AW2724HF")
-        let notConnected = SettingsWindowModel.DisplayChoice(display: elsewhere, title: "Not connected")
-        let rows = model.workspaceDisplays
-        #expect(rows[0].choices == [any, builtIn, aw])
-        #expect(rows[0].selected == any)
-        #expect(rows[1].choices == [any, builtIn, aw])
-        #expect(rows[1].selected == aw)
-        #expect(rows[2].choices == [any, builtIn, aw, notConnected])
-        #expect(rows[2].selected == notConnected)
+        #expect(model.workspaceDisplays.prefix(4).map(\.slot) == ["None", "externo 01", "externo 02", "None"])
+        #expect(none.workspaceDisplays.allSatisfy { $0.slot == SettingsWindowModel.noPreferenceTitle })
     }
 
     @Test func `the displays page lists the active profile's slot rules in order, and says when none is active`() {
@@ -231,7 +223,7 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.switchToggleTitle == "Switch to its workspace")
         #expect(
             SettingsWindowModel.workspaceDisplaysNote
-                == "When a rule that switches to its workspace opens a window in a hidden workspace, that workspace appears on the display picked here, if it is connected."
+                == "A monitor that arrives shows the hidden workspace that prefers its slot in the active profile when no saved arrangement covers the combination, and a rule that switches to a hidden workspace shows it there. koko prefer <workspace> <slot> sets it."
         )
     }
 

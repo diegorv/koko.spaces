@@ -210,7 +210,7 @@ struct EngineRequestTests {
         await engine.waitForEffects()
         #expect(engine.state.windows.values.allSatisfy { $0.parkedTopLeft == nil })
 
-        let reply = await engine.perform(mutation([.appRulesChanged(rules: [], preferredDisplays: [:])]))
+        let reply = await engine.perform(mutation([.appRulesChanged(rules: [])]))
 
         #expect(engine.state.windows.count == 2)
         #expect(engine.state.windows.values.allSatisfy { $0.parkedTopLeft != nil })
@@ -2142,6 +2142,17 @@ struct EngineRequestTests {
         return engine
     }
 
+    /// The profile the preference tests make active: the MacBook is the
+    /// slot `mac` and the AW2724HF `aw`, with `preferred` by number.
+    private static func trabalho(_ preferred: [Int: String] = [:]) -> DisplayProfile {
+        DisplayProfile(
+            name: "trabalho",
+            rules: [
+                SlotRule(slot: "mac", uuids: [OwnerDisplays.macBookID.uuid]),
+                SlotRule(slot: "aw", uuids: [OwnerDisplays.externalID.uuid]),
+            ], preferredDisplays: preferred)
+    }
+
     enum NumberChange: CaseIterable, Sendable { case reorder, renumber, delete }
 
     @Test(.timeLimit(.minutes(1)), arguments: NumberChange.allCases)
@@ -2156,7 +2167,7 @@ struct EngineRequestTests {
         let three = WorkspaceID(rawValue: 3)
         let settings = UserSettings(
             appRules: [AppRule(app: chrome, workspace: 3, switch: true)],
-            preferredDisplays: [3: change == .delete ? mac : external])
+            profiles: [Self.trabalho([3: change == .delete ? "mac" : "aw"])], activeProfile: "trabalho")
         let engine = await launchedEngine(
             displays: OwnerDisplays.arrangementA, settings: settings,
             saveSettings: { try await disk.save($0, fields: $1) })
@@ -2183,7 +2194,7 @@ struct EngineRequestTests {
             request = .ruleRemove(app: chrome.rawValue, isDryRun: false, ifRevision: nil)
         case .delete:
             engine.send(.delete(WorkspaceID(rawValue: 4), display: external, into: WorkspaceID(rawValue: 2)))
-            request = .prefer(workspace: "3", display: external.key, isDryRun: false, ifRevision: nil)
+            request = .prefer(workspace: "3", slot: "aw", isDryRun: false, ifRevision: nil)
         }
         let queued = engine.queuedEventCount
         let command = Task { await engine.reply(to: request, app: app) }
@@ -2212,8 +2223,9 @@ struct EngineRequestTests {
         let persisted = try SettingsCodec.decode(Data(contentsOf: disk.url))
         #expect(persisted.appRules == engine.settings.appRules)
         #expect(persisted.appRules == engine.state.appRules)
-        #expect(persisted.preferredDisplays == engine.state.preferredDisplays)
-        #expect(persisted.preferredDisplays[3] == external)
+        #expect(persisted.profiles == engine.state.displayProfiles)
+        #expect(persisted.profiles.first?.preferredDisplays[3] == "aw")
+        #expect(engine.state.preferredDisplays[3] == external)
         let key = try #require(engine.state.windows.values.first { $0.binding.windowID == 31 }?.key)
         let owner = engine.state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id
         let shouldSwitch = change != .renumber
@@ -2289,15 +2301,16 @@ struct EngineRequestTests {
     @Test(arguments: [
         CommandRequest.ruleSet(app: "com.google.Chrome", workspace: "2", isDryRun: true, ifRevision: nil),
         .ruleRemove(app: "com.google.Chrome", isDryRun: true, ifRevision: nil),
-        .prefer(workspace: "1", display: "2", isDryRun: true, ifRevision: nil),
-        .prefer(workspace: "2", display: nil, isDryRun: true, ifRevision: nil),
+        .prefer(workspace: "1", slot: "aw", isDryRun: true, ifRevision: nil),
+        .prefer(workspace: "2", slot: nil, isDryRun: true, ifRevision: nil),
     ])
     func `a dry-run rule-set or prefer replies changed true and writes and changes nothing`(
         request: CommandRequest
     ) async throws {
         let saved = SavedSettings()
         let settings = UserSettings(
-            appRules: [AppRule(app: chrome, workspace: 1)], preferredDisplays: [2: OwnerDisplays.macBookID])
+            appRules: [AppRule(app: chrome, workspace: 1)], profiles: [Self.trabalho([2: "mac"])],
+            activeProfile: "trabalho")
         let engine = await rulingEngine(settings: settings, saved: saved)
         defer { engine.finish() }
         let (revision, state) = try #require(await engine.read { ($1, $0) })
@@ -2311,7 +2324,7 @@ struct EngineRequestTests {
         #expect(saved.fields == [])
         #expect(engine.settings == before)
         #expect(engine.state.appRules == state.appRules)
-        #expect(engine.state.preferredDisplays == state.preferredDisplays)
+        #expect(engine.state.displayProfiles == state.displayProfiles)
         #expect(try #require(await engine.read { $1 }) == revision)
     }
 
@@ -2319,11 +2332,12 @@ struct EngineRequestTests {
         let saved = SavedSettings()
         let engine = await rulingEngine(
             settings: UserSettings(
-                appRules: [AppRule(app: chrome, workspace: 2)], preferredDisplays: [2: OwnerDisplays.externalID]),
+                appRules: [AppRule(app: chrome, workspace: 2)], profiles: [Self.trabalho([2: "aw"])],
+                activeProfile: "trabalho"),
             saved: saved)
         defer { engine.finish() }
         let revision = try #require(await engine.read { $1 })
-        let clear = CommandRequest.prefer(workspace: "2", display: nil, isDryRun: false, ifRevision: nil)
+        let clear = CommandRequest.prefer(workspace: "2", slot: nil, isDryRun: false, ifRevision: nil)
         let remove = CommandRequest.ruleRemove(app: chrome.rawValue, isDryRun: false, ifRevision: nil)
 
         let cleared = await engine.reply(to: clear, app: app)
@@ -2332,14 +2346,14 @@ struct EngineRequestTests {
         let moved = try #require(await engine.read { $1 })
         #expect(moved != revision)
         #expect(cleared == mutated(changed: true, revision: moved, display: nil))
-        #expect(saved.fields == [[.preferredDisplays]])
+        #expect(saved.fields == [[.profiles]])
 
         let removed = await engine.reply(to: remove, app: app)
         await engine.settingsWriting?.value
         #expect(removed == mutated(changed: true, revision: moved, display: nil))
-        #expect(saved.fields == [[.preferredDisplays], [.appRules]])
+        #expect(saved.fields == [[.profiles], [.appRules]])
         #expect(engine.settings.appRules == [])
-        #expect(engine.settings.preferredDisplays == [:])
+        #expect(engine.settings.profiles == [Self.trabalho()])
         #expect(engine.state.appRules == [])
         #expect(engine.state.preferredDisplays == [:])
 
@@ -2348,18 +2362,19 @@ struct EngineRequestTests {
         await engine.settingsWriting?.value
         #expect(clearedAgain == mutated(changed: false, revision: moved, display: nil))
         #expect(removedAgain == mutated(changed: false, revision: moved, display: nil))
-        #expect(saved.fields == [[.preferredDisplays], [.appRules]])
+        #expect(saved.fields == [[.profiles], [.appRules]])
     }
 
     @Test func `prefer moves the revision; a move with the if-revision from before the prefer is refused`() async throws
     {
         let saved = SavedSettings()
-        let engine = await rulingEngine(saved: saved)
+        let engine = await rulingEngine(
+            settings: UserSettings(profiles: [Self.trabalho()], activeProfile: "trabalho"), saved: saved)
         defer { engine.finish() }
         let before = try #require(await engine.read { $1 })
 
         let preferred = await engine.reply(
-            to: .prefer(workspace: "1", display: OwnerDisplays.externalID.key, isDryRun: false, ifRevision: nil),
+            to: .prefer(workspace: "1", slot: "aw", isDryRun: false, ifRevision: nil),
             app: app)
         let after = try #require(await engine.read { $1 })
         guard case .mutation(let mutation) = preferred.outcome else {
@@ -2386,7 +2401,8 @@ struct EngineRequestTests {
         let saved = SavedSettings()
         let engine = await rulingEngine(
             settings: UserSettings(
-                appRules: [AppRule(app: chrome, workspace: 1)], preferredDisplays: [2: OwnerDisplays.macBookID]),
+                appRules: [AppRule(app: chrome, workspace: 1)], profiles: [Self.trabalho([2: "mac"])],
+                activeProfile: "trabalho"),
             saved: saved)
         defer { engine.finish() }
         let revision = try #require(await engine.read { $1 })
@@ -2403,16 +2419,16 @@ struct EngineRequestTests {
         #expect(try #require(await engine.read { $1 }) == revision)
     }
 
-    @Test func `prefer stores the key of the display it resolved`() async throws {
+    @Test func `prefer stores the slot in the active profile, and the core has it when the reply returns`()
+        async throws
+    {
         let saved = SavedSettings()
-        let engine = await rulingEngine(saved: saved)
+        let engine = await rulingEngine(
+            settings: UserSettings(profiles: [Self.trabalho()], activeProfile: "trabalho"), saved: saved)
         defer { engine.finish() }
-        engine.send(.pointer(.down(location: CGPoint(x: 1500, y: -100), window: nil)))
-        let state = try #require(await engine.read { state, _ in state })
-        #expect(state.targetDisplay == OwnerDisplays.externalID)
 
         let reply = await engine.reply(
-            to: .prefer(workspace: "1", display: "focused", isDryRun: false, ifRevision: nil), app: app)
+            to: .prefer(workspace: "1", slot: "AW", isDryRun: false, ifRevision: nil), app: app)
 
         guard case .mutation(let mutation) = reply.outcome else {
             Issue.record("not a mutation reply: \(reply)")
@@ -2420,10 +2436,10 @@ struct EngineRequestTests {
         }
         #expect(mutation.changed)
         #expect(mutation.display == nil)
-        #expect(engine.settings.preferredDisplays == [1: OwnerDisplays.externalID])
+        #expect(engine.settings.profiles == [Self.trabalho([1: "aw"])])
         #expect(engine.state.preferredDisplays == [1: OwnerDisplays.externalID])
         await engine.settingsWriting?.value
-        #expect(saved.fields == [[.preferredDisplays]])
+        #expect(saved.fields == [[.profiles]])
     }
 
     @Test func `an exchange by ⌃⌥⌘→ writes the rules, preferred displays and variants of both numbers swapped`()
@@ -2434,7 +2450,7 @@ struct EngineRequestTests {
         let engine = await rulingEngine(
             settings: UserSettings(
                 appRules: [AppRule(app: chrome, workspace: 1), AppRule(app: spotify, workspace: 2)],
-                preferredDisplays: [1: OwnerDisplays.macBookID, 2: OwnerDisplays.externalID]),
+                profiles: [Self.trabalho([1: "mac", 2: "aw"])], activeProfile: "trabalho"),
             saved: saved)
         defer { engine.finish() }
         engine.send(.createVariant(named: "stacked", in: WorkspaceID(rawValue: 1)))
@@ -2455,12 +2471,12 @@ struct EngineRequestTests {
         #expect(state.shownWorkspace(on: OwnerDisplays.externalID)?.number == 1)
         let written = try #require(saved.all.last)
         #expect(written.appRules == [AppRule(app: chrome, workspace: 2), AppRule(app: spotify, workspace: 1)])
-        #expect(written.preferredDisplays == [2: OwnerDisplays.macBookID, 1: OwnerDisplays.externalID])
+        #expect(written.profiles.first?.preferredDisplays == [2: "mac", 1: "aw"])
         #expect(written.variants == [1: variants[2], 2: variants[1]])
-        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .preferredDisplays, .variants])
+        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .profiles, .variants])
         #expect(engine.settings == written)
         #expect(state.appRules == written.appRules)
-        #expect(state.preferredDisplays == written.preferredDisplays)
+        #expect(state.displayProfiles == written.profiles)
     }
 
     @Test func `a reorder into a free number writes the rule, preferred display and variants under it`() async throws {
@@ -2469,7 +2485,7 @@ struct EngineRequestTests {
         let engine = await rulingEngine(
             settings: UserSettings(
                 appRules: [AppRule(app: chrome, workspace: 2), AppRule(app: spotify, workspace: 3)],
-                preferredDisplays: [2: OwnerDisplays.externalID]),
+                profiles: [Self.trabalho([2: "aw"])], activeProfile: "trabalho"),
             saved: saved)
         defer { engine.finish() }
         engine.send(.focusDisplay(OwnerDisplays.externalID))
@@ -2487,9 +2503,9 @@ struct EngineRequestTests {
         #expect(state.shownWorkspace(on: OwnerDisplays.externalID)?.name == "Workspace 3")
         let written = try #require(saved.all.last)
         #expect(written.appRules == [AppRule(app: chrome, workspace: 3), AppRule(app: spotify, workspace: 2)])
-        #expect(written.preferredDisplays == [3: OwnerDisplays.externalID])
+        #expect(written.profiles.first?.preferredDisplays == [3: "aw"])
         #expect(written.variants == [1: variants[1], 3: variants[2]])
-        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .preferredDisplays, .variants])
+        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .profiles, .variants])
     }
 
     @Test func `a reorder that changes nothing writes nothing`() async throws {
@@ -2509,7 +2525,8 @@ struct EngineRequestTests {
     @Test func `a reorder handled before the launch keeps the saved rules and preferred displays`() async throws {
         let saved = SavedSettings()
         let settings = UserSettings(
-            appRules: [AppRule(app: chrome, workspace: 1)], preferredDisplays: [1: OwnerDisplays.macBookID])
+            appRules: [AppRule(app: chrome, workspace: 1)], profiles: [Self.trabalho([1: "mac"])],
+            activeProfile: "trabalho")
         let engine = makeEngine(
             displays: OwnerDisplays.arrangementA, settings: settings,
             saveSettings: { settings, fields in
@@ -2525,8 +2542,8 @@ struct EngineRequestTests {
         await engine.settingsWriting?.value
 
         #expect(engine.settings.appRules == settings.appRules)
-        #expect(engine.settings.preferredDisplays == settings.preferredDisplays)
-        #expect(saved.fields.allSatisfy { !$0.contains(.appRules) && !$0.contains(.preferredDisplays) })
+        #expect(engine.settings.profiles == settings.profiles)
+        #expect(saved.fields.allSatisfy { !$0.contains(.appRules) && !$0.contains(.profiles) })
         #expect(engine.state.appRules == settings.appRules)
     }
 
@@ -2581,7 +2598,7 @@ struct EngineRequestTests {
         let engine = await rulingEngine(
             settings: UserSettings(
                 appRules: [AppRule(app: chrome, workspace: 1), AppRule(app: spotify, workspace: 2)],
-                preferredDisplays: [1: OwnerDisplays.macBookID, 2: OwnerDisplays.externalID]),
+                profiles: [Self.trabalho([1: "mac", 2: "aw"])], activeProfile: "trabalho"),
             saved: saved)
         engine.send(.createVariant(named: "stacked", in: WorkspaceID(rawValue: 1)))
         _ = await engine.read { _, _ in 0 }
@@ -2616,9 +2633,9 @@ struct EngineRequestTests {
         #expect(engine.state.shownWorkspace(on: OwnerDisplays.externalID)?.number == 1)
         let written = try #require(saved.all.last)
         #expect(written.appRules == [AppRule(app: chrome, workspace: 2), AppRule(app: spotify, workspace: 1)])
-        #expect(written.preferredDisplays == [2: OwnerDisplays.macBookID, 1: OwnerDisplays.externalID])
+        #expect(written.profiles.first?.preferredDisplays == [2: "mac", 1: "aw"])
         #expect(written.variants == [1: variants[2], 2: variants[1]])
-        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .preferredDisplays, .variants])
+        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .profiles, .variants])
         #expect(engine.settings == written)
         #expect(engine.state.appRules == written.appRules)
     }
@@ -2706,7 +2723,7 @@ struct EngineRequestTests {
         #expect(engine.state.workspaces.first { $0.name == "Scratch" }?.number == 2)
         let written = try #require(saved.all.last)
         #expect(written.appRules == [AppRule(app: chrome, workspace: 1)])
-        #expect(written.preferredDisplays == [1: OwnerDisplays.macBookID])
+        #expect(written.profiles.first?.preferredDisplays == [1: "mac"])
         #expect(written.variants[2]?.map(\.name) == ["Variant 1", "scratchy"])
         #expect(written.variants[1] == variants[1])
     }
@@ -2729,7 +2746,7 @@ struct EngineRequestTests {
                     AppRule(app: slack, workspace: 3), AppRule(app: chrome, workspace: 1),
                     AppRule(app: spotify, workspace: 3),
                 ],
-                preferredDisplays: [3: OwnerDisplays.externalID, 1: OwnerDisplays.macBookID]),
+                profiles: [Self.trabalho([3: "aw", 1: "mac"])], activeProfile: "trabalho"),
             saved: saved)
         engine.send(.createWorkspace(name: nil, display: OwnerDisplays.externalID))
         _ = await engine.read { _, _ in 0 }
@@ -2745,7 +2762,7 @@ struct EngineRequestTests {
     private var removedFromThree: [String] {
         [
             "removed rule com.tinyspeck.slackmacgap → 3", "removed rule com.spotify.client → 3",
-            "removed preferred display \(OwnerDisplays.externalID.key) for 3",
+            "removed preferred display aw for 3 in trabalho",
         ]
     }
 
@@ -2771,20 +2788,20 @@ struct EngineRequestTests {
         #expect(!engine.state.workspaces.contains { $0.number == 3 })
         let written = try #require(saved.all.last)
         #expect(written.appRules == [AppRule(app: chrome, workspace: 1)])
-        #expect(written.preferredDisplays == [1: OwnerDisplays.macBookID])
+        #expect(written.profiles.first?.preferredDisplays == [1: "mac"])
         #expect(written.variants[3] == nil)
         #expect(written.variants[1] == variants[1])
-        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .preferredDisplays, .variants])
+        #expect(Set(saved.fields.flatMap { $0 }) == [.appRules, .profiles, .variants])
         #expect(engine.settings == written)
         #expect(engine.state.appRules == written.appRules)
-        #expect(engine.state.preferredDisplays == written.preferredDisplays)
+        #expect(engine.state.displayProfiles == written.profiles)
 
         // The next workspace takes number 3 with none of them.
         _ = await engine.reply(to: .new(name: nil, display: nil, isDryRun: false, ifRevision: nil), app: app)
         await engine.settingsWriting?.value
         #expect(engine.state.workspaces.contains { $0.number == 3 })
         #expect(!engine.settings.appRules.contains { $0.workspace == 3 })
-        #expect(engine.settings.preferredDisplays[3] == nil)
+        #expect(engine.settings.profiles.first?.preferredDisplays[3] == nil)
         #expect(!engine.state.appRules.contains { $0.workspace == 3 })
         #expect(engine.state.preferredDisplays[3] == nil)
     }
@@ -2825,7 +2842,7 @@ struct EngineRequestTests {
         #expect(!engine.state.workspaces.contains { $0.id == workspace3 })
         let written = try #require(saved.all.last)
         #expect(written.appRules == [AppRule(app: chrome, workspace: 1)])
-        #expect(written.preferredDisplays == [1: OwnerDisplays.macBookID])
+        #expect(written.profiles.first?.preferredDisplays == [1: "mac"])
         #expect(engine.state.appRules == written.appRules)
     }
 
@@ -2855,13 +2872,13 @@ struct EngineRequestTests {
         #expect(!engine.state.workspaces.contains { $0.name == "Scratch" })
         let fields = Set(saved.fields.flatMap { $0 })
         #expect(!fields.contains(.appRules))
-        #expect(!fields.contains(.preferredDisplays))
+        #expect(!fields.contains(.profiles))
         #expect(engine.settings.appRules == settings.appRules)
-        #expect(engine.settings.preferredDisplays == settings.preferredDisplays)
+        #expect(engine.settings.profiles == settings.profiles)
         #expect(engine.state.appRules == settings.appRules)
     }
 
-    @Test func `an unnumbered workspace renumbered into a freed number drops the rule and preference left on it`()
+    @Test func `an unnumbered workspace renumbered into a freed number drops the rule left on it`()
         async throws
     {
         let saved = SavedSettings()
@@ -2872,14 +2889,13 @@ struct EngineRequestTests {
         engine.send(.createWorkspace(name: "Scratch", display: OwnerDisplays.externalID))
         _ = await engine.reply(to: deleting("2"), app: app)
         // A delete removes 2's rule and preference: the Settings window can
-        // still leave them on a number no workspace has.
+        // still leave a rule on a number no workspace has.
         engine.setAppRule(for: spotify, workspace: 2)
-        engine.setPreferredDisplay(OwnerDisplays.externalID, forWorkspace: 2)
         _ = await engine.read { _, _ in 0 }
         await engine.settingsWriting?.value
         #expect(engine.state.workspaces.contains { $0.number == 2 } == false)
         #expect(engine.settings.appRules.contains(AppRule(app: spotify, workspace: 2)))
-        #expect(engine.settings.preferredDisplays[2] == OwnerDisplays.externalID)
+        #expect(engine.settings.profiles.first?.preferredDisplays[2] == nil)
         saved.all = []
         saved.fields = []
 
@@ -2894,7 +2910,7 @@ struct EngineRequestTests {
         #expect(engine.state.workspaces.first { $0.name == "Scratch" }?.number == 2)
         let written = try #require(saved.all.last)
         #expect(written.appRules == [AppRule(app: chrome, workspace: 1)])
-        #expect(written.preferredDisplays == [1: OwnerDisplays.macBookID])
+        #expect(written.profiles.first?.preferredDisplays == [1: "mac"])
         #expect(engine.state.appRules == written.appRules)
     }
 
@@ -2957,10 +2973,10 @@ struct EngineRequestTests {
         let rules = [
             AppRule(app: chrome, workspace: 2), AppRule(app: BundleID(rawValue: "com.spotify.client"), workspace: 5),
         ]
-        let displays = [4: OwnerDisplays.externalID, 1: OwnerDisplays.macBookID]
+        let displays = [4: "aw", 1: "mac"]
         let engine = makeEngine(
             trustSource: FakeTrustSource(initial: false),
-            settings: UserSettings(appRules: rules, preferredDisplays: displays))
+            settings: UserSettings(appRules: rules, profiles: [Self.trabalho(displays)], activeProfile: "trabalho"))
         engine.start()
 
         let listed = await engine.reply(to: .rules, app: app)

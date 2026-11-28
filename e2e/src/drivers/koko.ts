@@ -65,7 +65,7 @@ export type Reply = {
 export type KokoResult = { argv: string[]; exit: ExitCode; reply: Reply; ms: number; notes: string[] };
 export type Ping = { app: string; ok: true; pid: number; protocol: number; ready: boolean; revision: string; trust: "trusted" | "untrusted" | "revoked" };
 export type Template = { builtIn: boolean; name: string; zones: { accordion: "horizontal" | "vertical" | null; height: number; number: number; width: number; x: number; y: number }[] };
-export type Rules = { appRules: { app: string; workspace: number }[]; preferredDisplays: { display: string; workspace: number }[] };
+export type Rules = { appRules: { app: string; workspace: number }[]; preferredDisplays: { slot: string; workspace: number }[] };
 /** `main` or the stable `<uuid>#<index>` key: `focused` and reading-order numbers move mid-run (R2 C6). */
 export type DisplaySel = "main" | `${string}#${number}`;
 export type WsSel = number | `id:${number}` | string;
@@ -166,7 +166,7 @@ const replyRead: Read<Reply> = obj({
 });
 const pingRead = obj({ app: str, ok: bool, pid: num, protocol: num, ready: bool, revision: str, trust: oneOf("trusted", "untrusted", "revoked") });
 const templatesRead: Read<Template[]> = arr(obj({ builtIn: bool, name: str, zones: arr(obj({ accordion, height: num, number: num, width: num, x: num, y: num })) }));
-const rulesRead: Read<Rules> = obj({ appRules: arr(obj({ app: str, workspace: num })), preferredDisplays: arr(obj({ display: str, workspace: num })) });
+const rulesRead: Read<Rules> = obj({ appRules: arr(obj({ app: str, workspace: num })), preferredDisplays: arr(obj({ slot: str, workspace: num })) });
 
 export type Koko = ReturnType<typeof createKoko>;
 
@@ -365,8 +365,8 @@ export function createKoko(d: { proc: Proc; clock?: Clock; onFatal?: (reason: st
       mutate(["unseat", bundleId, ...(o.variant === undefined ? [] : ["--variant", String(o.variant)]), ...of(ws)], o),
     ruleSet: (bundleId: string, ws: WsSel, o?: MutateOpts) => mutate(["rule-set", bundleId, sel(ws)], o),
     ruleRemove: (bundleId: string, o?: MutateOpts) => mutate(["rule-remove", bundleId], o),
-    /** `null` clears the preference. */
-    prefer: (ws: WsSel, display: DisplaySel | null, o?: MutateOpts) => mutate(["prefer", sel(ws), display ?? "--clear"], o),
+    /** A slot of the active profile; `null` clears the preference. */
+    prefer: (ws: WsSel, slot: string | null, o?: MutateOpts) => mutate(["prefer", sel(ws), slot ?? "--clear"], o),
     moveWorkspace: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["move-workspace", sel(ws), ...on(display)], o),
     swap: (ws: WsSel, display: DisplaySel, o?: MutateOpts) => mutate(["swap", sel(ws), ...on(display)], o),
     /** The number belongs to the workspace, so there is no display. */

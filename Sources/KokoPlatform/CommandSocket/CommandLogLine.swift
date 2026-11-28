@@ -167,9 +167,9 @@ package enum CommandLogLine {
                 hidden: pair("app", app) + pair("workspace", workspace), isDryRun: isDryRun, ifRevision: ifRevision)
         case .ruleRemove(let app, let isDryRun, let ifRevision):
             Parts(name: "rule-remove", hidden: pair("app", app), isDryRun: isDryRun, ifRevision: ifRevision)
-        case .prefer(let workspace, let display, let isDryRun, let ifRevision):
+        case .prefer(let workspace, let slot, let isDryRun, let ifRevision):
             Parts(
-                name: "prefer", hidden: pair("workspace", workspace) + pair("display", display),
+                name: "prefer", hidden: pair("workspace", workspace) + pair("slot", slot),
                 isDryRun: isDryRun, ifRevision: ifRevision)
         case .variantAdd(let name, let workspace, let isDryRun, let ifRevision):
             Parts(

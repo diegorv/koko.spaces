@@ -33,9 +33,8 @@ struct SettingsWindowView: View {
             appNames: Dictionary(
                 settings.appRules.compactMap { rule in AppDisplayName.of(rule.app).map { (rule.app, $0) } },
                 uniquingKeysWith: { first, _ in first }),
-            preferredDisplays: settings.preferredDisplays,
-            connectedDisplays: engine.state.displaysInReadingOrder.map(\.id), displayNames: LiveDisplayProvider.names(),
-            profiles: settings.profiles, activeProfile: settings.activeProfile)
+            connectedDisplays: engine.state.displaysInReadingOrder.map(\.id), profiles: settings.profiles,
+            activeProfile: settings.activeProfile)
         NavigationSplitView {
             sidebar(footer: model.footer)
         } detail: {
@@ -271,23 +270,14 @@ struct SettingsWindowView: View {
         if !rules.contains(where: { $0.app == app }) { engine.setAppRule(for: app, workspace: 1) }
     }
 
-    /// One pop-up per workspace number: any display, a connected display, or
-    /// the saved one while it is not connected.
+    /// One row per workspace number with its preferred slot, read-only:
+    /// `koko prefer` sets it.
     private func workspaceDisplaysSection(_ rows: [SettingsWindowModel.WorkspaceDisplayItem], hint: String?)
         -> some View
     {
         Section {
             ForEach(rows, id: \.number) { row in
-                Picker(
-                    row.title,
-                    selection: Binding(
-                        get: { row.selected },
-                        set: { engine.setPreferredDisplay($0.display, forWorkspace: row.number) })
-                ) {
-                    ForEach(row.choices, id: \.self) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
+                LabeledContent(row.title, value: row.slot)
             }
         } header: {
             note

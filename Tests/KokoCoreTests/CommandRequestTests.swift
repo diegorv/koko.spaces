@@ -212,11 +212,11 @@ struct CommandRequestTests {
             #"{"bundleId":"com.google.Chrome","command":"rule-remove","dryRun":true,"protocol":1}"#
         ),
         (
-            .prefer(workspace: "4", display: "main", isDryRun: false, ifRevision: nil),
-            #"{"command":"prefer","display":"main","dryRun":false,"protocol":1,"workspace":"4"}"#
+            .prefer(workspace: "4", slot: "externo 01", isDryRun: false, ifRevision: nil),
+            #"{"command":"prefer","dryRun":false,"protocol":1,"slot":"externo 01","workspace":"4"}"#
         ),
         (
-            .prefer(workspace: "4", display: nil, isDryRun: false, ifRevision: nil),
+            .prefer(workspace: "4", slot: nil, isDryRun: false, ifRevision: nil),
             #"{"command":"prefer","dryRun":false,"protocol":1,"workspace":"4"}"#
         ),
     ])

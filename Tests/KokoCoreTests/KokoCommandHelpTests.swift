@@ -123,7 +123,7 @@ struct KokoCommandHelpTests {
         ("renumber", "the other workspace's default name follows its new number"),
         ("prefer", "A plain switch never reads it"),
         ("focus-display", "1-n in the order of koko state's displays (main first)"),
-        ("prefer", "1-n in the order of koko state's displays (main first)"),
+        ("prefer", "The preference is kept in the active profile; another profile keeps its own."),
     ])
     func `command help retains the operational constraints`(command: String, constraint: String) {
         let prose = run([command, "--help"]).output.replacingOccurrences(of: "\n", with: " ")

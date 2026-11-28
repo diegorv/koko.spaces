@@ -175,9 +175,10 @@ package enum KokoCommand {
         } catch {
             return failure("koko: cannot decode \(path): \(error)")
         }
-        // The preferred displays live in settings.json, not in the state file.
+        // The preferred displays live in the profiles of settings.json, not in the state file.
         let settings = try? readSettingsFile().flatMap { try SettingsCodec.decode($0) }
-        state.preferredDisplays = settings?.preferredDisplays ?? [:]
+        state.displayProfiles = settings?.profiles ?? []
+        state.activeProfile = settings?.activeProfile
         do {
             let json = try ReadModel(state: state, appName: appName).encoded()
             return Outcome(output: String(decoding: json, as: UTF8.self) + "\n", error: "", status: 0)

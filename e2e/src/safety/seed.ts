@@ -52,7 +52,7 @@ export const KOKO_BUILT_IN = {
     reorderWorkspaceLeft: key("←"),
   },
   appRules: [],
-  preferredDisplays: {},
+  profiles: [],
 };
 
 /**

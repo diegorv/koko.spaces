@@ -97,7 +97,7 @@ describe("drivers/koko", () => {
       [k.unseat("com.google.Chrome", "id:9"), ["unseat", "com.google.Chrome", "--workspace", "id:9"]],
       [k.ruleSet("com.tinyspeck.slackmacgap", 3), ["rule-set", "com.tinyspeck.slackmacgap", "3"]],
       [k.ruleRemove("com.tinyspeck.slackmacgap"), ["rule-remove", "com.tinyspeck.slackmacgap"]],
-      [k.prefer(4, aw), ["prefer", "4", aw]],
+      [k.prefer(4, "externo 01"), ["prefer", "4", "externo 01"]],
       [k.prefer(4, null), ["prefer", "4", "--clear"]],
       [k.moveWorkspace(2, aw), ["move-workspace", "2", "--display", aw]],
       [k.swap(3, m), ["swap", "3", "--display", "main"]],
