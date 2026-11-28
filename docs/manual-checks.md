@@ -434,7 +434,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Record:** what each row showed after each step, in the Comments of settings-profiles-ui Issue 01.
 
-**Last done:** never.
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
 
 ## 13. The Profiles page in the Settings window
 
@@ -466,7 +466,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Record:** what the picker and the rows showed after each step, in the Comments of settings-profiles-ui Issue 02.
 
-**Last done:** never.
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
 
 ## 14. Slot rules in the Settings window
 
@@ -498,7 +498,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Record:** what the dialog, the rows and the help texts showed after each step, in the Comments of settings-profiles-ui Issue 03.
 
-**Last done:** never.
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
 
 ## 15. Preferred slots in the Settings window
 
@@ -528,7 +528,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Record:** what the rows, the choices, the refusal and the footer showed after each step, in the Comments of settings-profiles-ui Issue 04.
 
-**Last done:** never.
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
 
 ## 16. Saved arrangements in the Settings window
 
@@ -546,7 +546,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 4. Switch the AW2724HF to another workspace (focus it, then ⌃⌥⌘ and that workspace's digit). Click "Apply".
 5. With the window open, close the lid, so the AW2724HF is the only display. Read the section, then click "Save Current Arrangement".
 6. Open the lid. Read the section.
-7. Run `koko arrangement list` and note what the `externo 01` entry's `shown` holds. Switch the AW2724HF to a workspace other than that one. Click "Save Current Arrangement" so its alert opens for `built-in,externo 01`, then, with the alert open, close the lid and click Replace. Open the lid and run `koko arrangement list` again.
+7. Run `koko arrangement list` and note what the `externo 01` entry's `shown` holds. Switch the AW2724HF to a workspace other than that one. Click "Save Current Arrangement" so its alert opens for `built-in,externo 01`, then, with the alert open, close the lid and click Replace. Open the lid, and run `koko arrangement list` again and `koko log --last 10`.
 8. Click "Remove", read the alert, and click Cancel. Click "Remove" again and click Remove. On the `externo 01` row, click the remove button and click Remove.
 9. Click "Save Current Arrangement", then run `koko profile remove check16` and `koko arrangement list`. Read the section, then run `koko profile use <the profile noted in Setup>`.
 
@@ -558,13 +558,13 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - After step 4's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where they were, as `koko arrangement apply` does.
 - In step 5, without reopening the window, the section reads `externo 01` and "Not saved", "Apply" and "Remove" are disabled, and the `built-in,externo 01` row stays without "Connected" and without an Apply; after the save an `externo 01` row marked "Connected" appears.
 - After step 6 the section reads `built-in,externo 01` and "Saved" again.
-- In step 7 Replace saves nothing, since the combination is no longer the one the alert named: the second `koko arrangement list` shows both entries as the first did, the `externo 01` entry's `shown` as noted. If the alert closes by itself when the lid closes, note it; nothing is saved then either.
+- In step 7 Replace saves nothing, since the combination is no longer the one the alert named: `koko log` has no `saveArrangement` line after the `observed … displays changed` line of the lid closing, and the second `koko arrangement list` shows both entries as the first did. The log is the proof: closing the lid applies the `externo 01` arrangement, so a save made then would store the same `shown`. If the alert closes by itself when the lid closes, note it; nothing is saved then either.
 - Step 8's alert reads "Remove the saved arrangement of built-in,externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes it "Not saved" and its row goes away, and the `externo 01` row's remove asks the same for `externo 01` and removes it.
 - In step 9 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile: koko profile use <name> or the picker above chooses one"; after the `use` it shows the noted profile's combination.
 
 **Record:** what the section, the alerts and the rows showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 05.
 
-**Last done:** never.
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
 
 ## 17. The active profile and Save Arrangement in the status menu
 
@@ -594,4 +594,4 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Record:** what the rows and the HUD showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 06.
 
-**Last done:** never.
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
