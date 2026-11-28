@@ -14,7 +14,7 @@
 - The rows come from the Engine's state, so plugging in or unplugging a monitor, or closing the lid, updates the list while the window is open.
 - Read-only here. Issue 03 adds the button that names a display.
 
-- [x] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: on fixture A with `pessoal` active and a rule naming the AW2724HF `externo 01`, the model gives two rows in reading order, the AW2724HF as `externo 01` and main, the MacBook panel as `built-in`.
+- [x] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: on fixture B with `pessoal` active and a rule naming the AW2724HF `externo 01`, the model gives two rows in reading order, the AW2724HF as `externo 01` and main, the MacBook panel as `built-in`.
 - [x] Test first: with no active profile, the external display's slot is `unclassified` and the footer names `koko profile use`.
 - [x] Test first: an unclassified display's row carries its UUID; the built-in panel's carries none.
 - [ ] The section updates when the displays change while the window is open (by hand, in `docs/manual-checks.md`).
