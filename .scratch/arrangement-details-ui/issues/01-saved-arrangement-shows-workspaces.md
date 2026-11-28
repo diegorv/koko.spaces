@@ -1,4 +1,4 @@
-# 07: Saved arrangements say which workspace each display shows
+# 01: Saved arrangements say which workspace each display shows
 
 **What to build:** Each saved arrangement on the Profiles page lists the workspace each display shows when it applies, so the owner sees how the workspaces are spread across the displays in each combination without `koko arrangement list`.
 
@@ -22,4 +22,5 @@
 
 ## Comments
 
-- 2026-11-28: opened from the owner's feedback while setting up the `home` profile in the Settings window: nothing in the window says which workspace each display shows in a saved arrangement.
+- 2026-11-28: opened as settings-profiles-ui Issue 07 from the owner's feedback while setting up the `home` profile in the Settings window: nothing in the window says which workspace each display shows in a saved arrangement.
+- 2026-11-28: moved to its own feature, `arrangement-details-ui`, as Issue 01, so settings-profiles-ui could be archived (`.scratch/archived/settings-profiles-ui/`).

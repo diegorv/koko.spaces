@@ -37,4 +37,3 @@ Settled with the owner on 2026-11-28.
 | 04 | A preferred-slot picker for each workspace | none |
 | 05 | Saved arrangements on the Profiles page: save, apply, remove | 02 |
 | 06 | The active profile and "Save arrangement" in the status menu | 05 |
-| 07 | Saved arrangements say which workspace each display shows | none |
