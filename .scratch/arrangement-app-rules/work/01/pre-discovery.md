@@ -36,7 +36,7 @@ Read with `.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes
 | `Sources/KokoPlatform/Engine/Engine+Command.swift:21-46` | `commandReply`. `changed = outcome.changed \|\| wroteSettings \|\| changedSavedArrangements \|\| !ended.isEmpty` (44-46) | read |
 | `Sources/KokoPlatform/Engine/Engine.swift:525-560` | `answer`: trust, ready, if-rev, then `resolve`. A dry run runs the events on a copy. A real run calls `process` on each event in order. The messages are `resolution.messages + announced`. | read |
 | `Sources/KokoPlatform/Engine/EventLogLine.swift:134, 138` | The logs `appRulesChanged rules <count>` and `saveArrangement`. No change is needed. | read |
-| `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:359-361, 501-504` | The replace alert's detail text. The Apps rows come from `appRules` in list order, named by display name, else the bundle id. | read (alert text: owner question) |
+| `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:359-361, 501-504` | The replace alert's detail text. The Apps rows come from `appRules` in list order, named by display name, else the bundle id. | yes: the alert text (D7) |
 | `Tests/KokoCoreTests/CommandResolverTests.swift:2217, 2237` | The two direct `resolveArrangement` calls | yes (new argument) |
 | `Tests/KokoPlatformTests/EngineArrangementTests.swift:45-60, 118, 174-183, 273, 290` | `launchedEngine` passes no `saveSettings` and does not keep its `FakeWindowSystem`. The exact message and HUD assertions at 118, 273 and 290 break. | yes |
 
@@ -57,7 +57,7 @@ Read with `.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes
 - For each `workspace` in `workspaces` and each `member` in `workspace.members.values`:
   - Skip the member unless `member.window` is set and `windows[key]` exists. Use an optional lookup, as `ReadModel.swift:370-371` does. Invariant 2 makes a miss impossible (`WorkspaceState+Invariants.swift:35-51`), so add no other handling.
   - Skip it when `member.app.rawValue.isEmpty`. That is the shared id of apps with no bundle id (`LiveWindowSystem.swift:54`). `ruledWorkspace` ignores it (`WorkspaceState+AppRules.swift:9`) and decode would drop its rule (`AppRule.swift:93`).
-  - Left-alone windows count like any member (Default D1). The spec says "windows all in one numbered workspace" and removes a rule only for "an app with no window" (`spec.md:12`), and a left-alone window keeps its membership (`GLOSSARY.md:37-38`). The Issue's line 13 excludes them, which is an owner question.
+  - Left-alone windows count like any member (owner decision D1): a left-alone window keeps its membership (`GLOSSARY.md:37-38`).
   - Record `workspace.id` (and its `number`) in the set for `member.app`.
 - **Rule:** an app gets a rule exactly when its set holds one workspace and that workspace's `number` is non-nil. Two or more workspaces mean split, so no rule. A single workspace with `number == nil` also gives no rule.
 - **Closed apps:** a closed app has no member. `forgetWindow` removes a closed window's member (`WorkspaceState+Membership.swift:113-125`), so its old rule is simply missing from the result. No valid state holds a member with `window == nil`, so do not test one (`Invariant.swift:10-11`).
@@ -85,7 +85,7 @@ Read with `.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes
 - **Event order:** `[.saveArrangement(at:), .appRulesChanged(rules:)]`. Both run in one mutation (`Engine.swift:543-549`), so the order affects only the log order.
 - **Refusals:** no active profile (`CommandResolver.swift:945`), an empty desk (`:954`), not trusted, not ready, a stale `--if-rev` and shutting down all fail before or in resolve (`Engine.swift:285-292, 529-533`). None of them writes.
 - **Dry run:** the `!isDryRun` guard writes nothing. The reply still carries the message and `wroteSettings`, so `changed` is true when the rules would change (`CommandResolver.swift:15-18`, `Engine+Command.swift:44-46`). Default D3: the dry run prints the `App rules:` line as a preview. It falls out of the resolver at no cost, since messages pass through unchanged (`Engine.swift:559`).
-- **Messages (Default D2):** always one second line on a successful save: `App rules: <n> from the desk`, plus `, <m> removed` when m > 0. n is `new.count`. m is the number of rules in `current` whose app has no rule in `new`, for any reason (closed, split, unnumbered). A rule whose workspace changed is not counted in m. No pluralisation: `App rules: 1 from the desk`, `App rules: 0 from the desk, 3 removed`. The HUD joins the lines with `\n` (`Engine+Menu.swift:18`). The Settings window shows no line on success (`Engine+Settings.swift:163-167`).
+- **Messages (owner decision D2):** always one second line on a successful save: `App rules: <n> from the desk`, plus `, <m> removed` when m > 0. n is `new.count`. m is the number of rules in `current` whose app has no rule in `new`, for any reason (closed, split, unnumbered). A rule whose workspace changed is not counted in m. No pluralisation: `App rules: 1 from the desk`, `App rules: 0 from the desk, 3 removed`. The HUD joins the lines with `\n` (`Engine+Menu.swift:18`). The Settings window shows no line on success (`Engine+Settings.swift:163-167`).
 - **changed:** `wroteSettings = (new != current)` in the save's `CommandResolution`, which `ruleChange` already does (`CommandResolver.swift:1037-1044`). The revision does not move for rules: they are not in the read model (`docs/spec/cli.md:661`, `ReadModel.swift:367-388`).
 - **`--if-rev`:** it guards the desk the rules are computed from (bundle ids and membership are in the read model), not `settings.json`. Two writers of the rules are last-writer-wins, as for `rule-set` (`docs/spec/cli.md:663`).
 - **Logs:** the event log shows `saveArrangement`, then `appRulesChanged rules <n>` (`EventLogLine.swift:134, 138`). The socket log's private part carries the messages joined by ` / ` (`CommandLogLine.swift`, per the verifiers; not re-read). No log code changes.
@@ -100,7 +100,7 @@ Core: a new file `Tests/KokoCoreTests/AppRulesFromDeskTests.swift`. Build states
 |---|---|---|
 | Issue line 22, order | Bundle ids: `com.github.GitHubClient` and `dev.herdr.app` in ws 2 (these ids are in `EngineEveryDisplayTests.swift:518-520`), `com.ableton.live` in ws 4 (default id, not in the repo), and `com.spotify.client` in ws 5 (`AppRulesTests.swift:17`). Expect `GitHubClient → 2, herdr → 2, live → 4, spotify → 5`. | It calls the production function on a state built by core events. |
 | line 23, split | Chrome (`com.google.Chrome`) in ws 1 and ws 3 gets no rule. An app whose only window is in an unnumbered workspace gets no rule. An app in ws 2 and in an unnumbered workspace gets no rule. | same |
-| line 23, left-alone | Under D1, a minimized window (`isMinimized: true`) counts: an app whose only window is minimized in ws 2 gets `→ 2`, and an app visible in ws 2 and minimized in ws 3 is split. If the owner chooses exclusion, flip these and add an all-left-alone desk that gives `[]`. | same |
+| line 23, left-alone | A minimized window (`isMinimized: true`) counts (D1): an app whose only window is minimized in ws 2 gets `→ 2`, and an app visible in ws 2 and minimized in ws 3 is split. | same |
 | line 23, "member with no window" | Replace this with "an app whose windows were closed (an observation without it) has no rule and its old rule is gone". | It uses `forgetWindow` through `.observed`, the real close path. |
 | new | An empty bundle id app (`bundleID: ""`) gets no rule. | same |
 | line 24, switch | `current = [spotify → 3, switch: true]` with Spotify in ws 5 gives `spotify → 5, switch: true`. A new app's rule has `switch: false`. | same |
@@ -118,7 +118,7 @@ Platform: in `Tests/KokoPlatformTests/EngineArrangementTests.swift`, extend `lau
 | line 18, changed by rules alone | Save, then `setAppRule(for: terminal, workspace: <other>)`, then save again on the frozen clock (`EngineArrangementTests.swift:20-21`): the reply has `changed: true` and the rules are back to the desk's. A third save replies `changed: false` and writes nothing. | `EngineArrangementTests.swift:276-291` | A frozen clock keeps `savedArrangements` equal (`WorkspaceState+SavedArrangements.swift:38-40`) |
 | line 26, the HUD | Update `:118`, `:273` and `:290` to the exact two lines, e.g. `["Saved the arrangement of \(both) in profile trabalho", "App rules: 1 from the desk"]`, and the HUD's `\n`-joined form. `:344-345` (the empty desk) stays. | — | The exact strings |
 
-By hand: a new manual check 18 after check 17 (Default D6). It is not part of check 16, which has lid steps and changes combinations (`docs/manual-checks.md:533-569`).
+By hand: a new manual check 18 after check 17 (owner decision D6), plus the restore steps in checks 16 and 17. It is not part of check 16, which has lid steps and changes combinations (`docs/manual-checks.md:533-569`).
 - Setup: note `koko rules`. Spotify alone in workspace 5, workspace 5 hidden, Chrome with windows in two workspaces.
 - Steps: Replace Saved Arrangement and read the two-line HUD. Settings › Apps has a Spotify row with workspace 5 and the switch off, and no Chrome row. Quit Spotify, keep workspace 5 hidden, open Spotify.
 - Expected: the HUD reads `Spotify opened in <workspace 5 name> (hidden)` (`WorkspaceState+AppRules.swift:46-49`), no Spotify window is visible, and ⌃⌥⌘5 shows it.
@@ -137,7 +137,7 @@ By hand: a new manual check 18 after check 17 (Default D6). It is not part of ch
 | `docs/spec/cli.md:718` | Evidence: the new Core and Platform tests and `appRulesFromDesk` |
 | `docs/spec/cli.md:788` | `changed` list of settings writers: add `arrangement save` |
 | `docs/spec/menu-bar-and-login.md:73` | The HUD text becomes two lines |
-| `docs/spec/menu-bar-and-login.md:110` | The Apps page: a save rewrites its rows. The replace alert: unchanged or new text, per owner question Q4 |
+| `docs/spec/menu-bar-and-login.md:110` | The Apps page: a save rewrites its rows. The replace alert says the app rules are replaced too (D7) |
 | `docs/spec/menu-bar-and-login.md:80, 112` | Evidence lines |
 | `docs/spec/displays.md:39, 43` | A save by `koko arrangement save`, the menu or the Settings window also replaces the app rules (link windows-come-and-go). Evidence. |
 | `docs/spec/windows-come-and-go.md:22, 43` | Who writes rules: the Apps page, `rule-set`, `rule-remove`, and every arrangement save (link this spec). Also: a save gives every desk app a rule, so it applies to every new window of that app (⌘N, panels), and a window that opens for a hidden workspace parks with only a HUD line. Evidence. |
@@ -159,15 +159,18 @@ By hand: a new manual check 18 after check 17 (Default D6). It is not part of ch
 - ADR-0011 cites "a command does what it says, never an implicit side effect" (`docs/adr/0011-a-workspace-may-prefer-a-display.md:21`). The save writing the rules is the owner's chosen exception; record it in windows-come-and-go.md.
 - A Settings-window edit can land between resolve and the events on the main actor. `rule-set` has the same race today. It is rare and recoverable, so add no code for it.
 - The save on quit (arrangement-autosave Issue 01, ready-for-agent) runs in the core's `quit()` (`.scratch/arrangement-autosave/issues/01-save-arrangement-on-quit.md:14`). The function is `saveArrangement(at:)` (`WorkspaceState+SavedArrangements.swift:23`), not `saveArrangement()`. It writes no rule, so the docs should name the three saves rather than "every save".
-- `SettingsWindowModelTests.swift:703` pins the replace alert text. Changing the text means changing that test, which needs the owner's choice.
+- `SettingsWindowModelTests.swift:703` pins the replace alert text; the owner chose to change it (D7), so that test changes with it.
 
-## 9. Defaults taken where the Issue is silent
+## 9. Decisions and defaults
 
-- **D1 (left-alone):** left-alone windows count like any member, following `spec.md:12` and `GLOSSARY.md:37-38`. Issue line 13 says the opposite. Owner question Q1.
-- **D2 (message):** the line is always printed on a successful save. n = `new.count`. m = old rules whose app has no new rule. A changed workspace is not counted as removed. No plurals. `, <m> removed` is omitted when m = 0.
-- **D3 (dry run):** prints the same line as a preview and writes nothing.
-- **D4 (signature and place):** `appRulesFromDesk(keepingSwitchOf:)` in `WorkspaceState+AppRules.swift`, and `resolveArrangement(_:in:rules:at:)`.
-- **D5 (write failure):** only logged, as for `rule-set`.
-- **D6 (hand step):** a new check 18, not a step in check 16.
-- **D7 (alert):** the Settings window's replace alert text stays unchanged unless the owner asks otherwise.
-- **D8 (Live's bundle id):** `com.ableton.live` in the test fixture. This was not checked against a real install; the test needs only a fixed id.
+The owner answered the open questions on 2026-11-29; the Issue carries them.
+
+- **D1 (left-alone):** owner decision: left-alone windows count like any member.
+- **D2 (message):** owner decision: the line is always printed on a successful save. n = `new.count`. m = old rules whose app has no new rule. A changed workspace is not counted as removed. No plurals. `, <m> removed` is omitted when m = 0.
+- **D3 (dry run):** default: prints the same line as a preview and writes nothing.
+- **D4 (signature and place):** default: `appRulesFromDesk(keepingSwitchOf:)` in `WorkspaceState+AppRules.swift`, and `resolveArrangement(_:in:rules:at:)`.
+- **D5 (write failure):** default: only logged, as for `rule-set`.
+- **D6 (hand step):** owner decision: a new check 18, and checks 16 and 17 note `koko rules` in Setup and restore them at the end.
+- **D7 (alert):** owner decision: the Settings window's replace alert says the app rules are replaced too; update `SettingsWindowModelTests.swift:703`.
+- **D8 (Live's bundle id):** default: `com.ableton.live` in the test fixture. This was not checked against a real install; the test needs only a fixed id.
+- **D9 (ADR exception):** default: one sentence in `windows-come-and-go.md`, no new ADR.

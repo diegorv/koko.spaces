@@ -13,6 +13,13 @@ Settled with the owner on 2026-11-29.
 - **An app with windows in two workspaces gets no rule.** Its new windows open where they appear, as with no rule today. Revisiting this is Issue 02: the owner may want two windows of one app to live in two workspaces and still have a rule.
 - An app that keeps its rule keeps its "Switch to its workspace" toggle. A new rule has it off.
 
+Settled with the owner on 2026-11-29, after a review of Issue 01 against the code:
+
+- **Left-alone windows count.** A minimized, hidden or fullscreen window counts toward its app's rule and toward a split like any window.
+- **The save says what it did.** The save's messages (the menu's HUD, the CLI) gain `App rules: <n> from the desk`, with `, <m> removed` when rules were removed; the Settings window's replace alert says the app rules are replaced too.
+- **The save on quit writes no rule.** Only the three explicit saves (menu, Settings window, CLI) do.
+- **The hand checks protect the owner's rules.** Manual checks that save note `koko rules` first and restore them at the end.
+
 ## Out of scope
 
 - Seats: the save writes no seat. A rule names a workspace; the zone stays the job of seats and placements.
