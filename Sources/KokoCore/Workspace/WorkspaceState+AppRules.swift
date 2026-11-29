@@ -14,6 +14,29 @@ extension WorkspaceState {
         return index
     }
 
+    /// The app rules the desk gives, which a save of an arrangement writes
+    /// (`.scratch/arrangement-app-rules/spec.md`): one per app with a bundle
+    /// id whose windows, left-alone and parked ones included, are all in one
+    /// numbered workspace, naming its number. An app in two workspaces or in
+    /// an unnumbered one gets none, nor does an app with no window. Each
+    /// keeps the `switch` of its app's rule in `current`, the settings' list
+    /// (`appRules` can lag behind it), false for a new one. Sorted by
+    /// workspace number, then bundle id, since `members` has no order.
+    package func appRulesFromDesk(keepingSwitchOf current: [AppRule]) -> [AppRule] {
+        var numbers: [BundleID: Set<Int?>] = [:]
+        for workspace in workspaces {
+            for member in workspace.members.values where !member.app.rawValue.isEmpty {
+                guard let key = member.window, windows[key] != nil else { continue }
+                numbers[member.app, default: []].insert(workspace.number)
+            }
+        }
+        let rules = numbers.compactMap { app, numbers -> AppRule? in
+            guard numbers.count == 1, let number = numbers.first ?? nil else { return nil }
+            return AppRule(app: app, workspace: number, switch: current.first { $0.app == app }?.switch ?? false)
+        }
+        return rules.sorted { ($0.workspace, $0.app.rawValue) < ($1.workspace, $1.app.rawValue) }
+    }
+
     /// Puts the desk in step with the ruled newcomers, which joined their
     /// rule's workspace as shown on the display they opened on, in
     /// observation order. A rule without `switch` (crossings-and-rules

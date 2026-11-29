@@ -2214,7 +2214,7 @@ struct CommandResolverTests {
             .apply(combination: "built-in"),
         ] {
             #expect(
-                CommandResolver.resolveArrangement(action, in: state, at: Fixtures.savedAt)
+                CommandResolver.resolveArrangement(action, in: state, rules: [], at: Fixtures.savedAt)
                     == .failure(
                         CommandReply.Failure(
                             code: .refused, message: "no active profile; koko profile use <name> chooses one",
@@ -2234,7 +2234,8 @@ struct CommandResolverTests {
         ]
 
         #expect(
-            CommandResolver.resolveArrangement(.apply(combination: elsewhere), in: state, at: Fixtures.savedAt)
+            CommandResolver.resolveArrangement(
+                .apply(combination: elsewhere), in: state, rules: [], at: Fixtures.savedAt)
                 == .failure(
                     CommandReply.Failure(
                         code: .refused,
@@ -2243,6 +2244,78 @@ struct CommandResolverTests {
                             + "only to its own",
                         choices: [])))
         #expect(state.savedArrangements["work"]?[elsewhere] != nil)
+    }
+
+    /// `koko arrangement save` on `savedHome()`, or on `state` when given,
+    /// with the settings' rules `rules`.
+    private func save(_ state: WorkspaceState? = nil, rules: [AppRule]) throws -> CommandResolver.Resolved {
+        try CommandResolver.resolveArrangement(
+            .save, in: state ?? savedHome().state, rules: rules, at: Fixtures.savedAt
+        )
+        .get()
+    }
+
+    private var savedHomeLine: String { "Saved the arrangement of Alienware,built-in in profile home" }
+    private var homeRules: [AppRule] {
+        [AppRule(app: notes, workspace: 2), AppRule(app: terminalApp, workspace: 2)]
+    }
+
+    @Test func `koko arrangement save also writes the desk's app rules and counts them`() throws {
+        let saved = try save(rules: [])
+
+        #expect(saved.events == [.saveArrangement(at: Fixtures.savedAt), .appRulesChanged(rules: homeRules)])
+        #expect(saved.messages == [savedHomeLine, "App rules: 2 from the desk"])
+        #expect(saved.resolution.wroteSettings)
+    }
+
+    @Test func `koko arrangement save over the desk's own rules writes none and still counts them`() throws {
+        let saved = try save(rules: homeRules)
+
+        #expect(saved.events == [.saveArrangement(at: Fixtures.savedAt)])
+        #expect(saved.messages == [savedHomeLine, "App rules: 2 from the desk"])
+        #expect(!saved.resolution.wroteSettings)
+    }
+
+    @Test func `koko arrangement save counts the rules of apps with none left as removed, not a moved one`() throws {
+        let saved = try save(rules: [
+            AppRule(app: terminalApp, workspace: 3, switch: true), AppRule(app: chrome, workspace: 1),
+            AppRule(app: spotify, workspace: 4),
+        ])
+
+        #expect(
+            saved.events == [
+                .saveArrangement(at: Fixtures.savedAt),
+                .appRulesChanged(rules: [
+                    AppRule(app: notes, workspace: 2), AppRule(app: terminalApp, workspace: 2, switch: true),
+                ]),
+            ])
+        #expect(saved.messages == [savedHomeLine, "App rules: 2 from the desk, 2 removed"])
+        #expect(saved.resolution.wroteSettings)
+    }
+
+    @Test func `koko arrangement save of a desk that gives no rule removes every rule`() throws {
+        var state = savedHome().state
+        state.workspaces[0].number = nil
+        expectInvariantsHold(state)
+
+        let saved = try save(state, rules: homeRules + [AppRule(app: chrome, workspace: 1)])
+
+        #expect(saved.events == [.saveArrangement(at: Fixtures.savedAt), .appRulesChanged(rules: [])])
+        #expect(saved.messages == [savedHomeLine, "App rules: 0 from the desk, 3 removed"])
+        #expect(saved.resolution.wroteSettings)
+    }
+
+    @Test func `koko arrangement apply and remove ignore the rules`() throws {
+        let (state, _, _) = savedHome()
+        for action in [ArrangementAction.apply(combination: nil), .remove(combination: nil)] {
+            let resolved = try CommandResolver.resolveArrangement(
+                action, in: state, rules: [AppRule(app: chrome, workspace: 1)], at: Fixtures.savedAt
+            ).get()
+            #expect(resolved.events.count == 1)
+            #expect(!resolved.events.contains { if case .appRulesChanged = $0 { true } else { false } })
+            #expect(resolved.messages.count == 1)
+            #expect(!resolved.resolution.wroteSettings)
+        }
     }
 
     /// `home` active on the built-in panel and the Alienware, with

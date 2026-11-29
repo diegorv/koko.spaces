@@ -19,6 +19,10 @@ struct EngineArrangementTests {
     private let file = FakeRuntimeStateFile(log: CallLog())
     /// The Engine's wall clock, at 2026-11-28T23:20:05Z until a test moves it.
     private let clock = WallClock()
+    /// The Engine's windows, which a test may add to.
+    private let windowSystem = FakeWindowSystem(apps: [])
+    private let terminalApp = BundleID(rawValue: "com.apple.Terminal")
+    private let chrome = BundleID(rawValue: "com.google.Chrome")
 
     init() {
         var macBook = OwnerDisplays.arrangementA[0]
@@ -33,26 +37,29 @@ struct EngineArrangementTests {
     private static let terminal = ObservedApp(
         bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: 501, processStart: 5_010, activationPolicy: .regular,
         isKoko: false,
-        answer: .answered([
-            WindowCandidate(
-                role: "AXWindow", subrole: "AXStandardWindow", windowID: 11,
-                frame: Frame(x: 40, y: 60, width: 800, height: 500))
-        ]))
+        answer: .answered([terminalWindow(11, Frame(x: 40, y: 60, width: 800, height: 500))]))
+
+    private static func terminalWindow(_ windowID: UInt32, _ frame: Frame) -> WindowCandidate {
+        WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: windowID, frame: frame)
+    }
 
     /// A trusted Engine on the MacBook and the DELL with `trabalho` active
     /// unless `settings` say otherwise, whose loop has handled its launch,
-    /// with `apps` running, announcing on `hud`.
+    /// with `apps` running in `windowSystem`, announcing on `hud` and
+    /// writing its settings with `saveSettings`.
     private func launchedEngine(
-        apps: [ObservedApp] = [terminal], settings: UserSettings? = nil, hud: FakeHUD = FakeHUD()
+        apps: [ObservedApp] = [terminal], settings: UserSettings? = nil, hud: FakeHUD = FakeHUD(),
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async throws -> Void = { _, _ in }
     ) async -> Engine {
+        windowSystem.apps = apps
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [macBook, dell]),
-            windowSystem: FakeWindowSystem(apps: apps), runtimeStateFile: file,
+            windowSystem: windowSystem, runtimeStateFile: file,
             bootSession: BootSessionID(rawValue: 1), trustSource: FakeTrustSource(initial: true),
             nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: hud,
             scheduler: FakeScheduler(), pid: 68_444,
             settings: settings ?? UserSettings(profiles: [trabalho], activeProfile: "trabalho"),
-            wallClock: { [clock] in clock.now })
+            saveSettings: saveSettings, wallClock: { [clock] in clock.now })
         engine.start()
         await engine.launching?.value
         _ = await engine.read { _, _ in 0 }
@@ -115,7 +122,8 @@ struct EngineArrangementTests {
 
         let saved = try await mutation(["arrangement", "save"], on: engine)
         #expect(saved?.changed == true)
-        #expect(saved?.messages == ["Saved the arrangement of \(both) in profile trabalho"])
+        #expect(
+            saved?.messages == ["Saved the arrangement of \(both) in profile trabalho", "App rules: 1 from the desk"])
         #expect(
             engine.state.savedArrangements["trabalho"]?[both]?.shown == ["built-in": onMacBook, "externo 01": onDell])
 
@@ -270,7 +278,8 @@ struct EngineArrangementTests {
 
         #expect(try await written(by: engine) == byWindow)
         #expect(engine.state.savedArrangements == byWindow)
-        #expect(hud.announcements == ["Saved the arrangement of \(both) in profile trabalho"])
+        #expect(
+            hud.announcements == ["Saved the arrangement of \(both) in profile trabalho\nApp rules: 1 from the desk"])
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -287,7 +296,11 @@ struct EngineArrangementTests {
 
         #expect(
             engine.state.savedArrangements["trabalho"]?[both]?.shown == ["built-in": onDell, "externo 01": onMacBook])
-        #expect(hud.announcements == Array(repeating: "Saved the arrangement of \(both) in profile trabalho", count: 2))
+        #expect(
+            hud.announcements
+                == Array(
+                    repeating: "Saved the arrangement of \(both) in profile trabalho\nApp rules: 1 from the desk",
+                    count: 2))
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -344,6 +357,167 @@ struct EngineArrangementTests {
         #expect(hud.announcements == [cli?.message].compactMap { $0 })
         #expect(hud.announcements == ["the desk is empty: there is no window to save"])
         #expect(engine.state.savedArrangements == [:])
+    }
+
+    // MARK: A save writes the app rules
+
+    /// A `LiveSettingsFile` in a new temporary folder, which the caller removes.
+    private func settingsFile() -> (file: LiveSettingsFile, folder: URL) {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "koko-settings-\(UUID().uuidString)", directoryHint: .isDirectory)
+        return (LiveSettingsFile(folder: folder), folder)
+    }
+
+    /// The bytes of `file` once `engine`'s last settings write has landed; nil when it was never written.
+    private func contents(of file: LiveSettingsFile, by engine: Engine) async -> Data? {
+        await engine.settingsWriting?.value
+        return try? Data(contentsOf: file.url)
+    }
+
+    /// `trabalho` active with a hand-made rule for Chrome, which is not running.
+    private var ruledSettings: UserSettings {
+        UserSettings(
+            appRules: [AppRule(app: chrome, workspace: 3, switch: true)], profiles: [trabalho],
+            activeProfile: "trabalho")
+    }
+
+    /// A save made through one of its entry points.
+    enum SaveEntry: CaseIterable {
+        case menuReplace, window, cli
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: SaveEntry.allCases)
+    func `each save writes the desk's app rules to settings.json and a new window of a ruled app follows its rule`(
+        entry: SaveEntry
+    ) async throws {
+        let (settingsFile, folder) = settingsFile()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let engine = await launchedEngine(
+            settings: ruledSettings, saveSettings: { try await settingsFile.save($0, fields: $1) })
+        defer { engine.finish() }
+        let onMacBook = shown(on: macBook, in: engine)
+        let number = try #require(engine.state.workspaces.first { $0.id == onMacBook }?.number)
+        #expect(engine.state.appRules == ruledSettings.appRules)
+
+        switch entry {
+        case .menuReplace:
+            await engine.saveArrangementFromMenu()
+            engine.setAppRule(for: chrome, workspace: 3)
+            #expect(engine.settings.appRules.count == 2)
+            await engine.saveArrangementFromMenu()
+        case .window:
+            #expect(await engine.changeArrangement(.save) == nil)
+        case .cli:
+            _ = try await mutation(["arrangement", "save"], on: engine)
+        }
+
+        let desk = [AppRule(app: terminalApp, workspace: number)]
+        let written = try #require(await contents(of: settingsFile, by: engine))
+        #expect(try SettingsCodec.decode(written).appRules == desk)
+        #expect(engine.settings.appRules == desk)
+        #expect(engine.state.appRules == desk)
+
+        windowSystem.apps = [
+            ObservedApp(
+                bundleID: terminalApp, pid: 501, processStart: 5_010, activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    Self.terminalWindow(11, Frame(x: 40, y: 60, width: 800, height: 500)),
+                    Self.terminalWindow(12, Frame(x: 100, y: -900, width: 800, height: 500)),
+                ]))
+        ]
+        engine.requestScan()
+        await engine.scanning?.value
+        while engine.queuedEventCount > 0 { await Task.yield() }
+
+        let key = try #require(engine.state.windows.values.first { $0.binding.windowID == 12 }?.key)
+        #expect(engine.state.workspaces.first { $0.members.values.contains { $0.window == key } }?.id == onMacBook)
+        #expect(shown(on: dell, in: engine) != onMacBook)
+    }
+
+    /// A save that writes no rule.
+    enum UnwrittenSave: CaseIterable {
+        case dryRun, noActiveProfile, emptyDesk, staleRevision
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: UnwrittenSave.allCases)
+    func `a dry-run or refused save leaves the app rules and settings.json untouched`(save: UnwrittenSave) async throws
+    {
+        let (settingsFile, folder) = settingsFile()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var settings = ruledSettings
+        if save == .noActiveProfile {
+            (settings.profiles, settings.activeProfile) = ([DisplayProfile(name: "pessoal")], nil)
+        }
+        let engine = await launchedEngine(
+            apps: save == .emptyDesk ? [] : [Self.terminal], settings: settings,
+            saveSettings: { try await settingsFile.save($0, fields: $1) })
+        defer { engine.finish() }
+        let before = await contents(of: settingsFile, by: engine)
+
+        switch save {
+        case .dryRun:
+            let reply = try await mutation(["arrangement", "save", "--dry-run"], on: engine)
+            #expect(reply?.changed == true)
+            #expect(
+                reply?.messages == [
+                    "Saved the arrangement of \(both) in profile trabalho", "App rules: 1 from the desk, 1 removed",
+                ])
+        case .noActiveProfile, .emptyDesk:
+            #expect(engine.state.activeProfile == (save == .emptyDesk ? "trabalho" : nil))
+            _ = try await failure(["arrangement", "save"], on: engine)
+        case .staleRevision:
+            let refusal = try await failure(["arrangement", "save", "--if-rev", "0:0"], on: engine)
+            #expect(refusal?.code == .revisionConflict)
+        }
+
+        #expect(await contents(of: settingsFile, by: engine) == before)
+        #expect(engine.settings.appRules == ruledSettings.appRules)
+        #expect(engine.state.appRules == ruledSettings.appRules)
+        #expect(engine.state.savedArrangements == [:])
+    }
+
+    /// Every settings write the Engine makes.
+    @MainActor
+    private final class SettingsWrites {
+        var fields: [Set<SettingsField>] = []
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a save that changes only the app rules replies changed and restores them, and one more changes nothing`()
+        async throws
+    {
+        let writes = SettingsWrites()
+        let engine = await launchedEngine(saveSettings: { _, fields in writes.fields.append(fields) })
+        defer { engine.finish() }
+        _ = try await mutation(["arrangement", "save"], on: engine)
+        let desk = engine.settings.appRules
+        #expect(desk.map(\.app) == [terminalApp])
+        let number = try #require(desk.first?.workspace)
+        engine.setAppRule(for: terminalApp, workspace: number == 2 ? 3 : 2)
+        await engine.settingsWriting?.value
+        #expect(engine.settings.appRules != desk)
+        let written = writes.fields.count
+        let revision = try #require(await engine.read { _, revision in revision })
+
+        let restored = try await mutation(["arrangement", "save"], on: engine)
+
+        #expect(restored?.changed == true)
+        #expect(restored?.revision == revision)
+        #expect(
+            restored?.messages == [
+                "Saved the arrangement of \(both) in profile trabalho", "App rules: 1 from the desk",
+            ])
+        #expect(engine.settings.appRules == desk)
+        #expect(engine.state.appRules == desk)
+        await engine.settingsWriting?.value
+        #expect(writes.fields.count == written + 1)
+        #expect(writes.fields.last == [.appRules])
+
+        let again = try await mutation(["arrangement", "save"], on: engine)
+
+        #expect(again?.changed == false)
+        await engine.settingsWriting?.value
+        #expect(writes.fields.count == written + 1)
     }
 }
 

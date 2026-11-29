@@ -938,9 +938,12 @@ package enum CommandResolver {
     /// whose choices are the combinations it has. `apply` of another than
     /// the connected combination is refused: nothing is copied from another
     /// combination. A save is stamped with `time`, the wall-clock time it
-    /// was asked at.
+    /// was asked at, and also replaces `rules`, the settings' app rules,
+    /// with the ones the desk gives (`appRulesFromDesk`), as `rule-set`
+    /// writes them; its second message counts them, and the rules of apps
+    /// left with none. `apply` and `remove` ignore `rules`.
     package static func resolveArrangement(
-        _ action: ArrangementAction, in state: WorkspaceState, at time: Date
+        _ action: ArrangementAction, in state: WorkspaceState, rules: [AppRule], at time: Date
     ) -> Result<Resolved, CommandReply.Failure> {
         guard let profile = state.activeProfile else { return .failure(refused(noActiveProfile)) }
         let current = state.combination
@@ -956,8 +959,16 @@ package enum CommandResolver {
                     CommandReply.Failure(
                         code: .usage, message: "the desk is empty: there is no window to save", choices: []))
             }
-            event = .saveArrangement(at: time)
-            message = "Saved the arrangement of \(current) in profile \(profile)"
+            let newRules = state.appRulesFromDesk(keepingSwitchOf: rules)
+            let removed = rules.filter { rule in !newRules.contains { $0.app == rule.app } }.count
+            let change = ruleChange(rules: rules, to: newRules)
+            return .success(
+                Resolved(
+                    events: [.saveArrangement(at: time)] + change.events,
+                    messages: [
+                        "Saved the arrangement of \(current) in profile \(profile)",
+                        "App rules: \(newRules.count) from the desk" + (removed > 0 ? ", \(removed) removed" : ""),
+                    ], resolution: change.resolution))
         case .apply(let named):
             switch savedCombination(named) {
             case .success(let combination):

@@ -700,7 +700,8 @@ struct SettingsWindowModelTests {
                 == "Replace the saved arrangement of built-in,externo 01?")
         #expect(
             SettingsWindowModel.replaceArrangementDetail(profile: "pessoal")
-                == "The desk as it is now replaces what profile pessoal saved for this combination.")
+                == "The desk as it is now replaces what profile pessoal saved for this combination, and the app rules become the desk's."
+        )
         #expect(SettingsWindowModel.replaceArrangementButtonTitle == "Replace")
         #expect(
             SettingsWindowModel.removeArrangementQuestion("externo 01")

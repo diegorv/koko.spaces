@@ -10,8 +10,10 @@ extension Engine {
 
     /// The menu's Save Arrangement: `koko arrangement save` on the path the
     /// Settings window's Save takes (`arrangementReply`), replacing a saved
-    /// one without asking. The HUD announces the outcome: the CLI's message,
-    /// "Saved the arrangement of ... in profile ...", or the refusal's text.
+    /// one without asking and replacing the app rules with the desk's. The
+    /// HUD announces the outcome: the CLI's messages, "Saved the arrangement
+    /// of ... in profile ..." and "App rules: ... from the desk", one per
+    /// line, or the refusal's text.
     package func saveArrangementFromMenu() async {
         let reply = await arrangementReply(app: "", action: .save, isDryRun: false, ifRevision: nil)
         switch reply.outcome {

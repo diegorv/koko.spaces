@@ -536,7 +536,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Points here:** [settings-profiles-ui Issue 05](../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [arrangement-details-ui Issue 01](../.scratch/arrangement-details-ui/issues/01-saved-arrangement-shows-workspaces.md) (what each row lists); [arrangement-details-ui Issue 02](../.scratch/arrangement-details-ui/issues/02-saved-arrangement-time-and-layouts.md) (the save time, `koko arrangement show`); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 16").
 
-**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`. No profile named `check16` exists. At least two workspaces exist (`koko state`).
+**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: every save in this check replaces them with the desk's. No profile named `check16` exists. At least two workspaces exist (`koko state`).
 
 **Steps:**
 
@@ -549,20 +549,20 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 7. Open the lid. Read the section.
 8. Run `koko arrangement list` and note what the `externo 01` entry's `shown` holds. Switch the AW2724HF to a workspace other than that one. Click "Save Current Arrangement" so its alert opens for `built-in,externo 01`, then, with the alert open, close the lid and click Replace. Open the lid, and run `koko arrangement list` again and `koko log --last 10`.
 9. Click "Remove", read the alert, and click Cancel. Click "Remove" again and click Remove. On the `externo 01` row, click the remove button and click Remove.
-10. Click "Save Current Arrangement", then run `koko profile remove check16` and `koko arrangement list`. Read the section, then run `koko profile use <the profile noted in Setup>`.
+10. Click "Save Current Arrangement", then run `koko profile remove check16` and `koko arrangement list`. Read the section, then run `koko profile use <the profile noted in Setup>`. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
 - After step 1 the section reads `built-in,externo 01` and "Not saved"; "Save Current Arrangement" is enabled, "Apply" and "Remove" are disabled, and there is no row.
 - After step 2 it reads "Saved", all three buttons are enabled, and a `built-in,externo 01` row marked "Connected" appears, listing under it `built-in: <title>` then `externo 01: <title>`, the workspaces the MacBook and the AW2724HF show, titled as in the Apps page's picker (`2 · Web`, or `Workspace 2`), then `Saved <date and time>`, the time of the click; `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown` and that time in UTC in its `savedAt`. No window moves.
-- Step 3's alert reads "Replace the saved arrangement of built-in,externo 01?" and "The desk as it is now replaces what profile check16 saved for this combination."; Cancel saves nothing.
-- After step 4 the HUD says "Saved the arrangement of built-in,externo 01 in profile check16", and the row's `Saved …` line shows the time noted, not step 2's; `koko arrangement show` gives that time in UTC as `savedAt`, and in the AW2724HF's workspace the moved window's `zoneNumber` is the zone it was moved to, with `slot` `externo 01`.
+- Step 3's alert reads "Replace the saved arrangement of built-in,externo 01?" and "The desk as it is now replaces what profile check16 saved for this combination, and the app rules become the desk's."; Cancel saves nothing.
+- After step 4 the HUD says, on two lines, "Saved the arrangement of built-in,externo 01 in profile check16" and "App rules: <n> from the desk" (with ", <m> removed" when step 2 left rules the desk no longer gives), and the row's `Saved …` line shows the time noted, not step 2's; `koko arrangement show` gives that time in UTC as `savedAt`, and in the AW2724HF's workspace the moved window's `zoneNumber` is the zone it was moved to, with `slot` `externo 01`.
 - After step 5's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where step 4 saved them, as `koko arrangement apply` does.
 - In step 6, without reopening the window, the section reads `externo 01` and "Not saved", "Apply" and "Remove" are disabled, and the `built-in,externo 01` row stays without "Connected" and without an Apply; after the save an `externo 01` row marked "Connected" appears, listing only `externo 01: <title>`, the workspace the AW2724HF shows; the `built-in,externo 01` row still lists what step 2 saved.
 - After step 7 the section reads `built-in,externo 01` and "Saved" again.
 - In step 8 Replace saves nothing, since the combination is no longer the one the alert named: `koko log` has no `saveArrangement` line after the `observed … displays changed` line of the lid closing, and the second `koko arrangement list` shows both entries as the first did. The log is the proof: closing the lid applies the `externo 01` arrangement, so a save made then would store the same `shown`. If the alert closes by itself when the lid closes, note it; nothing is saved then either.
 - Step 9's alert reads "Remove the saved arrangement of built-in,externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes it "Not saved" and its row goes away, and the `externo 01` row's remove asks the same for `externo 01` and removes it.
-- In step 10 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile: koko profile use <name> or the picker above chooses one"; after the `use` it shows the noted profile's combination.
+- In step 10 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile: koko profile use <name> or the picker above chooses one"; after the `use` it shows the noted profile's combination, and after the restore `koko rules` lists the rules noted in Setup.
 
 **Record:** what the section, the alerts and the rows showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 05.
 
@@ -574,7 +574,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Points here:** [settings-profiles-ui Issue 06](../.scratch/settings-profiles-ui/issues/06-status-menu.md) criterion 3; [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order) ("manual check 17").
 
-**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`. No profile named `check17` exists. The desk has at least one window.
+**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: every save in this check replaces them with the desk's. No profile named `check17` exists. The desk has at least one window.
 
 **Steps:**
 
@@ -583,17 +583,45 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 3. Click "Replace Saved Arrangement".
 4. With the lid closed, so the AW2724HF is the only display, open the menu. Open the lid.
 5. Click "Profiles…". Close the Settings window.
-6. Run `koko profile remove check17` and open the menu. Then run `koko profile use <the profile noted in Setup>`.
+6. Run `koko profile remove check17` and open the menu. Then run `koko profile use <the profile noted in Setup>`. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
 
 **Expected:** as built, from [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order):
 
 - After step 1, behind a separator: a greyed line "Profile: check17 (built-in,externo 01)", an enabled "Save Arrangement" and "Profiles…".
-- In step 2 the HUD shows "Saved the arrangement of built-in,externo 01 in profile check17" and no window moves; `koko arrangement list` lists it for `check17`, and the menu now reads "Replace Saved Arrangement".
-- Step 3 asks nothing: the HUD shows the same line and no window moves.
+- In step 2 the HUD shows, on two lines, "Saved the arrangement of built-in,externo 01 in profile check17" and "App rules: <n> from the desk" (with ", <m> removed" when rules were removed), and no window moves; `koko arrangement list` lists it for `check17`, and the menu now reads "Replace Saved Arrangement".
+- Step 3 asks nothing: the HUD shows the same two lines, without ", <m> removed", and no window moves.
 - In step 4 the line reads "Profile: check17 (externo 01)" and the item "Save Arrangement", since that combination has none.
 - Step 5 opens the Settings window on its Profiles page, whatever page it showed last.
-- In step 6 the line reads "No active profile" and "Save Arrangement" is greyed out; after the `use` the line names the noted profile.
+- In step 6 the line reads "No active profile" and "Save Arrangement" is greyed out; after the `use` the line names the noted profile, and after the restore `koko rules` lists the rules noted in Setup.
 
 **Record:** what the rows and the HUD showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 06.
 
 **Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
+
+## 18. A save writes the app rules, and a reopened app follows them
+
+**Why by hand:** the E2E catalogue's app rule scenario (presets-03) has no scenario file yet, and the HUD, the Apps page and a real app opening a window need a person to look ([arrangement-app-rules spec, Testing](../.scratch/arrangement-app-rules/spec.md#testing)).
+
+**Points here:** [arrangement-app-rules Issue 01](../.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes-the-app-rules.md) (the hand step); [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace); [koko arrangement](spec/cli.md#koko-arrangement).
+
+**Setup:** arrangement A, with a profile active (`koko profile list`). Note the app rules with `koko rules`: the save in this check replaces them with the desk's. If `koko rules` lists Spotify with `switch`, run `koko rule-set com.spotify.client 5` without `--switch` first (step 5 restores it): a save keeps a kept rule's `switch`. Spotify is running with its one window alone in workspace 5 (`koko send 5 --window <key>`), and workspace 5 is hidden. Chrome has windows in two workspaces.
+
+**Steps:**
+
+1. Choose koko's menu › Replace Saved Arrangement (Save Arrangement when the combination has none) and read the HUD.
+2. Open koko's menu › Settings… › Apps.
+3. Quit Spotify. Keep workspace 5 hidden, then open Spotify.
+4. Press ⌃⌥⌘5.
+5. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
+
+**Expected:** as built, from [koko arrangement](spec/cli.md#koko-arrangement) and [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace):
+
+- In step 1 the HUD shows, on two lines, "Saved the arrangement of <combination> in profile <profile>" and "App rules: <n> from the desk", with ", <m> removed" when the noted rules held apps the desk gives no rule.
+- In step 2 the Apps page has a Spotify row with workspace 5 and "Switch to its workspace" off, and no Chrome row.
+- In step 3 the HUD says "Spotify opened in <workspace 5 name> (hidden)", no display switches and no Spotify window is visible.
+- In step 4 the display shows workspace 5 with the Spotify window.
+- After step 5 `koko rules` lists the rules noted in Setup.
+
+**Record:** the HUD lines, the Apps page rows and where Spotify's window went, in the Comments of arrangement-app-rules Issue 01.
+
+**Last done:** not recorded.

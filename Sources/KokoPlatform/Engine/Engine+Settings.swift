@@ -141,7 +141,10 @@ extension Engine {
     }
 
     /// `koko arrangement save`, `apply` and `remove`: `resolveArrangement`
-    /// through `commandReply`.
+    /// through `commandReply`, against the settings' app rules. A real save
+    /// takes the rules its `appRulesChanged` carries into the settings and
+    /// writes them before the event is handled, as `ruleReply` does; a dry
+    /// run writes nothing.
     func arrangementReply(app: String, action: ArrangementAction, isDryRun: Bool, ifRevision: String?) async
         -> CommandReply
     {
@@ -153,7 +156,20 @@ extension Engine {
                 resolution.changedSavedArrangements = before.savedArrangements != after.savedArrangements
                 return resolution
             },
-            resolver: { state in CommandResolver.resolveArrangement(action, in: state, at: self.wallClock()) })
+            resolver: { state in
+                let result = CommandResolver.resolveArrangement(
+                    action, in: state, rules: self.settings.appRules, at: self.wallClock())
+                // Once `resolve` succeeds nothing refuses the request. The save's first event is
+                // `saveArrangement`, so the rules event is looked for among all of them.
+                if !isDryRun, case .success(let resolved) = result,
+                    let rules = resolved.events.lazy.compactMap({ event -> [AppRule]? in
+                        if case .appRulesChanged(let rules) = event { rules } else { nil }
+                    }).first
+                {
+                    self.takeRuleSettings(rules: rules)
+                }
+                return result
+            })
     }
 
     /// The Settings window's saved arrangements buttons: `action` on the

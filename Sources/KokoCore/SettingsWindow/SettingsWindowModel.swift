@@ -357,7 +357,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         "Replace the saved arrangement of \(combination)?"
     }
     package static func replaceArrangementDetail(profile: String) -> String {
-        "The desk as it is now replaces what profile \(profile) saved for this combination."
+        "The desk as it is now replaces what profile \(profile) saved for this combination, and the app rules become "
+            + "the desk's."
     }
     package static let replaceArrangementButtonTitle = "Replace"
     package static func removeArrangementQuestion(_ combination: String) -> String {
