@@ -1,0 +1,44 @@
+{
+  "configurations": [
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:koko-spaces-github}",
+      "name": "Debug koko",
+      "target": "koko",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug koko"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:koko-spaces-github}",
+      "name": "Release koko",
+      "target": "koko",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release koko"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:koko-spaces-github}",
+      "name": "Debug KokoSpaces",
+      "target": "KokoSpaces",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug KokoSpaces"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:koko-spaces-github}",
+      "name": "Release KokoSpaces",
+      "target": "KokoSpaces",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release KokoSpaces"
+    }
+  ]
+}
