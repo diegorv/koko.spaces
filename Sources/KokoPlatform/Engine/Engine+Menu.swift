@@ -17,7 +17,7 @@ extension Engine {
         switch reply.outcome {
         case .mutation(let mutation): hud.announce(mutation.messages.joined(separator: "\n"))
         case .failure(let failure, _, _): hud.announce(failure.message)
-        case .ping, .state, .templates, .rules, .profiles, .arrangements: break
+        case .ping, .state, .templates, .rules, .profiles, .arrangements, .arrangement: break
         }
     }
 }

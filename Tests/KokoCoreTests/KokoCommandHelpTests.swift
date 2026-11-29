@@ -61,6 +61,15 @@ struct KokoCommandHelpTests {
         #expect(run(["help", command]) == result)
     }
 
+    @Test func `arrangement help lists show with its optional combination`() {
+        let result = run(["arrangement", "--help"])
+
+        #expect(result.status == 0)
+        #expect(result.output.contains("Usage: koko arrangement list | show [<combination>] | save"))
+        #expect(result.output.contains("koko arrangement show\n"))
+        #expect(result.output.split(separator: "\n").count < 50)
+    }
+
     @Test(arguments: ["switch", "move-workspace", "swap", "delete", "new"])
     func `display scoped help keeps the required selector explicit`(command: String) {
         let result = run([command, "--help"]).output.replacingOccurrences(of: "\n", with: " ")

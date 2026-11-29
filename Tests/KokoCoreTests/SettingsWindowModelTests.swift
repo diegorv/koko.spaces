@@ -1,3 +1,4 @@
+import Foundation
 import KokoCore
 import Testing
 
@@ -653,6 +654,22 @@ struct SettingsWindowModelTests {
 
         #expect(rows.map(\.shown) == [["Alienware: 1 · Code", "built-in: deleted workspace"]])
         #expect(SettingsWindowModel.deletedWorkspaceTitle == "deleted workspace")
+    }
+
+    @Test func `a saved arrangement with a time has a Saved line in medium date and short time, one without none`() {
+        let entries = [
+            CommandReply.SavedArrangementEntry(
+                profile: "pessoal", combination: both, shown: [:], workspaces: [], savedAt: Fixtures.savedAt),
+            saved("pessoal", "externo 01"),
+        ]
+
+        let rows = arrangementsModel(active: "pessoal", entries: entries).savedArrangements
+
+        #expect(
+            rows.map(\.savedLine) == [
+                "Saved " + DateFormatter.localizedString(from: Fixtures.savedAt, dateStyle: .medium, timeStyle: .short),
+                nil,
+            ])
     }
 
     @Test func `with no active profile the section's buttons are disabled with its reason and it lists nothing`() {

@@ -151,8 +151,8 @@ extension WorkspaceState {
             activeProfile = active
             guard isFirst else { return [] }
             return chooseProfile(among: displays).map { [.announce($0)] } ?? []
-        case .saveArrangement:
-            return saveArrangement()
+        case .saveArrangement(let time):
+            return saveArrangement(at: time)
         case .applyArrangement:
             return applySavedArrangement()
         case .removeArrangement(let combination):

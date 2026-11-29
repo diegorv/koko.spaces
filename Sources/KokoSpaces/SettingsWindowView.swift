@@ -633,9 +633,10 @@ struct SettingsWindowView: View {
                     }
                 } label: {
                     Text(item.combination)
-                    // One subtitle, one line per slot, under the combination.
-                    if !item.shown.isEmpty {
-                        Text(item.shown.joined(separator: "\n"))
+                    // One subtitle under the combination: one line per slot, then the save time.
+                    let lines = item.shown + [item.savedLine].compactMap { $0 }
+                    if !lines.isEmpty {
+                        Text(lines.joined(separator: "\n"))
                     }
                 }
                 profileRefusalText(for: .removeArrangement(item.combination))

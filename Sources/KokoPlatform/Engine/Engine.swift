@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import os
 
@@ -83,6 +84,9 @@ package final class Engine {
     @ObservationIgnored package let eventLog: EventLog
     /// The clock observation times are read from.
     @ObservationIgnored let scheduler: any Scheduler
+    /// The wall clock a saved arrangement is stamped from; the scheduler's
+    /// clock is monotonic, so it cannot say when a save happened.
+    @ObservationIgnored let wallClock: @MainActor () -> Date
     /// False until the trust source's first reading, which is not a grant even when trusted.
     @ObservationIgnored var hasReadTrust = false
     /// The first observation taken while trusted and the `launched` it leads
@@ -187,7 +191,8 @@ package final class Engine {
     /// `reparkCapped` and `leftAtParkPoint` default to a log line. With no
     /// `barSnapshotFile` no snapshot is built or written. `saveSettings`
     /// defaults to writing nothing, and `displayNames` to no names. The
-    /// default `eventLog` writes the unified log only.
+    /// default `eventLog` writes the unified log only, and `wallClock` is
+    /// the system's.
     package init(
         displayProvider: any DisplayProvider, windowSystem: any WindowSystem, runtimeStateFile: any RuntimeStateFile,
         bootSession: BootSessionID, trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector,
@@ -200,9 +205,11 @@ package final class Engine {
         settings: UserSettings = UserSettings(),
         variantRecoveryFiles: LiveSettingsFile? = nil,
         saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async throws -> Void = { _, _ in },
-        eventLog: EventLog = EventLog(.events)
+        eventLog: EventLog = EventLog(.events),
+        wallClock: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.eventLog = eventLog
+        self.wallClock = wallClock
         self.settings = settings
         mirrors = VariantMirrorPersistence(settings: settings, files: variantRecoveryFiles)
         self.saveSettings = saveSettings

@@ -102,6 +102,17 @@ struct CommandLogLineTests {
                 == "state -> ok wait 0 ms took 0 ms")
     }
 
+    @Test func `arrangement show is a read named arrangement-show, its combination only in the private part`() {
+        let detail = CommandReply.SavedArrangementDetail(
+            combination: "built-in", profile: "home", savedAt: nil, shown: [:], workspaces: [])
+        let reply = CommandReply(app: "1.0", outcome: .arrangement(detail))
+        let line = CommandLogLine.handled(
+            .arrangementShow(combination: "built-in"), reply: reply, waited: .zero, took: .zero)
+        #expect(line.publicPart == "arrangement-show -> ok wait 0 ms took 0 ms")
+        #expect(line.privatePart == "combination built-in")
+        #expect(CommandLogLine.level(for: .arrangementShow(combination: "built-in"), reply: reply) == .debug)
+    }
+
     @Test func `a protocol mismatch gives the version the request used`() {
         #expect(CommandLogLine.protocolMismatch(2) == "? protocol 2 -> protocol_mismatch")
     }

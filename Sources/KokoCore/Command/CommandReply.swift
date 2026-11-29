@@ -34,6 +34,8 @@ package struct CommandReply: Equatable, Sendable {
         case profiles(ProfilesListing)
         /// `koko arrangement list`'s answer. The client prints only this object.
         case arrangements(ArrangementsListing)
+        /// `koko arrangement show`'s answer. The client prints only this object.
+        case arrangement(SavedArrangementDetail)
         /// What a command that may change the desk did, or would do for a dry run.
         case mutation(Mutation)
         /// A refused or failed request: `ok` is false. `revision` is the
@@ -311,7 +313,7 @@ package struct CommandReply: Equatable, Sendable {
                         SavedArrangementEntry(
                             profile: profile, combination: combination,
                             shown: arrangement.shown.mapValues(\.rawValue),
-                            workspaces: arrangement.workspaces.map(\.id.rawValue))
+                            workspaces: arrangement.workspaces.map(\.id.rawValue), savedAt: arrangement.savedAt)
                     }
                 })
         }
@@ -328,20 +330,50 @@ package struct CommandReply: Equatable, Sendable {
         }
     }
 
-    /// One saved arrangement, `{"combination", "profile", "shown",
-    /// "workspaces"}`: `shown` the id of the workspace each slot showed,
-    /// `workspaces` the ids of the workspaces whose layouts it holds.
+    /// One saved arrangement, `{"combination", "profile", "savedAt",
+    /// "shown", "workspaces"}`: `shown` the id of the workspace each slot
+    /// showed, `workspaces` the ids of the workspaces whose layouts it
+    /// holds, `savedAt` the time of the save as `koko log` prints it
+    /// (`2026-11-28T23:20:05Z`), `null` for a save from before saves were stamped.
     package struct SavedArrangementEntry: Equatable, Sendable, Codable {
         package let profile: String
         package let combination: String
         package let shown: [String: Int]
         package let workspaces: [Int]
+        package let savedAt: Date?
 
-        package init(profile: String, combination: String, shown: [String: Int], workspaces: [Int]) {
+        package init(
+            profile: String, combination: String, shown: [String: Int], workspaces: [Int], savedAt: Date? = nil
+        ) {
             self.profile = profile
             self.combination = combination
             self.shown = shown
             self.workspaces = workspaces
+            self.savedAt = savedAt
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case profile, combination, shown, workspaces, savedAt
+        }
+
+        package init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            profile = try container.decode(String.self, forKey: .profile)
+            combination = try container.decode(String.self, forKey: .combination)
+            shown = try container.decode([String: Int].self, forKey: .shown)
+            workspaces = try container.decode([Int].self, forKey: .workspaces)
+            savedAt = try container.decodeIfPresent(String.self, forKey: .savedAt).map {
+                try Date($0, strategy: .iso8601)
+            }
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(profile, forKey: .profile)
+            try container.encode(combination, forKey: .combination)
+            try container.encode(shown, forKey: .shown)
+            try container.encode(workspaces, forKey: .workspaces)
+            try container.encode(savedAt?.formatted(.iso8601), forKey: .savedAt)
         }
     }
 
@@ -430,7 +462,8 @@ package struct CommandReply: Equatable, Sendable {
 
 extension CommandReply: Codable {
     private enum CodingKeys: String, CodingKey {
-        case acted, app, arrangements, changed, conflict, display, ended, error, messages, ok, pid, profiles, ready,
+        case acted, app, arrangement, arrangements, changed, conflict, display, ended, error, messages, ok, pid,
+            profiles, ready,
             revision, rules, state, templates, trust, workspace
         case isDryRun = "dryRun"
         case isFocusOnly = "focusOnly"
@@ -506,6 +539,10 @@ extension CommandReply: Codable {
                 ArrangementsListing.self, forKey: .arrangements)
             {
                 outcome = .arrangements(arrangements)
+            } else if let arrangement = try container.decodeIfPresent(
+                SavedArrangementDetail.self, forKey: .arrangement)
+            {
+                outcome = .arrangement(arrangement)
             } else {
                 outcome = .ping(
                     Ping(
@@ -558,6 +595,9 @@ extension CommandReply: Codable {
         case .arrangements(let arrangements):
             try container.encode(true, forKey: .ok)
             try container.encode(arrangements, forKey: .arrangements)
+        case .arrangement(let arrangement):
+            try container.encode(true, forKey: .ok)
+            try container.encode(arrangement, forKey: .arrangement)
         case .mutation(let mutation):
             try container.encode(true, forKey: .ok)
             try container.encode(mutation.changed, forKey: .changed)

@@ -14,8 +14,8 @@ extension Engine {
     }
 
     /// The command socket's answer to `request`. `ping`, `state`,
-    /// `templates`, `rules`, `profiles`, `displayRules` and `arrangements`
-    /// need no trust and no launch; they read through the loop, so readiness and trust always
+    /// `templates`, `rules`, `profiles`, `displayRules`, `arrangements` and
+    /// `arrangementShow` need no trust and no launch; they read through the loop, so readiness and trust always
     /// match the revision, and the settings reads see the settings a request
     /// before them wrote. A command that may change the desk
     /// goes through `perform(_:)` (`commandReply`). Once the loop's stream
@@ -152,6 +152,15 @@ extension Engine {
             let listing = await read { state, _ in CommandReply.ArrangementsListing(state: state) }
             guard let listing else { return .shuttingDown(app: app) }
             return CommandReply(app: app, outcome: .arrangements(listing))
+        case .arrangementShow(let combination):
+            let detail = await read { state, _ in
+                CommandResolver.resolveArrangementShow(combination: combination, in: state, appName: self.appName)
+            }
+            switch detail {
+            case .success(let detail)?: return CommandReply(app: app, outcome: .arrangement(detail))
+            case .failure(let failure)?: return CommandReply(app: app, outcome: .failure(failure))
+            case nil: return .shuttingDown(app: app)
+            }
         case .rules:
             let rules = await read { state, _ in
                 CommandReply.RulesListing(

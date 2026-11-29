@@ -387,6 +387,146 @@ struct KokoCommandTests {
         #expect(outcome.status == status)
     }
 
+    @Test func `arrangement list prints each entry's save time to the second, null for a save without one`() throws {
+        let listing = CommandReply.ArrangementsListing(
+            active: "home", combination: "built-in",
+            arrangements: [
+                CommandReply.SavedArrangementEntry(
+                    profile: "home", combination: "Alienware,built-in", shown: ["built-in": 5], workspaces: [5],
+                    savedAt: Fixtures.savedAt),
+                CommandReply.SavedArrangementEntry(
+                    profile: "home", combination: "built-in", shown: ["built-in": 2], workspaces: [2]),
+            ])
+        // Through the wire line, as the socket carries it.
+        let reply = try CommandReply.decode(
+            line: CommandReply(app: "0.4.0 (57)", outcome: .arrangements(listing)).line())
+
+        let (outcome, asked) = run(["arrangement", "list"], answer: .reply(reply))
+
+        #expect(asked == [.arrangements])
+        #expect(
+            outcome.output == """
+                {
+                  "active" : "home",
+                  "arrangements" : [
+                    {
+                      "combination" : "Alienware,built-in",
+                      "profile" : "home",
+                      "savedAt" : "2026-11-28T23:20:05Z",
+                      "shown" : {
+                        "built-in" : 5
+                      },
+                      "workspaces" : [
+                        5
+                      ]
+                    },
+                    {
+                      "combination" : "built-in",
+                      "profile" : "home",
+                      "savedAt" : null,
+                      "shown" : {
+                        "built-in" : 2
+                      },
+                      "workspaces" : [
+                        2
+                      ]
+                    }
+                  ],
+                  "combination" : "built-in"
+                }
+
+                """)
+        #expect((outcome.error, outcome.status) == ("", 0))
+    }
+
+    @Test func `arrangement show prints the saved arrangement it is answered, every missing value as null`() throws {
+        let detail = CommandReply.SavedArrangementDetail(
+            combination: "Alienware,built-in", profile: "home", savedAt: nil,
+            shown: ["Alienware": .init(id: 2, number: 2, name: "Code"), "built-in": nil],
+            workspaces: [
+                .init(
+                    id: 2, number: 2, name: "Code", variant: 1, variantName: "Variant 1",
+                    zones: [.init(number: 1, x: 0, y: 0, width: 1, height: 1, accordion: nil, apps: [])],
+                    windows: [
+                        .init(
+                            app: nil, bundleId: nil, title: nil, key: nil, placement: .free, zoneNumber: nil,
+                            frame: Frame(x: 1, y: 2, width: 3, height: 4), slot: "Alienware")
+                    ])
+            ])
+        let reply = try CommandReply.decode(
+            line: CommandReply(app: "0.4.0 (57)", outcome: .arrangement(detail)).line())
+        #expect(reply.outcome == .arrangement(detail))
+
+        let (outcome, asked) = run(["arrangement", "show", "Alienware,built-in"], answer: .reply(reply))
+
+        #expect(asked == [.arrangementShow(combination: "Alienware,built-in")])
+        #expect(
+            outcome.output == """
+                {
+                  "combination" : "Alienware,built-in",
+                  "profile" : "home",
+                  "savedAt" : null,
+                  "shown" : {
+                    "Alienware" : {
+                      "id" : 2,
+                      "name" : "Code",
+                      "number" : 2
+                    },
+                    "built-in" : null
+                  },
+                  "workspaces" : [
+                    {
+                      "id" : 2,
+                      "name" : "Code",
+                      "number" : 2,
+                      "variant" : 1,
+                      "variantName" : "Variant 1",
+                      "windows" : [
+                        {
+                          "app" : null,
+                          "bundleId" : null,
+                          "frame" : {
+                            "height" : 4,
+                            "width" : 3,
+                            "x" : 1,
+                            "y" : 2
+                          },
+                          "key" : null,
+                          "placement" : "free",
+                          "slot" : "Alienware",
+                          "title" : null,
+                          "zoneNumber" : null
+                        }
+                      ],
+                      "zones" : [
+                        {
+                          "accordion" : null,
+                          "apps" : [
+
+                          ],
+                          "height" : 1,
+                          "number" : 1,
+                          "width" : 1,
+                          "x" : 0,
+                          "y" : 0
+                        }
+                      ]
+                    }
+                  ]
+                }
+
+                """)
+        #expect((outcome.error, outcome.status) == ("", 0))
+    }
+
+    @Test(arguments: [["arrangement", "show", "a", "b"], ["arrangement", "show", "--json"]])
+    func `an arrangement show usage error is decided before any connection`(arguments: [String]) {
+        let (outcome, asked) = run(arguments, answer: .notRunning)
+
+        #expect(asked == [])
+        #expect(outcome.status == 2)
+    }
+
     /// `state --json` is in `offlineCommands`: with `--json` among the
     /// arguments, standard output gets the usage error's JSON.
     @Test(arguments: [[], ["status"], ["state", "extra"], ["state", "--offline", "extra"]])

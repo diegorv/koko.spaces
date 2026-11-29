@@ -605,9 +605,10 @@ package enum CommandParser {
         return .socket(request, json: flags.json)
     }
 
-    /// `arrangement list`, `arrangement save`, or `arrangement apply|remove [<combination>]`,
-    /// each but `list` with `[--dry-run] [--if-rev <revision>] [--json]`.
-    /// Whether a combination is saved only the app knows.
+    /// `arrangement list`, `arrangement show [<combination>]`, `arrangement save`, or
+    /// `arrangement apply|remove [<combination>]`, each but `list` and `show` with
+    /// `[--dry-run] [--if-rev <revision>] [--json]`. Whether a combination is
+    /// saved only the app knows.
     private static func parseArrangement(_ arguments: [String]) -> Parsed {
         if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
         let rest = Array(arguments.dropFirst())
@@ -618,9 +619,20 @@ package enum CommandParser {
                 return .usage(problem: "arrangement list takes no arguments: \(rest.joined(separator: " "))")
             }
             return .socket(.arrangements, json: false)
+        case "show":
+            let options = rest.prefix(while: { $0 != "--" })
+            if let option = options.first(where: { $0.hasPrefix("-") }) {
+                return .usage(problem: "unknown option for arrangement show: \(option)")
+            }
+            let operands = Array(options) + rest.dropFirst(options.count + 1)
+            guard operands.count <= 1 else {
+                return .usage(
+                    problem: "arrangement show takes at most one combination: \(operands.joined(separator: " "))")
+            }
+            return .socket(.arrangementShow(combination: operands.first), json: false)
         case "save": takesCombination = false
         case "apply", "remove": takesCombination = true
-        default: return .usage(problem: "arrangement needs list, save, apply or remove")
+        default: return .usage(problem: "arrangement needs list, show, save, apply or remove")
         }
         let command = "arrangement \(arguments[0])"
         let flags: MutationFlags

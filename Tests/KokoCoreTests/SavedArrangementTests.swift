@@ -1,3 +1,4 @@
+import Foundation
 import KokoCore
 import Testing
 
@@ -91,7 +92,7 @@ struct SavedArrangementTests {
         let onDell = state.shownID(on: dell.id)
 
         #expect(state.combination == both)
-        #expect(state.handle(.saveArrangement) == [])
+        #expect(state.handle(.saveArrangement(at: Fixtures.savedAt)) == [])
         expectInvariantsHold(state)
 
         let saved = try #require(state.savedArrangements["trabalho"]?[both])
@@ -113,7 +114,7 @@ struct SavedArrangementTests {
         let configuration = state.currentConfiguration
         let onPanel = state.shownID(on: panel.id)
         let onDell = state.shownID(on: dell.id)
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
         let saved = try #require(state.savedArrangements["trabalho"]?[both])
 
         // After the save, on the same combination: another layout and the
@@ -159,7 +160,7 @@ struct SavedArrangementTests {
         _ = state.handle(.applyTemplate(BuiltInTemplates.all[2], to: onPanel))
         expectInvariantsHold(state)
         #expect(state.workspaces[home].activeVariant == 0)
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
         let saved = try #require(state.savedArrangements["trabalho"]?[both]?.workspaces.first { $0.id == onPanel })
         #expect(saved.variant == 0)
         #expect(saved.variantName == state.workspaces[home].variants[0].name)
@@ -187,7 +188,7 @@ struct SavedArrangementTests {
         let home = try index(of: onPanel, in: state)
         _ = state.handle(.createVariant(named: "Stacked", in: onPanel))
         let name = state.workspaces[home].name
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
         #expect(state.savedArrangements["trabalho"]?[both]?.workspaces.first { $0.id == onPanel }?.variant == 1)
 
         _ = state.handle(.removeVariant(1, in: onPanel))
@@ -211,7 +212,7 @@ struct SavedArrangementTests {
         let home = try index(of: onPanel, in: state)
         _ = state.handle(.createVariant(named: "Stacked", in: onPanel))
         _ = state.handle(.applyTemplate(BuiltInTemplates.all[2], to: onPanel))
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
         let saved = try #require(state.savedArrangements["trabalho"]?[both]?.workspaces.first { $0.id == onPanel })
         #expect(saved.variant == 1)
 
@@ -245,24 +246,36 @@ struct SavedArrangementTests {
         #expect(state.savedArrangements == [:])
     }
 
+    @Test func `a save stores the time it was asked at, to the second, and a later save replaces it`() throws {
+        var state = state([panel, dell])
+
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt.addingTimeInterval(0.75)))
+        #expect(state.savedArrangements["trabalho"]?[both]?.savedAt == Fixtures.savedAt)
+
+        let later = Fixtures.savedAt.addingTimeInterval(3_600)
+        _ = state.handle(.saveArrangement(at: later))
+        expectInvariantsHold(state)
+        #expect(state.savedArrangements["trabalho"]?[both]?.savedAt == later)
+    }
+
     @Test func `with no active profile a display change announces nothing and applies nothing`() {
         var state = state([panel], active: nil, profiles: [])
 
         #expect(announcements(observe([panel, dell], in: &state, apps: [apps[0]])) == [])
-        #expect(state.handle(.saveArrangement) == [])
+        #expect(state.handle(.saveArrangement(at: Fixtures.savedAt)) == [])
         #expect(state.savedArrangements == [:])
     }
 
     @Test func `the same combination in another profile has its own saved arrangement`() throws {
         var state = state([panel, portable])
         #expect(state.combination == "built-in,externo 02")
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
         let trabalho = try #require(state.savedArrangements["trabalho"]?["built-in,externo 02"])
 
         _ = state.handle(.displayProfilesChanged(profiles: profiles, active: "casa"))
         #expect(state.combination == "built-in,externo 02")
         _ = state.handle(.createWorkspace(name: "Casa", display: portable.id))
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
         expectInvariantsHold(state)
 
         let casa = try #require(state.savedArrangements["casa"]?["built-in,externo 02"])
@@ -282,7 +295,7 @@ struct SavedArrangementTests {
         let onPanel = state.shownID(on: panel.id)
         let onDell = state.shownID(on: dell.id)
         let name = try state.workspaces[index(of: onDell, in: state)].name
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
 
         _ = observe([panel], in: &state)
         _ = state.handle(.delete(onDell, display: panel.id, into: onPanel))
@@ -301,7 +314,7 @@ struct SavedArrangementTests {
         var state = state([panel, dell])
         let onPanel = state.shownID(on: panel.id)
         let onDell = state.shownID(on: dell.id)
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
         _ = state.handle(.swapShownWorkspaces(from: dell.id, to: panel.id))
         #expect(state.desk.shown == [panel.id: onDell, dell.id: onPanel])
 
@@ -318,9 +331,9 @@ struct SavedArrangementTests {
 
     @Test func `removing a profile deletes its saved arrangements, and another profile's stay`() throws {
         var state = state([panel, portable])
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
         _ = state.handle(.displayProfilesChanged(profiles: profiles, active: "casa"))
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
         let casa = try #require(state.savedArrangements["casa"])
         #expect(state.savedArrangements["trabalho"] != nil)
 

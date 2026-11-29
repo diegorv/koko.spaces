@@ -153,7 +153,7 @@ extension Engine {
                 resolution.changedSavedArrangements = before.savedArrangements != after.savedArrangements
                 return resolution
             },
-            resolver: { state in CommandResolver.resolveArrangement(action, in: state) })
+            resolver: { state in CommandResolver.resolveArrangement(action, in: state, at: self.wallClock()) })
     }
 
     /// The Settings window's saved arrangements buttons: `action` on the

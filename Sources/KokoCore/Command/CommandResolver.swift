@@ -937,24 +937,15 @@ package enum CommandResolver {
     /// they name none; one the profile has not saved is a `usage` failure
     /// whose choices are the combinations it has. `apply` of another than
     /// the connected combination is refused: nothing is copied from another
-    /// combination.
+    /// combination. A save is stamped with `time`, the wall-clock time it
+    /// was asked at.
     package static func resolveArrangement(
-        _ action: ArrangementAction, in state: WorkspaceState
+        _ action: ArrangementAction, in state: WorkspaceState, at time: Date
     ) -> Result<Resolved, CommandReply.Failure> {
-        guard let profile = state.activeProfile else {
-            return .failure(refused("no active profile; koko profile use <name> chooses one"))
-        }
+        guard let profile = state.activeProfile else { return .failure(refused(noActiveProfile)) }
         let current = state.combination
-        let saved = state.savedArrangements[profile] ?? [:]
         func savedCombination(_ named: String?) -> Result<String, CommandReply.Failure> {
-            let combination = named?.trimmingCharacters(in: .whitespacesAndNewlines) ?? current
-            guard saved[combination] != nil else {
-                return .failure(
-                    CommandReply.Failure(
-                        code: .usage, message: "No saved arrangement for \(combination) in profile \(profile)",
-                        choices: saved.keys.sorted()))
-            }
-            return .success(combination)
+            savedArrangement(named, in: state).map(\.combination)
         }
         let event: Event
         let message: String
@@ -965,7 +956,7 @@ package enum CommandResolver {
                     CommandReply.Failure(
                         code: .usage, message: "the desk is empty: there is no window to save", choices: []))
             }
-            event = .saveArrangement
+            event = .saveArrangement(at: time)
             message = "Saved the arrangement of \(current) in profile \(profile)"
         case .apply(let named):
             switch savedCombination(named) {
@@ -991,6 +982,39 @@ package enum CommandResolver {
         return .success(
             Resolved(
                 events: [event], messages: [message], resolution: CommandResolution(display: nil, isFocusOnly: false)))
+    }
+
+    /// `koko arrangement show [<combination>]`: what the active profile
+    /// saved for `combination`, the connected one when nil, refused and
+    /// failed as `apply` is (`savedArrangement(_:in:)`). `appName` names the
+    /// apps of the members it places.
+    package static func resolveArrangementShow(
+        combination: String?, in state: WorkspaceState, appName: (BundleID) -> String?
+    ) -> Result<CommandReply.SavedArrangementDetail, CommandReply.Failure> {
+        savedArrangement(combination, in: state).map { profile, combination, saved in
+            CommandReply.SavedArrangementDetail(
+                saved, profile: profile, combination: combination, in: state, appName: appName)
+        }
+    }
+
+    private static let noActiveProfile = "no active profile; koko profile use <name> chooses one"
+
+    /// What the active profile saved for `named`, the connected combination
+    /// when nil: none active is refused, and a combination it has not saved
+    /// is a `usage` failure whose choices are the combinations it has.
+    private static func savedArrangement(
+        _ named: String?, in state: WorkspaceState
+    ) -> Result<(profile: String, combination: String, saved: SavedArrangement), CommandReply.Failure> {
+        guard let profile = state.activeProfile else { return .failure(refused(noActiveProfile)) }
+        let combination = named?.trimmingCharacters(in: .whitespacesAndNewlines) ?? state.combination
+        let saved = state.savedArrangements[profile] ?? [:]
+        guard let arrangement = saved[combination] else {
+            return .failure(
+                CommandReply.Failure(
+                    code: .usage, message: "No saved arrangement for \(combination) in profile \(profile)",
+                    choices: saved.keys.sorted()))
+        }
+        return .success((profile, combination, arrangement))
     }
 
     private static func isBlank(_ app: String) -> Bool {

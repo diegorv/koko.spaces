@@ -1,3 +1,4 @@
+import Foundation
 import KokoCore
 import Testing
 
@@ -51,6 +52,10 @@ enum Fixtures {
     ]
 
     static let bootSession = BootSessionID(rawValue: 1_763_337_600_000_000)
+
+    /// The wall-clock time a test's `saveArrangement` is stamped with:
+    /// 2026-11-28T23:20:05Z.
+    static let savedAt = Date(timeIntervalSince1970: 1_795_908_005)
 
     /// koko's own pid: no fixture app has it, so none of its windows is tracked.
     static let kokoPID: Int32 = 900

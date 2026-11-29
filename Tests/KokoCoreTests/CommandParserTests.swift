@@ -1215,6 +1215,13 @@ struct CommandParserTests {
     @Test(
         arguments: [
             (["arrangement", "list"], .socket(.arrangements, json: false)),
+            (["arrangement", "show"], .socket(.arrangementShow(combination: nil), json: false)),
+            (
+                ["arrangement", "show", "built-in,externo 01"],
+                .socket(.arrangementShow(combination: "built-in,externo 01"), json: false)
+            ),
+            (["arrangement", "show", "--", "-wide-"], .socket(.arrangementShow(combination: "-wide-"), json: false)),
+            (["arrangement", "show", "--"], .socket(.arrangementShow(combination: nil), json: false)),
             (["arrangement", "save"], .socket(.arrangement(.save, isDryRun: false, ifRevision: nil), json: false)),
             (
                 ["arrangement", "save", "--dry-run", "--json"],
@@ -1236,15 +1243,19 @@ struct CommandParserTests {
             ),
             (["arrangement", "--help"], .help),
         ] as [([String], CommandParser.Parsed)])
-    func `arrangement takes its subcommand, a combination for apply and remove, and the mutation flags`(
+    func `arrangement takes its subcommand, a combination for show, apply and remove, and the mutation flags`(
         arguments: [String], expected: CommandParser.Parsed
     ) {
         #expect(CommandParser.parse(arguments) == expected)
     }
 
     @Test(arguments: [
-        (["arrangement"], "arrangement needs list, save, apply or remove"),
-        (["arrangement", "keep"], "arrangement needs list, save, apply or remove"),
+        (["arrangement"], "arrangement needs list, show, save, apply or remove"),
+        (["arrangement", "keep"], "arrangement needs list, show, save, apply or remove"),
+        (["arrangement", "show", "built-in", "x"], "arrangement show takes at most one combination: built-in x"),
+        (["arrangement", "show", "--json"], "unknown option for arrangement show: --json"),
+        (["arrangement", "show", "built-in", "--dry-run"], "unknown option for arrangement show: --dry-run"),
+        (["arrangement", "show", "a", "--", "b"], "arrangement show takes at most one combination: a b"),
         (["arrangement", "list", "built-in"], "arrangement list takes no arguments: built-in"),
         (["arrangement", "save", "built-in"], "arrangement save takes no combination: built-in"),
         (["arrangement", "apply", "built-in", "x"], "arrangement apply takes at most one combination: built-in x"),

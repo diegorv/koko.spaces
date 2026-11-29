@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// An input to `WorkspaceState.handle(_:)`. Each case is handled by an
 /// exhaustive switch (SW-40), so a new case lists every place it must be handled.
@@ -93,8 +94,10 @@ package enum Event: Equatable, Sendable {
     /// (`WorkspaceState.slots`); no window moves.
     case displayProfilesChanged(profiles: [DisplayProfile], active: String?)
     /// `koko arrangement save`: save the desk for the active profile and the
-    /// connected combination, replacing what was saved there. No window moves.
-    case saveArrangement
+    /// connected combination, replacing what was saved there, stamped with
+    /// `at`, the wall-clock time the Engine read when it was asked: the core
+    /// has no wall clock. No window moves.
+    case saveArrangement(at: Date)
     /// `koko arrangement apply`: apply what was saved for the active profile
     /// and the connected combination, as plugging that combination in does.
     case applyArrangement

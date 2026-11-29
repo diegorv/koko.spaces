@@ -355,6 +355,11 @@ struct CommandRequestTests {
     }
     @Test(arguments: [
         (CommandRequest.arrangements, #"{"command":"arrangement-list","protocol":1}"#),
+        (CommandRequest.arrangementShow(combination: nil), #"{"command":"arrangement-show","protocol":1}"#),
+        (
+            .arrangementShow(combination: "built-in,externo 01"),
+            #"{"combination":"built-in,externo 01","command":"arrangement-show","protocol":1}"#
+        ),
         (
             .arrangement(.save, isDryRun: false, ifRevision: nil),
             #"{"command":"arrangement-save","dryRun":false,"protocol":1}"#

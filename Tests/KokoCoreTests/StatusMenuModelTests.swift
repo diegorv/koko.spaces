@@ -539,7 +539,7 @@ struct StatusMenuModelTests {
         let pessoal = DisplayProfile(
             name: "pessoal", rules: active == nil ? [] : [SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
         _ = state.handle(.displayProfilesChanged(profiles: [pessoal], active: active))
-        if saved { _ = state.handle(.saveArrangement) }
+        if saved { _ = state.handle(.saveArrangement(at: Fixtures.savedAt)) }
         expectInvariantsHold(state)
         return state
     }

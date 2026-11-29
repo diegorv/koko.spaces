@@ -619,7 +619,9 @@ package enum KokoCommandHelp {
                 """),
         "arrangement": Page(
             summary: "Save and apply the desk for the active profile and monitors",
-            usage: "arrangement list | save | apply [<combination>] | remove [<combination>] [options]",
+            usage:
+                "arrangement list | show [<combination>] | save | apply [<combination>] | remove [<combination>] "
+                + "[options]",
             details: """
                 A combination is the slots of the connected displays, sorted and joined by
                 commas, such as "built-in,externo 01" (an unclassified display by its key).
@@ -630,12 +632,17 @@ package enum KokoCommandHelp {
                 shows its saved workspace, then the saved layouts; a deleted workspace is
                 skipped and named on the HUD. A combination with nothing saved keeps what is on
                 screen. apply does it now, for the connected combination only; remove forgets
-                one. list prints every profile's saved arrangements as JSON; koko state's
-                arrangement says whether the connected combination has one. No active profile
-                is refused; a combination with nothing saved is a usage error (exit 2).
+                one. list prints every profile's saved arrangements as JSON, each with savedAt,
+                the UTC time of its save (null for one saved before koko kept it); koko state's
+                arrangement says whether the connected combination has one. show prints one of
+                the active profile's, the connected combination's by default, as JSON: the
+                workspace each slot shows, and each saved workspace's zones and window
+                placements, named as they are now (null for what was deleted since). No active
+                profile is refused; a combination with nothing saved is a usage error (exit 2).
                 """,
             examples: """
                   koko arrangement save
+                  koko arrangement show
                   koko arrangement apply
                   koko arrangement remove "built-in,externo 01"
                 """),

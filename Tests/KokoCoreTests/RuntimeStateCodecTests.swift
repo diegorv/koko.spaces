@@ -527,6 +527,34 @@ struct RuntimeStateCodecTests {
         #expect(try RuntimeStateCodec.decode(self.data(root)) == without)
     }
 
+    @Test
+    func `a saved arrangement keeps its save time as an ISO 8601 UTC string, and one written without it has none`()
+        throws
+    {
+        var state = state
+        state.savedArrangements = [
+            "trabalho": [
+                "built-in": SavedArrangement(
+                    shown: ["built-in": WorkspaceID(rawValue: 1)], displays: ["built-in": main.id], workspaces: [],
+                    savedAt: Fixtures.savedAt)
+            ]
+        ]
+        let data = try RuntimeStateCodec.encode(state)
+        var root = try object(data)
+        var saved = try #require((root["savedArrangements"] as? [String: [String: [String: Any]]]))
+
+        #expect(try RuntimeStateCodec.decode(data) == state)
+        #expect(saved["trabalho"]?["built-in"]?["savedAt"] as? String == "2026-11-28T23:20:05Z")
+        #expect(root["schemaVersion"] as? Int == RuntimeStateCodec.currentSchemaVersion)
+        #expect(RuntimeStateCodec.currentSchemaVersion == 6)
+
+        saved["trabalho"]?["built-in"]?["savedAt"] = nil
+        root["savedArrangements"] = saved
+        var without = state
+        without.savedArrangements["trabalho"]?["built-in"]?.savedAt = nil
+        #expect(try RuntimeStateCodec.decode(self.data(root)) == without)
+    }
+
     @Test func `the build display round-trips as a display id and a desk without one decodes with none`() throws {
         let encoded = try RuntimeStateCodec.encode(state)
         var root = try object(encoded)

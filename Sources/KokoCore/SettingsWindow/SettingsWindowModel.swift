@@ -1,3 +1,5 @@
+import Foundation
+
 /// What the Settings window shows: a pure projection of the login item
 /// status, koko's version, the hotkeys and those that failed to register,
 /// the app rules, the connected displays, the workspaces' preferred
@@ -245,11 +247,16 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// such as `built-in: 5 · Music`, by the workspace's number and name
         /// now, or `<slot>: deleted workspace`.
         package let shown: [String]
+        /// The line under `shown`: `Saved <date and time>`, in the system's
+        /// medium date and short time style and the local time zone; nil
+        /// for a save from before saves were stamped.
+        package let savedLine: String?
 
-        package init(combination: String, isConnected: Bool, shown: [String]) {
+        package init(combination: String, isConnected: Bool, shown: [String], savedLine: String? = nil) {
             self.combination = combination
             self.isConnected = isConnected
             self.shown = shown
+            self.savedLine = savedLine
         }
     }
 
@@ -546,6 +553,9 @@ package struct SettingsWindowModel: Equatable, Sendable {
                 shown: entry.shown.sorted { $0.key < $1.key }.map { slot, id in
                     let title = byID[id].map { StatusMenuModel.title(number: $0.number, name: $0.name) }
                     return "\(slot): \(title ?? Self.deletedWorkspaceTitle)"
+                },
+                savedLine: entry.savedAt.map {
+                    "Saved " + DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .short)
                 })
         }
     }

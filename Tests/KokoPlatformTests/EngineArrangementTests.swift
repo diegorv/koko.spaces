@@ -17,6 +17,8 @@ struct EngineArrangementTests {
     private let both = "built-in,externo 01"
     /// The Engine's `state.json`.
     private let file = FakeRuntimeStateFile(log: CallLog())
+    /// The Engine's wall clock, at 2026-11-28T23:20:05Z until a test moves it.
+    private let clock = WallClock()
 
     init() {
         var macBook = OwnerDisplays.arrangementA[0]
@@ -49,7 +51,8 @@ struct EngineArrangementTests {
             bootSession: BootSessionID(rawValue: 1), trustSource: FakeTrustSource(initial: true),
             nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: hud,
             scheduler: FakeScheduler(), pid: 68_444,
-            settings: settings ?? UserSettings(profiles: [trabalho], activeProfile: "trabalho"))
+            settings: settings ?? UserSettings(profiles: [trabalho], activeProfile: "trabalho"),
+            wallClock: { [clock] in clock.now })
         engine.start()
         await engine.launching?.value
         _ = await engine.read { _, _ in 0 }
@@ -125,7 +128,7 @@ struct EngineArrangementTests {
                             CommandReply.SavedArrangementEntry(
                                 profile: "trabalho", combination: both,
                                 shown: ["built-in": onMacBook.rawValue, "externo 01": onDell.rawValue],
-                                workspaces: engine.state.workspaces.map(\.id.rawValue))
+                                workspaces: engine.state.workspaces.map(\.id.rawValue), savedAt: clock.now)
                         ])))
         let state = try await stateArrangement(on: engine)
         #expect(state?["combination"] as? String == both)
@@ -288,6 +291,48 @@ struct EngineArrangementTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func `the menu's Save Arrangement over a saved one stamps the Engine's wall clock into state.json`() async throws {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        await engine.saveArrangementFromMenu()
+        #expect(try await written(by: engine)?["trabalho"]?[both]?.savedAt == clock.now)
+        let later = clock.now.addingTimeInterval(90)
+        clock.now = later
+
+        await engine.saveArrangementFromMenu()
+
+        #expect(try await written(by: engine)?["trabalho"]?[both]?.savedAt == later)
+        await engine.writing?.value
+        let data = try #require(file.contents)
+        #expect(String(decoding: data, as: UTF8.self).contains(#""savedAt" : "2026-11-28T23:21:35Z""#))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `koko arrangement show prints what the connected combination saved, and refuses one not saved`()
+        async throws
+    {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        let onMacBook = shown(on: macBook, in: engine)
+        _ = try await mutation(["arrangement", "save"], on: engine)
+
+        let reply = try await run(["arrangement", "show"], on: engine)
+
+        guard case .arrangement(let detail) = reply.outcome else {
+            Issue.record("koko arrangement show replied \(reply.outcome)")
+            return
+        }
+        #expect(detail.combination == both)
+        #expect(detail.profile == "trabalho")
+        #expect(detail.savedAt == clock.now)
+        #expect(detail.shown["built-in"]??.id == onMacBook.rawValue)
+        #expect(detail.workspaces.map(\.id) == engine.state.workspaces.map(\.id.rawValue))
+        let unsaved = try await failure(["arrangement", "show", "built-in"], on: engine)
+        #expect(unsaved?.code == .usage)
+        #expect(unsaved?.choices == [both])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func `the menu's Save Arrangement on an empty desk announces the CLI's refusal and saves nothing`() async throws {
         let hud = FakeHUD()
         let engine = await launchedEngine(apps: [], hud: hud)
@@ -300,4 +345,10 @@ struct EngineArrangementTests {
         #expect(hud.announcements == ["the desk is empty: there is no window to save"])
         #expect(engine.state.savedArrangements == [:])
     }
+}
+
+/// A wall clock a test sets.
+@MainActor
+private final class WallClock {
+    var now = Date(timeIntervalSince1970: 1_795_908_005)
 }

@@ -2214,7 +2214,7 @@ struct CommandResolverTests {
             .apply(combination: "built-in"),
         ] {
             #expect(
-                CommandResolver.resolveArrangement(action, in: state)
+                CommandResolver.resolveArrangement(action, in: state, at: Fixtures.savedAt)
                     == .failure(
                         CommandReply.Failure(
                             code: .refused, message: "no active profile; koko profile use <name> chooses one",
@@ -2234,7 +2234,7 @@ struct CommandResolverTests {
         ]
 
         #expect(
-            CommandResolver.resolveArrangement(.apply(combination: elsewhere), in: state)
+            CommandResolver.resolveArrangement(.apply(combination: elsewhere), in: state, at: Fixtures.savedAt)
                 == .failure(
                     CommandReply.Failure(
                         code: .refused,
@@ -2243,5 +2243,163 @@ struct CommandResolverTests {
                             + "only to its own",
                         choices: [])))
         #expect(state.savedArrangements["work"]?[elsewhere] != nil)
+    }
+
+    /// `home` active on the built-in panel and the Alienware, with
+    /// workspace 2 on the Alienware holding Terminal in zone 1 and Notes in
+    /// zone 2 of Halves, and workspace 5 on the panel, saved at
+    /// `Fixtures.savedAt`.
+    private func savedHome() -> (state: WorkspaceState, panel: Display, alienware: Display) {
+        let panel = Display(
+            id: Fixtures.macBookID, frame: Frame(x: 0, y: 0, width: 1470, height: 956),
+            visibleFrame: Frame(x: 0, y: 33, width: 1470, height: 857), isMain: true,
+            name: "Built-in Retina Display", isBuiltIn: true)
+        let alienware = Display(
+            id: Fixtures.externalID, frame: Frame(x: -242, y: -1080, width: 1920, height: 1080),
+            visibleFrame: Frame(x: -242, y: -1050, width: 1920, height: 1050), isMain: false, name: "AW2724HF")
+        let terminal = BundleID(rawValue: "com.apple.Terminal")
+        let notes = BundleID(rawValue: "com.apple.Notes")
+        let configuration = DisplayConfigurationID(displays: [panel.id, alienware.id])
+        let halves = ZoneLayout(zones: [
+            Zone(id: ZoneID(rawValue: 1), rect: ZoneRect(0, 0, 0.5, 1)),
+            Zone(id: ZoneID(rawValue: 2), rect: ZoneRect(0.5, 0, 0.5, 1), accordion: .vertical),
+        ])
+        let onAlienware = Frame(x: -200, y: -1000, width: 800, height: 600)
+        var state = WorkspaceState()
+        state.bootSession = Fixtures.bootSession
+        state.displays = [panel, alienware]
+        state.windows = [
+            WindowKey(rawValue: 1): TrackedWindow(
+                key: WindowKey(rawValue: 1), binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 11),
+                fingerprint: Fingerprint(app: terminal, title: "~"), display: alienware.id,
+                visibility: .shown(frame: onAlienware), isLeftAlone: false),
+            WindowKey(rawValue: 2): TrackedWindow(
+                key: WindowKey(rawValue: 2), binding: LiveBinding(pid: 502, processStart: 5_020, windowID: 21),
+                fingerprint: Fingerprint(app: notes, title: "Groceries"), display: alienware.id,
+                visibility: .shown(frame: onAlienware), isLeftAlone: false),
+        ]
+        state.workspaces = [
+            Workspace(
+                id: workspace2, number: 2, name: "Workspace 2",
+                members: [
+                    MemberID(rawValue: 1): Member(
+                        id: MemberID(rawValue: 1), app: terminal, window: WindowKey(rawValue: 1), fingerprint: nil),
+                    MemberID(rawValue: 2): Member(
+                        id: MemberID(rawValue: 2), app: notes, window: WindowKey(rawValue: 2), fingerprint: nil),
+                ],
+                arrangements: [
+                    configuration: Arrangement(
+                        zoneLayout: halves,
+                        placements: [
+                            MemberID(rawValue: 1): .zone(id: ZoneID(rawValue: 1), display: alienware.id),
+                            MemberID(rawValue: 2): .zone(id: ZoneID(rawValue: 2), display: alienware.id),
+                        ],
+                        seats: [ZoneID(rawValue: 1): [terminal]])
+                ]),
+            Workspace(
+                id: WorkspaceID(rawValue: 5), number: 5, name: "Workspace 5", arrangements: [:]),
+        ]
+        state.desk = Desk(shown: [alienware.id: workspace2, panel.id: WorkspaceID(rawValue: 5)], view: .normal)
+        state.nextIDs.nextWorkspace = 6
+        state.nextIDs.nextMember = 3
+        state.nextIDs.nextWindowKey = 3
+        state.nextIDs.nextZone = 3
+        let home = DisplayProfile(name: "home", rules: [SlotRule(slot: "Alienware", nameContains: "AW2724")])
+        _ = state.handle(.displayProfilesChanged(profiles: [home], active: nil))
+        _ = state.handle(.displayProfilesChanged(profiles: [home], active: "home"))
+        #expect(state.combination == "Alienware,built-in")
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        expectInvariantsHold(state)
+        return (state, panel, alienware)
+    }
+
+    @Test func `koko arrangement show gives each slot's workspace and each saved window's zone number and slot`()
+        throws
+    {
+        let (state, _, _) = savedHome()
+        let names = ["com.apple.Terminal": "Terminal", "com.apple.Notes": "Notes"]
+
+        let detail = try CommandResolver.resolveArrangementShow(
+            combination: nil, in: state, appName: { names[$0.rawValue] }
+        ).get()
+
+        #expect(
+            detail
+                == CommandReply.SavedArrangementDetail(
+                    combination: "Alienware,built-in", profile: "home", savedAt: Fixtures.savedAt,
+                    shown: [
+                        "Alienware": .init(id: 2, number: 2, name: "Workspace 2"),
+                        "built-in": .init(id: 5, number: 5, name: "Workspace 5"),
+                    ],
+                    workspaces: [
+                        .init(
+                            id: 2, number: 2, name: "Workspace 2", variant: 1, variantName: "Variant 1",
+                            zones: [
+                                .init(
+                                    number: 1, x: 0, y: 0, width: 0.5, height: 1, accordion: nil,
+                                    apps: ["com.apple.Terminal"]),
+                                .init(number: 2, x: 0.5, y: 0, width: 0.5, height: 1, accordion: .vertical, apps: []),
+                            ],
+                            windows: [
+                                .init(
+                                    app: "Terminal", bundleId: "com.apple.Terminal", title: "~", key: 1,
+                                    placement: .zone, zoneNumber: 1, frame: nil, slot: "Alienware"),
+                                .init(
+                                    app: "Notes", bundleId: "com.apple.Notes", title: "Groceries", key: 2,
+                                    placement: .zone, zoneNumber: 2, frame: nil, slot: "Alienware"),
+                            ]),
+                        .init(
+                            id: 5, number: 5, name: "Workspace 5", variant: 1, variantName: "Variant 1", zones: [],
+                            windows: []),
+                    ]))
+        #expect(
+            try CommandResolver.resolveArrangementShow(
+                combination: " Alienware,built-in ", in: state, appName: { names[$0.rawValue] }
+            ).get() == detail)
+    }
+
+    @Test func `koko arrangement show names workspaces and members as they are now`() throws {
+        var (state, panel, _) = savedHome()
+        // Since the save: workspace 2 renamed, Notes gone from it, and
+        // workspace 5 deleted, the panel showing a new workspace 6.
+        state.workspaces[0].name = "Code"
+        state.workspaces[0].members[MemberID(rawValue: 2)] = nil
+        state.workspaces[0].forgetPlacements(of: MemberID(rawValue: 2))
+        state.windows[WindowKey(rawValue: 2)] = nil
+        state.workspaces[1] = Workspace(id: WorkspaceID(rawValue: 6), number: 6, name: "Later", arrangements: [:])
+        state.desk.shown[panel.id] = WorkspaceID(rawValue: 6)
+        state.nextIDs.nextWorkspace = 7
+        expectInvariantsHold(state)
+
+        let detail = try CommandResolver.resolveArrangementShow(combination: nil, in: state, appName: { _ in nil })
+            .get()
+
+        #expect(detail.shown == ["Alienware": .init(id: 2, number: 2, name: "Code"), "built-in": nil])
+        #expect(detail.workspaces.map(\.name) == ["Code", "Workspace 5"])
+        #expect(detail.workspaces.map(\.number) == [2, nil])
+        #expect(
+            detail.workspaces[0].windows.map(\.bundleId) == ["com.apple.Terminal", nil])
+        let gone = try #require(detail.workspaces[0].windows.last)
+        #expect((gone.app, gone.title, gone.key) == (nil, nil, nil))
+        #expect((gone.placement, gone.zoneNumber, gone.slot) == (.zone, 2, "Alienware"))
+    }
+
+    @Test func `koko arrangement show is refused with no active profile and fails on a combination not saved`() {
+        var (state, _, _) = savedHome()
+
+        #expect(
+            CommandResolver.resolveArrangementShow(combination: "built-in", in: state, appName: { _ in nil })
+                == .failure(
+                    CommandReply.Failure(
+                        code: .usage, message: "No saved arrangement for built-in in profile home",
+                        choices: ["Alienware,built-in"])))
+
+        _ = state.handle(.displayProfilesChanged(profiles: state.displayProfiles, active: nil))
+        #expect(
+            CommandResolver.resolveArrangementShow(combination: nil, in: state, appName: { _ in nil })
+                == .failure(
+                    CommandReply.Failure(
+                        code: .refused, message: "no active profile; koko profile use <name> chooses one",
+                        choices: [])))
     }
 }

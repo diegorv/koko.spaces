@@ -96,6 +96,9 @@ package enum CommandRequest: Equatable, Sendable {
     /// `koko arrangement list`: the saved arrangements of every profile; a
     /// read, like `profiles`.
     case arrangements
+    /// `koko arrangement show [<combination>]`: one saved arrangement of the
+    /// active profile in full, the connected combination's when nil; a read.
+    case arrangementShow(combination: String?)
     /// `koko arrangement save`, `apply` and `remove`.
     case arrangement(ArrangementAction, isDryRun: Bool, ifRevision: String?)
 
@@ -162,6 +165,7 @@ extension CommandRequest: Codable {
         case displayRuleRemove = "display-rule-remove"
         case displayRuleAddUUID = "display-rule-add-uuid"
         case arrangementList = "arrangement-list"
+        case arrangementShow = "arrangement-show"
         case arrangementSave = "arrangement-save"
         case arrangementApply = "arrangement-apply"
         case arrangementRemove = "arrangement-remove"
@@ -344,6 +348,8 @@ extension CommandRequest: Codable {
                     slot: container.decode(String.self, forKey: .slot),
                     uuid: container.decode(String.self, forKey: .uuid)), in: container)
         case .arrangementList: self = .arrangements
+        case .arrangementShow:
+            self = .arrangementShow(combination: try container.decodeIfPresent(String.self, forKey: .combination))
         case .arrangementSave: self = try Self.arrangement(.save, in: container)
         case .arrangementApply:
             self = try Self.arrangement(
@@ -559,6 +565,9 @@ extension CommandRequest: Codable {
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)
         case .arrangements: try container.encode(Command.arrangementList, forKey: .command)
+        case .arrangementShow(let combination):
+            try container.encode(Command.arrangementShow, forKey: .command)
+            try container.encodeIfPresent(combination, forKey: .combination)
         case .arrangement(let action, let isDryRun, let ifRevision):
             switch action {
             case .save:

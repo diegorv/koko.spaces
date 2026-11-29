@@ -534,7 +534,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Why by hand:** the SwiftUI view and its alerts have no unit test, and the combination following the lid and a cable, and Apply moving windows, need a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 05](../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [arrangement-details-ui Issue 01](../.scratch/arrangement-details-ui/issues/01-saved-arrangement-shows-workspaces.md) (what each row lists); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 16").
+**Points here:** [settings-profiles-ui Issue 05](../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [arrangement-details-ui Issue 01](../.scratch/arrangement-details-ui/issues/01-saved-arrangement-shows-workspaces.md) (what each row lists); [arrangement-details-ui Issue 02](../.scratch/arrangement-details-ui/issues/02-saved-arrangement-time-and-layouts.md) (the save time, `koko arrangement show`); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 16").
 
 **Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`. No profile named `check16` exists. At least two workspaces exist (`koko state`).
 
@@ -543,24 +543,26 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 1. Run `koko profile add check16 && koko display-rule add check16 "externo 01" --name AW2724HF && koko profile use check16`. Open koko's menu › Settings… › Profiles and scroll to "Saved arrangements".
 2. Click "Save Current Arrangement". Then run `koko arrangement list`.
 3. Click "Save Current Arrangement" again, read the alert, and click Cancel.
-4. Switch the AW2724HF to another workspace (focus it, then ⌃⌥⌘ and that workspace's digit). Click "Apply".
-5. With the window open, close the lid, so the AW2724HF is the only display. Read the section, then click "Save Current Arrangement".
-6. Open the lid. Read the section.
-7. Run `koko arrangement list` and note what the `externo 01` entry's `shown` holds. Switch the AW2724HF to a workspace other than that one. Click "Save Current Arrangement" so its alert opens for `built-in,externo 01`, then, with the alert open, close the lid and click Replace. Open the lid, and run `koko arrangement list` again and `koko log --last 10`.
-8. Click "Remove", read the alert, and click Cancel. Click "Remove" again and click Remove. On the `externo 01` row, click the remove button and click Remove.
-9. Click "Save Current Arrangement", then run `koko profile remove check16` and `koko arrangement list`. Read the section, then run `koko profile use <the profile noted in Setup>`.
+4. Wait a minute. Move a window of the AW2724HF's workspace to another of its zones (⌃⌥⌘F and the zone's number), note the time, then choose koko's menu › Replace Saved Arrangement. Read the row, then run `koko arrangement show`.
+5. Switch the AW2724HF to another workspace (focus it, then ⌃⌥⌘ and that workspace's digit). Click "Apply".
+6. With the window open, close the lid, so the AW2724HF is the only display. Read the section, then click "Save Current Arrangement".
+7. Open the lid. Read the section.
+8. Run `koko arrangement list` and note what the `externo 01` entry's `shown` holds. Switch the AW2724HF to a workspace other than that one. Click "Save Current Arrangement" so its alert opens for `built-in,externo 01`, then, with the alert open, close the lid and click Replace. Open the lid, and run `koko arrangement list` again and `koko log --last 10`.
+9. Click "Remove", read the alert, and click Cancel. Click "Remove" again and click Remove. On the `externo 01` row, click the remove button and click Remove.
+10. Click "Save Current Arrangement", then run `koko profile remove check16` and `koko arrangement list`. Read the section, then run `koko profile use <the profile noted in Setup>`.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
 - After step 1 the section reads `built-in,externo 01` and "Not saved"; "Save Current Arrangement" is enabled, "Apply" and "Remove" are disabled, and there is no row.
-- After step 2 it reads "Saved", all three buttons are enabled, and a `built-in,externo 01` row marked "Connected" appears, listing under it `built-in: <title>` then `externo 01: <title>`, the workspaces the MacBook and the AW2724HF show, titled as in the Apps page's picker (`2 · Web`, or `Workspace 2`); `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown`. No window moves.
+- After step 2 it reads "Saved", all three buttons are enabled, and a `built-in,externo 01` row marked "Connected" appears, listing under it `built-in: <title>` then `externo 01: <title>`, the workspaces the MacBook and the AW2724HF show, titled as in the Apps page's picker (`2 · Web`, or `Workspace 2`), then `Saved <date and time>`, the time of the click; `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown` and that time in UTC in its `savedAt`. No window moves.
 - Step 3's alert reads "Replace the saved arrangement of built-in,externo 01?" and "The desk as it is now replaces what profile check16 saved for this combination."; Cancel saves nothing.
-- After step 4's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where they were, as `koko arrangement apply` does.
-- In step 5, without reopening the window, the section reads `externo 01` and "Not saved", "Apply" and "Remove" are disabled, and the `built-in,externo 01` row stays without "Connected" and without an Apply; after the save an `externo 01` row marked "Connected" appears, listing only `externo 01: <title>`, the workspace the AW2724HF shows; the `built-in,externo 01` row still lists what step 2 saved.
-- After step 6 the section reads `built-in,externo 01` and "Saved" again.
-- In step 7 Replace saves nothing, since the combination is no longer the one the alert named: `koko log` has no `saveArrangement` line after the `observed … displays changed` line of the lid closing, and the second `koko arrangement list` shows both entries as the first did. The log is the proof: closing the lid applies the `externo 01` arrangement, so a save made then would store the same `shown`. If the alert closes by itself when the lid closes, note it; nothing is saved then either.
-- Step 8's alert reads "Remove the saved arrangement of built-in,externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes it "Not saved" and its row goes away, and the `externo 01` row's remove asks the same for `externo 01` and removes it.
-- In step 9 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile: koko profile use <name> or the picker above chooses one"; after the `use` it shows the noted profile's combination.
+- After step 4 the HUD says "Saved the arrangement of built-in,externo 01 in profile check16", and the row's `Saved …` line shows the time noted, not step 2's; `koko arrangement show` gives that time in UTC as `savedAt`, and in the AW2724HF's workspace the moved window's `zoneNumber` is the zone it was moved to, with `slot` `externo 01`.
+- After step 5's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where step 4 saved them, as `koko arrangement apply` does.
+- In step 6, without reopening the window, the section reads `externo 01` and "Not saved", "Apply" and "Remove" are disabled, and the `built-in,externo 01` row stays without "Connected" and without an Apply; after the save an `externo 01` row marked "Connected" appears, listing only `externo 01: <title>`, the workspace the AW2724HF shows; the `built-in,externo 01` row still lists what step 2 saved.
+- After step 7 the section reads `built-in,externo 01` and "Saved" again.
+- In step 8 Replace saves nothing, since the combination is no longer the one the alert named: `koko log` has no `saveArrangement` line after the `observed … displays changed` line of the lid closing, and the second `koko arrangement list` shows both entries as the first did. The log is the proof: closing the lid applies the `externo 01` arrangement, so a save made then would store the same `shown`. If the alert closes by itself when the lid closes, note it; nothing is saved then either.
+- Step 9's alert reads "Remove the saved arrangement of built-in,externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes it "Not saved" and its row goes away, and the `externo 01` row's remove asks the same for `externo 01` and removes it.
+- In step 10 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile: koko profile use <name> or the picker above chooses one"; after the `use` it shows the noted profile's combination.
 
 **Record:** what the section, the alerts and the rows showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 05.
 

@@ -14,7 +14,7 @@ package enum CommandTransportResult: Equatable, Sendable {
         switch self {
         case .reply(let reply):
             switch reply.outcome {
-            case .ping, .state, .templates, .rules, .profiles, .arrangements, .mutation: 0
+            case .ping, .state, .templates, .rules, .profiles, .arrangements, .arrangement, .mutation: 0
             case .failure(let failure, _, _): failure.code.exitStatus
             }
         case .notRunning, .notResponding, .pathTooLong: 69

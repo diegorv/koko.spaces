@@ -78,7 +78,7 @@ package enum CommandLogLine {
 
     private static func isRead(_ request: CommandRequest) -> Bool {
         switch request {
-        case .ping, .state, .templates, .rules, .profiles, .displayRules, .arrangements: true
+        case .ping, .state, .templates, .rules, .profiles, .displayRules, .arrangements, .arrangementShow: true
         case .switch, .moveWorkspace, .swap, .send, .zone, .focus, .focusDisplay, .rename, .renumber, .delete,
             .showAll, .new, .template, .variant, .save, .ruleSet, .ruleRemove, .prefer, .variantAdd,
             .variantRename, .variantDelete, .seat, .unseat, .profile, .arrangement:
@@ -220,6 +220,8 @@ package enum CommandLogLine {
                     ifRevision: ifRevision)
             }
         case .arrangements: Parts(name: "arrangement-list")
+        case .arrangementShow(let combination):
+            Parts(name: "arrangement-show", hidden: pair("combination", combination))
         case .arrangement(let action, let isDryRun, let ifRevision):
             switch action {
             case .save: Parts(name: "arrangement-save", isDryRun: isDryRun, ifRevision: ifRevision)
@@ -240,7 +242,7 @@ package enum CommandLogLine {
     private static func outcome(of reply: CommandReply) -> [String] {
         switch reply.outcome {
         case .ping(let ping): ["ok", "rev", ping.revision]
-        case .state, .templates, .rules, .profiles, .arrangements: ["ok"]
+        case .state, .templates, .rules, .profiles, .arrangements, .arrangement: ["ok"]
         case .mutation(let mutation):
             ["ok"] + (mutation.changed ? ["changed"] : []) + ["rev", mutation.revision]
                 + pair("display", mutation.display) + acted(mutation.acted)
@@ -259,7 +261,7 @@ package enum CommandLogLine {
     /// The selectors, names and messages of a reply, as typed or written.
     private static func hidden(of reply: CommandReply) -> [String] {
         switch reply.outcome {
-        case .ping, .state, .templates, .rules, .profiles, .arrangements: []
+        case .ping, .state, .templates, .rules, .profiles, .arrangements, .arrangement: []
         case .mutation(let mutation):
             (mutation.messages.isEmpty ? [] : ["message", mutation.messages.joined(separator: " / ")])
                 + pair("created", mutation.workspace?.name) + pair("ws name", mutation.acted.workspace?.name)

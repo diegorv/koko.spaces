@@ -1,3 +1,5 @@
+import Foundation
+
 extension WorkspaceState {
     /// The HUD line of a display change to a combination the active profile
     /// has no saved arrangement for, in the owner's words.
@@ -14,8 +16,11 @@ extension WorkspaceState {
     /// the display that has the slot, and every workspace's active variant's
     /// arrangement for the current display configuration, replacing what was
     /// saved there. Nothing else is saved, from this or another combination.
-    /// With no active profile nothing changes. No window moves.
-    mutating func saveArrangement() -> [Effect] {
+    /// The save is stamped with `time` to the second, as `state.json` and
+    /// `koko arrangement list` keep it, so what is saved and what is read
+    /// back compare equal. With no active profile nothing changes. No window
+    /// moves.
+    mutating func saveArrangement(at time: Date) -> [Effect] {
         guard let profile = activeProfile, !displays.isEmpty else { return [] }
         let configuration = currentConfiguration
         var shown: [String: WorkspaceID] = [:]
@@ -31,7 +36,8 @@ extension WorkspaceState {
                 arrangement: workspace.arrangements[configuration] ?? Arrangement(zoneLayout: nil, placements: [:]))
         }
         savedArrangements[profile, default: [:]][combination] = SavedArrangement(
-            shown: shown, displays: slotDisplays, workspaces: saved)
+            shown: shown, displays: slotDisplays, workspaces: saved,
+            savedAt: Date(timeIntervalSince1970: time.timeIntervalSince1970.rounded(.down)))
         return []
     }
 

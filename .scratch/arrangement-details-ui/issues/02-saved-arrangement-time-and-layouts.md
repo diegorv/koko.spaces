@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -21,16 +21,18 @@
 - This amends the spec's Out of scope line "Showing the zones or placements a saved arrangement holds": the CLI shows them now; the window still does not.
 - No `E2E:` line: nothing moves on the desk. The window's lines are a hand check.
 
-- [ ] Test first, in `Tests/KokoCoreTests/SavedArrangementTests.swift`: a save stamped at a fixed time stores that time, and a second save at a later time replaces it.
-- [ ] Test first, in `Tests/KokoCoreTests/RuntimeStateCodecTests.swift`: a saved arrangement round-trips with `savedAt`, and one written without it decodes with none; the schema version is unchanged.
-- [ ] Test first, in `Tests/KokoCoreTests`: `arrangement list` prints `savedAt` per entry, `null` for a save without one.
-- [ ] Test first: with `home` active and `Alienware,built-in` saved with workspace 2 on `Alienware` (two windows in zones 1 and 2) and workspace 5 on `built-in`, `koko arrangement show` prints that combination with each slot's workspace and each window's zone number and slot; a workspace renamed since shows its new name, one deleted since is `null` in `shown`, a member gone since has `null` app and title; with no active profile it is `refused`, and with an unsaved combination `usage` with the saved ones as `choices`.
-- [ ] Test first, in `Tests/KokoPlatformTests`: the menu's Save Arrangement, over a saved one, stamps the Engine's wall clock into `state.json`.
-- [ ] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: a saved arrangement with a time has a `Saved …` line, one without has none.
+- [x] Test first, in `Tests/KokoCoreTests/SavedArrangementTests.swift`: a save stamped at a fixed time stores that time, and a second save at a later time replaces it.
+- [x] Test first, in `Tests/KokoCoreTests/RuntimeStateCodecTests.swift`: a saved arrangement round-trips with `savedAt`, and one written without it decodes with none; the schema version is unchanged.
+- [x] Test first, in `Tests/KokoCoreTests`: `arrangement list` prints `savedAt` per entry, `null` for a save without one.
+- [x] Test first: with `home` active and `Alienware,built-in` saved with workspace 2 on `Alienware` (two windows in zones 1 and 2) and workspace 5 on `built-in`, `koko arrangement show` prints that combination with each slot's workspace and each window's zone number and slot; a workspace renamed since shows its new name, one deleted since is `null` in `shown`, a member gone since has `null` app and title; with no active profile it is `refused`, and with an unsaved combination `usage` with the saved ones as `choices`.
+- [x] Test first, in `Tests/KokoPlatformTests`: the menu's Save Arrangement, over a saved one, stamps the Engine's wall clock into `state.json`.
+- [x] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: a saved arrangement with a time has a `Saved …` line, one without has none.
 - [ ] By hand: manual check 16 in `docs/manual-checks.md` gains a step: Replace Saved Arrangement, then the row's `Saved …` line shows the new time, and `koko arrangement show` lists the windows where they are now.
-- [ ] `docs/spec/cli.md` (`koko arrangement`), `docs/spec/displays.md`, `docs/spec/persistence-and-recovery.md` (the `savedArrangements` key) and `docs/spec/menu-bar-and-login.md` (the Settings window) updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] `docs/spec/cli.md` (`koko arrangement`), `docs/spec/displays.md`, `docs/spec/persistence-and-recovery.md` (the `savedArrangements` key) and `docs/spec/menu-bar-and-login.md` (the Settings window) updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-28: opened from the owner's feedback after clicking Replace Saved Arrangement: `koko arrangement list` shows neither when a save happened nor the positions it holds, so nothing can confirm that the replace rewrote them. Owner's choices: save time and positions; positions in a new `koko arrangement show`, with `list` gaining only the time; the window shows the time too.
+
+- 2026-11-28, branch `issue/02-saved-arrangement-time-and-layouts`: docs(arrangement-details-ui): Issue 02 discovery; feat: stamp saved arrangements and add koko arrangement show; test: the menu's save stamps the Engine's wall clock into state.json; feat: the Profiles page's saved rows say when each was saved; docs: koko arrangement --help lists show and savedAt; docs: saved arrangement times and koko arrangement show in the specs; style: fit the new code and tests to swift-format; docs(arrangement-details-ui): Issue 02 review; fix: arrangement show takes -- as the end of options, and its log line is tested; docs(arrangement-details-ui): Issue 02 re-review. Deliver: Review round 1 (claude): APPROVED, with 3 minor findings and 1 nit. A fix round then ran in deliver. - Finding 1 (minor), fixed: `arrangement show` now stops its option scan at `--` and treats what follows as operands, the same way `MutationFlags.read` does (Sources/KokoCore/Command/CommandParser.swift). New CommandParserTests cases: `show -- -wide-` gives combination `-wide-`, `show --` gives no combination, and `show a -- b` is a usage error (at most one combination). The first two failed before the fix. - Finding 2 (minor), fixed: new CommandLogLineTests case. `.arrangementShow(combination: "built-in")` logs public part `arrangement-show -> ok wait 0 ms took 0 ms` and private part `combination built-in`, at level `.debug`. A temporary mutation that put the combination in the public part made this test fail. - Finding 3 (minor), rejected: the review called the fix optional and allowed leaving the time zone to manual check 16. Passing a TimeZone/Locale through SettingsWindowModel would add a parameter that no caller needs. The reason is recorded under ## Resolution in .scratch/arrangement-details-ui/work/02/review.md. - not fixed (nit): `skills/koko/SKILL.md:60`: the build added one line naming `koko arrangement show` and `savedAt`, which the Issue did not ask for. It keeps the agent-facing command reference in step with `docs/spec/cli.md` and changes no code. Keep it, and note it in the delivery. These nits are not tracked further. Checks: CommandParserTests passed (47 tests, red before the fix), CommandLogLineTests passed (11 tests), `swift build --build-tests` exit 0 with no warnings, `scripts/lint.sh` exit 0. Not checked: the time zone of the Saved line on a non-UTC host, which is left to manual check 16. Tests: exit=0 at 3d71edff (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/arrangement-details-ui/02-deliver.log). Reviews: round 1: APPROVED (.scratch/arrangement-details-ui/work/02/review.md, by claude); round 2: APPROVED (.scratch/arrangement-details-ui/work/02/review-2.md, by claude).

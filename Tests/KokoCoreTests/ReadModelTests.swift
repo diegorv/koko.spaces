@@ -984,7 +984,7 @@ struct ReadModelTests {
         _ = state.handle(
             .displayProfilesChanged(profiles: [DisplayProfile(name: "trabalho", rules: [rule])], active: "trabalho"))
         let unsaved = state
-        _ = state.handle(.saveArrangement)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
 
         #expect(
             ReadModel(state: unsaved, appName: appName, live: live).arrangement
