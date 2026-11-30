@@ -35,7 +35,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [Display names and combinations read as the owner sees them](issues/01-display-names-and-combinations-read-as-the-owner-sees-them.md) | none | todo | | |
+| 01 | [Display names and combinations read as the owner sees them](issues/01-display-names-and-combinations-read-as-the-owner-sees-them.md) | none | in-progress | | |
 | 02 | [A save keeps the app rules of apps that are not on the desk](issues/02-a-save-keeps-the-rules-of-apps-not-on-the-desk.md) | none | todo | | |
 | 03 | [Renaming a display carries its preferences and saved arrangements](issues/03-renaming-a-display-carries-its-preferences-and-saved-arrangements.md) | none | todo | | |
 | 04 | [General, Hotkeys and Appearance: the small fixes](issues/04-general-hotkeys-and-appearance-small-fixes.md) | none | todo | | |
@@ -46,3 +46,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 ## Log
 
 - 2026-11-30 13:13 — ledger created (7 Issues)
+- 2026-11-30 13:13 — 01 — start — launched by /relay-lite:run — c0daea16
