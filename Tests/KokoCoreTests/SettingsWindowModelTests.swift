@@ -109,6 +109,31 @@ struct SettingsWindowModelTests {
             ])
     }
 
+    @Test func `the hotkey rows are grouped in Workspaces, Windows, Layout and Displays`() {
+        let sections = SettingsWindowModel(loginItem: .notRegistered, version: version).hotkeySections
+
+        #expect(sections.map(\.title) == ["Workspaces", "Windows", "Layout", "Displays"])
+        #expect(
+            sections.map { $0.items.map(\.row) } == [
+                [.switchFamily, .newWorkspace, .showAll, .back, .reorderRight, .reorderLeft],
+                [.sendFamily, .zoneFamily, .cycle],
+                [.buildMode, .cycleVariant],
+                [.moveToNextDisplay, .moveToPreviousDisplay],
+            ])
+    }
+
+    @Test func `every hotkey row is in exactly one section, with its combination and its unavailable mark`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, hotkeys: HotkeySettings(),
+            unavailableHotkeys: [KeyCombination("C", modifiers: [.control, .option, .command])])
+
+        #expect(model.hotkeys.map(\.row) == HotkeyRow.allCases)
+        for item in model.hotkeys {
+            #expect(model.hotkeySections.filter { $0.items.contains(item) }.count == 1, "\(item.row)")
+        }
+        #expect(model.hotkeySections.flatMap(\.items).count == HotkeyRow.allCases.count)
+    }
+
     @Test func `a row is unavailable when any of its combinations failed to register`() {
         let hyper: KeyCombination.Modifiers = [.control, .option, .command]
         let model = SettingsWindowModel(

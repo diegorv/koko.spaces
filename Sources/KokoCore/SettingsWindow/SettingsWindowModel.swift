@@ -82,6 +82,21 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
+    /// One titled section of the Hotkeys page.
+    package struct HotkeySection: Hashable, Sendable {
+        package let title: String
+        package let items: [HotkeyItem]
+    }
+
+    /// The Hotkeys page's section titles and the rows each holds. A
+    /// `HotkeyRow` missing here is on no section, so the page would not show it.
+    static let hotkeyGroups: [(title: String, rows: [HotkeyRow])] = [
+        ("Workspaces", [.switchFamily, .newWorkspace, .showAll, .back, .reorderRight, .reorderLeft]),
+        ("Windows", [.sendFamily, .zoneFamily, .cycle]),
+        ("Layout", [.buildMode, .cycleVariant]),
+        ("Displays", [.moveToNextDisplay, .moveToPreviousDisplay]),
+    ]
+
     /// One row of the Apps page: an app rule, with the app's name.
     package struct AppRuleItem: Hashable, Sendable {
         package let app: BundleID
@@ -449,6 +464,13 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package let items: [Item]
     /// One row per `HotkeyRow`, in table order.
     package let hotkeys: [HotkeyItem]
+    /// The Hotkeys page's sections: `hotkeys` grouped by `hotkeyGroups`,
+    /// each section's rows in table order.
+    package var hotkeySections: [HotkeySection] {
+        Self.hotkeyGroups.map { group in
+            HotkeySection(title: group.title, items: hotkeys.filter { group.rows.contains($0.row) })
+        }
+    }
     /// The version and commit, as "Version 0.1.0-b25a154", or the build as a fallback.
     package let footer: String
     /// One row per app rule, in settings order.

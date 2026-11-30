@@ -96,7 +96,7 @@ struct SettingsWindowView: View {
     @ViewBuilder private func pageContent(_ model: SettingsWindowModel) -> some View {
         switch page {
         case .general: generalSections(model.items)
-        case .hotkeys: hotkeysSection(model.hotkeys)
+        case .hotkeys: hotkeysSections(model.hotkeySections)
         case .apps: appsSection(model)
         case .displays:
             connectedDisplaysSection(model)
@@ -111,7 +111,7 @@ struct SettingsWindowView: View {
         }
     }
 
-    /// The page's note on how its rows work, as the header of its one section.
+    /// The page's note on how its rows work, in the header of one of its sections.
     @ViewBuilder private var note: some View {
         if let note = page.note {
             Text(note)
@@ -176,28 +176,42 @@ struct SettingsWindowView: View {
     @State private var isConfirmingRestore = false
     @State private var recorder = HotkeyRecorder()
 
-    /// One button per hotkey row showing its combination; a click records
-    /// the next press, a second click stops. A row macOS or another app
-    /// refused says so beside its button.
-    private func hotkeysSection(_ items: [SettingsWindowModel.HotkeyItem]) -> some View {
-        Section(header: note) {
-            ForEach(items, id: \.self) { item in
-                LabeledContent(item.row.title) {
-                    HStack {
-                        if item.isUnavailable {
-                            Label(
-                                SettingsWindowModel.unavailableHotkeyNote, systemImage: "exclamationmark.triangle.fill"
-                            )
-                            .foregroundStyle(.red)
-                        }
-                        shortcutButton(item)
+    /// One titled section per group of hotkey rows, the page's note above
+    /// the first title. Each row's button shows its combination; a click
+    /// records the next press, a second click stops. A row macOS or another
+    /// app refused says so beside its button.
+    private func hotkeysSections(_ sections: [SettingsWindowModel.HotkeySection]) -> some View {
+        ForEach(sections, id: \.title) { section in
+            Section {
+                hotkeyRows(section.items)
+            } header: {
+                VStack(alignment: .leading, spacing: 8) {
+                    if section == sections.first {
+                        note
                     }
+                    Text(section.title)
                 }
-                if let refusal, refusal.row == item.row {
-                    Text(refusal.message)
-                        .font(.footnote)
+            }
+        }
+    }
+
+    @ViewBuilder private func hotkeyRows(_ items: [SettingsWindowModel.HotkeyItem]) -> some View {
+        ForEach(items, id: \.self) { item in
+            LabeledContent(item.row.title) {
+                HStack {
+                    if item.isUnavailable {
+                        Label(
+                            SettingsWindowModel.unavailableHotkeyNote, systemImage: "exclamationmark.triangle.fill"
+                        )
                         .foregroundStyle(.red)
+                    }
+                    shortcutButton(item)
                 }
+            }
+            if let refusal, refusal.row == item.row {
+                Text(refusal.message)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
             }
         }
     }
