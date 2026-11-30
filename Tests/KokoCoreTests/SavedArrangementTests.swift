@@ -3,7 +3,8 @@ import KokoCore
 import Testing
 
 /// Saved arrangements per profile and monitor combination
-/// (`.scratch/display-profiles/spec.md`): written only by a save, applied
+/// (`.scratch/archived/display-profiles/spec.md`): written by a save, and
+/// replaced at a quit (`.scratch/arrangement-autosave/spec.md`), applied
 /// exactly when the same combination comes back in the same profile.
 struct SavedArrangementTests {
     private let panel = Display(
@@ -19,6 +20,11 @@ struct SavedArrangementTests {
         id: DisplayID(uuid: SavedArrangementTests.portableUUID, index: 0),
         frame: Frame(x: 1512, y: 0, width: 1920, height: 1080),
         visibleFrame: Frame(x: 1512, y: 0, width: 1920, height: 1055), isMain: false, name: "ASUS MB16AC")
+    private let aw = Display(
+        id: DisplayID(uuid: "8A4C2E6F-1B3D-4F5A-9C7E-0D2F4A6B8C1E", index: 0),
+        frame: Frame(x: 1512, y: 0, width: 1920, height: 1080),
+        visibleFrame: Frame(x: 1512, y: 0, width: 1920, height: 1055), isMain: false, name: "AW2724HF")
+    private let pessoal = DisplayProfile(name: "pessoal", rules: [SlotRule(slot: "externo 01", nameContains: "AW")])
 
     private let profiles = [
         DisplayProfile(
@@ -348,5 +354,72 @@ struct SavedArrangementTests {
         #expect(state.savedArrangement == nil)
         #expect(state.handle(.applyArrangement) == [])
         #expect(state.savedArrangements == ["casa": casa])
+    }
+
+    // MARK: The save at a quit
+
+    @Test func `quitting replaces the connected combination's saved arrangement with what a save stores then`() throws {
+        var state = state([panel, aw], active: "pessoal", profiles: [pessoal])
+        #expect(state.combination == both)
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let before = try #require(state.savedArrangements["pessoal"]?[both])
+
+        // After the save: another workspace on the AW2724HF, the terminal in another zone.
+        _ = state.handle(.createWorkspace(name: "Later", display: aw.id))
+        _ = state.handle(.putWindowInZone(terminalKey, zone: 2))
+        expectInvariantsHold(state)
+        let later = Fixtures.savedAt.addingTimeInterval(3_600)
+        var saving = state
+        _ = saving.handle(.saveArrangement(at: later))
+        let expected = try #require(saving.savedArrangements["pessoal"]?[both])
+        #expect(expected != before)
+        #expect(expected.shown["externo 01"] == state.shownID(on: aw.id))
+
+        _ = state.handle(.quit(at: later))
+
+        expectInvariantsHold(state)
+        #expect(state.cleanShutdown)
+        #expect(state.savedArrangements == ["pessoal": [both: expected]])
+    }
+
+    @Test func `quitting with a combination the active profile has not saved creates no arrangement`() {
+        var state = state([panel])
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let saved = state.savedArrangements
+        _ = observe([panel, dell], in: &state)
+        #expect(state.combination == both)
+
+        _ = state.handle(.quit(at: Fixtures.savedAt.addingTimeInterval(60)))
+
+        #expect(state.cleanShutdown)
+        #expect(state.savedArrangements == saved)
+        #expect(state.savedArrangements["trabalho"]?[both] == nil)
+    }
+
+    @Test func `quitting with no active profile changes no arrangement`() {
+        var state = state([panel, dell])
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let saved = state.savedArrangements
+        _ = state.handle(.displayProfilesChanged(profiles: profiles, active: nil))
+        _ = state.handle(.createWorkspace(name: "Later", display: dell.id))
+
+        _ = state.handle(.quit(at: Fixtures.savedAt.addingTimeInterval(60)))
+
+        #expect(state.cleanShutdown)
+        #expect(state.savedArrangements == saved)
+    }
+
+    @Test func `quitting with no window on the desk changes no arrangement`() {
+        var state = Fixtures.launchedState(displays: [panel, aw])
+        _ = state.handle(.displayProfilesChanged(profiles: [pessoal], active: "pessoal"))
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let saved = state.savedArrangements
+        #expect(saved["pessoal"]?[both] != nil)
+        _ = state.handle(.createWorkspace(name: "Later", display: aw.id))
+
+        _ = state.handle(.quit(at: Fixtures.savedAt.addingTimeInterval(60)))
+
+        #expect(state.cleanShutdown)
+        #expect(state.savedArrangements == saved)
     }
 }

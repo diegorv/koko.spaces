@@ -200,8 +200,8 @@ extension WorkspaceState {
             return (connected ?? targetDisplay).map { delete(workspace, into: into, on: $0) } ?? []
         case .pointer(let pointer):
             return track(pointer, acceptedFreePlacement: &acceptedFreePlacement)
-        case .quit:
-            return quit()
+        case .quit(let time):
+            return quit(at: time)
         }
     }
 

@@ -902,7 +902,7 @@ struct EngineDispatchTests {
         var flagsAtRestore: [Bool?] = []
         windowSystem.willCall = { [file] _ in flagsAtRestore.append(try? file.writtenState()?.cleanShutdown) }
 
-        await engine.process(.quit)
+        await engine.process(.quit(at: .distantPast))
 
         #expect(windowSystem.calls.suffix(2) == [.restore(terminal11, terminalFrame), .restore(terminal12, vimFrame)])
         #expect(flagsAtRestore == [false, false])

@@ -1,3 +1,5 @@
+import Foundation
+
 extension WorkspaceState {
     /// How far an observed process start may drift from the recorded one, in
     /// seconds, for the live binding to still match.
@@ -203,13 +205,18 @@ extension WorkspaceState {
         }
     }
 
-    /// The `quit` rule: every parked window, left alone or not, is restored
-    /// to its last shown frame, so nothing is stranded if koko is not started
-    /// again. The clean-shutdown flag is set and the desk is kept, so the next
-    /// launch resumes it and parks the rest again. Before the first launch
-    /// there is nothing to keep.
-    mutating func quit() -> [Effect] {
+    /// The `quit` rule: first, when the active profile already has a saved
+    /// arrangement for the connected combination and the desk has a window,
+    /// it is replaced as `saveArrangement(at:)` replaces it, so it records
+    /// the desk as koko keeps it, not the frames the restores give; a
+    /// combination never saved stays unsaved. Then every parked window, left
+    /// alone or not, is restored to its last shown frame, so nothing is
+    /// stranded if koko is not started again. The clean-shutdown flag is set
+    /// and the desk is kept, so the next launch resumes it and parks the rest
+    /// again. Before the first launch there is nothing to keep.
+    mutating func quit(at time: Date) -> [Effect] {
         guard isLaunched else { return [] }
+        if savedArrangement != nil, !windows.isEmpty { _ = saveArrangement(at: time) }
         cleanShutdown = true
         return restoreEveryParkedWindow()
     }

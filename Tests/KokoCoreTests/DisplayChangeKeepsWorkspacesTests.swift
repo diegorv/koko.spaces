@@ -645,7 +645,7 @@ struct DisplayChangeKeepsWorkspacesTests {
         var state = launch(Fixtures.arrangementA, world)
         let (notes, mail) = (try key(state, 21), try key(state, 31))
         let before = memberships(state)
-        world.apply(state.handle(.quit))
+        world.apply(state.handle(.quit(at: Fixtures.savedAt)))
         let saved = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
         world.frames[21] = notesMovedOntoTheMacBook
         world.frames[31] = mailMovedOntoTheMacBook

@@ -156,7 +156,7 @@ struct RelaunchTests {
 
     @Test func `a relaunch is running again, so the clean-shutdown flag is cleared`() throws {
         var before = try persisted()
-        _ = before.handle(.quit)
+        _ = before.handle(.quit(at: Fixtures.savedAt))
 
         let (state, _) = relaunch(
             before,
@@ -259,7 +259,7 @@ struct RelaunchTests {
 
     @Test func `a launch after a clean quit resumes the same active workspace and parks every non-member`() throws {
         var before = try onWorkspace2()
-        _ = before.handle(.quit)
+        _ = before.handle(.quit(at: Fixtures.savedAt))
 
         let (state, effects) = relaunch(
             before,
@@ -339,7 +339,7 @@ struct RelaunchTests {
                 ]))
         before.workspaces[0].activeVariant = 1
         expectInvariantsHold(before)
-        _ = before.handle(.quit)
+        _ = before.handle(.quit(at: Fixtures.savedAt))
 
         var (state, effects) = relaunch(
             before,
@@ -562,7 +562,7 @@ struct RelaunchTests {
         let before = try persisted()
         var state = before
 
-        let effects = state.handle(.quit)
+        let effects = state.handle(.quit(at: Fixtures.savedAt))
 
         expectInvariantsHold(state)
         #expect(effects == [])
@@ -579,7 +579,7 @@ struct RelaunchTests {
         _ = state.handle(.newWorkspace)
         let desk = state.desk
 
-        let effects = state.handle(.quit)
+        let effects = state.handle(.quit(at: Fixtures.savedAt))
 
         expectInvariantsHold(state)
         #expect(
@@ -602,7 +602,7 @@ struct RelaunchTests {
     @Test func `quit before the first launch changes nothing`() {
         var state = WorkspaceState()
 
-        let effects = state.handle(.quit)
+        let effects = state.handle(.quit(at: Fixtures.savedAt))
 
         #expect(effects == [])
         #expect(state == WorkspaceState())

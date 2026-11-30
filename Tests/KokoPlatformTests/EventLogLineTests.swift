@@ -276,7 +276,8 @@ struct EventLogLineTests {
                 for: .launched(
                     persisted: nil, observation: Observation(displays: []), bootSession: BootSessionID(rawValue: 1)),
                 shownChanged: false, displaysChanged: false) == .debug)
-        #expect(EventLogLine.level(for: .quit, shownChanged: false, displaysChanged: false) == .default)
+        #expect(
+            EventLogLine.level(for: .quit(at: .distantPast), shownChanged: false, displaysChanged: false) == .default)
     }
 
     @Test func `displays changed counts only for an observation`() {

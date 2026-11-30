@@ -655,3 +655,29 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Record:** the last rows after steps 1, 2 and 4, and the HUD after step 3, in the Comments of menu-settings-usability Issue 03.
 
 **Last done:** not recorded.
+
+## 20. Quitting koko saves the arrangement the lid brings back
+
+**Why by hand:** the lid has to be closed and opened, and koko quit and started again as an app; the tests stop at the `state.json` the quit writes ([arrangement-autosave spec, Testing](../.scratch/arrangement-autosave/spec.md#testing)).
+
+**Points here:** [arrangement-autosave Issue 01](../.scratch/arrangement-autosave/issues/01-save-arrangement-on-quit.md) (the hand step); [A saved arrangement per profile and monitor combination](spec/displays.md#a-saved-arrangement-per-profile-and-monitor-combination); [Quitting koko brings every window back](spec/persistence-and-recovery.md#quitting-koko-brings-every-window-back).
+
+**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: the save in step 1 replaces them with the desk's. No profile named `check20` exists. The desk has at least one window, and at least two workspaces exist.
+
+**Steps:**
+
+1. Run `koko profile add check20 && koko display-rule add check20 "externo 01" --name AW2724HF && koko profile use check20 && koko arrangement save`. Note the workspace the AW2724HF shows (`koko state`).
+2. Switch the AW2724HF to another workspace, and note it.
+3. Quit koko from its menu. Start it again: `open "$HOME/Applications/koko.spaces.app"`. Run `koko arrangement list`.
+4. Close the lid, wait about 10 s, and open it. Wait about 10 s.
+5. Run `koko profile remove check20`, then `koko profile use <the profile noted in Setup>`. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
+
+**Expected:** as built, from [A saved arrangement per profile and monitor combination](spec/displays.md#a-saved-arrangement-per-profile-and-monitor-combination):
+
+- In step 3 the quit puts every window back on screen and the HUD says nothing about the save; `koko arrangement list` shows `check20`'s `built-in,externo 01` saved at the time of the quit, not of step 1's save.
+- In step 4, with the lid closed, the HUD says "combinação nova, sem arranjo salvo" (that combination has none, and the quit created none). After the lid opens, the AW2724HF shows the workspace noted in step 2, the one it showed at the quit, not the one noted in step 1.
+- After step 5 `koko arrangement list` has no `check20`, and `koko rules` lists the rules noted in Setup.
+
+**Record:** the workspaces noted in steps 1 and 2, the save time step 3 listed, and the AW2724HF's workspace after the lid opened, in the Comments of arrangement-autosave Issue 01.
+
+**Last done:** not recorded.

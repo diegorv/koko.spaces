@@ -318,13 +318,14 @@ package final class Engine {
         continuation.finish()
     }
 
-    /// Sends `quit` and ends the stream, then returns once every queued
+    /// Sends `quit`, stamped with the wall clock for the save it may make,
+    /// and ends the stream, then returns once every queued
     /// event, `quit` last, is handled, its restores are carried out, and the
     /// runtime state is written with the clean-shutdown flag set, and the
     /// bar's snapshot and its post are done, so the bar holds the last desk,
     /// and the last settings write is done.
     package func quit() async {
-        send(.quit)
+        send(.quit(at: wallClock()))
         finish()
         await loop?.value
         await writing?.value
@@ -475,6 +476,7 @@ package final class Engine {
         }
         didHandle?(event, effects)
         if case .quit = event {
+            logArrangementSavedAtQuit(from: before)
             cancelTitleWrite()
             effectDispatcher.dispatch(effects)
             await waitForEffects()

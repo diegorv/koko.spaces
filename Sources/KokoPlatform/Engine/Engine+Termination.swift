@@ -1,3 +1,4 @@
+import KokoCore
 import os
 
 extension Engine {
@@ -22,6 +23,15 @@ extension Engine {
             await quit()
             replyToTermination()
         }
+    }
+
+    /// Logs the combination whose saved arrangement the `quit` rule replaced,
+    /// when it replaced one.
+    func logArrangementSavedAtQuit(from before: WorkspaceState) {
+        guard before.savedArrangements != state.savedArrangements, let profile = state.activeProfile else { return }
+        let combination = state.combination
+        Self.terminationLogger.notice(
+            "quit saved the arrangement of \(combination, privacy: .public) in profile \(profile, privacy: .public)")
     }
 
     private func replyToTermination() {

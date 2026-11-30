@@ -207,7 +207,7 @@ struct RandomEvents {
         if roll < 0.03 || hasQuit { return try relaunched(from: state) }
         if roll < 0.04 {
             hasQuit = true
-            return .quit
+            return .quit(at: Fixtures.savedAt)
         }
         if isButtonDown, chance(0.93) { return continuedDrag() }
         if roll < 0.18 { return activated(state) }

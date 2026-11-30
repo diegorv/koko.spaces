@@ -482,7 +482,7 @@ struct MembersOnEveryDisplayTests {
         _ = observe(&state, [terminal(), notes(parkedAt), mail(parkedAt), preview])
         let previewKey = WindowKey(rawValue: 4)
         #expect(owner(state, of: previewKey) == workspace3)
-        _ = state.handle(.quit)
+        _ = state.handle(.quit(at: Fixtures.savedAt))
         let saved = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
 
         var relaunched = WorkspaceState()

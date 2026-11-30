@@ -14,7 +14,7 @@ Settled with the owner on 2026-11-27.
 - **Rules belong to a profile.** In `trabalho`, DELL = `externo 01` and the portable monitor = `externo 02`. In `casa`, LG = `externo 01` and the portable monitor = `externo 02`. A slot means the same thing inside a profile, not across profiles.
 - **Profiles** own: their slot rules, their monitor preferences, and their saved arrangements. Workspaces, app rules and everything else stay global.
 - **Choosing the profile is automatic.** The profile whose rules match a connected monitor is active. When none matches, or more than one does (the MacBook alone, or the MacBook with the portable monitor when both profiles match it), the last active profile stays. `koko profile use <name>` changes it by hand. The change is announced on the HUD.
-- **A saved arrangement** belongs to a (profile, monitor combination) pair. It stores the workspace on each slot and the layout of each workspace (zones and window placements), and it is written only when the owner runs `koko arrangement save`. Applying a saved arrangement uses exactly what was saved. Nothing is copied from another combination, and nothing is remembered automatically.
+- **A saved arrangement** belongs to a (profile, monitor combination) pair. It stores the workspace on each slot and the layout of each workspace (zones and window placements), and it is written when the owner runs `koko arrangement save`, and replaced when koko quits (amended by `.scratch/arrangement-autosave/spec.md`, 2026-11-28: a quit replaces only an arrangement already saved by hand). Applying a saved arrangement uses exactly what was saved. Nothing is copied from another combination, and no combination gets an arrangement the owner never saved.
 - **A combination with no saved arrangement keeps what is on screen** and announces it on the HUD ("combinação nova, sem arranjo salvo"). Existing monitors keep their workspaces. A new monitor gets a workspace of its own: the hidden workspace whose preference names its slot, else the lowest hidden empty one, else a new one. The rule for a new monitor is the current rule plus the preference; this is the reading of the owner's "keep what is on screen", to confirm in Issue 04.
 - **Monitor preferences** name a slot, not a display key. `koko prefer <ws> <slot>` stores it in the active profile. They decide only the new monitor's workspace (above) and steer a switch (Issue 04's question below).
 - **The old preference model is dropped.** Issue 14 (roles `built-in`, `external`, `main`) is `wontfix` and replaced by this spec. Issue 11 (a switch opens a hidden workspace on its preferred display) keeps its decisions, but reads the slot from the active profile.
@@ -23,7 +23,7 @@ Settled with the owner on 2026-11-27.
 
 - Workspaces, app rules and per-workspace variants stay global. A profile with its own set of workspaces is a later spec.
 - A display-change crossing (Issue 14's reproduction) is not reproduced here. If it still happens after slots land, it becomes a bug Issue of its own.
-- Automatic memory of the last state of a combination. Only what the owner saves is remembered.
+- Automatic memory of the last state of a combination, except at a quit (amended by `.scratch/arrangement-autosave/spec.md`, 2026-11-28): a quit replaces the connected combination's saved arrangement when it has one. A combination the owner never saved is not remembered.
 - Copying a layout from a "similar" combination.
 
 ## Open for Issue 04

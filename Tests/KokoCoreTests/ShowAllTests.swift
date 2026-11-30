@@ -404,7 +404,7 @@ struct ShowAllTests {
         _ = state.handle(.showAll)
         expectInvariantsHold(state)
 
-        let effects = state.handle(.quit)
+        let effects = state.handle(.quit(at: Fixtures.savedAt))
 
         expectInvariantsHold(state)
         #expect(effects == [])

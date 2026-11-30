@@ -323,7 +323,7 @@ struct EngineRuntimeStateTests {
         windowSystem.apps = [Self.terminal(title: "make")]
         let retitled = await observation()
 
-        await run(engine, launched: launched, after: [retitled], then: [.quit])
+        await run(engine, launched: launched, after: [retitled], then: [.quit(at: .distantPast)])
 
         #expect(file.writeCount == 2)
         let written = try #require(try file.writtenState())

@@ -184,5 +184,6 @@ package enum Event: Equatable, Sendable {
     /// A mouse event from the listen-only tap, or a ⇧ change during a drag.
     case pointer(PointerEvent)
     /// The user chose Quit: the last event before koko writes the runtime state and terminates.
-    case quit
+    /// `at` is the wall-clock time the save at the quit is stamped with, as `saveArrangement`'s.
+    case quit(at: Date)
 }
