@@ -24,7 +24,7 @@ The Delete Workspace submenu, the disabled profile row and Profiles… go.
 **Notes:**
 
 - Layout reference: the prototype's `PrototypeMenu` (`Sources/KokoUXPrototype/PrototypeApp.swift` on `prototype/settings-ux-redesign`). The owner approved it on 2026-11-30.
-- A menu row cannot right-align a second label, so `on <display>` is part of the row's title. Check that the title, the shortcut and the checkmark still fit: the longest name `labelLimit` allows plus ` · 2 windows    on Built-in`.
+- A menu row cannot right-align a second label, so `on <display>` is part of the row's title. Row titles have no length cap (`labelLimit` only shortens the menu bar label), so check by hand that a long workspace name with ` · 2 windows    on Built-in` still leaves room for the shortcut.
 - `StatusMenuModel.Item` loses `.deleteMenu`, `.activeProfile`, `.profiles` and `.saveArrangement` as rows; the submenu and the section are new items. Delete… keeps `deleteDestination`'s refusal: disabled when the workspace cannot be deleted on the target display.
 - Section headers in a SwiftUI menu: use `Section("…")`. Check on macOS 26 that the header draws.
 - Update `docs/spec/menu-bar-and-login.md`, the glossary's **Status menu model** if it lists rows, and the manual checks that use the Delete submenu or Profiles….

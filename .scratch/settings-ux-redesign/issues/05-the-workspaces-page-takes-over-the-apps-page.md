@@ -24,8 +24,8 @@ The Apps page goes. The Displays page's per-workspace preferred display rows go 
 **Notes:**
 
 - Layout reference: the prototype's `WorkspacesPage` and `WorkspaceDetail` (`Sources/KokoUXPrototype` on `prototype/settings-ux-redesign`). Rewrite it properly; the prototype has no tests and stubs every action.
-- Each change goes through the resolver and Engine path the CLI uses: `rename`, `renumber`, `prefer`, `ruleSet`, `ruleRemove`, `delete`, `new`. A refusal shows next to its control, as the Hotkeys page shows one.
-- An app rule for a number no workspace has (a rule kept after a delete) has no workspace to show under. List those in a small section under the boxes, "Rules for workspaces that don't exist", so none is hidden.
+- Each change goes through the resolver and Engine path the CLI uses: `rename`, `renumber`, `prefer`, `ruleSet`, `ruleRemove`, `delete` (asking first as the menu's delete does, then sending the resolver's `delete` with the destination the alert names). A refusal shows next to its control, as the Hotkeys page shows one. The `+` box is the exception: it sends the menu's New Workspace event (name prompt, then build mode), not the resolver's `new`, which only creates the workspace.
+- An app rule for a number no workspace has (left by a hand edit of `settings.json`; a delete already drops its number's rules) has no workspace to show under. List those in a small section under the boxes, "Rules for workspaces that don't exist", so none is hidden.
 - The page's projection goes in `SettingsWindowModel` (boxes, the selected detail and the rules per number), tested first. `AppRuleItem` and `appsNote` move or go with the Apps page.
 - Update `docs/spec/menu-bar-and-login.md` (Settings window), `docs/spec/windows-come-and-go.md` (where rules are set), the glossary's **Settings window** and **App rule** entries, and the manual checks that open the Apps page.
 - No `E2E:` line: nothing moves on the desk by opening the page. A delete or a renumber from it is the same event the menu and the CLI send.

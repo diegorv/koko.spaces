@@ -1,0 +1,54 @@
+# Issue 07 discovery: the status menu says where each workspace is
+
+Pre-written on 2026-11-30 against main at 7d2af8c6. Line numbers are from that commit; re-check them in the worktree, earlier Issues may have moved them.
+
+Blocked by 01 and 06; 02-05 are merged before it too. Issue 01 (`work/01`) adds `DisplayNames.slot(_:)` (`built-in` reads `Built-in`), `WorkspaceState.combinationTitle` (`Alienware + Built-in`, in reading order) and `WorkspaceState.displayTitle(_:)` (one display's name, through `DisplayNames.display(_:slot:)`), and changes the `.activeProfile` title to use `combinationTitle`. This Issue then removes that row. Issue 06 removes `SettingsWindowModel.Page.profiles` and points the menu's Profiles… row at `.displays` (`StatusMenu.swift:77`). This Issue removes that row and opens `.displays` from the submenu. Every display name here is `state.displayTitle(_:)`, the rule 05's boxes and 06's Displays page use (06 may have changed its last fallback to `Unnamed display`); write no second one. 05 made `DeleteConfirmation.ask` take a defaulted parameter, so the menu still calls `ask(engine:workspace:)`, and added `SettingsWindowModel.arrangeOnScreenTitle`.
+
+## Files that change
+
+- `Sources/KokoCore/StatusMenu/StatusMenuModel.swift`
+  - `WorkspaceRow.title` doc (:8) gains the `empty` and `on <display>` forms.
+  - `init`, workspace rows (:247-256): count 0 reads `<name> · empty`. A shown workspace gets `"    on \(state.displayTitle(d))"` appended (four spaces, as in the prototype's `PrototypeMenu`), where `d = state.desk.shown.first { $0.value == ws.id }?.key` (the same lookup as `WorkspaceState+Delete.swift:19`).
+  - `Item` (:49-95): remove `.activeProfile` (:69), `.saveArrangement` (:74), `.profiles` (:76), `.rename` (:80) and `.deleteMenu` (:85), plus `DeleteRow` (:27-46). Keep `title(number:name:)` (:218), which `SettingsWindowModel` uses.
+  - New `case focusedWorkspace(FocusedWorkspace)`, a struct with `id`, `title` (`"\(ws.name) · on \(state.displayTitle(targetDisplay))"`) and `canDelete` (`deleteDestination(of: ws.id, on: targetDisplay) != nil`, which already covers "no more workspaces than displays" and the name prompt's return workspace).
+  - New `case profile(ProfileMenu)`, a struct with `title` (`"Profile \(p) · \(state.combinationTitle)"`), `savedLine`, `saveTitle` and `canApply` (`savedArrangement != nil`, mirroring `CurrentArrangementItem.canApply`, `SettingsWindowModel.swift:260`). New `case displaySettings` for when no profile is active.
+  - `.arrangeWorkspace` stays as a case, with `action` `.setBuildMode(true)` (:103), but it is no longer appended to `items`. The section's first row draws it, so `Engine.choose` and `EngineHotkeyTests.swift:401` stay unchanged.
+  - `action` (:99-109): list the new cases as nil.
+  - Item order in `init` (:257-277): `.newWorkspace`, then `.focusedWorkspace` only when `targetWorkspace`/`targetDisplay` are non-nil, then `.showAll`, then `.profile` or `.displaySettings`, then the tail as before.
+  - Titles: `arrangeWorkspaceTitle` (:118) becomes `Arrange on Screen…`, set to `SettingsWindowModel.arrangeOnScreenTitle` (05's page button) so the two read the same. Keep `renameTitle = "Rename…"` (:121, rewrite its doc) and add `deleteTitle = "Delete…"`. Add `applyArrangementTitle`, `displaySettingsTitle` and `noSavedArrangementTitle = "No saved arrangement for these displays"`. Remove `profilesTitle` (:125), `deleteMenuTitle` (:128), `noActiveProfileTitle` (:122, not used outside this file) and `renameTitle(name:)` (:209). Keep `deleteWorkspaceTitle` (:127, used by the build-mode panel). Rewrite the docs at :60-61, :152-163 and :167.
+- Save-time text: 06 extracted `SavedArrangement.savedTimeText(_ savedAt: Date?) -> String` (`Saved <time>`, or `Saved` with no time) from the inline text that was at `SettingsWindowModel.swift:636-638`. The submenu's disabled line calls it. Do not copy it.
+- `Sources/KokoSpaces/StatusMenu.swift` (`body` :19-105, `isWarning` :107-114):
+  - Delete the cases at :68-87 and update `isWarning`'s case list (:110-111), which is exhaustive.
+  - Draw `.focusedWorkspace` as `Section(title)` holding: Arrange (`engine.choose(.arrangeWorkspace)`, `model.arrangeWorkspaceShortcut`, `.disabled(!canSwitch)`); Rename… (the `rename` closure); Delete… (`DeleteConfirmation.ask(engine:workspace: id)`, `.disabled(!canDelete || !canSwitch)`).
+  - Draw `.profile` as a `Menu` holding: `Text(savedLine)`, Divider, Save/Replace (`saveArrangementFromMenu`), Apply (`applyArrangementFromMenu`, `.disabled(!canApply || !canSwitch)`), Divider, Display Settings… (`openSettings(.displays)`). Draw `.displaySettings` the same way as that last row.
+  - Move the dividers so there is one after New Workspace, one after the section, and one after Show All Windows plus the profile block. Today they sit in `.newWorkspace` (:55), `.arrangeWorkspace` (:60) and `.activeProfile` (:69).
+- `Sources/KokoPlatform/Engine/Engine+Menu.swift` (:11-24): add `applyArrangementFromMenu()` (`.apply(combination: nil)`), sharing a private body with `saveArrangementFromMenu` so a refusal shows on the HUD the same way. Extend the doc (:11-16) to cover Apply.
+- `Sources/KokoSpaces/DeleteConfirmation.swift:5-8`: the doc says "the menu's Delete submenu"; change it to the section's Delete…, keeping what 05 wrote there about the Workspaces page.
+- Docs: `docs/spec/menu-bar-and-login.md` (:43-45, :59-80, :86-88, :199-200), `docs/spec/workspaces.md` (:133, :144, :150-152, :158, :188, :215, :223, :227), `docs/spec/permissions-and-setup.md:79`, `docs/spec/build-mode-and-templates.md:11`, and `docs/manual-checks.md` (:247, check 15 step 4 at :516, :548, check 17 at :573-601, :613). In check 17, add the section header and row-fit checks. The glossary's **Status menu model** (`GLOSSARY.md:287`) lists no rows, so it stays.
+
+## Plan
+
+1. Tests first in `StatusMenuModelTests`, for the Issue's three criteria. 01 gave `profileState` (:585) a displays argument; reuse it. Use a `home` profile with `SlotRule(slot: "Alienware", nameContains: "AW2724HF")` on `Fixtures.arrangementB`, with `isBuiltIn`/`name` set the way `profileState` (:585-600) sets them. It must be B: `displaysInReadingOrder` puts the main display first (`WorkspaceState.swift:103-107`), so only with the AW2724HF main does `combinationTitle` read `Alienware + Built-in` as the criterion wants; on A it reads `Built-in + Alienware`. Append workspaces 3-5 and set `desk.shown` to AW2724HF: 2, MacBook: 5, the way `twoDisplays` (:510-527) appends 3 and sets `desk.shown`. Give 2 two members and 5 one through `Fixtures.app(pid:windows:)` (as `launchedState(windows:)`, :480-485), and run `expectInvariantsHold`. Focus the AW2724HF with a `.pointer(.down(...))` inside its B frame (`TwoDisplayDesk.focus` uses arrangement A's points). Compare the saved line with `SavedArrangement.savedTimeText(_:)`'s output, not a literal: `DateFormatter.localizedString` depends on the locale. Check: the rows, the section `Workspace 2 · on Alienware`, no Delete submenu, and the submenu with saved, not saved and no profile states. Watch them fail to compile, then change the model and adapt the old tests (below). Commit.
+2. Engine test first in `EngineArrangementTests`, copying "the window's Apply restores the saved desk…" (:223) and the HUD check of "the menu's Save Arrangement writes…" (:268), whose rules line 02 changed to `App rules: <n> from the desk` (no `, <m> removed`). Then add `applyArrangementFromMenu`. Commit.
+3. View: `StatusMenu.swift` and the `DeleteConfirmation` doc. Commit.
+4. Docs and manual checks. Commit. Run `swift build --build-tests && scripts/lint.sh`, then `scripts/test-file.sh` on `StatusMenuModelTests`, `OtherDisplayWorkspaceTests`, `DeleteTests`, `EngineArrangementTests`, `EngineHotkeyTests` and `SettingsWindowModelTests`.
+
+## Existing tests that change / prior-art tests
+
+- `StatusMenuModelTests`:
+  - Full-list tests (:97, :108, :157, :200, :212, :431, the last also renamed): `0 windows` becomes `empty    on <key>`. `Fixtures.mainDisplay` has no name, so use a local `"    on \(Fixtures.mainDisplay.id.key)"`. Replace `noProfileItems`/`onlyDeleteMenu`/`renameWorkspace1`/`fiveDeleteMenu` (:39-66) with `[.displaySettings]` and the section item.
+  - Also adapt :401, :494, :504 (the suffix). :258 asserts `model.items.contains(.arrangeWorkspace)` (:262), which no longer holds, and the old title (:264): assert the section item and `Arrange on Screen…` instead; keep the action and shortcut asserts.
+  - Rename tests (:285, :301, :314): they become section-title tests. With `WorkspaceState()` the section is absent.
+  - Delete submenu tests (:321, :339, :370): they now check `canDelete` of the target. :387 goes, because only the target can be deleted from the menu now.
+  - :269-283: drop the `deleteMenuTitle` line; `renameTitle == "Rename…"` (:280) stays. :422: replace the removed items. Profile block (:583-651): rewrite against `.profile`/`.displaySettings` and adapt `profileItems` (:602).
+- `OtherDisplayWorkspaceTests.swift:116-150` and `DeleteTests.swift:206-212` read `.deleteMenu` rows. In `OtherDisplayWorkspaceTests`, assert the section's `canDelete` instead. In `DeleteTests`, drop the menu asserts: the target there is the prompted workspace 4, so workspaces 1 and 2 have no Delete… in the menu, and the `deleteDestination` asserts stay.
+- Other suites build `StatusMenuModel` but read only `.workspace` rows, `.newWorkspace`, `.nativeTilingOn`, `.debug` or the label (`EngineMenuTests`, `MainDisplayReadsTests`, `RandomEngineRun`, `EngineRuntimeStateTests`, `LiveNativeTilingDetectorTests`, `OptionKeyAtMenuOpenTests`); they need no change.
+
+## Risks and defaults
+
+- Default: a save with no time (`SavedArrangement.savedAt` is nil, legacy) shows the line `Saved`, as 06's helper returns. The Issue does not cover this case.
+- Default: Apply is disabled while untrusted, because it moves windows. Save stays enabled and refuses on the HUD, as today.
+- Default: the section item does not contain `.arrangeWorkspace`. If the build prefers that, it could instead send `.setBuildMode(true)` straight from the view and change `EngineHotkeyTests:401`.
+- The Issue's row-fit note is wrong about `labelLimit` (12, :139): that limit only shortens the menu bar label. Row titles use the full name, and names have no length cap. Check by hand with a 12-character name and a long one. No truncation is added.
+- Not verified: whether `Section` draws its header inside `ForEach`/`switch` in `.menuBarExtraStyle(.menu)` on macOS 26 (the prototype puts it in the body directly), and whether the four spaces survive. Check both with `agent-desktop snapshot --surface menu-bar-extras`.
+- When the name prompt is open, the target is the workspace being named, so its Delete… is enabled (`deleteDestination` returns its previous).

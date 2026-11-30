@@ -7,7 +7,7 @@
    - **Built-in:** its name, fixed, with "The Mac's own panel is always Built-in, in every profile."
    - **Named:** a name field that renames it (Issue 03), its model (`AW2724HF`), `Main display` when it is, an info button whose help is the UUID, and Copy UUID.
    - **Unnamed:** Name This Display… (today's slot rule dialog, prefilled), its model, the info button and Copy UUID.
-3. **Saved arrangement for <combination>.** One row per display: its name and the workspace it shows there. The footer says `Saved <time>. koko also saves it when it quits.` and offers Apply and Replace with Current, each asking first as today. When nothing is saved: `Nothing saved for these displays yet.` and Save Current Arrangement.
+3. **Saved arrangement for <combination>.** One row per display: its name and the workspace it shows there. The footer says `Saved <time>. koko also saves it when it quits.` and offers Apply (at once, as today), Replace with Current and Remove… (each asking first, as today). When nothing is saved: `Nothing saved for these displays yet.` and Save Current Arrangement.
 4. **Other saved arrangements (n).** Collapsed. Each row has its combination, its display and workspace pairs, and Remove… (asks first).
 5. **Preferred displays.** One row: "When nothing is saved, a display that arrives shows a hidden workspace that prefers it. Each workspace sets its own on the Workspaces page." and Show Workspaces.
 6. **Profiles (n).** Collapsed. Each profile with its count of named displays and Remove… (asks first, as today), then Add Profile….
