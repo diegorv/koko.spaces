@@ -92,7 +92,7 @@ package struct SlotRule: Codable, Equatable, Sendable {
     }
 
     /// The index in `rules` of the rule `display` matches: by UUID first, then by name.
-    private static func rule(for display: Display, in rules: [SlotRule]) -> Int? {
+    package static func rule(for display: Display, in rules: [SlotRule]) -> Int? {
         if let byUUID = rules.firstIndex(where: { $0.uuids.contains(display.id.uuid) }) { return byUUID }
         guard let name = display.name, !name.isEmpty else { return nil }
         return rules.firstIndex { rule in

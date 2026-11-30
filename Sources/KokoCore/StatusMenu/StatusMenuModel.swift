@@ -72,7 +72,7 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// without asking, since a menu has no room for a dialog. Disabled
         /// with no active profile.
         case saveArrangement(title: String, isEnabled: Bool)
-        /// "Profiles…", which opens the Settings window's Profiles page.
+        /// "Profiles…", which opens the Settings window's Displays page.
         case profiles
         /// "Rename “Code”…", which opens the name prompt for the workspace
         /// shown on the target display (story 73), the one its title names;

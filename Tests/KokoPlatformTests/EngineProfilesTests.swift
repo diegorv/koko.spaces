@@ -428,7 +428,7 @@ struct EngineProfilesTests {
                 DisplayProfile(name: "pessoal", rules: [SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
             ])
         #expect(engine.state.slots == [macBook.id: "built-in", display.id: "externo 01"])
-        #expect(windowModel(of: engine).connectedDisplays.map(\.slot) == ["built-in", "externo 01"])
+        #expect(windowModel(of: engine).connectedDisplays.map(\.kind) == [.builtIn, .named(slot: "externo 01")])
         _ = try await run(["display-rule", "remove", "pessoal", "externo 01"], on: engine)
         _ = try await run(["display-rule", "add", "pessoal", "externo 01", "--name", "AW2724HF"], on: engine)
         #expect(try onDisk().profiles == byWindow)
@@ -450,7 +450,8 @@ struct EngineProfilesTests {
 
         #expect(try onDisk().profiles == [DisplayProfile(name: "pessoal")])
         #expect(engine.state.slots == [macBook.id: "built-in"])
-        #expect(windowModel(of: engine).connectedDisplays.map(\.slot) == ["built-in", "unclassified"])
+        #expect(windowModel(of: engine).connectedDisplays.map(\.name) == ["Built-in", "AW2724HF"])
+        #expect(windowModel(of: engine).connectedDisplays.last?.nameAction != nil)
     }
 
     @Test(.timeLimit(.minutes(1)))

@@ -382,9 +382,9 @@ struct WorkspacesPageView: View {
     }
 }
 
-/// The workspace's name field: a rename is sent on Return and when the
-/// field loses focus, only when the text changed.
-private struct NameField: View {
+/// A name field, the workspace's or a display's: a rename is sent on
+/// Return and when the field loses focus, only when the text changed.
+struct NameField: View {
     let name: String
     let rename: (String) -> Void
 

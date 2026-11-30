@@ -297,6 +297,38 @@ struct EngineArrangementTests {
         #expect(engine.state.savedArrangement == rekeyed)
     }
 
+    /// The Settings window's model of the Engine's state and settings now.
+    private func windowModel(of engine: Engine) -> SettingsWindowModel {
+        SettingsWindowModel(
+            loginItem: .notRegistered, version: AppVersion(shortVersion: "0.4.0", build: "57"), state: engine.state,
+            workspaces: engine.state.workspaces, connectedDisplays: engine.state.displaysInReadingOrder,
+            profiles: engine.settings.profiles, activeProfile: engine.settings.activeProfile,
+            arrangements: CommandReply.ArrangementsListing(state: engine.state))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `renaming the DELL in the Displays page's name field changes its slot and its saved arrangement row follows`()
+        async throws
+    {
+        let engine = await launchedEngine()
+        defer { engine.finish() }
+        _ = try await mutation(["arrangement", "save"], on: engine)
+        let item = try #require(windowModel(of: engine).connectedDisplays.first { $0.id == dell.id })
+        guard case .named(let slot) = item.kind else {
+            Issue.record("the DELL reads \(item.kind)")
+            return
+        }
+
+        #expect(await engine.changeProfile(.renameRule(profile: "trabalho", slot: slot, to: "Mesa")) == nil)
+
+        #expect(engine.state.slots[dell.id] == "Mesa")
+        let model = windowModel(of: engine)
+        #expect(model.connectedDisplays.map(\.name) == ["Built-in", "Mesa"])
+        #expect(model.currentArrangement.isSaved)
+        #expect(model.currentArrangement.heading == "Saved arrangement for Built-in + Mesa")
+        #expect(model.currentArrangement.shown.map(\.display) == ["Built-in", "Mesa"])
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func `the menu's Save Arrangement writes what the window's Save writes and announces it on the HUD`() async throws {
         let hud = FakeHUD()

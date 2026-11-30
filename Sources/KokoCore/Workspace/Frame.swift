@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// A rectangle in the core's one coordinate space (SW-41): global, origin at
 /// the main display's top-left, y growing downward.
-package struct Frame: Codable, Equatable, Sendable {
+package struct Frame: Codable, Hashable, Sendable {
     package var x: Double
     package var y: Double
     package var width: Double

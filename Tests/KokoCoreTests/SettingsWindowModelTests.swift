@@ -35,29 +35,21 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.barTopInsetTitle == "Bar top inset (points)")
     }
 
-    @Test func `the sidebar lists the pages in order, each with its title and symbol, Workspaces second`() {
-        #expect(
-            SettingsWindowModel.Page.allCases == [.general, .workspaces, .hotkeys, .displays, .profiles, .appearance])
+    @Test func `the sidebar lists the pages in order, each with its title and symbol, and has no Profiles page`() {
+        #expect(SettingsWindowModel.Page.allCases == [.general, .workspaces, .displays, .hotkeys, .appearance])
         #expect(
             SettingsWindowModel.Page.allCases.map(\.title) == [
-                "General", "Workspaces", "Hotkeys", "Displays", "Profiles", "Appearance",
+                "General", "Workspaces", "Displays", "Hotkeys", "Appearance",
             ])
         #expect(
             SettingsWindowModel.Page.allCases.map(\.symbol) == [
-                "gearshape", "rectangle.stack", "keyboard", "display.2", "person.crop.rectangle.stack", "paintbrush",
+                "gearshape", "rectangle.stack", "display.2", "keyboard", "paintbrush",
             ])
     }
 
-    @Test func `only the Profiles page has a note under its title, so the Displays page has no preferred rows' header`()
-    {
-        #expect(SettingsWindowModel.Page.profiles.note == SettingsWindowModel.profilesNote)
-        #expect(SettingsWindowModel.Page.allCases.filter { $0.note != nil } == [.profiles])
-    }
-
-    @Test func `the switch, send and zone rows carry their hints and the Hotkeys page has no note`() {
+    @Test func `the switch, send and zone rows carry their hints`() {
         let model = SettingsWindowModel(loginItem: .notRegistered, version: version)
 
-        #expect(SettingsWindowModel.Page.hotkeys.note == nil)
         #expect(model.hotkeys.filter { $0.row.hint != nil }.map(\.row) == [.switchFamily, .sendFamily, .zoneFamily])
         #expect(HotkeyRow.switchFamily.hint == "Digits 1–9 · click to change the modifiers")
         #expect(HotkeyRow.sendFamily.hint == "Digits 1–9 · click to change the modifiers")
@@ -184,9 +176,10 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.restoreAppearanceConfirmTitle == "Restore Defaults")
     }
 
-    // MARK: Profiles
+    // MARK: Profile
 
-    @Test func `the profiles page lists every profile in the order added with its rule count, and the active one`() {
+    @Test
+    func `the Profiles section lists every profile in the order added with its named displays, and the active one`() {
         let profiles = [
             DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")]),
             DisplayProfile(name: "casa"),
@@ -208,10 +201,12 @@ struct SettingsWindowModelTests {
                 SettingsWindowModel.ProfileItem(name: "casa", ruleCount: 0),
                 SettingsWindowModel.ProfileItem(name: "pessoal", ruleCount: 2),
             ])
-        #expect(active.profiles.map(\.rulesTitle) == ["1 slot rule", "No slot rules", "2 slot rules"])
+        #expect(active.profiles.map(\.rulesTitle) == ["1 named display", "No named displays", "2 named displays"])
+        #expect(active.profilesTitle == "Profiles (3)")
         #expect(active.activeProfile == "casa")
         #expect(none.activeProfile == nil)
         #expect(empty.profiles == [])
+        #expect(empty.profilesTitle == "Profiles (0)")
     }
 
     @Test func `an active profile no profile has reads as none active`() {
@@ -222,18 +217,14 @@ struct SettingsWindowModelTests {
         #expect(model.activeProfile == nil)
     }
 
-    @Test func `the profiles page's texts`() {
-        #expect(
-            SettingsWindowModel.profilesNote
-                == "The connected displays choose the active profile when they change; choosing one here sets it until then. Its slot rules name the displays."
-        )
-        #expect(SettingsWindowModel.activeProfileTitle == "Active profile")
-        #expect(SettingsWindowModel.noActiveProfilePickerTitle == "No active profile")
-        #expect(SettingsWindowModel.profilesEmptyNote == "No profiles yet. Add one to name your displays by slot.")
+    @Test func `the profile section's texts`() {
+        #expect(SettingsWindowModel.profilePickerTitle == "Profile")
+        #expect(SettingsWindowModel.noActiveProfilePickerTitle == "None")
         #expect(SettingsWindowModel.addProfileTitle == "Add Profile…")
         #expect(SettingsWindowModel.newProfileTitle == "New Profile")
         #expect(SettingsWindowModel.profileNamePrompt == "Profile name")
         #expect(SettingsWindowModel.addProfileButtonTitle == "Add")
+        #expect(SettingsWindowModel.removeRowTitle == "Remove…")
         #expect(SettingsWindowModel.removeProfileButtonTitle == "Remove")
         #expect(SettingsWindowModel.removeProfileLabel("casa") == "Remove casa")
         #expect(SettingsWindowModel.removeProfileQuestion("casa") == "Remove the profile casa?")
@@ -247,32 +238,6 @@ struct SettingsWindowModelTests {
         #expect(!SettingsWindowModel.canAddProfile(named: ""))
         #expect(!SettingsWindowModel.canAddProfile(named: "  \n"))
         #expect(SettingsWindowModel.canAddProfile(named: " casa "))
-    }
-
-    @Test func `the profiles page lists the active profile's slot rules in order, and says when none is active`() {
-        let trabalho = DisplayProfile(
-            name: "trabalho",
-            rules: [
-                SlotRule(slot: "externo 01", nameContains: "DELL"),
-                SlotRule(slot: "externo 02", nameContains: "Portable", uuids: ["AAAA", "BBBB"]),
-            ])
-        let profiles = [
-            DisplayProfile(name: "casa", rules: [SlotRule(slot: "externo 01", nameContains: "LG")]), trabalho,
-        ]
-
-        let active = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, profiles: profiles, activeProfile: "trabalho")
-        let none = SettingsWindowModel(loginItem: .notRegistered, version: version, profiles: profiles)
-
-        #expect(active.slotRulesTitle == "Slots in profile trabalho")
-        #expect(
-            active.slotRules == [
-                SettingsWindowModel.SlotRuleItem(slot: "externo 01", match: "name contains DELL"),
-                SettingsWindowModel.SlotRuleItem(
-                    slot: "externo 02", match: "name contains Portable, or UUID AAAA, BBBB"),
-            ])
-        #expect(none.slotRulesTitle == "No active profile")
-        #expect(none.slotRules == [])
     }
 
     @Test func `the appearance page groups its rows under headers`() {
@@ -298,14 +263,79 @@ struct SettingsWindowModelTests {
         return Fixtures.launchedState(displays: named).displaysInReadingOrder
     }
 
+    /// The owner's desk on fixture B with `home` active: the AW2724HF, main,
+    /// named `Alienware` and showing Workspace 2, over the MacBook showing
+    /// Workspace 5, with `Alienware,built-in` saved showing the same.
+    private func homeOnB(profile: DisplayProfile? = nil) throws -> SettingsWindowModel {
+        var state = Fixtures.launchedState(displays: Self.named(Fixtures.arrangementB))
+        for number in 3...5 {
+            state.workspaces.append(workspace(id: number + 10, number: number, name: "Workspace \(number)"))
+        }
+        let two = try #require(state.workspaces.first { $0.number == 2 })
+        state.desk.shown[Fixtures.externalID] = two.id
+        state.desk.shown[Fixtures.macBookID] = WorkspaceID(rawValue: 15)
+        let entry = CommandReply.SavedArrangementEntry(
+            profile: "home", combination: "Alienware,built-in",
+            shown: ["Alienware": two.id.rawValue, "built-in": 15], workspaces: [two.id.rawValue, 15],
+            savedAt: Fixtures.savedAt)
+        return SettingsWindowModel(
+            loginItem: .notRegistered, version: version, state: state, workspaces: state.workspaces,
+            connectedDisplays: state.displaysInReadingOrder, profiles: [profile ?? home], activeProfile: "home",
+            arrangements: CommandReply.ArrangementsListing(
+                active: "home", combination: "Alienware,built-in", arrangements: [entry]))
+    }
+
+    @Test
+    func `with home active the page says Alienware chose it, draws both displays and lists their saved arrangement`()
+        throws
+    {
+        let model = try homeOnB()
+
+        #expect(model.profileReason == "Chosen by the connected displays: Alienware is connected.")
+        #expect(
+            model.profileFooter
+                == "Display names, saved arrangements and preferred displays on this page belong to profile home.")
+        #expect(
+            model.connectedDisplays == [
+                SettingsWindowModel.ConnectedDisplayItem(
+                    id: Fixtures.externalID, name: "Alienware", model: "AW2724HF", kind: .named(slot: "Alienware"),
+                    isMain: true, frame: Fixtures.arrangementB[0].frame, workspace: "Workspace 2",
+                    uuid: Fixtures.externalID.uuid),
+                SettingsWindowModel.ConnectedDisplayItem(
+                    id: Fixtures.macBookID, name: "Built-in", model: Self.panelName, kind: .builtIn, isMain: false,
+                    frame: Fixtures.arrangementB[1].frame, workspace: "Workspace 5", uuid: nil),
+            ])
+        let current = model.currentArrangement
+        #expect(current.heading == "Saved arrangement for Alienware + Built-in")
+        #expect(current.isSaved)
+        #expect(
+            current.shown == [
+                SettingsWindowModel.ShownRow(display: "Alienware", workspace: "Workspace 2"),
+                SettingsWindowModel.ShownRow(display: "Built-in", workspace: "Workspace 5"),
+            ])
+        #expect(
+            current.savedLine == SavedArrangement.savedTimeText(Fixtures.savedAt)
+                + ". koko also saves it when it quits.")
+        #expect(model.savedArrangements == [])
+    }
+
+    @Test func `with no connected display named by the active profile, the profile reads as kept from before`() throws {
+        let model = try homeOnB(
+            profile: DisplayProfile(name: "home", rules: [SlotRule(slot: "Mesa", nameContains: "DELL")]))
+
+        #expect(model.profileReason == "Kept from before: no connected display chooses another profile.")
+    }
+
     @Test(arguments: [
         (
             Fixtures.arrangementA,
             [
                 SettingsWindowModel.ConnectedDisplayItem(
-                    id: Fixtures.macBookID, name: panelName, slot: "built-in", isMain: true, uuid: nil),
+                    id: Fixtures.macBookID, name: "Built-in", model: panelName, kind: .builtIn, isMain: true,
+                    frame: Fixtures.arrangementA[0].frame, workspace: "Workspace 1", uuid: nil),
                 .init(
-                    id: Fixtures.externalID, name: "AW2724HF", slot: "externo 01", isMain: false,
+                    id: Fixtures.externalID, name: "externo 01", model: "AW2724HF", kind: .named(slot: "externo 01"),
+                    isMain: false, frame: Fixtures.arrangementA[1].frame, workspace: "Workspace 2",
                     uuid: Fixtures.externalID.uuid),
             ]
         ),
@@ -313,40 +343,84 @@ struct SettingsWindowModelTests {
             Fixtures.arrangementB,
             [
                 .init(
-                    id: Fixtures.externalID, name: "AW2724HF", slot: "externo 01", isMain: true,
+                    id: Fixtures.externalID, name: "externo 01", model: "AW2724HF", kind: .named(slot: "externo 01"),
+                    isMain: true, frame: Fixtures.arrangementB[0].frame, workspace: "Workspace 1",
                     uuid: Fixtures.externalID.uuid),
-                .init(id: Fixtures.macBookID, name: panelName, slot: "built-in", isMain: false, uuid: nil),
+                .init(
+                    id: Fixtures.macBookID, name: "Built-in", model: panelName, kind: .builtIn, isMain: false,
+                    frame: Fixtures.arrangementB[1].frame, workspace: "Workspace 2", uuid: nil),
             ]
         ),
     ])
-    func `the connected displays read in reading order with each name, slot in the active profile and main`(
+    func `the connected displays read in reading order with each name, model, kind, frame and shown workspace`(
         displays: [Display], rows: [SettingsWindowModel.ConnectedDisplayItem]
     ) {
+        let state = Fixtures.launchedState(displays: Self.named(displays))
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(displays),
-            profiles: [pessoal], activeProfile: "pessoal")
+            loginItem: .notRegistered, version: version, state: state,
+            connectedDisplays: state.displaysInReadingOrder, profiles: [pessoal], activeProfile: "pessoal")
 
         #expect(model.connectedDisplays == rows)
-        #expect(model.connectedDisplaysFooter == nil)
     }
 
-    @Test func `with no active profile an external display is unclassified and the footer names the Profiles page`() {
+    @Test func `two monitors on one rule keep the rule's own slot to rename, each named by its numbered slot`() {
+        let frame = Frame(x: 1470, y: 0, width: 1920, height: 1080)
+        var second = Display(
+            id: DisplayID(uuid: "AAAAAAAA-0000-4000-8000-000000000001", index: 0), frame: frame,
+            visibleFrame: frame, isMain: false)
+        second.name = "AW2724HF"
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version,
+            connectedDisplays: Self.named(Fixtures.arrangementA) + [second], profiles: [pessoal],
+            activeProfile: "pessoal")
+
+        #expect(model.connectedDisplays.map(\.name) == ["Built-in", "externo 01#0", "externo 01#1"])
+        #expect(
+            model.connectedDisplays.map(\.kind) == [
+                .builtIn, .named(slot: "externo 01"), .named(slot: "externo 01"),
+            ])
+    }
+
+    @Test
+    func `an unnamed AW2724HF offers Name This Display, the built-in panel no name control, and no text has a UUID`() {
+        let entry = CommandReply.SavedArrangementEntry(
+            profile: "casa", combination: "\(Fixtures.externalID.key),built-in",
+            shown: [Fixtures.externalID.key: 2, "built-in": 1], workspaces: [1, 2])
+        let state = Fixtures.launchedState(displays: Self.named(Fixtures.arrangementA))
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, state: state, workspaces: state.workspaces,
+            connectedDisplays: state.displaysInReadingOrder, profiles: [DisplayProfile(name: "casa")],
+            activeProfile: "casa",
+            arrangements: CommandReply.ArrangementsListing(
+                active: "casa", combination: "\(Fixtures.externalID.key),built-in", arrangements: [entry]))
+
+        #expect(
+            model.connectedDisplays.map(\.kind) == [
+                .builtIn,
+                .unnamed(
+                    SettingsWindowModel.NameDisplayAction(
+                        suggestedSlot: "externo 01", nameText: "AW2724HF", disabledReason: nil)),
+            ])
+        #expect(model.connectedDisplays.map(\.name) == ["Built-in", "AW2724HF"])
+        #expect(model.connectedDisplays.map(\.uuid) == [nil, Fixtures.externalID.uuid])
+        let current = model.currentArrangement
+        let texts =
+            model.connectedDisplays.flatMap { [$0.name, $0.model, $0.workspace].compactMap { $0 } }
+            + [current.heading, current.savedLine ?? ""] + current.shown.flatMap { [$0.display, $0.workspace] }
+            + [model.profileReason ?? "", model.profileFooter]
+        #expect(texts.filter { $0.localizedCaseInsensitiveContains(Fixtures.externalID.uuid) } == [])
+        #expect(current.heading == "Saved arrangement for Built-in + AW2724HF")
+    }
+
+    @Test func `with no active profile the AW2724HF is unnamed and the footer says to choose a profile`() {
         let model = SettingsWindowModel(
             loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
             profiles: [pessoal])
 
-        #expect(model.connectedDisplays.map(\.slot) == ["built-in", "unclassified"])
-        #expect(
-            model.connectedDisplaysFooter == "No active profile. Choose one on the Profiles page to name a display.")
-    }
-
-    @Test func `an unclassified display's row carries its UUID to copy and the built-in panel's carries none`() {
-        let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
-            profiles: [DisplayProfile(name: "casa")], activeProfile: "casa")
-
-        #expect(model.connectedDisplays.map(\.slot) == ["built-in", "unclassified"])
-        #expect(model.connectedDisplays.map(\.uuid) == [nil, "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"])
+        #expect(model.connectedDisplays.map(\.name) == ["Built-in", "AW2724HF"])
+        #expect(model.connectedDisplays.last?.nameAction != nil)
+        #expect(model.profileReason == nil)
+        #expect(model.profileFooter == "No active profile. Choose one in the Profile picker above.")
     }
 
     @Test func `a display macOS has not named yet reads Unnamed display, never its key`() {
@@ -354,17 +428,27 @@ struct SettingsWindowModelTests {
             loginItem: .notRegistered, version: version, connectedDisplays: [Fixtures.arrangementA[1]])
 
         #expect(model.connectedDisplays.map(\.name) == ["Unnamed display"])
+        #expect(model.connectedDisplays.map(\.model) == [nil])
     }
 
     @Test func `the connected displays section's texts`() {
-        #expect(SettingsWindowModel.connectedDisplaysTitle == "Connected displays")
-        #expect(SettingsWindowModel.mainDisplayTitle == "Main")
+        #expect(SettingsWindowModel.connectedDisplaysTitle == "Connected now")
+        #expect(SettingsWindowModel.mainDisplayTitle == "Main display")
         #expect(SettingsWindowModel.copyUUIDTitle == "Copy UUID")
+        #expect(SettingsWindowModel.builtInNote == "The Mac's own panel is always Built-in, in every profile.")
+        #expect(SettingsWindowModel.notNamedTitle == "Not named in this profile")
+        #expect(SettingsWindowModel.removeNameTitle == "Remove Name…")
+        #expect(SettingsWindowModel.preferredDisplaysTitle == "Preferred displays")
+        #expect(
+            SettingsWindowModel.preferredDisplaysNote
+                == "When nothing is saved, a display that arrives shows a hidden workspace that prefers it. Each workspace sets its own on the Workspaces page."
+        )
+        #expect(SettingsWindowModel.showWorkspacesTitle == "Show Workspaces")
     }
 
-    // MARK: Slot rules editing
+    // MARK: Naming a display
 
-    @Test func `an unclassified AW2724HF offers to be named externo 01 by its name, and a ruled one offers nothing`() {
+    @Test func `an unnamed AW2724HF offers to be named externo 01 by its name, and a named one offers nothing`() {
         let unruled = SettingsWindowModel(
             loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
             profiles: [DisplayProfile(name: "pessoal")], activeProfile: "pessoal")
@@ -381,19 +465,27 @@ struct SettingsWindowModelTests {
         #expect(ruled.connectedDisplays.map(\.nameAction) == [nil, nil])
     }
 
-    @Test func `with no active profile the AW2724HF's name action is disabled with its reason`() {
+    @Test func `with no active profile the name and arrangement controls are disabled with the reason`() {
         let model = SettingsWindowModel(
             loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
-            profiles: [pessoal])
+            profiles: [pessoal],
+            arrangements: CommandReply.ArrangementsListing(
+                active: nil, combination: "\(Fixtures.externalID.key),built-in",
+                arrangements: [saved("pessoal", both)]))
+        let current = model.currentArrangement
 
         #expect(
             model.connectedDisplays.last?.nameAction
                 == SettingsWindowModel.NameDisplayAction(
                     suggestedSlot: "externo 01", nameText: "AW2724HF",
                     disabledReason: SettingsWindowModel.noActiveProfileReason))
+        #expect(!current.canSave)
+        #expect(!current.canApply)
+        #expect(!current.canRemove)
+        #expect(current.disabledReason == SettingsWindowModel.noActiveProfileReason)
+        #expect(model.savedArrangements == [])
         #expect(
-            SettingsWindowModel.noActiveProfileReason
-                == "No active profile. Choose one on the Profiles page to name a display.")
+            SettingsWindowModel.noActiveProfileReason == "No active profile. Choose one in the Profile picker above.")
     }
 
     @Test func `the suggested slot is the first externo number the active profile has no rule for`() {
@@ -442,14 +534,12 @@ struct SettingsWindowModelTests {
 
     @Test func `the slot rules editing texts`() {
         #expect(SettingsWindowModel.nameDisplayTitle == "Name This Display…")
-        #expect(SettingsWindowModel.addRuleTitle == "Add Rule…")
         #expect(SettingsWindowModel.newRuleTitle == "New Slot Rule")
         #expect(SettingsWindowModel.slotPrompt == "Slot")
         #expect(SettingsWindowModel.matchByTitle == "Match by")
         #expect(SettingsWindowModel.matchByNameTitle == "Name contains")
         #expect(SettingsWindowModel.matchByUUIDTitle == "UUID")
         #expect(SettingsWindowModel.addRuleButtonTitle == "Add")
-        #expect(SettingsWindowModel.removeRuleLabel("externo 01") == "Remove externo 01")
     }
 
     @Test func `removing a slot rule asks first, saying the preferences stay`() {
@@ -798,7 +888,7 @@ struct SettingsWindowModelTests {
         #expect(pickers.allSatisfy { $0?.slots == [nil] })
         #expect(
             SettingsWindowModel.noActivePreferenceReason
-                == "No active profile. Choose one on the Profiles page to set a preferred slot.")
+                == "No active profile. Choose one on the Displays page to set a preferred display.")
     }
 
     // MARK: Saved arrangements
@@ -820,29 +910,31 @@ struct SettingsWindowModelTests {
             arrangements: CommandReply.ArrangementsListing(active: active, combination: both, arrangements: entries))
     }
 
-    @Test func `with pessoal active and nothing saved the section shows the combination, Not saved, and only Save`() {
+    @Test func `with pessoal active and nothing saved the section says so and offers only Save`() {
         let current = arrangementsModel(active: "pessoal", entries: [saved("casa", both)]).currentArrangement
 
         #expect(current.combination == both)
         #expect(current.title == "Built-in + externo 01")
-        #expect(current.status == "Not saved")
+        #expect(current.heading == "Saved arrangement for Built-in + externo 01")
+        #expect(!current.isSaved)
         #expect(current.canSave)
         #expect(!current.canApply)
         #expect(!current.canRemove)
         #expect(current.disabledReason == nil)
+        #expect(SettingsWindowModel.nothingSavedNote == "Nothing saved for these displays yet.")
     }
 
-    @Test func `with the connected combination saved in pessoal the section says Saved and enables all three`() {
+    @Test func `with the connected combination saved in pessoal the section enables Apply, Replace and Remove`() {
         let current = arrangementsModel(active: "pessoal", entries: [saved("pessoal", both)]).currentArrangement
 
         #expect(current.combination == both)
-        #expect(current.status == "Saved")
+        #expect(current.isSaved)
         #expect(current.canSave)
         #expect(current.canApply)
         #expect(current.canRemove)
     }
 
-    @Test func `the list has one row per other combination the active profile saved, and none of another profile's`() {
+    @Test func `other saved arrangements list only the combinations not connected, none of another profile's`() {
         let model = arrangementsModel(
             active: "pessoal",
             entries: [
@@ -853,6 +945,7 @@ struct SettingsWindowModelTests {
             model.savedArrangements == [
                 SettingsWindowModel.SavedArrangementItem(combination: "externo 01", title: "externo 01", shown: [])
             ])
+        #expect(model.otherArrangementsTitle == "Other saved arrangements (1)")
         #expect(arrangementsModel(active: "casa", entries: [saved("pessoal", both)]).savedArrangements == [])
     }
 
@@ -869,7 +962,7 @@ struct SettingsWindowModelTests {
                 active: "home", combination: combination, arrangements: entries))
     }
 
-    @Test func `the connected combination's saved arrangement is the top row's subtitle and is not listed again`() {
+    @Test func `the connected combination's saved arrangement is the section's rows and is not listed again`() {
         let entries = [
             CommandReply.SavedArrangementEntry(
                 profile: "home", combination: "Alienware", shown: ["Alienware": 20], workspaces: [20],
@@ -879,21 +972,32 @@ struct SettingsWindowModelTests {
 
         let model = homeModel(entries, workspaces: [workspace(id: 20, number: 2, name: "Workspace 2")])
 
-        #expect(model.currentArrangement.status == "Saved")
-        #expect(model.currentArrangement.shown == ["Alienware: Workspace 2"])
-        let savedLine =
+        #expect(model.currentArrangement.isSaved)
+        #expect(
+            model.currentArrangement.shown == [
+                SettingsWindowModel.ShownRow(display: "Alienware", workspace: "Workspace 2")
+            ])
+        let savedTime =
             "Saved " + DateFormatter.localizedString(from: Fixtures.savedAt, dateStyle: .medium, timeStyle: .short)
-        #expect(model.currentArrangement.savedLine == savedLine)
+        #expect(model.currentArrangement.savedLine == savedTime + ". koko also saves it when it quits.")
         #expect(model.savedArrangements.map(\.combination) == ["Alienware,built-in"])
     }
 
-    @Test func `with the connected combination not saved the top row has no subtitle and every saved one is listed`() {
+    @Test func `a save from before saves were stamped reads Saved with no time`() {
+        let model = homeModel([saved("home", "Alienware")])
+
+        #expect(model.currentArrangement.savedLine == "Saved. koko also saves it when it quits.")
+        #expect(SavedArrangement.savedTimeText(nil) == "Saved")
+    }
+
+    @Test func `with the connected combination not saved the section has no rows and every saved one is listed`() {
         let model = homeModel([saved("home", "Alienware,built-in"), saved("home", "built-in")])
 
-        #expect(model.currentArrangement.status == "Not saved")
+        #expect(!model.currentArrangement.isSaved)
         #expect(model.currentArrangement.shown == [])
         #expect(model.currentArrangement.savedLine == nil)
         #expect(model.savedArrangements.map(\.combination) == ["Alienware,built-in", "built-in"])
+        #expect(model.otherArrangementsTitle == "Other saved arrangements (2)")
     }
 
     /// The rows of `home` with `Alienware,built-in` saved showing the
@@ -910,19 +1014,31 @@ struct SettingsWindowModelTests {
         Workspace(id: WorkspaceID(rawValue: id), number: number, name: name, arrangements: [:])
     }
 
-    @Test func `a saved arrangement's row lists the workspace each slot shows, in the combination's order`() {
+    @Test func `a saved arrangement's row lists the workspace each display shows, in the combination's order`() {
         let rows = homeRows([
             workspace(id: 10, number: 1, name: "Workspace 1"), workspace(id: 14, number: 5, name: "Workspace 5"),
         ])
 
         #expect(rows.map(\.title) == ["Alienware + Built-in"])
-        #expect(rows.map(\.shown) == [["Alienware: Workspace 1", "Built-in: Workspace 5"]])
+        #expect(
+            rows.map(\.shown) == [
+                [
+                    SettingsWindowModel.ShownRow(display: "Alienware", workspace: "Workspace 1"),
+                    SettingsWindowModel.ShownRow(display: "Built-in", workspace: "Workspace 5"),
+                ]
+            ])
     }
 
     @Test func `a row reads a workspace's title now, and one deleted since as deleted workspace`() {
         let rows = homeRows([workspace(id: 10, number: 1, name: "Code")])
 
-        #expect(rows.map(\.shown) == [["Alienware: 1 · Code", "Built-in: deleted workspace"]])
+        #expect(
+            rows.map(\.shown) == [
+                [
+                    SettingsWindowModel.ShownRow(display: "Alienware", workspace: "1 · Code"),
+                    SettingsWindowModel.ShownRow(display: "Built-in", workspace: "deleted workspace"),
+                ]
+            ])
         #expect(SettingsWindowModel.deletedWorkspaceTitle == "deleted workspace")
     }
 
@@ -938,39 +1054,18 @@ struct SettingsWindowModelTests {
             arrangements: CommandReply.ArrangementsListing(active: "pessoal", combination: both, arrangements: [entry]))
 
         #expect(model.currentArrangement.title == "externo 01 + Built-in")
-        #expect(model.currentArrangement.shown == ["externo 01: Workspace 1", "Built-in: Workspace 5"])
-    }
-
-    @Test func `a saved arrangement with a time has a Saved line in medium date and short time, one without none`() {
-        let entries = [
-            CommandReply.SavedArrangementEntry(
-                profile: "pessoal", combination: "externo 01", shown: [:], workspaces: [], savedAt: Fixtures.savedAt),
-            saved("pessoal", "built-in"),
-        ]
-
-        let rows = arrangementsModel(active: "pessoal", entries: entries).savedArrangements
-
         #expect(
-            rows.map(\.savedLine) == [
-                "Saved " + DateFormatter.localizedString(from: Fixtures.savedAt, dateStyle: .medium, timeStyle: .short),
-                nil,
+            model.currentArrangement.shown == [
+                SettingsWindowModel.ShownRow(display: "externo 01", workspace: "Workspace 1"),
+                SettingsWindowModel.ShownRow(display: "Built-in", workspace: "Workspace 5"),
             ])
     }
 
-    @Test func `with no active profile the section's buttons are disabled with its reason and it lists nothing`() {
-        let model = arrangementsModel(active: nil, entries: [saved("pessoal", both)])
-        let current = model.currentArrangement
-
-        #expect(current.combination == both)
-        #expect(current.status == "Not saved")
-        #expect(!current.canSave)
-        #expect(!current.canApply)
-        #expect(!current.canRemove)
-        #expect(current.disabledReason == SettingsWindowModel.noActiveArrangementReason)
-        #expect(model.savedArrangements == [])
+    @Test func `the save time reads in medium date and short time`() {
         #expect(
-            SettingsWindowModel.noActiveArrangementReason
-                == "No active profile. Choose one in the picker above.")
+            SavedArrangement.savedTimeText(Fixtures.savedAt)
+                == "Saved "
+                + DateFormatter.localizedString(from: Fixtures.savedAt, dateStyle: .medium, timeStyle: .short))
     }
 
     @Test func `with no active profile no text the window shows names a koko command`() {
@@ -978,21 +1073,20 @@ struct SettingsWindowModelTests {
             loginItem: .notRegistered, version: version, state: numbered([1]),
             connectedDisplays: Self.named(Fixtures.arrangementA),
             profiles: [pessoal])
-        let notes = SettingsWindowModel.Page.allCases.compactMap(\.note)
         let reasons =
             model.workspaceItems.compactMap { $0.preferred?.disabledReason }
             + model.connectedDisplays.compactMap { $0.nameAction?.disabledReason }
-        let footers = [model.connectedDisplaysFooter, model.currentArrangement.disabledReason].compactMap { $0 }
-        let texts = notes + reasons + footers + [model.slotRulesTitle]
+        let footers = [model.profileFooter, model.currentArrangement.disabledReason].compactMap { $0 }
+        let texts = reasons + footers
 
         #expect(footers.count == 2)
         #expect(texts.filter { $0.contains("koko ") } == [])
     }
 
     @Test func `the saved arrangements texts`() {
-        #expect(SettingsWindowModel.savedArrangementsTitle == "Saved arrangements")
         #expect(SettingsWindowModel.saveArrangementTitle == "Save Current Arrangement")
         #expect(SettingsWindowModel.applyArrangementTitle == "Apply")
+        #expect(SettingsWindowModel.replaceWithCurrentTitle == "Replace with Current")
         #expect(SettingsWindowModel.removeArrangementTitle == "Remove")
         #expect(SettingsWindowModel.removeArrangementLabel("externo 01") == "Remove externo 01")
         #expect(

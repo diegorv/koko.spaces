@@ -68,6 +68,14 @@ package struct SavedArrangement: Codable, Equatable, Sendable {
         return result
     }
 
+    /// `Saved <date and time>`, in the system's medium date and short time
+    /// style and the local time zone; `Saved` alone for a save from before
+    /// saves were stamped (`savedAt` nil).
+    package static func savedTimeText(_ savedAt: Date?) -> String {
+        guard let savedAt else { return "Saved" }
+        return "Saved " + DateFormatter.localizedString(from: savedAt, dateStyle: .medium, timeStyle: .short)
+    }
+
     /// `savedAt` is an optional key holding an ISO 8601 UTC string, such
     /// as `2026-11-28T23:20:05Z`.
     package init(from decoder: any Decoder) throws {

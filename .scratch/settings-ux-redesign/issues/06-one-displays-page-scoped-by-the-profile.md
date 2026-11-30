@@ -16,7 +16,7 @@ The Profiles page goes. No row shows a UUID or a CLI command.
 
 **Blocked by:** 01, 03, 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -28,12 +28,14 @@ The Profiles page goes. No row shows a UUID or a CLI command.
 - Update `docs/spec/menu-bar-and-login.md`, `docs/spec/displays.md` (where they name the Profiles page), the glossary's **Settings window** entry and manual check 16 and the other checks that open Profiles.
 - No `E2E:` line: nothing moves on the desk by opening the page. Apply is the same event `koko arrangement apply` sends.
 
-- [ ] Test first: with `home` active, the AW2724HF named `Alienware` and the built-in panel connected, the page says `home` is chosen by `Alienware`, lists both displays with their frames and shown workspaces, and the saved arrangement `Alienware + Built-in` with `Workspace 2` and `Workspace 5`.
-- [ ] Test first: an unnamed external display offers Name This Display…, the built-in panel offers no name control, and no item carries a UUID in its text.
-- [ ] Test first: other saved arrangements list only the ones not connected, and the sidebar has no Profiles page.
-- [ ] Test first: with no active profile, the name and arrangement controls are disabled with the reason.
+- [x] Test first: with `home` active, the AW2724HF named `Alienware` and the built-in panel connected, the page says `home` is chosen by `Alienware`, lists both displays with their frames and shown workspaces, and the saved arrangement `Alienware + Built-in` with `Workspace 2` and `Workspace 5`.
+- [x] Test first: an unnamed external display offers Name This Display…, the built-in panel offers no name control, and no item carries a UUID in its text.
+- [x] Test first: other saved arrangements list only the ones not connected, and the sidebar has no Profiles page.
+- [x] Test first: with no active profile, the name and arrangement controls are disabled with the reason.
 - [ ] By hand, or with `agent-desktop`: renaming Alienware here changes the slot in `koko state`, and the saved arrangement row follows the new name.
-- [ ] Docs, the glossary and the manual checks updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] Docs, the glossary and the manual checks updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-30, branch `issue/06-one-displays-page-scoped-by-the-profile`: docs(settings-ux-redesign): re-check Issue 06 discovery against the worktree; feat: one Displays page scoped by the profile replaces the Profiles page; docs: the Displays page takes over the Profiles page in the specs, glossary and manual checks; docs(settings-ux-redesign): review Issue 06; refactor: drop the orphaned slot rule remove label and cite Displays evidence by symbol; docs(settings-ux-redesign): re-review Issue 06. Deliver: Review round 1 (claude): APPROVED, with one minor finding and one nit. Fixed both in this round, in commit aaed4a5f: 1. minor, fixed: `removeRuleLabel(_:)` in Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift was left unused once the slot rules rows were removed. I deleted it, along with its assertion in the SettingsWindowModelTests test "the slot rules editing texts". Remove Name… already reads out its own visible title, so it does not need a separate label. 2. nit, fixed (docs only): in the Displays page evidence in docs/spec/menu-bar-and-login.md, the stale SettingsWindowModel.swift line ranges are replaced with the symbol names `ConnectedDisplayItem`, `CurrentArrangementItem` and `profileReason`. The Resolution section is recorded in .scratch/settings-ux-redesign/work/06/review.md. Checks: the typecheck (`swift build --build-tests && scripts/lint.sh`) exited 0. `scripts/test-file.sh Tests/KokoCoreTests/SettingsWindowModelTests.swift` exited 0, with all 70 tests passing. Not checked: other stale line ranges on the same evidence line that the review did not name. I left them as they were. Tests: exit=0 at 0fa9723d (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/settings-ux-redesign/06-deliver.log). Reviews: round 1: APPROVED (.scratch/settings-ux-redesign/work/06/review.md, by claude); round 2: APPROVED (.scratch/settings-ux-redesign/work/06/review-2.md, by claude).

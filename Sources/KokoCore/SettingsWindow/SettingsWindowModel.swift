@@ -2,8 +2,8 @@ import Foundation
 
 /// What the Settings window shows: a pure projection of the login item
 /// status, koko's version, the hotkeys and those that failed to register,
-/// the workspaces with their app rules and preferred displays, the
-/// connected displays, the profiles and the saved arrangements, with the
+/// the workspaces with their app rules and preferred displays, the active
+/// profile, the connected displays, the profiles and the saved arrangements, with the
 /// window's pages and the titles and descriptions of its setting rows,
 /// which the view draws from the Engine's state and settings; a sibling of
 /// the status menu model.
@@ -27,11 +27,11 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// The workspaces as boxes, and the selected one's name, number,
         /// display, preferred display, windows, app rules and variants.
         case workspaces
-        case hotkeys
-        /// The connected displays.
+        /// The active profile, then what belongs to it: the connected
+        /// displays and their names, the saved arrangements, a pointer to the
+        /// preferred displays, and the profiles.
         case displays
-        /// The profiles, the active one, its slot rules and its saved arrangements.
-        case profiles
+        case hotkeys
         /// The focus border and the accordion padding.
         case appearance
 
@@ -39,9 +39,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
             switch self {
             case .general: "General"
             case .workspaces: "Workspaces"
-            case .hotkeys: "Hotkeys"
             case .displays: "Displays"
-            case .profiles: "Profiles"
+            case .hotkeys: "Hotkeys"
             case .appearance: "Appearance"
             }
         }
@@ -51,19 +50,9 @@ package struct SettingsWindowModel: Equatable, Sendable {
             switch self {
             case .general: "gearshape"
             case .workspaces: "rectangle.stack"
-            case .hotkeys: "keyboard"
             case .displays: "display.2"
-            case .profiles: "person.crop.rectangle.stack"
+            case .hotkeys: "keyboard"
             case .appearance: "paintbrush"
-            }
-        }
-
-        /// Shown under the title of a page of list rows; nil on a page whose
-        /// rows each carry a description.
-        package var note: String? {
-            switch self {
-            case .profiles: SettingsWindowModel.profilesNote
-            case .general, .workspaces, .hotkeys, .displays, .appearance: nil
             }
         }
     }
@@ -204,7 +193,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
-    /// One profile on the Profiles page.
+    /// One profile in the Displays page's Profiles section.
     package struct ProfileItem: Hashable, Sendable {
         package let name: String
         package let ruleCount: Int
@@ -214,26 +203,14 @@ package struct SettingsWindowModel: Equatable, Sendable {
             self.ruleCount = ruleCount
         }
 
-        /// "No slot rules", "1 slot rule", "2 slot rules".
+        /// "No named displays", "1 named display", "2 named displays": a
+        /// slot rule names a display.
         package var rulesTitle: String {
             switch ruleCount {
-            case 0: "No slot rules"
-            case 1: "1 slot rule"
-            default: "\(ruleCount) slot rules"
+            case 0: "No named displays"
+            case 1: "1 named display"
+            default: "\(ruleCount) named displays"
             }
-        }
-    }
-
-    /// One slot rule of the active profile on the Profiles page.
-    package struct SlotRuleItem: Hashable, Sendable {
-        package let slot: String
-        /// How the rule matches: "name contains DELL", "UUID A, B", or both
-        /// joined by ", or".
-        package let match: String
-
-        package init(slot: String, match: String) {
-            self.slot = slot
-            self.match = match
         }
     }
 
@@ -256,32 +233,54 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
-    /// One connected display on the Displays page.
+    /// One connected display on the Displays page: its box in the drawing
+    /// and, selected, its detail.
     package struct ConnectedDisplayItem: Hashable, Sendable {
+        /// How the display gets its name.
+        package enum Kind: Hashable, Sendable {
+            /// The Mac's own panel, always `Built-in`.
+            case builtIn
+            /// Named by a rule of the active profile, whose own slot a rename
+            /// or Remove Name… changes: `Alienware` for both monitors that
+            /// read `Alienware#0` and `Alienware#1`.
+            case named(slot: String)
+            /// An external display no rule of the active profile names.
+            case unnamed(NameDisplayAction)
+        }
+
         package let id: DisplayID
-        /// The name macOS gives the display, else `DisplayNames.unnamed`.
+        /// As the screen shows it (`DisplayNames.display(_:slot:)`).
         package let name: String
-        /// `built-in` for the Mac's own panel, else the slot of the active
-        /// profile's rule it matches, else `unclassified`.
-        package let slot: String
+        /// The name macOS gives the display (`AW2724HF`); nil while unknown.
+        package let model: String?
+        package let kind: Kind
         /// The display that carries the menu bar.
         package let isMain: Bool
-        /// The CoreGraphics UUID, which `koko display-rule add-uuid` takes;
-        /// nil for the built-in panel, whose slot never comes from a rule.
+        /// Where macOS places it, in the core's top-left space.
+        package let frame: Frame
+        /// The title of the workspace it shows (`StatusMenuModel.title`); nil when none.
+        package let workspace: String?
+        /// The CoreGraphics UUID, behind the info button and Copy UUID; nil
+        /// for the built-in panel, whose name never comes from a rule.
         package let uuid: String?
-        /// Set on an external display that is `unclassified`; nil on any other.
-        package let nameAction: NameDisplayAction?
 
         package init(
-            id: DisplayID, name: String, slot: String, isMain: Bool, uuid: String?,
-            nameAction: NameDisplayAction? = nil
+            id: DisplayID, name: String, model: String?, kind: Kind, isMain: Bool, frame: Frame, workspace: String?,
+            uuid: String?
         ) {
             self.id = id
             self.name = name
-            self.slot = slot
+            self.model = model
+            self.kind = kind
             self.isMain = isMain
+            self.frame = frame
+            self.workspace = workspace
             self.uuid = uuid
-            self.nameAction = nameAction
+        }
+
+        /// The unnamed kind's Name This Display…; nil on any other.
+        package var nameAction: NameDisplayAction? {
+            if case .unnamed(let action) = kind { action } else { nil }
         }
     }
 
@@ -309,11 +308,24 @@ package struct SettingsWindowModel: Equatable, Sendable {
         package var slot: String { preferredSlot ?? SettingsWindowModel.noPreferenceTitle }
     }
 
-    /// The top of the Profiles page's saved arrangements: the connected
+    /// One display of a saved arrangement and the workspace it shows there.
+    package struct ShownRow: Hashable, Sendable {
+        /// The display as the arrangement's title names it, such as `Built-in`.
+        package let display: String
+        /// The workspace's title now (`StatusMenuModel.title`), or `deletedWorkspaceTitle`.
+        package let workspace: String
+
+        package init(display: String, workspace: String) {
+            self.display = display
+            self.workspace = workspace
+        }
+    }
+
+    /// The Displays page's saved arrangement section: the connected
     /// combination, whether the active profile saved it (as `koko state`'s
     /// `arrangement.saved` says) and which of `koko arrangement save`,
-    /// `apply` and `remove` its buttons offer. When saved, it is the only row
-    /// of that combination: `savedArrangements` leaves it out.
+    /// `apply` and `remove` its buttons offer. When saved, `savedArrangements`
+    /// leaves it out.
     package struct CurrentArrangementItem: Hashable, Sendable {
         /// The active profile, as `koko arrangement` reads it; nil for none.
         package let profile: String?
@@ -324,12 +336,13 @@ package struct SettingsWindowModel: Equatable, Sendable {
         package let title: String
         package let isSaved: Bool
         /// The saved arrangement's `SavedArrangementItem.shown`; none when not saved.
-        package let shown: [String]
-        /// The saved arrangement's `SavedArrangementItem.savedLine`; nil when not saved.
+        package let shown: [ShownRow]
+        /// `Saved <time>. koko also saves it when it quits.`
+        /// (`SavedArrangement.savedTimeText`); nil when not saved.
         package let savedLine: String?
 
         package init(
-            profile: String?, combination: String, title: String, isSaved: Bool, shown: [String] = [],
+            profile: String?, combination: String, title: String, isSaved: Bool, shown: [ShownRow] = [],
             savedLine: String? = nil
         ) {
             self.profile = profile
@@ -340,37 +353,29 @@ package struct SettingsWindowModel: Equatable, Sendable {
             self.savedLine = savedLine
         }
 
-        /// "Saved" or "Not saved".
-        package var status: String { isSaved ? "Saved" : "Not saved" }
-        /// Why every button is disabled, the section's footer; nil while a profile is active.
-        package var disabledReason: String? { profile == nil ? SettingsWindowModel.noActiveArrangementReason : nil }
+        /// The section's header: `Saved arrangement for <title>`.
+        package var heading: String { "Saved arrangement for \(title)" }
+        /// Why every button is disabled, their help text; nil while a profile is active.
+        package var disabledReason: String? { profile == nil ? SettingsWindowModel.noActiveProfileReason : nil }
         package var canSave: Bool { profile != nil }
         /// `apply` and `remove` need a saved arrangement to act on.
         package var canApply: Bool { profile != nil && isSaved }
         package var canRemove: Bool { canApply }
     }
 
-    /// One saved arrangement of the active profile on the Profiles page,
-    /// which its row removes.
+    /// One saved arrangement of the active profile, which its row removes.
     package struct SavedArrangementItem: Hashable, Sendable {
         package let combination: String
         /// `combination` as the screen shows it (`DisplayNames.combination`),
         /// such as `Alienware + Built-in`.
         package let title: String
-        /// One line per slot, in `title`'s order: `<slot>: <title>`, the slot
-        /// as `title` names it, such as `Built-in: 5 · Music`, by the
-        /// workspace's number and name now, or `<slot>: deleted workspace`.
-        package let shown: [String]
-        /// The line under `shown`: `Saved <date and time>`, in the system's
-        /// medium date and short time style and the local time zone; nil
-        /// for a save from before saves were stamped.
-        package let savedLine: String?
+        /// One row per slot, in `title`'s order, the slot as `title` names it.
+        package let shown: [ShownRow]
 
-        package init(combination: String, title: String, shown: [String], savedLine: String? = nil) {
+        package init(combination: String, title: String, shown: [ShownRow]) {
             self.combination = combination
             self.title = title
             self.shown = shown
-            self.savedLine = savedLine
         }
     }
 
@@ -461,17 +466,17 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let noPreferenceTitle = "None"
     /// The help text of the preferred-slot pickers, and their footer, while no profile is active.
     package static let noActivePreferenceReason =
-        "No active profile. Choose one on the Profiles page to set a preferred slot."
-    /// The slot rules' header while no profile is active.
-    package static let noActiveProfileTitle = "No active profile"
-    package static let profilesNote =
-        "The connected displays choose the active profile when they change; choosing one here sets it until then. Its slot rules name the displays."
-    package static let activeProfileTitle = "Active profile"
+        "No active profile. Choose one on the Displays page to set a preferred display."
+    /// The Displays page's profile picker, which `koko profile use` sets.
+    package static let profilePickerTitle = "Profile"
     /// The picker's entry while no profile is active; there is no choosing
     /// it, since only removing the active profile leaves none active.
-    package static let noActiveProfilePickerTitle = "No active profile"
-    /// Shown on the Profiles page in place of the rows while there is no profile.
-    package static let profilesEmptyNote = "No profiles yet. Add one to name your displays by slot."
+    package static let noActiveProfilePickerTitle = "None"
+    /// The profile section's footer, and the help text of the name and
+    /// saved arrangement buttons, while no profile is active.
+    package static let noActiveProfileReason = "No active profile. Choose one in the Profile picker above."
+    /// Each profile's and each other saved arrangement's remove button, which asks first.
+    package static let removeRowTitle = "Remove…"
     package static let addProfileTitle = "Add Profile…"
     /// The title of the alert "Add Profile…" opens.
     package static let newProfileTitle = "New Profile"
@@ -490,9 +495,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// What `koko profile remove` takes with it.
     package static let removeProfileDetail =
         "Its slot rules, its workspaces' preferred slots and its saved arrangements are removed. If it is the active profile, none is active afterwards."
-    package static let savedArrangementsTitle = "Saved arrangements"
-    /// The saved arrangements' footer, and why their buttons are disabled, while no profile is active.
-    package static let noActiveArrangementReason = "No active profile. Choose one in the picker above."
+    /// The saved arrangement section's text while the connected combination has none.
+    package static let nothingSavedNote = "Nothing saved for these displays yet."
     /// A saved arrangement's slot whose workspace was deleted since the save,
     /// which `koko arrangement apply` skips.
     package static let deletedWorkspaceTitle = "deleted workspace"
@@ -500,7 +504,9 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let saveArrangementTitle = "Save Current Arrangement"
     /// `koko arrangement apply`.
     package static let applyArrangementTitle = "Apply"
-    /// `koko arrangement remove`, on the connected combination and on each saved one's row.
+    /// `koko arrangement save` over the connected combination's saved arrangement, which asks first.
+    package static let replaceWithCurrentTitle = "Replace with Current"
+    /// The confirm button of a saved arrangement's remove alert (`koko arrangement remove`).
     package static let removeArrangementTitle = "Remove"
     /// What VoiceOver reads for a saved arrangement's remove button.
     package static func removeArrangementLabel(_ combination: String) -> String { "Remove \(combination)" }
@@ -519,24 +525,24 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static func removeArrangementDetail(profile: String) -> String {
         "Profile \(profile) forgets the workspace each display showed and every workspace's layout for this combination. No window moves."
     }
-    package static let connectedDisplaysTitle = "Connected displays"
-    /// Shown on the row of the display that carries the menu bar.
-    package static let mainDisplayTitle = "Main"
+    package static let connectedDisplaysTitle = "Connected now"
+    /// Shown in the detail of the display that carries the menu bar.
+    package static let mainDisplayTitle = "Main display"
     package static let copyUUIDTitle = "Copy UUID"
+    /// The built-in panel's detail, under its fixed name.
+    package static let builtInNote = "The Mac's own panel is always Built-in, in every profile."
+    /// The label beside an unnamed display's Name This Display….
+    package static let notNamedTitle = "Not named in this profile"
     package static let nameDisplayTitle = "Name This Display…"
-    /// The help text of "Name This Display…" and "Add Rule…", and the
-    /// connected displays' footer, while no profile is active.
-    package static let noActiveProfileReason = "No active profile. Choose one on the Profiles page to name a display."
-    package static let addRuleTitle = "Add Rule…"
-    /// The title of the slot rule dialog both buttons open.
+    /// Beside a named display's name field: removes its slot rule, asking first.
+    package static let removeNameTitle = "Remove Name…"
+    /// The title of the slot rule dialog Name This Display… opens.
     package static let newRuleTitle = "New Slot Rule"
     package static let slotPrompt = "Slot"
     package static let matchByTitle = "Match by"
     package static let matchByNameTitle = "Name contains"
     package static let matchByUUIDTitle = "UUID"
     package static let addRuleButtonTitle = "Add"
-    /// What VoiceOver reads for a rule's remove button.
-    package static func removeRuleLabel(_ slot: String) -> String { "Remove \(slot)" }
     package static func removeRuleQuestion(_ slot: String) -> String { "Remove the slot rule \(slot)?" }
     package static let removeRuleButtonTitle = "Remove"
     /// What `koko display-rule remove` changes: only the rule goes, so a
@@ -574,6 +580,12 @@ package struct SettingsWindowModel: Equatable, Sendable {
             workspace: "id:\(confirmation.workspace.rawValue)", into: "id:\(confirmation.destination.rawValue)",
             display: confirmation.display.key, isDryRun: false, ifRevision: nil)
     }
+
+    package static let preferredDisplaysTitle = "Preferred displays"
+    package static let preferredDisplaysNote =
+        "When nothing is saved, a display that arrives shows a hidden workspace that prefers it. Each workspace sets its own on the Workspaces page."
+    /// Opens the Workspaces page, where each workspace sets its preferred display.
+    package static let showWorkspacesTitle = "Show Workspaces"
 
     /// At the end of the Appearance page; asks to confirm.
     package static let restoreAppearanceButtonTitle = "Restore Defaults…"
@@ -619,29 +631,33 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// delete drops its number's rules, so only a hand edit of
     /// `settings.json` leaves one.
     package let orphanRules: [AppRuleItem]
-    /// The header over `slotRules`: the active profile's name, or
-    /// `noActiveProfileTitle`.
-    package let slotRulesTitle: String
-    /// The active profile's rules, in order; none with no active profile.
-    package let slotRules: [SlotRuleItem]
     /// One row per profile, in the order added.
     package let profiles: [ProfileItem]
     /// The active profile's name; nil while none is, or when no profile has
     /// the settings' name.
     package let activeProfile: String?
-    /// One row per connected display, in the order given.
+    /// Under the profile picker, why the active profile is the one: the
+    /// first connected display, in reading order, that its rules name
+    /// chose it, else it was kept; nil while no profile is active.
+    package let profileReason: String?
+    /// The profile section's footer: what on the page belongs to the active
+    /// profile, or `noActiveProfileReason`.
+    package let profileFooter: String
+    /// One per connected display, in the order given.
     package let connectedDisplays: [ConnectedDisplayItem]
-    /// Under the connected displays: `noActiveProfileReason` while no profile
-    /// is active, else nil.
-    package let connectedDisplaysFooter: String?
     /// The connected combination and what its buttons offer.
     package let currentArrangement: CurrentArrangementItem
     /// One row per combination the active profile saved other than the
     /// connected one, in the listing's order; none with no active profile.
     package let savedArrangements: [SavedArrangementItem]
 
+    /// `Other saved arrangements (<count>)`.
+    package var otherArrangementsTitle: String { "Other saved arrangements (\(savedArrangements.count))" }
+    /// `Profiles (<count>)`.
+    package var profilesTitle: String { "Profiles (\(profiles.count))" }
+
     /// `state` gives the workspaces of the Workspaces page and the display
-    /// showing each, `appNames` the apps macOS knows, and
+    /// showing each, and the workspace each connected display shows; `appNames` the apps macOS knows, and
     /// `connectedDisplays` the connected displays, in reading order
     /// (`WorkspaceState.displaysInReadingOrder`, as `koko state` lists
     /// them). `appRules` are the settings' rules. `profiles` and `activeProfile` give the profiles,
@@ -725,30 +741,42 @@ package struct SettingsWindowModel: Equatable, Sendable {
         selectedWorkspace = state.targetWorkspace?.id ?? workspaceItems.first?.id
         let numbers = Set(state.workspaces.compactMap(\.number))
         orphanRules = rules.filter { !numbers.contains($0.workspace) }
-        slotRulesTitle = profile.map { "Slots in profile \($0.name)" } ?? Self.noActiveProfileTitle
-        slotRules = (profile?.rules ?? []).map { rule in
-            let byName = rule.nameContains.map { ["name contains \($0)"] } ?? []
-            let byUUID = rule.uuids.isEmpty ? [] : ["UUID " + rule.uuids.joined(separator: ", ")]
-            return SlotRuleItem(slot: rule.slot, match: (byName + byUUID).joined(separator: ", or "))
-        }
-        let slots = SlotRule.slots(of: connectedDisplays, rules: profile?.rules ?? [])
-        let freeSlot = Self.freeSlot(among: profile?.rules ?? [])
+        let slotRules = profile?.rules ?? []
+        let slots = SlotRule.slots(of: connectedDisplays, rules: slotRules)
+        let freeSlot = Self.freeSlot(among: slotRules)
         self.connectedDisplays = connectedDisplays.map { display in
-            // The built-in panel always has a slot, so a display with none is an unclassified external one.
-            let nameAction =
-                slots[display.id] == nil
-                ? NameDisplayAction(
-                    suggestedSlot: freeSlot, nameText: display.name.flatMap { $0.isEmpty ? nil : $0 },
-                    disabledReason: profile == nil ? Self.noActiveProfileReason : nil)
-                : nil
+            let kind: ConnectedDisplayItem.Kind =
+                if display.isBuiltIn {
+                    .builtIn
+                } else if let rule = SlotRule.rule(for: display, in: slotRules) {
+                    .named(slot: slotRules[rule].slot)
+                } else {
+                    .unnamed(
+                        NameDisplayAction(
+                            suggestedSlot: freeSlot, nameText: display.name.flatMap { $0.isEmpty ? nil : $0 },
+                            disabledReason: profile == nil ? Self.noActiveProfileReason : nil))
+                }
+            let shown = state.desk.shown[display.id].flatMap { id in state.workspaces.first { $0.id == id } }
             return ConnectedDisplayItem(
-                id: display.id, name: DisplayNames.display(display, slot: nil),
-                slot: slots[display.id] ?? SlotRule.unclassified, isMain: display.isMain,
-                uuid: display.isBuiltIn ? nil : display.id.uuid, nameAction: nameAction)
+                id: display.id, name: DisplayNames.display(display, slot: slots[display.id]),
+                model: display.name.flatMap { $0.isEmpty ? nil : $0 }, kind: kind, isMain: display.isMain,
+                frame: display.frame, workspace: shown.map { StatusMenuModel.title(number: $0.number, name: $0.name) },
+                uuid: display.isBuiltIn ? nil : display.id.uuid)
         }
-        connectedDisplaysFooter = profile == nil ? Self.noActiveProfileReason : nil
+        let chooser = connectedDisplays.first { !$0.isBuiltIn && slots[$0.id] != nil }
+        profileReason = profile.map { _ in
+            chooser.map {
+                "Chosen by the connected displays: \(DisplayNames.display($0, slot: slots[$0.id])) is connected."
+            }
+                ?? "Kept from before: no connected display chooses another profile."
+        }
+        profileFooter =
+            profile.map {
+                "Display names, saved arrangements and preferred displays on this page belong to profile \($0.name)."
+            } ?? Self.noActiveProfileReason
         let byID = Dictionary(workspaces.map { ($0.id.rawValue, $0) }, uniquingKeysWith: { first, _ in first })
-        let saved = arrangements.arrangements.filter { $0.profile == arrangements.active }.map { entry in
+        let entries = arrangements.arrangements.filter { $0.profile == arrangements.active }
+        let saved = entries.map { entry in
             let parts = DisplayNames.parts(entry.combination, connected: connectedDisplays, slots: slots)
             return SavedArrangementItem(
                 combination: entry.combination,
@@ -756,19 +784,19 @@ package struct SettingsWindowModel: Equatable, Sendable {
                 shown: parts.compactMap { part in
                     entry.shown[part.key].map { id in
                         let title = byID[id].map { StatusMenuModel.title(number: $0.number, name: $0.name) }
-                        return "\(part.name): \(title ?? Self.deletedWorkspaceTitle)"
+                        return ShownRow(display: part.name, workspace: title ?? Self.deletedWorkspaceTitle)
                     }
-                },
-                savedLine: entry.savedAt.map {
-                    "Saved " + DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .short)
                 })
         }
-        let connected = saved.first { $0.combination == arrangements.combination }
+        let connected = entries.firstIndex { $0.combination == arrangements.combination }
         currentArrangement = CurrentArrangementItem(
             profile: arrangements.active, combination: arrangements.combination,
             title: DisplayNames.combination(arrangements.combination, connected: connectedDisplays, slots: slots),
             isSaved: connected != nil,
-            shown: connected?.shown ?? [], savedLine: connected?.savedLine)
+            shown: connected.map { saved[$0].shown } ?? [],
+            savedLine: connected.map {
+                SavedArrangement.savedTimeText(entries[$0].savedAt) + ". koko also saves it when it quits."
+            })
         savedArrangements = saved.filter { $0.combination != arrangements.combination }
     }
 }

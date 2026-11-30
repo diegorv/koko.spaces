@@ -413,94 +413,96 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Last done:** not recorded (cli-evolution ledger, 2026-11-24: "release gate 8 hand check pending (owner)").
 
-## 12. Connected displays in the Settings window
+## 12. Connected displays on the Displays page
 
 **Why by hand:** the SwiftUI view has no unit test, and plugging a cable or closing the lid needs a person ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 01](../.scratch/settings-profiles-ui/issues/01-connected-displays.md) criterion 4; [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 12").
+**Points here:** [settings-profiles-ui Issue 01](../.scratch/settings-profiles-ui/issues/01-connected-displays.md) criterion 4; [settings-ux-redesign Issue 06](../.scratch/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) (the drawing and the selected display); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 12").
 
 **Setup:** arrangement A. Note the active profile from `koko state | jq .arrangement.profile`, and the displays with `koko state | jq '.displays[] | {name, slot, isMain, uuid}'`.
 
 **Steps:**
 
-1. Open koko's menu › Settings… › Displays, and compare "Connected displays" with the `koko state` output.
-2. On the AW2724HF's row, click the copy button, then run `pbpaste` in a terminal.
+1. Open koko's menu › Settings… › Displays, and compare "Connected now" with the `koko state` output.
+2. Click the AW2724HF in the drawing. Hover over its info button, click "Copy UUID", then run `pbpaste` in a terminal. Click the MacBook in the drawing.
 3. With the window open, unplug the AW2724HF; then plug it back.
 4. With the window open, close the lid; then open it.
-5. With the window open, leave no profile active: `koko profile add check12 && koko profile use check12 && koko profile remove check12` (removing the active profile leaves none active). Then run `koko profile use <the profile noted in Setup>`.
+5. With the window open, leave no profile active: `koko profile add check12 && koko profile use check12 && koko profile remove check12` (removing the active profile leaves none active). Click the AW2724HF. Then run `koko profile use <the profile noted in Setup>`.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
-- One row per display in `koko state`'s order, each with its name, its slot (`Built-in` for the MacBook, the AW2724HF's slot or `unclassified`) and "· Main" on the main display.
-- The AW2724HF's row shows its UUID and `pbpaste` prints the same UUID; the MacBook's row has no UUID and no copy button.
-- After the unplug the AW2724HF's row goes away, and it comes back after the replug, without reopening the window. With the lid closed the MacBook's row goes away, and it comes back when the lid opens.
-- After step 5's remove the AW2724HF reads `unclassified` and the footer says "No active profile. Choose one on the Profiles page to name a display."; after the `use` the rows show the noted profile's slots again and the footer goes away.
+- The drawing shows the AW2724HF above the MacBook, as System Settings › Displays places them, each box with its name (`Built-in`, the AW2724HF's slot, or its model when unnamed) and the workspace it shows. The MacBook, first in reading order, is selected.
+- The AW2724HF's detail shows its model `AW2724HF`, an info button whose help text is the UUID, and "Copy UUID"; `pbpaste` prints that UUID. No row shows a UUID. The MacBook's detail reads `Built-in` with "The Mac's own panel is always Built-in, in every profile.", and has no name field and no UUID controls.
+- After the unplug the AW2724HF's box goes away (the MacBook is selected), and it comes back after the replug, without reopening the window. With the lid closed the MacBook's box goes away, and it comes back when the lid opens.
+- After step 5's remove the picker shows "None", the footer says "No active profile. Choose one in the Profile picker above.", the AW2724HF reads "Not named in this profile" with "Name This Display…" disabled; after the `use` the boxes show the noted profile's names again.
 
-**Record:** what each row showed after each step, in the Comments of settings-profiles-ui Issue 01.
+**Record:** what the drawing and the detail showed after each step, in the Comments of settings-ux-redesign Issue 06.
 
 **Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
 
-## 13. The Profiles page in the Settings window
+## 13. The profile on the Displays page
 
 **Why by hand:** the SwiftUI view has no unit test, and the displays choosing a profile needs a cable ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 02](../.scratch/settings-profiles-ui/issues/02-profiles-page.md) criterion 6; [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 13").
+**Points here:** [settings-profiles-ui Issue 02](../.scratch/settings-profiles-ui/issues/02-profiles-page.md) criterion 6; [settings-ux-redesign Issue 06](../.scratch/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) (the Profiles page went into the Displays page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 13").
 
 **Setup:** arrangement A, with an active profile whose slot rules match the AW2724HF. Note it and the profiles with `koko profile list`. No profile named `check13` exists.
 
 **Steps:**
 
-1. Open koko's menu › Settings… › Profiles, and compare the picker and the rows with `koko profile list`.
+1. Open koko's menu › Settings… › Displays. Read the "Profile" picker, the line under it and the section's footer. Expand "Profiles (n)" and compare it with `koko profile list`.
 2. Click "Add Profile…", type `check13` and click Add. Then click "Add Profile…" again, type `Check13` and click Add.
-3. In the picker, choose `check13`, then run `koko profile list` in a terminal.
+3. In the picker, choose `check13`, read the line under it, then run `koko profile list` in a terminal.
 4. With the window open, run `koko profile use <the profile noted in Setup>` in a terminal.
 5. Choose `check13` in the picker again. With the window open, unplug the AW2724HF; then plug it back.
-6. On the `check13` row, click the remove button, read the alert, and click Cancel.
-7. Choose `check13` in the picker, click its remove button, and click Remove. Then run `koko profile use <the profile noted in Setup>`.
+6. On the `check13` row, click "Remove…", read the alert, and click Cancel.
+7. Choose `check13` in the picker, click its "Remove…", and click Remove. Then run `koko profile use <the profile noted in Setup>`.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
-- The picker shows the active profile, and one row per profile in `koko profile list`'s order with its number of slot rules.
-- After step 2 a `check13` row with "No slot rules" is last; the second add changes nothing and "a profile named Check13 exists" shows in red under "Add Profile…".
-- After step 3 `koko profile list` marks `check13` active.
+- The picker shows the active profile, with "Chosen by the connected displays: <the AW2724HF's name> is connected." under it, and the footer "Display names, saved arrangements and preferred displays on this page belong to profile <name>.". "Profiles (n)" is collapsed; expanded, it lists one row per profile in `koko profile list`'s order with its number of named displays, then "Add Profile…".
+- After step 2 a `check13` row with "No named displays" is last; the second add changes nothing and "a profile named Check13 exists" shows in red under "Add Profile…".
+- After step 3 the line reads "Kept from before: no connected display chooses another profile.", the footer names `check13`, and `koko profile list` marks `check13` active.
 - After step 4 the picker shows the noted profile without reopening the window.
 - After step 5's replug the picker shows the noted profile again, chosen by the displays.
 - Step 6's alert reads "Remove the profile check13?" and "Its slot rules, its workspaces' preferred slots and its saved arrangements are removed. If it is the active profile, none is active afterwards."; Cancel keeps the row.
-- After step 7's Remove the row goes away and the picker shows "No active profile"; after the `use` it shows the noted profile.
+- After step 7's Remove the row goes away and the picker shows "None"; after the `use` it shows the noted profile.
 
-**Record:** what the picker and the rows showed after each step, in the Comments of settings-profiles-ui Issue 02.
+**Record:** what the picker, the line, the footer and the rows showed after each step, in the Comments of settings-ux-redesign Issue 06.
 
 **Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
 
-## 14. Slot rules in the Settings window
+## 14. Naming displays on the Displays page
 
-**Why by hand:** the SwiftUI view and its dialog have no unit test, and the rows changing on screen needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+**Why by hand:** the SwiftUI view and its dialog have no unit test, and the page changing on screen needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 03](../.scratch/settings-profiles-ui/issues/03-slot-rules-editing.md) criterion 6; [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 14").
+**Points here:** [settings-profiles-ui Issue 03](../.scratch/settings-profiles-ui/issues/03-slot-rules-editing.md) criterion 6; [settings-ux-redesign Issue 06](../.scratch/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) criterion 5 (renaming a display on the page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 14").
 
-**Setup:** arrangement A. Note the active profile with `koko profile list`. No profile named `check14` exists.
+**Setup:** arrangement A, on power. Note the active profile with `koko profile list`. No profile named `check14` exists. The desk has at least one window.
 
 **Steps:**
 
-1. Run `koko profile add check14 && koko profile use check14`. Open koko's menu › Settings… › Displays.
-2. On the AW2724HF's row, click "Name This Display…", read the dialog, and click Cancel.
-3. Click "Name This Display…" again, leave the fields as they are, and click Add. Then run `koko display-rule list check14`.
-4. Open Profiles. Click "Add Rule…", type `externo 01` in Slot and `DELL` in the match field, and click Add.
-5. Click "Add Rule…", type `externo 02` in Slot, choose UUID, type `not-a-uuid`, and click Add.
-6. On the `externo 01` row, click the remove button, read the alert, and click Cancel. Click the remove button again and click Remove. Open Displays.
-7. Leave no profile active: `koko profile remove check14`. Hover over the AW2724HF's "Name This Display…" button, then open Profiles and hover over "Add Rule…". Then run `koko profile use <the profile noted in Setup>`.
+1. Run `koko profile add check14 && koko profile use check14`. Open koko's menu › Settings… › Displays and click the AW2724HF in the drawing.
+2. Click "Name This Display…", read the dialog, and click Cancel.
+3. Click "Name This Display…" again, type `Alienware` in Slot, leave the match as it is, and click Add. Then run `koko display-rule list check14`.
+4. Click "Save Current Arrangement".
+5. In the name field, replace `Alienware` with `Mesa` and press Return. Then run `koko state | jq '.displays[] | {name, slot}'` and `koko arrangement list`.
+6. Clear the name field and press Return.
+7. Click "Remove Name…", read the alert, and click Cancel. Click it again and click Remove.
+8. Leave no profile active: `koko profile remove check14`. Hover over the AW2724HF's "Name This Display…" button. Then run `koko profile use <the profile noted in Setup>`.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
-- After step 1 the AW2724HF's row reads `unclassified` with "Name This Display…"; the MacBook's row has no such button.
+- After step 1 the AW2724HF's detail reads "Not named in this profile" with "Name This Display…", its model `AW2724HF`, the info button and "Copy UUID"; the MacBook's detail has no name control.
 - Step 2's dialog is "New Slot Rule" with Slot `externo 01`, "Match by" on "Name contains" and `AW2724HF` in the match field; Cancel adds nothing.
-- After step 3 the AW2724HF's row reads `externo 01` without reopening the window and its button goes away; `koko display-rule list check14` lists `externo 01` matching name text `AW2724HF`. No window moves.
-- After step 4 "check14 has a rule for externo 01; use koko display-rule add-uuid, or remove it first" shows in red under "Add Rule…", and nothing is added.
-- After step 5 "not a UUID: not-a-uuid" shows in red under "Add Rule…".
-- Step 6's alert reads "Remove the slot rule externo 01?" and "A display it matches becomes unclassified until another rule names it. Workspaces that prefer externo 01 keep that preference."; Cancel keeps the row. After Remove the rule's row goes away, and the AW2724HF reads `unclassified` with "Name This Display…" again.
-- In step 7 both buttons are disabled, and each shows "No active profile. Choose one on the Profiles page to name a display." as its help text.
+- After step 3, without reopening the window, the AW2724HF's box and its name field read `Alienware`; `koko display-rule list check14` lists `Alienware` matching name text `AW2724HF`. No window moves.
+- After step 4 the section reads "Saved arrangement for Built-in + Alienware" with a row per display.
+- After step 5 the box, the field and the section's header read `Mesa` (`Built-in + Mesa`), with the same workspaces in its rows; `koko state` gives the AW2724HF the slot `Mesa`, and `koko arrangement list` lists the saved arrangement under `Mesa,built-in`. No window moves.
+- In step 6 the empty name is refused: the text `koko display-rule rename` prints for it shows in red under the field, and the box still reads `Mesa`.
+- Step 7's alert reads "Remove the slot rule Mesa?" and "A display it matches becomes unclassified until another rule names it. Workspaces that prefer Mesa keep that preference."; Cancel keeps the name. After Remove the AW2724HF reads "Not named in this profile" with "Name This Display…" again.
+- In step 8 the button is disabled, with "No active profile. Choose one in the Profile picker above." as its help text.
 
-**Record:** what the dialog, the rows and the help texts showed after each step, in the Comments of settings-profiles-ui Issue 03.
+**Record:** what the dialog, the drawing, the field and the help texts showed after each step, in the Comments of settings-ux-redesign Issue 06.
 
 **Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
 
@@ -528,47 +530,47 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - After step 3 the picker shows "None" without reopening the window.
 - In step 4, without reopening the window: after `koko new` a scratch15 box appears among the others in number order; after choosing, its picker shows `Built-in`. After the delete its box is gone, and `koko rules` lists no preference for N.
 - In step 5 the picker shows "None", and its choices are "None" and `Built-in` only (the AW2724HF is `unclassified` in `check15`).
-- In step 6 the picker is disabled and its help text reads "No active profile. Choose one on the Profiles page to set a preferred slot."; after the `use` it shows the noted profile's preference again.
+- In step 6 the picker is disabled and its help text reads "No active profile. Choose one on the Displays page to set a preferred display."; after the `use` it shows the noted profile's preference again.
 
 **Record:** what the picker, its choices and its help text showed after each step, in the Comments of settings-ux-redesign Issue 05.
 
 **Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B, on the Displays page's rows (see settings-profiles-ui Issue 04's Comments); not run on the Workspaces page yet.
 
-## 16. Saved arrangements in the Settings window
+## 16. Saved arrangements on the Displays page
 
 **Why by hand:** the SwiftUI view and its alerts have no unit test, and the combination following the lid and a cable, and Apply moving windows, need a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 05](../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [arrangement-details-ui Issue 01](../.scratch/arrangement-details-ui/issues/01-saved-arrangement-shows-workspaces.md) (what each row lists); [arrangement-details-ui Issue 02](../.scratch/arrangement-details-ui/issues/02-saved-arrangement-time-and-layouts.md) (the save time, `koko arrangement show`); [menu-settings-usability Issue 05](../.scratch/menu-settings-usability/issues/05-the-connected-arrangement-is-listed-once.md) (the connected combination listed once); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 16").
+**Points here:** [settings-profiles-ui Issue 05](../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [arrangement-details-ui Issue 01](../.scratch/arrangement-details-ui/issues/01-saved-arrangement-shows-workspaces.md) (what each row lists); [arrangement-details-ui Issue 02](../.scratch/arrangement-details-ui/issues/02-saved-arrangement-time-and-layouts.md) (the save time, `koko arrangement show`); [menu-settings-usability Issue 05](../.scratch/menu-settings-usability/issues/05-the-connected-arrangement-is-listed-once.md) (the connected combination listed once); [settings-ux-redesign Issue 06](../.scratch/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) (the section and the other saved arrangements on the Displays page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 16").
 
 **Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: every save in this check updates the rules of the apps on the desk. No profile named `check16` exists. At least two workspaces exist (`koko state`).
 
 **Steps:**
 
-1. Run `koko profile add check16 && koko display-rule add check16 "externo 01" --name AW2724HF && koko profile use check16`. Open koko's menu › Settings… › Profiles and scroll to "Saved arrangements".
+1. Run `koko profile add check16 && koko display-rule add check16 "externo 01" --name AW2724HF && koko profile use check16`. Open koko's menu › Settings… › Displays and scroll to "Saved arrangement for …".
 2. Click "Save Current Arrangement". Then run `koko arrangement list`.
-3. Click "Save Current Arrangement" again, read the alert, and click Cancel.
-4. Wait a minute. Move a window of the AW2724HF's workspace to another of its zones (⌃⌥⌘F and the zone's number), note the time, then choose koko's menu › Replace Saved Arrangement. Read the top row, then run `koko arrangement show`.
+3. Click "Replace with Current", read the alert, and click Cancel.
+4. Wait a minute. Move a window of the AW2724HF's workspace to another of its zones (⌃⌥⌘F and the zone's number), note the time, then choose koko's menu › Replace Saved Arrangement. Read the section's footer, then run `koko arrangement show`.
 5. Switch the AW2724HF to another workspace (focus it, then ⌃⌥⌘ and that workspace's digit). Click "Apply".
-6. With the window open, close the lid, so the AW2724HF is the only display. Read the section, then click "Save Current Arrangement".
-7. Open the lid. Read the section.
-8. Run `koko arrangement list` and note what the `externo 01` entry's `shown` holds. Switch the AW2724HF to a workspace other than that one. Click "Save Current Arrangement" so its alert opens for `Built-in + externo 01`, then, with the alert open, close the lid and click Replace. Open the lid, and run `koko arrangement list` again and `koko log --last 10`.
-9. Click "Remove", read the alert, and click Cancel. Click "Remove" again and click Remove. On the `externo 01` row, click the remove button and click Remove.
+6. With the window open, close the lid, so the AW2724HF is the only display. Read the section and expand "Other saved arrangements", then click "Save Current Arrangement".
+7. Open the lid. Read the section and "Other saved arrangements".
+8. Run `koko arrangement list` and note what the `externo 01` entry's `shown` holds. Switch the AW2724HF to a workspace other than that one. Click "Replace with Current" so its alert opens for `Built-in + externo 01`, then, with the alert open, close the lid and click Replace. Open the lid, and run `koko arrangement list` again and `koko log --last 10`.
+9. Click "Remove…", read the alert, and click Cancel. Click "Remove…" again and click Remove. In "Other saved arrangements", on the `externo 01` row, click "Remove…" and click Remove.
 10. Click "Save Current Arrangement", then run `koko profile remove check16` and `koko arrangement list`. Read the section, then run `koko profile use <the profile noted in Setup>`. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
-- After step 1 the section reads `Built-in + externo 01` and "Not saved"; "Save Current Arrangement" is enabled, "Apply" and "Remove" are disabled, there are no lines under the combination, and there is no row under the buttons.
-- After step 2 it reads "Saved", all three buttons are enabled, and the top row lists under `Built-in + externo 01` `Built-in: <title>` then `externo 01: <title>`, the workspaces the MacBook and the AW2724HF show, titled by number and name (`2 · Web`, or `Workspace 2`), then `Saved <date and time>`, the time of the click; `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown` and that time in UTC in its `savedAt`. No row appears under the buttons: `Built-in + externo 01` is shown once, and "Remove" is its only remove control. No window moves.
+- After step 1 the section is headed "Saved arrangement for Built-in + externo 01" and says "Nothing saved for these displays yet.", with only "Save Current Arrangement" in its footer; "Other saved arrangements (0)" is collapsed.
+- After step 2 the section lists `Built-in` then `externo 01`, each with the workspace it shows, titled by number and name (`2 · Web`, or `Workspace 2`), and its footer reads "Saved <date and time>. koko also saves it when it quits." with "Apply", "Replace with Current" and "Remove…"; `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown` and that time in UTC in its `savedAt`. "Other saved arrangements" stays at 0. No window moves.
 - Step 3's alert reads "Replace the saved arrangement of Built-in + externo 01?" and "The desk as it is now replaces what profile check16 saved for this combination, and the rules of the apps on the desk are updated."; Cancel saves nothing.
-- After step 4 the HUD says, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check16" and "App rules: <n> from the desk", and the top row's `Saved …` line shows the time noted, not step 2's; `koko arrangement show` gives that time in UTC as `savedAt`, and in the AW2724HF's workspace the moved window's `zoneNumber` is the zone it was moved to, with `slot` `externo 01`.
+- After step 4 the HUD says, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check16" and "App rules: <n> from the desk", and the footer's `Saved …` shows the time noted, not step 2's; `koko arrangement show` gives that time in UTC as `savedAt`, and in the AW2724HF's workspace the moved window's `zoneNumber` is the zone it was moved to, with `slot` `externo 01`.
 - After step 5's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where step 4 saved them, as `koko arrangement apply` does.
-- In step 6, without reopening the window, the section reads `externo 01` and "Not saved", "Apply" and "Remove" are disabled, with no lines under the combination, and a `Built-in + externo 01` row appears under the buttons, with what step 4 saved and a remove button, and without an Apply; after the save the top row reads "Saved" and lists only `externo 01: <title>`, the workspace the AW2724HF shows, and its `Saved …` line, with no `externo 01` row under the buttons; the `Built-in + externo 01` row still lists what step 4 saved.
-- After step 7 the section reads `Built-in + externo 01` and "Saved" again, with step 4's lines under it; under the buttons the only row is `externo 01`, with what step 6 saved.
-- In step 8 Replace saves nothing, since the combination is no longer the one the alert named: `koko log` has no `saveArrangement` line after the `observed … displays changed` line of the lid closing, and the second `koko arrangement list` shows both entries as the first did. The log is the proof: closing the lid applies the `externo 01` arrangement, so a save made then would store the same `shown`. If the alert closes by itself when the lid closes, note it; nothing is saved then either.
-- Step 9's alert reads "Remove the saved arrangement of Built-in + externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes it "Not saved" and its lines go away, with no `Built-in + externo 01` row appearing under the buttons, and the `externo 01` row's remove asks the same for `externo 01` and removes it.
-- In step 10 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile. Choose one in the picker above."; after the `use` it shows the noted profile's combination, and after the restore `koko rules` lists the rules noted in Setup.
+- In step 6, without reopening the window, the section is headed "Saved arrangement for externo 01" and says "Nothing saved for these displays yet.", and "Other saved arrangements (1)" lists `Built-in + externo 01` with what step 4 saved and "Remove…", without an Apply; after the save the section lists only `externo 01` with the workspace the AW2724HF shows; the other saved arrangement still lists what step 4 saved.
+- After step 7 the section is headed `Built-in + externo 01` again with step 4's rows; "Other saved arrangements (1)" lists only `externo 01`, with what step 6 saved.
+- In step 8 Replace saves nothing, since the combination is no longer the one the alert named: `koko log` has no `saveArrangement` line after the `observed … displays changed` line of the lid closing, and the second `koko arrangement list` shows both entries as the first did. If the alert closes by itself when the lid closes, note it; nothing is saved then either.
+- Step 9's alert reads "Remove the saved arrangement of Built-in + externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes the section say "Nothing saved for these displays yet." without `Built-in + externo 01` appearing under "Other saved arrangements", and the `externo 01` row's "Remove…" asks the same for `externo 01` and removes it.
+- In step 10 `koko arrangement list` lists nothing for `check16`; the picker shows "None", the section's button is disabled with "No active profile. Choose one in the Profile picker above." as its help text, and "Other saved arrangements (0)"; after the `use` it shows the noted profile's combination, and after the restore `koko rules` lists the rules noted in Setup.
 
-**Record:** what the section, the alerts and the rows showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 05.
+**Record:** what the section, the alerts and the other saved arrangements showed after each step, with the lid open and closed, in the Comments of settings-ux-redesign Issue 06.
 
 **Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
 
@@ -595,7 +597,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - In step 2 the HUD shows, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check17" and "App rules: <n> from the desk", and no window moves; `koko arrangement list` lists it for `check17`, and the menu now reads "Replace Saved Arrangement".
 - Step 3 asks nothing: the HUD shows the same two lines, and no window moves.
 - In step 4 the line reads "Profile: check17 (externo 01)" and the item "Save Arrangement", since that combination has none.
-- Step 5 opens the Settings window on its Profiles page, whatever page it showed last.
+- Step 5 opens the Settings window on its Displays page, whatever page it showed last.
 - In step 6 the line reads "No active profile" and "Save Arrangement" is greyed out; after the `use` the line names the noted profile, and after the restore `koko rules` lists the rules noted in Setup.
 
 **Record:** what the rows and the HUD showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 06.
@@ -737,7 +739,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
-- In step 1 the boxes are in number order, each with its name and `Built-in`, the AW2724HF's slot, or `Hidden`, and the box of the workspace the focused display shows is outlined. The sidebar lists General, Workspaces, Hotkeys, Displays, Profiles and Appearance, and the Displays page has no preferred-display rows. The hidden workspace's detail reads "Number N" with "⌃⌥⌘N switches to it", "Shown on" `Hidden`, its windows by app, and its rules as `koko rules` lists them for N.
+- In step 1 the boxes are in number order, each with its name and `Built-in`, the AW2724HF's slot, or `Hidden`, and the box of the workspace the focused display shows is outlined. The sidebar lists General, Workspaces, Displays, Hotkeys and Appearance, and the Displays page has no preferred-display rows. The hidden workspace's detail reads "Number N" with "⌃⌥⌘N switches to it", "Shown on" `Hidden`, its windows by app, and its rules as `koko rules` lists them for N.
 - After step 2 its box and `koko state` read `check22`, exactly as `koko rename id:<id> check22` leaves it; `settings.json` is unchanged.
 - After step 3 the detail reads "Number N+1" with the same workspace selected, and `koko state` shows it with N+1 (and the workspace that had N+1 with N), as `koko renumber id:<id> N+1` leaves it; its rules moved with it. After step 4 both are back.
 - After step 5 `koko rules` lists TextEdit with workspace N and no `switch`; the rule shows under "New windows of these apps open here" with the TextEdit icon and its full name.

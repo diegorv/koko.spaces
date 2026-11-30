@@ -74,7 +74,7 @@ struct StatusMenu: View {
                 Button(title) { Task { await engine.saveArrangementFromMenu() } }
                     .disabled(!isEnabled)
             case .profiles:
-                Button(StatusMenuModel.profilesTitle) { openSettings(.profiles) }
+                Button(StatusMenuModel.profilesTitle) { openSettings(.displays) }
             case .rename(let title):
                 Button(title, action: rename)
             case .deleteMenu(let rows, let isEnabled):

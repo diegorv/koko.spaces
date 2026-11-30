@@ -113,7 +113,7 @@ extension Engine {
         }
     }
 
-    /// The Settings window's Profiles page: `change` takes the path `koko
+    /// The Settings window's Displays page: `change` takes the path `koko
     /// profile` and `koko display-rule` take (`profileReply` with
     /// `resolveProfileChange`), so the settings and the core change exactly
     /// as with the CLI. Returns the refusal's message, the text the CLI
