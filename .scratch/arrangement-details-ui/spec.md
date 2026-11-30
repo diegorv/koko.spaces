@@ -10,14 +10,14 @@ Settled with the owner on 2026-11-28.
 
 - **Each saved arrangement row lists its slots and their workspaces**, by the workspace's current number and name.
 - **Read-only.** Nothing here changes a saved arrangement.
-- **The Displays page stays as it is.** Its note already says preferences count only when no saved arrangement covers the combination. (Amended on 2026-11-29 by Issue 03, below.)
+- **The Displays page stays as it is.** Its note already says preferences count only when no saved arrangement covers the combination. (Amended on 2026-11-29, below.)
 
 Settled with the owner on 2026-11-28, after a Replace Saved Arrangement that nothing could confirm (Issue 02):
 
 - **Each saved arrangement records when it was saved.** `koko arrangement list` and the Profiles page's rows show the time; a save from before has none until it is saved again.
 - **`koko arrangement show [<combination>]` prints one saved arrangement in full**: each slot's workspace and each saved workspace's zones and window placements. `list` stays short and gains only the time.
 
-Settled with the owner on 2026-11-29, after the Profiles page's slot lines next to five workspaces all preferring `Alienware` confused the owner (Issue 03):
+Settled with the owner on 2026-11-29, after the Profiles page's slot lines next to five workspaces all preferring `Alienware` confused the owner (built as `.scratch/menu-settings-usability/` Issue 09):
 
 - **The Displays page names the connected combination's saved arrangement.** Above the 1-to-9 pickers, a line says whether the connected combination has one and lists its slots as the Profiles page does; its note says in plain words when the preferred displays count. The pickers, the connected display rows and the single-display hint stay as they are.
 
@@ -36,4 +36,3 @@ Settled with the owner on 2026-11-29, after the Profiles page's slot lines next 
 |---|---|---|
 | 01 | Saved arrangements say which workspace each display shows | none |
 | 02 | A saved arrangement says when it was saved and what layouts it holds | none |
-| 03 | The Displays page says when a saved arrangement decides instead of the preferred displays | none |

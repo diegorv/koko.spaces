@@ -14,7 +14,7 @@
     - Slot rules header: `No active profile`.
     - Connected displays footer: `No active profile. Choose one on the Profiles page to name a display.`, which is `noActiveProfileReason`; reuse it.
   - `noActiveArrangementReason` (`No active profile: koko profile use <name> or the picker above chooses one`), the Saved arrangements footer: `No active profile. Choose one in the picker above.`
-- Not in this Issue: `workspaceDisplaysNote` (`… koko prefer <workspace> <slot> sets it.`), which `.scratch/arrangement-details-ui/` Issue 03 replaces. If that Issue has landed when this one runs and its note still names `koko prefer`, leave it: it was the owner's choice there.
+- Not in this Issue: `workspaceDisplaysNote` (`… koko prefer <workspace> <slot> sets it.`), which Issue 09 replaces. Its proposed text still names `koko prefer`; if Issue 09 kept it, leave it: it was the owner's choice there.
 - Help texts, button titles and the CLI's own messages (refusals shown in red with the CLI's text) are not changed.
 - Search the texts by `koko ` in `Sources/KokoCore/SettingsWindow/` to confirm no other shown text names a command.
 - Update `docs/spec/menu-bar-and-login.md`, which quotes these texts.

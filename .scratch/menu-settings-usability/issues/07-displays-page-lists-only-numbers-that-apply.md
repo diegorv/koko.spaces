@@ -2,7 +2,7 @@
 
 **What to build:** The Displays page's preferred-display rows list a workspace number only when a workspace has that number, or when the active profile holds a preference for it. Numbers with neither are not listed. The rows stay in number order.
 
-**Blocked by:** none
+**Blocked by:** 09
 
 **Status:** ready-for-agent
 
@@ -12,7 +12,7 @@
 - A number with a stored preference but no workspace (its workspace deleted since) stays listed, so the preference stays visible. Check, before building, whether "None" (`koko prefer <n> --clear`) is refused for such a number too. If it is, the row cannot clear its own preference: say so in the delivery and ask the owner rather than changing the CLI's rule here.
 - With no active profile the rows are the numbers that have a workspace, disabled as today.
 - The Apps page's workspace picker keeps 1 to 9: an app rule may name a number before its workspace exists (`koko rule-set` takes any of 1 to 9).
-- `.scratch/arrangement-details-ui/` Issue 03 adds a line above these rows in the same section of `SettingsWindowView.swift`. If it has not landed when this Issue runs, keep the change to the rows so the two merge cleanly.
+- Issue 09 adds a line above these rows, and replaces the section's note, in the same section of `SettingsWindowView.swift`; this Issue builds on it and changes only the rows.
 - Update the Displays paragraph of `docs/spec/menu-bar-and-login.md` and manual check 15 in `docs/manual-checks.md`.
 - No `E2E:` line: nothing moves on the desk.
 

@@ -1,4 +1,4 @@
-# 03: The Displays page says when a saved arrangement decides instead of the preferred displays
+# 09: The Displays page says when a saved arrangement decides instead of the preferred displays
 
 **What to build:** The Displays page's preferred-display section opens with a line that follows the connected combination. It says whether the active profile has a saved arrangement for that combination and, when it does, what that arrangement puts on each display. The section's note says in plain words when the preferred displays count. The owner sees on the Displays page itself that the 1-to-9 pickers do not decide what each display shows when a saved arrangement covers the combination.
 
@@ -8,9 +8,9 @@
 
 **Notes:**
 
-- Why: after Issues 01 and 02 the owner read "Alienware: Workspace 2" on the Profiles page next to five workspaces that all prefer `Alienware` on the Displays page, and could not tell which one wins. The current note (`SettingsWindowModel.workspaceDisplaysNote`) says it, but in one long sentence that is easy to miss.
+- Why: after `.scratch/arrangement-details-ui/` Issues 01 and 02 the owner read "Alienware: Workspace 2" on the Profiles page next to five workspaces that all prefer `Alienware` on the Displays page, and could not tell which one wins. The current note (`SettingsWindowModel.workspaceDisplaysNote`) says it, but in one long sentence that is easy to miss.
 - The line, at the top of the section, above the 1-to-9 rows, drawn from the same state as the Profiles page's "Saved arrangements" (`CommandReply.ArrangementsListing`, the workspaces):
-  - With a saved arrangement for the connected combination: `<combination> has a saved arrangement. It decides what each display shows:`, then one line per slot exactly as Issue 01's rows write them (`Alienware: Workspace 2`, `built-in: 5 · Music`, `<slot>: deleted workspace`), reusing that code, not a copy.
+  - With a saved arrangement for the connected combination: `<combination> has a saved arrangement. It decides what each display shows:`, then one line per slot exactly as arrangement-details-ui Issue 01's rows write them (`Alienware: Workspace 2`, `built-in: 5 · Music`, `<slot>: deleted workspace`), reusing that code, not a copy.
   - Without one: `<combination> has no saved arrangement, so a monitor that arrives shows the hidden workspace that prefers its slot.`
   - With no active profile: no line. The section's footer already says why the pickers are disabled.
   - It follows a lid change, a plug or a `koko arrangement save`/`remove` while the window is open, as the Profiles page does.
@@ -30,3 +30,4 @@
 ## Comments
 
 - 2026-11-29: opened from the owner's feedback while testing Issue 02: the Profiles page's "Alienware: Workspace 2" next to workspaces 1 to 5 all preferring `Alienware` was confusing. Owner's choice: a line on the Displays page that follows the connected combination, plus a plain note, over a text-only change or adding each display's live workspace.
+- 2026-11-29: moved from `arrangement-details-ui` (its Issue 03) to `menu-settings-usability` as Issue 09, with the other Settings window fixes. Issue 07 changes the rows under this line and waits for it.

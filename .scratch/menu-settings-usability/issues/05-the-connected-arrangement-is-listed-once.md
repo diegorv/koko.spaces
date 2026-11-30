@@ -12,7 +12,7 @@
 - The top row's subtitle is the slot lines and `Saved <date and time>` of the connected combination, as `SavedArrangementItem` writes them today (`shown` and `savedLine`), taken from the same code, not a copy. Not saved: no subtitle, as today.
 - `SavedArrangementItem.isConnected` and `connectedArrangementTitle` ("Connected") are then unused; remove them, and their tests, if nothing else reads them.
 - The Remove button of the top row keeps its confirmation alert. The list's rows keep theirs.
-- `.scratch/arrangement-details-ui/` Issue 03 reuses the slot lines on the Displays page; keep the function those lines come from shared.
+- Issue 09 reuses the slot lines on the Displays page; keep the function those lines come from shared.
 - Update the "Saved arrangements" part of `docs/spec/menu-bar-and-login.md` and manual check 16 in `docs/manual-checks.md`.
 - No `E2E:` line: nothing moves on the desk.
 
