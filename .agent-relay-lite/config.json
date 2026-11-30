@@ -18,7 +18,8 @@
     "docs/decisions/ux-decisions.md"
   ],
   "rules": [
-    "Code to copy (MIT, keep attribution) lives outside the repo: Plonk (original, with its tests) at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/Plonk and AeroSpace at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/AeroSpace. Read them there; never add them to this repo."
+    "Code to copy (MIT, keep attribution) lives outside the repo: Plonk (original, with its tests) at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/Plonk and AeroSpace at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/AeroSpace. Read them there; never add them to this repo.",
+    "If the Issue's work/NN/discovery.md already exists (pre-written before the run), start discovery from it: re-check its file:line references and plan against the worktree, update what earlier Issues or other changes made wrong, and commit the update; do not write a new one from scratch."
   ],
   "ledgerBranch": "relay-ledger"
 }
