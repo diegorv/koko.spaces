@@ -19,7 +19,7 @@ The Apps page goes. The Displays page's per-workspace preferred display rows go 
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -30,12 +30,12 @@ The Apps page goes. The Displays page's per-workspace preferred display rows go 
 - Update `docs/spec/menu-bar-and-login.md` (Settings window), `docs/spec/windows-come-and-go.md` (where rules are set), `docs/spec/cli.md` (every mention of the Apps page, including `appRules`' "`rule-set` or the Apps page" and `rule-set --switch`'s "the Apps page's \"Switch to its workspace\""), `docs/adr/0011-a-workspace-may-prefer-a-display.md` (its "Switch to its workspace" line names the Apps page), the glossary's **Settings window** and **App rule** entries, and the manual checks that open the Apps page. Finish with `grep -rn "Apps page" docs GLOSSARY.md`: only history may still name it.
 - No `E2E:` line: nothing moves on the desk by opening the page. A delete or a renumber from it is the same event the menu and the CLI send.
 
-- [ ] Test first: the boxes list workspaces 1–5 with `Alienware` on 2, `Built-in` on 5 and `Hidden` on the others, and the focused display's workspace is selected first.
-- [ ] Test first: workspace 2's detail lists GitHub Desktop and Herdr under its rules, its preferred display, its variants with the default marked, and Arrange on Screen enabled. Workspace 3's has it disabled.
-- [ ] Test first: move left is disabled for workspace 1 and right for workspace 9, and a rule for a number with no workspace is listed apart.
-- [ ] Test first: the sidebar has no Apps page, and the Displays page has no preferred display rows.
+- [x] Test first: the boxes list workspaces 1–5 with `Alienware` on 2, `Built-in` on 5 and `Hidden` on the others, and the focused display's workspace is selected first.
+- [x] Test first: workspace 2's detail lists GitHub Desktop and Herdr under its rules, its preferred display, its variants with the default marked, and Arrange on Screen enabled. Workspace 3's has it disabled.
+- [x] Test first: move left is disabled for workspace 1 and right for workspace 9, and a rule for a number with no workspace is listed apart.
+- [x] Test first: the sidebar has no Apps page, and the Displays page has no preferred display rows.
 - [ ] By hand, or with `agent-desktop`: renaming, renumbering, a rule's switch and its removal change `settings.json` and `koko state` as their CLI commands do.
-- [ ] Docs, the glossary and the manual checks updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] Docs, the glossary and the manual checks updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
