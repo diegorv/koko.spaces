@@ -36,10 +36,11 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
 | 01 | [Saving an arrangement writes the app rules from the desk](issues/01-saving-an-arrangement-writes-the-app-rules.md) | none | done | issue/01-saving-an-arrangement-writes-the-app-rules (ae74ab74) | 2026-11-29 |
-| 02 | [Decide how an app with windows in several workspaces gets a rule](issues/02-an-app-in-several-workspaces-and-its-rule.md) | 01 | todo | | |
+| 02 | [Decide how an app with windows in several workspaces gets a rule](issues/02-an-app-in-several-workspaces-and-its-rule.md) | 01 | wontfix | | |
 
 ## Log
 
 - 2026-11-29 11:13 — ledger created (2 Issues)
 - 2026-11-29 11:13 — 01 — start — launched by /relay-lite:run — 7eba8ff1
 - 2026-11-29 11:33 — 01 — deliver — Review round 1 (claude): APPROVED, with 2 minor findings. A fix round fixed both. Fixed: (1) docs/manual-checks.md check 18 Setup: if `koko rules` lists Spotify with `switch`, the owner now runs `koko rule-set com.spotify.client 5` without `--switch` first, and step 5 restores it. (2) Tests/KokoPla… — ae74ab74
+- 2026-11-30 17:53 — ledger updated (wontfix 02)
