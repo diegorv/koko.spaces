@@ -213,18 +213,27 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// The top of the Profiles page's saved arrangements: the connected
     /// combination, whether the active profile saved it (as `koko state`'s
     /// `arrangement.saved` says) and which of `koko arrangement save`,
-    /// `apply` and `remove` its buttons offer.
+    /// `apply` and `remove` its buttons offer. When saved, it is the only row
+    /// of that combination: `savedArrangements` leaves it out.
     package struct CurrentArrangementItem: Hashable, Sendable {
         /// The active profile, as `koko arrangement` reads it; nil for none.
         package let profile: String?
         /// `WorkspaceState.combination`, such as `built-in,externo 01`.
         package let combination: String
         package let isSaved: Bool
+        /// The saved arrangement's `SavedArrangementItem.shown`; none when not saved.
+        package let shown: [String]
+        /// The saved arrangement's `SavedArrangementItem.savedLine`; nil when not saved.
+        package let savedLine: String?
 
-        package init(profile: String?, combination: String, isSaved: Bool) {
+        package init(
+            profile: String?, combination: String, isSaved: Bool, shown: [String] = [], savedLine: String? = nil
+        ) {
             self.profile = profile
             self.combination = combination
             self.isSaved = isSaved
+            self.shown = shown
+            self.savedLine = savedLine
         }
 
         /// "Saved" or "Not saved".
@@ -241,8 +250,6 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// which its row removes.
     package struct SavedArrangementItem: Hashable, Sendable {
         package let combination: String
-        /// True for the connected combination.
-        package let isConnected: Bool
         /// One line per slot, in the combination's order: `<slot>: <title>`,
         /// such as `built-in: 5 · Music`, by the workspace's number and name
         /// now, or `<slot>: deleted workspace`.
@@ -252,9 +259,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// for a save from before saves were stamped.
         package let savedLine: String?
 
-        package init(combination: String, isConnected: Bool, shown: [String], savedLine: String? = nil) {
+        package init(combination: String, shown: [String], savedLine: String? = nil) {
             self.combination = combination
-            self.isConnected = isConnected
             self.shown = shown
             self.savedLine = savedLine
         }
@@ -360,8 +366,6 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let applyArrangementTitle = "Apply"
     /// `koko arrangement remove`, on the connected combination and on each saved one's row.
     package static let removeArrangementTitle = "Remove"
-    /// Beside the saved row of the connected combination.
-    package static let connectedArrangementTitle = "Connected"
     /// What VoiceOver reads for a saved arrangement's remove button.
     package static func removeArrangementLabel(_ combination: String) -> String { "Remove \(combination)" }
     /// Asked before a save that replaces what the combination has saved.
@@ -475,8 +479,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package let connectedDisplaysFooter: String?
     /// The connected combination and what its buttons offer.
     package let currentArrangement: CurrentArrangementItem
-    /// One row per combination the active profile saved, in the listing's
-    /// order; none with no active profile.
+    /// One row per combination the active profile saved other than the
+    /// connected one, in the listing's order; none with no active profile.
     package let savedArrangements: [SavedArrangementItem]
 
     /// `workspaceNames` names the workspaces by number, `appNames` the apps
@@ -561,15 +565,11 @@ package struct SettingsWindowModel: Equatable, Sendable {
                 uuid: display.isBuiltIn ? nil : display.id.uuid, nameAction: nameAction)
         }
         connectedDisplaysFooter = profile == nil ? Self.noActiveProfileTitle : nil
-        let saved = arrangements.arrangements.filter { $0.profile == arrangements.active }
-        currentArrangement = CurrentArrangementItem(
-            profile: arrangements.active, combination: arrangements.combination,
-            isSaved: saved.contains { $0.combination == arrangements.combination })
         let byID = Dictionary(workspaces.map { ($0.id.rawValue, $0) }, uniquingKeysWith: { first, _ in first })
         // A combination is its slots sorted, so sorting `shown` keeps its order.
-        savedArrangements = saved.map { entry in
+        let saved = arrangements.arrangements.filter { $0.profile == arrangements.active }.map { entry in
             SavedArrangementItem(
-                combination: entry.combination, isConnected: entry.combination == arrangements.combination,
+                combination: entry.combination,
                 shown: entry.shown.sorted { $0.key < $1.key }.map { slot, id in
                     let title = byID[id].map { StatusMenuModel.title(number: $0.number, name: $0.name) }
                     return "\(slot): \(title ?? Self.deletedWorkspaceTitle)"
@@ -578,5 +578,10 @@ package struct SettingsWindowModel: Equatable, Sendable {
                     "Saved " + DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .short)
                 })
         }
+        let connected = saved.first { $0.combination == arrangements.combination }
+        currentArrangement = CurrentArrangementItem(
+            profile: arrangements.active, combination: arrangements.combination, isSaved: connected != nil,
+            shown: connected?.shown ?? [], savedLine: connected?.savedLine)
+        savedArrangements = saved.filter { $0.combination != arrangements.combination }
     }
 }

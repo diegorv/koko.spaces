@@ -629,7 +629,7 @@ struct SettingsWindowModelTests {
         #expect(current.canRemove)
     }
 
-    @Test func `the list has one row per combination the active profile saved, and none of another profile's`() {
+    @Test func `the list has one row per other combination the active profile saved, and none of another profile's`() {
         let model = arrangementsModel(
             active: "pessoal",
             entries: [
@@ -638,25 +638,58 @@ struct SettingsWindowModelTests {
 
         #expect(
             model.savedArrangements == [
-                SettingsWindowModel.SavedArrangementItem(combination: both, isConnected: true, shown: []),
-                SettingsWindowModel.SavedArrangementItem(combination: "externo 01", isConnected: false, shown: []),
+                SettingsWindowModel.SavedArrangementItem(combination: "externo 01", shown: [])
             ])
         #expect(arrangementsModel(active: "casa", entries: [saved("pessoal", both)]).savedArrangements == [])
+    }
+
+    /// The model of `home` with `Alienware` connected, `entries` saved, and
+    /// `workspaces` the state's.
+    private func homeModel(
+        _ entries: [CommandReply.SavedArrangementEntry], workspaces: [Workspace] = []
+    ) -> SettingsWindowModel {
+        SettingsWindowModel(
+            loginItem: .notRegistered, version: version, workspaces: workspaces,
+            profiles: [DisplayProfile(name: "home")], activeProfile: "home",
+            arrangements: CommandReply.ArrangementsListing(
+                active: "home", combination: "Alienware", arrangements: entries))
+    }
+
+    @Test func `the connected combination's saved arrangement is the top row's subtitle and is not listed again`() {
+        let entries = [
+            CommandReply.SavedArrangementEntry(
+                profile: "home", combination: "Alienware", shown: ["Alienware": 20], workspaces: [20],
+                savedAt: Fixtures.savedAt),
+            saved("home", "Alienware,built-in"),
+        ]
+
+        let model = homeModel(entries, workspaces: [workspace(id: 20, number: 2, name: "Workspace 2")])
+
+        #expect(model.currentArrangement.status == "Saved")
+        #expect(model.currentArrangement.shown == ["Alienware: Workspace 2"])
+        let savedLine =
+            "Saved " + DateFormatter.localizedString(from: Fixtures.savedAt, dateStyle: .medium, timeStyle: .short)
+        #expect(model.currentArrangement.savedLine == savedLine)
+        #expect(model.savedArrangements.map(\.combination) == ["Alienware,built-in"])
+    }
+
+    @Test func `with the connected combination not saved the top row has no subtitle and every saved one is listed`() {
+        let model = homeModel([saved("home", "Alienware,built-in"), saved("home", "built-in")])
+
+        #expect(model.currentArrangement.status == "Not saved")
+        #expect(model.currentArrangement.shown == [])
+        #expect(model.currentArrangement.savedLine == nil)
+        #expect(model.savedArrangements.map(\.combination) == ["Alienware,built-in", "built-in"])
     }
 
     /// The rows of `home` with `Alienware,built-in` saved showing the
     /// workspace with id 10 on `Alienware` and id 14 on `built-in`, among
     /// `workspaces`: ids differ from numbers, so a row reads the workspace by id.
     private func homeRows(_ workspaces: [Workspace]) -> [SettingsWindowModel.SavedArrangementItem] {
-        let combination = "Alienware,built-in"
         let entry = CommandReply.SavedArrangementEntry(
-            profile: "home", combination: combination, shown: ["built-in": 14, "Alienware": 10], workspaces: [10, 14])
-        return SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaces: workspaces,
-            profiles: [DisplayProfile(name: "home")], activeProfile: "home",
-            arrangements: CommandReply.ArrangementsListing(
-                active: "home", combination: combination, arrangements: [entry])
-        ).savedArrangements
+            profile: "home", combination: "Alienware,built-in", shown: ["built-in": 14, "Alienware": 10],
+            workspaces: [10, 14])
+        return homeModel([entry], workspaces: workspaces).savedArrangements
     }
 
     private func workspace(id: Int, number: Int, name: String) -> Workspace {
@@ -681,8 +714,8 @@ struct SettingsWindowModelTests {
     @Test func `a saved arrangement with a time has a Saved line in medium date and short time, one without none`() {
         let entries = [
             CommandReply.SavedArrangementEntry(
-                profile: "pessoal", combination: both, shown: [:], workspaces: [], savedAt: Fixtures.savedAt),
-            saved("pessoal", "externo 01"),
+                profile: "pessoal", combination: "externo 01", shown: [:], workspaces: [], savedAt: Fixtures.savedAt),
+            saved("pessoal", "built-in"),
         ]
 
         let rows = arrangementsModel(active: "pessoal", entries: entries).savedArrangements
@@ -715,7 +748,6 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.saveArrangementTitle == "Save Current Arrangement")
         #expect(SettingsWindowModel.applyArrangementTitle == "Apply")
         #expect(SettingsWindowModel.removeArrangementTitle == "Remove")
-        #expect(SettingsWindowModel.connectedArrangementTitle == "Connected")
         #expect(SettingsWindowModel.removeArrangementLabel("externo 01") == "Remove externo 01")
         #expect(
             SettingsWindowModel.replaceArrangementQuestion(both)

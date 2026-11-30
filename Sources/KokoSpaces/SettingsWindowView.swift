@@ -623,18 +623,21 @@ struct SettingsWindowView: View {
 
     @State private var confirmingArrangement: ArrangementConfirmation?
 
-    /// The connected combination, "Saved" or "Not saved", and Save Current
-    /// Arrangement (asking first when it replaces one), Apply and Remove
-    /// (asking first); then one row per combination the active profile
-    /// saved, each listing the workspace each slot shows, with a remove
-    /// button that asks first. Each goes through
+    /// The connected combination, "Saved" or "Not saved", what it saved, and
+    /// Save Current Arrangement (asking first when it replaces one), Apply
+    /// and Remove (asking first); then one row per other combination the
+    /// active profile saved, each listing the workspace each slot shows, with
+    /// a remove button that asks first. Each goes through
     /// the Engine as `koko arrangement` does; with no active profile every
     /// button is disabled and the footer says why.
     private func savedArrangementsSection(_ model: SettingsWindowModel) -> some View {
         let current = model.currentArrangement
         return Section {
-            LabeledContent(current.combination) {
+            LabeledContent {
                 Text(current.status)
+            } label: {
+                Text(current.combination)
+                arrangementSubtitle(shown: current.shown, savedLine: current.savedLine)
             }
             HStack {
                 Spacer()
@@ -661,30 +664,20 @@ struct SettingsWindowView: View {
             profileRefusalText(for: .arrangement)
             ForEach(model.savedArrangements, id: \.combination) { item in
                 LabeledContent {
-                    HStack {
-                        if item.isConnected {
-                            Text(SettingsWindowModel.connectedArrangementTitle)
-                                .foregroundStyle(.secondary)
-                        }
-                        Button {
-                            guard let profile = current.profile else { return }
-                            confirmingArrangement = .remove(
-                                profile: profile, combination: item.combination,
-                                control: .removeArrangement(item.combination))
-                        } label: {
-                            Image(systemName: "minus.circle")
-                        }
-                        .buttonStyle(.borderless)
-                        .help(SettingsWindowModel.removeArrangementLabel(item.combination))
-                        .accessibilityLabel(SettingsWindowModel.removeArrangementLabel(item.combination))
+                    Button {
+                        guard let profile = current.profile else { return }
+                        confirmingArrangement = .remove(
+                            profile: profile, combination: item.combination,
+                            control: .removeArrangement(item.combination))
+                    } label: {
+                        Image(systemName: "minus.circle")
                     }
+                    .buttonStyle(.borderless)
+                    .help(SettingsWindowModel.removeArrangementLabel(item.combination))
+                    .accessibilityLabel(SettingsWindowModel.removeArrangementLabel(item.combination))
                 } label: {
                     Text(item.combination)
-                    // One subtitle under the combination: one line per slot, then the save time.
-                    let lines = item.shown + [item.savedLine].compactMap { $0 }
-                    if !lines.isEmpty {
-                        Text(lines.joined(separator: "\n"))
-                    }
+                    arrangementSubtitle(shown: item.shown, savedLine: item.savedLine)
                 }
                 profileRefusalText(for: .removeArrangement(item.combination))
             }
@@ -719,6 +712,15 @@ struct SettingsWindowView: View {
             Button("Cancel", role: .cancel) {}
         } message: { confirmation in
             Text(confirmation.detail)
+        }
+    }
+
+    /// One subtitle under a saved arrangement's combination: one line per
+    /// slot, then the save time; nothing when both are empty.
+    @ViewBuilder private func arrangementSubtitle(shown: [String], savedLine: String?) -> some View {
+        let lines = shown + [savedLine].compactMap { $0 }
+        if !lines.isEmpty {
+            Text(lines.joined(separator: "\n"))
         }
     }
 
