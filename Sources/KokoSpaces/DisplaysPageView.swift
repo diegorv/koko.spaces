@@ -62,6 +62,8 @@ struct DisplaysPageView: View {
         Section {
             LabeledContent {
                 Button(SettingsWindowModel.showWorkspacesTitle) { navigation.page = .workspaces }
+                    // Else the row's label ("Preferred displays") names the button.
+                    .accessibilityLabel(SettingsWindowModel.showWorkspacesTitle)
             } label: {
                 Text(SettingsWindowModel.preferredDisplaysTitle)
                 Text(SettingsWindowModel.preferredDisplaysNote)
@@ -139,12 +141,12 @@ struct DisplaysPageView: View {
                 .foregroundStyle(.secondary)
         case .named(let slot):
             HStack {
-                // Keyed by the slot too, so a rename from elsewhere refills the field.
+                // Keyed by the display alone, as on the Workspaces page.
                 NameField(name: slot) { name in
                     guard let profile = model.activeProfile else { return }
                     changeProfile(.renameRule(profile: profile, slot: slot, to: name), from: .name(item.id))
                 }
-                .id("\(item.id.key) \(slot)")
+                .id(item.id)
                 Button(SettingsWindowModel.removeNameTitle) {
                     guard let profile = model.activeProfile else { return }
                     removingName = (profile, slot, item.id)

@@ -142,9 +142,11 @@ struct WorkspacesPageView: View {
 
     @ViewBuilder private func detailSections(_ item: SettingsWindowModel.WorkspaceItem) -> some View {
         Section {
-            // Keyed by the name too, so a rename from elsewhere refills the field.
+            // Keyed by the workspace alone: the field follows a rename from
+            // elsewhere itself, and a new identity per name would let the old
+            // field send its stale text when it loses focus.
             NameField(name: item.name) { name in perform(item.renameRequest(to: name), from: .name) }
-                .id("\(item.id.rawValue) \(item.name)")
+                .id(item.id)
             refusalText(for: .name)
             numberRow(item)
             refusalText(for: .number)
@@ -235,11 +237,14 @@ struct WorkspacesPageView: View {
                     }
                     .disabled(!item.canMoveLeft)
                     .help(SettingsWindowModel.moveLeftTitle)
+                    // Else the row's label ("Number 2") names both buttons.
+                    .accessibilityLabel(SettingsWindowModel.moveLeftTitle)
                     Button(SettingsWindowModel.moveRightTitle, systemImage: "chevron.right") {
                         perform(item.renumberRequest(to: number + 1), from: .number)
                     }
                     .disabled(!item.canMoveRight)
                     .help(SettingsWindowModel.moveRightTitle)
+                    .accessibilityLabel(SettingsWindowModel.moveRightTitle)
                 }
                 .labelStyle(.iconOnly)
             }
@@ -263,9 +268,9 @@ struct WorkspacesPageView: View {
             // moves a LabeledContent's controls under its label when they do
             // not fit, while here the switch and button keep their size and a
             // long name wraps. The switch's title is a separate Text and the
-            // Toggle hides its label: in a grouped form a labelled Toggle
-            // spans the whole row, so it squeezes the name to nothing and,
-            // fixed to that size, widens the page past the window.
+            // Toggle draws no label (`SwitchOnlyLabeledContentStyle`): in a
+            // grouped form a labelled Toggle spans the whole row, so it
+            // squeezes the name to nothing and widens the page past the window.
             ForEach(item.rules, id: \.app) { rule in
                 HStack {
                     appIcon(rule.app)
@@ -282,7 +287,7 @@ struct WorkspacesPageView: View {
                             set: { perform(item.ruleSetRequest(app: rule.app, switch: $0), from: .rule(rule.app)) })
                     )
                     .toggleStyle(.switch)
-                    .labelsHidden()
+                    .labeledContentStyle(SwitchOnlyLabeledContentStyle())
                     .accessibilityLabel(SettingsWindowModel.switchToggleLabel(rule.name))
                     removeButton(rule)
                 }
@@ -382,30 +387,49 @@ struct WorkspacesPageView: View {
     }
 }
 
+/// Draws a Toggle's switch alone while its label stays in the view at no
+/// size. `.labelsHidden()` would draw the same, but on macOS a Toggle with
+/// hidden labels loses its accessibility press action, so VoiceOver could
+/// not flip it.
+private struct SwitchOnlyLabeledContentStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 0) {
+            configuration.label
+                .frame(width: 0, height: 0)
+                .clipped()
+            configuration.content
+        }
+    }
+}
+
 /// A name field, the workspace's or a display's: a rename is sent on
-/// Return and when the field loses focus, only when the text changed.
+/// Return and when the field loses focus, only of text the owner typed
+/// (`NameDraft`); a rename made elsewhere refills a field nobody types in.
 struct NameField: View {
     let name: String
     let rename: (String) -> Void
 
-    @State private var text: String
+    @State private var draft: NameDraft
     @FocusState private var isFocused: Bool
 
     init(name: String, rename: @escaping (String) -> Void) {
         self.name = name
         self.rename = rename
-        _text = State(initialValue: name)
+        _draft = State(initialValue: NameDraft(name: name))
     }
 
     var body: some View {
-        TextField(SettingsWindowModel.nameFieldTitle, text: $text)
-            .focused($isFocused)
-            .onSubmit(commit)
-            .onChange(of: isFocused) { if !isFocused { commit() } }
+        TextField(
+            SettingsWindowModel.nameFieldTitle,
+            text: Binding(get: { draft.text }, set: { draft.edit($0, name: name) })
+        )
+        .focused($isFocused)
+        .onSubmit(commit)
+        .onChange(of: isFocused) { if !isFocused { commit() } }
+        .onChange(of: name) { draft.nameChanged(to: name) }
     }
 
     private func commit() {
-        guard text != name else { return }
-        rename(text)
+        if let text = draft.commit(name: name) { rename(text) }
     }
 }
