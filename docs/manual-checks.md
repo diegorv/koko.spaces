@@ -548,19 +548,19 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 1. Run `koko profile add check16 && koko display-rule add check16 "externo 01" --name AW2724HF && koko profile use check16`. Open koko's menu › Settings… › Displays and scroll to "Saved arrangement for …".
 2. Click "Save Current Arrangement". Then run `koko arrangement list`.
-3. Click "Replace with Current", read the alert, and click Cancel.
+3. Click "Replace…", read the alert, and click Cancel.
 4. Wait a minute. Move a window of the AW2724HF's workspace to another of its zones (⌃⌥⌘F and the zone's number), note the time, then choose koko's menu › Profile check16 · … › Replace Saved Arrangement. Read the section's footer, then run `koko arrangement show`.
 5. Switch the AW2724HF to another workspace (focus it, then ⌃⌥⌘ and that workspace's digit). Click "Apply".
 6. With the window open, close the lid, so the AW2724HF is the only display. Read the section and expand "Other saved arrangements", then click "Save Current Arrangement".
 7. Open the lid. Read the section and "Other saved arrangements".
-8. Run `koko arrangement list` and note what the `externo 01` entry's `shown` holds. Switch the AW2724HF to a workspace other than that one. Click "Replace with Current" so its alert opens for `Built-in + externo 01`, then, with the alert open, close the lid and click Replace. Open the lid, and run `koko arrangement list` again and `koko log --last 10`.
+8. Run `koko arrangement list` and note what the `externo 01` entry's `shown` holds. Switch the AW2724HF to a workspace other than that one. Click "Replace…" so its alert opens for `Built-in + externo 01`, then, with the alert open, close the lid and click Replace. Open the lid, and run `koko arrangement list` again and `koko log --last 10`.
 9. Click "Remove…", read the alert, and click Cancel. Click "Remove…" again and click Remove. In "Other saved arrangements", on the `externo 01` row, click "Remove…" and click Remove.
 10. Click "Save Current Arrangement", then run `koko profile remove check16` and `koko arrangement list`. Read the section, then run `koko profile use <the profile noted in Setup>`. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
 - After step 1 the section is headed "Saved arrangement for Built-in + externo 01" and says "Nothing saved for these displays yet.", with only "Save Current Arrangement" in its footer; "Other saved arrangements (0)" is collapsed.
-- After step 2 the section lists `Built-in` then `externo 01`, each with the workspace it shows, titled by number and name (`2 · Web`, or `Workspace 2`), and its footer reads "Saved <date and time>. koko also saves it when it quits." with "Apply", "Replace with Current" and "Remove…"; `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown` and that time in UTC in its `savedAt`. "Other saved arrangements" stays at 0. No window moves.
+- After step 2 the section lists `Built-in` then `externo 01`, each with the workspace it shows, titled by number and name (`2 · Web`, or `Workspace 2`), and its footer reads "Saved <date and time>. koko also saves it when it quits." with "Apply", "Replace…" and "Remove…"; `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown` and that time in UTC in its `savedAt`. "Other saved arrangements" stays at 0. No window moves.
 - Step 3's alert reads "Replace the saved arrangement of Built-in + externo 01?" and "The desk as it is now replaces what profile check16 saved for this combination, and the rules of the apps on the desk are updated."; Cancel saves nothing.
 - After step 4 the HUD says, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check16" and "App rules: <n> from the desk", and the footer's `Saved …` shows the time noted, not step 2's; `koko arrangement show` gives that time in UTC as `savedAt`, and in the AW2724HF's workspace the moved window's `zoneNumber` is the zone it was moved to, with `slot` `externo 01`.
 - After step 5's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where step 4 saved them, as `koko arrangement apply` does.

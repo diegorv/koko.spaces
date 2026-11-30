@@ -505,7 +505,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// `koko arrangement apply`.
     package static let applyArrangementTitle = "Apply"
     /// `koko arrangement save` over the connected combination's saved arrangement, which asks first.
-    package static let replaceWithCurrentTitle = "Replace with Current"
+    package static let replaceRowTitle = "Replace…"
     /// The confirm button of a saved arrangement's remove alert (`koko arrangement remove`).
     package static let removeArrangementTitle = "Remove"
     /// What VoiceOver reads for a saved arrangement's remove button.

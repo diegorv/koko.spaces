@@ -1086,7 +1086,7 @@ struct SettingsWindowModelTests {
     @Test func `the saved arrangements texts`() {
         #expect(SettingsWindowModel.saveArrangementTitle == "Save Current Arrangement")
         #expect(SettingsWindowModel.applyArrangementTitle == "Apply")
-        #expect(SettingsWindowModel.replaceWithCurrentTitle == "Replace with Current")
+        #expect(SettingsWindowModel.replaceRowTitle == "Replace…")
         #expect(SettingsWindowModel.removeArrangementTitle == "Remove")
         #expect(SettingsWindowModel.removeArrangementLabel("externo 01") == "Remove externo 01")
         #expect(

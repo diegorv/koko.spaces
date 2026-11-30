@@ -220,7 +220,7 @@ struct DisplaysPageView: View {
     }
 
     /// One row per display with the workspace it shows there; Apply (at
-    /// once), Replace with Current and Remove… (each asking first), or Save
+    /// once), Replace… and Remove… (each asking first), or Save
     /// Current Arrangement while nothing is saved. With no active profile
     /// every button is disabled and says why.
     private var arrangementSection: some View {
@@ -246,7 +246,7 @@ struct DisplaysPageView: View {
                         changeArrangement(.apply(combination: current.combination), from: .arrangement)
                     }
                     .disabled(!current.canApply)
-                    Button(SettingsWindowModel.replaceWithCurrentTitle) {
+                    Button(SettingsWindowModel.replaceRowTitle) {
                         guard let profile = current.profile else { return }
                         confirmingArrangement = .replace(
                             profile: profile, combination: current.combination, title: current.title)
@@ -297,7 +297,7 @@ struct DisplaysPageView: View {
     /// its display and workspace pairs and Remove…, which asks first.
     private var otherArrangementsSection: some View {
         Section {
-            DisclosureGroup(model.otherArrangementsTitle, isExpanded: $showsOtherArrangements) {
+            DisclosureGroup(isExpanded: $showsOtherArrangements) {
                 ForEach(model.savedArrangements, id: \.combination) { item in
                     LabeledContent {
                         Button(SettingsWindowModel.removeRowTitle) {
@@ -313,8 +313,20 @@ struct DisplaysPageView: View {
                     }
                     refusalText(for: .removeArrangement(item.combination))
                 }
+            } label: {
+                disclosureTitle(model.otherArrangementsTitle, isExpanded: $showsOtherArrangements)
             }
         }
+    }
+
+    /// A disclosure group's title that toggles it too: on macOS only the
+    /// chevron of a DisclosureGroup does, so a click on the title would
+    /// otherwise change nothing.
+    private func disclosureTitle(_ title: String, isExpanded: Binding<Bool>) -> some View {
+        Text(title)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .onTapGesture { withAnimation { isExpanded.wrappedValue.toggle() } }
     }
 
     // MARK: Profiles
@@ -323,7 +335,7 @@ struct DisplaysPageView: View {
     /// Remove…, which asks first, then Add Profile…, which asks for a name.
     private var profilesSection: some View {
         Section {
-            DisclosureGroup(model.profilesTitle, isExpanded: $showsProfiles) {
+            DisclosureGroup(isExpanded: $showsProfiles) {
                 ForEach(model.profiles, id: \.name) { item in
                     LabeledContent {
                         Button(SettingsWindowModel.removeRowTitle) { removingProfile = item.name }
@@ -339,6 +351,8 @@ struct DisplaysPageView: View {
                     isAddingProfile = true
                 }
                 refusalText(for: .add)
+            } label: {
+                disclosureTitle(model.profilesTitle, isExpanded: $showsProfiles)
             }
         }
         .alert(SettingsWindowModel.newProfileTitle, isPresented: $isAddingProfile) {
