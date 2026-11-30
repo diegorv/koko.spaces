@@ -34,8 +34,9 @@ The Apps page goes. The Displays page's per-workspace preferred display rows go 
 - [x] Test first: workspace 2's detail lists GitHub Desktop and Herdr under its rules, its preferred display, its variants with the default marked, and Arrange on Screen enabled. Workspace 3's has it disabled.
 - [x] Test first: move left is disabled for workspace 1 and right for workspace 9, and a rule for a number with no workspace is listed apart.
 - [x] Test first: the sidebar has no Apps page, and the Displays page has no preferred display rows.
-- [ ] By hand, or with `agent-desktop`: renaming, renumbering, a rule's switch and its removal change `settings.json` and `koko state` as their CLI commands do.
+- [x] By hand, or with `agent-desktop`: renaming, renumbering, a rule's switch and its removal change `settings.json` and `koko state` as their CLI commands do.
 - [x] Docs, the glossary and the manual checks updated.
 - [x] The typecheck check and the full suite pass.
 
 ## Comments
+- 2026-11-30, by-hand check with `agent-desktop` on build 0.1.584-46243e8: renaming workspace 3 to `Check05` changed `koko state`; ‹ on workspace 4 renumbered it, and `koko renumber id:3 4` restored the exact state; Herdr's Switch to it wrote `"switch": true` in place and off restored it; removing a temporary TextEdit rule asked first and left the other rules as they were. `settings.json` matched its copy from before the check. Found and fixed on the way (branch `fix/settings-name-and-a11y`): a focused Name field sent its old text back over a rename made by the CLI; the rule switch had no accessibility press action; the move buttons were both named "Number 4" for VoiceOver.
