@@ -262,20 +262,27 @@ struct WorkspacesPageView: View {
             // view of its own. An HStack, not LabeledContent: the grouped form
             // moves a LabeledContent's controls under its label when they do
             // not fit, while here the switch and button keep their size and a
-            // long name wraps.
+            // long name wraps. The switch's title is a separate Text and the
+            // Toggle hides its label: in a grouped form a labelled Toggle
+            // spans the whole row, so it squeezes the name to nothing and,
+            // fixed to that size, widens the page past the window.
             ForEach(item.rules, id: \.app) { rule in
                 HStack {
                     appIcon(rule.app)
                     Text(rule.name)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
+                    Text(SettingsWindowModel.switchToggleTitle)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                     Toggle(
                         SettingsWindowModel.switchToggleTitle,
                         isOn: Binding(
                             get: { rule.switch },
                             set: { perform(item.ruleSetRequest(app: rule.app, switch: $0), from: .rule(rule.app)) })
                     )
-                    .fixedSize()
+                    .toggleStyle(.switch)
+                    .labelsHidden()
                     .accessibilityLabel(SettingsWindowModel.switchToggleLabel(rule.name))
                     removeButton(rule)
                 }
