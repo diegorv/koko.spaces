@@ -36,7 +36,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
 | 01 | [Display names and combinations read as the owner sees them](issues/01-display-names-and-combinations-read-as-the-owner-sees-them.md) | none | done | issue/01-display-names-and-combinations-read-as-the-owner-sees-them (89f1092b) | 2026-11-30 |
-| 02 | [A save keeps the app rules of apps that are not on the desk](issues/02-a-save-keeps-the-rules-of-apps-not-on-the-desk.md) | none | todo | | |
+| 02 | [A save keeps the app rules of apps that are not on the desk](issues/02-a-save-keeps-the-rules-of-apps-not-on-the-desk.md) | none | in-progress | | |
 | 03 | [Renaming a display carries its preferences and saved arrangements](issues/03-renaming-a-display-carries-its-preferences-and-saved-arrangements.md) | none | todo | | |
 | 04 | [General, Hotkeys and Appearance: the small fixes](issues/04-general-hotkeys-and-appearance-small-fixes.md) | none | todo | | |
 | 05 | [The Workspaces page, which takes over the Apps page](issues/05-the-workspaces-page-takes-over-the-apps-page.md) | 01 | todo | | |
@@ -48,3 +48,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-11-30 13:13 — ledger created (7 Issues)
 - 2026-11-30 13:13 — 01 — start — launched by /relay-lite:run — c0daea16
 - 2026-11-30 13:35 — 01 — deliver — Review round 1 (claude): APPROVED with 4 minor findings and 1 nit. This fix round handled them. 1. minor, fixed: a new SettingsWindowModelTests case connects arrangement B with built-in,externo 01 saved. It expects the title `externo 01 + Built-in`, the shown lines in that order, and the Displays l… — 89f1092b
+- 2026-11-30 13:35 — 02 — start — launched by /relay-lite:run — 89f1092b
