@@ -67,20 +67,16 @@ const menuTree = {
     role: "menu",
     name: "koko.spaces, 1",
     children: [
-      { ref_id: "@m1:e1", role: "menuitem", name: "Workspace 1 · 3 windows", shortcut: "ctrl+alt+cmd+1" },
-      { ref_id: "@m1:e2", role: "menuitem", name: "Mail · 1 window", shortcut: "ctrl+alt+cmd+2" },
-      { ref_id: "@m1:e3", role: "menuitem", name: "Plan Q1 · 0 windows" },
-      { ref_id: "@m1:e4", role: "menuitem", name: "New Workspace" },
-      {
-        ref_id: "@m1:e5",
-        role: "menuitem",
-        name: "Delete Workspace",
-        children: [
-          { ref_id: "@m1:e6", role: "menuitem", name: "Workspace 1" },
-          { ref_id: "@m1:e7", role: "menuitem", name: "2 · Mail" },
-          { ref_id: "@m1:e8", role: "menuitem", name: "Plan Q1" },
-        ],
-      },
+      { ref_id: "@m1:e1", role: "menuitem", name: "Mail · 1 window", shortcut: "ctrl+alt+cmd+1" },
+      { ref_id: "@m1:e2", role: "menuitem", name: "Workspace 2 · 2 windows    on Alienware", shortcut: "ctrl+alt+cmd+2" },
+      { ref_id: "@m1:e3", role: "menuitem", name: "Workspace 4 · empty", shortcut: "ctrl+alt+cmd+4" },
+      { ref_id: "@m1:e4", role: "menuitem", name: "Plan Q1 · 1 window    on Built-in" },
+      { ref_id: "@m1:e5", role: "menuitem", name: "New Workspace" },
+      { role: "menuitem", name: "Workspace 2 · on Alienware" },
+      { ref_id: "@m1:e6", role: "menuitem", name: "Arrange on Screen…", shortcut: "ctrl+alt+cmd+m" },
+      { ref_id: "@m1:e7", role: "menuitem", name: "Rename…" },
+      { ref_id: "@m1:e8", role: "menuitem", name: "Delete…" },
+      { ref_id: "@m1:e13", role: "menuitem", name: "Show All Windows" },
       {
         ref_id: "@m1:e9",
         role: "menuitem",
@@ -180,18 +176,20 @@ describe("drivers/desktop", () => {
     expect(await thrown(bug.desktop.panel("Build mode"))).toBeInstanceOf(DesktopHarnessBug);
   });
 
-  test("menu rows parse as name and window count, with the number taken from the shortcut", () => {
+  test("menu rows parse as name, window count (empty reads 0) and display, with the number taken from the shortcut", () => {
     const m = parseMenu(menuTree);
     expect(m.workspaces).toEqual([
-      { name: "Workspace 1", windows: 3, number: 1 },
-      { name: "Mail", windows: 1, number: 2 },
-      { name: "Plan Q1", windows: 0, number: null },
+      { name: "Mail", windows: 1, number: 1, display: null },
+      { name: "Workspace 2", windows: 2, number: 2, display: "Alienware" },
+      { name: "Workspace 4", windows: 0, number: 4, display: null },
+      { name: "Plan Q1", windows: 1, number: null, display: "Built-in" },
     ]);
-    expect(m.deleteRows).toEqual([
-      { number: null, name: "Workspace 1" },
-      { number: 2, name: "Mail" },
-      { number: null, name: "Plan Q1" },
-    ]);
+  });
+
+  test("the section parses as its workspace, its display and its rows, Delete… among them, with no Delete Workspace submenu", () => {
+    const m = parseMenu(menuTree);
+    expect(m.section).toEqual({ workspace: "Workspace 2", display: "Alienware", rows: ["Arrange on Screen…", "Rename…", "Delete…"] });
+    expect(m.deleteSubmenu).toBe(false);
   });
 
   test("press with a group clicks the control of that name inside the named group only, as the ↕ segment of Zone 2", async () => {
@@ -219,20 +217,20 @@ describe("drivers/desktop", () => {
     expect(parseMenu(null).labels).toEqual([]);
   });
 
-  test("Delete Workspace rows nested under an unnamed menu node parse the same", () => {
+  test("section rows nested under the header parse the same, a menu with no header has no section, and a Delete Workspace submenu is seen", () => {
     const nested = {
       tree: {
         role: "menu",
         children: [
           {
             role: "menuitem",
-            name: "Delete Workspace",
+            name: "Mail · on Built-in",
             children: [
               {
                 role: "menu",
                 children: [
-                  { ref_id: "@m1:e6", role: "menuitem", name: "Workspace 1" },
-                  { ref_id: "@m1:e7", role: "menuitem", name: "2 · Mail · 1 window" },
+                  { ref_id: "@m1:e6", role: "menuitem", name: "Rename…" },
+                  { ref_id: "@m1:e7", role: "menuitem", name: "Delete…" },
                 ],
               },
             ],
@@ -240,13 +238,20 @@ describe("drivers/desktop", () => {
         ],
       },
     };
-    const m = parseMenu(nested);
-    expect(m.deleteRows).toEqual([
-      { number: null, name: "Workspace 1" },
-      { number: 2, name: "Mail · 1 window" },
-    ]);
-    // A row inside the submenu is never read as a workspace row.
-    expect(m.workspaces).toEqual([]);
+    expect(parseMenu(nested).section).toEqual({ workspace: "Mail", display: "Built-in", rows: ["Rename…", "Delete…"] });
+    expect(parseMenu(nested).workspaces).toEqual([]);
+    const stale = {
+      tree: {
+        role: "menu",
+        children: [
+          { role: "menuitem", name: "Delete…" },
+          { role: "menuitem", name: "Delete Workspace", children: [{ role: "menuitem", name: "Workspace 1" }] },
+        ],
+      },
+    };
+    expect(parseMenu(stale).section).toBeNull();
+    expect(parseMenu(stale).deleteSubmenu).toBe(true);
+    expect(parseMenu(stale).workspaces).toEqual([]);
   });
 
   test("Debug rows keep app, window id and workspace name, and no title reaches the report or the harness log", async () => {

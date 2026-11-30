@@ -2,9 +2,9 @@ import AppKit
 import KokoCore
 import KokoPlatform
 
-/// Asks before deleting a workspace (story 74), any one from the menu's
-/// Delete submenu or the Settings window's Workspaces page, or the one being
-/// built from the build-mode panel, naming the workspace its windows move
+/// Asks before deleting a workspace (story 74): the target display's from
+/// the menu section's Delete…, any one from the Settings window's Workspaces
+/// page, or the one being built from the build-mode panel, naming the workspace its windows move
 /// to, and on Delete runs `onDelete`, else sends the `delete` event. With one
 /// workspace left nothing is asked (OQ-5).
 enum DeleteConfirmation {

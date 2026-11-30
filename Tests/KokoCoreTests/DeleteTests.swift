@@ -182,7 +182,6 @@ struct DeleteTests {
     @Test
     func
         `with the name prompt open on the AW2724HF, its previous cannot be deleted and the MacBook's can, and Cancel returns the AW2724HF to its previous`()
-        throws
     {
         let macBook = Fixtures.macBookID
         let external = Fixtures.externalID
@@ -203,13 +202,6 @@ struct DeleteTests {
         #expect(state.deleteDestination(of: workspace2, on: external) == nil)
         #expect(state.handle(.delete(workspace2, display: nil)) == [])
         #expect(state == prompting)
-        let menu = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
-        let rows = try #require(
-            menu.items.lazy.compactMap { item -> [StatusMenuModel.DeleteRow]? in
-                if case .deleteMenu(let rows, _) = item { rows } else { nil }
-            }.first)
-        #expect(rows.first { $0.id == workspace2 }?.isEnabled == false)
-        #expect(rows.first { $0.id == workspace1 }?.isEnabled == true)
 
         #expect(state.deleteDestination(of: workspace1, on: macBook) == workspace3)
         _ = state.handle(.delete(workspace1, display: macBook))

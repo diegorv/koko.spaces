@@ -51,10 +51,10 @@ for (const main of ["AW", "MB"] as const) {
     await judge("build-01", "build01.c3", freshRun, { desk });
     await judge("build-01", "build01.c4", freshRun, { desk });
     const morning = prepare("morning");
-    morning.desktop.menu = async () => ({ labels: [main === "AW" ? "koko.spaces, 3 Dev | 2 Ai" : "koko.spaces, 1 Ai | 3 Dev"], workspaces: [], deleteRows: [], tracked: [] });
+    morning.desktop.menu = async () => ({ labels: [main === "AW" ? "koko.spaces, 3 Dev | 2 Ai" : "koko.spaces, 1 Ai | 3 Dev"], workspaces: [], section: null, deleteSubmenu: false, tracked: [] });
     await judge("day-02", "day02.c3", morning);
     await judge("day-03", "day03.c11", morning);
-    morning.desktop.menu = async () => ({ labels: ["koko.spaces, stale order"], workspaces: [], deleteRows: [], tracked: [] });
+    morning.desktop.menu = async () => ({ labels: ["koko.spaces, stale order"], workspaces: [], section: null, deleteSubmenu: false, tracked: [] });
     const labelCheck = day03.steps.flatMap(st => st.checks).find(c => c.name.startsWith("day03.c11 "))!;
     expect((await labelCheck.judge(morning.t(), {})).status).toBe("FAIL");
     await judge("zones-01", "zones01.c12", prepare("midday"));

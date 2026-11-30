@@ -13,7 +13,7 @@ export function statusItems(root: AxNode): AxNode[] {
   return [root, ...(root.children ?? [])].filter((n) => /menu ?(bar ?)?item|status/i.test(n.role ?? "") && shown(n));
 }
 
-/** Rename…'s row: its title names the workspace it renames, as `Rename “Code”…`, so match its ends only. */
+/** Rename…'s row, matched by its ends so a workspace named "Renamed" is not taken for it. */
 const isRenameRow = (n: AxNode) => (n.name ?? "").startsWith("Rename") && (n.name ?? "").endsWith("…");
 
 /** AXPress on the item, read the menu it opened for "Rename…", open the prompt and cancel it by AX. */

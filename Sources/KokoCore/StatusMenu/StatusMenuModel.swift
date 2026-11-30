@@ -5,7 +5,10 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// One workspace in the menu.
     package struct WorkspaceRow: Hashable, Sendable {
         package let id: WorkspaceID
-        /// The name and the window count, as "Workspace 1 · 3 windows" (story 16).
+        /// The name and the window count, as "Workspace 1 · 3 windows"
+        /// (story 16), or "Workspace 4 · empty"; a shown workspace's title
+        /// ends with four spaces and its display, as "    on Alienware",
+        /// since a menu row has no second label to right-align.
         package let title: String
         /// Every workspace shown on some display has a checkmark.
         package let isChecked: Bool
@@ -23,26 +26,63 @@ package struct StatusMenuModel: Equatable, Sendable {
         }
     }
 
-    /// One workspace in the Delete submenu.
-    package struct DeleteRow: Hashable, Sendable {
-        package let id: WorkspaceID
-        package let number: Int?
-        package let name: String
-        /// False when the core would refuse the delete on the target display
-        /// (`deleteDestination(of:on:)` is nil), as for `previous` while the
-        /// name prompt is open.
-        package let isEnabled: Bool
+    /// The section for the workspace the target display shows: Arrange on
+    /// Screen…, Rename… and Delete….
+    package struct FocusedWorkspace: Hashable, Sendable {
+        /// One row of the section.
+        package enum Row: Hashable, Sendable {
+            case arrange, rename, delete
 
-        package init(id: WorkspaceID, number: Int?, name: String, isEnabled: Bool) {
-            self.id = id
-            self.number = number
-            self.name = name
-            self.isEnabled = isEnabled
+            package var title: String {
+                switch self {
+                case .arrange: StatusMenuModel.arrangeWorkspaceTitle
+                case .rename: StatusMenuModel.renameTitle
+                case .delete: StatusMenuModel.deleteTitle
+                }
+            }
         }
 
-        /// The number and the name, as "2 · Code"; the name alone when
-        /// unnumbered or when it is already "Workspace 2".
-        package var title: String { StatusMenuModel.title(number: number, name: name) }
+        /// The section's rows, in the order the app draws them.
+        package static let rows: [Row] = [.arrange, .rename, .delete]
+
+        package let id: WorkspaceID
+        /// The section's header, as "Workspace 2 · on Alienware".
+        package let title: String
+        /// False when the core would refuse the delete on the target display
+        /// (`deleteDestination(of:on:)` is nil), as while there are no more
+        /// workspaces than connected displays (OQ-5).
+        package let canDelete: Bool
+
+        package init(id: WorkspaceID, title: String, canDelete: Bool) {
+            self.id = id
+            self.title = title
+            self.canDelete = canDelete
+        }
+    }
+
+    /// The active profile's submenu for the connected combination.
+    package struct ProfileMenu: Hashable, Sendable {
+        /// "Profile home · Alienware + Built-in" (`combinationTitle`).
+        package let title: String
+        /// A disabled line: the save time (`SavedArrangement.savedTimeText`),
+        /// or "No saved arrangement for these displays".
+        package let savedLine: String
+        /// Whether the active profile saved the connected combination.
+        package let isSaved: Bool
+
+        package init(title: String, savedLine: String, isSaved: Bool) {
+            self.title = title
+            self.savedLine = savedLine
+            self.isSaved = isSaved
+        }
+
+        /// `koko arrangement save`, which replaces a saved one without
+        /// asking, since a menu has no room for a dialog.
+        package var saveTitle: String {
+            isSaved ? StatusMenuModel.replaceArrangementTitle : StatusMenuModel.saveArrangementTitle
+        }
+        /// `koko arrangement apply` needs a saved arrangement to act on.
+        package var canApply: Bool { isSaved }
     }
 
     /// One entry in the menu, in the order it is drawn.
@@ -57,32 +97,24 @@ package struct StatusMenuModel: Equatable, Sendable {
         case workspace(WorkspaceRow)
         /// "New Workspace" with its hotkey, which gives an empty desk (story 22).
         case newWorkspace
-        /// "Arrange This Workspace" with the build-mode hotkey, which enters
-        /// build mode for the main display's workspace (story 38).
+        /// "Arrange on Screen…" with the build-mode hotkey, which enters
+        /// build mode for the target display's workspace (story 38). The
+        /// section's first row sends it; it is never a row of its own.
         case arrangeWorkspace
+        /// The section for the target display's workspace, after New
+        /// Workspace: Arrange on Screen…, Rename…, which opens the name
+        /// prompt for it (story 73), and Delete…, which asks to confirm
+        /// deleting it (story 74). Absent while the target display shows none.
+        case focusedWorkspace(FocusedWorkspace)
         /// "Show All Windows" with its hotkey, which brings every parked
         /// window back until the next switch (story 61).
         case showAll
-        /// A disabled line naming the active profile and the connected
-        /// combination, as "Profile: pessoal (Built-in + externo 01)", or
-        /// "No active profile".
-        case activeProfile(title: String)
-        /// "Save Arrangement", or "Replace Saved Arrangement" when the
-        /// combination has one: `koko arrangement save`, which replaces it
-        /// without asking, since a menu has no room for a dialog. Disabled
-        /// with no active profile.
-        case saveArrangement(title: String, isEnabled: Bool)
-        /// "Profiles…", which opens the Settings window's Displays page.
-        case profiles
-        /// "Rename “Code”…", which opens the name prompt for the workspace
-        /// shown on the target display (story 73), the one its title names;
-        /// "Rename…" while that display shows none.
-        case rename(title: String)
-        /// The "Delete Workspace" submenu, one row per workspace in the order of the
-        /// workspace rows; a row asks to confirm deleting its workspace
-        /// (story 74). Disabled while there are no more workspaces than
-        /// connected displays (OQ-5).
-        case deleteMenu(rows: [DeleteRow], isEnabled: Bool)
+        /// The active profile's submenu: the save time, Save or Replace,
+        /// Apply, and Display Settings….
+        case profile(ProfileMenu)
+        /// "Display Settings…", which opens the Settings window's Displays
+        /// page; the profile submenu holds it instead while a profile is active.
+        case displaySettings
         /// "2 Hotkeys Unavailable…", counting the hotkeys that failed to
         /// register (most likely another app holds them); it opens the
         /// Settings window's Hotkeys page, which names each one.
@@ -102,8 +134,8 @@ package struct StatusMenuModel: Equatable, Sendable {
             case .newWorkspace: .newWorkspace
             case .arrangeWorkspace: .setBuildMode(true)
             case .showAll: .showAll
-            case .accessibilityNeeded, .nativeTilingOn, .activeProfile, .saveArrangement, .profiles, .rename,
-                .deleteMenu, .unavailableHotkeys, .settings, .debug, .quit:
+            case .accessibilityNeeded, .nativeTilingOn, .focusedWorkspace, .profile, .displaySettings,
+                .unavailableHotkeys, .settings, .debug, .quit:
                 nil
             }
         }
@@ -115,17 +147,19 @@ package struct StatusMenuModel: Equatable, Sendable {
     package static let revokedDetail = "Windows stay parked until the permission is granted again."
     package static let nativeTilingTitle = "macOS Window Tiling Is On…"
     package static let newWorkspaceTitle = "New Workspace"
-    package static let arrangeWorkspaceTitle = "Arrange This Workspace"
+    /// The section's first row, named as the Workspaces page's button.
+    package static let arrangeWorkspaceTitle = SettingsWindowModel.arrangeOnScreenTitle
     package static let showAllTitle = "Show All Windows"
-    /// The Rename… item's title while the target display shows no workspace.
     package static let renameTitle = "Rename…"
-    package static let noActiveProfileTitle = "No active profile"
+    /// The section's last row, which deletes the workspace it names.
+    package static let deleteTitle = "Delete…"
     package static let saveArrangementTitle = "Save Arrangement"
     package static let replaceArrangementTitle = "Replace Saved Arrangement"
-    package static let profilesTitle = "Profiles…"
+    package static let applyArrangementTitle = "Apply Saved Arrangement"
+    package static let noSavedArrangementTitle = "No saved arrangement for these displays"
+    package static let displaySettingsTitle = "Display Settings…"
     /// The build-mode panel's button, which deletes the workspace being built.
     package static let deleteWorkspaceTitle = "Delete workspace…"
-    package static let deleteMenuTitle = "Delete Workspace"
     /// The label during show all, a temporary view (story 18).
     package static let showAllLabel = "All windows"
     package static let settingsTitle = "Settings…"
@@ -149,22 +183,23 @@ package struct StatusMenuModel: Equatable, Sendable {
     package var accessibilityLabel: String {
         (["koko.spaces"] + (showsWarning ? [Self.accessibilityNeededTitle] : []) + [label]).joined(separator: ", ")
     }
-    /// The workspace rows, New workspace, Arrange this workspace, Show all
-    /// windows and the Delete submenu are enabled only while trusted: with the
-    /// effect dispatcher stopped, a switch would record parks and restores
-    /// that never happen, and the state would disagree with the desk (story 10).
+    /// The workspace rows, New workspace, the section's Arrange on Screen…
+    /// and Delete…, Show all windows and Apply Saved Arrangement are enabled
+    /// only while trusted: with the effect dispatcher stopped, a switch would
+    /// record parks and restores that never happen, and the state would
+    /// disagree with the desk (story 10).
     package let canSwitch: Bool
     /// The Accessibility row while not trusted, the tiling row while tiling is
     /// on; then the workspaces by number, then creation, unnumbered ones last;
-    /// then New workspace, Rename and the Delete submenu; then Arrange this
-    /// workspace and Show all windows; then the active profile's line, Save
-    /// Arrangement and Profiles…; then one row counting the unavailable
-    /// hotkeys, if any; then Settings…, Debug when `showsDebug`, and Quit
-    /// (story 17).
+    /// then New workspace; then the target display's workspace section, if
+    /// any; then Show all windows; then the profile submenu, or Display
+    /// Settings… with no active profile; then one row counting the
+    /// unavailable hotkeys, if any; then Settings…, Debug when `showsDebug`,
+    /// and Quit (story 17).
     package let items: [Item]
     /// The shortcut the New workspace row shows: the new-workspace hotkey.
     package let newWorkspaceShortcut: KeyCombination
-    /// The shortcut the Arrange this workspace row shows: the hotkey that
+    /// The shortcut the Arrange on Screen… row shows: the hotkey that
     /// toggles build mode; the row only enters it.
     package let arrangeWorkspaceShortcut: KeyCombination
     /// The shortcut the Show all windows row shows: the show-all hotkey.
@@ -204,10 +239,6 @@ package struct StatusMenuModel: Equatable, Sendable {
         name.count > width ? String(name.prefix(max(width - 1, 0))) + "…" : name
     }
 
-    /// The Rename… item's title for the workspace named `name`, in the
-    /// typographic quotes of the macOS convention, as Finder's Rename “file”….
-    package static func renameTitle(name: String) -> String { "Rename “\(name)”…" }
-
     /// The title of the row counting the hotkeys that failed to register.
     package static func unavailableHotkeysTitle(count: Int) -> String {
         "\(count) \(count == 1 ? "Hotkey" : "Hotkeys") Unavailable…"
@@ -244,38 +275,43 @@ package struct StatusMenuModel: Equatable, Sendable {
         let ordered = state.workspaces.sorted {
             ($0.number ?? Int.max, $0.id.rawValue) < ($1.number ?? Int.max, $1.id.rawValue)
         }
-        items += ordered.map {
-            let count = $0.members.count
+        items += ordered.map { workspace in
+            let count = workspace.members.count
+            let windows = count == 0 ? "empty" : "\(count) \(count == 1 ? "window" : "windows")"
+            let display = state.desk.shown.first { $0.value == workspace.id }?.key
             return .workspace(
                 WorkspaceRow(
-                    id: $0.id, title: "\($0.name) · \(count) \(count == 1 ? "window" : "windows")",
-                    isChecked: shown.map(\.id).contains($0.id), number: $0.number,
-                    shortcut: $0.number.flatMap { String($0).first }.map {
+                    id: workspace.id,
+                    title: "\(workspace.name) · \(windows)"
+                        + (display.map { "    on \(state.displayTitle($0))" } ?? ""),
+                    isChecked: shown.map(\.id).contains(workspace.id), number: workspace.number,
+                    shortcut: workspace.number.flatMap { String($0).first }.map {
                         KeyCombination($0, modifiers: hotkeys.switchModifiers)
                     }))
         }
+        items.append(.newWorkspace)
         // `targetWorkspace` is the workspace `Engine.openRename()` opens the
-        // prompt for, so the title and the prompt agree.
-        let renameTitle = state.targetWorkspace.map { Self.renameTitle(name: $0.name) } ?? Self.renameTitle
-        items += [
-            .newWorkspace, .rename(title: renameTitle),
-            .deleteMenu(
-                rows: ordered.map { workspace in
-                    DeleteRow(
-                        id: workspace.id, number: workspace.number, name: workspace.name,
-                        isEnabled: state.targetDisplay.flatMap { state.deleteDestination(of: workspace.id, on: $0) }
-                            != nil)
-                },
-                isEnabled: state.workspaces.count > state.displays.count),
-            .arrangeWorkspace, .showAll,
-            .activeProfile(
-                title: state.activeProfile.map { "Profile: \($0) (\(state.combinationTitle))" }
-                    ?? Self.noActiveProfileTitle),
-            .saveArrangement(
-                title: state.savedArrangement == nil ? Self.saveArrangementTitle : Self.replaceArrangementTitle,
-                isEnabled: state.activeProfile != nil),
-            .profiles,
-        ]
+        // prompt for, so the header and the prompt agree.
+        if let display = state.targetDisplay, let workspace = state.targetWorkspace {
+            items.append(
+                .focusedWorkspace(
+                    FocusedWorkspace(
+                        id: workspace.id, title: "\(workspace.name) · on \(state.displayTitle(display))",
+                        canDelete: state.deleteDestination(of: workspace.id, on: display) != nil)))
+        }
+        items.append(.showAll)
+        if let profile = state.activeProfile {
+            let saved = state.savedArrangement
+            items.append(
+                .profile(
+                    ProfileMenu(
+                        title: "Profile \(profile) · \(state.combinationTitle)",
+                        savedLine: saved.map { SavedArrangement.savedTimeText($0.savedAt) }
+                            ?? Self.noSavedArrangementTitle,
+                        isSaved: saved != nil)))
+        } else {
+            items.append(.displaySettings)
+        }
         if !unavailableHotkeys.isEmpty { items.append(.unavailableHotkeys(count: unavailableHotkeys.count)) }
         self.items = items + [.settings] + (showsDebug ? [.debug] : []) + [.quit]
     }

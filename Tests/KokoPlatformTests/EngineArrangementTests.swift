@@ -6,8 +6,8 @@ import Testing
 /// `koko arrangement` from the command line to the running app and back:
 /// save, list, apply and remove for the active profile and the connected
 /// combination, and `koko state` saying whether that combination has one;
-/// and the Settings window's buttons and the status menu's Save
-/// Arrangement, on the same path.
+/// and the Settings window's buttons and the status menu's Save and Apply
+/// Saved Arrangement, on the same path.
 @MainActor
 struct EngineArrangementTests {
     private let app = "0.4.0 (57)"
@@ -347,6 +347,39 @@ struct EngineArrangementTests {
             hud.announcements == [
                 "Saved the arrangement of Built-in + externo 01 in profile trabalho\nApp rules: 1 from the desk"
             ])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the menu's Apply Saved Arrangement restores the saved desk as the window's Apply does, silently`()
+        async throws
+    {
+        let hud = FakeHUD()
+        let engine = await launchedEngine(hud: hud)
+        defer { engine.finish() }
+        let onMacBook = shown(on: macBook, in: engine)
+        let onDell = shown(on: dell, in: engine)
+        #expect(await engine.changeArrangement(.save) == nil)
+        _ = try await mutation(["swap", "id:\(onDell.rawValue)", "--display", macBook.id.key], on: engine)
+
+        await engine.applyArrangementFromMenu()
+
+        #expect(engine.state.desk.shown == [macBook.id: onMacBook, dell.id: onDell])
+        #expect(hud.announcements == [])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the menu's Apply Saved Arrangement with nothing saved announces the CLI's refusal`() async throws {
+        let hud = FakeHUD()
+        let engine = await launchedEngine(hud: hud)
+        defer { engine.finish() }
+        let before = engine.state.desk
+
+        await engine.applyArrangementFromMenu()
+
+        let cli = try await failure(["arrangement", "apply"], on: engine)
+        #expect(hud.announcements == [cli?.message].compactMap { $0 })
+        #expect(!hud.announcements.isEmpty)
+        #expect(engine.state.desk == before)
     }
 
     @Test(.timeLimit(.minutes(1)))

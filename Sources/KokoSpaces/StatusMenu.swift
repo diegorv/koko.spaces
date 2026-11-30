@@ -12,7 +12,7 @@ struct StatusMenu: View {
     let openSetup: () -> Void
     /// Opens the Settings window on a page, or on the page last shown for nil.
     let openSettings: (SettingsWindowModel.Page?) -> Void
-    /// Rename…: opens the name prompt for the workspace shown on the target display.
+    /// The section's Rename…: opens the name prompt for the workspace shown on the target display.
     let rename: () -> Void
     let quit: () -> Void
 
@@ -56,35 +56,45 @@ struct StatusMenu: View {
                 Button(StatusMenuModel.newWorkspaceTitle) { engine.choose(item) }
                     .keyboardShortcut(Self.keyboardShortcut(model.newWorkspaceShortcut))
                     .disabled(!model.canSwitch)
-            case .arrangeWorkspace:
                 Divider()
-                Button(StatusMenuModel.arrangeWorkspaceTitle) { engine.choose(item) }
-                    .keyboardShortcut(Self.keyboardShortcut(model.arrangeWorkspaceShortcut))
-                    .disabled(!model.canSwitch)
+            case .focusedWorkspace(let workspace):
+                Section(workspace.title) {
+                    ForEach(StatusMenuModel.FocusedWorkspace.rows, id: \.self) { row in
+                        switch row {
+                        case .arrange:
+                            Button(row.title) { engine.choose(StatusMenuModel.Item.arrangeWorkspace) }
+                                .keyboardShortcut(Self.keyboardShortcut(model.arrangeWorkspaceShortcut))
+                                .disabled(!model.canSwitch)
+                        case .rename:
+                            Button(row.title, action: rename)
+                        case .delete:
+                            Button(row.title) { DeleteConfirmation.ask(engine: engine, workspace: workspace.id) }
+                                .disabled(!workspace.canDelete || !model.canSwitch)
+                        }
+                    }
+                }
+                Divider()
+            case .arrangeWorkspace:
+                // Drawn as the section's first row.
+                EmptyView()
             case .showAll:
                 Button(StatusMenuModel.showAllTitle) { engine.choose(item) }
                     .keyboardShortcut(Self.keyboardShortcut(model.showAllShortcut))
                     .disabled(!model.canSwitch)
-            case .activeProfile(let title):
-                Divider()
-                // A disabled row: what the active profile is, not an action.
-                Text(title)
-            case .saveArrangement(let title, let isEnabled):
-                // The outcome, saved or the refusal's text, shows on the HUD.
-                Button(title) { Task { await engine.saveArrangementFromMenu() } }
-                    .disabled(!isEnabled)
-            case .profiles:
-                Button(StatusMenuModel.profilesTitle) { openSettings(.displays) }
-            case .rename(let title):
-                Button(title, action: rename)
-            case .deleteMenu(let rows, let isEnabled):
-                Menu(StatusMenuModel.deleteMenuTitle) {
-                    ForEach(rows, id: \.id) { row in
-                        Button(row.title) { DeleteConfirmation.ask(engine: engine, workspace: row.id) }
-                            .disabled(!row.isEnabled)
-                    }
+            case .profile(let profile):
+                Menu(profile.title) {
+                    // A disabled row: when the combination was saved, not an action.
+                    Text(profile.savedLine)
+                    Divider()
+                    // The outcome, saved or the refusal's text, shows on the HUD.
+                    Button(profile.saveTitle) { Task { await engine.saveArrangementFromMenu() } }
+                    Button(StatusMenuModel.applyArrangementTitle) { Task { await engine.applyArrangementFromMenu() } }
+                        .disabled(!profile.canApply || !model.canSwitch)
+                    Divider()
+                    Button(StatusMenuModel.displaySettingsTitle) { openSettings(.displays) }
                 }
-                .disabled(!isEnabled || !model.canSwitch)
+            case .displaySettings:
+                Button(StatusMenuModel.displaySettingsTitle) { openSettings(.displays) }
             case .unavailableHotkeys(let count):
                 Divider()
                 Button(StatusMenuModel.unavailableHotkeysTitle(count: count), systemImage: "exclamationmark.triangle") {
@@ -107,8 +117,8 @@ struct StatusMenu: View {
     private static func isWarning(_ item: StatusMenuModel.Item) -> Bool {
         switch item {
         case .accessibilityNeeded, .nativeTilingOn: true
-        case .workspace, .newWorkspace, .arrangeWorkspace, .showAll, .activeProfile, .saveArrangement, .profiles,
-            .rename, .deleteMenu, .unavailableHotkeys, .settings, .debug, .quit:
+        case .workspace, .newWorkspace, .arrangeWorkspace, .focusedWorkspace, .showAll, .profile, .displaySettings,
+            .unavailableHotkeys, .settings, .debug, .quit:
             false
         }
     }

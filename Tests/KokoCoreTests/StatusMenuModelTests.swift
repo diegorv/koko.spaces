@@ -29,40 +29,23 @@ struct StatusMenuModelTests {
             ))
     }
 
-    private func deleteRow(_ id: Int, _ name: String, number: Int?, isEnabled: Bool = true)
-        -> StatusMenuModel.DeleteRow
-    {
-        StatusMenuModel.DeleteRow(id: WorkspaceID(rawValue: id), number: number, name: name, isEnabled: isEnabled)
+    /// What a shown workspace's row and the section say after the name and
+    /// the count: `Fixtures.mainDisplay` has neither a slot nor a name.
+    private let onMain = "    on Unnamed display"
+
+    /// The section for the target display's workspace on `Fixtures.mainDisplay`.
+    private func section(_ id: Int, _ name: String, canDelete: Bool) -> StatusMenuModel.Item {
+        .focusedWorkspace(
+            StatusMenuModel.FocusedWorkspace(
+                id: WorkspaceID(rawValue: id), title: "\(name) · on Unnamed display", canDelete: canDelete))
     }
 
-    /// The profile line and its items on a desk with no profile.
-    private var noProfileItems: [StatusMenuModel.Item] {
-        [
-            .activeProfile(title: "No active profile"), .saveArrangement(title: "Save Arrangement", isEnabled: false),
-            .profiles,
-        ]
-    }
+    /// The section of a desk with only Workspace 1, whose Delete… is refused (OQ-5).
+    private var onlySection: StatusMenuModel.Item { section(1, "Workspace 1", canDelete: false) }
 
-    /// The Delete submenu of a desk with only Workspace 1: listed, and disabled (OQ-5).
-    private var onlyDeleteMenu: StatusMenuModel.Item {
-        .deleteMenu(rows: [deleteRow(1, "Workspace 1", number: 1, isEnabled: false)], isEnabled: false)
-    }
-
-    /// The Rename… item while the target display shows Workspace 1.
-    private var renameWorkspace1: StatusMenuModel.Item { .rename(title: "Rename “Workspace 1”…") }
-
-    private func renameTitle(_ model: StatusMenuModel) -> String? {
-        model.items.lazy.compactMap { item in if case .rename(let title) = item { title } else { nil } }.first
-    }
-
-    /// The Delete submenu of `stateWithFiveWorkspaces`, in the switch rows' order.
-    private var fiveDeleteMenu: StatusMenuModel.Item {
-        .deleteMenu(
-            rows: [
-                deleteRow(1, "Workspace 1", number: 1), deleteRow(4, "Code", number: 2),
-                deleteRow(2, "Music", number: 3), deleteRow(3, "Scratch", number: nil),
-                deleteRow(5, "Later", number: nil),
-            ], isEnabled: true)
+    private func focusedWorkspace(_ model: StatusMenuModel) -> StatusMenuModel.FocusedWorkspace? {
+        model.items.lazy.compactMap { item in if case .focusedWorkspace(let section) = item { section } else { nil } }
+            .first
     }
 
     @Test func `the label shows the active workspace's name`() {
@@ -94,15 +77,18 @@ struct StatusMenuModelTests {
                 == "Twelve chars")
     }
 
-    @Test func `the menu lists Workspace 1 checked with its shortcut, then New workspace, Settings… and Quit`() {
+    @Test
+    func
+        `the menu lists Workspace 1 checked with its shortcut and display, then New workspace, its section, Show all, Display Settings…, Settings… and Quit`()
+    {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
 
         #expect(
             model.items == [
-                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, renameWorkspace1,
-                onlyDeleteMenu, .arrangeWorkspace, .showAll,
-            ] + noProfileItems + [.settings, .quit])
+                row(1, "Workspace 1 · empty" + onMain, number: 1, isChecked: true), .newWorkspace, onlySection,
+                .showAll, .displaySettings, .settings, .quit,
+            ])
     }
 
     @Test func `rows are ordered by number with a checkmark on the active one and unnumbered workspaces last`() {
@@ -113,13 +99,13 @@ struct StatusMenuModelTests {
 
         #expect(
             model.items == [
-                row(1, "Workspace 1 · 0 windows", number: 1),
-                row(4, "Code · 0 windows", number: 2, isChecked: true),
-                row(2, "Music · 0 windows", number: 3),
-                row(3, "Scratch · 0 windows", number: nil),
-                row(5, "Later · 0 windows", number: nil),
-                .newWorkspace, .rename(title: "Rename “Code”…"), fiveDeleteMenu, .arrangeWorkspace, .showAll,
-            ] + noProfileItems + [.settings, .quit])
+                row(1, "Workspace 1 · empty", number: 1),
+                row(4, "Code · empty" + onMain, number: 2, isChecked: true),
+                row(2, "Music · empty", number: 3),
+                row(3, "Scratch · empty", number: nil),
+                row(5, "Later · empty", number: nil),
+                .newWorkspace, section(4, "Code", canDelete: true), .showAll, .displaySettings, .settings, .quit,
+            ])
         #expect(model.label == "Code")
     }
 
@@ -161,9 +147,9 @@ struct StatusMenuModelTests {
         #expect(model.showsWarning)
         #expect(
             model.items == [
-                .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, renameWorkspace1, onlyDeleteMenu, .arrangeWorkspace, .showAll,
-            ] + noProfileItems + [.settings, .quit])
+                .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · empty" + onMain, number: 1, isChecked: true),
+                .newWorkspace, onlySection, .showAll, .displaySettings, .settings, .quit,
+            ])
         #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility Permission Needed")
     }
 
@@ -204,16 +190,16 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 .accessibilityNeeded(detail: nil), .nativeTilingOn,
-                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, renameWorkspace1, onlyDeleteMenu, .arrangeWorkspace, .showAll,
-            ] + noProfileItems + [.settings, .quit])
+                row(1, "Workspace 1 · empty" + onMain, number: 1, isChecked: true),
+                .newWorkspace, onlySection, .showAll, .displaySettings, .settings, .quit,
+            ])
     }
 
-    @Test func `after the profile items comes Settings… with ⌘, and launch at login is not in the menu`() {
+    @Test func `after Display Settings… comes Settings… with ⌘, and launch at login is not in the menu`() {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
 
-        #expect(Array(model.items.drop { $0 != .showAll }.dropFirst()) == noProfileItems + [.settings, .quit])
+        #expect(Array(model.items.drop { $0 != .showAll }.dropFirst()) == [.displaySettings, .settings, .quit])
         #expect(StatusMenuModel.quitTitle == "Quit koko.spaces")
         #expect(StatusMenuModel.settingsTitle == "Settings…")
         #expect(StatusMenuModel.settingsShortcut.name == "⌘,")
@@ -255,20 +241,22 @@ struct StatusMenuModelTests {
         #expect(model.newWorkspaceShortcut.modifiers == [.control, .option, .command])
     }
 
-    @Test func `the Arrange this workspace item enters build mode and shows ⌃⌥⌘M`() {
+    @Test func `the section's Arrange on Screen… enters build mode and shows ⌃⌥⌘M`() {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
 
-        #expect(model.items.contains(.arrangeWorkspace))
+        #expect(model.items.contains(onlySection))
+        #expect(!model.items.contains(.arrangeWorkspace))
         #expect(StatusMenuModel.Item.arrangeWorkspace.action == .setBuildMode(true))
-        #expect(StatusMenuModel.arrangeWorkspaceTitle == "Arrange This Workspace")
+        #expect(StatusMenuModel.arrangeWorkspaceTitle == "Arrange on Screen…")
+        #expect(StatusMenuModel.arrangeWorkspaceTitle == SettingsWindowModel.arrangeOnScreenTitle)
         #expect(model.arrangeWorkspaceShortcut.name == "⌃⌥⌘M")
         #expect(model.arrangeWorkspaceShortcut.keyEquivalent == "m")
     }
 
     @Test
     func
-        `Show all windows shows all with ⌃⌥⌘0, Rename and the panel's Delete workspace are named with an ellipsis, and the menu's submenu is Delete Workspace`()
+        `Show all windows shows all with ⌃⌥⌘0, and Rename, Delete and the panel's Delete workspace are named with an ellipsis`()
     {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
@@ -278,11 +266,11 @@ struct StatusMenuModelTests {
         #expect(model.showAllShortcut.name == "⌃⌥⌘0")
         #expect(model.showAllShortcut.keyEquivalent == "0")
         #expect(StatusMenuModel.renameTitle == "Rename…")
+        #expect(StatusMenuModel.deleteTitle == "Delete…")
         #expect(StatusMenuModel.deleteWorkspaceTitle == "Delete workspace…")
-        #expect(StatusMenuModel.deleteMenuTitle == "Delete Workspace")
     }
 
-    @Test func `Rename… names the workspace the target display shows, in typographic quotes`() {
+    @Test func `the section is headed by the workspace the target display shows and that display`() {
         var state = Fixtures.launchedState()
         for step: Event in [.newWorkspace, .rename(WorkspaceID(rawValue: 2), to: "Workspace 2"), .setBuildMode(false)] {
             _ = state.handle(step)
@@ -291,34 +279,38 @@ struct StatusMenuModelTests {
         #expect(state.targetWorkspace?.id == WorkspaceID(rawValue: 2))
 
         #expect(
-            renameTitle(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false))
-                == "Rename “Workspace 2”…")
+            focusedWorkspace(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false))?.title
+                == "Workspace 2 · on Unnamed display")
         #expect(
-            renameTitle(StatusMenuModel(state: stateWithFiveWorkspaces, trust: .trusted, isNativeTilingOn: false))
-                == "Rename “Code”…")
+            focusedWorkspace(StatusMenuModel(state: stateWithFiveWorkspaces, trust: .trusted, isNativeTilingOn: false))?
+                .title == "Code · on Unnamed display")
     }
 
     @Test(arguments: [false, true])
-    func `on two displays Rename… names the workspace of the focused display`(isTheExternalFocused: Bool) {
-        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+    func `on two displays the section is the focused display's workspace`(isTheExternalFocused: Bool) {
+        var state = profileState(active: "pessoal")
         _ = state.handle(.rename(state.shownID(on: Fixtures.externalID), to: "Mail"))
         if isTheExternalFocused { _ = state.handle(.pointer(.down(location: CGPoint(x: 1500, y: -100), window: nil))) }
         expectInvariantsHold(state)
         #expect(state.targetDisplay == (isTheExternalFocused ? Fixtures.externalID : Fixtures.macBookID))
 
-        #expect(
-            renameTitle(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false))
-                == (isTheExternalFocused ? "Rename “Mail”…" : "Rename “Workspace 1”…"))
+        let section = focusedWorkspace(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false))
+
+        #expect(section?.id == state.targetWorkspace?.id)
+        #expect(section?.title == (isTheExternalFocused ? "Mail · on externo 01" : "Workspace 1 · on Built-in"))
     }
 
-    @Test func `with no workspace shown, before the first launch while untrusted, Rename… names none`() {
+    @Test func `with no workspace shown, before the first launch while untrusted, there is no section`() {
         let state = WorkspaceState()
         #expect(state.targetWorkspace == nil)
 
-        #expect(renameTitle(StatusMenuModel(state: state, trust: .untrusted, isNativeTilingOn: false)) == "Rename…")
+        let model = StatusMenuModel(state: state, trust: .untrusted, isNativeTilingOn: false)
+
+        #expect(focusedWorkspace(model) == nil)
+        #expect(Array(model.items.drop { $0 != .newWorkspace }.prefix(2)) == [.newWorkspace, .showAll])
     }
 
-    @Test func `the Delete submenu is enabled only while more than one workspace is left`() {
+    @Test func `the section's Delete… is enabled only while more than one workspace is left`() {
         var state = Fixtures.launchedState()
         let one = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
         for step: Event in [.newWorkspace, .rename(WorkspaceID(rawValue: 2), to: "Workspace 2"), .setBuildMode(false)] {
@@ -328,16 +320,12 @@ struct StatusMenuModelTests {
         #expect(state.namePrompt == nil)
         let two = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
 
-        #expect(one.items.contains(onlyDeleteMenu))
-        #expect(
-            two.items.contains(
-                .deleteMenu(
-                    rows: [deleteRow(1, "Workspace 1", number: 1), deleteRow(2, "Workspace 2", number: 2)],
-                    isEnabled: true)))
+        #expect(one.items.contains(onlySection))
+        #expect(two.items.contains(section(2, "Workspace 2", canDelete: true)))
     }
 
     @Test(arguments: [false, true])
-    func `on two displays the Delete submenu is refused with two workspaces, and with three every row is enabled`(
+    func `on two displays the section's Delete… is refused with two workspaces, and enabled with three`(
         isTheExternalFocused: Bool
     ) {
         var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
@@ -351,23 +339,11 @@ struct StatusMenuModelTests {
         #expect(state.focusedDisplay == (isTheExternalFocused ? Fixtures.externalID : Fixtures.macBookID))
         let three = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
 
-        #expect(
-            two.items.contains(
-                .deleteMenu(
-                    rows: [
-                        deleteRow(1, "Workspace 1", number: 1, isEnabled: false),
-                        deleteRow(2, "Workspace 2", number: 2, isEnabled: false),
-                    ], isEnabled: false)))
-        #expect(
-            three.items.contains(
-                .deleteMenu(
-                    rows: [
-                        deleteRow(1, "Workspace 1", number: 1), deleteRow(2, "Workspace 2", number: 2),
-                        deleteRow(3, "Mail", number: 3),
-                    ], isEnabled: true)))
+        #expect(focusedWorkspace(two)?.canDelete == false)
+        #expect(focusedWorkspace(three)?.canDelete == true)
     }
 
-    @Test func `while the name prompt is open the Delete row for the workspace it returns to is disabled`() {
+    @Test func `while the name prompt is open the section is the workspace being named, and its Delete… is enabled`() {
         var state = Fixtures.launchedState()
         _ = state.handle(.newWorkspace)
         expectInvariantsHold(state)
@@ -375,27 +351,7 @@ struct StatusMenuModelTests {
 
         let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
 
-        #expect(
-            model.items.contains(
-                .deleteMenu(
-                    rows: [
-                        deleteRow(1, "Workspace 1", number: 1, isEnabled: false),
-                        deleteRow(2, "Workspace 2", number: 2),
-                    ], isEnabled: true)))
-    }
-
-    @Test func `the Delete submenu lists every workspace by number and name, active or not, unnumbered ones last`() {
-        let state = stateWithFiveWorkspaces
-        expectInvariantsHold(state)
-
-        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
-
-        let rows = model.items.compactMap { item in
-            if case .deleteMenu(let rows, _) = item { rows } else { nil }
-        }
-        #expect(rows.count == 1)
-        #expect(rows.first?.map(\.title) == ["Workspace 1", "2 · Code", "3 · Music", "Scratch", "Later"])
-        #expect(rows.first?.map(\.id) == [1, 4, 2, 3, 5].map(WorkspaceID.init(rawValue:)))
+        #expect(model.items.contains(section(2, "Workspace 2", canDelete: true)))
     }
 
     @Test func `during show all the label reads "All windows" and the active workspace keeps its checkmark`() {
@@ -406,7 +362,7 @@ struct StatusMenuModelTests {
         let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
 
         #expect(model.label == "All windows")
-        #expect(model.items.first == row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true))
+        #expect(model.items.first == row(1, "Workspace 1 · empty" + onMain, number: 1, isChecked: true))
     }
 
     @Test(arguments: [
@@ -421,14 +377,14 @@ struct StatusMenuModelTests {
 
     @Test func `the other items carry no event`() {
         let items: [StatusMenuModel.Item] = [
-            .accessibilityNeeded(detail: nil), .nativeTilingOn, renameWorkspace1, fiveDeleteMenu,
+            .accessibilityNeeded(detail: nil), .nativeTilingOn, onlySection, .displaySettings,
             .settings, .debug, .quit,
         ]
 
         #expect(items.map(\.action) == [nil, nil, nil, nil, nil, nil, nil])
     }
 
-    @Test func `hotkeys that failed to register show as one row counting them, after Profiles…`() {
+    @Test func `hotkeys that failed to register show as one row counting them, after Display Settings…`() {
         let refused = [
             KeyCombination("3", modifiers: [.control, .option, .command, .shift]),
             KeyCombination("0", modifiers: [.control, .option, .command]),
@@ -440,9 +396,9 @@ struct StatusMenuModelTests {
 
         #expect(
             model.items == [
-                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, renameWorkspace1,
-                onlyDeleteMenu, .arrangeWorkspace, .showAll,
-            ] + noProfileItems + [.unavailableHotkeys(count: 2), .settings, .quit])
+                row(1, "Workspace 1 · empty" + onMain, number: 1, isChecked: true), .newWorkspace, onlySection,
+                .showAll, .displaySettings, .unavailableHotkeys(count: 2), .settings, .quit,
+            ])
         #expect(StatusMenuModel.Item.unavailableHotkeys(count: 2).action == nil)
     }
 
@@ -484,14 +440,14 @@ struct StatusMenuModelTests {
         return Fixtures.launchedState(apps: [Fixtures.app(pid: 501, windows: windows)])
     }
 
-    @Test func `a workspace with three members reads "Workspace 1 · 3 windows"`() {
+    @Test func `a workspace with three members reads "Workspace 1 · 3 windows" before its display`() {
         let state = launchedState(windows: 3)
         expectInvariantsHold(state)
         #expect(state.workspaces.first?.members.count == 3)
 
         let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
 
-        #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · 3 windows"])
+        #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · 3 windows" + onMain])
         #expect(model.label == "Workspace 1")
     }
 
@@ -501,7 +457,7 @@ struct StatusMenuModelTests {
 
         let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
 
-        #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · 1 window"])
+        #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · 1 window" + onMain])
     }
 
     /// The owner's two displays in `displays` (arrangement A or B): workspace
@@ -574,29 +530,44 @@ struct StatusMenuModelTests {
         #expect(workspaceRows(model).filter(\.isChecked).map(\.id) == [1, 2].map(WorkspaceID.init(rawValue:)))
     }
 
-    // MARK: The active profile and Save Arrangement
+    // MARK: Where each workspace is, and the profile submenu
 
-    private let both = "built-in,externo 01"
-
-    /// The launch on `displays` (arrangement A unless given), the MacBook's
-    /// panel built in and the AW2724HF `externo 01` in `pessoal`, with
-    /// `active` the active profile; `saved` saves the desk for it first.
-    /// With none, `pessoal` has no rule, so the displays choose no profile.
-    private func profileState(
-        active: String?, saved: Bool = false, displays: [Display] = Fixtures.arrangementA
-    ) -> WorkspaceState {
-        let displays = displays.map { display in
+    /// The owner's desk in arrangement B, the AW2724HF main and focused:
+    /// Workspace 2 on it with two windows, Workspace 5 on the MacBook's
+    /// panel with one, and Workspaces 1, 3 and 4 empty and hidden. The
+    /// profile `home` names the AW2724HF `Alienware` and is active; with
+    /// `active` false it has no rule, so the displays choose no profile.
+    /// `saved` saves the desk for it first.
+    private func ownerDesk(active: Bool = true, saved: Bool = false) throws -> WorkspaceState {
+        let displays = Fixtures.arrangementB.map { display in
             var display = display
             display.isBuiltIn = display.id == Fixtures.macBookID
             display.name = display.isBuiltIn ? "Built-in Retina Display" : "AW2724HF"
             return display
         }
-        var state = Fixtures.launchedState(displays: displays)
-        let pessoal = DisplayProfile(
-            name: "pessoal", rules: active == nil ? [] : [SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
-        _ = state.handle(.displayProfilesChanged(profiles: [pessoal], active: active))
+        let windows = [
+            Fixtures.window(1, Frame(x: 40, y: 60, width: 800, height: 500)),
+            Fixtures.window(2, Frame(x: 900, y: 60, width: 800, height: 500)),
+            Fixtures.window(3, Frame(x: 300, y: 1200, width: 800, height: 500)),
+        ]
+        var state = Fixtures.launchedState(displays: displays, apps: [Fixtures.app(pid: 501, windows: windows)])
+        for (id, number) in [(3, 1), (4, 3), (5, 4)] {
+            state.workspaces.append(
+                Workspace(
+                    id: WorkspaceID(rawValue: id), number: number, name: "Workspace \(number)",
+                    arrangements: [state.currentConfiguration: Arrangement(zoneLayout: nil, placements: [:])]))
+        }
+        for (display, number) in [(Fixtures.externalID, 2), (Fixtures.macBookID, 5)] {
+            let index = try #require(state.workspaces.firstIndex { $0.id == state.desk.shown[display] })
+            state.workspaces[index].number = number
+            state.workspaces[index].name = "Workspace \(number)"
+        }
+        let home = DisplayProfile(
+            name: "home", rules: active ? [SlotRule(slot: "Alienware", nameContains: "AW2724HF")] : [])
+        _ = state.handle(.displayProfilesChanged(profiles: [home], active: active ? "home" : nil))
         if saved { _ = state.handle(.saveArrangement(at: Fixtures.savedAt)) }
         expectInvariantsHold(state)
+        #expect(state.targetDisplay == Fixtures.externalID)
         return state
     }
 
@@ -606,55 +577,101 @@ struct StatusMenuModelTests {
         return Array(items.drop { $0 != .showAll }.dropFirst().prefix { $0 != .settings })
     }
 
-    @Test func `with pessoal active and nothing saved the menu names the profile and offers Save Arrangement`() {
-        let state = profileState(active: "pessoal")
-        #expect(state.combination == both)
+    @Test func `each shown workspace's row ends with its display and an empty one reads empty`() throws {
+        let state = try ownerDesk()
+
+        let rows = workspaceRows(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false))
+
+        #expect(
+            rows.map(\.title) == [
+                "Workspace 1 · empty", "Workspace 2 · 2 windows    on Alienware", "Workspace 3 · empty",
+                "Workspace 4 · empty", "Workspace 5 · 1 window    on Built-in",
+            ])
+        #expect(rows.map(\.isChecked) == [false, true, false, false, true])
+    }
+
+    @Test func `the section is headed by the focused display's workspace and there is no Delete Workspace submenu`()
+        throws
+    {
+        let state = try ownerDesk()
+        let workspace2 = try #require(state.desk.shown[Fixtures.externalID])
+
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+
+        #expect(
+            Array(model.items.drop { $0 != .newWorkspace }.prefix(3)) == [
+                .newWorkspace,
+                .focusedWorkspace(
+                    StatusMenuModel.FocusedWorkspace(
+                        id: workspace2, title: "Workspace 2 · on Alienware", canDelete: true)),
+                .showAll,
+            ])
+        #expect(StatusMenuModel.FocusedWorkspace.rows.map(\.title) == ["Arrange on Screen…", "Rename…", "Delete…"])
+    }
+
+    @Test func `with home active and its arrangement saved the submenu offers Replace and Apply`() throws {
+        let state = try ownerDesk(saved: true)
+        #expect(state.combination == "Alienware,built-in")
+        let savedAt = try #require(state.savedArrangement?.savedAt)
+
+        #expect(
+            profileItems(state) == [
+                .profile(
+                    StatusMenuModel.ProfileMenu(
+                        title: "Profile home · Alienware + Built-in",
+                        savedLine: SavedArrangement.savedTimeText(savedAt), isSaved: true))
+            ])
+        let menu = StatusMenuModel.ProfileMenu(title: "", savedLine: "", isSaved: true)
+        #expect(menu.saveTitle == "Replace Saved Arrangement")
+        #expect(menu.canApply)
+    }
+
+    @Test func `with home active and nothing saved the submenu offers Save, and Apply is disabled`() throws {
+        let state = try ownerDesk()
         #expect(state.savedArrangement == nil)
 
-        #expect(
-            profileItems(state) == [
-                .activeProfile(title: "Profile: pessoal (Built-in + externo 01)"),
-                .saveArrangement(title: "Save Arrangement", isEnabled: true), .profiles,
-            ])
+        let menu = StatusMenuModel.ProfileMenu(
+            title: "Profile home · Alienware + Built-in", savedLine: "No saved arrangement for these displays",
+            isSaved: false)
+        #expect(profileItems(state) == [.profile(menu)])
+        #expect(menu.saveTitle == "Save Arrangement")
+        #expect(!menu.canApply)
     }
 
-    @Test func `the profile line names the displays in reading order, the main one first`() {
-        let state = profileState(active: "pessoal", displays: Fixtures.arrangementB)
-        #expect(state.combination == both)
-
-        #expect(profileItems(state).first == .activeProfile(title: "Profile: pessoal (externo 01 + Built-in)"))
-    }
-
-    @Test func `with the combination saved the item reads Replace Saved Arrangement`() {
-        let state = profileState(active: "pessoal", saved: true)
-        #expect(state.savedArrangement != nil)
-
-        #expect(
-            profileItems(state) == [
-                .activeProfile(title: "Profile: pessoal (Built-in + externo 01)"),
-                .saveArrangement(title: "Replace Saved Arrangement", isEnabled: true), .profiles,
-            ])
-    }
-
-    @Test func `with no active profile the line says so and Save Arrangement is disabled`() {
-        let state = profileState(active: nil)
+    @Test func `with no active profile a single Display Settings… row`() throws {
+        let state = try ownerDesk(active: false)
         #expect(state.activeProfile == nil)
 
-        #expect(
-            profileItems(state) == [
-                .activeProfile(title: "No active profile"),
-                .saveArrangement(title: "Save Arrangement", isEnabled: false),
-                .profiles,
-            ])
+        #expect(profileItems(state) == [.displaySettings])
+        #expect(StatusMenuModel.displaySettingsTitle == "Display Settings…")
+        #expect(StatusMenuModel.applyArrangementTitle == "Apply Saved Arrangement")
     }
 
-    @Test func `the profile items carry no event and Profiles… is titled with an ellipsis`() {
+    @Test func `the section, the submenu and Display Settings… carry no event`() throws {
         let items: [StatusMenuModel.Item] = [
-            .activeProfile(title: "No active profile"), .saveArrangement(title: "Save Arrangement", isEnabled: true),
-            .profiles,
+            onlySection, .profile(StatusMenuModel.ProfileMenu(title: "", savedLine: "", isSaved: true)),
+            .displaySettings,
         ]
 
         #expect(items.map(\.action) == [nil, nil, nil])
-        #expect(StatusMenuModel.profilesTitle == "Profiles…")
+    }
+
+    // MARK: The two-display desk with a profile
+
+    /// The launch on arrangement A, the MacBook's panel built in and the
+    /// AW2724HF `externo 01` in `pessoal`, with `active` the active profile.
+    private func profileState(active: String?) -> WorkspaceState {
+        let displays = Fixtures.arrangementA.map { display in
+            var display = display
+            display.isBuiltIn = display.id == Fixtures.macBookID
+            display.name = display.isBuiltIn ? "Built-in Retina Display" : "AW2724HF"
+            return display
+        }
+        var state = Fixtures.launchedState(displays: displays)
+        let pessoal = DisplayProfile(
+            name: "pessoal", rules: active == nil ? [] : [SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
+        _ = state.handle(.displayProfilesChanged(profiles: [pessoal], active: active))
+        expectInvariantsHold(state)
+        return state
     }
 }

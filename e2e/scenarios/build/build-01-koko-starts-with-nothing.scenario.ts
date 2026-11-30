@@ -302,21 +302,25 @@ export default scenario<Ctx>({
         },
         {
           name: "build01.c10 menu-rows",
-          expect: 'the menu lists "Workspace 1 · n windows" and "Workspace 2 · m windows" with the member counts, and Delete Workspace is disabled',
+          expect: 'the menu lists each workspace as "<name> · n windows" or "<name> · empty", a shown one ending with its display, then a section headed by the focused display\'s workspace that holds Delete…, and no Delete Workspace submenu',
           async judge(t) {
             const s = await stateOf(t);
             const menu = await live(t).desktop.menu();
             const seenBy = "agent-desktop menu-bar-extras snapshot and koko state";
-            const want = s.workspaces.map((w) => `${w.name} · ${w.windows.length} ${w.windows.length === 1 ? "window" : "windows"}`);
-            if (menu.workspaces.length === 0) return unsure({ expected: want.join(", "), actual: "the snapshot shows no workspace rows (P06)", seenBy });
-            const got = menu.workspaces.map((r) => `${r.name} · ${r.windows} ${r.windows === 1 ? "window" : "windows"}`);
+            const count = (n: number) => (n === 0 ? "empty" : `${n} ${n === 1 ? "window" : "windows"}`);
+            const shown = new Set(s.displays.map((d) => d.activeWorkspace));
+            const want = s.workspaces.map((w) => `${w.name} · ${count(w.windows.length)}${shown.has(w.id) ? " on a display" : ""}`);
+            const focused = s.workspaces.find((w) => w.id === s.displays.find((d) => d.id === s.focusedDisplay)?.activeWorkspace)?.name ?? "none";
+            const expected = `${want.join(", ")}; a section for ${focused} with Delete…; no Delete Workspace submenu`;
+            if (menu.workspaces.length === 0) return unsure({ expected, actual: "the snapshot shows no workspace rows (P06)", seenBy });
+            const got = menu.workspaces.map((r) => `${r.name} · ${count(r.windows)}${r.display === null ? "" : " on a display"}`);
             const problems = want.filter((w) => !got.includes(w)).map((w) => `no row "${w}"`);
-            const expected = `${want.join(", ")}; Delete Workspace disabled`;
-            // koko builds a Delete row per workspace even when the submenu is disabled, and the snapshot has no enabled flag.
-            if (problems.length === 0 && menu.deleteRows.length > 0) {
-              return unsure({ expected, actual: `${got.join(", ")}; the Delete Workspace submenu lists ${menu.deleteRows.map((r) => r.name).join(", ")}, and whether it is disabled is not readable`, seenBy });
-            }
-            return verdictOf(problems, { expected, ok: got.join(", "), seenBy });
+            if (menu.deleteSubmenu) problems.push("a Delete Workspace submenu");
+            if (menu.section !== null && menu.section.workspace !== focused) problems.push(`the section is for ${menu.section.workspace}`);
+            if (menu.section !== null && !menu.section.rows.includes("Delete…")) problems.push(`the section holds ${menu.section.rows.join(", ") || "no row"}`);
+            // A disabled header may be left out of an interactive snapshot.
+            if (problems.length === 0 && menu.section === null) return unsure({ expected, actual: `${got.join(", ")}; the snapshot shows no section header`, seenBy });
+            return verdictOf(problems, { expected, ok: `${got.join(", ")}; section for ${focused}`, seenBy });
           },
         },
         {

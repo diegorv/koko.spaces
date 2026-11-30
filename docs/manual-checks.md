@@ -248,7 +248,7 @@ End with the permission granted: quitting while it is revoked leaves the parked 
 
 **Expected:**
 
-- Untrusted (steps 3–5): the setup window "koko.spaces setup" opens, the glyph is a warning, the menu's first row is "Accessibility Permission Needed", the workspace rows, New Workspace, Arrange This Workspace, Show All Windows and the Delete Workspace submenu are disabled, and `koko ping` shows `"trust":"untrusted"` ([Launching without the permission](spec/permissions-and-setup.md#launching-without-the-permission), [The setup window opens at launch while untrusted](spec/permissions-and-setup.md#the-setup-window-opens-at-launch-while-untrusted), [Without the Accessibility permission the glyph turns into a warning](spec/menu-bar-and-login.md#without-the-accessibility-permission-the-glyph-turns-into-a-warning), [Which items are enabled while not trusted](spec/menu-bar-and-login.md#which-items-are-enabled-while-not-trusted), [koko ping](spec/cli.md#koko-ping)).
+- Untrusted (steps 3–5): the setup window "koko.spaces setup" opens, the glyph is a warning, the menu's first row is "Accessibility Permission Needed", the workspace rows, New Workspace, the workspace section's Arrange on Screen… and Delete…, and Show All Windows are disabled, and `koko ping` shows `"trust":"untrusted"` ([Launching without the permission](spec/permissions-and-setup.md#launching-without-the-permission), [The setup window opens at launch while untrusted](spec/permissions-and-setup.md#the-setup-window-opens-at-launch-while-untrusted), [Without the Accessibility permission the glyph turns into a warning](spec/menu-bar-and-login.md#without-the-accessibility-permission-the-glyph-turns-into-a-warning), [Which items are enabled while not trusted](spec/menu-bar-and-login.md#which-items-are-enabled-while-not-trusted), [koko ping](spec/cli.md#koko-ping)).
 - The grant (steps 6–8): with no restart, the setup window closes, the HUD tip "Drag a window to see zones. Hold ⇧ to place it freely." shows for about 2 s, the hotkeys work, and `koko ping` shows `"trust":"trusted"` ([Granting the permission while koko runs](spec/permissions-and-setup.md#granting-the-permission-while-koko-runs)).
 - The revocation (steps 9–11): every window stays where it is and parked windows stay parked; the glyph is a warning again and the Accessibility row gets a second line, "Windows stay parked until the permission is granted again."; the setup window does not reopen by itself; `koko ping` shows `"trust":"revoked"` ([Revoking the permission while koko runs](spec/permissions-and-setup.md#revoking-the-permission-while-koko-runs)).
 - The re-grant (steps 12–14): koko restarts every service and shows the HUD tip again, and the hotkeys work ([Granting the permission again after a revocation](spec/permissions-and-setup.md#granting-the-permission-again-after-a-revocation)).
@@ -519,7 +519,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 1. Open koko's menu › Settings… › Workspaces. Pick each box in turn and compare its "Preferred display" with `koko rules`. Then open Displays.
 2. Pick workspace 2's box, open its "Preferred display" picker and read its choices; choose `Built-in`. Then run `koko rules`.
 3. With the window open, run `koko prefer 2 --clear` in a terminal.
-4. With the window open, run `koko new --name scratch15 --display focused` and note the number N its reply gives. Pick the scratch15 box and choose `Built-in`. Delete scratch15 with the menu's Delete Workspace submenu, then run `koko rules`.
+4. With the window open, run `koko new --name scratch15 --display focused` and note the number N its reply gives. Pick the scratch15 box and choose `Built-in`. Delete scratch15 with its "Delete Workspace…" button on the page, then run `koko rules`.
 5. Run `koko profile add check15 && koko profile use check15`, pick workspace 2's box and open its picker.
 6. Leave no profile active: `koko profile remove check15`. Hover over the picker. Then run `koko profile use <the profile noted in Setup>`, and put workspace 2's noted preference back with `koko prefer 2 <slot>` (or `--clear` if it had none).
 
@@ -549,7 +549,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 1. Run `koko profile add check16 && koko display-rule add check16 "externo 01" --name AW2724HF && koko profile use check16`. Open koko's menu › Settings… › Displays and scroll to "Saved arrangement for …".
 2. Click "Save Current Arrangement". Then run `koko arrangement list`.
 3. Click "Replace with Current", read the alert, and click Cancel.
-4. Wait a minute. Move a window of the AW2724HF's workspace to another of its zones (⌃⌥⌘F and the zone's number), note the time, then choose koko's menu › Replace Saved Arrangement. Read the section's footer, then run `koko arrangement show`.
+4. Wait a minute. Move a window of the AW2724HF's workspace to another of its zones (⌃⌥⌘F and the zone's number), note the time, then choose koko's menu › Profile check16 · … › Replace Saved Arrangement. Read the section's footer, then run `koko arrangement show`.
 5. Switch the AW2724HF to another workspace (focus it, then ⌃⌥⌘ and that workspace's digit). Click "Apply".
 6. With the window open, close the lid, so the AW2724HF is the only display. Read the section and expand "Other saved arrangements", then click "Save Current Arrangement".
 7. Open the lid. Read the section and "Other saved arrangements".
@@ -574,35 +574,37 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
 
-## 17. The active profile and Save Arrangement in the status menu
+## 17. The workspace section and the profile submenu in the status menu
 
-**Why by hand:** the SwiftUI menu has no unit test, and the HUD over the desk, the menu following the lid, and "Profiles…" opening the window on its page need a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+**Why by hand:** the SwiftUI menu has no unit test, and whether the section header draws, whether the rows fit, the HUD over the desk, the menu following the focus and the lid, and Display Settings… opening the window on its page need a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing); [settings-ux-redesign spec](../.scratch/settings-ux-redesign/spec.md)).
 
-**Points here:** [settings-profiles-ui Issue 06](../.scratch/settings-profiles-ui/issues/06-status-menu.md) criterion 3; [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order) ("manual check 17").
+**Points here:** [settings-profiles-ui Issue 06](../.scratch/settings-profiles-ui/issues/06-status-menu.md) criterion 3; [settings-ux-redesign Issue 07](../.scratch/settings-ux-redesign/issues/07-the-status-menu-says-where-each-workspace-is.md) (the header draws and the rows fit); [The menu lists the workspaces by number, unnumbered ones last](spec/menu-bar-and-login.md#the-menu-lists-the-workspaces-by-number-unnumbered-ones-last); [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order) ("manual check 17").
 
-**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: every save in this check updates the rules of the apps on the desk. No profile named `check17` exists. The desk has at least one window.
+**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, the app rules with `koko rules` (every save in this check updates the rules of the apps on the desk), and the workspace the AW2724HF shows and its name. No profile named `check17` exists. The desk has at least one window, and at least one workspace is hidden and empty (`koko new --name check17-empty`, then switch back).
 
 **Steps:**
 
-1. Run `koko profile add check17 && koko display-rule add check17 "externo 01" --name AW2724HF && koko profile use check17`. Open koko's menu and read the rows after Show All Windows.
-2. Click "Save Arrangement". Then run `koko arrangement list`, and open the menu again.
-3. Click "Replace Saved Arrangement".
-4. With the lid closed, so the AW2724HF is the only display, open the menu. Open the lid.
-5. Click "Profiles…". Close the Settings window.
-6. Run `koko profile remove check17` and open the menu. Then run `koko profile use <the profile noted in Setup>`. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
+1. Run `koko profile add check17 && koko display-rule add check17 "externo 01" --name AW2724HF && koko profile use check17`. Click in the MacBook's menu bar to open koko's menu and read it top to bottom. Hover over the "Profile check17 · …" row and read its submenu.
+2. Rename the AW2724HF's workspace to a long name: `koko rename <the AW2724HF's workspace> "A rather long workspace name here"`. Open the menu from the AW2724HF's menu bar and read its row and the section; then `agent-desktop snapshot --surface menu-bar-extras` if you want the text.
+3. In the submenu, click "Save Arrangement". Then run `koko arrangement list`, and open the submenu again.
+4. Click "Replace Saved Arrangement". Swap the two displays' workspaces (`koko swap <the MacBook's workspace> --display <the AW2724HF's key>`), then click the submenu's "Apply Saved Arrangement".
+5. With the lid closed, so the AW2724HF is the only display, open the menu. Open the lid.
+6. Click the submenu's "Display Settings…". Close the Settings window.
+7. Run `koko profile remove check17` and open the menu. Then run `koko profile use <the profile noted in Setup>`, rename the AW2724HF's workspace back, delete `check17-empty` with its "Delete Workspace…" button on the Settings window's Workspaces page, and restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
 
 **Expected:** as built, from [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order):
 
-- After step 1, behind a separator: a greyed line "Profile: check17 (Built-in + externo 01)", an enabled "Save Arrangement" and "Profiles…".
-- In step 2 the HUD shows, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check17" and "App rules: <n> from the desk", and no window moves; `koko arrangement list` lists it for `check17`, and the menu now reads "Replace Saved Arrangement".
-- Step 3 asks nothing: the HUD shows the same two lines, and no window moves.
-- In step 4 the line reads "Profile: check17 (externo 01)" and the item "Save Arrangement", since that combination has none.
-- Step 5 opens the Settings window on its Displays page, whatever page it showed last.
-- In step 6 the line reads "No active profile" and "Save Arrangement" is greyed out; after the `use` the line names the noted profile, and after the restore `koko rules` lists the rules noted in Setup.
+- After step 1: the workspace rows in number order, each shown one checked and ending with four spaces and its display ("… · 1 window    on Built-in", "… · 2 windows    on externo 01"), the hidden empty one reading "check17-empty · empty" with no display; then New Workspace; then a greyed header "<the MacBook's workspace> · on Built-in" with Arrange on Screen… (⌃⌥⌘M), Rename… and Delete… under it; then Show All Windows; then "Profile check17 · Built-in + externo 01" with a submenu: a greyed "No saved arrangement for these displays", an enabled "Save Arrangement", a greyed "Apply Saved Arrangement", and "Display Settings…". No "Delete Workspace" submenu, no "Profiles…".
+- In step 2 the header names the AW2724HF's workspace, "A rather long workspace name here · on externo 01", and its row shows the long name, the count and "    on externo 01" whole, with the ⌃⌥⌘ shortcut still beside it, not cut off.
+- In step 3 the HUD shows, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check17" and "App rules: <n> from the desk", and no window moves; `koko arrangement list` lists it for `check17`, and the submenu now reads "Saved <date and time>", "Replace Saved Arrangement" and an enabled "Apply Saved Arrangement".
+- Step 4's Replace asks nothing: the HUD shows the same two lines, and no window moves. After the swap, Apply puts each display's workspace back, with no HUD line.
+- In step 5 the submenu reads "Profile check17 · externo 01", with "No saved arrangement for these displays" and "Save Arrangement", since that combination has none; the section names the AW2724HF's workspace "· on externo 01".
+- Step 6 opens the Settings window on its Displays page, whatever page it showed last.
+- In step 7 the submenu is gone: a single "Display Settings…" row follows Show All Windows; after the `use` the submenu names the noted profile, and after the restore `koko rules` lists the rules noted in Setup.
 
-**Record:** what the rows and the HUD showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 06.
+**Record:** what the rows, the section, the submenu and the HUD showed after each step, with the lid open and closed, in the Comments of settings-ux-redesign Issue 07.
 
-**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
+**Last done:** never in this form; the earlier form (a profile line, Save Arrangement and Profiles…) on 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see settings-profiles-ui Issue 06's Comments).
 
 ## 18. A save writes the app rules, and a reopened app follows them
 
@@ -614,11 +616,11 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Steps:**
 
-1. Choose koko's menu › Replace Saved Arrangement (Save Arrangement when the combination has none) and read the HUD.
+1. Choose koko's menu › the Profile submenu › Replace Saved Arrangement (Save Arrangement when the combination has none) and read the HUD.
 2. Run `koko rules`. Open koko's menu › Settings… › Workspaces, and pick the boxes of workspaces 5, 3 and the one Chrome's rule names, if any.
 3. Quit Spotify. Keep workspace 5 hidden, then open Spotify.
 4. Press ⌃⌥⌘5.
-5. Send Spotify's window to workspace 4 (`koko send 4 --window <key>`), choose koko's menu › Replace Saved Arrangement, and run `koko rules`.
+5. Send Spotify's window to workspace 4 (`koko send 4 --window <key>`), choose koko's menu › the Profile submenu › Replace Saved Arrangement, and run `koko rules`.
 6. On the Workspaces page, pick workspace 4's box; on its Spotify rule, click the remove button, read the alert, and click Cancel. Click the remove button again and click Remove.
 7. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
 

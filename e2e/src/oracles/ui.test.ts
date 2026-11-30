@@ -34,10 +34,12 @@ describe("koko's own UI", () => {
     expect(statusLabel([{ number: 1, name: "👩‍👩‍👧" }, { number: 2, name: "Ai" }])).toBe("1 👩‍👩‍👧 | 2 Ai");
   });
 
-  test("a menu row reads name · n window or windows", () => {
+  test("a menu row reads name · n window, windows or empty, and a shown one adds four spaces and on <display>", () => {
     expect(menuRow("Workspace 1", 1)).toBe("Workspace 1 · 1 window");
     expect(menuRow("Dev", 3)).toBe("Dev · 3 windows");
-    expect(menuRow("Ai", 0)).toBe("Ai · 0 windows");
+    expect(menuRow("Ai", 0)).toBe("Ai · empty");
+    expect(menuRow("Workspace 2", 2, "Alienware")).toBe("Workspace 2 · 2 windows    on Alienware");
+    expect(menuRow("Workspace 5", 1, "Built-in")).toBe("Workspace 5 · 1 window    on Built-in");
   });
 
   test("hudLine rounds to whole points with ×", () => {

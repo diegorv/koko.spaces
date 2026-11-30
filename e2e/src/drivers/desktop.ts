@@ -44,12 +44,15 @@ export type DesktopNode = {
   children?: DesktopNode[];
 };
 
-export type MenuRow = { name: string; windows: number; number: number | null };
-export type DeleteRow = { number: number | null; name: string };
+/** `display`: the screen name a shown workspace's row ends with ("    on Alienware"); null when hidden. */
+export type MenuRow = { name: string; windows: number; number: number | null; display: string | null };
+/** The section for the focused display's workspace: its header `<workspace> · on <display>`, then its rows' names. */
+export type MenuSection = { workspace: string; display: string; rows: string[] };
 /** A Debug › Tracked windows row without its title, which never reaches the report or the harness log (R3 S3-10). */
 export type TrackedRow = { app: string; windowID: number; workspace: string };
 /** `labels`: the status item's AX label, "koko.spaces, <label>" (`StatusMenuModel.accessibilityLabel`). */
-export type Menu = { workspaces: MenuRow[]; deleteRows: DeleteRow[]; tracked: TrackedRow[]; labels: string[] };
+/** `deleteSubmenu`: whether a "Delete Workspace" node shows; koko's menu has none, so true means an old koko build. */
+export type Menu = { workspaces: MenuRow[]; section: MenuSection | null; deleteSubmenu: boolean; tracked: TrackedRow[]; labels: string[] };
 
 type Envelope = { ok: boolean; command?: string; data?: unknown; error?: { code?: string; message?: string; disposition?: { retry?: string } } };
 
@@ -68,8 +71,10 @@ function* walk(n: DesktopNode): Generator<DesktopNode> {
   for (const c of childrenOf(n)) yield* walk(c);
 }
 
-const workspaceRow = /^(.+) · (\d+) windows?$/;
-const deleteRow = /^(\d+) · (.+)$/;
+// `StatusMenuModel.WorkspaceRow.title`: "Workspace 4 · empty", or "Workspace 2 · 2 windows    on Alienware".
+const workspaceRow = /^(.+) · (?:(\d+) windows?|empty)(?: {4}on (.+))?$/;
+const sectionHeader = /^(.+) · on (.+)$/;
+const sectionRows = new Set(["Arrange on Screen…", "Rename…", "Delete…"]);
 
 /** The digit of a ⌃⌥⌘n shortcut ("ctrl+alt+cmd+2", "⌃⌥⌘2"), the only place a workspace row carries its number (R2 B11). */
 function shortcutDigit(shortcut: string | undefined): number | null {
@@ -87,24 +92,17 @@ function trackedRow(name: string): TrackedRow | null {
   return null;
 }
 
-/** The status menu as the suite reads it: workspace rows, the Delete submenu, the Debug rows and the item's label. */
+/** The status menu as the suite reads it: workspace rows, the focused workspace's section, the Debug rows and the item's label. */
 export function parseMenu(data: unknown): Menu {
   const root = rootOf(data);
-  const menu: Menu = { workspaces: [], deleteRows: [], tracked: [], labels: [] };
+  const menu: Menu = { workspaces: [], section: null, deleteSubmenu: false, tracked: [], labels: [] };
   if (root === null) return menu;
   const inside = new Set<DesktopNode>();
   for (const n of walk(root)) {
     const name = n.name ?? "";
     if (/^koko\.spaces(, |$)/.test(name)) menu.labels.push(name);
-    if (name.startsWith("Delete Workspace")) {
-      // The rows may sit under an unnamed menu node (item → AXMenu → items), so every named descendant counts.
-      for (const row of [...walk(n)].slice(1)) {
-        inside.add(row);
-        if ((row.name ?? "") === "") continue;
-        const m = deleteRow.exec(row.name ?? "");
-        menu.deleteRows.push(m === null ? { number: null, name: row.name ?? "" } : { number: Number(m[1]), name: m[2] as string });
-      }
-    } else if (name === "Debug") {
+    if (name === "Delete Workspace") menu.deleteSubmenu = true;
+    if (name === "Debug") {
       for (const row of [...walk(n)].slice(1)) {
         inside.add(row);
         const t = trackedRow(row.name ?? "");
@@ -112,7 +110,11 @@ export function parseMenu(data: unknown): Menu {
       }
     } else if (!inside.has(n)) {
       const m = workspaceRow.exec(name);
-      if (m !== null) menu.workspaces.push({ name: m[1] as string, windows: Number(m[2]), number: shortcutDigit(n.shortcut) });
+      const h = m === null ? sectionHeader.exec(name) : null;
+      if (m !== null) menu.workspaces.push({ name: m[1] as string, windows: m[2] === undefined ? 0 : Number(m[2]), number: shortcutDigit(n.shortcut), display: m[3] ?? null });
+      // A SwiftUI Section draws its header as a disabled item, its rows after it or under it.
+      else if (h !== null) menu.section = { workspace: h[1] as string, display: h[2] as string, rows: [] };
+      else if (menu.section !== null && sectionRows.has(name)) menu.section.rows.push(name);
     }
   }
   return menu;

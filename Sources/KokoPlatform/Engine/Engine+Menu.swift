@@ -25,4 +25,12 @@ extension Engine {
         case .ping, .state, .templates, .rules, .profiles, .arrangements, .arrangement: break
         }
     }
+
+    /// The menu's Apply Saved Arrangement: `koko arrangement apply` for the
+    /// connected combination, on the path the Settings window's Apply takes
+    /// (`changeArrangement`). The windows moving is the outcome, so the HUD
+    /// announces only a refusal's text.
+    package func applyArrangementFromMenu() async {
+        if let refusal = await changeArrangement(.apply(combination: nil)) { hud.announce(refusal) }
+    }
 }

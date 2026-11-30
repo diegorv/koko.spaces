@@ -52,8 +52,12 @@ export function statusLabel(shown: { number: number | null; name: string }[]): s
   return shown.map((w, i) => (w.number === null ? shortened(w.name, widths.get(i) ?? 0) : String(w.number))).join(separator);
 }
 
-/** One workspace row of the status menu (`StatusMenuModel.swift`, the workspace items; R2 B11). */
-export const menuRow = (name: string, windows: number): string => `${name} · ${windows} ${windows === 1 ? "window" : "windows"}`;
+/**
+ * One workspace row of the status menu (`StatusMenuModel.swift`, the workspace items; R2 B11): a workspace with
+ * no windows reads "empty", and one shown on a display ends with four spaces and "on <display>".
+ */
+export const menuRow = (name: string, windows: number, display?: string): string =>
+  `${name} · ${windows === 0 ? "empty" : `${windows} ${windows === 1 ? "window" : "windows"}`}` + (display === undefined ? "" : `    on ${display}`);
 
 /** The HUD's size report (`WorkspaceState.zoneSizeLine`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift`). */
 export function hudLine(app: string, kept: { width: number; height: number }, asked: { width: number; height: number }): string {

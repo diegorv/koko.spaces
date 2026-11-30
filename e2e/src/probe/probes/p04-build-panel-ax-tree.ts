@@ -6,12 +6,14 @@ import { closeProbeWindow, axLine, axRoot, axWalk, desk, desktopCall, errorText,
 
 const controls = ["New variant…", "Save as template…", "Done"];
 
-/** The Delete Workspace alert for the AW's workspace, read and cancelled by AX; nothing is deleted. */
+/** The Delete alert for the AW's workspace, from the menu section's Delete…, read and cancelled by AX; nothing is deleted. */
 async function deleteAlert(ctx: Parameters<Probe["run"]>[0], workspace: string): Promise<Record<string, unknown>> {
   const menu = axRoot(await desktopCall(ctx, ["snapshot", "--app", "koko.spaces", "--surface", "menu-bar-extras", "-i"]));
-  const del = menu === null ? undefined : [...axWalk(menu)].find((n) => (n.name ?? "").startsWith("Delete Workspace"));
-  const row = del === undefined ? undefined : [...axWalk(del)].slice(1).find((n) => (n.name ?? "").endsWith(workspace) && n.ref_id !== undefined);
-  if (row?.ref_id === undefined) return { deleteAlert: `no answer: no Delete Workspace row for ${workspace}` };
+  const nodes = menu === null ? [] : [...axWalk(menu)];
+  // The section is the focused display's workspace: its header, then its rows.
+  const header = nodes.findIndex((n) => (n.name ?? "").startsWith(`${workspace} · on `));
+  const row = header < 0 ? undefined : nodes.slice(header).find((n) => n.name === "Delete…" && n.ref_id !== undefined);
+  if (row?.ref_id === undefined) return { deleteAlert: `no answer: no menu section with Delete… for ${workspace}` };
   await desktopCall(ctx, ["click", row.ref_id]);
   const alert = await until(
     async () => {

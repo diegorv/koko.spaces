@@ -1,3 +1,4 @@
+import CoreGraphics
 import KokoCore
 import Testing
 
@@ -113,6 +114,14 @@ struct OtherDisplayWorkspaceTests {
 
     // MARK: Delete
 
+    /// The status menu's section for the target display's workspace.
+    private func section(of state: WorkspaceState) throws -> StatusMenuModel.FocusedWorkspace {
+        try #require(
+            StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false).items.lazy.compactMap { item in
+                if case .focusedWorkspace(let section) = item { section } else { nil }
+            }.first)
+    }
+
     @Test func `delete is refused while there are no more workspaces than connected displays`() throws {
         var state = desk(withHidden: false)
         let before = state
@@ -121,14 +130,7 @@ struct OtherDisplayWorkspaceTests {
         #expect(state.deleteDestination(of: workspace1, on: macBook) == nil)
         #expect(state.handle(.delete(workspace1, display: nil)) == [])
         #expect(state == before)
-        let menu = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
-        let deleteMenu = try #require(
-            menu.items.compactMap { item -> (rows: [StatusMenuModel.DeleteRow], isEnabled: Bool)? in
-                guard case .deleteMenu(let rows, let isEnabled) = item else { return nil }
-                return (rows, isEnabled)
-            }.first)
-        #expect(!deleteMenu.isEnabled)
-        #expect(deleteMenu.rows.map(\.isEnabled) == [false, false])
+        #expect(try section(of: state).canDelete == false)
         _ = state.handle(.setBuildMode(true))
         #expect(try #require(BuildModePanelModel(state)).canDelete == false)
     }
@@ -139,14 +141,9 @@ struct OtherDisplayWorkspaceTests {
         var state = desk()
 
         #expect(state.deleteDestination(of: workspace2, on: macBook) == workspace3)
-        let menu = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
-        let deleteMenu = try #require(
-            menu.items.compactMap { item -> (rows: [StatusMenuModel.DeleteRow], isEnabled: Bool)? in
-                guard case .deleteMenu(let rows, let isEnabled) = item else { return nil }
-                return (rows, isEnabled)
-            }.first)
-        #expect(deleteMenu.isEnabled)
-        #expect(deleteMenu.rows.map(\.isEnabled) == [true, true, true])
+        _ = state.handle(.pointer(.down(location: CGPoint(x: 1500, y: -100), window: nil)))
+        #expect(state.targetWorkspace?.id == workspace2)
+        #expect(try section(of: state).canDelete)
         _ = state.handle(.setBuildMode(true))
         #expect(try #require(BuildModePanelModel(state)).canDelete)
     }
