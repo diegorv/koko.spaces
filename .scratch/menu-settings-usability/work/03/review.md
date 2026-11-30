@@ -1,0 +1,29 @@
+VERDICT: APPROVED
+
+## Acceptance criteria
+
+- [met] Test first, in `Tests/KokoCoreTests/StatusMenuModelTests.swift`: without ⌥ the items end with `.settings, .quit`; with ⌥ they end with `.settings, .debug, .quit`. — The parameterised test "the Debug submenu shows only while ⌥ is held as the menu opens" (`StatusMenuModelTests.swift:216-225`) checks both suffixes and that `.debug` appears once at most. The five older full-list expectations now end `.settings, .quit`. Commit order fits test first: 47f84dff changes the test and the model together, before any platform or app code. I ran `scripts/test-file.sh Tests/KokoCoreTests/StatusMenuModelTests.swift`: exit 0, 39 tests in 1 suite.
+- [met] Discovery recorded: how ⌥ is read and that it is read again on each open. — `.scratch/menu-settings-usability/work/03/discovery.md` says ⌥ is read from `NSEvent.modifierFlags` on each `NSMenu.didBeginTrackingNotification` and reset on `didEndTrackingNotification`. It also says why the body alone would not do. I checked its evidence in the archive: MVP 01 Issue 07 item 8 ("menu behaviour **failed**", which led to the begin-tracking re-read) and Issue 29 (a row inserted on begin tracking does show in the open menu, cut only when it is wider). Read again on each open: `OptionKeyAtMenuOpenTests` "⌥ is read again on each open, and closing the menu hides Debug" (`readCount == 2` after two opens). I ran it: exit 0, 3 tests.
+- [not met] By hand: the menu opened by a click has no Debug; opened with ⌥ held it has Debug with its tracked windows and probes. — Owner-only. It needs the built app on the owner's desk, and the build step did not run it. See finding 1: the hand check should also click one probe.
+- [met] `docs/spec/menu-bar-and-login.md` and any manual check that opens Debug updated. — The spec diff updates the menu order paragraph (`:78`), both Debug sections (`:168`, `:170`, `:176`) and their evidence. The Out of scope line now lists only the About item. `grep -n -i debug docs/manual-checks.md` finds only line 337, a `log stream --level debug` command, so no manual check opens Debug. The MVP 01 Issue 07 platform check is an archived record (`.scratch/archived/...`), and leaving it as written is right.
+- [met] The typecheck check and the full suite pass, and `cd e2e && bun test` passes. — Typecheck `swift build --build-tests && scripts/lint.sh`: I ran it, exit 0. The targeted tests pass (below). The branch changes no e2e file, so this step has no e2e test to run. The full suite and `bun test` are for the ship driver to run before delivery.
+
+## Checks run in this review
+
+- `relay check-records`: no record of this tree, so I cited 0 test files from records and ran 2 myself.
+- Typecheck: `swift build --build-tests && scripts/lint.sh` under `relay timeout 540`, exit 0.
+- `scripts/test-file.sh Tests/KokoCoreTests/StatusMenuModelTests.swift` under `relay timeout 300`, exit 0 (39 tests).
+- `scripts/test-file.sh Tests/KokoPlatformTests/OptionKeyAtMenuOpenTests.swift` under `relay timeout 300`, exit 0 (3 tests).
+- My test verdict rests on those two files. The other files that build a `StatusMenuModel` (`EngineMenuTests`, `EngineRuntimeStateTests`, `LiveNativeTilingDetectorTests`, `OtherDisplayWorkspaceTests`, `RandomEngineRun`) never read `.debug` or the tail of the list: they pick out rows, the Delete submenu or the tiling row. So I did not run them. The ship driver's full suite covers them.
+- e2e: `grep` finds `menu.tracked` read only in `e2e/src/drivers/desktop.ts:111` (the parser) and `e2e/src/drivers/desktop.test.ts:255`. Leaving `parseMenu` as it is matches the Issue's note. The delivery note must say so.
+- No command hit its bound.
+
+## Findings
+
+1. minor — `Sources/KokoPlatform/Debug/OptionKeyAtMenuOpen.swift:33-36`. `wasHeld` goes back to false on `NSMenu.didEndTrackingNotification`. AppKit posts that notification before it sends the chosen item's action ([Peter Ammon, Apple, cocoa-dev](https://markmail.org/message/lyrehputclpweh6m): the menu always closes before the action is sent). AppKit keeps a removed `NSMenuItem` alive until its action fires. It is not checked whether SwiftUI still runs a `Button`'s closure after the view that drew it is gone. If SwiftUI applies the change first, a click on a Debug probe (Register hotkeys, Listen to the mouse, …) would do nothing. That breaks the Issue's "how it behaves do not change". The tests post notifications only, so they cannot show this, and discovery's risk list leaves it out. Fix: the owner's hand check should also click one probe from a ⌥-opened menu and see its HUD report. If nothing happens, move the reset to the next run-loop turn (`DispatchQueue.main.async`) or onto `NSMenu.didSendActionNotification`, with a test for it.
+2. nit — `docs/spec/menu-bar-and-login.md:80`. The menu order paragraph's evidence cites `StatusMenuModel.swift:207-209`, `:232-242` and `:258-264`. Those ranges were already wrong on main, and the three lines this branch adds move them further. The new evidence (`:270`, `OptionKeyAtMenuOpen.swift:22-38`, `StatusMenu.swift:20-23`) is correct. Fix: when the paragraph is next edited, update the old ranges or drop them.
+
+## Resolution
+
+1. Fixed as the finding asks: the owner's hand check now clicks a probe. New `docs/manual-checks.md` check 19 runs criterion 3 (plain click, no Debug; ⌥-click, Debug with windows and probes) and chooses "Move the front window" from the ⌥-opened menu, reading its HUD. It says what to record when nothing happens, and that the ⌥ reset would then have to wait for the action. The Debug section of `docs/spec/menu-bar-and-login.md` links to it. The code is unchanged: the deferred reset is the fallback for a failure that nobody has seen yet, so it is not patched speculatively.
+2. Fixed: the menu order paragraph's evidence now cites `StatusMenuModel.swift:238-250` (the workspace rows), `:251-270` (the items in order) and `:262-267` (the profile items).

@@ -88,7 +88,8 @@ package struct StatusMenuModel: Equatable, Sendable {
         case unavailableHotkeys(count: Int)
         /// "Settings…" with ⌘,, which opens the Settings window.
         case settings
-        /// The Debug submenu, in every MVP 01 build, for the platform check.
+        /// The Debug submenu, only while ⌥ is held as the menu opens: it lists
+        /// every tracked window's title and its probes are developer tools.
         case debug
         case quit
 
@@ -156,7 +157,8 @@ package struct StatusMenuModel: Equatable, Sendable {
     /// then New workspace, Rename and the Delete submenu; then Arrange this
     /// workspace and Show all windows; then the active profile's line, Save
     /// Arrangement and Profiles…; then one row counting the unavailable
-    /// hotkeys, if any; then Settings…, Debug and Quit (story 17).
+    /// hotkeys, if any; then Settings…, Debug when `showsDebug`, and Quit
+    /// (story 17).
     package let items: [Item]
     /// The shortcut the New workspace row shows: the new-workspace hotkey.
     package let newWorkspaceShortcut: KeyCombination
@@ -214,7 +216,8 @@ package struct StatusMenuModel: Equatable, Sendable {
 
     package init(
         state: WorkspaceState, trust: AccessibilityTrust, isNativeTilingOn: Bool,
-        hotkeys: HotkeySettings = HotkeySettings(), unavailableHotkeys: [KeyCombination] = []
+        hotkeys: HotkeySettings = HotkeySettings(), unavailableHotkeys: [KeyCombination] = [],
+        showsDebug: Bool = false
     ) {
         let shown = state.displaysInReadingOrder.compactMap { state.shownWorkspace(on: $0.id) }
         label = state.desk.view == .showingAll ? Self.showAllLabel : Self.label(for: shown)
@@ -264,6 +267,6 @@ package struct StatusMenuModel: Equatable, Sendable {
             .profiles,
         ]
         if !unavailableHotkeys.isEmpty { items.append(.unavailableHotkeys(count: unavailableHotkeys.count)) }
-        self.items = items + [.settings, .debug, .quit]
+        self.items = items + [.settings] + (showsDebug ? [.debug] : []) + [.quit]
     }
 }

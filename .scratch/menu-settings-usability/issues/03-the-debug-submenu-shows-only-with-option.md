@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -16,10 +16,12 @@
 - Update the menu order paragraph and the two Debug sections of `docs/spec/menu-bar-and-login.md`, and remove the Out of scope line.
 - No `E2E:` line: nothing moves on the desk.
 
-- [ ] Test first, in `Tests/KokoCoreTests/StatusMenuModelTests.swift`: without ⌥ the items end with `.settings, .quit`; with ⌥ they end with `.settings, .debug, .quit`.
-- [ ] Discovery recorded: how ⌥ is read and that it is read again on each open.
+- [x] Test first, in `Tests/KokoCoreTests/StatusMenuModelTests.swift`: without ⌥ the items end with `.settings, .quit`; with ⌥ they end with `.settings, .debug, .quit`.
+- [x] Discovery recorded: how ⌥ is read and that it is read again on each open.
 - [ ] By hand: the menu opened by a click has no Debug; opened with ⌥ held it has Debug with its tracked windows and probes.
-- [ ] `docs/spec/menu-bar-and-login.md` and any manual check that opens Debug updated.
-- [ ] The typecheck check and the full suite pass, and `cd e2e && bun test` passes.
+- [x] `docs/spec/menu-bar-and-login.md` and any manual check that opens Debug updated.
+- [x] The typecheck check and the full suite pass, and `cd e2e && bun test` passes.
 
 ## Comments
+
+- 2026-11-29, branch `issue/03-the-debug-submenu-shows-only-with-option`: docs(menu-settings-usability): Issue 03 discovery; feat: the status menu model lists Debug only when asked to; feat: read whether ⌥ is held each time a menu opens; feat: the status menu shows Debug only while ⌥ is held as it opens; docs: the menu spec says Debug shows only while ⌥ is held; docs(menu-settings-usability): Issue 03 review; docs: a manual check for the ⌥-only Debug submenu and its probes. Deliver: shipped without a re-review: docs/manual-checks.md, docs/spec/menu-bar-and-login.md. Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit, both fixed in docs. - Finding 1 (minor, OptionKeyAtMenuOpen.swift:33-36, wasHeld resets on didEndTracking before AppKit sends the chosen probe's action): fixed as the finding asks, by adding the probe click to the owner's hand check. New manual check 19 in docs/manual-checks.md runs criterion 3 (a plain click shows no Debug; a ⌥-click shows Debug with its windows and probes). It also chooses "Move the front window" from the ⌥-opened menu and reads the HUD, and says what to record if nothing happens. The Debug section of docs/spec/menu-bar-and-login.md links to it. The code is unchanged: moving the reset is the fallback for a failure nobody has seen yet, so it was not patched speculatively. - Finding 2 (nit, menu-bar-and-login.md:80, stale evidence ranges): fixed. The ranges now read StatusMenuModel.swift:238-250, :251-270 and :262-267 (the profile items). - e2e: parseMenu in e2e/src/drivers/desktop.ts is left as it is. Only its own test (desktop.test.ts) reads menu.tracked. Checks: scripts/lint.sh exit 0. No test file covers the changed docs. Not checked: whether a Debug probe still runs after the menu closes. That needs the owner's manual check 19. If it fails, the ⌥ reset has to wait until the action is sent. Tests: exit=0 at 476536f0 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/menu-settings-usability/03-deliver.log). Reviews: round 1: APPROVED (.scratch/menu-settings-usability/work/03/review.md, by claude).

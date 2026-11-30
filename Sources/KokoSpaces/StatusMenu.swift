@@ -7,6 +7,8 @@ struct StatusMenu: View {
     let engine: Engine
     let hotkeys: HotkeyService
     let probes: DebugProbes
+    /// Whether ⌥ was held as the menu opened, which shows the Debug submenu.
+    let optionKey: OptionKeyAtMenuOpen
     let openSetup: () -> Void
     /// Opens the Settings window on a page, or on the page last shown for nil.
     let openSettings: (SettingsWindowModel.Page?) -> Void
@@ -17,7 +19,8 @@ struct StatusMenu: View {
     var body: some View {
         let model = StatusMenuModel(
             state: engine.state, trust: engine.trust, isNativeTilingOn: engine.isNativeTilingOn,
-            hotkeys: engine.settings.hotkeys, unavailableHotkeys: hotkeys.unavailable)
+            hotkeys: engine.settings.hotkeys, unavailableHotkeys: hotkeys.unavailable,
+            showsDebug: optionKey.wasHeld)
         // The warning rows come first; a divider sets them apart from the workspaces.
         let warnings = model.items.prefix { Self.isWarning($0) }.count
         ForEach(model.items, id: \.self) { item in

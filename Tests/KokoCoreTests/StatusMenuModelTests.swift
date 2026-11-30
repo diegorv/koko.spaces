@@ -95,7 +95,7 @@ struct StatusMenuModelTests {
             model.items == [
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .rename,
                 onlyDeleteMenu, .arrangeWorkspace, .showAll,
-            ] + noProfileItems + [.settings, .debug, .quit])
+            ] + noProfileItems + [.settings, .quit])
     }
 
     @Test func `rows are ordered by number with a checkmark on the active one and unnumbered workspaces last`() {
@@ -112,7 +112,7 @@ struct StatusMenuModelTests {
                 row(3, "Scratch · 0 windows", number: nil),
                 row(5, "Later · 0 windows", number: nil),
                 .newWorkspace, .rename, fiveDeleteMenu, .arrangeWorkspace, .showAll,
-            ] + noProfileItems + [.settings, .debug, .quit])
+            ] + noProfileItems + [.settings, .quit])
         #expect(model.label == "Code")
     }
 
@@ -156,7 +156,7 @@ struct StatusMenuModelTests {
             model.items == [
                 .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
                 .newWorkspace, .rename, onlyDeleteMenu, .arrangeWorkspace, .showAll,
-            ] + noProfileItems + [.settings, .debug, .quit])
+            ] + noProfileItems + [.settings, .quit])
         #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility Permission Needed")
     }
 
@@ -199,18 +199,29 @@ struct StatusMenuModelTests {
                 .accessibilityNeeded(detail: nil), .nativeTilingOn,
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
                 .newWorkspace, .rename, onlyDeleteMenu, .arrangeWorkspace, .showAll,
-            ] + noProfileItems + [.settings, .debug, .quit])
+            ] + noProfileItems + [.settings, .quit])
     }
 
     @Test func `after the profile items comes Settings… with ⌘, and launch at login is not in the menu`() {
         let model = StatusMenuModel(
             state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false)
 
-        #expect(Array(model.items.drop { $0 != .showAll }.dropFirst()) == noProfileItems + [.settings, .debug, .quit])
+        #expect(Array(model.items.drop { $0 != .showAll }.dropFirst()) == noProfileItems + [.settings, .quit])
         #expect(StatusMenuModel.quitTitle == "Quit koko.spaces")
         #expect(StatusMenuModel.settingsTitle == "Settings…")
         #expect(StatusMenuModel.settingsShortcut.name == "⌘,")
         #expect(StatusMenuModel.settingsShortcut.keyEquivalent == ",")
+    }
+
+    @Test(arguments: [(false, [StatusMenuModel.Item.settings, .quit]), (true, [.settings, .debug, .quit])])
+    func `the Debug submenu shows only while ⌥ is held as the menu opens`(
+        showsDebug: Bool, last: [StatusMenuModel.Item]
+    ) {
+        let model = StatusMenuModel(
+            state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, showsDebug: showsDebug)
+
+        #expect(Array(model.items.suffix(last.count)) == last)
+        #expect(model.items.filter { $0 == .debug }.count == (showsDebug ? 1 : 0))
     }
 
     @Test func `each workspace row carries a switch to its workspace`() {
@@ -388,7 +399,7 @@ struct StatusMenuModelTests {
             model.items == [
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .rename,
                 onlyDeleteMenu, .arrangeWorkspace, .showAll,
-            ] + noProfileItems + [.unavailableHotkeys(count: 2), .settings, .debug, .quit])
+            ] + noProfileItems + [.unavailableHotkeys(count: 2), .settings, .quit])
         #expect(StatusMenuModel.Item.unavailableHotkeys(count: 2).action == nil)
     }
 

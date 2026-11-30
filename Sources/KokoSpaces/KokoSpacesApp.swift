@@ -13,6 +13,7 @@ struct KokoSpacesApp: App {
     private let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "app")
     private let engine: Engine
     private let probes: DebugProbes
+    private let optionKey = OptionKeyAtMenuOpen()
     private let hotkeys: HotkeyService
     private let setupWindow: SetupWindowController
     private let buildModePanel: BuildModePanelController
@@ -105,7 +106,7 @@ struct KokoSpacesApp: App {
     var body: some Scene {
         MenuBarExtra {
             StatusMenu(
-                engine: engine, hotkeys: hotkeys, probes: probes,
+                engine: engine, hotkeys: hotkeys, probes: probes, optionKey: optionKey,
                 openSetup: { [setupWindow] in setupWindow.show() },
                 openSettings: { [settingsWindow] page in settingsWindow.show(page: page) },
                 rename: { [engine] in engine.openRename() }

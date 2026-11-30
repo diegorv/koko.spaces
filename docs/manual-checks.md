@@ -627,3 +627,29 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Record:** the HUD lines, the Apps page rows and where Spotify's window went, in the Comments of arrangement-app-rules Issue 01; the alert and the rows after Cancel and Remove, in the Comments of menu-settings-usability Issue 01.
 
 **Last done:** not recorded.
+
+## 19. The Debug submenu only while ⌥ is held
+
+**Why by hand:** the SwiftUI menu has no unit test. The tests post menu-tracking notifications only, so they cannot show that AppKit opens a real menu with Debug, or that a probe chosen from it still runs: the menu closes, and koko hides Debug again, before AppKit sends the chosen item's action ([Peter Ammon, Apple, cocoa-dev](https://markmail.org/message/lyrehputclpweh6m)).
+
+**Points here:** [menu-settings-usability Issue 03](../.scratch/menu-settings-usability/issues/03-the-debug-submenu-shows-only-with-option.md) criterion 3; [Debug submenu: tracked windows](spec/menu-bar-and-login.md#debug-submenu-tracked-windows).
+
+**Setup:** arrangement A, koko trusted, the desk has at least one tracked window.
+
+**Steps:**
+
+1. Click koko's menu bar item without any key held, and read the menu's last rows. Close the menu.
+2. Hold ⌥ and click koko's menu bar item. Let ⌥ go and open the Debug submenu.
+3. In it, choose "Move the front window" and read the HUD.
+4. Open the menu again by a plain click.
+
+**Expected:** as built, from [Debug submenu: tracked windows](spec/menu-bar-and-login.md#debug-submenu-tracked-windows) and [Debug submenu: platform probes](spec/menu-bar-and-login.md#debug-submenu-platform-probes):
+
+- In step 1 the menu ends with "Settings…" and "Quit koko.spaces", with no Debug.
+- In step 2 a separator and "Debug" sit between "Settings…" and "Quit koko.spaces"; the submenu lists the tracked windows and the three probes, enabled.
+- In step 3 the front window moves 20 pt right and back, and the HUD shows "Moved window n by 20 pt and back" (or "No tracked window in front"). If nothing happens at all, the probe's action was lost when Debug was hidden: record that, since the reset of ⌥ then has to wait for the action.
+- In step 4 there is no Debug again.
+
+**Record:** the last rows after steps 1, 2 and 4, and the HUD after step 3, in the Comments of menu-settings-usability Issue 03.
+
+**Last done:** not recorded.
