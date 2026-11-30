@@ -504,33 +504,33 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Why by hand:** the SwiftUI view has no unit test, and the pickers following a change made elsewhere needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 04](../.scratch/settings-profiles-ui/issues/04-preferred-slot-picker.md) criterion 4; [menu-settings-usability Issue 09](../.scratch/menu-settings-usability/issues/09-displays-page-names-the-saved-arrangement.md) (step 7); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 15").
+**Points here:** [settings-profiles-ui Issue 04](../.scratch/settings-profiles-ui/issues/04-preferred-slot-picker.md) criterion 4; [menu-settings-usability Issue 09](../.scratch/menu-settings-usability/issues/09-displays-page-names-the-saved-arrangement.md) (step 7); [menu-settings-usability Issue 07](../.scratch/menu-settings-usability/issues/07-displays-page-lists-only-numbers-that-apply.md) (which rows are listed: steps 1, 4 and 6); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 15").
 
-**Setup:** arrangement A, with an active profile whose slot rules give the AW2724HF a slot. Note the profile with `koko profile list`, and the preferences and slots with `koko rules`. Workspace 2 exists and no workspace has the number 9 (`koko state`). No profile named `check15` exists. The active profile has a saved arrangement for arrangement A's combination and none for the AW2724HF alone (`koko arrangement list`).
+**Setup:** arrangement A, with an active profile whose slot rules give the AW2724HF a slot. Note the profile with `koko profile list`, and the preferences and slots with `koko rules`. Workspace 2 exists, no workspace has the number 9 (`koko state`) and `koko rules` lists no preference for 9. No workspace is named `scratch15`. No profile named `check15` exists. The active profile has a saved arrangement for arrangement A's combination and none for the AW2724HF alone (`koko arrangement list`).
 
 **Steps:**
 
-1. Open koko's menu › Settings… › Displays, and compare the workspace rows with `koko rules`.
+1. Open koko's menu › Settings… › Displays, and compare the workspace rows with `koko rules` and the numbers `koko state` lists.
 2. Open workspace 2's picker and read its choices; choose `built-in`. Then run `koko rules`.
 3. With the window open, run `koko prefer 2 --clear` in a terminal.
-4. Choose `built-in` in the "Workspace 9" row's picker.
+4. With the window open, run `koko new --name scratch15 --display focused` and note the number N its reply gives. Choose `built-in` in the "N · scratch15" row. Delete scratch15 with the menu's Delete Workspace submenu, then choose "None" in row N. Last, put it back: `koko new --name scratch15 --display focused`, `koko prefer N --clear`, and delete scratch15 again.
 5. Run `koko profile add check15 && koko profile use check15`, and open workspace 2's picker.
 6. Leave no profile active: `koko profile remove check15`. Hover over a picker and read the section's footer. Then run `koko profile use <the profile noted in Setup>`, and put workspace 2's noted preference back with `koko prefer 2 <slot>` (or `--clear` if it had none).
 7. Read the line above the workspace rows and compare its slot lines with `koko arrangement list` and the Profiles page's "Saved arrangements". Then, with the window on Displays, close the lid (the AW2724HF alone), read the line again, and open the lid.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
-- In step 1 each row shows the slot `koko rules` lists for its number, else "None", and the workspace section has no footer: no text and no blank gap below its last row.
+- In step 1 the rows are, in number order, the numbers `koko state` lists and any number `koko rules` lists a preference for, and no other: no "Workspace 9" row. Each row shows the slot `koko rules` lists for its number, else "None", and the workspace section has no footer: no text and no blank gap below its last row.
 - In step 2 the choices are "None", `built-in`, the profile's rule slots, then any connected display's slot not already listed; after choosing, the row shows `built-in` and `koko rules` lists `built-in` for workspace 2. No window moves.
 - After step 3 the row shows "None" without reopening the window.
-- After step 4 "No workspace 9" shows in red under the row, and the row still shows "None".
+- In step 4, without reopening the window: after `koko new` a row "N · scratch15" appears among the others in number order; after choosing, it shows `built-in`. After the delete the row stays, titled "Workspace N" and showing `built-in`. Choosing "None" there shows "No workspace N" in red under it, and the row still shows `built-in` (`koko prefer` refuses a number no workspace has, `--clear` included). After the last delete row N is gone.
 - In step 5 every row shows "None", and workspace 2's choices are "None" and `built-in` only (the AW2724HF is `unclassified` in `check15`).
-- In step 6 every picker is disabled, its help text and the footer read "No active profile. Choose one on the Profiles page to set a preferred slot.", and no line shows above the rows; after the `use` the rows show the noted profile's preferences again.
+- In step 6 the rows are the numbers `koko state` lists, every picker is disabled, its help text and the footer read "No active profile. Choose one on the Profiles page to set a preferred slot.", and no line shows above the rows; after the `use` the rows show the noted profile's preferences again.
 - In step 7, before the lid closes, the line reads "<the combination> has a saved arrangement. It decides what each display shows:" over one line per slot, the same lines the Profiles page lists under that combination. With the lid closed, without reopening the window, it reads "<the AW2724HF's slot> has no saved arrangement, so a monitor that arrives shows the hidden workspace that prefers its slot." with no slot lines; after the lid opens it lists the slots again. The pickers do not change.
 
-**Record:** what the rows, the choices, the refusal and the footer showed after each step, in the Comments of settings-profiles-ui Issue 04; step 7's line in the Comments of menu-settings-usability Issue 09.
+**Record:** what the rows, the choices, the refusal and the footer showed after each step, in the Comments of settings-profiles-ui Issue 04; step 7's line in the Comments of menu-settings-usability Issue 09; the rows of steps 1, 4 and 6 in the Comments of menu-settings-usability Issue 07.
 
-**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments); step 7 not run yet.
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments); step 7, step 4 as it reads now and the row lists of steps 1 and 6 not run yet.
 
 ## 16. Saved arrangements in the Settings window
 

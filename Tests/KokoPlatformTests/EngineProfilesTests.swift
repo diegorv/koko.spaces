@@ -392,10 +392,13 @@ struct EngineProfilesTests {
         return display
     }
 
-    /// The Settings window's rows for the Engine's displays and settings now.
+    /// The Settings window's rows for the Engine's workspaces, displays and settings now.
     private func windowModel(of engine: Engine) -> SettingsWindowModel {
         SettingsWindowModel(
             loginItem: .notRegistered, version: AppVersion(shortVersion: "0.4.0", build: "57"),
+            workspaceNames: Dictionary(
+                engine.state.workspaces.compactMap { workspace in workspace.number.map { ($0, workspace.name) } },
+                uniquingKeysWith: { first, _ in first }),
             connectedDisplays: engine.state.displaysInReadingOrder, profiles: engine.settings.profiles,
             activeProfile: engine.settings.activeProfile)
     }

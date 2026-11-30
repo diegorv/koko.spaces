@@ -503,7 +503,9 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// with the name of the workspace that has the number, else "Workspace 2"
     /// (also when that is its name).
     package let workspaceTitles: [String]
-    /// One row per workspace number from 1 to 9.
+    /// One row per number from 1 to 9 that a workspace has or the active
+    /// profile holds a preference for, in order: `koko prefer` refuses a
+    /// number no workspace has, so only a stored preference lists one.
     package let workspaceDisplays: [WorkspaceDisplayItem]
     /// `singleDisplayHint` while fewer than two displays are connected, when
     /// a preference cannot change where a workspace appears; else nil.
@@ -591,7 +593,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         self.profiles = profiles.map { ProfileItem(name: $0.name, ruleCount: $0.rules.count) }
         self.activeProfile = profile?.name
         let preferable = profile.map { SlotRule.preferable(rules: $0.rules, displays: connectedDisplays) } ?? []
-        workspaceDisplays = zip(AppRule.numbers, titles).map { number, title in
+        let listed = Set(workspaceNames.keys).union(profile.map { Array($0.preferredDisplays.keys) } ?? [])
+        workspaceDisplays = zip(AppRule.numbers, titles).filter { listed.contains($0.0) }.map { number, title in
             let preferred = profile?.preferredDisplays[number]
             let unknown = preferred.map { preferable.contains($0) ? [] : [$0] } ?? []
             return WorkspaceDisplayItem(

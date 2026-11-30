@@ -102,6 +102,7 @@ struct SettingsWindowView: View {
             connectedDisplaysSection(model)
             workspaceDisplaysSection(
                 model.workspaceDisplays, arrangement: model.workspaceDisplaysArrangement,
+                reason: model.activeProfile == nil ? SettingsWindowModel.noActivePreferenceReason : nil,
                 hint: model.workspaceDisplaysHint)
         case .profiles:
             profilesSections(model)
@@ -384,12 +385,12 @@ struct SettingsWindowView: View {
     }
 
     /// The line on the connected combination's saved arrangement, then one
-    /// row per workspace number with a picker of its preferred slot:
+    /// row per listed workspace number (`workspaceDisplays`) with a picker of its preferred slot:
     /// choosing a slot is `koko prefer <number> <slot>`, "None" `--clear`.
     /// With no active profile there is no line, the pickers are disabled and the footer says why.
     private func workspaceDisplaysSection(
         _ rows: [SettingsWindowModel.WorkspaceDisplayItem], arrangement: SettingsWindowModel.DisplaysArrangementItem?,
-        hint: String?
+        reason: String?, hint: String?
     ) -> some View {
         Section {
             if let arrangement {
@@ -418,7 +419,6 @@ struct SettingsWindowView: View {
         } header: {
             note
         } footer: {
-            let reason = rows.first?.disabledReason
             if reason != nil || hint != nil {
                 VStack(alignment: .leading) {
                     if let reason {

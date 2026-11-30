@@ -199,8 +199,8 @@ struct SettingsWindowModelTests {
                 "Workspace 1", "2 · Web", "Workspace 3", "4 · Music", "5 · Workspace 7", "Workspace 6",
                 "Workspace 7", "Workspace 8", "Workspace 9",
             ])
-        #expect(model.workspaceDisplays.map(\.title) == model.workspaceTitles)
-        #expect(model.workspaceDisplays.map(\.number) == Array(1...9))
+        #expect(model.workspaceDisplays.map(\.title) == ["Workspace 1", "2 · Web", "4 · Music", "5 · Workspace 7"])
+        #expect(model.workspaceDisplays.map(\.number) == [1, 2, 4, 5])
     }
 
     @Test func `a workspace display row shows the slot its number prefers in the active profile, else None`() {
@@ -209,8 +209,10 @@ struct SettingsWindowModelTests {
             DisplayProfile(name: "trabalho", preferredDisplays: [2: "externo 01", 3: "externo 02"]),
         ]
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, profiles: profiles, activeProfile: "trabalho")
-        let none = SettingsWindowModel(loginItem: .notRegistered, version: version, profiles: profiles)
+            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...4)), profiles: profiles,
+            activeProfile: "trabalho")
+        let none = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...4)), profiles: profiles)
 
         #expect(model.workspaceDisplays.prefix(4).map(\.slot) == ["None", "externo 01", "externo 02", "None"])
         #expect(none.workspaceDisplays.allSatisfy { $0.slot == SettingsWindowModel.noPreferenceTitle })
@@ -539,7 +541,8 @@ struct SettingsWindowModelTests {
         var preferring = pessoal
         preferring.preferredDisplays = [2: "externo 01", 3: "built-in"]
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...3)),
+            connectedDisplays: Self.named(Fixtures.arrangementA),
             profiles: [preferring], activeProfile: "pessoal")
 
         #expect(model.workspaceDisplays.allSatisfy { $0.slots == [nil, "built-in", "externo 01"] })
@@ -557,7 +560,7 @@ struct SettingsWindowModelTests {
             id: DisplayID(uuid: "AAAAAAAA-0000-4000-8000-000000000001", index: 0), frame: frame,
             visibleFrame: frame, isMain: false)
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version,
+            loginItem: .notRegistered, version: version, workspaceNames: Self.names([1]),
             connectedDisplays: Self.named(Fixtures.arrangementA + [second]), profiles: [profile],
             activeProfile: "trabalho")
 
@@ -577,7 +580,8 @@ struct SettingsWindowModelTests {
         ]
         func model(_ active: String) -> SettingsWindowModel {
             SettingsWindowModel(
-                loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+                loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...3)),
+                connectedDisplays: Self.named(Fixtures.arrangementA),
                 profiles: profiles, activeProfile: active)
         }
 
@@ -591,7 +595,8 @@ struct SettingsWindowModelTests {
         var preferring = pessoal
         preferring.preferredDisplays = [4: "externo 02"]
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...4)),
+            connectedDisplays: Self.named(Fixtures.arrangementA),
             profiles: [preferring], activeProfile: "pessoal")
 
         #expect(model.workspaceDisplays[3].slots == [nil, "built-in", "externo 01", "externo 02"])
@@ -601,7 +606,8 @@ struct SettingsWindowModelTests {
 
     @Test func `with no active profile the workspace rows are disabled with their reason`() {
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...3)),
+            connectedDisplays: Self.named(Fixtures.arrangementA),
             profiles: [pessoal])
 
         #expect(
@@ -612,6 +618,44 @@ struct SettingsWindowModelTests {
         #expect(
             SettingsWindowModel.noActivePreferenceReason
                 == "No active profile. Choose one on the Profiles page to set a preferred slot.")
+    }
+
+    /// Names "Workspace n" for each of `numbers`, as the state's workspaces
+    /// with those numbers give them.
+    private static func names(_ numbers: [Int]) -> [Int: String] {
+        Dictionary(uniqueKeysWithValues: numbers.map { ($0, "Workspace \($0)") })
+    }
+
+    @Test func `with workspaces 1 to 5 and home active the displays rows are 1 to 5`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...5)),
+            connectedDisplays: Self.named(Fixtures.arrangementA), profiles: [DisplayProfile(name: "home")],
+            activeProfile: "home")
+
+        #expect(model.workspaceDisplays.map(\.number) == [1, 2, 3, 4, 5])
+        #expect(model.workspaceTitles.count == 9)
+    }
+
+    @Test func `a number no workspace has is listed when the active profile prefers a slot for it`() {
+        let home = DisplayProfile(name: "home", preferredDisplays: [7: "built-in"])
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, workspaceNames: Self.names([1, 2, 4]),
+            connectedDisplays: Self.named(Fixtures.arrangementA), profiles: [home], activeProfile: "home")
+
+        #expect(model.workspaceDisplays.map(\.number) == [1, 2, 4, 7])
+        #expect(model.workspaceDisplays.last?.title == "Workspace 7")
+        #expect(model.workspaceDisplays.last?.slot == "built-in")
+    }
+
+    @Test func `with no active profile the displays rows are the numbers a workspace has, disabled`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...3)),
+            connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [DisplayProfile(name: "home", preferredDisplays: [7: "built-in"])])
+
+        #expect(model.workspaceDisplays.map(\.number) == [1, 2, 3])
+        #expect(
+            model.workspaceDisplays.allSatisfy { $0.disabledReason == SettingsWindowModel.noActivePreferenceReason })
     }
 
     // MARK: Saved arrangements
@@ -815,7 +859,8 @@ struct SettingsWindowModelTests {
     /// (menu-settings-usability Issue 09), so the Displays page's note is left out.
     @Test func `with no active profile no text the window shows names a koko command`() {
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            loginItem: .notRegistered, version: version, workspaceNames: Self.names([1]),
+            connectedDisplays: Self.named(Fixtures.arrangementA),
             profiles: [pessoal])
         let notes = SettingsWindowModel.Page.allCases.filter { $0 != .displays }.compactMap(\.note)
         let reasons =
